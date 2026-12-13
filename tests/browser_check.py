@@ -9505,6 +9505,465 @@ def upload_waiting_1680_check(check, browser, base, cookies):
     return errs
 
 
+# (documents 2, #1400) what the two checks below share: the browser's own console lines for the refusals they bring
+# about on purpose (an Add of a file already here answers 409, one of a file that isn't a document 400), allowed by
+# their exact words and counted, every other console error a script error; a one-page PDF of fictional words; files
+# dropped on a selector (dragenter, dragover, drop, as a person's drag), the veil's words as it showed
+DOCS1400_EXPECTED = {409: "Failed to load resource: the server responded with a status of 409 (Conflict)",
+                     400: "Failed to load resource: the server responded with a status of 400 (Bad Request)"}
+DROP1400_JS = """([sel, files]) => { const dt = new DataTransfer();
+    for (const [n, b64, t] of files) { const bin = atob(b64), a = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      dt.items.add(new File([a], n, {type: t})); }
+    const at = document.querySelector(sel);
+    at.dispatchEvent(new DragEvent('dragenter', {bubbles: true, cancelable: true, dataTransfer: dt}));
+    const v = document.querySelector('.drop-veil'), said = v && v.matches(':popover-open') ? v.textContent : null;
+    for (const t of ['dragover', 'drop']) at.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: dt}));
+    return said; }"""
+PDF_PAGES1400_JS = """src => fetch(src.split('#')[0]).then(r => r.arrayBuffer()).then(b => { const s = new TextDecoder('latin1').decode(b);
+    return [(s.match(/\\/Type\\s*\\/Page(?![a-zA-Z])/g) || []).length, s.startsWith('%PDF-'), s.includes('Exif\\u0000'), (s.match(/\\/DCTDecode/g) || []).length]; })"""
+
+
+def docs1400_console(page, errs, seen):
+    """The console's errors to errs, but for the two refusals' lines of a request to …/documents/ (the Add, or a
+    Delete), counted in seen ({status: count}) instead."""
+    def on(m):
+        if m.type != "error":
+            return
+        url = (m.location or {}).get("url", "")
+        status = next((k for k, v in DOCS1400_EXPECTED.items() if m.text == v), None) if re.search(r"/api/profiles/\d+/documents/", url) else None
+        if status is None:
+            errs.append(f"console error: {m.text}")
+        else:
+            seen[status] = seen.get(status, 0) + 1
+    page.on("console", on)
+
+
+def pdf1400(words):
+    """A one-page PDF with fictional words on it (as the typed-in letter's check writes one)."""
+    body = b"BT /F1 12 Tf 72 720 Td (" + words.encode() + b") Tj ET"
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(body) + body + b"\nendstream", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offs = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % (i + 1) + o + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offs)
+    return out + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref
+
+
+def fixture1400(name):
+    with open(os.path.join(ROOT, "tests", "fixtures", "ocr", name), "rb") as f:
+        return f.read()
+
+
+def b64_1400(name, data, mime):
+    import base64
+    return [name, base64.b64encode(data).decode(), mime]
+
+
+def documents_add_1400_check(check, browser, base, cookies):
+    """(documents 2, #1400) Add documents, as the owner whose cookies are given, on a new profile of their own (deleted
+    after), at 412 px: three files dropped on the Documents tab (a PDF, a JPEG, a PNG) open Add documents with them
+    listed, each a document of its own, and one Add makes three rows titled by their names; the same PDF dropped again,
+    or a copy of it under another name, is refused naming the document it matches (the alert focused), a different PDF
+    of the same name is added, and a file that isn't a document is refused in the server's words; four photos chosen
+    as one document of pages, the third moved up (focus staying on it), make one PDF of four pages; picking or dropping
+    while an Add is on its way changes nothing; a viewer gets no Add documents and a drop says they can only view;
+    Delete in the drawer asks first, then the row goes, with a toast and focus on the list; a bill's file says why it
+    can't be deleted, as does one the list says is linked; Delete and the reason come once the list does when the
+    drawer was drawn before it; a document of the main profile's records says it came with an import. The dialog fits
+    320 and 412 px and 200% text; axe finds nothing serious with the already-here alert, light and dark, at 412 and 1400
+    px. Returns script errors (the refusals' own console lines allowed, counted)."""
+    errs, seen, name, pid = [], {}, "Jo 1400 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+    letter, jpg, png = pdf1400("Fictional clinic letter"), fixture1400("scan.jpg"), fixture1400("scan.png")
+    rows = "docRows().map(r => r.e.title).sort()"
+    toasts = "document.getElementById('sgToasts')?.textContent || ''"
+    added_n = lambda n: f"!docAddUI && docList && docList.docs && docRows().length === {n} && !!document.querySelector('#docList .doc-row')"
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/?profile={pid}#documents")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+        page.wait_for_selector("#docAdd", state="visible", timeout=10000)
+
+        # ---- three files dropped on the tab: Add documents, each a document of its own, one Add
+        veil = js(DROP1400_JS, ["#view-documents", [b64_1400("letter.pdf", letter, "application/pdf"), b64_1400("clinic photo.jpg", jpg, "image/jpeg"),
+                                                     b64_1400("chart.png", png, "image/png")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        opened = js("""[document.getElementById('docAddCount').textContent, [...document.querySelectorAll('#docAddList .doc-add-name')].map(s => s.textContent),
+            document.querySelector('input[name=docAddHow]:checked').value, document.getElementById('docAddHow').checkVisibility(),
+            [...document.querySelectorAll('#docAddHow label')].map(l => l.textContent), document.activeElement.id,
+            document.querySelectorAll('dialog.up-dlg[open]').length, document.querySelector('#docAddDlg h2').textContent]""")
+        check("Documents (documents 2, #1400): three files dropped on the tab at 412 px (the veil saying they'd go to this profile) open Add documents, "
+              "“3 files: letter.pdf, clinic photo.jpg, chart.png” listed in order, “Each file a document of its own” chosen, focus on Add, no upload dialog",
+              (veil or "").startswith("Drop to upload to ") and opened == ["3 files: letter.pdf, clinic photo.jpg, chart.png", ["letter.pdf", "clinic photo.jpg", "chart.png"],
+              "each", True, ["Each file a document of its own", "One document of these pages, in this order"], "docAddGo", 0, "Add documents"], [veil, opened])
+        fits = []
+        for w in (320, 412):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(250)
+            fits += phone_fits(page, f"Add documents with three files, {w} px")
+        js(ADOPT_CSS_JS, BIG_TEXT_CSS)
+        page.wait_for_timeout(300)
+        fits += phone_fits(page, "Add documents with three files, 412 px at 200% text")
+        js(ADOPT_CSS_JS, "")
+        check("…the dialog with three files fits 320 and 412 px, and 412 px at 200% text (documents 2, #1400)", not fits, fits)
+        page.click("#docAddGo")
+        page.wait_for_function(added_n(3), timeout=30000)
+        page.wait_for_function(f"({toasts}).includes('Added 3 documents.')", timeout=10000)
+        page.wait_for_function("document.activeElement?.classList.contains('doc-row')", timeout=10000)
+        focus = js("(b => [b.closest('#docList') !== null, docRows().find(r => r.doc === b.dataset.doc)?.e.title])(document.activeElement)")
+        check("…after that Add (opened by a drop), focus is on the first document added's row in the list, letter's (documents 2, #1400)",
+              focus == [True, "letter"], focus)
+        first = js(f"[{rows}, {toasts}, state.tab, docList.docs.map(d => d.ext).sort(), docList.docs.every(d => d.delete === 'ok')]")
+        check("…Add makes three documents in one step, titled by the files' names (chart, clinic photo, letter), each its file's type and one that can be "
+              "deleted, the Documents tab shown, the toast “Added 3 documents.” (documents 2, #1400)",
+              first[0] == ["chart", "clinic photo", "letter"] and "Added 3 documents." in first[1] and first[2] == "documents"
+              and first[3] == ["jpg", "pdf", "png"] and first[4], first)
+
+        # ---- the same PDF dropped again, then a copy under another name: Already here, naming it; Cancel
+        on_day = js("fmtD(docRows().find(r => r.e.title === 'letter').e.ts)")
+        js(DROP1400_JS, ["#view-documents", [b64_1400("letter.pdf", letter, "application/pdf")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.click("#docAddGo")
+        page.wait_for_function("document.getElementById('docAddMsg')?.textContent && !docAddUI.busy", timeout=30000)
+        again = js("""(m => [m.getAttribute('role'), document.activeElement === m, m.textContent, document.getElementById('docAddSkip').hidden])(document.getElementById('docAddMsg'))""")
+        check("…the same letter.pdf dropped again and added: refused, #docAddMsg (role alert, focused) says “letter.pdf is already here: letter, "
+              f"{on_day}”, no Skip the ones already here (no file is new) (documents 2, #1400)",
+              again == ["alert", True, f"letter.pdf is already here: letter, {on_day}", True], again)
+        # axe and fit with the alert shown: 412 and 1400 px, light and dark
+        found = []
+        for w in (412, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                page.wait_for_timeout(250)
+                found += axe_check(page, f"Add documents with Already here, {w} px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(250)
+        found += phone_fits(page, "Add documents with Already here, 412 px")
+        check("…axe finds nothing serious in Add documents with the already-here alert, light and dark, at 412 and 1400 px; it fits 412 px (documents 2, #1400)",
+              not found, found)
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=5000)
+        js(DROP1400_JS, ["#view-documents", [b64_1400("letter copy.pdf", letter, "application/pdf")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.click("#docAddGo")
+        page.wait_for_function("document.getElementById('docAddMsg')?.textContent && !docAddUI.busy", timeout=30000)
+        copy = js("[document.getElementById('docAddMsg').textContent, document.activeElement.id]")
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=5000)
+        check(f"…a copy of it named letter copy.pdf is refused the same way: “letter copy.pdf is already here: letter, {on_day}”, focus on it (documents 2, #1400)",
+              copy == [f"letter copy.pdf is already here: letter, {on_day}", "docAddMsg"], copy)
+        # a file that isn't a document: the server's words, nothing added
+        js(DROP1400_JS, ["#view-documents", [b64_1400("notes.txt", b"Fictional notes, not a document.\n", "text/plain")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.click("#docAddGo")
+        page.wait_for_function("document.getElementById('docAddMsg')?.textContent && !docAddUI.busy", timeout=30000)
+        txt = js(f"[document.getElementById('docAddMsg').textContent, document.activeElement.id, {rows}.length]")
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=5000)
+        check("…notes.txt is refused in the server's words, “notes.txt isn't a PDF, a JPEG photo or a PNG picture, so it can't be added as a document.”, "
+              "focus on them, nothing added (documents 2, #1400)",
+              txt == ["notes.txt isn't a PDF, a JPEG photo or a PNG picture, so it can't be added as a document.", "docAddMsg", 3], txt)
+        # a different PDF of the same name: added
+        js(DROP1400_JS, ["#view-documents", [b64_1400("letter.pdf", pdf1400("Another fictional letter"), "application/pdf")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.click("#docAddGo")
+        page.wait_for_function(added_n(4), timeout=30000)
+        other = js(f"[{rows}, {toasts}]")
+        check("…a different PDF also named letter.pdf is added: a second row “letter”, the toast “Added letter.” (documents 2, #1400)",
+              other[0] == ["chart", "clinic photo", "letter", "letter"] and "Added letter." in other[1], other)
+
+        # ---- four photos chosen as one document of pages, the third moved up; picking or dropping while it's on its way
+        page.click("#docAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        picked = js("document.activeElement.id")
+        page.set_input_files("#docAddPick", files=[{"name": f"page {i}.jpg", "mimeType": "image/jpeg", "buffer": jpg} for i in (1, 2, 3, 4)])
+        page.wait_for_function("document.querySelectorAll('#docAddList li').length === 4", timeout=5000)
+        page.check("input[name=docAddHow][value=one]")
+        page.focus("#docAddList li:nth-child(3) .up")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(200)
+        moved = js("""[[...document.querySelectorAll('#docAddList .doc-add-name')].map(s => s.textContent), document.activeElement.getAttribute('aria-label'),
+            document.activeElement === document.querySelector('#docAddList li:nth-child(2) .up'), document.querySelector('input[name=docAddHow]:checked').value]""")
+        check("…Add documents opened by its button puts focus on #docAddPick; four photos chosen, “One document of these pages” chosen, page 3's ↑ pressed: "
+              "it's second, focus stays on “Move page 3.jpg up” (documents 2, #1400)",
+              picked == "docAddPick" and moved == [["page 1.jpg", "page 3.jpg", "page 2.jpg", "page 4.jpg"], "Move page 3.jpg up", True, "one"], [picked, moved])
+        held = []
+        page.route("**/documents/add", lambda r: held.append(r))
+        page.click("#docAddGo")
+        page.wait_for_function("docAddUI.busy", timeout=10000)
+        deadline = time.time() + 20
+        while not held and time.time() < deadline:   # (the files go first; the Add is held once it's sent)
+            page.wait_for_timeout(100)
+        js("""f => { const dt = new DataTransfer(); dt.items.add(new File(['x'], f, {type: 'application/pdf'}));
+            const i = document.getElementById('docAddPick'); i.files = dt.files; i.dispatchEvent(new Event('change', {bubbles: true})); }""", "late pick.pdf")
+        js(DROP1400_JS, ["#docAddDlg", [b64_1400("late drop.pdf", letter, "application/pdf")]])
+        js(DROP1400_JS, ["#view-documents", [b64_1400("late tab drop.pdf", letter, "application/pdf")]])
+        busy = js("""[docAddUI.files.map(f => f.name), [...document.querySelectorAll('#docAddList .doc-add-name')].map(s => s.textContent),
+            document.getElementById('docAddPick').disabled, [...document.querySelectorAll('input[name=docAddHow]')].every(r => r.disabled),
+            document.getElementById('docAddDlg').getAttribute('aria-busy'), document.querySelectorAll('dialog.up-dlg[open]').length]""")
+        check("…while the Add is on its way (held), a file picked, one dropped on the dialog and one dropped on the tab change nothing: the same four, in order; "
+              "the picker and the radios off, the dialog aria-busy, no upload dialog (documents 2, #1400)",
+              len(held) == 1 and busy == [["page 1.jpg", "page 3.jpg", "page 2.jpg", "page 4.jpg"], ["page 1.jpg", "page 3.jpg", "page 2.jpg", "page 4.jpg"], True, True, "true", 0],
+              [len(held), busy])
+        for r in held:
+            r.continue_()
+        page.wait_for_function(added_n(5), timeout=30000)
+        page.unroute("**/documents/add")
+        joined = js("docRows().find(r => r.e.title === 'page 1')?.doc")
+        page.wait_for_function("document.activeElement?.classList.contains('doc-row')", timeout=10000)
+        focus = js("[document.activeElement.closest('#docList') !== null, document.activeElement.dataset.doc]")
+        check("…after that Add (opened by Add documents), focus is on the new document's row in the list, page 1's (documents 2, #1400)",
+              focus == [True, joined], [focus, joined])
+        js(f"(() => {{ const r = docRows().find(r => r.doc === {json.dumps(joined)}); openEvent(r.e); }})()")
+        page.wait_for_selector("#drawer.open iframe.doc", timeout=10000)
+        src = js("document.querySelector('#drawer iframe.doc').getAttribute('src')")
+        size = js("s => api(s.replace(/^\\/?api\\//, '').split('#')[0], {method: 'HEAD'}).then(r => [r.status, +r.headers.get('content-length')])", src)
+        pages = js(PDF_PAGES1400_JS, src)
+        check("…Add makes one document of the four, “page 1”: its drawer shows the PDF (iframe.doc, src …/documents/<its id>), HEAD answers 200 with a size, "
+              "and the PDF has 4 pages (documents 2, #1400)",
+              joined and f"/documents/{joined}" in (src or "") and size[0] == 200 and size[1] > 0 and pages[0] == 4 and pages[1], [joined, src, size, pages])
+        js("closeDrawer()")
+        page.wait_for_timeout(300)
+
+        # ---- a viewer: no Add documents, and a drop says they can only view
+        viewer = js(f"""(async () => {{ const role = PROFILE.role; PROFILE.role = 'viewer'; renderAll();
+            const shown = !!document.getElementById('docAdd')?.checkVisibility();
+            const said = ({DROP1400_JS})(['#view-documents', [['viewer.pdf', btoa('%PDF-1.4'), 'application/pdf']]]);
+            for (let i = 0; i < 100 && !(document.getElementById('sgToasts')?.textContent || '').includes('You can only view'); i++) await new Promise(r => setTimeout(r, 50));
+            const got = [shown, said, (document.getElementById('sgToasts')?.textContent || '').includes(said), !!document.getElementById('docAddDlg'),
+              document.querySelectorAll('dialog.up-dlg[open]').length, docRows().length];
+            PROFILE.role = role; renderAll(); return got; }})()""")
+        check(f"…a viewer (drawn again) gets no Add documents, and a file dropped on the tab shows the veil “You can only view {name}: its owners and editors "
+              "upload to it.”, said again in a toast, and adds nothing (no dialog, no upload, still 5 rows) (documents 2, #1400)",
+              viewer == [False, f"You can only view {name}: its owners and editors upload to it.", True, False, 0, 5], viewer)
+
+        # ---- a bill's file: the reason, no Delete; drawn before the list, the reason once it comes
+        bill = js(f"""async b64 => {{ const bin = atob(b64), bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const up = (await (await api('profiles/{pid}/uploads', {{method: 'POST'}})).json()).id;
+            await api(`profiles/{pid}/uploads/${{up}}/files?path=bill.pdf`, {{method: 'PUT', body: new Blob([bytes]), headers: {{'Content-Type': 'application/octet-stream'}}}});
+            await api(`profiles/{pid}/uploads/${{up}}/finish`, {{method: 'POST'}});
+            const r = await api('profiles/{pid}/manual', {{method: 'POST', body: JSON.stringify({{save: true, keep_duplicates: true,
+              items: [{{kind: 'document', date: '2026-11-02', title: 'Bill: Harbor Imaging (fictional)', upload: String(up), file: 'bill.pdf'}}]}})}});
+            const imp = (await r.json()).import_id;
+            const b = await api('profiles/{pid}/costs/bills', {{method: 'POST', body: JSON.stringify({{service: '2026-11-02', provider: 'Harbor Imaging (fictional)', amount: 120, file_import: imp}})}});
+            return [r.status, b.status]; }}""", b64_1400("bill.pdf", pdf1400("A fictional bill from Harbor Imaging"), "application/pdf")[1])
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList && docList.docs && docRows().length === 6", timeout=20000)
+        pick_ok = js("docRows().find(r => r.e.title === 'chart').e.id")
+        pick_bill = js("docRows().find(r => r.e.title.startsWith('Bill')).e.id")
+        late = js(f"""(() => {{ docList = null; openEvent(byId.get({pick_bill})); const had = !!document.querySelector('#dbody .doc-del, #dbody .doc-nodel'); docLoad(); return had; }})()""")
+        page.wait_for_selector("#drawer.open #dbody .doc-nodel", timeout=10000)
+        bill_said = js("[document.querySelector('#dbody .doc-nodel').textContent, !!document.querySelector('#dbody .doc-del')]")
+        check("…a bill's file (typed in, then named by a bill on Costs), its drawer drawn before the list came: no line at first, then “This is the file of a bill "
+              "or payment on Costs, so it can't be deleted here.” and no Delete (documents 2, #1400)",
+              bill == [200, 201] and late is False and bill_said == ["This is the file of a bill or payment on Costs, so it can't be deleted here.", False], [bill, late, bill_said])
+        js("closeDrawer()")
+        late = js(f"""(() => {{ docList = null; openEvent(byId.get({pick_ok})); const had = !!document.querySelector('#dbody .doc-del, #dbody .doc-nodel'); docLoad(); return had; }})()""")
+        page.wait_for_selector("#drawer.open #dbody .doc-del button", timeout=10000)
+        check("…one of the Add's, its drawer drawn before the list came: Delete comes once the list does (documents 2, #1400)",
+              late is False and js("document.querySelector('#dbody .doc-del button').textContent") == "Delete", late)
+        js("closeDrawer()")
+        page.wait_for_timeout(300)
+        # a document the list says another record links to too (no route links one: the list's answer said so here)
+        linked = js("docRows().find(r => r.e.title === 'clinic photo').doc")
+
+        def say_linked(route):
+            got = route.fetch()
+            body = got.json()
+            for d in body.get("docs") or []:
+                if d.get("doc") == linked:
+                    d["delete"] = "linked"
+            route.fulfill(response=got, json=body)
+        page.route(f"**/api/profiles/{pid}/documents", say_linked)
+        js("docList = null; docLoad()")
+        page.wait_for_function("docList && docList.docs", timeout=10000)
+        js(f"openEvent(docRows().find(r => r.doc === {json.dumps(linked)}).e)")
+        page.wait_for_selector("#drawer.open #dbody .doc-nodel", timeout=10000)
+        linked_said = js("[document.querySelector('#dbody .doc-nodel').textContent, !!document.querySelector('#dbody .doc-del')]")
+        page.unroute(f"**/api/profiles/{pid}/documents")
+        check("…a document the list says is linked to a record that came another way: “This is also attached to a record that came another way, so it can't "
+              "be deleted on its own. Hide keeps it out of sight.” and no Delete (documents 2, #1400)",
+              linked_said == ["This is also attached to a record that came another way, so it can't be deleted on its own. Hide keeps it out of sight.", False], linked_said)
+        js("closeDrawer(); docList = null; docLoad()")
+        page.wait_for_function("docList && docList.docs && docList.docs.every(d => d.delete !== 'linked')", timeout=10000)
+        page.wait_for_timeout(300)
+
+        # ---- Delete one of the Add's: asked, deleted, its row gone, a toast, focus on the list
+        gone = js("docRows().find(r => r.e.title === 'chart').doc")
+        page.click(f"#docList .doc-row[data-doc='{gone}']")
+        page.wait_for_selector("#drawer.open #dbody .doc-del button", timeout=10000)
+        page.click("#dbody .doc-del button")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        asked = js("document.querySelector('dialog.sg-ask[open]').textContent")
+        page.locator("dialog.sg-ask[open] button", has_text="Delete").click()
+        page.wait_for_function(f"docList && docList.docs && !docList.docs.some(d => d.doc === {json.dumps(gone)}) && document.activeElement?.classList.contains('doc-row')", timeout=15000)
+        deleted = js(f"""[{rows}, {toasts}, document.getElementById('drawer').classList.contains('open'),
+            document.activeElement === document.querySelector('#docList .doc-row'), !!document.querySelector("#docList .doc-row[data-doc='{gone}']")]""")
+        status = ctx.request.get(base + f"/api/profiles/{pid}/documents/{gone}").status   # (asked outside the page: its 404 isn't a console line)
+        check("…Delete on “chart” asks “Delete chart? Its file and the text found in it go too.”; yes: the drawer closes, its row goes, the toast “Deleted chart.”, "
+              "focus on the list's first row, and its file answers 404 (documents 2, #1400)",
+              "Delete chart?" in asked and "Its file and the text found in it go too." in asked and deleted[0] == ["Bill: Harbor Imaging (fictional)", "clinic photo", "letter", "letter", "page 1"]
+              and "Deleted chart." in deleted[1] and deleted[2:] == [False, True, False] and status == 404, [asked, deleted, status])
+
+        # ---- a document of the main profile's records: no Delete, it came with an import
+        page.goto(base + "/?profile=1#documents")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1 && docList && docList.docs && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        imported = js("docList.docs.find(d => d.delete === 'import' && d.ext === 'pdf')?.doc")   # (a PDF: the sample's HTML letter logs its sandboxed refresh)
+        page.click(f"#docList .doc-row[data-doc='{imported}']")
+        page.wait_for_selector("#drawer.open #dbody .doc-nodel", timeout=10000)
+        main_said = js("[document.querySelector('#dbody .doc-nodel').textContent, !!document.querySelector('#dbody .doc-del')]")
+        check("…a PDF of the main profile's records opened from the tab: no Delete, “This came with an import from … that holds other records, so it "
+              "can't be deleted on its own. Hide keeps it out of sight.” naming its source (documents 2, #1400)",
+              bool(imported) and main_said[0].startswith("This came with an import from ") and main_said[0].endswith(
+                  " that holds other records, so it can't be deleted on its own. Hide keeps it out of sight.")
+              and "from elsewhere" not in main_said[0] and main_said[1] is False, [imported, main_said])
+        js("closeDrawer()")
+        check("…the browser's console lines for those refusals are only the two 409s (already here) and the one 400 (not a document) (documents 2, #1400)",
+              seen == {409: 2, 400: 1}, seen)
+    except Exception as e:
+        check("Add documents (documents 2, #1400) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(documents 2, #1400) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def exif1400(jpeg):
+    """A JPEG with an EXIF block put in after its SOI (a fictional camera's: orientation 1, the make "Fictional Cam"),
+    as a phone camera's picture carries one."""
+    import struct
+    make = b"Fictional Cam\x00"
+    ifd = struct.pack("<H", 2) + struct.pack("<HHII", 0x010F, 2, len(make), 8 + 2 + 24 + 4) + struct.pack("<HHIHH", 0x0112, 3, 1, 1, 0) + struct.pack("<I", 0)
+    tiff = b"II*\x00" + struct.pack("<I", 8) + ifd + make
+    app1 = b"Exif\x00\x00" + tiff
+    return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(app1) + 2) + app1 + jpeg[2:]
+
+
+def scan_pages_1400_check(check, browser, base, cookies):
+    """(documents 2, #1400) Scan pages, as the owner whose cookies are given, on a new profile of their own (deleted
+    after), at 412 px: Add documents shows Scan pages (not at 1400 px); the camera (its picker, given scan.jpg with an
+    EXIF block) three times through Scan pages and Take another, each saying “Page n added” (role status) with focus
+    on Take another, Add off while they wait; a picture taken while Done is on its way isn't added; Done makes one row,
+    “Scanned pages”, a PDF of three pages with no EXIF in it; deleting it, the last document, puts focus on the empty
+    state's button. With two pages taken the dialog fits 412 px and axe finds nothing serious, light and dark. Returns
+    script errors."""
+    errs, seen, name, pid = [], {}, "Sam 1400 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+    photo = exif1400(fixture1400("scan.jpg"))
+    camera = {"name": "IMG_0001.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/?profile={pid}#documents")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+        page.click("#docAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        shown = [js("document.getElementById('docScan').checkVisibility()")]
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(250)
+        shown.append(js("document.getElementById('docScan').checkVisibility()"))
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(250)
+        shown.append(js("document.getElementById('docScan').checkVisibility()"))
+        check("Scan pages (documents 2, #1400): Add documents at 412 px shows Scan pages, at 1400 px doesn't, at 412 px again does",
+              shown == [True, False, True] and js("document.getElementById('docScan').textContent.trim()") == "Scan pages", shown)
+        said = []
+        for n, button in ((1, "#docScan"), (2, "#docScanMore"), (3, "#docScanMore")):
+            with page.expect_file_chooser() as fc:
+                page.click(button)
+            chooser = fc.value
+            chooser.set_files(camera)
+            page.wait_for_function(f"document.getElementById('docScanSaid').textContent === 'Page {n} added'", timeout=15000)
+            said.append(js("""[document.getElementById('docScanSaid').getAttribute('role'), document.activeElement.id, document.getElementById('docAddGo').getAttribute('aria-disabled'),
+                document.getElementById('docScanFirst').checkVisibility()]""") + [chooser.element.get_attribute("id") if chooser.element else None])
+            if n == 2:
+                found = phone_fits(page, "Add documents with two scanned pages, 412 px")
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    page.wait_for_timeout(250)
+                    found += axe_check(page, f"Add documents with two scanned pages, {theme}")[0]
+                js("delete document.documentElement.dataset.theme")
+                check("…with two pages taken the dialog fits 412 px, and axe finds nothing serious, light and dark (documents 2, #1400)", not found, found)
+        check("…the camera's picker (#docScanIn, from Scan pages, then Take another twice), given a photo three times: each says “Page n added” in #docScanSaid "
+              "(role status), focus on Take another, Add off with “Press Done to add the scanned pages first.” (documents 2, #1400)",
+              said == [["status", "docScanMore", "true", True, "docScanIn"]] * 3, said)
+        held = []
+        page.route("**/documents/add", lambda r: held.append(r))
+        page.click("#docScanDone")
+        page.wait_for_function("docAddUI.busy", timeout=10000)
+        deadline = time.time() + 20
+        while not held and time.time() < deadline:
+            page.wait_for_timeout(100)
+        page.set_input_files("#docScanIn", files=[camera])
+        page.wait_for_function("document.getElementById('docScanSaid').textContent.includes('an Add was on its way')", timeout=10000)
+        busy = js("[docAddUI.scan.pages.length, document.getElementById('docScanSaid').textContent, document.getElementById('docScanMore').getAttribute('aria-disabled')]")
+        check("…while Done's Add is on its way (held), a picture taken isn't added: still 3 pages, “That picture wasn't added: an Add was on its way. Take it "
+              "again once it's done.”, Take another off (documents 2, #1400)",
+              len(held) == 1 and busy == [3, "That picture wasn't added: an Add was on its way. Take it again once it's done.", "true"], [len(held), busy])
+        for r in held:
+            r.continue_()
+        page.wait_for_function("!docAddUI && docList && docList.docs && docRows().length === 1 && !!document.querySelector('#docList .doc-row')", timeout=30000)
+        page.unroute("**/documents/add")
+        row = js("docRows().map(r => [r.doc, r.e.title])")
+        page.wait_for_function("document.activeElement?.classList.contains('doc-row')", timeout=10000)
+        check("…after Done, focus is on the scanned document's row in the list (documents 2, #1400)",
+              js("document.activeElement.dataset.doc") == row[0][0], js("document.activeElement.outerHTML.slice(0, 120)"))
+        js("openEvent(docRows()[0].e)")
+        page.wait_for_selector("#drawer.open iframe.doc", timeout=10000)
+        pdf = js(PDF_PAGES1400_JS, js("document.querySelector('#drawer iframe.doc').getAttribute('src')"))
+        check("…Done: one row, “Scanned pages”, a PDF of 3 pages, each a JPEG with no EXIF left in it (the camera's had one) (documents 2, #1400)",
+              len(row) == 1 and row[0][1] == "Scanned pages" and pdf == [3, True, False, 3] and b"Exif\x00" in photo, [row, pdf])
+        # the last document deleted: focus on the empty state's button
+        page.wait_for_selector("#dbody .doc-del button", timeout=10000)
+        page.click("#dbody .doc-del button")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        page.locator("dialog.sg-ask[open] button", has_text="Delete").click()
+        page.wait_for_function("!!document.querySelector('#view-documents .empty-state') && document.querySelector('#view-documents .empty-state').contains(document.activeElement)", timeout=15000)
+        empty = js("[document.activeElement.tagName, document.activeElement.textContent.trim(), document.activeElement.classList.contains('empty-next')]")
+        check("…Delete on it, the last document: the empty state, focus on its button (Upload files) (documents 2, #1400)",
+              empty[1] == "Upload files" and empty[2], empty)
+        check("…no refusal there, so no 409 or 400 in the console (documents 2, #1400)", not seen, seen)
+    except Exception as e:
+        check("Scan pages (documents 2, #1400) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(documents 2, #1400) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def latest_trend_1737_check(check, browser, base, cookies):
     """(#1737) Labs → Latest, period the last 2 years: each row's sparkline is drawn over the 6 months up to its result
     (lab-ledger.js labLedgerCells with no from), so its name, read from the accessibility tree, says the trend over the 6
@@ -31164,6 +31623,12 @@ def main():
             # ---- #1680: an upload left at its review, the page loaded again: listed in Upload files, and on the Overview
             errs1680 = upload_waiting_1680_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1680)", not errs1680, errs1680)
+
+            # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
+            errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Add documents (documents 2, #1400)", not errs1400, errs1400)
+            errs1400 = scan_pages_1400_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Scan pages (documents 2, #1400)", not errs1400, errs1400)
 
         except Skip:   # #1029: a part this run leaves out
             pass
