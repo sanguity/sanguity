@@ -1542,6 +1542,81 @@ def settings_taken_check(browser, base, cookies, check, db_path):
     return errs
 
 
+def stale_error_check(browser, base, cookies, check, db_path):
+    """(#1744) After a failed action, a later success is said alone: the status and alert lines (what a screen reader hears)
+    and the page hold none of the old error. Accounts: a wrong fresh check, then the right one, then Remove; Costs: a
+    plan year past 2200, then a good one. Returns script errors."""
+    import sqlite3
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    heard = """(bad) => [document.getElementById('sgStatus').textContent, document.getElementById('sgAlert').textContent,
+      document.body.innerText.includes(bad)]"""
+    from server import crypto as crypto1744, twofactor as tf1744
+    db = sqlite3.connect(db_path, timeout=30)
+    had_totp = db.execute("SELECT totp_secret FROM users WHERE username=?", (USER,)).fetchone()[0]
+    try:
+        if not had_totp:   # (a second account makes an admin need a second factor of their own)
+            db.execute("UPDATE users SET totp_secret=? WHERE username=?", (crypto1744.enc(tf1744.new_secret()), USER))
+        db.execute("INSERT OR IGNORE INTO users(username, pw_hash, is_admin, created) VALUES('rm1744', 'x', 0, 0)")
+        db.commit()
+        db.execute("UPDATE sessions SET verified_at = 0")
+        db.commit()
+        pg.goto(base + "/settings.html?profile=1#accounts")
+        pg.wait_for_function("document.querySelector('#userList')?.textContent.includes('rm1744')", timeout=20000)
+        row = pg.locator("#userList tr", has_text="rm1744")
+        row.get_by_role("button", name="Manage rm1744").click()
+        row.get_by_role("menuitem", name="Remove account…").click()
+        zone = pg.locator("#userDanger .danger-zone")
+        zone.get_by_label("Type rm1744 to confirm").fill("rm1744")
+        zone.get_by_role("button", name="Remove the account").click()
+        pg.wait_for_selector("#reauth input", state="visible", timeout=10000)
+        pg.fill("#reauth input", "not-the-password-1744")
+        pg.locator("#reauth").get_by_role("button", name="Confirm").click()
+        pg.wait_for_function("document.querySelector('#reauth .msg')?.textContent", timeout=10000)
+        bad = pg.evaluate("document.querySelector('#reauth .msg').textContent")
+        pg.wait_for_timeout(300)
+        pg.fill("#reauth input", PW)
+        pg.locator("#reauth").get_by_role("button", name="Confirm").click()
+        pg.wait_for_function("document.querySelector('#userDanger .dz-msg, #userMsg')?.textContent.includes('Removed rm1744')", timeout=10000)
+        pg.wait_for_timeout(400)
+        got = pg.evaluate(heard, bad)
+        check("Accounts: a wrong fresh check, then the right one and Remove (#1744): the status line says only “Removed rm1744.”, the alert line and the page hold none of the old error",
+              bool(bad) and "Removed rm1744" in got[0] and bad not in got[0] and bad not in got[1] and not got[2], [bad, got])
+        db.execute("DELETE FROM users WHERE username='rm1744'")
+        db.commit()
+        # Costs, Add a plan year: refused, then saved
+        pg.goto(base + "/?profile=1#costs")
+        pg.wait_for_selector("#planAdd", timeout=20000)
+        pg.click("#planAdd")
+        pg.wait_for_selector("#planEdit", timeout=5000)
+        pg.fill("#plan-start", "1800-01-01")
+        pg.fill("#plan-deductible", "1000")
+        pg.fill("#plan-oop", "5000")
+        pg.click("#planEdit button:text-is('Save')")
+        pg.wait_for_function("document.getElementById('planMsg')?.textContent.includes('1900')", timeout=10000)
+        bad = pg.evaluate("document.getElementById('planMsg').textContent")
+        pg.wait_for_timeout(300)
+        pg.fill("#plan-start", "2031-01-01")
+        pg.click("#planEdit button:text-is('Save')")
+        pg.wait_for_function("!document.getElementById('planEdit')", timeout=10000)
+        pg.wait_for_timeout(400)
+        got = pg.evaluate(heard, bad)
+        check("Costs, Add a plan year: refused, then saved (#1744): the status line says only “Plan year saved.”, the alert line and the page hold none of the old error",
+              bool(bad) and "Plan year saved." in got[0] and bad not in got[0] and bad not in got[1] and not got[2], [bad, got])
+        pg.evaluate("""DATA.oop.plans.map(p => api(`profiles/${PROFILE.id}/costs/plans/${p.id}`, {method: 'DELETE'}))""")
+        pg.wait_for_timeout(300)
+    finally:
+        db.execute("DELETE FROM users WHERE username='rm1744'")
+        if not had_totp:
+            db.execute("UPDATE users SET totp_secret=NULL WHERE username=?", (USER,))
+        db.commit()
+        db.close()
+        ctx.close()
+    return errs
+
+
 def signin_moved_check(browser, base, cookies, check):
     """(#1119, the owner's decision) Sign-in rules and Sign-in provider are Accounts and sign-in's, after People (General's
     Security and Sign-in provider before): General no longer holds them, their old addresses open them there, and the
@@ -8446,6 +8521,8 @@ def main():
             check("…nor where what was taken from the environment is said (#1158)", not errs1158, errs1158)
             errs1119m = signin_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1119) Accounts and sign-in
             check("…nor in Accounts and sign-in (#1119)", not errs1119m, errs1119m)
+            errs1744 = stale_error_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check, os.path.join(TMP, "sanguity.db"))
+            check("…nor where a success follows a failure (#1744)", not errs1744, errs1744)
             errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
