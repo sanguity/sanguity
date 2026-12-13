@@ -557,6 +557,8 @@ def _save(db, j):
                          ip=_ips.get(jid), actor=None if who else "removed account")
             db.execute("UPDATE jobs SET state='done', stage=NULL, import_id=?, summary=?, finished=? WHERE id=?",
                        (iid, crypto.enc(json.dumps(summary)), dbm.now(), jid))
+            if iid is not None and getattr(mod, "CHOOSES", None):   # (#1164) its file goes with the "done", not after it
+                _drop_read(db, pid, upload_id, jid, names)
             from . import sync   # the first pull of a connected source (#91): its import and cursor go to the connection
             sync.first_saved(db, jid, iid)
     if cancelled:
@@ -565,8 +567,6 @@ def _save(db, j):
     _remove(path)
     if iid is None:   # a first pull that kept nothing (#547)
         _drop_upload(db, pid, upload_id, jid)
-    elif getattr(mod, "CHOOSES", None):
-        _drop_read(db, pid, upload_id, jid, names)
 
 
 def _remember_choice(db, pid, fmt, applied, uid):
@@ -577,13 +577,13 @@ def _remember_choice(db, pid, fmt, applied, uid):
 
 def _drop_read(db, pid, upload_id, jid, names):
     """(#1164) A payments file's rows are saved (only the chosen): the file read is deleted, and its upload with it once
-    no file is left, unless another job uses it. The history keeps the names (summary["files"])."""
+    no file is left, unless another job uses it. In the save's transaction, so the job is never "done" with the file
+    still in its upload (Export everything holds it back only until then); the sealed file goes once that commits. The
+    history keeps the names (summary["files"])."""
     if _used_elsewhere(db, upload_id, jid):
         return
     with contextlib.suppress(uploads.UploadError):
-        uploads.drop_files(db, pid, upload_id, names)
-        if not uploads.manifest(db, pid, upload_id):
-            uploads.discard(db, pid, upload_id)
+        uploads.take_out(db, pid, upload_id, names)
 
 
 # ---------------------------------------------------------------- preview: confirm or discard
