@@ -46,6 +46,7 @@ person's records appear in this repository.
 | Medications | Every medication in the records and those you add yourself, current and past, with its doses, dose changes and pharmacy fills; Stopped taking (a day and, if you like, why) moves one to Past with its history and ends its schedule, and Started again takes it up again; a schedule for each (times and amounts on the days you choose, or as needed), Today's doses to log, and a log of the doses taken, taken late or skipped |
 | Labs | Lab results against reference ranges: first each lab's latest result (Latest, where Labs opens till you pick another view; its Show picks Everything, with results new since you last looked tagged New, only what's new since you last looked, or the latest draw day with a link to that day's results, kept for your account); as charts over time (each with a table of its values), with procedures, imaging and your milestones marked, and saved views of the labs you chart together; or as a heatmap of every draw, one row per lab; a name filter beside the list of labs narrows either; a "?" beside a lab opens a short explanation of what the test measures and why it's done, or links to a plain-language page about it (MedlinePlus) |
 | Costs | A summary of one plan or calendar year (your share of claims, what you paid for care, premiums on a line of their own, what's not yet paid, the deductible and out-of-pocket max, HSA and FSA totals); insurance claims by month or year, type of care and provider; payments and bills, matched to claims and counted once, with a tax-year report. Payments are typed in or uploaded as a spreadsheet: Sanguity doesn't connect to banks, cards or HSA accounts |
+| Household | One screen for caregivers, for an account that looks after two or more profiles: for each profile it can see, today's doses to log and the next appointments and follow-ups; an optional start page |
 
 ![Labs: blood counts dipping through treatment cycles, with milestone markers](docs/screenshots/trends.png)
 
@@ -129,6 +130,9 @@ Switching the **profile** in its menu switches it on every page.
 - **Several people, one install.** Each person who signs in has their own account, and each person whose health is
   tracked has a **profile**. One account can look after several profiles (a parent and a child), and a profile can
   be shared with several accounts (a caregiver), each as **owner**, **editor** or **viewer**.
+- **Household**: one screen for caregivers, with today's doses and the next appointments and follow-ups for each
+  profile the account can see. Doses can be logged and follow-ups marked done there (by owners and editors), you
+  choose which profiles it lists, and it can optionally be your start page.
 - **Share links**: a read-only, expiring link to chosen parts of a profile for a clinician or relative, revocable
   any time, every view logged ([Share links](#share-links)).
 - A printable **visit summary** (PDF) to bring to an appointment: your allergies and conditions as the records list

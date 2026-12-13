@@ -582,6 +582,15 @@ The `units` setting (#41) is a user's row, plain JSON (`{"lab", "weight", "tempe
 from aren't stored: each lab series the page loads carries its exact ones (`conv`, from `server/units.py`) when the
 records are put together, and the page converts as it draws, keeping what was reported.
 
+Household (#1669, `server/household.py`) keeps nothing of its own: it reads each profile's records as the profile's own
+pages do, and no table or schema step was added. Its two choices are the person's own settings (user rows, plain JSON,
+changed under Settings → You → Display or in Household's **Choose profiles**; an admin can't set them for someone else):
+`household.left` (the profiles left off Household: a list of profile numbers, whole numbers, each once, at most 500; default
+none chosen, which leaves off only the demo profile; once saved, the list is exactly the profiles left off;
+numbers of profiles the account isn't on are ignored when read and dropped
+when it is next saved) and `household.start` (on or off, default off: open Household, not the last profile,
+when signing in or opening Sanguity, while the account looks after two or more profiles; the demo profile doesn't count).
+
 Reference ranges from settings (#44, `server/ranges.py`) are an ordinary profile setting, sealed: `ranges.overrides`
 (a list of `{lab, unit, sex: "any"|"female"|"male", ageFrom, ageTo, low, high}`, ages in whole years and inclusive,
 either end open), applied when the page or the visit summary reads the records, never written into them. The birth
