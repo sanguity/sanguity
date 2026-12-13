@@ -165,17 +165,25 @@ def _holds_value(text, lay):
     return "whole" if whole else ""
 
 
+def _q(text, most):
+    """What a check quotes of the page, cut to `most` characters ending in "…" when longer, so a noisy line's words always
+    fit what importers._scan_ok allows. Only what is quoted is cut: a value read is never clipped or changed."""
+    text = str(text)
+    return text if len(text) <= most else text[:most - 1] + "…"
+
+
 def _checks(r, lay, removed, confs, line):
     """The reading checks of one recognised row (addendum §2), in CODES order. confs: [(start, end, conf)] of the
     line's words, or None when not known."""
     out, mark = [], getattr(lay, "DECIMAL_COMMA", None)
     value, rng, flag = r["value"], r["range"], r["flag"]
+    qv, qr, qf = _q(value, 60), _q(rng, 60), _q(flag, 60)   # what the words below quote; the checks read the whole
     say = lambda code, words: out.append({"code": code, "words": words})   # noqa: E731
     words = [(c, line[s:e]) for s, e, c in (confs or []) if not _STRAY_TOKEN.fullmatch(line[s:e])]
     if words:
         c, w = min(words, key=lambda x: x[0])
         if c < UNSURE_BELOW:
-            say("unsure", f'Text recognition was unsure of "{w}" on this line.')
+            say("unsure", f'Text recognition was unsure of "{_q(w, 60)}" on this line.')
     cmp = common.comparator(value)
     x = common.value_number(value, mark)
     lo, hi, edge = common.range_text(rng, mark, whole=True)
@@ -184,31 +192,31 @@ def _checks(r, lay, removed, confs, line):
         big = next((f for f in (10, 100) if inside(x / f)), None)
         small = next((f for f in (10, 100) if inside(x * f)), None)
         if big:
-            say("tenfold", f'Read as "{value}", about {_TIMES[big]} the printed range ({rng}). A lost decimal point reads this way.')
+            say("tenfold", f'Read as "{qv}", about {_TIMES[big]} the printed range ({qr}). A lost decimal point reads this way.')
         elif small:
-            say("tenfold", f'Read as "{value}", about {_PART[small]} of the printed range ({rng}). '
+            say("tenfold", f'Read as "{qv}", about {_PART[small]} of the printed range ({qr}). '
                            "A missed digit or a misplaced decimal point reads this way.")
     if x is not None and (lo is not None or hi is not None):
         want = max((_decimals(m.group(), mark) for m in re.finditer(common.NUMBER, rng)), default=0)
         got = _decimals(value[len(re.match(rf"\s*(?:{common.BOUNDS})?\s*", value).group()):], mark)
         if got < want or want == 0 < got or got >= want + 2:   # fewer than the range's, any against whole numbers, or two more
-            say("decimals", f'Read as "{value}" with {"no" if got == 0 else got} decimal place{"" if got == 1 else "s"}, '
-                            f'where the printed range ({rng}) has {want or "none"}.')
+            say("decimals", f'Read as "{qv}" with {"no" if got == 0 else got} decimal place{"" if got == 1 else "s"}, '
+                            f'where the printed range ({qr}) has {want or "none"}.')
     if x is not None and (lo is not None or hi is not None):
         printed = common._FLAG_WAY.get(common.flag_word(flag)) if flag else None
         way = common.range_flag(x, lo, hi, cmp, edge)
         if printed in ("H", "L") and printed != way:
-            say("flag", f'Read with the flag "{flag}", which doesn\'t fit "{value}" against the printed range ({rng}).')
+            say("flag", f'Read with the flag "{qf}", which doesn\'t fit "{qv}" against the printed range ({qr}).')
         elif not flag and way in ("H", "L"):
-            say("flag", f'Read with no flag, though "{value}" is outside the printed range ({rng}).')
+            say("flag", f'Read with no flag, though "{qv}" is outside the printed range ({qr}).')
     if x is not None and lo is None and hi is None:
         say("norange", "Its range wasn't read, so the value couldn't be checked against it: compare it with the report.")
     if r.get("_glued"):
-        say("glued", f'The value and its flag were read run together ("{r["_glued"]}").')
+        say("glued", f'The value and its flag were read run together ("{_q(r["_glued"], 60)}").')
     specks = list(removed) + [m.group() for k in ("name", "value", "flag", "unit", "range")
                               for m in _EDGE_SPECK.finditer(str(r.get(k) or ""))]   # and those glued to a cell's word: "mmol/L:"
     if specks:
-        shown = ", ".join(f'"{t}"' for t in specks[:5]) + (f" and {len(specks) - 5} more" if len(specks) > 5 else "")
+        shown = ", ".join(f'"{_q(t, 10)}"' for t in specks[:5]) + (f" and {len(specks) - 5} more" if len(specks) > 5 else "")
         say("stray", f"Stray marks were read on this line ({shown}). Specks on a page can hide a decimal point.")
     return out
 
@@ -395,5 +403,5 @@ def read(pages, sources, marks, lay):
                      "checks": checks, "span": _value_span(text, r["value"], keep)})
     unread.sort(key=lambda u: (u[0], u[1]))
     return {"results": kept, "meta": meta, "problems": problems, "rows": rows,
-            "unread": [{"ref": f"u{k}", "page": p, "line": n, "text": t, "why": {"code": c, "words": w}}
+            "unread": [{"ref": f"u{k}", "page": p, "line": n, "text": _q(t, 2_000), "why": {"code": c, "words": w}}
                        for k, (p, n, t, c, w) in enumerate(unread, 1)]}
