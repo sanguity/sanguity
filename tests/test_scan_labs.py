@@ -1149,21 +1149,22 @@ class RealTesseract(unittest.TestCase):
     2026-12-13; 15 is the goal). Read as TesseractLines reads CI's saved lines: scan_read.read([texts], ["ocr"],
     [marks], quest)."""
 
-    read = {}   # ext -> (seen, counts, extra, page, got): Tesseract runs once for both tests
-
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):   # Tesseract reads both formats once for both tests, all or nothing: a read that fails errs both
         for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract, in place of the stand-in
                   mock.patch.object(ocr, "TESSDATA", os.environ.get("SANGUITY_TEST_TESSDATA", "/usr/share/tessdata"))):  # weakened: the image's language data
             p.start()
-            self.addCleanup(p.stop)
+            cls.addClassCleanup(p.stop)
+        cls.read = cls.scanned()
 
-    def scanned(self):
-        if self.read:
-            return self.read
+    @classmethod
+    def scanned(cls):
+        """{ext: (seen, counts, extra, page, got)} for "png" and "pdf"."""
+        out = {}
         png_path = os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png")
         with open(png_path, "rb") as f:
             w, h, depth, ctype, rows = unpng(f.read(), any_filter=True)   # ImageMagick filters rows as it likes, png:compression-filter=0 or not
-        self.assertEqual((depth, ctype), (8, 0))
+        assert (depth, ctype) == (8, 0), (depth, ctype)
         pdf = os.path.join(TMP, "quest-scan.pdf")
         generate.write(pdf, [], image=(w, h, b"".join(rows)))   # the same page as a scanner's PDF keeps it
         for path, ext in ((png_path, "png"), (pdf, "pdf")):
@@ -1174,11 +1175,12 @@ class RealTesseract(unittest.TestCase):
             seen, extra = accounted(page, got)
             counts = {k: sum(1 for v in seen.values() if v == k) for k in ("exact", "marked", "unread", "LOST", "WRONG")}
             print(f"\n{ext}: {counts}", file=sys.stderr)
-            self.read[ext] = (seen, counts, extra, page, got)
-        return self.read
+            out[ext] = (seen, counts, extra, page, got)
+        return out
 
     def test_the_scanned_report(self):
-        for ext, (seen, counts, extra, page, got) in self.scanned().items():
+        self.assertEqual(sorted(self.read), ["pdf", "png"])   # both formats read and checked
+        for ext, (seen, counts, extra, page, got) in self.read.items():
             texts = [l["text"] for l in page["lines"]]
             self.assertEqual((len(truth_places()), len(seen), sum(counts.values())), (20, 20, 20), ext)   # every truth row is placed and counted: the floor can't pass vacuously
             self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), (ext, seen, texts))
@@ -1190,8 +1192,26 @@ class RealTesseract(unittest.TestCase):
 
     @unittest.expectedFailure   # weakened: owner accepted 14 of 20 on 2026-12-13; 15 is the goal
     def test_the_goal_of_15_read(self):
-        for ext, (seen, counts, _, _, _) in self.scanned().items():
+        for ext, (seen, counts, _, _, _) in self.read.items():
             self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen))   # an unexpected success says it's met
+
+
+class RealTesseractHarness(unittest.TestCase):
+    """RealTesseract's own harness, with a stand-in read: a format whose read fails fails the run, never leaving the
+    other format checked alone (re-review of 3c5bc01d..b27baf1c)."""
+
+    def test_a_failed_read_of_either_format_fails_the_run(self):
+        page = {"lines": ocr_lines.lines(placed(generate.quest()[0], 0.4)), "source": "ocr", "picture": ("image/png", b"")}
+        def layout(path, ext):
+            if ext == "pdf":
+                raise RuntimeError("the pdf read failed")
+            return {"pages": [page]}
+        case = type("Run", (RealTesseract,), {"__unittest_skip__": False})
+        with mock.patch.dict(os.environ, {"SANGUITY_TEST_TESSERACT": "/nonexistent/tesseract"}), \
+                mock.patch.object(ocr, "layout", layout):   # weakened: a stand-in read, png placed and pdf failing; RealTesseract's checks themselves run
+            result = unittest.TestResult()
+            unittest.defaultTestLoader.loadTestsFromTestCase(case).run(result)
+        self.assertTrue(result.errors or result.failures, (result.errors, result.failures, result.unexpectedSuccesses))
 
 
 if __name__ == "__main__":
