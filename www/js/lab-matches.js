@@ -75,6 +75,7 @@ async function drawLabMatches(p, focus) {
   const card = $("#labmatches"), body = $("#labmatchesBody"), msg = $("#labmatchesMsg");
   card.hidden = false;
   $("#lmImport").href = `import.html?profile=${p.id}`;
+  $("#lmImport").closest("p").hidden = sgDemo();   // (demo mode) import.html isn't served there
   let d;
   try { d = await lmCall(`profiles/${p.id}/labmaps`); }
   catch (e) { body.replaceChildren(); sayIn(msg, e.message, true); return; }

@@ -871,6 +871,7 @@ DEMO_APP = None   # [subprocess.Popen, base_url] once started
 DEMO_EXPECTED_HTTP = {("PUT", "/api/profiles/{n}/latest/seen", 403),
                       ("PUT", "/api/settings/user/dates.timeZone", 403), ("PUT", "/api/settings/user/dates.format", 403)}
 DEMO_SERVED = ("index.html", "settings.html", "sharing.html", "guide.html", "household.html")
+DEMO_NOT_SERVED = ("setup.html", "admin.html", "import.html", "sources.html", "connect.html", "share.html")
 
 
 def demo_app():
@@ -1076,6 +1077,71 @@ def demo_quiet_pages_check(browser, base, cookies, check):
     check("demo: opening every page and records tab shows no toast", not any(toasts.values()), toasts)
     check("demo: …and no script error", not seen["errors"], seen["errors"])
     check("demo: …and no refused or missing /api/ answer but the expected ones", set(seen["http"]) <= DEMO_EXPECTED_HTTP, sorted(set(seen["http"]) - DEMO_EXPECTED_HTTP))
+    pg.context.close()
+
+
+def demo_palette_titles(pg, q):
+    """The command palette's result titles for q on a demo page: opened by its shortcut, typed into, closed again."""
+    pg.keyboard.press("Control+k")
+    pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+    pg.wait_for_timeout(600)   # (who's signed in, asked as it opens)
+    pg.fill("#palQ", q)
+    pg.wait_for_timeout(300)
+    out = pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
+    pg.keyboard.press("Escape")
+    return out
+
+
+def demo_menus_check(browser, base, cookies, check):
+    """(demo-mode 6) Your menu in the demo: Dark mode / Light mode changes the theme in this browser, with no request
+    and no toast, and the next page keeps it; no Log out; the profile menu and the column have no Sources; the palette
+    finds no Sources page and no Password."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && localStorage.getItem('sg-demo') === '1'")
+    puts = []
+    pg.on("request", lambda r: r.method == "PUT" and "/api/settings/user/theme" in r.url and puts.append(r.url))
+    menu_click(pg, "#theme")
+    pg.wait_for_timeout(500)
+    theme = pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('ht-theme'), document.querySelectorAll('#sgToasts .sg-toast').length]")
+    pg.goto(demo + "/settings.html")
+    demo_until(pg, "!!document.getElementById('demoBanner')")
+    kept = pg.evaluate("document.documentElement.dataset.theme")
+    check("demo: your menu's Dark mode switches this browser's theme, asks the server nothing, says no toast, and the next page keeps it",
+          theme[0] == "dark" and theme[1] == "dark" and theme[2] == 0 and not puts and kept == "dark", [theme, puts, kept])
+    pg.goto(demo + "/sharing.html")
+    demo_until(pg, "!!document.getElementById('demoBanner')")
+    pg.wait_for_timeout(800)
+    hidden = pg.evaluate("['#logout', '#sourcesLink'].map(s => document.querySelector(s)?.hidden)")
+    manage = pg.evaluate("[...document.querySelectorAll('.side-manage a')].filter(a => a.checkVisibility()).map(a => a.getAttribute('href'))")
+    check("demo: no Log out in your menu, and no Sources in the profile menu or the column",
+          hidden == [True, True] and not any(h.startswith("sources.html") for h in manage) and bool(manage), [hidden, manage])
+    found = {q: demo_palette_titles(pg, q) for q in ("sources", "password")}
+    check("demo: the command palette offers no Sources page and no Password",
+          not any("Sources" in t for t in found["sources"]) and not any(t.startswith("Password") for t in found["password"]), found)
+    check("demo: …and no script error", not seen["errors"], seen["errors"])
+    pg.context.close()
+
+
+def demo_links_check(browser, base, cookies, check):
+    """(demo-mode 6) Every link in sight on each page with content, its menus opened, goes to a page the demo serves;
+    the pages it doesn't serve answer 404."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    bad = {}
+    for p in DEMO_SERVED:
+        pg.goto(demo + "/" + p)
+        demo_until(pg, "!!document.getElementById('demoBanner')")
+        pg.wait_for_timeout(800)
+        hrefs = pg.evaluate("""[...document.querySelectorAll('a[href]')].filter(a => a.checkVisibility() || a.closest('[role=menu], .menu-list'))
+            .filter(a => !a.closest('[hidden]'))
+            .map(a => new URL(a.getAttribute('href'), location.href)).filter(u => u.origin === location.origin).map(u => u.pathname.slice(1))""")
+        bad[p] = sorted({h for h in hrefs if h in DEMO_NOT_SERVED})
+    check("demo: no link on a page with content, its menus' included, goes to a page the demo doesn't serve",
+          not any(bad.values()), bad)
+    status = {p: pg.request.get(demo + "/" + p).status for p in DEMO_NOT_SERVED}
+    check("demo: setup, admin, import, sources, connect and share pages answer 404", set(status.values()) == {404}, status)
     pg.context.close()
 
 
@@ -10731,6 +10797,8 @@ def main():
             demo_toast_check(browser, base, demo_cookies, check)
             demo_quiet_pages_check(browser, base, demo_cookies, check)
             demo_settings_check(browser, base, demo_cookies, check)
+            demo_menus_check(browser, base, demo_cookies, check)
+            demo_links_check(browser, base, demo_cookies, check)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:
