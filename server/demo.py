@@ -57,9 +57,11 @@ VISITOR_META, OWNER_META = "demo_visitor", "demo_owner"   # the meta rows naming
 NOT_DEMO_ONLY_SAID = "Demo mode runs only on an install with no records of its own. Start it on an empty data folder."
 PAGES_SAID = ("Demo mode needs the app to serve its own pages: set SANGUITY_SERVE_STATIC=1 or turn on built-in HTTPS, "
               "and publish the app's port, not nginx's.")
-PROXIES_SAID = ("Demo mode needs FORWARDED_ALLOW_IPS to name your proxy's own address, never * (every address): with *, "
-                "anyone can claim any address in X-Forwarded-For, and the per-address limits would count nothing. "
-                "SANGUITY_DEPLOYMENT (as compose.release.yaml sets it) makes * the default, so set FORWARDED_ALLOW_IPS too.")
+PROXIES_SAID = ("Demo mode needs FORWARDED_ALLOW_IPS to name your proxy's own address, never * or a network of every "
+                "client: with those, anyone can claim any address in X-Forwarded-For, and the per-address limits would "
+                "count nothing. Set FORWARDED_ALLOW_IPS to the proxy's address in the environment (SANGUITY_DEPLOYMENT, as "
+                "compose.release.yaml sets it, makes * the default); where this install took a value in before, also run "
+                "python -m server.manage config set FORWARDED_ALLOW_IPS ADDRESS.")
 STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
 RESET_ONLY_SAID = ("demo reset runs only in demo mode (SANGUITY_DEMO=1): on any other install the demo profile is a "
@@ -285,19 +287,30 @@ def check_serving(serves: bool) -> None:
         raise SystemExit(PAGES_SAID)
 
 
+MAPPED = ipaddress.ip_network("::ffff:0:0/96")   # every IPv4 client, as a server bound to :: sees it
+WIDEST = 3   # a network this short or shorter (2000::/3 is all of global IPv6) trusts real clients at large
+
+
 def trusts_everyone(text) -> bool:
-    """Whether trusted-proxies text (FORWARDED_ALLOW_IPS, as uvicorn reads it) trusts every address: *, a /0 network,
-    or networks that together cover every IPv4 or IPv6 address. Entries that aren't addresses are left aside."""
+    """Whether trusted-proxies text (FORWARDED_ALLOW_IPS, as uvicorn reads it) trusts every client, or a share of the
+    internet no proxy needs: *, a network of WIDEST bits or fewer (IPv4 or IPv6, also as networks that together make
+    one), or one holding every IPv4-mapped address (::ffff:0:0/96). An IPv4-mapped network counts as its IPv4 one.
+    Entries that aren't addresses are left aside."""
     nets = []
     for item in (str(text or "")).split(","):
         item = item.strip()
         if item == "*":
             return True
         try:
-            nets.append(ipaddress.ip_network(item, strict=False))
+            n = ipaddress.ip_network(item, strict=False)
         except ValueError:
             continue
-    return any(n.prefixlen == 0 for version in (4, 6)
+        if n.version == 6 and n.supernet_of(MAPPED):
+            return True
+        if n.version == 6 and n.subnet_of(MAPPED):   # ::ffff:a.b.c.d/N is a.b.c.d/(N-96)
+            n = ipaddress.ip_network((int(n.network_address) & 0xFFFFFFFF, n.prefixlen - 96))
+        nets.append(n)
+    return any(n.prefixlen <= WIDEST for version in (4, 6)
                for n in ipaddress.collapse_addresses(n for n in nets if n.version == version))
 
 

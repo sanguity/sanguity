@@ -603,7 +603,12 @@ def start(now=None, say=_say):
             say(f"[settings] {err}: the values in force are kept until it can be read")
             _started = dict(_last_good)
             return dict(_started)
-        if take_environment(doc, now, say):
+        took = take_environment(doc, now, say)
+        if config.DEMO:   # (#1176) before anything is written: a refused demo start takes nothing in, so setting it right works
+            from . import demo
+            will = clean(doc.get("good")) if doc.get("trying") or "pending" not in doc else clean(doc.get("pending"))
+            demo.check_proxies(will.get("FORWARDED_ALLOW_IPS", DEFS["FORWARDED_ALLOW_IPS"].default))
+        if took:
             try:
                 write_doc(doc)
             except OSError as e:
