@@ -12,8 +12,11 @@ columns cut to fit. The output is bytes, built in memory: nothing is written to 
     pdf_bytes = doc.output()
 
 Coordinates are PDF points (1/72 inch) from the bottom-left corner of the page.
+
+from_jpegs (documents 2, #1400) writes one PDF of photos, a page each at DPI, each JPEG put in as it is (never decoded),
+the page turned by /Rotate so a phone's portrait photo stands upright; no information dictionary, no dates.
 """
-import re, unicodedata, zlib
+import re, struct, unicodedata, zlib
 
 WIDTH, HEIGHT = 612, 792   # US Letter
 
@@ -271,3 +274,95 @@ class Document:
         out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
         out += b"trailer\n<< /Size %d /Root %d 0 R /Info %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, catalog, info, xref)
         return bytes(out)
+
+
+# ---------------------------------------------------------------- one PDF of photos (documents 2, #1400)
+
+DPI = 150   # a photo's pixels to the page's size: 150 to the inch
+ROTATIONS = (0, 90, 180, 270)
+_COLOURS = {1: b"/DeviceGray", 3: b"/DeviceRGB"}
+
+
+def _frame(data):
+    """(width, height, bits, components) from a JPEG's frame header, walking its markers as ocr._jpeg does; ValueError
+    when it isn't a JPEG or has no frame header before its picture."""
+    if data[:3] != b"\xff\xd8\xff":
+        raise ValueError("not a JPEG")
+    i, n = 2, len(data)
+    while i + 1 < n:
+        if data[i] != 0xFF:
+            break
+        m = data[i + 1]
+        if m == 0xFF:   # fill byte
+            i += 1
+        elif m in (0x01, 0xD8) or 0xD0 <= m <= 0xD7:
+            i += 2
+        elif m in (0xD9, 0xDA):   # the picture's end or its data, before any frame header
+            break
+        elif i + 4 > n:
+            break
+        else:
+            size = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if size < 2:
+                break
+            if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):   # a frame's start
+                if size < 8 or i + 10 > n:
+                    break
+                bits, h, w, comps = struct.unpack(">BHHB", data[i + 4:i + 10])
+                return w, h, bits, comps
+            i += 2 + size
+    raise ValueError("a JPEG without a frame header")
+
+
+def _points(px):
+    """px pixels at DPI as PDF points, written exactly (px * 72 / 150 has at most two decimals)."""
+    hundredths = px * 7200 // DPI
+    return b"%d.%02d" % divmod(hundredths, 100) if hundredths % 100 else b"%d" % (hundredths // 100)
+
+
+def from_jpegs(pages):
+    """One PDF of [(jpeg bytes, rotate)], a page each, in order: the JPEG an image (/DCTDecode) whose stream is its bytes
+    unchanged, drawn over the whole page, which is its pixels at DPI; rotate (0, 90, 180 or 270) the page's /Rotate.
+    No information dictionary and no dates, so the same pages give the same bytes. ValueError for an empty list, a JPEG
+    without a frame header, one of other than 8 bits or of other than 1 (grey) or 3 (colour) components, or another
+    rotation."""
+    if not pages:
+        raise ValueError("no pages")
+    objs = []   # object n is objs[n - 1]
+
+    def add(body):
+        objs.append(body)
+        return len(objs)
+
+    catalog = add(None)
+    parent = add(None)
+    kids = []
+    for jpeg, rotate in pages:
+        w, h, bits, comps = _frame(jpeg)
+        if bits != 8:
+            raise ValueError("a JPEG of other than 8 bits")
+        if comps not in _COLOURS:
+            raise ValueError("a JPEG of other than 1 or 3 components")
+        if not w or not h:
+            raise ValueError("a JPEG without its size in its frame header")
+        if rotate not in ROTATIONS:
+            raise ValueError("a page turned other than 0, 90, 180 or 270 degrees")
+        W, H = _points(w), _points(h)
+        draw = b"q " + W + b" 0 0 " + H + b" 0 0 cm /Im0 Do Q"
+        content = add(b"<< /Length %d >>\nstream\n" % len(draw) + draw + b"\nendstream")
+        image = add(b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 "
+                    b"/Filter /DCTDecode /Length %d >>\nstream\n" % (w, h, _COLOURS[comps], len(jpeg)) + jpeg + b"\nendstream")
+        kids.append(add(b"<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Rotate %d /Contents %d 0 R "
+                        b"/Resources << /XObject << /Im0 %d 0 R >> >> >>" % (parent, W, H, rotate, content, image)))
+    objs[catalog - 1] = b"<< /Type /Catalog /Pages %d 0 R >>" % parent
+    objs[parent - 1] = b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids) + b"] /Count %d >>" % len(kids)
+
+    out, offsets = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"), []
+    for n, body in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, catalog, xref)
+    return bytes(out)

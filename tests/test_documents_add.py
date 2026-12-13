@@ -6,7 +6,7 @@ Fictional data only.
 
   python3 tests/test_documents_add.py
 """
-import base64, contextlib, hashlib, io, json, os, sys, tempfile, unittest
+import base64, contextlib, hashlib, io, json, os, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,9 +21,10 @@ for d in ("records", "keys", "bin", "tessdata", "backups"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
 
+import pypdf   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import atrest, config, crypto, db as dbm, doc_sha, main, ocr, profiles as prof  # noqa: E402
+from server import atrest, config, crypto, db as dbm, doc_sha, journal_photos, main, ocr, pdfdoc, profiles as prof  # noqa: E402
 
 db = None
 
@@ -166,6 +167,60 @@ class Backfill(unittest.TestCase):
         with mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=False) as st:
             self.assertEqual(ocr._turn(db), 1.0)
         st.assert_called_once()
+
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "ocr")
+with open(os.path.join(FIXTURES, "scan.jpg"), "rb") as _f:
+    SCAN = _f.read()
+with open(os.path.join(FIXTURES, "scan.png"), "rb") as _f:
+    PNG = _f.read()
+
+
+def turned(jpeg, v):
+    """The JPEG with an EXIF block holding only orientation v, right after its start, as a phone writes it."""
+    return jpeg[:2] + journal_photos._orientation_exif(v) + jpeg[2:]
+
+
+def cmyk_jpeg():
+    """SCAN with its frame header saying four components (a CMYK JPEG)."""
+    i = 2
+    while not (0xC0 <= SCAN[i + 1] <= 0xCF and SCAN[i + 1] not in (0xC4, 0xC8, 0xCC)):
+        i += 2 + int.from_bytes(SCAN[i + 2:i + 4], "big")
+    return SCAN[:i + 9] + b"\x04" + SCAN[i + 10:]
+
+
+class Pages(unittest.TestCase):
+    """One document of photos (pdfdoc.from_jpegs): each JPEG put in as it is, a page of its own, in order, turned
+    upright by its EXIF orientation, which PDF readers ignore."""
+
+    def test_four_photos_make_four_pages(self):
+        pdf = pdfdoc.from_jpegs([(SCAN, 0)] * 4)
+        r = pypdf.PdfReader(io.BytesIO(pdf))
+        self.assertEqual(len(r.pages), 4)
+        w, h = ocr.dimensions(SCAN)[0]
+        self.assertEqual([float(x) for x in r.pages[0].mediabox[2:]], [w * 72 / 150, h * 72 / 150])
+        img = r.pages[0]["/Resources"]["/XObject"]["/Im0"].get_object()
+        self.assertEqual((img["/Filter"], img.get_data()[:2]), ("/DCTDecode", b"\xff\xd8"))
+        self.assertIn(SCAN, pdf)                                      # put in as it is, never decoded
+        self.assertNotIn(b"/Info", pdf); self.assertNotIn(b"/CreationDate", pdf)
+        self.assertEqual(pdf, pdfdoc.from_jpegs([(SCAN, 0)] * 4))     # the same pages, the same bytes
+
+    def test_the_text_reader_reads_every_page(self):
+        got = [h for h, _ in ocr._pdf_pages(pdfdoc.from_jpegs([(SCAN, 0)] * 4), time.monotonic() + 60)]
+        self.assertEqual(got[0], {"count": 4})
+        self.assertEqual([h.get("image") for h in got[1:]], ["jpg"] * 4)
+
+    def test_a_turned_photo_makes_an_upright_page(self):
+        for v, deg in ((1, 0), (6, 90), (3, 180), (8, 270)):
+            photo = journal_photos.strip(turned(SCAN, v))[0]
+            self.assertEqual(journal_photos.orientation(photo), v)
+            page = pypdf.PdfReader(io.BytesIO(pdfdoc.from_jpegs([(photo, journal_photos.ROTATE.get(v, 0))]))).pages[0]
+            self.assertEqual(page.rotation, deg)
+
+    def test_what_cant_be_a_page(self):
+        for bad in ([], [(b"\xff\xd8\xff\xe0" + b"\x00" * 40, 0)], [(cmyk_jpeg(), 0)], [(PNG, 0)]):
+            with self.assertRaises(ValueError):
+                pdfdoc.from_jpegs(bad)
 
 
 if __name__ == "__main__":

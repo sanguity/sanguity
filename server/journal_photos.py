@@ -267,6 +267,39 @@ def strip(data):
     return clean, kind, [k for k in REMOVED if k in found]
 
 
+# How far a page is turned (pdfdoc.from_jpegs' rotate) so a JPEG of each EXIF orientation stands upright; a mirrored
+# one (2, 4, 5, 7) is turned as its nearest unmirrored one: a page can be turned, never mirrored (documents 2, #1400).
+ROTATE = {3: 180, 6: 90, 8: 270, 2: 0, 4: 180, 5: 90, 7: 270}
+
+
+def orientation(data):
+    """A JPEG's EXIF orientation (1-8) as strip() keeps it: its first EXIF block's that says one; 1 when none does, or
+    when it isn't a JPEG whose blocks can be read."""
+    if data[:3] != b"\xff\xd8\xff":
+        return 1
+    i, n = 2, len(data)
+    try:
+        while i + 4 <= n and data[i] == 0xFF:
+            m = data[i + 1]
+            if m == 0xFF:   # fill byte
+                i += 1
+                continue
+            if m in (0xD9, 0xDA) or 0xD0 <= m <= 0xD7 or m in (0x01, 0xD8):   # the picture itself: no EXIF after it
+                break
+            size = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if size < 2:
+                break
+            body = data[i + 4:i + 2 + size]
+            if m == 0xE1 and body.startswith(b"Exif\x00"):
+                o = _exif_found(body[6:])[1]
+                if o:
+                    return o
+            i += 2 + size
+    except struct.error:
+        pass
+    return 1
+
+
 # ---------------------------------------------------------------- stored
 
 def folder(pid):
