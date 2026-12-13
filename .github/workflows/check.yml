@@ -746,6 +746,12 @@ jobs:
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
 
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm,arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
       - name: Folders outside the checkout, as on a released install; run as this runner's user
         run: |
           d="$RUNNER_TEMP/release"
@@ -774,6 +780,22 @@ jobs:
           docker run --rm sanguity-release:ci cat /app/docker/update.json | cmp - docker/update.json
           docker run --rm sanguity-release:ci python3 -m server.ocr check   # (#1129) its Tesseract and English
           docker run --rm --user 1000:1000 --read-only --tmpfs /tmp --add-host app:127.0.0.1 sanguity-release:ci nginx -t -e stderr
+
+      - name: "(#1598) The updater image builds for every platform a release pushes, and the release's notes end with both images' digests, read back by the app (release.yml's image and release jobs, dry: nothing pushed or published)"
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --build-arg VERSION=ci --output type=cacheonly -f docker/updater.Dockerfile .
+          docker build --pull --build-arg VERSION=ci -t sanguity-release-updater:ci -f docker/updater.Dockerfile .
+          test "$(docker run --rm sanguity-release-updater:ci python3 -I /app/updater.py version)" = ci
+          docker run --rm sanguity-release-updater:ci python3 -I /app/updater.py tools
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' sanguity-release-updater:ci)" = ci
+          app=$(docker image inspect --format '{{.Id}}' sanguity-release:ci)
+          upd=$(docker image inspect --format '{{.Id}}' sanguity-release-updater:ci)
+          v=$(sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' CHANGELOG.md | head -n 1)
+          python3 -I .github/scripts/changelog.py release "$v" > "$RUNNER_TEMP/notes.md"
+          python3 -I .github/scripts/changelog.py digests --app "$app" --updater "$upd" < "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/body.md"
+          python3 -I .github/scripts/changelog.py digests --app "$app" --updater "$upd" < "$RUNNER_TEMP/body.md" | cmp - "$RUNNER_TEMP/body.md"
+          tail -n 1 "$RUNNER_TEMP/body.md"
+          docker run --rm -i -e APP="$app" -e UPD="$upd" sanguity-release:ci python3 -c "import os, sys; from server import updates; b = sys.stdin.read(); d = updates.release_digests(b); assert d == {'app': os.environ['APP'], 'updater': os.environ['UPD']}, d; assert 'Image digests' not in (updates.upgrade_notes(b) or '')" < "$RUNNER_TEMP/body.md"
 
       - name: "The all-in-one container without its folders stops, naming what to mount (#1539)"
         run: |
@@ -911,6 +933,7 @@ jobs:
           docker compose -f compose.release.yaml down -v
           docker rm -f sanguity-aio || true
           docker compose -p sanguity-based -f compose.release.yaml down -v || true
+          docker rmi sanguity-release-updater:ci || true
 
   # Upgrading from the previous release: its code (the last v* tag before this commit; until there is one, the
   # commit before records moved into the database in #103) set up on the demo data and used, then this commit

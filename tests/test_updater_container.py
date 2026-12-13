@@ -94,7 +94,7 @@ class UpdaterImage(unittest.TestCase):
             app_base = re.search(r"(?m)^FROM (python:\S+) AS app$", f.read()).group(1)
         self.assertEqual(re.findall(r"(?m)^FROM (\S+)", t), [app_base], "the app's Python base, one stage")
         self.assertEqual(re.findall(r"(?m)^RUN (.+)$", t), ["apk add --no-cache docker-cli docker-cli-compose"])
-        self.assertEqual(re.findall(r"(?m)^COPY (.+)$", t), ["docker/updater.py /app/updater.py"])
+        self.assertEqual(re.findall(r"(?m)^COPY (.+)$", t), ["--chmod=0644 docker/updater.py /app/updater.py"])
         self.assertRegex(t, r"(?m)^USER 65534:65534$")
         self.assertIn('org.opencontainers.image.version="${VERSION}"', t)
         self.assertIn("SANGUITY_IMAGE_VERSION=${VERSION}", t)
