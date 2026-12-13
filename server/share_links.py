@@ -46,7 +46,7 @@ label and scope are encrypted at rest (atrest.FIELDS): lab names and a clinician
 import json, re
 from datetime import date
 
-from . import activity, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary
+from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary
 from .importers import common
 
 SECTIONS = [   # #576: each line names everything its page shows, and _build sends nothing more (test_share_links.py ties them)
@@ -302,7 +302,7 @@ def _in(d, scope):
 
 
 def _text(v, n=500):
-    return " ".join(str(v or "").split())[:n]
+    return " ".join(bidi.strip(str(v or "")).split())[:n]   # (#1747) shown as typed, whatever was stored
 
 
 def shows(link, section):
@@ -336,7 +336,7 @@ def _build(db, link, today, section):
     body = records.served(db, pid)
     data = json.loads(body) if body else {}
     events = [e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")]
-    out = {"profile": link["profile_name"], "expires": link["expires"], "from": scope["from"], "to": scope["to"],
+    out = {"profile": _text(link["profile_name"]), "expires": link["expires"], "from": scope["from"], "to": scope["to"],
            "sections": [{"id": s, "label": l, "what": w} for s, l, w in SECTIONS if s in scope["sections"]]}
     want = set(scope["sections"])
 

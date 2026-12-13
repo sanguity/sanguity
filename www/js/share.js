@@ -420,7 +420,7 @@ async function shLoad() {
   const d = unitsSaid(await r.json());   // every unit as people write it (util.js, #1103)
   SH_CUT = d.cut || {};   // the long sections, sent only their latest rows (#498)
   const range = d.from && d.to ? `from ${shDay(d.from)} to ${shDay(d.to)}` : d.from ? `from ${shDay(d.from)} on` : d.to ? `up to ${shDay(d.to)}` : "of any date";
-  document.title = `${d.profile} · shared records · Sanguity`;
+  document.title = `${plainText(d.profile)} · shared records · Sanguity`;
   $("#shareHead").replaceChildren(el("div", {class: "share-hd"}, el("h1", {text: `${d.profile}: shared records`}),
     el("button", {class: "btn", type: "button", text: "Print", onclick: () => print()})), ...shFind(d),
     el("p", {class: "hint"}, keepDates(`Records ${range}, shared read-only through a link by an owner of this profile. ` +
