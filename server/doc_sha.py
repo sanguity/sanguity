@@ -6,8 +6,9 @@ never the sealed file. The hash is an HMAC keyed from the pepper (atrest.load_pe
 holding only the database can't tell from it whether a file they have is there, and since the pepper never changes, a
 rotation of the data key leaves every hash as it was. 32 hex characters, as key_hash.
 
-Rows from before DOC-1 have NULL until worked out; the backfill, one row at a time in the text-recognition thread, is
-documents 2's doc_sha.step. A file that can't be read gets "" (never picked again, never matched).
+Rows from before DOC-1 have NULL until worked out: step works out one, the newest first, on each turn of the
+text-recognition thread (ocr._turn), a second apart while rows are left. That thread runs on every install, Tesseract
+or not, so every install gets its hashes. A file that can't be read gets "" (never picked again, never matched).
 """
 import hashlib, hmac
 
@@ -39,3 +40,17 @@ def of_file(db, path):
     except (OSError, crypto.KeyError_, ValueError):
         return None
     return h.hexdigest()[:32]
+
+
+def step(db):
+    """Work out the hash of the newest document that has none yet ("" when its file can't be read). False when none
+    is left. Only a row still NULL is written, so a hash set meanwhile (an Add) is never replaced."""
+    r = db.execute("SELECT id, path FROM documents WHERE sha IS NULL ORDER BY rowid DESC LIMIT 1").fetchone()
+    if r is None:
+        return False
+    try:
+        sha = of_file(db, crypto.dec(r["path"]))
+    except (crypto.KeyError_, ValueError):   # the path itself sealed with a key this install doesn't have, or damaged
+        sha = None
+    db.execute("UPDATE documents SET sha=? WHERE id=? AND sha IS NULL", ("" if sha is None else sha, r["id"]))
+    return True

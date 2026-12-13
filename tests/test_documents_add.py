@@ -6,7 +6,7 @@ Fictional data only.
 
   python3 tests/test_documents_add.py
 """
-import contextlib, hashlib, io, os, sys, tempfile, unittest
+import base64, contextlib, hashlib, io, json, os, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import atrest, config, crypto, db as dbm, doc_sha, main, ocr  # noqa: E402
+from server import atrest, config, crypto, db as dbm, doc_sha, main, ocr, profiles as prof  # noqa: E402
 
 db = None
 
@@ -64,6 +64,108 @@ class Sha(unittest.TestCase):
         crypto.add_key(config.KEY_FILE); crypto.keyring.reset(); crypto.keyring.load()
         atrest.seal_everything(db)
         self.assertEqual(doc_sha.of_bytes(db, b"fictional scan"), a)
+
+
+class Backfill(unittest.TestCase):
+    """Documents from before DOC-1 get their hash one a turn of the text-recognition thread (ocr._turn), Tesseract or
+    not. The turn is called here as the thread calls it; the thread itself isn't started (setUpModule)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pid = prof.create_profile(db, "Robin (fictional)")
+        folder = os.path.join(TMP, "backfill-set")
+        os.makedirs(folder)
+        files = {"letter.pdf": b"%PDF-1.4 a fictional letter", "scan.png": b"\x89PNG a fictional scan",
+                 "notes.txt": b"fictional notes"}
+        for name, data in files.items():
+            with open(os.path.join(folder, name), "wb") as f:
+                f.write(data)
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump({"events": [{"id": i, "t": "2026-10-2%dT09:00:00" % i, "k": "document", "title": "Paper %d" % i}
+                                  for i in (1, 2, 3)],
+                       "details": {str(i): {"type": "file", "url": name} for i, name in zip((1, 2, 3), files)},
+                       "labs": [], "costs": []}, f)
+        prof.import_dataset(db, cls.pid, folder)
+        cls.files = files
+
+    def setUp(self):
+        # step looks across every profile: every row is cleared, so no other profile's row is left NULL or not
+        db.execute("UPDATE documents SET sha=NULL")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM documents WHERE profile_id<>?", (self.pid,)).fetchone()[0], 0)
+
+    def rows(self):
+        return db.execute("SELECT rowid, path, sha FROM documents WHERE profile_id=? ORDER BY rowid", (self.pid,)).fetchall()
+
+    def test_each_document_gets_its_hash_one_a_turn(self):
+        self.assertEqual(len(self.rows()), 3)
+        with mock.patch.object(ocr, "available", return_value=False):
+            waits = [ocr._turn(db) for _ in range(4)]
+        self.assertEqual(waits, [1.0, 1.0, 1.0, ocr.TICK])
+        for r in self.rows():
+            self.assertRegex(r["sha"], r"^[0-9a-f]{32}$")
+            self.assertEqual(r["sha"], doc_sha.of_file(db, crypto.dec(r["path"])))
+        want = sorted(doc_sha.of_bytes(db, b) for b in self.files.values())
+        self.assertEqual(sorted(r["sha"] for r in self.rows()), want)   # of the bytes as stored
+
+    def test_the_newest_first(self):
+        rows = self.rows()
+        self.assertTrue(doc_sha.step(db))
+        after = self.rows()
+        self.assertIsNotNone(after[-1]["sha"])
+        self.assertEqual([r["sha"] for r in after[:-1]], [None] * (len(rows) - 1))
+
+    def test_a_missing_file_is_marked_and_left(self):
+        newest = self.rows()[-1]
+        path = crypto.dec(newest["path"])
+        with open(path, "rb") as f:
+            kept = f.read()
+        os.remove(path)
+        try:
+            self.assertTrue(doc_sha.step(db))
+            self.assertEqual(db.execute("SELECT sha FROM documents WHERE rowid=?", (newest["rowid"],)).fetchone()[0], "")
+            self.assertTrue(doc_sha.step(db))   # goes on to another row, never the marked one again
+            self.assertTrue(doc_sha.step(db))
+            self.assertFalse(doc_sha.step(db))
+            self.assertEqual(db.execute("SELECT sha FROM documents WHERE rowid=?", (newest["rowid"],)).fetchone()[0], "")
+            self.assertEqual(sum(1 for r in self.rows() if r["sha"] and len(r["sha"]) == 32), 2)
+        finally:
+            with open(path, "wb") as f:
+                f.write(kept)
+
+    def test_a_path_sealed_with_a_key_not_here_is_marked_and_left(self):
+        newest = self.rows()[-1]
+        foreign = crypto.FIELD + base64.b64encode(crypto._seal(b"/elsewhere/letter.pdf", key=os.urandom(32))).decode()
+        db.execute("UPDATE documents SET path=? WHERE rowid=?", (foreign, newest["rowid"]))
+        try:
+            self.assertTrue(doc_sha.step(db))
+            self.assertEqual(db.execute("SELECT sha FROM documents WHERE rowid=?", (newest["rowid"],)).fetchone()[0], "")
+            with mock.patch.object(ocr, "available", return_value=False):
+                self.assertEqual([ocr._turn(db) for _ in range(3)], [1.0, 1.0, ocr.TICK])   # never picked again
+            self.assertEqual(db.execute("SELECT sha FROM documents WHERE rowid=?", (newest["rowid"],)).fetchone()[0], "")
+        finally:
+            db.execute("UPDATE documents SET path=? WHERE rowid=?", (newest["path"], newest["rowid"]))
+
+    def test_a_hash_failure_never_changes_the_reading_wait(self):
+        boom = mock.patch.object(doc_sha, "step", side_effect=crypto.KeyError_("fictional: no such key"))
+        quiet = mock.patch.object(ocr.log, "exception")
+        with boom, quiet, mock.patch.object(ocr, "available", return_value=True), \
+                mock.patch.object(ocr, "step", return_value=True):
+            self.assertEqual(ocr._turn(db), 0)   # a document read: the next straight away
+        with boom, quiet, mock.patch.object(ocr, "available", return_value=True), \
+                mock.patch.object(ocr, "step", return_value=False):
+            self.assertEqual(ocr._turn(db), ocr.TICK)
+        with boom, quiet, mock.patch.object(ocr, "available", return_value=False):
+            self.assertEqual(ocr._turn(db), ocr.TICK)
+
+    def test_a_document_read_waits_nothing(self):
+        with mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=True):
+            self.assertEqual(ocr._turn(db), 0)
+        self.assertEqual(sum(1 for r in self.rows() if r["sha"] is not None), 1)   # a hash worked out in the same turn
+
+    def test_with_tesseract_and_nothing_to_read_a_hash_still_goes_on(self):
+        with mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=False) as st:
+            self.assertEqual(ocr._turn(db), 1.0)
+        st.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ English. Each run gets a folder of its own in the temporary folder with links to
 """
 import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse
 
-from . import config, crypto, db as dbm, net, ocr_lines, records, settings
+from . import config, crypto, db as dbm, doc_sha, net, ocr_lines, records, settings
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -618,20 +618,35 @@ def wake():
     _wake.set()
 
 
+def _turn(db):
+    """One turn of the thread: the next document read, when Tesseract is here; then, on every install, Tesseract or
+    not, one older document's keyed hash worked out (doc_sha.step, documents 2, #1400). Returns how long to wait before
+    the next turn: 0 when a document was read, 1.0 when only a hash was (a document a second), TICK when neither. A
+    hash that fails is logged and never changes the reading's wait."""
+    read = step(db) if available() else False
+    try:
+        hashed = doc_sha.step(db)
+    except Exception:
+        log.exception("document hashes")
+        hashed = False
+    return 0 if read else 1.0 if hashed else TICK
+
+
 def _loop():
+    """The sanguity-ocr thread: a turn (_turn) at a time, waiting what it says, or until woken. It runs on every
+    install: without Tesseract it reads nothing but still works out older documents' keyed hashes."""
     while not _stop.is_set():
-        did = False
+        t = TICK
         try:
-            if available():
-                db = dbm.connect()
-                try:
-                    did = step(db)
-                finally:
-                    db.close()
+            db = dbm.connect()
+            try:
+                t = _turn(db)
+            finally:
+                db.close()
         except Exception:
             log.exception("text recognition")
-        if not did:
-            _wake.wait(TICK)
+        if t:
+            _wake.wait(t)
             _wake.clear()
 
 
