@@ -21,7 +21,7 @@ again under the write lock: an Add discards the upload it was sent, and those fi
 The Add (add) builds on these checks: at most MAX_FILES files, their PDFs counted within CHECK_SECONDS altogether, so
 one request is never held for long; the same file twice in one Add refused (by its bytes as stored, a page's too); each document written to an upload of its
 own; then, under the write lock, a file already here by its keyed hash (documents.sha, within the profile) refused
-naming the document it matched (or skipped, when asked), and each of the rest stored as an import of its own (origin
+naming the document it matched, one shown before one hidden (or skipped, when asked), and each of the rest stored as an import of its own (origin
 "manual", format FORMAT, LABEL in the import history) with the upload that holds it. All or nothing: a refusal or a
 failure adds no row and leaves no new file; the upload that was sent is kept for the person's next choice. The checks
 read files and start the PDF reader's process: add is called from a route the server runs in its worker threads,
@@ -228,11 +228,13 @@ def _same(name, other):
 
 
 def _known(db, pid, found):
-    """[{"file", "doc", "title", "t", "hidden"}] of the files already here (found: [(file name, document id)]), from the
-    records as listed (records.document_list): hidden when no record still shown links to it."""
+    """[{"file", "doc", "title", "t", "hidden"}] of the files already here (found: [(file name, [the ids of the documents
+    it matched, oldest first])]), from the records as listed (records.document_list): the oldest one a record still
+    shown links to, else the oldest, hidden."""
     listed = (records.document_list(db, pid) or (None, {}))[1]
     out = []
-    for name, doc in found:
+    for name, docs in found:
+        doc = next((d for d in docs if d in listed), docs[0])
         x = listed.get(doc)
         out.append({"file": name, "doc": doc, "title": (x or {}).get("title") or None, "t": (x or {}).get("t"),
                     "hidden": x is None})
@@ -314,11 +316,11 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
                 raise Refused(IN_USE_WORDS, 409)
             found = []
             for d in docs:
-                r = db.execute("SELECT id FROM documents WHERE profile_id=? AND sha=? ORDER BY rowid LIMIT 1",
-                               (pid, d["sha"])).fetchone()
-                if r:
-                    found.append((d, r["id"]))
-            known = _known(db, pid, [(d["file"], doc) for d, doc in found]) if found else []
+                ids = [r["id"] for r in db.execute("SELECT id FROM documents WHERE profile_id=? AND sha=? ORDER BY rowid",
+                                                    (pid, d["sha"]))]
+                if ids:
+                    found.append((d, ids))
+            known = _known(db, pid, [(d["file"], ids) for d, ids in found]) if found else []
             if known and not skip_known:
                 e = _already(known[0])
                 e.known = known
