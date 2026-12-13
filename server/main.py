@@ -291,8 +291,10 @@ def _foreign_host(request, origins=None):
     any name passes, as before; but (#1748) none in force because their saved row doesn't read back (and none were read
     before it), only those names other than the public addresses' pass. Returns the refused name, or None. origins:
     another list than the one in force."""
-    unread = origins is None and settings.origins_unread()
-    origins = config.setting("PUBLIC_ORIGINS") if origins is None else origins
+    unread = False
+    if origins is None:   # (#1748's review) the addresses and whether they're unread from one read of the saved settings
+        have, unread = settings.origins_snapshot()
+        origins = config.lookup("PUBLIC_ORIGINS", have)[1]
     if not origins and not unread:
         return None
     own = {(urllib.parse.urlsplit(o).hostname or "").rstrip(".") for o in origins}

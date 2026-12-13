@@ -1469,7 +1469,7 @@ SAVED_SECONDS = 2
 _saved = {"values": None, "at": 0.0, "db": None, "good": None,   # good: the values last read, for a read that fails
           "unreadable": None,   # (#1718) why the values in force are STRICTEST's, while they are
           "origins": None, "origins_unread": False}   # (#1748) the public addresses last read; whether none were and their row doesn't read back
-_saved_lock = threading.Lock()
+_saved_lock = threading.RLock()   # (#1748's review) reentrant: origins_snapshot reads saved_values while holding it
 # (#1046) a read that fails (busy past its timeout, the database briefly missing) keeps the values last read: it
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
 # profiles, the longest passwords, the fewest tries, the shortest fresh check and one-time password). Never the
@@ -1641,6 +1641,12 @@ def saved_unreadable():
     outside connection is made meanwhile), else None. As the latest read had it."""
     saved_values()
     return _saved["unreadable"]
+
+
+def origins_snapshot():
+    """(#1748's review) (config.saved(), origins_unread()) from one read of the saved settings: never a read between."""
+    with _saved_lock:
+        return config.saved(), _saved["origins_unread"]
 
 
 def origins_unread():

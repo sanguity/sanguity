@@ -339,10 +339,10 @@ def saved_ignored():
     return os.environ.get("SANGUITY_SAVED_SETTINGS", "").strip().lower() in SAVED_OFF
 
 
-def lookup(name):
+def lookup(name, have=None):
     """(where it comes from, the value in force) of the variable name: ("install" | "file" | "default", value): "file"
     for one of RESTART changed on the page, as this process started (#1121); "environment" only for one of CONTAINER
-    (RECEIVER_PORT), which the container sets."""
+    (RECEIVER_PORT), which the container sets. have: the saved values already read (saved()), for one snapshot."""
     v = VARS[name]
     if name in CONTAINER:
         text = os.environ.get(v.name, "").strip()
@@ -353,7 +353,7 @@ def lookup(name):
                 pass
         return "default", v.default
     if v.setting and saved is not None and not saved_ignored():
-        have = saved()
+        have = saved() if have is None else have
         if v.setting in have:
             return "install", v.keep(have[v.setting])
     if name in RESTART:   # (#1121) one changed on the page that needs a restart: the file's, as this process started
