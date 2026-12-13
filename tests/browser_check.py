@@ -3462,7 +3462,9 @@ def scan_confirm_check(browser, base, cookies, check):
               "the count one more, focus back in the section, and the job holds the provider as typed (#1836)",
               changed == ["Collected 03/15/2026. Ordered by LIN, AVERY. Specimen ZX918273B.", "Changed by you", True, False, ["Undo"], "1 of 21 done"]
               and typed["state"] == "changed" and (typed.get("typed") or {}).get("provider") == "DR. CHANGED 1836", [changed, typed])
-        rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": ["h1"]}), headers=jh)
+        rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": [typed["ref"]]}), headers=jh)
+        back = rq("get", f"jobs/{sid}").json()["scan"]["report"]
+        check("…and undone, the report details are to check again (#1836)", back["state"] == "to check", back)
         open_review()
         # by keyboard: the header, then CMP's unmarked values, POTASSIUM changed, CBC's, ALBUMIN typed in, Add
         bt = lambda t: f".scan-check button:text-is('{t}')"   # noqa: E731
@@ -3588,13 +3590,14 @@ def scan_confirm_check(browser, base, cookies, check):
         check("a viewer's drawer has no Read lab results (#1672)", not any(t.startswith("Read lab results") for t in viewer), viewer)
         # (#1836) the document removed for real: the PDF's import undone through the app's API while the scanned lab day's
         # drawer is open with focus on its Open the document, and the page told as the app tells it (import-jobs.js told)
-        pg.evaluate("""(async () => { const lab = EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan); openEvent(lab);
-            await new Promise(r => setTimeout(r, 800)); document.querySelector('#dbody .scan-from button').focus(); })()""")
+        pg.evaluate("openEvent(EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan))")
+        pg.wait_for_selector("#dbody .scan-from button", timeout=10000)
+        pg.focus("#dbody .scan-from button")
         iid = rq("get", f"jobs/{jid}").json()["import_id"]
         undone = rq("post", f"imports/{iid}/undo")
         pg.evaluate("""(async iid => {
             const waits = [], detail = {pid: PROFILE.id, id: iid, undone: true, wait: p => waits.push(Promise.resolve(p).catch(() => {})), focus: null};
-            document.dispatchEvent(new CustomEvent('sg:imports', {detail})); await Promise.all(waits); await new Promise(r => setTimeout(r, 800)); })(%d)""" % iid)
+            document.dispatchEvent(new CustomEvent('sg:imports', {detail})); await Promise.all(waits); })(%d)""" % iid)
         pg.keyboard.press("Enter")   # (the drawer drawn while it was there: its button, pressed by keyboard, finds it gone)
         pg.wait_for_function("!document.querySelector('#dbody .scan-from button')", timeout=10000)
         removed = pg.evaluate("""(() => {
@@ -3608,8 +3611,11 @@ def scan_confirm_check(browser, base, cookies, check):
               and removed["line"] == said + "The document is no longer here" and removed["button"] is False and removed["lost"] is False
               and removed["at"] == "the line",
               [undone.status, removed])
-        again = pg.evaluate("""(async () => { closeDrawer(); await new Promise(r => setTimeout(r, 300));
-            openEvent(EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan)); await new Promise(r => setTimeout(r, 800));
+        pg.evaluate("closeDrawer()")
+        pg.wait_for_function("!document.querySelector('#dbody .scan-from')", timeout=10000)
+        pg.evaluate("openEvent(EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan))")
+        pg.wait_for_selector("#dbody .scan-from .scan-gone", timeout=10000)
+        again = pg.evaluate("""(() => {
             const from = document.querySelector('#dbody .scan-from'), a = document.activeElement;
             return [from?.textContent, !!from?.querySelector('button'), !!a && a !== document.body && document.getElementById('drawer').contains(a)]; })()""")
         check("…its drawer opened again says so up front, with no Open button, focus in the drawer (#1836)",
