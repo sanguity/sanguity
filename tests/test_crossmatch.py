@@ -115,13 +115,32 @@ class Rule(unittest.TestCase):
 
     def test_time_to_the_minute_and_date_tolerance(self):
         a, b = S("Hemoglobin", "g/dL", "718-7"), S("Hemoglobin", "g/dL", "718-7", imp=2)
-        self.assertFalse(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T09:46:00", 12.1)), "another minute")
+        self.assertTrue(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T09:46:00", 12.1)),
+                        "within 15 minutes now offered as possibly the same (#1746, owner's decision 2026-12-13)")
+        self.assertFalse(self.m(a, P("2025-03-04T09:45:00", 12.1), b, P("2025-03-04T10:01:00", 12.1)), "16 minutes: not")
         self.assertTrue(self.m(a, P("2025-03-04T09:45:00-06:00", 12.1), b, P("2025-03-04T15:45:00+00:00", 12.1)), "one instant")
         self.assertFalse(self.m(a, P("2025-03-04T09:45:00-06:00", 12.1), b, P("2025-03-04T09:45:00+00:00", 12.1)))
         self.assertTrue(self.m(a, P("2025-03-04T09:45:00-06:00", 12.1), b, P("2025-03-04T09:45:00", 12.1)), "no offset: as written")
         self.assertTrue(self.m(a, P("2025-03-04T12:00:00", 12.1), b, P("2025-03-04T09:45:00-06:00", 12.1)), "a date only: that day")
         self.assertTrue(self.m(a, P("2025-03-04", 12.1), b, P("2025-03-04T18:10:00", 12.1)))
         self.assertFalse(self.m(a, P("2025-03-04T12:00:00", 12.1), b, P("2025-03-05T09:45:00", 12.1)), "another day")
+
+    def test_minutes_apart_from_two_sources_offered(self):
+        """#1746: two files from different sources with the same lab, value and unit on one day at 8:00 and 8:05 were
+        "0 possibly the same", and the Timeline counted both. Within 15 minutes on the same day, both with a time of day,
+        they are offered as possibly the same (the person says Same result / Not the same); never merged by the rule."""
+        a, b = S("Cholesterol, Total", "mg/dL", "2093-3"), S("Cholesterol, Total", "mg/dL", "2093-3", imp=2)
+        self.assertTrue(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T08:05:00", 212)), "8:00 and 8:05")
+        self.assertTrue(self.m(a, P("2025-06-10T08:00:00-05:00", 212), b, P("2025-06-10T13:15:00Z", 212)), "15 minutes, as instants")
+        self.assertTrue(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T08:15:00", 212)), "15 minutes")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T14:00:00", 198)), "8:00 and 14:00, other values")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T08:05:00", 198)), "minutes apart, other values")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), b, P("2025-06-10T14:00:00", 212)), "hours apart")
+        self.assertFalse(self.m(a, P("2025-06-10T23:55:00", 212), b, P("2025-06-11T00:05:00", 212)), "another day")
+        self.assertFalse(self.m(a, P("2025-06-10T08:00:00", 212), S("Cholesterol, Total", "mg/dL", "2093-3") | {"imp": 1},
+                                P("2025-06-10T08:05:00", 212)), "one import's own repeats: the preview's business")
+        labs = [a | {"pts": [P("2025-06-10T08:00:00", 212)]}, b | {"pts": [P("2025-06-10T08:05:00", 212)]}]
+        self.assertEqual(cm.candidates(labs), [((0, 0), (1, 0))], "offered as a pair in the records")
 
     def test_a_time_at_the_calendars_edge_is_no_time(self):
         """(#1486) a time in year 1 or 9999 with an offset is past the calendar's edge in UTC: comparing it raised
