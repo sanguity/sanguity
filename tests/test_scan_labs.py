@@ -2789,5 +2789,50 @@ class RealTesseractHarness(unittest.TestCase):
         self.assertTrue(result.errors or result.failures, (result.errors, result.failures, result.unexpectedSuccesses))
 
 
+class Waiting3(unittest.TestCase):
+    """(scanned lab results 3, preflight C2) A scanned read with values or lines not read is something to decide, never
+    "nothing": it is listed under Waiting for you, whatever it would add."""
+    @classmethod
+    def setUpClass(cls):
+        cls.uid, _, _ = ready()
+        cls.robin = cls.uid["robin"]
+
+    def setUp(self):
+        db = dbm.connect()
+        self.pid = prof.create_profile(db, "Robin's waiting copy (fictional)", owner_id=self.robin)
+        db.close()
+        p = mock.patch.object(jobs, "_q", None)   # weakened: each job run here, in turn (run), not on the worker queue
+        p.start()
+        self.addCleanup(p.stop)
+        open(LOG, "w").close()
+
+    def listed(self):
+        from server import look
+        db = dbm.connect()
+        try:
+            return [j["id"] for j in look.imports(db, self.pid, [])]
+        finally:
+            db.close()
+
+    def test_a_page_that_reads_only_lines_not_read_is_listed(self):
+        words = placed(generate.quest()[0])
+        for name in PAGE1:   # every value read as "SS": no result, every line not read
+            word(words, next(r["value"] for r in TRUTH[0] if r["name"] == name), name).update(text="SS")
+        control(tsv=tsv(words))
+        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
+        j = run(self.pid, jid)
+        self.assertEqual((j["state"], j["scan"]["rows"], len(j["scan"]["unread"])), ("preview", [], len(PAGE1)), j)
+        self.assertEqual(j["new"], False)
+        self.assertEqual(self.listed(), [jid])
+
+    def test_nothing_is_still_nothing_for_a_job_with_no_scan(self):
+        from server import look
+        base = {"new": False, "stale": False, "choices": None, "possible": [], "duplicates": {}}
+        self.assertTrue(look.nothing(base))
+        self.assertTrue(look.nothing({**base, "scan": {"rows": [], "unread": []}}))
+        self.assertFalse(look.nothing({**base, "scan": {"rows": [], "unread": [{"ref": "u1"}]}}))
+        self.assertFalse(look.nothing({**base, "scan": {"rows": [{"ref": "r1"}], "unread": []}}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -679,7 +679,7 @@ function readResults(e, d) {
   button.onclick = async () => {
     if (button.getAttribute("aria-disabled") === "true") return;   // one read at a time: pressed again while it starts or follows
     if (!await ask({title: "Read lab results from this report?", action: "Read the results",
-      message: "Sanguity reads Quest Diagnostics and Labcorp reports. It reads this document again for its results table and shows you what it found before anything is saved. Text recognition can misread a value: check each one against the report."})) return;
+      message: "Sanguity reads Quest Diagnostics and Labcorp reports. It reads the page again for its results table and shows you every value beside where it was read, before anything is saved."})) return;
     button.setAttribute("aria-disabled", "true");
     try {
       const r = await api(`profiles/${PROFILE.id}/documents/${doc}/read-results`, {method: "POST"});
@@ -698,6 +698,35 @@ function readResults(e, d) {
     finally { button.removeAttribute("aria-disabled"); }
   };
   return {button, part: [box, msg]};
+}
+/* (#1672, scanned lab results 3) a lab day read from a document by Read lab results from this…: where it came from, with
+   a button to open that document (or, when it's gone, a line saying so), and each value typed at import, by its name
+   and who typed it. Only a value a person changed or typed in is said to be typed: the report's header (date, provider,
+   specimen) is confirmed or changed at the review, and isn't said here -> [nodes], or null for any other lab day */
+function labScanned(d, rs) {
+  const doc = d.scan?.doc ?? rs.find(r => r.scan)?.scan?.doc;
+  if (!d.scan && !rs.some(r => r.scan)) return null;
+  const fixed = rs.flatMap(r => Object.entries(r.fixed || {}).map(([name, f]) => {
+    const row = (r.rows || []).find(x => x[0] === name);
+    return `${name}: ${row ? row[1] : ""} typed at import by ${f.by || "someone"}`;
+  }));
+  const gone = el("span", {text: "The document is no longer here"});
+  const part = el("p", {class: "hint scan-from"}, "Read by text recognition from a scanned report");
+  const find = async () => {   // its document's event, its details loaded to match its address
+    const docs = EV.filter(x => x.k === "document");
+    await loadDetails(docs.map(x => x.id));
+    return docs.find(x => (DATA.details[x.id]?.url || "").split(/[?#]/)[0].endsWith(`/documents/${doc}`));
+  };
+  if (!doc || !EV.some(x => x.k === "document")) part.append(" · ", gone);
+  else {
+    const open = el("button", {class: "btn quiet small", type: "button", text: "Open the document"});
+    open.onclick = async () => {
+      const x = await find();
+      if (x) openEvent(x); else open.replaceWith(gone);
+    };
+    part.append(" · ", open);
+  }
+  return [part, ...fixed.map(t => el("p", {class: "hint scan-fixed", text: t}))];
 }
 function openEvent(e) {
   if (drawerHeld(openEvent, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
@@ -723,6 +752,8 @@ function openEvent(e) {
     // what's outside its range said first, in a sentence, not a fact of its count (#1295)
     main.push(resultFinding(d.ids.map(id => [DATA.details[id], byId.get(id)]), e.ts));
     facts([["Results", String(rs.reduce((a, r) => a + (r.rows || []).length, 0))], ["Ordered by", uniq(rs.map(r => r.provider))], ["Lab", uniq(rs.map(r => r.lab))]]);
+    const prov = labScanned(d, rs);   // (#1672) read from a scanned report: said, with its document and what was typed at import
+    if (prov) main.push(...prov);
     go.push(goBtn("Show this day in Labs", () => { setRange(e.ts - 45*DAY, e.ts + 45*DAY); pickTab("labs"); }));
     pdf = labDayPdf(e); go.push(pdf.button);   // a PDF of this day's results (#1258)
     for (const id of d.ids) {

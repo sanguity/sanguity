@@ -14,9 +14,9 @@
 // page's store, #271; v7: one sidebar, #266, and About this person in Settings, #267; v8: the command palette, #273;
 // v9: renaming and deleting a profile in Settings, #402; v10: the other pages offline, #413; v11: the Medications tab,
 // #275; v12: a drop anywhere uploads, #281; v13: the QR codes, #284; v14: the chart kit, #291, and a lab's panel, #296;
-// v15: Labs' event track, #294; v16: labs compared, #297; v17: Labs' Latest, #993; v19: General's Demo profile, #1101; v20: General's Sign-in provider, #1109; v21: the emergency card, #1126; v22: notifications, insurance cards, follow-ups, records requests and text recognition, #1130, #1137, #1138, #1133, #1129; v23: their own icons in the sprite, #399; v24: insurance cards cropped and at the desk, #1168; v25: General's This server, #1159; v28: Source Serif gone, Inter the one family; v29: the shared lab pieces, #1268; v30: Sources' Waiting for you, needs-a-look 1; v31: the Documents tab, documents 1; v33: today's doses in their own file, household 2; v34: a lab's explanation in the app, #1520; v35: Household's page, household 3; v36: lab results read from a document, scanned lab results 2): the worker installs a fresh copy under the new name, and
+// v15: Labs' event track, #294; v16: labs compared, #297; v17: Labs' Latest, #993; v19: General's Demo profile, #1101; v20: General's Sign-in provider, #1109; v21: the emergency card, #1126; v22: notifications, insurance cards, follow-ups, records requests and text recognition, #1130, #1137, #1138, #1133, #1129; v23: their own icons in the sprite, #399; v24: insurance cards cropped and at the desk, #1168; v25: General's This server, #1159; v28: Source Serif gone, Inter the one family; v29: the shared lab pieces, #1268; v30: Sources' Waiting for you, needs-a-look 1; v31: the Documents tab, documents 1; v33: today's doses in their own file, household 2; v34: a lab's explanation in the app, #1520; v35: Household's page, household 3; v36: lab results read from a document, scanned lab results 2; v37: a scanned read's check card, scanned lab results 3): the worker installs a fresh copy under the new name, and
 // activating deletes the old one, with any file no longer listed.
-const SHELL = "sanguity-shell-v36";
+const SHELL = "sanguity-shell-v37";
 const SCOPE = new URL(self.registration.scope);
 // Every page, style, script, font and icon in www/ (tests/test_pwa.py checks this list against the folder). Not the
 // fonts' and icons' licence texts, and not connect-return.html: that's where a connected source's sign-in comes back, with a code
@@ -28,7 +28,7 @@ const FILES = [
   "fonts/inter-v4.001-latin.woff2", "fonts/inter-v4.001-latin-ext.woff2",
   "icons/sprite.svg", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png",
   "js/account.js", "js/activity.js", "js/admin.js", "js/admin-sources.js", "js/app.js", "js/chartkit.js", "js/charts.js", "js/connect.js", "js/core.js", "js/costs.js", "js/documents.js", "js/dates.js", "js/drawer.js", "js/ecg.js", "js/filters.js", "js/health.js",
-  "js/heatmap.js", "js/import-history.js", "js/import-jobs.js", "js/import-manual.js", "js/import-records.js", "js/import-shl.js",
+  "js/heatmap.js", "js/import-history.js", "js/import-jobs.js", "js/scan-check.js", "js/import-manual.js", "js/import-records.js", "js/import-shl.js",
   "js/import.js", "js/drop.js", "js/journal.js", "js/journal-spots.js", "js/login.js", "js/meds.js", "js/nav.js", "js/offline.js", "js/outside.js", "js/overview.js", "js/providers.js",
   "js/person.js", "js/growth.js", "js/growth-lms.json", "js/pwa.js", "js/ranges.js", "js/rename.js", "js/same.js", "js/settings-nav.js", "js/settings.js", "js/presets.js", "js/setup.js",
   "js/sources.js", "js/summary.js", "js/theme.js", "js/timeline.js", "js/trends.js", "js/trends-views.js", "js/units.js",
