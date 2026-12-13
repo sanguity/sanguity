@@ -1029,6 +1029,40 @@ class LabCodeAndMoreSpecks(unittest.TestCase):
             self.assertEqual([(u["why"]["code"], u["text"]) for u in got["unread"]], [("not_result", line.strip())], line)
 
 
+class LooseHeading(unittest.TestCase):
+    """The lead's ruling of 2026-12-13 (CI fix, round 2): a line at a section heading's place that can't be read ends
+    the section before it, so the rows after it name no section rather than the wrong one, until the next heading."""
+
+    def test_a_heading_not_read_names_no_section_for_the_rows_after_it(self):
+        def edit(lines):
+            lines[at(lines, "CBC (INCLUDES")] = "CBC (INCLUDES DIFF/PLT)                            ;                       a"
+        got, pages = both(edit)
+        cbc = {"WHITE BLOOD CELL COUNT", "RED BLOOD CELL COUNT", "HEMOGLOBIN", "HEMATOCRIT", "MCV", "PLATELET COUNT"}
+        self.assertEqual({r["name"]: r["panel"] for r in got["results"] if r["name"] in cbc}, dict.fromkeys(cbc, ""))
+        self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("GLUCOSE", "ALT")}, {"COMPREHENSIVE METABOLIC PANEL"})
+        self.assertEqual({r["panel"] for r in got["results"] if r["name"] == "TRIGLYCERIDES"}, {"LIPID PANEL"})   # the next heading names its own
+        self.assertEqual([(u["why"]["code"], u["text"].split()[0]) for u in got["unread"]], [("not_result", "CBC")])
+        self.assertEqual([r["panel"] for r in got["results"]], [r["panel"] for r in got["rows"]])
+        layer = both(edit, None, "layer")[0]   # a text layer as before
+        self.assertEqual({r["panel"] for r in layer["results"] if r["name"] in cbc}, {"COMPREHENSIVE METABOLIC PANEL"})
+
+    def test_a_row_not_read_keeps_the_section(self):   # indented under the heading, it is no heading's place
+        def edit(lines):
+            i = at(lines, "ALBUMIN")
+            lines[i] = lines[i].replace("4.3", "4:3")
+        got, _ = page1(edit)
+        self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("ALKALINE PHOSPHATASE", "ALT")},
+                         {"COMPREHENSIVE METABOLIC PANEL"})
+
+    def test_on_the_lines_ci_read_no_cbc_row_is_under_the_metabolic_panel(self):
+        with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan-tesseract-lines.json"), encoding="utf-8") as f:
+            lines = json.load(f)
+        got = scan_read.read([lines], ["ocr"], [None], quest)
+        panels = {r["name"].rstrip("."): r["panel"] for r in got["rows"]}
+        self.assertEqual({k: panels[k] for k in ("RED BLOOD CELL COUNT", "HEMATOCRIT", "MCV")},
+                         dict.fromkeys(("RED BLOOD CELL COUNT", "HEMATOCRIT", "MCV"), ""))
+
+
 def tesseract_lines():
     """quest-scan.png's page 1 as CI's real Tesseract read it (run 49048581640, 2026-12-13), read as a scanned page with
     every word at confidence 96 -> ({TRUTH name: "exact" | "marked" | "unread" | "LOST" | "WRONG"}, counts, the read
