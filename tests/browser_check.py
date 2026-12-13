@@ -3504,12 +3504,15 @@ def scan_confirm_check(browser, base, cookies, check):
         pg.click(f"{hsec} button:text-is('Change…')")
         read_provider = pg.input_value(f"{hsec} .scan-form input[id$='provider']")
         pg.fill(f"{hsec} .scan-form input[id$='provider']", "DR TYPED IN")
+        read_specimen = pg.input_value(f"{hsec} .scan-form input[id$='specimen']")
+        pg.fill(f"{hsec} .scan-form input[id$='specimen']", "ZX918273C")
         pg.keyboard.press("Enter")
         pg.wait_for_function("document.querySelector('.scan-count').textContent === '20 of 21 done'", timeout=10000)
         changed = [pg.inner_text(f"{hsec} .scan-text"), pg.inner_text(f"{hsec} .scan-state")]
-        check("the report details changed (#1839): the card shows the provider typed, and the one read as 'Changed from provider … by you'",
-              bool(read_provider) and changed == [read_text.replace(f"Ordered by {read_provider}.", "Ordered by DR TYPED IN."),
-                                                  f"Changed from provider {read_provider} by you"], [read_text, read_provider, changed])
+        check("the report details changed (#1839): the card shows the provider and specimen typed, and the ones read as 'Changed from provider …, specimen … by you'",
+              bool(read_provider) and read_specimen == "ZX918273B"
+              and changed == [read_text.replace(f"Ordered by {read_provider}.", "Ordered by DR TYPED IN.").replace("Specimen ZX918273B.", "Specimen ZX918273C."),
+                              f"Changed from provider {read_provider}, specimen ZX918273B by you"], [read_text, read_provider, read_specimen, changed])
         pg.click("button:text-is('Type it in…')")
         for key, value in (("name", "ALBUMIN"), ("value", "4.3"), ("unit", "g/dL"), ("range", "3.6-5.1")):
             pg.fill(f".scan-form input[id$='{key}']", value)
