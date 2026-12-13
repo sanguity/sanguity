@@ -15,6 +15,7 @@
    No period bar here: the period is the one every tab shares (core.js), so "every year" set on Documents would move
    the Timeline's and Labs'; the Year facet says which year instead. Offline, only a sentence: documents' files are
    never kept offline, so a list of them would only lead to errors. Kept for the visit (not saved): docState.
+   Owners and editors add their own from the head's Add documents (doc-add.js, documents 2, #1400).
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
 const DOC_KINDS = {letter: "Letter", report: "Report", imaging: "Imaging", lab: "Lab report", referral: "Referral",
@@ -101,8 +102,11 @@ function docBuild() {
   const empty = el("div", {class: "doc-empty"});
   const main = el("div", {class: "doc-main"}, count, list, more, empty);
   const body = el("div", {class: "doc-body"}, facets, main);
-  const wrap = el("div", {class: "card docs-card"}, tools, body);
-  docUI = {wrap, tools, q, sort, btn, facets, sheet, count, list, more, empty, body};
+  // the page's head (documents 2, #1400): Add documents (doc-add.js) for those who can add, with documents or none
+  const add = el("button", {class: "btn primary", type: "button", id: "docAdd", text: "Add documents", onclick: () => docAddOpen()});
+  const head = el("div", {id: "docHead", class: "doc-head"}, add);
+  const wrap = el("div", {class: "card docs-card"}, head, tools, body);
+  docUI = {wrap, head, add, tools, q, sort, btn, facets, sheet, count, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
 }
 /* the facets: beside the list, or in the Filters sheet on a phone */
@@ -122,6 +126,7 @@ function renderDocuments() {
   if (!docUI) docBuild();
   if (docUI.q.value !== docState.q) docUI.q.value = docState.q;
   docUI.sort.value = docState.sort;
+  docUI.head.hidden = !canEdit();   // (offline it isn't drawn: above)
   if (box.firstChild !== docUI.wrap || box.childNodes.length > 1) box.replaceChildren(docUI.wrap);
   docPlace();
   if (docFound.pid !== (PROFILE && PROFILE.id)) docTextSearch();   // another profile: its own text search

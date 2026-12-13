@@ -3861,6 +3861,35 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-t{color:var(--ink);font-weight:var(--fw-medium);overflow-wrap:anywhere}
 .doc-m{color:var(--muted);font-size:var(--fs-2)}
 .doc-snip{color:var(--ink2);font-size:var(--fs-2);overflow-wrap:anywhere}
+/* the page's head and Add documents (documents 2, #1400; doc-add.js): the files listed in order, each moved or taken out
+   by its own buttons (a finger's 44 px on a phone), how to add them, and what the server refused, said in the dialog */
+.doc-head{display:flex;justify-content:flex-end;margin-bottom:var(--sp-3)}
+.doc-head>.btn{margin:0}
+.doc-add-dlg.sg-dlg-center{width:min(36rem,calc(100vw - 32px))}
+.doc-add-body{display:grid;gap:var(--sp-3);padding-top:var(--sp-2)}
+.doc-add-drop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);padding:var(--sp-4);border:2px dashed var(--axis);border-radius:var(--r-md)}
+.doc-add-drop>.btn{margin:0}
+.doc-add-drop>.hint{flex-basis:100%;margin:0}
+.doc-add-or{color:var(--ink2)}
+.doc-add-count{margin:0;color:var(--muted);font-size:var(--fs-3);overflow-wrap:anywhere}
+.doc-add-count:empty{display:none}
+.doc-add-list{list-style:none;margin:0;padding:0;display:grid}
+.doc-add-list:empty{display:none}
+.doc-add-list>li{display:flex;align-items:center;gap:var(--sp-1);padding:var(--sp-1) 0}
+.doc-add-list>li+li{border-top:1px solid var(--grid)}
+.doc-add-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.doc-add-mv{flex:none;margin:0;min-width:32px;padding-inline:0}
+.doc-add-mv[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.doc-add-how{border:0;margin:0;padding:0;display:grid;gap:var(--sp-1)}
+.doc-add-how-o{display:flex;align-items:center;gap:var(--sp-2);cursor:pointer}
+.doc-add-how-o>input{flex:none;margin:0}
+.doc-add-msg{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);color:var(--ink);overflow-wrap:anywhere}
+.doc-add-msg:empty{display:none}
+.doc-add-msg>p{margin:0}
+.doc-add-msg>p+p{margin-top:var(--sp-1)}
+#docAddGo[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.doc-add-dlg[aria-busy=true] .sheet-foot>.btn{cursor:progress}
+@media (max-width:640px),(pointer:coarse){ .doc-add-mv{min-width:44px} .doc-add-how-o{min-height:44px} }
 .doc-more{margin-top:var(--sp-3)}
 .doc-more:empty,.doc-empty:empty{display:none}
 .doc-sheet>#docFacets{display:grid}
