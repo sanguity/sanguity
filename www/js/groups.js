@@ -15,6 +15,8 @@
    - finds: its parts that are worth going to by name, [title as the part's heading says it, its id, words, and the
      role it needs, if its group doesn't: Tabs, #423]. The palette goes to page#id, which opens the group and scrolls
      to the part.
+   A group with demo: false is left out in demo mode (its routes aren't served there), as cs: true is while connected
+   sources are off.
    A group with rest: true (Settings' More: the sections no other group names) isn't searched; one with cs: true is
    connected sources' (#1096), listed and searched only while they're on (sgConnected), as are the parts in a group's
    csHas (#1153); Install's Connected sources is one too (#1442), whose switch then stays for the visit it's turned
@@ -117,7 +119,7 @@ const SG_PAGES = {
      only), General first (#998); This person, the profile shown, is its Profile page's (#1166) */
   settings: {page: "settings.html", title: "Settings", icon: "sliders-horizontal", profile: true, words: "preferences options", groups: [
     // You: the Account page's groups (#169: account.js, and pwa.js's two cards), then Display
-    {id: "security", title: "Sign-in and security", icon: "lock", part: "You", hint: "how you sign in, and where you're signed in now.", place: "account",
+    {id: "security", demo: false, title: "Sign-in and security", icon: "lock", part: "You", hint: "how you sign in, and where you're signed in now.", place: "account",
      has: ["password", "twofa", "passkeys", "oidc", "sessions"],
      finds: [["Password", "password", "change new reset forgot passphrase current repeat"], ["Two-factor sign-in", "twofa", "2fa authenticator app code totp turn on off recovery make new disable enable reset lost phone qr scan"],
        ["Passkeys", "passkeys", "security key fingerprint face add rename remove delete"],
@@ -126,7 +128,7 @@ const SG_PAGES = {
      has: ["installApp", "offlineRecords"],
      finds: [["Install on this device", "installApp", "app home screen"], ["Offline records on this device", "offlineRecords", "offline without a connection"]]},
     // (#1130) shown once the server has a notification server: this person's, per profile they can see
-    {id: "notifications", title: "Notifications", icon: "bell", part: "You", hint: "new results and dose reminders, sent to this server's own notification server.",
+    {id: "notifications", demo: false, title: "Notifications", icon: "bell", part: "You", hint: "new results and dose reminders, sent to this server's own notification server.",
      has: ["notify"], words: "notify push ntfy alert new results dose reminders medication turn on off topic subscribe make a new test"},
     {id: "display", title: "Display", icon: "monitor", part: "You", has: ["sec-appearance", "sec-dates", "sec-household", "sec-units"],
       finds: [["Appearance", "sec-appearance", "default use browser tone warm cool neutrals in range results blue wash band grey gray green"],   // (not "theme": the theme is your menu's Dark or Light mode, #410; In-range results, #1108; the tone, #1316)

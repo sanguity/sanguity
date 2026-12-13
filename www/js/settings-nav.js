@@ -134,6 +134,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     $("#who").textContent = ME.user.username;
     { const w = plainHttpWarning(); if (w) { $("#insecure").textContent = w; $("#insecure").hidden = false; } }
     $("#intro").hidden = false;
+    $("#demoNote").hidden = !ME.demo;
     // a one-time password to replace, or a second factor the server requires: that alone, the sidebar put away (account.js)
     if (acctLock()) { locked = ready = true; nav.hide(); nav.follow(); return; }
     const first = setStart();   // this person's (settings.js)

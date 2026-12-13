@@ -969,7 +969,6 @@ def demo_banner_check(browser, base, cookies, check):
           all(v == want for v in banners.values()), banners)
     pg.goto(demo + "/")
     demo_until(pg, "!!document.getElementById('demoBanner')")
-    seen["errors"].clear()   # (the walk above met Settings → You's own loads of sign-in pages the demo doesn't serve: task 3's)
     found = [axe_check(pg, "demo Overview, light")[0]]
     pg.emulate_media(color_scheme="dark")
     found.append(axe_check(pg, "demo Overview, dark")[0])
@@ -984,6 +983,40 @@ def demo_banner_check(browser, base, cookies, check):
     np_.wait_for_timeout(500)   # nav.js's /api/me answered
     check("outside demo mode there's no banner and no demo hint", np_.evaluate("[!!document.getElementById('demoBanner'), localStorage.getItem('sg-demo')]") == [False, None])
     ctx.close()
+
+
+def demo_settings_check(browser, base, cookies, check):
+    """(demo-mode 6) Settings in the demo: the note at its top; a change to one's own setting (Units) refused: the
+    toast, the row's line, the control back to what's stored, no Save bar, the stored value unchanged; You's groups
+    without Sign-in and security; the name shown "demo"; nothing asked of the sign-in, security or notification routes."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/settings.html#display")
+    demo_until(pg, "!!document.querySelector('[data-key=\"units\"] input[type=radio]') && !document.getElementById('intro').hidden")
+    pg.wait_for_timeout(500)
+    note = pg.evaluate("(n => [n.hidden, n.textContent])(document.getElementById('demoNote'))")
+    check("demo: Settings says it can't be changed in the demo, and that the light/dark switch works in this browser",
+          note == [False, "Settings can't be changed in the demo. The light/dark switch works in this browser."], note)
+    stored = lambda: pg.evaluate("api('settings/user/units').then(r => r.text())")
+    shown_js = "[...document.querySelectorAll('[data-key=\"units\"] input[type=radio]')].map(r => r.checked)"
+    was, shown = stored(), pg.evaluate(shown_js)
+    pg.evaluate("""(() => { const r = [...document.querySelectorAll('[data-key="units"] input[type=radio]')].find(x => !x.checked); r.click(); })()""")
+    demo_until(pg, "document.querySelectorAll('#sgToasts .sg-toast').length > 0")
+    pg.wait_for_timeout(500)
+    got = pg.evaluate("""[document.querySelector('[data-key="units"] .msg').textContent,
+        document.querySelector('[data-key="units"]').classList.contains('set-changed'),
+        [...document.querySelectorAll('.sg-bar')].some(b => !b.hidden)]""")
+    again = pg.evaluate(shown_js)
+    check("demo: a refused Display change is said under it, put back to what's stored, never held for the Save bar, and not saved",
+          got == ["Not saved: This is a read-only demo: nothing you change is saved.", False, False] and again == shown and stored() == was,
+          [got, again, shown])
+    groups = pg.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.textContent.trim())")
+    who = pg.evaluate("document.getElementById('who').textContent")
+    check("demo: Settings → You has no Sign-in and security group, and the name shown is \u201cdemo\u201d",
+          bool(groups) and not any(g.startswith("Sign-in and security") for g in groups) and who == "demo", [groups, who])
+    check("demo: \u2026and nothing on Settings asks for sessions, two-factor, passkeys, OIDC or notifications",
+          not [h for h in seen["http"] if h[1].startswith(("/api/sessions", "/api/me/"))], seen["http"])
+    pg.context.close()
 
 
 def demo_toast_check(browser, base, cookies, check):
@@ -10697,6 +10730,7 @@ def main():
             errs_demo = demo_banner_check(browser, base, demo_cookies, check)
             demo_toast_check(browser, base, demo_cookies, check)
             demo_quiet_pages_check(browser, base, demo_cookies, check)
+            demo_settings_check(browser, base, demo_cookies, check)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:

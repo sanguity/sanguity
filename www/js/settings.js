@@ -27,7 +27,7 @@ async function call(path, method = "GET", body, opts = {}) {
   if (!r.ok) {
     const d = j?.detail;
     throw Object.assign(new Error((typeof d === "string" && d) || (Array.isArray(d) ? "Please check the fields." : d && d.message) || r.status + " " + r.statusText),
-      {status: r.status, detail: d});
+      {status: r.status, detail: d, code: j?.code});
   }
   return j;
 }
@@ -896,6 +896,11 @@ function saveNow(it, card) {
       await new Promise(r => setTimeout(r));
       if (SET_LEAVING) return;
       live();
+      if (e.code === "demo_read_only") {   // the demo saves nothing: put back to what's stored, never held for the bar (api() toasts)
+        sayIn(now.msg, `Not saved: ${e.message}`, true); now.put(now.st.value, false);
+        if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
+        if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return;
+      }
       if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
         const kept = (await stored(base).catch(() => null) || {})[it.st.key];
         if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); } else now.refuse();   // (none: held, for the bar's Save)
@@ -954,6 +959,12 @@ async function saveSections(cards, msg, had) {
       if (t !== SHOWN) {   // (the same profile shown again since: its cards are new ones, drawn again as it is now)
         toast(`${PID !== pid ? nameOf(pid) + ": " : ""}${done.length ? `Saved ${quoted(done)}. ` : ""}${quoted([it.st.label])} isn't saved: ${e.message}`);
         if (done.length && PID === pid) load();
+        return false;
+      }
+      if (e.code === "demo_read_only") {   // the demo saves nothing: every change of these sections put back, said in the bar
+        for (const c of cards) for (const x of c.sgItems.filter(y => y.counts())) x.put(x.st.value, false);
+        for (const c of cards) c.sgChanged();
+        sayIn(msg, e.message, true);
         return false;
       }
       if (e.status === 409) {   // (#923) changed elsewhere since: that setting alone read again, as it is now, to make the
