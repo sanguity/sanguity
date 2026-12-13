@@ -255,6 +255,25 @@ def _outside_result(text, line, lay):
     return bool(tolerant(lay).row(re.split(r"\s{2,}", text.strip()))) or _holds_value(line, lay) == "value"
 
 
+def _heading(text, lay):
+    """A recognised line as the table's headings or a section heading are matched: without the specks glued to its
+    words' edges (":", ";", "‘", "'", "|", "."), when that makes it match the layout's HEADER, or its PANEL as one cell
+    with no digit in it; any other line as it is, and a line the layout's END, IGNORE, COLLECTED, PROVIDER or SPECIMEN
+    reads as it is. A result's characters never change: a row is neither, and a
+    section heading changed here holds no digit."""
+    bare = _EDGE_SPECK.sub("", text)
+    said = [getattr(lay, k, None) for k in ("END", "COLLECTED", "PROVIDER", "SPECIMEN")] + list(getattr(lay, "IGNORE", None) or [])
+    if bare == text or any(rx is not None and rx.search(text) for rx in said):
+        return text   # a line the layout reads for itself ("Performing Site:", "Collected:") keeps its marks
+    if lay.HEADER.match(bare.rstrip()) and not lay.HEADER.match(text.rstrip()):
+        return bare
+    one = bare.strip()
+    if one and not any(c in _DIGITS for c in one) and not re.search(r"\s{2,}", one) and lay.PANEL.fullmatch(one) \
+            and not lay.PANEL.fullmatch(text.strip()):
+        return bare
+    return text
+
+
 def read(pages, sources, marks, lay):
     """The results read from a document's pages with their marks, and the table lines not read (addendum §2-4).
 
@@ -278,8 +297,9 @@ def read(pages, sources, marks, lay):
         clean.append(got)
         texts.append([i for i, (t, _, _) in enumerate(got) if t.strip()])
     ocr = lambda p: sources[p - 1:p] == ["ocr"]   # noqa: E731  page p (1-based) recognised
+    fed = [[_heading(t, lay) if ocr(p + 1) else t for t, _, _ in clean[p]] for p in range(len(clean))]   # headings matched through specks
     at, seen = [], []
-    results, meta, problems = pdf_labs._read_report("scan", ["\n".join(clean[p][i][0] for i in texts[p]) for p in range(len(clean))],
+    results, meta, problems = pdf_labs._read_report("scan", ["\n".join(fed[p][i] for i in texts[p]) for p in range(len(clean))],
                                                     tolerant(lay), at=at, seen=seen,
                                                     heading=lambda p, text: not (ocr(p) and _holds_value(text, lay) == "value"))
     original = lambda p, i: _flat(pages[p][i])   # noqa: E731
@@ -287,7 +307,7 @@ def read(pages, sources, marks, lay):
     line_of = lambda p, n: texts[p - 1][n - 1]   # noqa: E731  the page's line from _read_report's count of its non-blank lines
     under = [(p, n) for p, n in at] + [(p, n) for kind, p, n in seen if kind == "undated"]   # rows read, dated or not
     heads = [(p, n) for kind, p, n in seen if kind == "panel"]
-    headed = [next((i for i in texts[p] if lay.HEADER.match(clean[p][i][0].rstrip())), None) for p in range(len(clean))]
+    headed = [next((i for i in texts[p] if lay.HEADER.match(fed[p][i].rstrip())), None) for p in range(len(clean))]
     for kind, p, n in seen:
         if not ocr(p):
             continue
