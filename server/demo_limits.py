@@ -20,7 +20,7 @@ last REQUESTS_SECONDS.
 
 main.guard calls this in demo mode only; outside it nothing here runs.
 """
-import asyncio, collections, contextlib, hashlib, ipaddress, math, secrets, threading, time
+import anyio, collections, contextlib, hashlib, ipaddress, math, secrets, threading, time
 
 from fastapi.responses import JSONResponse
 
@@ -87,7 +87,7 @@ class Limits:
         while not self._render.acquire(blocking=False):   # polled, not a thread: a cancelled wait can't leak a slot
             if time.monotonic() >= deadline:
                 raise Busy()
-            await asyncio.sleep(0.02)
+            await anyio.sleep(0.02)
         try:
             yield
         finally:
