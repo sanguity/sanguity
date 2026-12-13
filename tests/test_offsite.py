@@ -1044,18 +1044,18 @@ class NoLeaks(unittest.TestCase):
             self.assertNotIn(run, blob_text)
         own = self.own_text(blob_text)
         for w in ws:
-            self.assertIsNone(re.search(r"(?<![\w-])" + re.escape(w) + r"(?![\w-])", own), f"phrase word {w!r} in {own!r}")
+            self.assertIsNone(re.search(r"(?<![\w-])" + re.escape(w) + r"(?![\w-])", own, re.I), f"phrase word {w!r} in {own!r}")
         self.assertNotIn(ko, crypto._ciphers); self.assertNotIn(kp, crypto._ciphers)
 
     @staticmethod
     def own_text(text):
-        """text without offsite's and crypto's own fixed messages (their string literals with a space in them) and
-        without the names in a repr (Sealed(, size=), so what is left is only what a call put in it."""
+        """text without offsite's and crypto's own fixed messages (their string literals with a space in them, f-string
+        pieces too) and without the names in a repr (Sealed(, size=), so what is left is only what a call put in it."""
         fixed = set()
         for mod in (offsite, crypto):
             with open(mod.__file__, encoding="utf-8") as f:
                 fixed |= {n.value for n in ast.walk(ast.parse(f.read()))
-                          if isinstance(n, ast.Constant) and isinstance(n.value, str) and " " in n.value.strip()}
+                          if isinstance(n, ast.Constant) and isinstance(n.value, str) and " " in n.value and n.value.strip()}
         for s in sorted(fixed, key=len, reverse=True):
             text = text.replace(s, "\n")
         return re.sub(r"\b[A-Za-z_]\w*(?=[=(])", " ", text)
