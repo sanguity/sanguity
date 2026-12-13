@@ -804,6 +804,7 @@ class Limits(unittest.TestCase):
             r = CTX.get("/api/me")
         self.assertEqual(r.status_code, 429)
         self.assertEqual((r.headers["Cache-Control"], r.headers["X-Content-Type-Options"]), ("no-store", "nosniff"))
+        self.assertEqual(r.headers["Content-Disposition"], 'attachment; filename="api.json"')
 
     def test_a_render_with_no_slot_is_503(self):
         async def none_free(self_):
@@ -814,6 +815,8 @@ class Limits(unittest.TestCase):
             r = CTX.post(f"/api/profiles/{PID}/summary/preview", json={}, headers=H)
             read = CTX.get(f"/api/profiles/{PID}/summary").status_code   # not a render: no slot needed
         self.assertEqual((r.status_code, r.json()["detail"], r.headers["Retry-After"], read), (503, dl.FULL_SAID, "10", 200))
+        self.assertEqual((r.headers["Cache-Control"], r.headers["X-Content-Type-Options"], r.headers["Content-Disposition"]),
+                         ("no-store", "nosniff", 'attachment; filename="api.json"'))
 
     def test_the_tax_report_downloads_whole_in_demo(self):   # START :30: the one demo route that streams writes nothing as it streams
         self.assertNotIn("db", inspect.signature(taxreport.stream).parameters)
