@@ -45073,15 +45073,17 @@ def main():
             fp.wait_for_selector("#step-signin:not([hidden])", timeout=10000)
             tf = fp.evaluate("""[[...document.querySelectorAll('#step-signin .guide-way')].map(a => a.getAttribute('href')), document.getElementById('step-signin').textContent,
                 [...document.querySelectorAll('#guideSteps li.done')].some(li => li.textContent.includes('Sign-in')), !document.querySelector('#step-signin [data-skip]').hidden]""")
+            # (#1762, owner 2026-12-13) the link carries ?guide=<step>, for Settings' way back to the guide
             check("…then two-factor sign-in offered, linking to its place in Settings, not done while the account has no second factor, skippable",
-                  tf[0] == ["settings.html#twofa"] and "two-factor sign-in" in tf[1] and tf[2] is False and tf[3] is True, tf)
+                  tf[0] == ["settings.html?profile=1&guide=signin#twofa"] and "two-factor sign-in" in tf[1] and tf[2] is False and tf[3] is True, tf)
             fp.click("#step-signin [data-skip]")
             # #1103: an admin's step: a copy of the encryption key kept elsewhere, and backups on (off on a new install)
             fp.wait_for_selector("#step-backups:not([hidden])", timeout=10000)
             bk1103 = fp.evaluate("""[[...document.querySelectorAll('#step-backups .guide-way')].map(a => a.getAttribute('href')), document.getElementById('step-backups').textContent,
                 [...document.querySelectorAll('#guideSteps li.done')].some(li => li.textContent.includes('Backups'))]""")
+            # (#1762, owner 2026-12-13) the link carries ?guide=<step>, for Settings' way back to the guide
             check("…then the admin's: keep a copy of the encryption key elsewhere, and turn backups on, linking to each, not done while they're off (#1103)",
-                  bk1103[0] == ["settings.html#bk-files", "settings.html#backups"] and "a copy of the key" in bk1103[1] and "encryption key" in bk1103[1]   # (#gen-backups before #1153)
+                  bk1103[0] == ["settings.html?profile=1&guide=backups#bk-files", "settings.html?profile=1&guide=backups#backups"] and "a copy of the key" in bk1103[1] and "encryption key" in bk1103[1]   # (#gen-backups before #1153)
                   and "somewhere other than this server" in " ".join(bk1103[1].split()) and bk1103[2] is False
                   # (#1431) it says who copies it, on the server, since the app doesn't hand the key out
                   and "Whoever looks after this server" in " ".join(bk1103[1].split()) and "the app doesn't hand the key out" in " ".join(bk1103[1].split()), bk1103)
