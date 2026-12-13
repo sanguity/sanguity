@@ -833,6 +833,85 @@ class FixRound4(unittest.TestCase):
         self.assertEqual((layer["results"], layer["unread"]), ([], []))
 
 
+def both(edit1=None, edit2=None, source="ocr"):
+    """Both pages' recognised lines, changed by `edit1(lines)` and `edit2(lines)`, read by scan_read as `source` pages."""
+    pages = [[l["text"] for l in ocr_lines.lines(placed(p))] for p in generate.quest()]
+    for edit, lines in ((edit1, pages[0]), (edit2, pages[1])):
+        if edit:
+            edit(lines)
+    return scan_read.read(pages, [source, source], [None, None], quest), pages
+
+
+class FixRound5(unittest.TestCase):
+    """The final review's probes (2026-12-13, rulings R6 and R2's dash): a result outside the table on a scanned page is
+    listed, never lost unseen, and a hyphenated name is a heading."""
+
+    def outside(self, edit1, edit2, rows, listed):
+        """Read with the edits as scanned and as text-layer pages: as scanned, `rows` results and exactly the `listed`
+        [(page, text)] lines not read, each outside_table at its own line; as text, the same results and nothing listed."""
+        got, pages = both(edit1, edit2)
+        self.assertEqual(len(got["results"]), rows)
+        self.assertEqual([(u["page"], u["text"]) for u in got["unread"]], listed)
+        self.assertEqual({u["why"]["code"] for u in got["unread"]}, {"outside_table"} if listed else set())
+        self.assertEqual([u["line"] for u in got["unread"]], [pages[p - 1].index(next(l for l in pages[p - 1] if l.strip() == t)) + 1 for p, t in listed])
+        layer = both(edit1, edit2, "layer")[0]
+        self.assertEqual((len(layer["results"]), layer["unread"]), (rows, []))
+        return got
+
+    def test_rows_after_an_end_line_are_listed(self):
+        def edit(lines):
+            lines.insert(at(lines, "SODIUM"), "  Performing Site:")
+        p1 = [l["text"] for l in ocr_lines.lines(placed(generate.quest()[0]))]
+        after = [(1, t.strip()) for t in p1[at(p1, "SODIUM"):] if t.strip().endswith("AMD")]
+        got = self.outside(edit, None, 11, after)
+        self.assertEqual(len(after), 16)
+        self.assertEqual(got["unread"][0]["why"]["words"],
+                         "This line is outside the results table, so it wasn't read as a result: if it is a result, enter it.")
+
+    def test_a_row_above_the_headings_on_page_1_is_listed(self):
+        def edit(lines):
+            row = lines.pop(at(lines, "GLUCOSE"))
+            lines.insert(at(lines, "Test Name"), row)
+        p1 = [l["text"] for l in ocr_lines.lines(placed(generate.quest()[0]))]
+        self.outside(edit, None, 26, [(1, p1[at(p1, "GLUCOSE")].strip())])
+
+    def test_a_row_above_the_headings_on_page_2_is_listed(self):
+        def edit(lines):
+            row = lines.pop(at(lines, "TRIGLYCERIDES"))
+            lines.insert(at(lines, "Test Name"), row)
+            lines.insert(at(lines, "Quest"), "HEMOGLOBIN A1c 5.4 <5.7")
+        p2 = [l["text"] for l in ocr_lines.lines(placed(generate.quest()[1]))]
+        self.outside(None, edit, 26, [(2, "HEMOGLOBIN A1c 5.4 <5.7"), (2, p2[at(p2, "TRIGLYCERIDES")].strip())])
+
+    def test_address_and_clia_lines_outside_the_table_stay_unlisted(self):
+        def edit1(lines):
+            lines.insert(at(lines, "Test Name"), "100 EXAMPLE WAY, NOWHERE, ST 00000    Suite 2-B")
+        def edit2(lines):
+            lines.insert(at(lines, "Test Name"), "Client #: 00000000    100 EXAMPLE WAY")
+            lines.insert(at(lines, "Page 2 of 2"), "Laboratory Director: A. EXAMPLE, MD    CLIA: 05D0000000")
+        self.outside(edit1, edit2, 27, [])
+
+    def test_the_patient_block_on_page_1_stays_unlisted(self):   # its lines are above the table, and not results
+        got, _ = both()
+        self.assertEqual(got["unread"], [])
+
+    def test_a_hyphenated_name_is_a_heading_unlisted(self):
+        for name in ("25-HYDROXY VITAMIN D", "17-HYDROXYPROGESTERONE", "24-HOUR URINE"):
+            def edit(lines):
+                lines.insert(at(lines, "GLUCOSE") + 1, name)
+            got, _ = page1(edit)
+            self.assertEqual(got["unread"], [], name)
+            self.assertEqual({r["panel"] for r in got["results"] if r["name"] in ("UREA NITROGEN (BUN)", "ALT")}, {name}, name)
+
+    def test_a_long_dashed_line_outside_the_table_is_read_quickly(self):   # the author of an imported file
+        def edit(lines):
+            lines.insert(at(lines, "Test Name"), "1" + "-" * 100000 + "x " + "1-" * 50000 + "x")
+        started = time.monotonic()
+        got, _ = both(None, edit)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(len(got["results"]), 27)
+
+
 def truth_places():
     """Each page-1 TRUTH row's vertical centre on quest-scan.png, in pixels: its name cell at 200 dpi, turned 0.4 degrees
     clockwise about the page's middle as make_quest_scan.py turns it."""
@@ -895,6 +974,8 @@ class RealTesseract(unittest.TestCase):
             print(f"\n{ext}: {counts}", file=sys.stderr)
             self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), (ext, seen, texts))
             self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen, texts))   # the owner's floor, 2026-12-12
+            when = {r["t"] for r in TRUTH[0]}
+            self.assertEqual((len(when), [r["t"] for r in got["results"]]), (1, [*when] * len(got["results"])), ext)   # every result keeps the collection date
             self.assertEqual((page["source"], page["picture"][0]), ("ocr", "image/png"), ext)
             self.assertTrue(all(0 <= l["conf"] <= 100 and len(l["box"]) == 4 for l in page["lines"]), ext)
 

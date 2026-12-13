@@ -208,8 +208,10 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
 
     For a scanned read (scan_read): with `at` a list, each result appended also appends its (page, line); with `seen`
     a list, each panel heading taken appends ("panel", page, line), each result left out for want of a date
-    ("undated", page, line), and each heading `heading(page, text)` refused ("heading", page, line). A refused heading
-    names no panel: the rows after it keep the panel before it."""
+    ("undated", page, line), each heading `heading(page, text)` refused ("heading", page, line), and each line outside
+    the table, other than the headings and an END line: ("above", page, line) before the page's first headings and
+    ("outside", page, line) after an END line. A refused heading names no panel: the rows after it keep the panel before
+    it."""
     results, meta = [], {"provider": "", "specimen": ""}
     unmatched, undated, bad_pages = [], 0, []
     collected, panel = None, ""
@@ -217,7 +219,7 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
         if text is None:
             bad_pages.append(p)
             continue
-        in_table, header_indent = False, 0
+        in_table, header_indent, headed = False, 0, False
         for n, line in enumerate(_lines(text), 1):
             stripped = line.strip()
             indent = len(line) - len(line.lstrip())
@@ -230,7 +232,9 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                     if m and not meta[field]:
                         meta[field] = m.group(1).strip()
                 if lay.HEADER.match(line):
-                    in_table, header_indent = True, indent
+                    in_table, header_indent, headed = True, indent, True
+                elif seen is not None:
+                    seen.append(("outside" if headed else "above", p, n))
                 continue
             end = getattr(lay, "END", None)
             if end and end.search(line):

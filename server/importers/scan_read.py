@@ -97,7 +97,7 @@ def tolerant(lay):
 
 # ------------------------------------------------------------------ reading a document's pages, with marks
 CODES = ("unsure", "tenfold", "decimals", "flag", "norange", "glued", "stray")
-WHY = ("not_result", "not_number", "no_table", "panel_digits", "panel_empty", "undated")
+WHY = ("not_result", "not_number", "no_table", "panel_digits", "panel_empty", "undated", "outside_table")
 _STRAY_TOKEN = re.compile("[" + re.escape(STRAY_CHARS) + "]{1,2}")
 _LETTERS = re.compile(r"[A-Za-z]{1,2}")
 _TIMES = {10: "ten times", 100: "a hundred times"}
@@ -106,7 +106,8 @@ _UNREAD = {"not_result": "This line is in the results table, but it couldn't be 
            "no_table": "The results table's headings weren't read on this page, so this line wasn't read as a result.",
            "panel_digits": "This line looks like a section heading but holds numbers: if it is a result, enter it.",
            "panel_empty": "Nothing was read under this heading: check the report for results here.",
-           "undated": "We couldn't read when these results were collected: enter the date and the result."}
+           "undated": "We couldn't read when these results were collected: enter the date and the result.",
+           "outside_table": "This line is outside the results table, so it wasn't read as a result: if it is a result, enter it."}
 
 
 def _flat(line):
@@ -132,16 +133,20 @@ def _not_number(value, lay):
 
 
 _DIGITS, _MISREAD, _MARKS = "0123456789", "OolI", ".,-–—"   # a digit; a letter read for one ("1O.4"); a decimal mark or a range's dash
+_DASHES = "-–—"
 
 
 def _holds_value(text, lay):
     """What number a heading line holds, by its whitespace-separated tokens. A token holds one when it starts with a
     digit, after an optional "(" and "<" or ">" ("88", "88mg/dL", "(88)", "5.7%", ">60"); its numeric part runs on over
     digits, decimal marks and range dashes, an O, o, l or I among them taken as a misread digit ("1O.4"), so a misread
-    lists the line rather than hiding it. "value" for a decimal mark or a dash anywhere in a numeric part ("5.1",
-    "88.", "65-99mg/dL", "88-", "2.1E", "1O.4"), which no heading prints; "whole" for whole numbers only ("GLUCOSE 88",
-    "GLUCOSE 88H", "Na 140/", "Lipid Panel 2"), which may be either; "" for none (digits inside a word, "CMP14+eGFR",
-    aren't one). No number is read here, only whether one is there: a value is read by common.value_number."""
+    lists the line rather than hiding it. A dash is a range's only when a digit follows it in the numeric part or it
+    ends the token ("65-99", "65-O9", "88-"); a dash before a word ends the numeric part, and a whole number before it
+    is a word's ("25-HYDROXY", "17-OH", "24-HOUR"). "value" for a decimal mark or a range's dash anywhere in a numeric
+    part ("5.1", "88.", "65-99mg/dL", "88-", "2.1E", "1O.4"), which no heading prints; "whole" for whole numbers only
+    ("GLUCOSE 88", "GLUCOSE 88H", "Na 140/", "Lipid Panel 2"), which may be either; "" for none (digits inside a word,
+    "CMP14+eGFR", "25-HYDROXY VITAMIN D", aren't one). No number is read here, only whether one is there: a value is
+    read by common.value_number."""
     whole = False
     for tok in str(text or "").split():
         tok = tok[tok[:1] == "(":]
@@ -149,9 +154,12 @@ def _holds_value(text, lay):
         if not tok or tok[0] not in _DIGITS:
             continue
         part = tok[:next((k for k, c in enumerate(tok) if c not in _DIGITS + _MISREAD + _MARKS), len(tok))]
+        last = max(map(part.rfind, _DIGITS))   # no digit after a dash past this
+        word = next((k for k, c in enumerate(part) if c in _DASHES and last < k < len(tok) - 1), None)   # a dash before a word: "25-HYDROXY"
+        part = part if word is None else part[:word]
         if any(c in _MARKS for c in part):
             return "value"
-        whole = True
+        whole = whole or word is None
     return "whole" if whole else ""
 
 
@@ -234,6 +242,15 @@ def _after_patient(lines, lay):
     return max((i + 1 for i, (t, _, _) in enumerate(lines) if any(rx.search(t) for rx in rxs)), default=0)
 
 
+def _outside_result(text, line, lay):
+    """Whether a line outside the results table (cleaned `text`, as given `line`) may be a result: the layout reads it as
+    a row, or it holds a decimal or a range (_holds_value). An address or CLIA line, with neither, and a line the
+    layout ignores in its table (a page count, the patient banner) may not."""
+    if any(rx.search(text) for rx in getattr(lay, "IGNORE", None) or []):
+        return False
+    return bool(tolerant(lay).row(re.split(r"\s{2,}", text.strip()))) or _holds_value(line, lay) == "value"
+
+
 def read(pages, sources, marks, lay):
     """The results read from a document's pages with their marks, and the table lines not read (addendum §2-4).
 
@@ -266,8 +283,16 @@ def read(pages, sources, marks, lay):
     line_of = lambda p, n: texts[p - 1][n - 1]   # noqa: E731  the page's line from _read_report's count of its non-blank lines
     under = [(p, n) for p, n in at] + [(p, n) for kind, p, n in seen if kind == "undated"]   # rows read, dated or not
     heads = [(p, n) for kind, p, n in seen if kind == "panel"]
+    headed = [next((i for i in texts[p] if lay.HEADER.match(clean[p][i][0].rstrip())), None) for p in range(len(clean))]
     for kind, p, n in seen:
         if not ocr(p):
+            continue
+        if kind in ("above", "outside"):   # outside the table: after an END line, or above the page's headings
+            i = line_of(p, n)
+            if headed[p - 1] is None or kind == "above" and p == 1 and i < _after_patient(clean[0][:headed[0]], lay):
+                continue   # a page without its headings is listed whole as no_table; page 1's patient block isn't
+            if _outside_result(clean[p - 1][i][0], original(p - 1, i), lay):
+                unread.append((p, i + 1, original(p - 1, i).strip(), "outside_table", _UNREAD["outside_table"]))
             continue
         if kind == "panel" and _holds_value(original(p - 1, line_of(p, n)), lay):
             kind = "heading"   # a whole number: kept as the panel, and listed, as it may be a result
@@ -287,7 +312,7 @@ def read(pages, sources, marks, lay):
     problems = {**problems, "unmatched": [(p, texts[p - 1][n - 1] + 1, original(p - 1, texts[p - 1][n - 1]).strip())
                                           for p, n, _ in problems["unmatched"]]}
     for p in range(len(clean)):
-        if sources[p:p + 1] == ["ocr"] and not any(lay.HEADER.match(clean[p][i][0].rstrip()) for i in texts[p]):
+        if sources[p:p + 1] == ["ocr"] and headed[p] is None:
             for i in range(_after_patient(clean[p], lay) if p == 0 else 0, len(clean[p])):
                 if original(p, i).strip():
                     unread.append((p + 1, i + 1, original(p, i).strip(), "no_table", _UNREAD["no_table"]))
