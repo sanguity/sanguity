@@ -2190,6 +2190,8 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .grp>h3{display:inline;font:inherit;margin:0}
 .grp-all{margin:0 var(--sp-2) 0 0;vertical-align:middle}   /* a panel's checkbox, ahead of its name (#1696) */
 .grp-all-l{cursor:pointer;display:inline-flex;align-items:center}
+.series-list .grp-h{display:flex;align-items:center;padding:var(--sp-3) var(--card-pad) var(--sp-1)}   /* a panel's checkbox and its heading on one row, the box not in the heading (#1738) */
+.series-list .grp-h>.grp{padding:0;flex:1 1 auto;min-width:0}
 .grp-other-w{position:relative}
 .grp-other-w>.grp-all-o{position:absolute;left:calc(var(--card-pad) - var(--sp-1));top:var(--sp-2);z-index:1;display:flex;align-items:center;justify-content:center;min-width:var(--sp-5);min-height:var(--sp-5);cursor:pointer}   /* Other's, beside its summary, a 24 px target (WCAG 2.5.8) */
 .grp-all-o>.grp-all{width:var(--sp-5);height:var(--sp-5);margin:0}
