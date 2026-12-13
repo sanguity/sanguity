@@ -9274,6 +9274,74 @@ def latest_trend_1737_check(check, browser, base, cookies):
     return errs
 
 
+def theme_left_1749_check(check, browser, base, cookies):
+    """(#1749) #1730's Units check for a single value: the theme System, then Dark picked, its save slow to reach the
+    server (held before it's looked at until another theme PUT has been), then Light, and the page left at once. Light,
+    sent as the page is left (settings.js saveLeft), is there first and saved; Dark, after it, is refused as changed
+    since, so the theme stays Light. Dark is told by its body, not by coming first. Returns script errors."""
+    from server import settings as th_settings, routes_settings as th_routes
+    errs, held, seen = [], [], []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    api_get = "p => fetch('api/' + p, {cache: 'no-store'}).then(r => r.json())"
+    api_put = "([p, v]) => fetch('api/' + p, {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: v})}).then(r => r.status)"
+    get_def, unchanged = th_settings.get_def, th_routes._unchanged
+
+    def hold(key, *a, **k):   # (the Dark theme PUT held before it's looked at, till another one has been: 10 s at most)
+        caller = sys._getframe(1)
+        body = caller.f_locals.get("body") if caller.f_code.co_name == "change_user_value" else None
+        if key == "theme" and not held and body is not None and body.value == "dark":
+            held.append(1)
+            for _ in range(200):
+                if seen:
+                    break
+                time.sleep(0.05)
+        return get_def(key, *a, **k)
+
+    def looked_at(body, *a, **k):   # (each theme PUT looked at, in turn: refused or not)
+        if getattr(body, "value", None) not in ("dark", "light"):
+            return unchanged(body, *a, **k)
+        try:
+            r = unchanged(body, *a, **k)
+        except Exception:
+            seen.append([body.value, "refused"])
+            raise
+        seen.append([body.value, "saved"])
+        return r
+    try:
+        page.goto(base + "/settings.html?profile=1#display")
+        was = js(api_get, "settings/user")["theme"]
+        check("…(the account's theme set to System, #1749)", js(api_put, ["settings/user/theme", "system"]) == 200)
+        page.reload()
+        page.wait_for_selector("#sec-appearance input[value=dark]", timeout=10000)
+        th_settings.get_def, th_routes._unchanged = hold, looked_at
+        try:
+            page.click("#sec-appearance label:has(input[value=dark])")
+            page.click("#sec-appearance label:has(input[value=light])")
+            page.goto("about:blank")
+            for _ in range(300):   # (both looked at: up to 15 s, past Dark's hold)
+                if len(seen) >= 2:
+                    break
+                time.sleep(0.05)
+        finally:
+            th_settings.get_def, th_routes._unchanged = get_def, unchanged
+        page.goto(base + "/settings.html?profile=1#display")
+        got = js(api_get, "settings/user")["theme"]
+        check("Settings, the theme (#1749): Dark, its save slow to reach the server, then Light and the page left at once: Light, sent as "
+              "the page is left, gets there first and is saved; Dark, after it, is refused, and the theme stays Light",
+              got == "light" and seen == [["light", "saved"], ["dark", "refused"]], [got, seen])
+        check("…(the account's theme put back, #1749)", js(api_put, ["settings/user/theme", was]) == 200)
+    except Exception as e:
+        check("Settings, the theme left at once (#1749) ran", False, stopped(e))
+    finally:
+        th_settings.get_def, th_routes._unchanged = get_def, unchanged
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -31251,6 +31319,8 @@ def main():
                   "and lb, after it, refused (#1730)",
                   {k: lv_got[k] for k in lv_to} == lv_to and [x[1] for x in lv_seen] == ["saved", "refused"], [lv_got, lv_seen])
             check("…(the units put back as they were, a third time)", js(api_put, ["settings/user/units", un_was]) == 200)
+            errs1749 = theme_left_1749_check(check, browser, base, page.context.cookies())   # (#1749) the same for a single value: the theme
+            check("…and no script fails there (#1749)", not errs1749, errs1749)
             # #457: the account's theme System, the browser dark, none of this browser's own: Light picked and the page left
             # at once, its save on its way (the server slow): it isn't put back in this browser, so the next page, Sharing,
             # which reads the theme kept here, is light
