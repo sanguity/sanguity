@@ -979,6 +979,23 @@ def accounted(page, got):
     return out, extra
 
 
+class GluedSpecks(unittest.TestCase):
+    """A speck glued to a cell's word on a scanned page ("mmol/L:", "POTASSIUM.") is kept as read and marked stray, as a
+    lone one is: the row is never saved changed and unmarked (CI's Tesseract lines, 2026-12-13)."""
+
+    def test_a_speck_glued_to_a_unit_or_a_name_is_marked(self):
+        for name, line, shown in (("SODIUM", "  SODIUM        140        135-146 mmol/L:     AMD", '":"'),
+                                  ("POTASSIUM.", "  POTASSIUM.        4.3        3.5-5.3 mmol/L     AMD", '"."'),
+                                  ("RED BLOOD CELL COUNT", "  RED BLOOD CELL COUNT   4.02   3.80-5.10 Million/uL.   AMD", '"."')):
+            def edit(lines):
+                lines[at(lines, name.rstrip("."))] = line
+            got, _ = page1(edit)
+            row = next(r for r in got["rows"] if r["name"] == name)
+            self.assertEqual(row["checks"], [{"code": "stray", "words": f"Stray marks were read on this line ({shown}). "
+                                                                       "Specks on a page can hide a decimal point."}], line)
+            self.assertEqual(codes(page1(edit, "layer")[0], name), [], line)
+
+
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
 class RealTesseract(unittest.TestCase):
     """The fictional noisy scanned Quest page read by a real Tesseract with the image's English, to the addendum's bar
