@@ -4,7 +4,7 @@ span's start back to its date.
 
   python3 -m pytest tests/test_store_span.py
 """
-import os, re, sys, unittest
+import os, re, shutil, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
@@ -29,6 +29,7 @@ def utc(y, m, d):
     return calendar.timegm((y, m, d, 0, 0, 0)) * 1000
 
 
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails (as test_household_page)
 class StoreSpan(unittest.TestCase):
     def test_a_medication_started_before_the_records_leaves_the_start_at_the_earliest_record(self):   # #1742
         self.assertEqual(span(["2020,0,5", "2024,2,1"], [("1850,5,1", None)])[0], utc(2020, 1, 5))
