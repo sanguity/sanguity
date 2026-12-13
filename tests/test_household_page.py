@@ -206,7 +206,7 @@ class HouseholdSection(unittest.TestCase):
         self.assertIn("and 3 more on Medications", got["more"])
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails
 class HouseholdLeft(unittest.TestCase):
     ME = ("var ME = {profiles: [{id: 1, name: 'My records', role: 'owner', demo: false}, {id: 2, name: 'Mum (fictional)', role: 'viewer', demo: false},"
           " {id: 9, name: 'Demo (fictional)', role: 'owner', demo: true}]};")
@@ -219,7 +219,7 @@ class HouseholdLeft(unittest.TestCase):
 CHOOSE_PAGE = HH_PAGE + "var saveWhole = (p, value, read) => api(p, {method: 'PUT', body: JSON.stringify({value, was: read})}), location = {replace() {}};"
 
 
-@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: skipped only where node is missing outside CI; in CI a missing node fails
 class HouseholdChoose(unittest.TestCase):
     def test_choices_and_value(self):
         expr = "(() => {" + BEN + """
