@@ -1751,6 +1751,43 @@ def stage_tag_check(browser, base, cookies, check):
     return errs
 
 
+def menu_version_check(browser, base, cookies, check):
+    """(#1740) Your menu's version heard: opened with the keyboard and its arrows taken down past Log out to Copy details
+    for a bug report, that item's description is the version its menu shows ("Sanguity 0.4.0-dev …"), the line itself shown as
+    before and still no menu item, and axe finds nothing serious in the open menu. Returns script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        pg.goto(base + "/index.html?profile=1")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted")
+        pg.wait_for_function("document.querySelector('#userMenuList .menu-ver')?.textContent.startsWith('Sanguity ')", timeout=15000)
+        pg.focus("#userMenuBtn")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.getElementById('userMenuList').matches(':popover-open')", timeout=5000)
+        went = []
+        for _ in range(12):   # down the menu with its arrows until Copy details has the focus
+            if pg.evaluate("document.activeElement.classList.contains('copy-btn')"):
+                break
+            pg.keyboard.press("ArrowDown")
+            went.append(pg.evaluate("document.activeElement.textContent.trim()"))
+        shown = pg.evaluate("document.querySelector('#userMenuList .menu-ver').textContent.trim()")
+        said = ax_said(pg, "#userMenuList .copy-btn")
+        items = pg.evaluate("[...document.querySelectorAll('#userMenuList [role=menuitem]')].map(i => i.textContent.trim())")
+        serious, _ = axe_check(pg, "your menu, open")
+        check("your menu (#1740): opened with the keyboard, the arrows past Log out reach Copy details for a bug report, its name what it "
+              "shows and its description the version shown above it (“Sanguity …”), that line no menu item; axe finds nothing serious in the open menu",
+              "Log out" in went and pg.evaluate("document.activeElement.classList.contains('copy-btn')")
+              and shown.startswith("Sanguity ") and said and said[0] == "Copy details for a bug report" and shown in said[1]
+              and not any(i.startswith("Sanguity ") for i in items) and not serious, [went, shown, said, items, serious])
+    except Exception as e:
+        check("your menu's version heard (#1740) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def general_env_check(browser, base, cookies, check, db_path):
     """(#1119, #1158) Settings → Install with every server setting the page has set in the server's environment as well
     (each variable set here for the while, to values the page doesn't hold): the environment changes nothing, so each
@@ -9650,6 +9687,8 @@ def main():
             check("…nor on About (#1004)", not errs1004, errs1004)
             errs1196 = stage_tag_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
             check("…nor with the release's stage beside the version (#1196)", not errs1196, errs1196)
+            errs1740 = menu_version_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor in your menu, its version heard (#1740)", not errs1740, errs1740)
             errs1119 = general_env_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
                                          os.path.join(TMP, "sanguity.db"))   # (#1119) General with its settings set by the environment
             check("…nor with its settings set by the environment (#1119)", not errs1119, errs1119)
