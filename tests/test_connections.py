@@ -2023,6 +2023,41 @@ class Connections(unittest.TestCase):
                     finally:
                         db.close()
 
+    def test_1826_a_disconnect_takes_the_first_pulls_upload_out_as_it_commits(self):
+        """(#1826) Disconnect cancels a first pull waiting in review, and its upload goes in that transaction, not after
+        it: seen as the job's preview is removed, the first thing after the commit, the job is discarded and its upload
+        already holds nothing Export everything would take."""
+        from server import jobs, uploads
+        cid = self.connect(self.source())
+        jid = self.pull(cid)["job"]
+        end = time.time() + 30
+        while self.robin.get(f"/api/profiles/{self.pid}/jobs/{jid}").json()["state"] != "preview":
+            self.assertLess(time.time(), end)
+            time.sleep(0.05)
+        db = dbm.connect()
+        try:
+            up = db.execute("SELECT upload_id FROM jobs WHERE id=?", (jid,)).fetchone()[0]
+        finally:
+            db.close()
+        seen, remove = [], jobs._remove
+
+        def look_then_remove(path):
+            if path == jobs.preview_path(self.pid, jid):
+                db = dbm.connect()
+                try:
+                    seen.append((db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0],
+                                 db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0],
+                                 [rel for u, rel, _ in uploads.stored_files(db, self.pid) if u == up]))
+                finally:
+                    db.close()
+            remove(path)
+
+        # weakened: a spy: it calls the real _remove; the test reads the rows at the moment the Disconnect has committed
+        with mock.patch.object(jobs, "_remove", side_effect=look_then_remove):
+            r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/disconnect", json={"remove_records": False}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(seen, [("discarded", "discarded", [])], "the first pull discarded, its upload already out")
+
     def test_tokens_encrypted_at_rest(self):
         sid = self.source("confidential", secret="fictional-secret-2")
         url = self.start(sid)

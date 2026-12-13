@@ -1117,7 +1117,7 @@ class Jobs(unittest.TestCase):
 
     def test_1826_an_upload_goes_with_the_job_that_ends_it(self):
         """(#1826) A job ended without an import (Discard, the 7-day sweep, a save that finds nothing new, a read that
-        failed) takes its upload out in the transaction that ends it, not after it: once the job is over Export everything
+        failed, a first pull that kept nothing; Disconnect's cancel in test_connections) takes its upload out in the transaction that ends it, not after it: once the job is over Export everything
         no longer holds the upload back, so one taken in between would carry the whole file (a payments file's rows not
         chosen too), and a reader polling the job could find it over with the upload still there."""
         self.remember(None)
@@ -1151,6 +1151,48 @@ class Jobs(unittest.TestCase):
             seen = self.seen_at_commit(up, lambda: got.update(self.wait(self.start(up))))
             self.assertEqual(got["state"], "failed", got)
             self.assertEqual(seen, [("failed", "discarded", [])], "the job failed, its upload already out")
+        with self.subTest("the 7-day sweep"):
+            up = self.chooser()
+            jid = self.start(up)
+            self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+
+            def sweep():
+                db = dbm.connect()
+                try:
+                    self.assertGreaterEqual(jobs.sweep_waiting(db, now=dbm.now() + 8 * 86400), 1)
+                finally:
+                    db.close()
+
+            seen = self.seen_at_commit(up, sweep)
+            self.assertEqual(seen, [("discarded", "discarded", [])], "the job discarded, its file already out")
+        with self.subTest("a first pull that kept nothing"):
+            files = {"withdoc.txt": "x", "notes/visit.txt": "A first pull that kept nothing (#1826)."}
+            first, second = self.upload(files), self.upload(files)
+            a, b = self.start(first), self.start(second)
+            for jid in (a, b):
+                self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+            done = self.wait(a)
+            self.assertEqual(done["state"], "done", done)
+            self.addCleanup(self.robin.post, f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H)
+            db = dbm.connect()
+            try:   # b, a connected source's first pull (one that never syncs: not active), all of it here by now
+                cid = db.execute("""INSERT INTO connections(profile_id, source, issuer, fhir_base, state, created, first_job)
+                                    VALUES(?, 'Fictional portal', 'https://fhir.example.test/1826', 'https://fhir.example.test/1826',
+                                    'needs reconnect', 0, ?)""", (self.pid, b)).lastrowid
+            finally:
+                db.close()
+
+            def gone():
+                db = dbm.connect()
+                try:
+                    db.execute("DELETE FROM connections WHERE id=?", (cid,))
+                finally:
+                    db.close()
+            self.addCleanup(gone)
+            got = {}
+            seen = self.seen_at_commit(second, lambda: got.update(self.wait(b)))
+            self.assertEqual((got["state"], got["import_id"]), ("done", None), got)
+            self.assertEqual(seen, [("done", "discarded", [])], "the first pull saved, its upload already out")
 
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
