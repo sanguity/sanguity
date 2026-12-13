@@ -1,7 +1,8 @@
 # A release, from a version tag the maintainer pushes:
 #
-#   (on dev: python3 .github/scripts/changelog.py fold 1.2.0, which writes changelog.d/'s fragments as
-#   "## [1.2.0] - YYYY-MM-DD" in CHANGELOG.md, sets its link references and deletes the fragments; set the TrueNAS and
+#   (on dev: set docker/update.json for the release (CONTRIBUTING.md), fold, set the templates' versions: python3
+#   .github/scripts/changelog.py fold 1.2.0, which writes changelog.d/'s fragments as "## [1.2.0] - YYYY-MM-DD" in
+#   CHANGELOG.md, sets its link references and deletes the fragments; the TrueNAS and
 #   CasaOS templates' versions to 1.2.0 (deploy/check.py fails until they match); merge that to main, then)
 #   git tag -a v1.2.0 -m "Sanguity 1.2.0" && git push origin v1.2.0
 #

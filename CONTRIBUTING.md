@@ -341,7 +341,7 @@ in number order.
 
 ## Making a release
 
-On `dev`: `python3 .github/scripts/changelog.py fold X.Y.Z` and the templates' version; then a pull request from `dev`
+On `dev`: set `docker/update.json` for this release (below), `python3 .github/scripts/changelog.py fold X.Y.Z` and the templates' version; then a pull request from `dev`
 into `main`, merged as a merge commit (not rebased, so `dev` and `main` keep one history), and the tag on `main`.
 `fold` writes the fragments as `## [X.Y.Z] - YYYY-MM-DD` (today's UTC date, or `--date YYYY-MM-DD`) under an empty
 `## [Unreleased]`, with "Nothing to do." as its Upgrade notes when no fragment is an `upgrade` one, sets the link
@@ -349,9 +349,19 @@ references at the foot of CHANGELOG.md, and deletes the fragments; it refuses a 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) says the same at its top: the fold, the TrueNAS and
 CasaOS templates' version (`deploy/check.py` fails until they name it), then the tag. On the tag, the release fails
 while any fragment is left, as it would be missing from the release's notes.
+- **`docker/update.json`** (#1598): the release's one-click policy, which the updater reads from the new image. Read
+  the release's Upgrade notes; set `manual_steps` to `true` if any asks a release install (`compose.release.yaml`) to
+  do something by hand, else `false`, and `release` to X.Y.Z. `fold` refuses until `release` names the version, and
+  `deploy/check.py` fails at the tag until it does. `one_click_from` changes only when a release can't be reached in
+  one click from the ones before it.
 - **The image's package must be public before a release** (#1195): GHCR makes `ghcr.io/sanguity/sanguity` private
   when it is first pushed, and then no install can pull it. A repository owner changes it under the organisation's
-  Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it.
+  Packages → sanguity → Package settings → Change visibility. The release job fails until anyone can pull it. So must
+  `ghcr.io/sanguity/sanguity-updater` (#1598), created private by the first release that pushes it (0.4.0): make it
+  public the same way, then re-run the release job.
+- **The first real run of the new release steps is `v0.4.0-rc.1`** (the owner's decision): the updater image's push,
+  the attestations and the digests line in the notes have only been checked by `check.yml`'s dry run and by tests
+  that read `release.yml` until then. Watch that run, and make the updater's package public after it.
 
 ## How changes are reviewed
 

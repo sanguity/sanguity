@@ -3,7 +3,7 @@ changelog check (and the templates job for the docs deploy/check.py reads, #1195
 the templates job, tests alone only the tests, and anything else, or any change to CI itself, everything that can be
 affected. And a release's notes (.github/scripts/changelog.py, #1179): the overview and Upgrade notes, within GitHub's
 125,000 characters, ready before the version's heading is cut."""
-import contextlib, datetime, io, os, re, sys, tempfile, unittest
+import contextlib, datetime, io, json, os, re, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "scripts"))
@@ -79,7 +79,7 @@ class ReleaseNotes(unittest.TestCase):
     """(#1179) The GitHub release's notes: the overview, the Upgrade notes and a link to every change, at most 125,000
     characters; the repo's own changelog and overview pass as they are."""
 
-    def write(self, changelog_text, overviews=None, fragments=None):
+    def write(self, changelog_text, overviews=None, fragments=None, policy=None):
         """CHANGELOG.md, docs/release-notes/ and changelog.d/ (fragments: {name: text}) in a folder of their own."""
         d = tempfile.mkdtemp(prefix="sanguity-notes-")
         self.dir = d
@@ -93,8 +93,11 @@ class ReleaseNotes(unittest.TestCase):
         for v, text in (overviews or {}).items():
             with open(os.path.join(d, "notes", v + ".md"), "w", encoding="utf-8") as f:
                 f.write(text)
+        with open(os.path.join(d, "update.json"), "w", encoding="utf-8") as f:
+            json.dump(policy or {"release": "1.3.0", "one_click_from": "0.4.0", "manual_steps": False}, f)
         for name, value in (("PATH", os.path.join(d, "CHANGELOG.md")), ("OVERVIEWS", os.path.join(d, "notes")),
-                            ("FRAGMENTS", os.path.join(d, "changelog.d"))):
+                            ("FRAGMENTS", os.path.join(d, "changelog.d")), ("POLICY", os.path.join(d, "update.json"))):
+            # weakened: the policy file is the scratch folder's like CHANGELOG.md, so fold is tested without the repo's update.json
             p = mock.patch.object(changelog, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -179,6 +182,16 @@ class Fragments(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             status = changelog.main(list(args))
         return status, out.getvalue(), err.getvalue()
+
+    def test_fold_waits_for_the_policy(self):
+        self.write(self.RELEASED, fragments={"5.fixed.md": "- five\n", "9.upgrade.md": "- **Back up** first (#9).\n"},
+                   policy={"release": "1.2.0", "one_click_from": "0.4.0", "manual_steps": False})
+        status, out, err = self.main("fold", "1.3.0")
+        self.assertEqual(status, 1)
+        self.assertIn("docker/update.json says release 1.2.0", err)
+        self.assertIn("- **Back up** first (#9).", err, "the Upgrade notes to read")
+        self.assertEqual(self.changelog_text(), self.RELEASED, "nothing changed")
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "changelog.d"))), ["5.fixed.md", "9.upgrade.md"])
 
     def test_a_good_set_passes(self):
         self.write(self.RELEASED, fragments={
