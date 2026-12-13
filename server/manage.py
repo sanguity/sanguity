@@ -302,10 +302,13 @@ def _config(db, args):
         return _config_set(db, args[1].strip(), args[2])
     if args[:1] != ["reset"] or len(args) != 2:
         sys.exit(__doc__)
-    restart = []
+    restart, replaced = [], False
     if args[1] == "--all":
         chosen = defs
+        replaced = bool(server_settings.read_doc()[1])   # (#1741) a file that can't be read is replaced below
         restart = server_settings.reset()
+        if replaced:
+            print(f"The settings file ({server_settings.path()}) couldn't be read, so it was replaced with the defaults.")
     elif args[1].strip() in server_settings.DEFS and not getattr(config.VARS.get(args[1].strip()), "setting", None):
         # (#1121) one that needs a restart: the file's value, good and pending
         name = args[1].strip()
@@ -341,7 +344,7 @@ def _config(db, args):
         src, value = server_settings.lookup(name)
         print(f"{name}: back to {_shown(server_settings.DEFS[name].default)}"
               + " once the app starts again (docker compose restart app, or restart it where it's deployed).")
-    if not gone and chosen and not restart:
+    if not gone and chosen and not restart and not replaced:
         print("Nothing to reset: " + ("no setting has a value saved in the app." if args[1] == "--all"
                                       else f"{chosen[0].key} has no value saved in the app."))
     for d in gone:
