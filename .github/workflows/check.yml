@@ -643,7 +643,7 @@ jobs:
           grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out" \
             || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
 
-      - name: "Scanned lab reports (#1672): tests/test_scan_labs.py's RealTesseract reads the fictional scanned Quest page with the image's Tesseract"
+      - name: "Scanned lab reports (#1672): tests/test_scan_labs.py's RealTesseract reads the fictional noisy scanned Quest page: every result read exactly, marked, or listed as not read; none wrong unmarked"
         run: |
           out="$RUNNER_TEMP/scan-labs-real.txt"
           docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \

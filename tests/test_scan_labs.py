@@ -833,9 +833,43 @@ class FixRound4(unittest.TestCase):
         self.assertEqual((layer["results"], layer["unread"]), ([], []))
 
 
+def truth_places():
+    """Each page-1 TRUTH row's vertical centre on quest-scan.png, in pixels: its name cell at 200 dpi, turned 0.4 degrees
+    clockwise about the page's middle as make_quest_scan.py turns it."""
+    a, (cx, cy), out = math.radians(0.4), (850, 1100), {}
+    for x, y, text, size, _ in generate.quest()[0]:
+        if text in PAGE1:
+            px, py = x * S, (792 - y) * S - size * 0.35 * S
+            out[text] = cy + (px - cx) * math.sin(a) + (py - cy) * math.cos(a)
+    return out
+
+
+def accounted(page, got):
+    """({name: "exact" | "marked" | "unread" | "LOST" | "WRONG"} for page 1's TRUTH rows, the read rows matched to none
+    and carrying no mark): each TRUTH row is matched by place (15 px) to a read row or a line not read."""
+    centre = lambda l: l["box"][1] + l["box"][3] / 2   # noqa: E731
+    items = [("row", r, centre(page["lines"][r["line"] - 1])) for r in got["rows"]] + \
+            [("unread", u, centre(page["lines"][u["line"] - 1])) for u in got["unread"]]
+    key = lambda r: (r["name"], r["value"], r["flag"], r["unit"], r["range"])   # noqa: E731
+    want = {r["name"]: key(r) for r in TRUTH[0] if r["name"] in PAGE1}
+    out, used = {}, set()
+    for name, y in truth_places().items():
+        hit = min(items, key=lambda it: abs(it[2] - y), default=None)
+        if not hit or abs(hit[2] - y) > 15:
+            out[name] = "LOST"
+            continue
+        used.add(id(hit[1]))
+        out[name] = "unread" if hit[0] == "unread" else "exact" if key(hit[1]) == want[name] else \
+            "marked" if hit[1]["checks"] else "WRONG"
+    extra = [r for k, r, _ in items if k == "row" and id(r) not in used and not r["checks"]]
+    return out, extra
+
+
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
 class RealTesseract(unittest.TestCase):
-    """The fictional scanned Quest page read by a real Tesseract with the image's English: every result of page 1."""
+    """The fictional noisy scanned Quest page read by a real Tesseract with the image's English, to the addendum's bar
+    (section 6, the owner's decision of 2026-12-12): each of page 1's 20 results read exactly, read and marked, or listed
+    as a line not read; none lost, none wrong and unmarked; at least 15 of the 20 read as rows."""
 
     def setUp(self):
         for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract, in place of the stand-in
@@ -844,7 +878,6 @@ class RealTesseract(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_the_scanned_report(self):
-        want = [r for r in TRUTH[0] if r["name"] in PAGE1]
         png_path = os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png")
         with open(png_path, "rb") as f:
             w, h, depth, ctype, rows = unpng(f.read(), any_filter=True)   # ImageMagick filters rows as it likes, png:compression-filter=0 or not
@@ -854,7 +887,13 @@ class RealTesseract(unittest.TestCase):
         for path, ext in ((png_path, "png"), (pdf, "pdf")):
             page = ocr.layout(path, ext)["pages"][0]
             texts = [l["text"] for l in page["lines"]]
-            self.assertEqual(results([texts])[0], want, (ext, texts))
+            marks = [[[*x["at"], x["conf"]] for x in l["words"]] for l in page["lines"]]
+            got = scan_read.read([texts], ["ocr"], [marks], quest)
+            seen, extra = accounted(page, got)
+            counts = {k: sum(1 for v in seen.values() if v == k) for k in ("exact", "marked", "unread", "LOST", "WRONG")}
+            print(f"\n{ext}: {counts}", file=sys.stderr)
+            self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), (ext, seen, texts))
+            self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen, texts))   # the owner's floor, 2026-12-12
             self.assertEqual((page["source"], page["picture"][0]), ("ocr", "image/png"), ext)
             self.assertTrue(all(0 <= l["conf"] <= 100 and len(l["box"]) == 4 for l in page["lines"]), ext)
 

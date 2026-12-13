@@ -1012,7 +1012,7 @@ plain on purpose (`AtRest`).
   `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`;
   `tests/test_scan_labs.py` `test_only_whole_word_rows_are_taken`, `test_a_words_text_is_cleaned_and_cut`,
   `test_more_than_twenty_thousand_words_is_none`, `test_twenty_thousand_words_quickly`,
-  `test_which_pages_keep_a_picture`, `test_nothing_is_left_on_disk`;
+  `test_which_pages_keep_a_picture`, `test_nothing_is_left_on_disk`, the classes `Marks` and `Tolerant`;
   the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
   `test_search_snippets`.
 
