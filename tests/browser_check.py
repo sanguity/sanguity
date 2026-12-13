@@ -2107,6 +2107,38 @@ def stale_error_check(browser, base, cookies, check, db_path):
     return errs
 
 
+def signin_forgot_check(check, browser, base, cookies):
+    """(#1685) The sign-in page says what to do about a forgotten password: ask whoever set up Sanguity, and for that
+    person, the reset command on the server; under the password, so it goes with it (a second step's code, or an
+    install that signs in only with its provider, has no password to forget). Returns script errors."""
+    errs, got = [], {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    try:
+        lp = ctx.new_page()
+        lp.on("pageerror", lambda e: errs.append(str(e)))
+        lp.goto(base + "/login.html")
+        lp.wait_for_selector("#u", timeout=10000)
+        said = "#step1 #forgot"
+        got["text"] = " ".join(lp.locator(said).text_content().split()) if lp.locator(said).count() else None
+        got["shown"] = lp.locator(said).is_visible() if lp.locator(said).count() else None
+        got["code"] = lp.locator(said + " code").text_content() if lp.locator(said + " code").count() else None
+        lp.close()
+        op = ctx.new_page()   # an install that signs in only with its provider: no password field, and no line about one
+        op.on("pageerror", lambda e: errs.append(str(e)))
+        op.route("**/api/login/oidc", lambda r: r.fulfill(content_type="application/json", body='{"label": "Fictional SSO", "only": true}'))
+        op.goto(base + "/login.html")
+        op.wait_for_selector("#oidc:visible", timeout=10000)
+        got["oidc only"] = op.locator("#forgot").is_visible() if op.locator("#forgot").count() else None
+    finally:
+        ctx.close()
+    check("sign-in: under the password, a forgotten one is asked of whoever set up Sanguity, and that person is given the "
+          "reset command; not on an install that signs in only with its provider (#1685)",
+          got == {"text": "Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run "
+                          "server.manage reset-password with your username on the server.",
+                  "shown": True, "code": "server.manage reset-password", "oidc only": False}, got)
+    return errs
+
+
 def signin_moved_check(browser, base, cookies, check):
     """(#1119, the owner's decision) Sign-in rules and Sign-in provider are Accounts and sign-in's, after People (General's
     Security and Sign-in provider before): General no longer holds them, their old addresses open them there, and the
@@ -41103,6 +41135,8 @@ def main():
             check("…on the app's stylesheet and components, with Show on the password: shown, it's still current-password, named Hide password, "
                   "and hidden again as the form is sent (#290)",
                   show290 == [True, True, "Show password", "text", "current-password", "Hide password", "pShow", "password"], show290)
+            errs1685 = signin_forgot_check(check, browser, base, page.context.cookies())   # (#1685) a forgotten password
+            check("…and no script fails on the sign-in page (#1685)", not errs1685, errs1685)
 
         except Skip:   # #1029: a part this run leaves out
             pass
