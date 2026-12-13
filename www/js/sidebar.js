@@ -305,7 +305,8 @@ function sideNav(o) {
     return {box, draw};
   }
   function start() {
-    main.prepend(nav);
+    const demo = document.getElementById("demoBanner");   // (demo mode) the banner stays first in <main>, whichever script gets there first
+    if (demo) demo.after(nav); else main.prepend(nav);
     if (bar) main.append(bar.box);
     main.classList.add("with-nav");
     ($("#intro") || nav).after(none);

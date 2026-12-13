@@ -519,6 +519,10 @@ function sendingFrom(got) {
    the server doesn't count it as use (main.py _session), and idle sign-out ends a sign-in left open on a page that
    polls. Every poll and background refresh asks with these: api(path, background()), or background(opts) */
 const background = (opts = {}) => ({...opts, headers: {"X-Sanguity-Background": "1", ...opts.headers}});
+/* (demo mode) a hint, per browser, that this install is a read-only demo: nav.js sets it each time /api/me answers, for what runs
+   before or apart from that answer (the dates, the theme). It never grants anything: the server decides every refusal */
+function sgDemo() { try { return localStorage.getItem("sg-demo") === "1"; } catch { return false; } }
+function sgDemoSet(on) { try { on ? localStorage.setItem("sg-demo", "1") : localStorage.removeItem("sg-demo"); } catch { /* storage blocked */ } }
 /* (#1129) the records of profile pid whose documents' text (a scan's, read by text recognition, or a PDF's own) has
    q, all of it, as the Timeline's search finds an event's words: a promise of a Set of their ids, from the server, asked
    in a request's body so what's searched is in no address. The last 30 kept; one that couldn't be asked, not kept */

@@ -3866,6 +3866,9 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
   .doc-body{grid-template-columns:minmax(0,1fr)}
   .doc-src{display:none}
 }
+/* (demo mode) the banner nav.js puts first in <main>; on Settings it spans the grid */
+.demo-banner{margin:0 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--grid);border-left:3px solid var(--accent);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font-size:var(--fs-2)}
+main.sets.with-nav>.demo-banner{grid-column:1 / -1}
 }   /* end of @layer pages */
 
 @layer utilities {
