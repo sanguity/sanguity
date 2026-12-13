@@ -893,6 +893,48 @@ class Proxies(unittest.TestCase):
         with self.assertRaises(SystemExit):
             demo.check_proxies("*", "")
 
+    def test_every_real_client_is_refused(self):   # with HOST=:: IPv4 clients arrive as ::ffff:a.b.c.d
+        for text in ("::ffff:0:0/96", "::/64", "::ffff:0.0.0.0/97", "2000::/3", "::/1", "8000::/1", "0.0.0.0/2",
+                     "192.0.0.0/3", "::ffff:0.0.0.0/98", "172.18.0.2, 2000::/3"):
+            with self.assertRaises(SystemExit, msg=text) as stop:
+                demo.check_proxies(text)
+            self.assertEqual(str(stop.exception), demo.PROXIES_SAID, text)
+
+    def test_proxy_networks_are_accepted(self):
+        for text in ("172.16.0.0/12", "2001:db8::/32", "::ffff:172.18.0.1", "::ffff:172.18.0.0/112", "fe80::/10", "100.64.0.0/10"):
+            self.assertIsNone(demo.check_proxies(text), text)
+
+    def settings_start(self, tmp, env, before=""):
+        """server_settings.start() alone, as python -m server runs it first, in a process of its own on data folder tmp."""
+        script = (f"import sys; sys.path.insert(0, {ROOT!r})\nfrom server import server_settings\n" + before +
+                  "server_settings.start()\nprint('IN FORCE', server_settings.value('FORWARDED_ALLOW_IPS'), flush=True)\n")
+        return subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), **env},
+                              capture_output=True, text=True, timeout=120)
+
+    def test_a_refused_start_takes_nothing_so_following_the_words_works(self):   # python -m server's first step
+        for refused in ({"FORWARDED_ALLOW_IPS": "*"}, {"SANGUITY_DEPLOYMENT": "release", "FORWARDED_ALLOW_IPS": ""}):
+            tmp = tempfile.mkdtemp(prefix="sanguity-demo-take-")
+            r = self.settings_start(tmp, {"SANGUITY_DEMO": "1", **refused})
+            self.assertEqual(r.returncode, 1, (refused, r.stderr[-2000:]))
+            self.assertIn(demo.PROXIES_SAID, r.stderr, refused)
+            if os.path.exists(os.path.join(tmp, server_settings.FILE_NAME)):
+                with open(os.path.join(tmp, server_settings.FILE_NAME), encoding="utf-8") as f:
+                    self.assertNotIn("taken", json.load(f), refused)   # the environment wasn't recorded as taken
+            r = self.settings_start(tmp, {"SANGUITY_DEMO": "1", **refused, "FORWARDED_ALLOW_IPS": "172.18.0.2"})
+            self.assertEqual(r.returncode, 0, (refused, r.stderr[-2000:]))
+            self.assertIn("IN FORCE 172.18.0.2", r.stdout, refused)
+
+    def test_a_value_set_for_the_next_start_clears_the_refusal(self):   # what config set does, for a value taken before
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-set-")
+        env = {"SANGUITY_DEMO": "1", "SANGUITY_DEPLOYMENT": "release", "FORWARDED_ALLOW_IPS": ""}
+        self.assertEqual(self.settings_start(tmp, env).returncode, 1)
+        r = self.settings_start(tmp, env, before="server_settings.change({'FORWARDED_ALLOW_IPS': '172.18.0.2'}, by='the command line')\n")
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertIn("IN FORCE 172.18.0.2", r.stdout)
+
+    def test_the_words_say_how_to_change_it(self):
+        self.assertIn("python -m server.manage config set FORWARDED_ALLOW_IPS", demo.PROXIES_SAID)
+
     def test_named_addresses_are_accepted(self):
         for text in ("127.0.0.1", "172.18.0.2", "10.0.0.0/8, ::1", "fd00::/8"):
             self.assertIsNone(demo.check_proxies(text), text)
