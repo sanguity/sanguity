@@ -10,7 +10,9 @@
    file field (or its label: a letter typed in, a journal entry's photos) go into that field, as its picker would put
    them, not into an upload (#489); the veil makes way while they're over it.
    SgDrop.load(): the card's scripts (chartkit.js, import-jobs.js), for a card drawn elsewhere (the document drawer's, #1672).
-   SgDrop.here(target, show): the page's own target (dropTarget, import.js) and how to bring it into view. */
+   SgDrop.here(target, show, when): the page's own target (dropTarget, import.js; the Documents tab's Add documents,
+   documents.js) and how to bring it into view; when(), if given, says whether it takes a drop now: while it says no,
+   a drop goes on as if no target were set (the upload dialog). */
 "use strict";
 const SgDrop = (() => {
   let here = null, depth = 0, dlg = null;
@@ -99,7 +101,7 @@ const SgDrop = (() => {
 
   /* the files to the page's target, else to the dialog's */
   async function deliver(items) {
-    if (here) {
+    if (here && (!here.when || here.when())) {
       here.show?.();
       here.target.zone.scrollIntoView({block: "nearest", behavior: smoothly()});
       return here.target.take(items);
@@ -164,5 +166,5 @@ const SgDrop = (() => {
      a drop: the document drawer's Read lab results from this… (drawer.js, #1672) */
   const load = async () => { for (const s of ["js/chartkit.js", "js/import-jobs.js", "js/scan-check.js"]) await script(s); };
 
-  return {here(target, show) { here = {target, show}; }, load};
+  return {here(target, show, when) { here = {target, show, when}; }, load};
 })();
