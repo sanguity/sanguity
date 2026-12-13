@@ -35,9 +35,39 @@ function docLoad() {
   if (pid == null || docList && docList.pid === pid) return;
   if (!DATA || !(DATA.events || []).length) { docList = {pid, docs: []}; return; }   // no record, so no document: said at once (#199)
   const mine = docList = {pid, loading: true};   // the records changing, or another profile, while it's on its way: its answer dropped
-  api(`profiles/${pid}/documents`).then(r => r.ok ? r.json() : Promise.reject())
+  mine.drawn = api(`profiles/${pid}/documents`).then(r => r.ok ? r.json() : Promise.reject())   // (drawn: docFocusFirst waits for it)
     .then(j => { if (docList === mine) docList = {pid, docs: j.docs || []}; }, () => { if (docList === mine) docList = {pid, failed: true}; })
-    .finally(() => { if (docList?.pid === pid && !docList.loading && state.tab === "documents" && docUI?.wrap.isConnected) keepFocus(docDraw); });
+    .finally(() => {
+      if (docList?.pid === pid && !docList.loading && state.tab === "documents" && docUI?.wrap.isConnected) keepFocus(docDraw);
+      docDrawerAgain(pid);
+    });
+}
+/* (documents 2, #1400) the list come after the drawer was drawn on a document of this tab: drawn again in place
+   (drawerKeep: not over words typed in it), now with its Delete or the line saying why not (drawer.js docDeletePart) */
+function docDrawerAgain(pid) {
+  if (state.tab !== "documents" || PROFILE?.id !== pid || !docList?.docs || !drawer.classList.contains("open") || state.selEv == null) return;
+  const e = byId.get(state.selEv), d = e && DATA.details[e.id];
+  if (!d || d.type !== "file" || !d.url || $("#dbody").querySelector(".doc-del, .doc-nodel") || docDeletable(d.url) == null) return;
+  drawerKeep(() => openEvent(e));
+}
+/* (documents 2, #1400) whether the drawer's document (its address, url) can be deleted, from the list's own answer:
+   "ok", or why not ("import", "bill", "linked": documents.py's delete field), or null when the list hasn't it (not
+   loaded, another profile's, or one no record shown links to) */
+function docDeletable(url) {
+  const doc = /\/documents\/([^/#?]+)/.exec(url || "")?.[1];
+  if (!doc || !docList?.docs || docList.pid !== PROFILE?.id) return null;
+  return docList.docs.find(d => d.doc === doc)?.delete ?? null;
+}
+/* after a Delete (drawer.js): once the list is read and drawn again, focus on its first row, or the empty state's
+   button where none is left; not when another tab or profile is shown by then */
+async function docFocusFirst(pid) {
+  if (state.tab !== "documents" || !docUI) return;
+  docLoad();
+  await docList?.drawn?.catch(() => {});
+  if (state.tab !== "documents" || PROFILE?.id !== pid || !docUI.wrap.isConnected || docList?.loading) return;
+  if (drawer.classList.contains("open")) return;   // (something else shown in the drawer meanwhile: focus stays there)
+  docDraw();   // (none left: the empty state, said at once by docLoad, drawn here too)
+  (docUI.list.querySelector(".doc-row") || docUI.empty.querySelector("a, button"))?.focus();
 }
 /* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, words}] */
 function docRows() {
