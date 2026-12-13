@@ -33,8 +33,12 @@ A scanned lab report (#1672): read_results() copies a stored document into an up
 upload) and submits a job for the importer scan-labs, which READS_SCAN. Its job shows one more stage, "reading" (its
 "detecting" until the child starts: the column's CHECK has no more values, and no schema step is spent on it). The
 worker runs ocr.layout (text recognition, here and never in the child) and hands the importer only strings and small
-numbers, the page pictures dropped; one such read of a document at a time (reading_job). Saved, it is an import like
-any other, with Undo, and never owns the document.
+numbers, the page pictures dropped; one such read of a document at a time (reading_job). The child's answer is checked
+again here (_read: importers._scan_ok and _scan_covers, every result it would save one of the rows listed). Its preview
+and summary hold the scan, each row and line not read with a state (_scan_states): a value read from a picture, or
+marked, starts "to check", and confirm() refuses (409, SCAN_UNDECIDED) until none is; a read listing only lines not
+read waits in its review, not cancelled as holding nothing. Saved, it is an import like any other, with Undo, and
+never owns the document.
 
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
@@ -260,17 +264,19 @@ def _import(db, j, options=None):
     with preview_lock(jid):
         from . import cycle_tracking
         dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
-        if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid):   # (#1164) a form to choose from isn't nothing
+        listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
+        if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid) \
+                and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
             who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
             _cancel(db, pid, jid, who, state="running", message=NOTHING)
             return
         report = _report(db, pid, mod.NAME, data, watch, labs)
-        for k in ("signs", "choices", "choice"):   # how a payments spreadsheet's signs were read, which the review offers to flip
-            if extra.get(k):   # (#1199); what a payments file offers to choose from, and what was chosen (#1164)
-                report[k] = extra[k]
+        for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
+            if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
+                report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672)
         try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
             sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
-                                 "choice": extra.get("choice")},
+                                 "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {})},
                                 separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
         except ValueError:
             raise Failed(NOT_FINITE) from None
@@ -454,7 +460,7 @@ def _freshen(db, pid, jid):
         held = json.loads(crypto.read_file(path))
         # the lab names to match planned again too (#497), what was asked still asked (a choice may be typed in it)
         labs = labmap.plan(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
-        report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
+        report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan") if old.get(k)},   # (#1672) the states too
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs)}
         if labs != held.get("labs") and not rewrite_preview(db, jid, path, {**held, "labs": labs}):   # what confirm (_save) reads the choices against
             return
@@ -641,6 +647,26 @@ def _remove(path):
         os.remove(path)
 
 
+SCAN_UNDECIDED = "Each value read from the page needs to be confirmed, changed or left out before it can be saved."
+
+
+def _scan_states(scan):
+    """A scanned read's scan (importers._scan_ok's shape) with each item's state as its review starts (addendum §4.4):
+    a row read by text recognition, or carrying a check, "to check", any other "as read"; every line not read "to
+    check". The state is the server's own, whatever the child sent."""
+    return {"rows": [{**r, "state": "to check" if r["source"] == "ocr" or r["checks"] else "as read"} for r in scan["rows"]],
+            "unread": [{**u, "state": "to check"} for u in scan["unread"]]}
+
+
+def _undecided(scan):
+    """Whether a scanned read's review (its summary's scan) waits for a decision: any row or line not read whose state
+    isn't a word other than "to check", or no scan in its shape to tell (refused rather than let through)."""
+    if not isinstance(scan, dict) or not isinstance(scan.get("rows"), list) or not isinstance(scan.get("unread"), list):
+        return True
+    return any(not isinstance(x, dict) or not isinstance(x.get("state"), str) or x["state"] in ("", "to check")
+               for x in scan["rows"] + scan["unread"])
+
+
 class Refused(Exception):
     def __init__(self, message, status=409):
         super().__init__(message)
@@ -652,14 +678,18 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
     (preview.keep) are in keep; lab series the preview listed go under the names in labs ({ref: series name or
     None}, labmap.py); the possible matches from other sources whose refs are in same are linked as the same result
     once it's saved (crossmatch.py). Refused unless the job is waiting in "preview", and (400) when a series named
-    in labs isn't one its review offered (#927: never any text sent)."""
+    in labs isn't one its review offered (#927: never any text sent); a scanned read (READS_SCAN, #1672) while any
+    of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
-    held = db.execute("SELECT summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
-    if held and held["summary"]:   # (not waiting in preview: refused below)
-        shown = json.loads(crypto.dec(held["summary"]))
+    held = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+    shown = json.loads(crypto.dec(held["summary"])) if held and held["summary"] else None
+    if shown:   # (not waiting in preview: refused below)
         if shown.get("choices") and not shown.get("choice"):   # (#1164) a file to choose from, nothing chosen yet: nothing to save
             raise Refused("Nothing has been chosen from this file yet.", 400)
+    if held and getattr(registry.get(held["importer"]) if held["importer"] else None, "READS_SCAN", False) \
+            and _undecided((shown or {}).get("scan")):   # (#1672) a value read from a picture is saved only once decided
+        raise Refused(SCAN_UNDECIDED, 409)
     if labs and held and held["summary"]:
         try:
             labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
@@ -978,7 +1008,9 @@ def _may_choose(name):
 
 def _read(db, jid, name, files, pid=None, options=None, scan=None):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
-    holding "signs", "choices" and "choice" where set (#1199, #1164). An importer
+    holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
+    row's and line's state (_scan_states, #1672), its shape and its rows covering every result checked again here
+    (importers._scan_ok, _scan_covers): the child is untrusted. An importer
     that can read menstrual cycle records (READS_CYCLE: Apple Health's, #223) is asked to only for a profile with cycle
     tracking on; otherwise it never reads them. mark: how tracking stood when it was asked (cycle_tracking.mark), or
     None when it wasn't (#539: asked again before the preview is written). The files are read in a child process
@@ -999,14 +1031,20 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     if out is None:
         raise Failed(no_match_message())
     mod = registry.get(out["importer"])
-    if out["problems"]:
-        raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: " + "; ".join(out["problems"]) + ".")
+    problems = out["problems"]
+    if not problems and getattr(mod, "READS_SCAN", False):   # (#1672) the child's answer checked again here: it's untrusted
+        problems = ([registry.SCAN_SHAPE] if not registry._scan_ok(out.get("scan"))
+                    else [registry.SCAN_UNLISTED] if not registry._scan_covers(out["data"], out["scan"]) else [])
+    if problems:
+        raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: "
+                     + "; ".join(str(p).rstrip(".") for p in problems) + ".")
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
-    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice")}
+    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"),
+             "scan": _scan_states(out["scan"]) if getattr(mod, "READS_SCAN", False) else None}
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 
@@ -1059,6 +1097,7 @@ def describe(r, stamp=None, uid=None):
             "signs": summary.get("signs"),   # (#1199) a payments spreadsheet's signs, as read
             "choices": summary.get("choices"), "choice": summary.get("choice"),   # (#1164) a payments file's to choose from, chosen
             "possible": summary.get("possible") or [], "linked": summary.get("linked"),
+            "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
             "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
             "created": r["created"], "started": r["started"], "finished": r["finished"]}

@@ -512,6 +512,12 @@ adds to the profile's records and never replaces them.
   shape `_scan_ok` checks (at most 5,000 of each, every field typed and capped); otherwise the job fails with "The
   scan's rows weren't in the expected shape." Lines not read are no refusal: only a report with no row and no such
   line is. Without a `scan`, `parse` reads a PDF's own text (its rows unmarked, no line listed) and refuses a picture.
+  The child is untrusted, so `jobs._read` checks its answer again in the server: `_scan_ok`, then `_scan_covers`
+  (every result the data would save is one of the scan's rows, each row at a line of its own; else "It held a result
+  that isn't among the values listed to check."). The preview and the job's summary, both sealed, hold `scan` with a
+  `state` for each row and line: "to check" for a recognised row, a row with a check and every line not read, else
+  "as read". `jobs.confirm` refuses (409) while any is "to check", and a read that lists only lines not read waits in
+  its review instead of being cancelled as holding nothing.
 - A `ValueError` from `parse()` is shown to the person as it is, so word it for them. Anything else they see as "the
   importer stopped with an error", and its traceback goes to the app's log.
 - A failure at any point rolls the transaction back. A failed import leaves no records and no documents behind, and

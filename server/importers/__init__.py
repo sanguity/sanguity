@@ -348,6 +348,78 @@ def _scan_ok(scan):
             and all(row(r) for r in scan["rows"]) and all(unread(u) for u in scan["unread"]))
 
 
+SCAN_UNLISTED = "It held a result that isn't among the values listed to check."
+_SCAN_DATA = {"events", "details", "labs", "costs"}   # all scan_labs.parse's data (pdf_labs._build) holds
+
+
+def _scan_covers(data, scan):
+    """Whether every result a READS_SCAN importer's data would save is one of its scan's rows (scan in _scan_ok's
+    shape), so nothing is saved that wasn't listed to check (#1672: the server's check of the child's answer,
+    jobs._read). The scan's rows each at a (page, line) of its own; each row of a lab detail one of them
+    ([name, value, unit, range, flag], at most as many times as the scan lists it); each value of a series (a point
+    [time, number, .., value as read, ..] or a text [time, value]) one of those detail rows' values, used once, in
+    its test's series (its name as read or lab-aliases.json's, with " (unit)" after it for a second unit), a point's
+    number the one its value reads as. Nothing but lab results and lab days."""
+    from .common import canonical_lab, value_number
+    from . import pdf_layouts
+    rows = scan["rows"]
+    if not isinstance(data, dict) or set(data) - _SCAN_DATA or data.get("costs") \
+            or len({(r["page"], r["line"]) for r in rows}) != len(rows):
+        return False
+    events, details, labs = data.get("events") or [], data.get("details") or {}, data.get("labs") or []
+    if not (isinstance(events, list) and isinstance(details, dict) and isinstance(labs, list)) \
+            or any(not isinstance(e, dict) or e.get("k") not in ("labitem", "lab") for e in events) \
+            or any(not isinstance(d, dict) or d.get("type") not in ("result", "labday") for d in details.values()):
+        return False
+    saved = collections.Counter()
+    for d in details.values():
+        got = d.get("rows") if d["type"] == "result" else []
+        if not isinstance(got, list):
+            return False
+        for r in got:
+            if not (isinstance(r, list) and len(r) == 5 and all(isinstance(x, str) for x in r)):
+                return False
+            saved[tuple(r)] += 1
+    if saved - collections.Counter((r["name"], r["value"], r["unit"], r["range"], r["flag"]) for r in rows):
+        return False
+    left, at = collections.Counter(), collections.defaultdict(list)   # (detail row, value as read): how many not yet used
+    for (name, value, *_), n in saved.items():
+        k = (frozenset({name.lower(), str(canonical_lab(name) or name).lower()}), value)
+        left[k] += n
+        for b in k[0]:
+            at[(b, value)].append(k)
+    marks = {getattr(lay, "DECIMAL_COMMA", None) for lay in pdf_layouts.layouts()} | {None}
+    for s in labs:
+        if not isinstance(s, dict) or not isinstance(s.get("pts") or [], list) or not isinstance(s.get("txt") or [], list):
+            return False
+        sname, values = str(s.get("name")).lower(), []
+        for p in s.get("pts") or []:
+            if not (isinstance(p, list) and len(p) >= 6 and isinstance(p[5], str)
+                    and p[1] in [x for x in (value_number(p[5], m) for m in marks) if x is not None]):
+                return False
+            values.append(p[5])
+        for t in s.get("txt") or []:
+            if not (isinstance(t, list) and len(t) == 2 and isinstance(t[1], str)):
+                return False
+            values.append(t[1])
+        if len(sname) > 2 * 200 + 3:   # a name and a unit as a row holds them, at most
+            return False
+        bases = [sname] + [sname[:m.start()] for m in re.finditer(r" \(", sname)]   # "b", or "b (unit)" for a second unit
+        for v in values:
+            hit = None
+            for b in bases:
+                ks = at.get((b, v)) or []
+                while ks and left[ks[-1]] <= 0:   # used up: dropped, so a crafted list is gone through once
+                    ks.pop()
+                if ks:
+                    hit = ks[-1]
+                    break
+            if hit is None:
+                return False
+            left[hit] -= 1
+    return True
+
+
 def parse_with(found, name, files, reported=None):
     """The importer named's parse of files, run in a child process (sync's pull): {"data", "warnings" (strings)}.
     reported: the lab names it reads as reported (read's)."""
