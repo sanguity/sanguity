@@ -67,7 +67,11 @@ const SgScanCheck = (() => {
     const dpr = scroll ? 1 : window.devicePixelRatio || 1, css = scroll ? box[2] : Math.min(box[2], wide);
     const c = el("canvas", {role: "img", "aria-label": label, width: Math.max(1, Math.round(css * dpr)), height: Math.max(1, Math.round(css * dpr * box[3] / box[2]))});
     picture(job.profile_id, job.id, item.page).then(img => {
-      if (!img) { c.replaceWith(el("p", {class: "hint scan-nopic", text: NOPIC})); return; }
+      if (!img) {   // said once for the line, not once for each of its canvases
+        const at = c.closest(".crop-scroll") || c, crop = c.closest(".scan-crop");
+        if (crop?.querySelector(".scan-nopic")) at.remove(); else at.replaceWith(el("p", {class: "hint scan-nopic", text: NOPIC}));
+        return;
+      }
       c.getContext("2d").drawImage(img, box[0], box[1], box[2], box[3], 0, 0, c.width, c.height);
       c.dataset.drawn = "1";
     });
@@ -191,14 +195,14 @@ const SgScanCheck = (() => {
       const undo = go("Undo", `Undo the decision on ${label}`, () => decide({undo: [item.ref]}, {ref: item.ref}));
       if (item.state === "to check") {
         const leave = go("Leave out", `Leave out ${label}`, () => decide({leave: [item.ref]}, {ref: item.ref}));
-        const change = go(kind === "line" ? "Type it in…" : "Change…", kind === "line" ? `Type in ${label}` : `Change ${label}`, () => {
+        const change = go(kind === "line" ? "Type it in…" : "Change…", kind === "line" ? `Type it in: ${label}` : `Change: ${label}`, () => {
           holder.hidden = true;
           const f = form(item, kind, change, holder);
           box2.append(f);
           f.querySelector("input, select").focus();
         });
         holder.append(...(kind === "line" ? [change, leave]
-          : [go(kind === "head" ? "Confirm" : "Confirm as read", `Confirm ${label}${kind === "head" ? "" : " as read"}`, () => decide({confirm: [item.ref]}, {ref: item.ref})),
+          : [go(kind === "head" ? "Confirm" : "Confirm as read", kind === "head" ? `Confirm ${label}` : `Confirm as read: ${label}`, () => decide({confirm: [item.ref]}, {ref: item.ref})),
             change, ...(kind === "head" ? [] : [leave])]));
       } else if (item.state !== "as read") holder.append(undo);
       return box2;
@@ -219,8 +223,8 @@ const SgScanCheck = (() => {
       const sure = rows.filter(r => r.state === "to check" && !r.checks.length);
       const hid = `${tag}p${sections.length}`;
       const rest = rows.filter(r => r.state === "to check" && r.checks.length);
-      const button = sure.length ? el("button", {class: "btn small", type: "button", text: `Confirm the ${sure.length} values with no mark`,
-        "aria-label": `Confirm the ${sure.length} values with no mark in ${name}`,
+      const button = sure.length ? el("button", {class: "btn small", type: "button", text: `Confirm the ${sure.length} ${sure.length === 1 ? "value" : "values"} with no mark`,
+        "aria-label": `Confirm the ${sure.length} ${sure.length === 1 ? "value" : "values"} with no mark in ${name}`,
         onclick: () => decide({confirm: sure.map(r => r.ref)}, rest.length ? {ref: rest[0].ref} : {h4: sections.indexOf(section) + 1 + (head ? 1 : 0)})}) : null;
       const section = el("section", {class: "scan-sec", "aria-labelledby": hid},
         el("div", {class: "scan-sec-head"}, el("h4", {id: hid, tabindex: "-1", text: name}), button),
@@ -237,9 +241,9 @@ const SgScanCheck = (() => {
       const lid = `${tag}u`;
       sections.push(el("section", {class: "scan-sec", "aria-labelledby": lid},
         el("div", {class: "scan-sec-head"}, el("h4", {id: lid, tabindex: "-1", text: `Lines that couldn't be read as results (${lines.length})`}),
-          todo.length ? el("button", {class: "btn small", type: "button", text: `Leave out the ${todo.length} lines`, "aria-label": `Leave out the ${todo.length} lines that couldn't be read`,
+          todo.length ? el("button", {class: "btn small", type: "button", text: `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"}`, "aria-label": `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"} that couldn't be read`,
             onclick: async () => {
-              if (!await ask({title: `Leave out the ${todo.length} lines?`, action: "Leave them out", danger: true,
+              if (!await ask({title: `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"}?`, action: "Leave them out", danger: true,
                 message: "Nothing of them is saved. You can undo each one before you add the results."})) return;
               decide({leave: todo.map(u => u.ref)}, {h4: sections.length - 1 + (head ? 1 : 0)});
             }}) : null),

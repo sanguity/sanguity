@@ -710,7 +710,7 @@ function labScanned(d, rs) {
     const row = (r.rows || []).find(x => x[0] === name);
     return `${name}: ${row ? row[1] : ""} typed at import by ${f.by || "someone"}`;
   }));
-  const gone = el("span", {text: "The document is no longer here"});
+  const gone = el("span", {class: "scan-gone", tabindex: "-1", text: "The document is no longer here"});
   const part = el("p", {class: "hint scan-from"}, "Read by text recognition from a scanned report");
   const find = async () => {   // its document's event, its details loaded to match its address
     const docs = EV.filter(x => x.k === "document");
@@ -720,11 +720,13 @@ function labScanned(d, rs) {
   if (!doc || !EV.some(x => x.k === "document")) part.append(" · ", gone);
   else {
     const open = el("button", {class: "btn quiet small", type: "button", text: "Open the document"});
+    const away = () => { const had = document.activeElement === open; open.replaceWith(gone); if (had) gone.focus(); };   // (focus kept: on the line that says so)
     open.onclick = async () => {
       const x = await find();
-      if (x) openEvent(x); else open.replaceWith(gone);
+      if (x) openEvent(x); else away();
     };
     part.append(" · ", open);
+    find().then(x => { if (!x && open.isConnected) away(); }).catch(() => {});   // decided as the drawer is drawn
   }
   return [part, ...fixed.map(t => el("p", {class: "hint scan-fixed", text: t}))];
 }
