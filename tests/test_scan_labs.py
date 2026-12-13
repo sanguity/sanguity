@@ -1955,7 +1955,7 @@ class RealTesseractJob(unittest.TestCase):
         self.assertEqual((j["state"], j["importer"]), ("preview", "scan-labs"), j)
         self.assertEqual({r["state"] for r in j["scan"]["rows"]} | {u["state"] for u in j["scan"]["unread"]}, {"to check"})
         names = {r["name"] for r in j["scan"]["rows"]}
-        lost = [n for n in PAGE1 if n not in names and not any(n.split()[0] in u["text"] for u in j["scan"]["unread"])]
+        lost = [n for n in PAGE1 if n not in names and not any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", u["text"]) for u in j["scan"]["unread"])]
         truth = {(t["name"], t["value"], t["flag"], t["unit"], t["range"]) for t in TRUTH[0]}
         wrong = [r for r in j["scan"]["rows"] if not r["checks"]
                  and (r["name"], r["value"], r["flag"], r["unit"], r["range"]) not in truth]
