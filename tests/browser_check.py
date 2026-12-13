@@ -3343,6 +3343,16 @@ def scan_confirm_check(browser, base, cookies, check):
                 for (let i = 0; i < d.length; i += 4) if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) return true; return false; })""")
               and pg.evaluate("document.querySelector('.howto').textContent") == "Read by text recognition: confirm or change each value against its picture below.", None)
 
+        # every value and line left out (by the API, then undone): the review says so, not that it is all duplicates
+        jh = {**h, "Content-Type": "application/json"}
+        every = [r["ref"] for r in got["scan"]["rows"]] + [u["ref"] for u in got["scan"]["unread"]]
+        rq("post", f"jobs/{sid}/scan", data=json.dumps({"leave": every, "confirm": ["h1"]}), headers=jh)
+        open_review()
+        out = pg.evaluate("[document.querySelector('.import-job .imp-state').textContent, document.querySelector('.import-job .hint').textContent, "
+                          "document.querySelector('.imp-actions button.primary').disabled]")
+        check("a review with every value left out says so, not that it is all duplicates, and Add is disabled",
+              out == ["Every value left out", "Every value was left out: nothing to add. Cancel to remove it.", True], out)
+        rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": every + ["h1"]}), headers=jh)
         # the phone's layout (chosen as the card is drawn): axe and overflow with values still to check, and with Change… open
         phone_axe, phone_wide = [], []
         open_review(412)
@@ -3454,12 +3464,15 @@ def scan_confirm_check(browser, base, cookies, check):
             const out = {};
             try {
               // details that couldn't be loaded: not known to be gone, so the button stays, and a press says it couldn't look
-              bend(true); docs.forEach(x => DETAILS_MISSED.set(x.id, 'offline'));
+              // (their details gone from the page and the request failing, as offline: loadDetails records the miss, as it does)
+              const saved = docs.map(x => DATA.details[x.id]), realFetch = window.fetch;
+              docs.forEach(x => { delete DATA.details[x.id]; DETAILS_GOT.delete(x.id); });
+              window.fetch = (u, ...a) => String(u).includes('/details?ids=') ? Promise.reject(new Error('offline')) : realFetch.call(window, u, ...a);
               openEvent(lab()); await wait();
               out.missed = [from().textContent, !!from().querySelector('button')];
               from().querySelector('button').click(); await wait();
               out.pressed = [!!from().querySelector('button'), from().textContent.includes("couldn't be looked up")];
-              docs.forEach(x => DETAILS_MISSED.delete(x.id));
+              window.fetch = realFetch; docs.forEach((x, i) => { DATA.details[x.id] = saved[i]; DETAILS_GOT.add(x.id); DETAILS_MISSED.delete(x.id); });
               // loaded, and it is there as the drawer draws, gone by the time the button is pressed: focus goes to the line saying so
               bend(false); openEvent(lab()); await wait();
               const b = from().querySelector('button'); b.focus(); bend(true); b.click(); await wait();

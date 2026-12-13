@@ -777,13 +777,23 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
         _q.put(jid)
 
 
-def _sources_read(scan, pages):
+def _sources_read(scan, pages, lines=None):
     """(#1672, fix round 1) Whether each row's source is the one the worker read its page with (pages: each page's
     "ocr" | "layer" | None), and each row and line not read is on a page the worker read: a child can't call a
-    recognised page's rows its own text, which start "as read"."""
+    recognised page's rows its own text, which start "as read". lines (each page's lines, as the worker read them):
+    a row read from a page's own text ("layer") must hold its value at its span in its line, and its name in that
+    line, or it's a row the page never had."""
     def on(x):
         return 1 <= x["page"] <= len(pages) and pages[x["page"] - 1] is not None
-    return all(on(r) and r["source"] == pages[r["page"] - 1] for r in scan["rows"]) and all(on(u) for u in scan["unread"])
+    def kept(r):
+        if r["source"] != "layer" or lines is None:
+            return True
+        ls = lines[r["page"] - 1] if r["page"] - 1 < len(lines) else []
+        if not 1 <= r["line"] <= len(ls):
+            return False
+        text, (a, b) = ls[r["line"] - 1], r["span"]
+        return 0 <= a <= b <= len(text) and text[a:b].startswith(r["value"]) and r["name"] in text
+    return all(on(r) and r["source"] == pages[r["page"] - 1] and kept(r) for r in scan["rows"]) and all(on(u) for u in scan["unread"])
 
 
 def _without(warnings, built):
@@ -1390,7 +1400,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     held = reported_as = read_warnings = None
     if getattr(mod, "READS_SCAN", False):   # (#1672, preflight C4) the records built here from the scan: never the child's
         pages = [p.get("source") for p in (scan or {}).get("pages") or []]
-        if not _sources_read(out["scan"], pages):
+        if not _sources_read(out["scan"], pages, [p.get("lines") or [] for p in (scan or {}).get("pages") or []]):
             raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: {registry.SCAN_SHAPE}")
         held = _scan_states(out["scan"], "ocr" in pages)
         (rel,) = files

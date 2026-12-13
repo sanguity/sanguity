@@ -29,6 +29,8 @@ const SgScanCheck = (() => {
     const s = job.scan || {};
     return [...(s.rows || []), ...(s.unread || []), ...(s.report ? [s.report] : [])];
   };
+  // every value and line not read left out: nothing of the read will be added
+  const out = job => { const x = [...(job.scan?.rows || []), ...(job.scan?.unread || [])]; return x.length > 0 && x.every(i => i.state === "left out"); };
   const left = job => items(job).filter(x => x.state === "to check").length;
   const plain = r => `${r.name}  ${r.value}${r.flag ? " " + r.flag : ""}  ${r.unit}  ${r.range}`.replace(/\s+$/, "");
   const short = r => [r.name, r.value + (r.flag ? " " + r.flag : ""), r.unit].filter(Boolean).join(" ");
@@ -84,7 +86,7 @@ const SgScanCheck = (() => {
     if (!line) {
       return el("div", {class: "scan-crop"}, el("p", {class: "hint scan-nopic", text: NOPIC}),
         job.scan.doc ? el("a", {class: "btn small", href: `api/profiles/${encodeURIComponent(job.profile_id)}/documents/${encodeURIComponent(job.scan.doc)}`,
-          target: "_blank", rel: "noopener", text: "Open the document"}) : null);
+          target: "_blank", rel: "noopener", "aria-label": "Open the document (opens in a new tab)", text: "Open the document"}) : null);
     }
     const label = `Picture of page ${item.page}, line ${item.line}, as scanned`;
     if (!window.matchMedia("(max-width: 599.98px)").matches) return el("div", {class: "scan-crop"}, canvas(job, item, line, label, 640, false));
@@ -116,7 +118,7 @@ const SgScanCheck = (() => {
     } catch (e) { return {ok: false, detail: "Couldn't reach the server. Check the connection and try again."}; }
     if (r.status === 401) { location.replace("login.html"); return {ok: false, detail: ""}; }
     const j = await r.json().catch(() => ({}));
-    return r.ok ? {ok: true, job: {profile_id: job.profile_id, ...j}} : {ok: false, detail: typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`};
+    return r.ok ? {ok: true, job: {profile_id: job.profile_id, ...j}} : {ok: false, status: r.status, detail: typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`};
   }
 
   // ------------------------------------------------------------------ the card
@@ -128,10 +130,16 @@ const SgScanCheck = (() => {
     // one decision sent: the review drawn again with the job it answers, focus put where `to` says; refused, in words
     async function decide(body, to, field) {
       err.textContent = "";
+      const was = document.activeElement;   // kept: a refused decision leaves focus where it was
       lock(true);
       const got = await post(job, body);
       if (!got.ok) {
         lock(false);
+        if (was?.isConnected && was !== document.body) was.focus();
+        if (got.status === 409 || got.status === 400) {   // decided already, in another tab: the card as the server has it now
+          const again = await fetch(`api/profiles/${encodeURIComponent(job.profile_id)}/jobs/${encodeURIComponent(job.id)}`, {cache: "no-store", credentials: "same-origin"}).catch(() => null);
+          if (again?.ok && /decided already/.test(got.detail)) { const j = await again.json().catch(() => null); if (j?.state === "preview") { next = null; onChange({profile_id: job.profile_id, ...j}); return field ? "" : null; } }
+        }
         if (field) return got.detail;
         err.textContent = got.detail;
         return null;
@@ -279,5 +287,5 @@ const SgScanCheck = (() => {
     who().then(() => { card = draw(job, box, onChange); if (wanted) card.settle(); });
     return {settle: () => { if (card) card.settle(); else wanted = true; }};
   }
-  return {draw: start, left};
+  return {draw: start, left, out};
 })();
