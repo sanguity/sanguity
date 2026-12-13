@@ -45,7 +45,7 @@ function docAddNames(files) {
 const docAddFail = (status, detail, more = {}) => Object.assign(new Error(detail), {status, detail, known: null, upload: null, ...more});
 
 /* the files sent and added: one upload (or the one kept from a refusal, upload: {id, names}), then the Add.
-   -> {added, skipped, upload}; a refusal throws {status, detail, known, upload} (upload kept only on a 409) */
+   -> {added, skipped, upload}; a refusal throws {status, detail, known, upload} (upload kept only on Already here: a 409 with known) */
 async function docAddSend(files, {one = false, title = null, skip = false, upload = null} = {}) {
   const pid = PROFILE.id;
   const call = async (path, opts) => {
@@ -72,7 +72,7 @@ async function docAddSend(files, {one = false, title = null, skip = false, uploa
       title: title || null, skip_known: !!skip, at: docAddAt()})});
     return {added: j.added || [], skipped: j.skipped || [], upload: up};
   } catch (e) {
-    if (e.status === 409) e.upload = up;   // kept for Skip the ones already here
+    if (e.status === 409 && e.known?.length) e.upload = up;   // kept for Skip the ones already here (another 409, an upload's own, isn't one)
     else drop(up.id);
     throw e;
   }

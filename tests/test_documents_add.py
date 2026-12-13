@@ -8,7 +8,7 @@ Fictional data only.
 
   python3 tests/test_documents_add.py
 """
-import base64, contextlib, hashlib, io, json, os, random, struct, sys, tempfile, time, unittest, zlib
+import base64, contextlib, hashlib, io, json, os, random, shutil, struct, subprocess, sys, tempfile, time, unittest, zlib
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -901,6 +901,52 @@ class Adding(unittest.TestCase):
             self.add(self.send(("again.pdf", data),), ["again.pdf"])
         self.assertEqual(str(r.exception), "again.pdf is already here, on a record that's hidden on the Timeline.")
         self.assertEqual([(k["doc"], k["hidden"]) for k in r.exception.known], [(old["doc"], True)])
+
+
+SEND_JS = r"""
+const fs = require("fs"), vm = require("vm");
+const [status, body, kept] = JSON.parse(process.argv[2]), calls = [];
+const reply = (code, j) => ({ok: code < 400, status: code, json: async () => j});
+const ctx = {PROFILE: {id: 1}, console, api: async (url, opts = {}) => {
+  calls.push([url, opts.method || "GET"]);
+  if (url.endsWith("/documents/add")) return reply(status, body);
+  return reply(200, url.endsWith("/uploads") ? {id: 7} : {});
+}};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), ctx);
+ctx.docAddSend([{name: "a.pdf"}], {upload: kept ? {id: 5, names: ["a.pdf"]} : null}).then(
+  () => console.log(JSON.stringify({calls})),
+  e => setTimeout(() => console.log(JSON.stringify({calls, status: e.status, upload: e.upload, known: e.known})), 0));
+"""
+
+
+@unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails   # weakened: skips only outside CI where node is absent; CI fails without it
+class DialogKeeps(unittest.TestCase):
+    """www/js/doc-add.js docAddSend (final review): the upload sent is kept only for Already here (a 409 naming what it
+    matched, for Skip the ones already here); any other refusal, a 409 too, discards it."""
+
+    def send(self, status, body, kept=False):
+        out = subprocess.run(["node", "-e", SEND_JS, os.path.join(ROOT, "www", "js", "doc-add.js"), json.dumps([status, body, kept])],
+                             capture_output=True, text=True, timeout=60, check=True)
+        return json.loads(out.stdout)
+
+    def test_already_here_keeps_the_upload(self):
+        known = [{"file": "a.pdf", "doc": "d1", "title": "Letter", "t": "2026-12-13", "hidden": False}]
+        got = self.send(409, {"detail": "a.pdf is already here: Letter, 2026-12-13", "known": known})
+        self.assertEqual((got["status"], got["upload"], got["known"]), (409, {"id": 7, "names": ["a.pdf"]}, known))
+        self.assertNotIn(["profiles/1/uploads/7", "DELETE"], got["calls"])
+
+    def test_another_409_discards_it(self):
+        for kept, up in ((False, 7), (True, 5)):
+            for body in ({"detail": "This upload isn't finished."}, {"detail": doc_add.IN_USE_WORDS, "known": None}):
+                got = self.send(409, body, kept)
+                self.assertEqual((got["status"], got["upload"], got["known"]), (409, None, None), body)
+                self.assertIn([f"profiles/1/uploads/{up}", "DELETE"], got["calls"], body)
+
+    def test_any_other_refusal_discards_it(self):
+        got = self.send(400, {"detail": "That upload doesn't hold a.pdf.", "known": None})
+        self.assertEqual((got["status"], got["upload"]), (400, None))
+        self.assertIn(["profiles/1/uploads/7", "DELETE"], got["calls"])
 
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):
