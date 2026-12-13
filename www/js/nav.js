@@ -517,7 +517,7 @@ const SgNav = (() => {
   /* ---- Add (#264), in two groups. Today: a dose of a current medication (the Medications tab's Today, #275, or the
      Overview's doses: app.js), a medication of your own (its form on the records page, medmine.js, #1092), a journal entry (its form opens on the records page; from another page the link takes you there and it
      opens, #173), a home reading (Type records in, with a blood pressure's form). Records: each way in, opening its
-     section of the Sources page (#166). On the Sources page itself only the address's #section changes: the page
+     section of the Sources page (#166), and Document, Add documents on the records page's Documents tab (documents 2, #1400). On the Sources page itself only the address's #section changes: the page
      isn't loaded again, so the profile in its address (?profile=2) and what's typed in are kept (#388) */
   const src = page === "sources.html" ? "" : "sources.html", rec = onRecords ? "" : "./";
   const add = menu("addMenu", "Add", "add", [
@@ -530,6 +530,7 @@ const SgNav = (() => {
     group("Records",
       link(src + "#waiting", "sources/waiting", "Waiting for you", {id: "waitingLink", "data-needs": "import", "data-none": ""}),   // #283, below
       link(src + "#upload", "sources/upload", "Upload files", {id: "importLink", "data-needs": "import"}),
+      link(rec + "#add-documents", "docadd", "Document", {id: "docAddLink", "data-needs": "import"}),   // Add documents on the Documents tab (documents 2, #1400: doc-add.js)
       link(src + "#portals", "sources/portals", "Connect a source", {id: "connectLink", "data-needs": "import", "data-none": ""}),   // (#1096: while connected sources are on, below)
       link(src + "#manual", "sources/manual", "Type records in", {"data-needs": "import"}),
       link(src + "#link", "sources/link", "Paste a Health Link (experimental)", {"data-needs": "import"}),   // (#1122)

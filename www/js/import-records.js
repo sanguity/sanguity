@@ -1,9 +1,10 @@
 /* Sanguity · import page, "Type them in" tab: records other than lab results (visits, stays, medications, claims,
-   documents...), one form each, added by a chip per kind (in groups, #285) and saved with the typed lab results as one import
+   payments...), one form each, added by a chip per kind (in groups, #285) and saved with the typed lab results as one import
    (server/routes_manual.py, server/manual_items.py). The page sends what's typed as {"kind", field: text}; the server
    reads it and says, per form and per field, what it became or what's wrong, and import-manual.js shows it here
-   through window.sanguityRecords. A document's file goes first through the upload routes (one upload per file, so
-   through nginx's upload route and its limits); the form then names the upload and the file.
+   through window.sanguityRecords. A payment's receipt goes first through the upload routes (one upload per file, so
+   through nginx's upload route and its limits); the form then names the upload and the file. Letters and other
+   documents are added with Add → Document (doc-add.js), not here.
    Plain script after util.js and before import-manual.js; its own names stay inside this function. */
 "use strict";
 (function () {
@@ -61,8 +62,8 @@
     home: ["Weight or steps at home", [["date", "Date", "date"], ["weight", "Weight", "number"], ["weight_unit", "Unit", "select", UNITS.weight_unit],
       ["steps", "Steps", "number"]]],
     workout: ["Workout", [["date", "Date", "date"], ["time", "Start", "time"], ["minutes", "Minutes", "number"], ["activity", "Activity", "text", "Walk, swim…"]]],
-    document: ["Letter or document", [["date", "Date", "date"], ["time", "Time", "time"], ["title", "Title"],
-      ["doctype", "Kind", "select", [["document", "Document"], ["letter", "Letter"]]], ["where", "From", "text", OPT], ["file", "File", "file"]]],
+    // (documents 2, #1400: a letter or document is added with Add → Document, on the Documents tab; the server's
+    // document kind stays, for Costs' bill)
   };
   // #224: what a home reading's form is for, under its name; and its units as this person chose them (Settings → Units)
   const HOME = "Shown on Body and activity beside the phone's readings, as typed in. To correct one, type it again for the same date and time.";
@@ -90,7 +91,7 @@
      person, where its history is (the server still reads one sent here) */
   const GROUPS = [["Results and visits", ["labs", "visit", "vitals", "stay", "procedure", "imaging", "study", "immunization", "problem", "upcoming"]],
     ["Medications", ["med", "rx"]], ["Home readings", ["home_bp", "home_glucose", "home_temp", "home_spo2", "home", "workout"]],
-    ["Money", ["claim", "payment"]], ["Documents", ["document"]]];
+    ["Money", ["claim", "payment"]]];
   const CHIP = {labs: "Lab results", home_bp: "Blood pressure", home_glucose: "Blood glucose", home_temp: "Temperature", home_spo2: "Blood oxygen",
     home: "Weight or steps"};   // a home reading's chip under Home readings; its form says "at home"
   const box = $("#manItems"), kindsBox = $("#manKinds");
