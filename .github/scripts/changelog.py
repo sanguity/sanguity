@@ -220,7 +220,7 @@ def with_digests(body, app, updater):
         if not DIGEST.match(d or ""):
             return None, [f"the {name} digest {d!r} is not sha256: and 64 lower-case hex digits"]
     prefix = DIGESTS_LINE.split("{", 1)[0]
-    kept = [l for l in body.splitlines() if not l.startswith(prefix)]
+    kept = [l for l in body.split("\n") if not l.startswith(prefix)]
     text = "\n".join(kept).rstrip() + "\n\n" + DIGESTS_LINE.format(app=app, updater=updater) + "\n"
     if len(text) > LIMIT:
         return None, [f"with the digests line the notes are {len(text):,} characters, more than a GitHub release "

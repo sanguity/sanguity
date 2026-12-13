@@ -312,6 +312,15 @@ class Digests(unittest.TestCase):
                 self.assertEqual(self.main("digests", "--app", app, "--updater", self.U, stdin="n\n")[:2], (1, ""))
         self.assertIsNone(changelog.with_digests("x" * changelog.LIMIT, self.A, self.U)[0])
 
+    def test_the_notes_are_kept_byte_for_byte_but_the_old_line(self):
+        for ch in ("\x85", "\u2028", "\x0b", "\x0c", "\x1c"):
+            with self.subTest(ch=repr(ch)):
+                text = changelog.with_digests(f"a{ch}b\nc\r\nd\n", self.A, self.U)[0]
+                self.assertTrue(text.startswith(f"a{ch}b\nc\r\nd\n\n"), repr(text))
+        old = "Image digests (one-click update): app x  updater y"
+        text = changelog.with_digests(f"notes\n{old}\r\nmore\n", self.A, self.U)[0]
+        self.assertEqual(text, f"notes\nmore\n\nImage digests (one-click update): app {self.A}  updater {self.U}\n")
+
     def test_the_command(self):
         status, out, err = self.main("digests", "--updater", self.U, "--app", self.A, stdin="n\n")
         self.assertEqual((status, err), (0, ""))
@@ -669,6 +678,10 @@ class ReleaseWorkflow(unittest.TestCase):
         attests = [s["with"]["subject-digest"] for s in job["steps"] if "attest-build-provenance" in s.get("uses", "")]
         self.assertEqual(sorted(attests), ["${{ steps.app.outputs.digest }}", "${{ steps.updater.outputs.digest }}"])
         self.assertEqual({job["permissions"].get(k) for k in ("id-token", "attestations")}, {"write"})
+        self.assertNotIn("artifact-metadata", job["permissions"])
+        for s in job["steps"]:
+            if "attest-build-provenance" in s.get("uses", ""):
+                self.assertIs(s["with"]["create-storage-record"], False)
         self.assertEqual(release_workflow()["env"]["UPDATER_IMAGE"], "ghcr.io/sanguity/sanguity-updater")
 
     def test_the_line_is_written_before_publishing(self):
@@ -679,6 +692,13 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertLess(line, publish)
         self.assertIn('"$IMAGE" "$UPDATER_IMAGE"', runs[next(i for i, r in enumerate(runs) if "ghcr.io/token" in r)])
         self.assertTrue(any("actions/checkout" in s.get("uses", "") for s in steps[:line]))
+
+    def test_an_empty_draft_body_is_refused_before_the_digests(self):
+        run = next(str(s["run"]) for s in release_workflow()["jobs"]["release"]["steps"] if "changelog.py digests" in str(s.get("run", "")))
+        guard = "grep -q '^Every change: ' body.md || {"
+        self.assertIn(guard, run)
+        self.assertLess(run.index(guard), run.index("changelog.py digests"))
+        self.assertLess(run.index("--json body"), run.index(guard))
 
     def test_other_jobs_hold_no_new_permission(self):
         for name, job in release_workflow()["jobs"].items():
