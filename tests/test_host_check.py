@@ -7,6 +7,7 @@ refuse the name its own page is open at. Fictional data only.
   python3 tests/test_host_check.py
 """
 import contextlib, io, json, os, shutil, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-host-check-test-")
@@ -183,6 +184,24 @@ class HostCheck(unittest.TestCase):
         self.assertIsNone(self.c.get("/api/setup", headers={"Host": "localhost"}).json()["origins_unread"])
         origins("")   # cleared (no row): any name, as before
         self.assertEqual(self.me("rebind.example.net"), 200)
+
+    def test_h_settings_unreadable_with_none_read_refuses_other_names(self):
+        """(#1748's review) The saved settings not read at all (busy past the timeout, a corrupt database) and none read
+        before: their strictest are in force, with no public addresses, so names other than this server's own are
+        refused until they read, and the sign-in page says why."""
+        def fails(why=None):
+            (why if why is not None else []).append("OperationalError")
+        with (mock.patch.object(settings, "_read_saved", side_effect=fails),  # weakened: a read that fails, as a busy or corrupt database does
+              mock.patch.dict(settings._saved, {"good": None, "origins": None, "values": None}),
+              contextlib.redirect_stdout(io.StringIO())):
+            self.assertTrue(settings.saved_unreadable())
+            for host in UNLISTED:
+                self.assertEqual((host, self.me(host)), (host, 400))
+            for host in IPS + LOCAL:
+                self.assertEqual((host, self.me(host)), (host, 200))
+            self.assertIsInstance(self.c.get("/api/setup", headers={"Host": "localhost"}).json()["origins_unread"], str)
+        settings.forget_saved()
+        self.assertEqual(self.me("rebind.example.net"), 200)   # read again: none set
 
 
 if __name__ == "__main__":

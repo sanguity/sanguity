@@ -1624,6 +1624,7 @@ def saved_values():
                     got = c["good"]
                 elif os.path.exists(config.DB_PATH):
                     got, strict = {**strictest(), **ENDS_NONE}, (why or ["unknown"])[0]
+                    c["origins_unread"] = True   # (#1748's review) the public addresses aren't known either
                 else:
                     got = {}
             else:
@@ -1643,8 +1644,9 @@ def saved_unreadable():
 
 
 def origins_unread():
-    """(#1748) Whether the saved public addresses' row doesn't read back and none were read before it: names other than
-    localhost, an IP address and this network's own are refused meanwhile. As the latest read had it."""
+    """(#1748) Whether the saved public addresses' row doesn't read back (or the saved settings can't be read at all) and
+    none were read before it: names other than localhost, an IP address and this network's own are refused meanwhile.
+    As the latest read had it."""
     saved_values()
     return _saved["origins_unread"]
 
