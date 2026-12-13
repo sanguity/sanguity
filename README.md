@@ -342,6 +342,41 @@ user (`chown` it to `PUID:PGID`) or restore it from a backup; or start with the 
 `docker compose run --rm app python -m server.manage config reset --all` (which also resets the settings saved in the
 app).
 
+### Public demo mode
+
+Public demo mode (#1176) runs the real app on fictional records only, for a public "try it" site, never for an install
+with real records. A visitor is signed in as a viewer with no account and no cookie, nothing they do is saved, and the
+records are made again every night.
+
+To run one, start only the `app` service, with its port published, and set `SANGUITY_DEMO=1` and
+`SANGUITY_SERVE_STATIC=1` (or turn on built-in HTTPS) on an empty data folder. Don't start `setup` (a setup build in the
+data folder makes demo mode refuse to start), `web` (nginx serves `setup.html` and `admin.html` by name, around the
+app's rules) or `receiver`. The start log says "Demo mode: read-only, fictional records only."
+
+On a data folder that holds anything but the demo, or without the app serving its own pages, the app refuses to start
+and says why. `python -m server` exits with 1 then; uvicorn run directly exits with 3. A refused start may have
+written the settings file (it holds no health data).
+
+Every day the records are made again at 00:05 in the server's time zone (`TZ`), and after a start on a later day.
+`docker compose exec app python -m server.manage demo reset` does it by hand while the app runs. A failed reset keeps
+yesterday's records and logs the generator's last line.
+
+Each visitor address gets 600 API requests in 5 minutes and 6 summaries, cards or searches a minute, and at most 2
+of those render at once across the whole server (a third waits up to 5 seconds, then gets "busy"). Past a limit the
+answer is "The demo is busy for this address. Try again in a minute." Addresses are kept only as a salted hash in
+memory, and an IPv6 address counts by its /64 network. Behind a proxy (Cloudflare, a tunnel), set `FORWARDED_ALLOW_IPS`
+to the proxy's address before the first start, and have the proxy pass the visitor's address in `X-Forwarded-For`
+(from `CF-Connecting-IP` behind Cloudflare). Without that every visitor is one address and the demo answers "busy" to
+all of them; it never becomes unlimited.
+
+The demo makes no outside contact (every connection is refused; only the import, text-recognition and reset workers
+run), keeps no visitor's address, browser, session or action, and reaches no admin, sign-in or setup page. Manage it
+with `python -m server.manage`.
+
+To turn it off, stop the container and delete its data folder. A data folder that was a demo, started without
+`SANGUITY_DEMO`, has only the two built-in accounts, which can't sign in, so no setup code is made: make an admin with
+`python -m server.manage create-user NAME --admin`.
+
 ### Updating
 
 **Database migrations run at start-up.** Each time the app starts, it upgrades its database to the version it

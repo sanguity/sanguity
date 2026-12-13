@@ -132,6 +132,8 @@ the same table). Built-in HTTPS closes a connection whose request head hasn't ar
 whose request body stops arriving for 60 seconds, and closes a connection past its 1,024 as it's made, without an
 answer (#1640) (`server/__main__.py` `HeadInTime`, `https_server`).
 
+In public demo mode (#1176) the visitor needs no account: every request is the built-in viewer, so what this table ranks is reached only as `route_policy.DEMO` lets it (below), and the sign-in and setup routes are HIDDEN there.
+
 | Rank | Entry point | Untrusted input it parses | What it can write | Size and rate limits | Test |
 |---|---|---|---|---|---|
 | 1 | A SMART Health Link's server (whoever runs the host a pasted link names), once an editor has pasted the link and confirmed each host (`routes_shl.import_link`) | The manifest (JSON), compact JWEs (AES-256-GCM, DEFLATE inflated under the cap), FHIR JSON and SMART Health Cards (JWS, ES256, their issuer's JWKS) (`shl.fetch`, `shl.read_cards`); the import then reads the files in a child process (`server/sandbox.py`) | An upload, sealed, and its import job; nothing is saved until the editor saves the preview. Each host is recorded before it's contacted (`outside.record`) | HTTPS only (TLS 1.2 or later), public addresses only, the checked address connected to, redirects only on the same host, at most 3; `SHL_MAX_MB` (64) and `SHL_MAX_FILES` (50) for the whole link; each request within 4 x `SHL_TIMEOUT` (80 s), the link within 8 x (`shl._request`, `shl.LINK_WAITS`, #1550) | `tests/test_shl.py` `test_size_and_file_caps`, `test_unpacking_is_capped`, `test_private_and_http_targets_refused`, `test_redirect_to_another_host_not_followed`, `test_a_server_that_dribbles_is_cut_off_at_the_deadline`, `test_a_file_on_another_host_is_asked_about_first` |
@@ -154,7 +156,7 @@ and, while it's switched off, why (never its host, #1592).
 
 The settings that touch access, outside connections or encryption, and for each pair where one guard reads another
 (taken from the guard's own condition in the code, not every combination), what happens and the test that holds it
-(#1343). There is no read-only demo mode (#1176 isn't built): the demo profile (#1101) is a profile like any other.
+(#1343). In public demo mode (#1176, `SANGUITY_DEMO=1`) every route has a verdict of its own: see "Public demo mode (#1176)" below. Outside it the demo profile (#1101) is a profile like any other.
 
 | Settings | The guard's condition | What happens | Test |
 |---|---|---|---|
@@ -1280,6 +1282,39 @@ plain on purpose (`AtRest`).
 - **Review:** met (4.1.1, 4.1.3, 4.2.1, 7.1.2). No finding.
 - **Tests:** `tests/test_household.py` `test_each_profile_one_is_on_with_its_role`, `test_access_ends_between_two_requests`,
   `test_left_off_and_stale_ids`, `test_a_viewer_cant_write_through_it`, `test_each_look_is_logged_once_a_session`.
+
+### Public demo mode (#1176)
+- **Input:** any request from the internet; no cookie is read (`main._session` calls `demo.visitor_session`).
+- **Who:** the built-in `demo` account, a viewer of the demo profile only, checked on every request (three conditions in
+  `demo.visitor_session`); `demo-owner` is disabled; no admin exists.
+- **Routes:** deny by default; each `(method, path)` has one of four verdicts in `route_policy.DEMO`: **ALLOW** (a
+  viewer's reads, and `POST /api/logout`, which does nothing), **PREVIEW** (renders that save nothing: the visit
+  summary's preview, PDF and lab day, the emergency card's preview, PDF and image, the documents' text search),
+  **READ_ONLY** (403 with `This is a read-only demo: nothing you change is saved.`, code `demo_read_only`: a write a
+  viewer could make), **HIDDEN** (404 `Not found.`: admin, editor and owner routes, sign-in and setup, account
+  security, outside contact). A route missing from the table is HIDDEN for GET and HEAD and READ_ONLY otherwise;
+  `tests/test_demo_mode.py` fails until every route is listed. Pages: only `route_policy.DEMO_PAGES`.
+- **Two walls:** the table, and `PRAGMA query_only=ON` on every request's connection (`main.get_db`); a write that
+  reaches the database is answered READ_ONLY and logged as an error (`main.read_only_database`). The nightly reset and
+  start-up write on their own connections, outside the request path.
+- **Limits:** per address 600 API requests in 5 minutes and 6 PREVIEW renders a minute, and 2 renders at once
+  server-wide (`demo_limits`), keyed by a salted hash (an IPv6 address by its /64, an IPv4-mapped one as IPv4); past
+  a limit a 429 with Retry-After (it replaces a policy refusal), and a render that gets no slot in 5 seconds a 503. A
+  refused or missing route counts toward the address's count. `GET /api/healthz` answers 204. A preview request
+  refused by the cross-site check still counts toward that address's render limit, so another site could use up a
+  visitor's demo renders for a minute; it reveals nothing and comes with any per-address limit.
+- **What's kept:** nothing about visitors: no session row, no activity, no address in the security log
+  (`main._audit`); the limiter's hashes live in memory only.
+- **Start refusals:** real records, a setup build on disk, pages not served by the app (`demo.check_install`,
+  `demo.check_serving`).
+- **Outside contact:** none; `net` refuses every connection in demo mode, and only the jobs, text-recognition and
+  reset workers start.
+- **Streaming:** only the tax report streams in demo mode, from data read before the stream starts
+  (`taxreport.stream` takes no connection), so no write can happen while it streams.
+- **Review:** met (4.1.1, 4.1.3, 11.1.4 anti-automation, 8.3.4 no needless personal data). No finding.
+- **Tests:** `tests/test_demo_mode.py` (classes `Table`, `Guard`, `Wall`, `Visitor`, `OutsideDemo`, `SecurityLog`,
+  `NoOutsideContact`, `Workers`, `Limits`, `Docs`), `tests/test_demo_reset.py`, `tests/test_demo_data.py`, and the
+  browser check's `demo` part.
 
 ### The firm rules, held by tests
 - CONTRIBUTING's rules are checked, not only written: every route with its session dependency and least role
