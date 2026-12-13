@@ -476,7 +476,8 @@ PLAIN = {
     "connect_pending": {"state_hash", "redirect_uri", "scopes", "token_url", "kinds", "since"},
     "connections": {"source", "issuer", "fhir_base", "credential", "scopes", "state", "cursor", "pending_cursor",
                     "error_kind", "kinds", "since", "attach"},   # source, issuer: the admin's vendor setting (accepted)
-    "cost_marks": {"target"}, "devices": {"token_hash"}, "documents": {"id", "ext"},
+    "cost_marks": {"target"}, "devices": {"token_hash"},
+    "documents": {"id", "ext", "sha"},   # sha: a keyed hash of a document's bytes (DOC-1, #1400)
     "document_text": {"doc_id", "state", "source", "why", "capped", "langs"},   # (#1129) a document's random id, how it was read
     "edits": {"target", "action", "other"}, "events": {"key_hash"}, "import_undos": {"by_name"},
     "imports": {"origin", "format"}, "jobs": {"state", "stage", "importer", "keep", "same"},
