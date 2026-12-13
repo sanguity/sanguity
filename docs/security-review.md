@@ -110,6 +110,7 @@ check changes without updating the list, and it exercises this table against a l
 | The provider directory: add or update Epic's and Oracle Health's lists, the weekly update (#992, `/api/provider-directory`) | No | No | No | Yes (with their own second factor; turning the weekly update on or off also needs a fresh check) | No | No |
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
 | Reading a document's lab results (#1672, `POST …/documents/{doc}/read-results`): a copy of the document made an upload and read in the background as any import, to its review; the open logged as any | No | Start | Start | No (404) | No | No |
+| Adding documents (#1400, `POST …/documents/add`): the files of an upload of the profile added as documents, each an import of its own | No (403) | Add | Add | No (404) | No | No |
 | Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (64 KB a request at nginx; each ref at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
 | A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
@@ -1032,6 +1033,35 @@ plain on purpose (`AtRest`).
   `test_a_scan_jobs_review_without_its_scan_is_refused`, the classes `Marks` and `Tolerant`;
   the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
   `test_search_snippets`.
+
+### Adding documents (#1400)
+- **Who:** editors and owners of the profile (`POST /api/profiles/{pid}/documents/add`, `need(..., "editor")` in the
+  route): a viewer is refused (403), an account the profile isn't shared with finds no profile (404), no session 401.
+  Hidden in the demo; not on the sharing port; CSRF by `main.guard` as every write. The files are those of a ready
+  upload of the same profile, sent by the upload routes as any upload; another profile's upload is "No such upload."
+  (404).
+- **What is checked**, each file before anything is stored (`server/doc_add.py`): its size from the upload's manifest
+  before a byte is read (empty, or over the smaller of the upload's cap and the text reader's 200 MB: refused); its
+  type from its bytes, never its name (a PDF, a JPEG with a frame header or a PNG with its `IHDR`; anything else, a
+  HEIC or AVIF photo included, refused in words); a picture's size from its own header (over 60 million pixels
+  refused), then its metadata taken out (`journal_photos.strip`), which is what is stored; a PDF opened only in the
+  PDF reader's own process (`ocr.pdf_count`), one protected by a password, damaged or of no pages refused, and with
+  no PDF reader nothing added (503). One document of pages takes JPEGs alone, at most 100. At most 100 files an Add,
+  their PDFs checked within 120 seconds altogether; the route is a plain function, run in the server's worker threads,
+  never on its event loop. The same file twice in one Add is refused naming the first. A file already here is found by
+  its keyed hash (`documents.sha`, an HMAC of the stored bytes keyed from the pepper) within the profile only, under
+  the write lock, and refused (409) naming the document it matched, or saying it's on a record that's hidden. All or
+  nothing: a refusal adds no import, no record, no document and leaves no new file; each refusal is answered in words
+  with its status, never a 500. An Add sent twice with the same `X-Sanguity-Once` key is answered once (`once.py`).
+- **At rest:** each document an import of its own with its file sealed in an upload of its own, as any import's; the
+  keyed hash is the only plain column.
+- **Logged:** the Add, in its transaction, as a count only (`documents` {"change": "add", "count"}): no title or file
+  name.
+- **Review:** met (12.1.1, 12.2.1, 12.3.3, 4.2.1, 7.1.2).
+- **Tests:** `tests/test_documents_add.py` `Routes.test_roles`, `test_a_plain_def_never_on_the_event_loop`,
+  `test_logged_as_a_count`, `test_refusals_say_why_never_500`, `test_already_here_says_what_it_matched`,
+  `test_an_upload_not_the_profiles_or_a_file_not_in_it`, `test_a_double_tap_adds_once`, and the class `Adding`;
+  `tests/test_security_refresh.py` `Reach.test_adding_documents_is_an_editors`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of

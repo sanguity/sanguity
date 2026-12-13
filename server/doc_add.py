@@ -23,12 +23,12 @@ naming the document it matched (or skipped, when asked), and each of the rest st
 "manual", format FORMAT, LABEL in the import history) with the upload that holds it. All or nothing: a refusal or a
 failure adds no row and leaves no new file; the upload that was sent is kept for the person's next choice. The checks
 read files and start the PDF reader's process: add is called from a route the server runs in its worker threads,
-never on the event loop (Task 6). Delete (Task 7) undoes such an import.
+never on the event loop (routes_documents.documents_add, a plain def). Delete (Task 7) undoes such an import.
 """
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import doc_sha, profiles as prof, records, uploads
+from . import activity, doc_sha, profiles as prof, records, uploads
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -225,12 +225,13 @@ def _already(k):
     return Refused(said + (f", {k['t']}" if k["t"] else ""), 409)
 
 
-def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None):
+def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None):
     """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
     document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
     "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
     rather than refused. Refused (with .known for those already here) or UploadError (no such upload in the profile);
-    then nothing is added and the upload sent is kept. Once added, the upload sent is discarded."""
+    then nothing is added and the upload sent is kept. Once added, the upload sent is discarded, and the Add logged in
+    its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it)."""
     files = list(files)
     if not files:
         raise Refused("Choose at least one file to add.")
@@ -297,6 +298,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
                     continue
                 added.append(_store(db, pid, who, d))
             uploads.take_out(db, pid, upload_id, None)
+            if added:   # (an Add whose every file was already here, skipped, added nothing to log)
+                activity.log(db, "documents", who, pid, {"change": "add", "count": len(added)}, ip)
     except BaseException:
         if not committed:   # a failure once it's committed (removing a file, waking the reader) keeps what was added
             for u in made:

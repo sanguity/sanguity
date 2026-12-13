@@ -7,12 +7,20 @@
                                                         editors and up: the document's lab results read again as an
                                                         import (jobs.read_results, scanned lab results 2, #1672);
                                                         202 {"id": the job's}, logged as the document opened
+  POST   /api/profiles/{pid}/documents/add              editors and up: the named files of a ready upload of the
+                                                        profile added as documents (doc_add.add, documents 2, #1400):
+                                                        201 {"added", "skipped"}; refused in words with its status, an
+                                                        "Already here" with what it matched ("known"); logged as a count
 
 A document itself is opened, and downloaded named by its date and title (?download=1), by
 GET /api/profiles/{pid}/documents/{doc} (main.py); its text is searched by POST …/documents/search (routes_ocr.py)."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from typing import List, Optional
 
-from . import crypto, documents, jobs
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, constr, field_validator
+
+from . import config, crypto, doc_add, documents, jobs, uploads
 from .main import _client_ip, _opened, get_db, need, user
 
 router = APIRouter()
@@ -36,3 +44,37 @@ def read_results(pid: int, doc: str, request: Request, s=Depends(user), db=Depen
     row = db.execute("SELECT path FROM documents WHERE id=? AND profile_id=?", (doc[:64], pid)).fetchone()
     _opened(db, s, pid, doc, {"path": crypto.dec(row["path"]) if row else doc}, request)
     return {"id": jid}
+
+
+class AddBody(BaseModel):
+    """An Add (documents 2, #1400): the ready upload's id, its files' names in their order, each a document of its own or,
+    one, one document of them as pages titled title; skip_known: the files already here skipped, not refused; at: the
+    browser's local time (doc_add._when takes it only within a day of today)."""
+    upload: int
+    files: List[constr(min_length=1, max_length=1024)] = Field(min_length=1)
+    one: bool = False
+    title: Optional[constr(max_length=200)] = None
+    skip_known: bool = False
+    at: Optional[constr(max_length=32)] = None
+
+    @field_validator("files")
+    @classmethod
+    def _at_most_an_uploads(cls, files):   # the setting in force when it's asked (an upload holds no more)
+        if len(files) > config.setting("UPLOAD_MAX_FILES"):
+            raise ValueError(f"An upload holds at most {config.setting('UPLOAD_MAX_FILES')} files.")
+        return files
+
+
+@router.post("/api/profiles/{pid}/documents/add", status_code=201)
+def documents_add(pid: int, body: AddBody, request: Request, s=Depends(user), db=Depends(get_db)):
+    """Add the files of an upload as documents. A plain def, so it runs in the server's worker threads: doc_add.add reads
+    the files and opens each PDF in the PDF reader's own process, which can take a while (Task 5's review). Every
+    refusal is answered in words with its status, never a 500; one already here also says what it matched (known)."""
+    need(db, s, pid, "editor")
+    try:
+        return doc_add.add(db, pid, s, body.upload, body.files, one=body.one, title=body.title,
+                           skip_known=body.skip_known, at=body.at, ip=_client_ip(request))
+    except doc_add.Refused as e:
+        return JSONResponse({"detail": str(e), "known": e.known if e.status == 409 else None}, status_code=e.status)
+    except uploads.UploadError as e:
+        raise HTTPException(e.status, str(e)) from None
