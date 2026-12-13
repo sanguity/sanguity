@@ -250,12 +250,14 @@ def unlink(iid: int, request: Request, s=Depends(settled), db=Depends(get_db)):
     if _last_way_in(db, s["id"], iid):
         raise HTTPException(409, "This server signs in with its sign-in provider only, and this is your only identity "
                                  "there: unlinked, you couldn't sign in again. An admin can turn that off first.")
-    with dbm.transaction(db):
+    def unlink_it(checked):   # (#1750's review) with the session confirmed: one ended meanwhile neither unlinks nor signs out
         name = _unlink(db, s["id"], iid)
         n = db.execute("DELETE FROM sessions WHERE user_id=? AND id<>?", (s["id"], s["sid"])).rowcount
         accounts.forget_other_devices(db, s)
         accounts.drop_tickets(db, s["id"])
         activity.log(db, "oidc.unlink", s, detail={"name": name}, ip=_client_ip(request))
+        return n
+    n = _session_holds(db, s, None, unlink_it)   # (no password typed here: the fresh check was)
     return {"ok": True, "signed_out_elsewhere": n}
 
 
