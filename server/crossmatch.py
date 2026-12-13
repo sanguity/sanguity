@@ -8,8 +8,10 @@ The rule, match(): two results are possibly the same when all of these hold.
 
   test   the same LOINC code when both series have one; otherwise the same canonical series
          (common.canonical_lab, else the series name, case aside)
-  time   the same collection time to the minute: as instants when both times carry an offset, as written when either
-         doesn't. A time that is only a date (a bare date, or exactly 00:00:00 or 12:00:00 with no offset, which is how
+  time   the same day, collection times at most WINDOW (15 minutes) apart: as instants when both times carry an offset,
+         as written when either doesn't (#1746: two sources stamp one draw minutes apart, by collection, receipt or
+         recording time; a second real draw of the same test, the same value, within 15 minutes is rare, and a pair is
+         only offered, never merged by the rule, so the person's "Not the same" settles it). A time that is only a date (a bare date, or exactly 00:00:00 or 12:00:00 with no offset, which is how
          importers write a date with no time, common.iso) matches any time that day.
   value  the same value once units are made comparable: common.unit_for spellings, plus exact powers-of-ten changes
          of prefix (121 g/L is 12.1 g/dL; 5.0 mmol/L is 5000 umol/L; 10*9/L is 10*3/uL). Never a conversion that
@@ -57,7 +59,7 @@ visit's own. A rule built on those would flag far more than it finds; it needs a
 encounter id carried by both sources, or a claim's link to its encounter, which some insurer APIs give, #92).
 """
 import collections, json, re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from . import crypto, db as dbm, edits, ranges, security as sec, units
@@ -65,6 +67,7 @@ from .importers import common
 
 LISTED = 500   # possible matches listed for the page, at most
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+WINDOW = timedelta(minutes=15)   # two times of day this far apart, on one day, may be one result (#1746)
 
 # ---------------------------------------------------------------- the rule
 
@@ -119,7 +122,8 @@ def same_time(a, b):
         da, db_ = da.astimezone(timezone.utc), db_.astimezone(timezone.utc)
     else:
         da, db_ = da.replace(tzinfo=None), db_.replace(tzinfo=None)
-    return da.replace(second=0, microsecond=0) == db_.replace(second=0, microsecond=0)
+    da, db_ = da.replace(second=0, microsecond=0), db_.replace(second=0, microsecond=0)
+    return da.date() == db_.date() and abs(da - db_) <= WINDOW   # the same day (in UTC, as instants), 15 minutes
 
 
 # the exact prefix changes are units.py's table, shared with the page's unit preferences (#41); a molar mass is
