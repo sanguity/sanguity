@@ -3279,29 +3279,73 @@ def scan_confirm_check(browser, base, cookies, check):
                 rq("post", f"jobs/{jid}/confirm")
         db = dbm1672.connect()
         doc = db.execute("SELECT id FROM documents WHERE profile_id=? AND ext='pdf'", (pid,)).fetchone()["id"]
-        with mock.patch.object(ocr1672, "layout", fake):   # (the app and this are one process: its worker reads it here, else this does)
-            sid = jobs1672.read_results(db, pid, doc, uid)
-            db.close()
-            if jobs1672._q is None:
-                jobs1672.run(sid)
-            for _ in range(300):
-                if rq("get", f"jobs/{sid}").json()["state"] == "preview":
-                    break
-                time.sleep(0.1)
+        db.close()
+
+        def scanned(read):   # a read of the document with `read` standing in for text recognition, at its review: its id
+            db = dbm1672.connect()
+            with mock.patch.object(ocr1672, "layout", read):   # (the app and this are one process: its worker reads it here, else this does)
+                jid = jobs1672.read_results(db, pid, doc, uid)
+                db.close()
+                if jobs1672._q is None:
+                    jobs1672.run(jid)
+                for _ in range(300):
+                    if rq("get", f"jobs/{jid}").json()["state"] == "preview":
+                        break
+                    time.sleep(0.1)
+            return jid
+
+        def open_review(width=1400, jid=None):
+            jid = jid or sid
+            pg.set_viewport_size({"width": width, "height": 900})
+            pg.goto("about:blank")
+            pg.goto(base + f"/sources.html?profile={pid}#waiting")
+            pg.wait_for_selector(f"[data-key='review{jid}']", timeout=20000)
+            pg.click(f"[data-key='review{jid}']")
+            pg.wait_for_selector(".scan-check .scan-row", timeout=20000)
+            pg.wait_for_function("[...document.querySelectorAll('.scan-check canvas')].every(c => c.dataset.drawn === '1')", timeout=20000)
+
+        # (#1836) a page whose picture isn't kept: a JPEG its EXIF turns (orientation 6), which ocr_lines.picture keeps
+        # none of, as the app's own reading of a picture asks it. Each row says so once and offers the document, in a new tab
+        turned = (b"\xff\xd8\xff\xe1\x00\x22Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00"
+                  + b"\0" * 20)
+
+        def unpictured(path, ext, codes=("eng",)):
+            out = fake(path, ext, codes)
+            out["pages"][0]["picture"] = lines1672.picture("jpg", turned)
+            return out
+        nid = scanned(unpictured)
+        try:
+            np = rq("get", f"jobs/{nid}").json()
+            check("…a scanned read of a page whose picture isn't kept (a JPEG turned by its EXIF) is at its review, its page said to have no picture (#1836)",
+                  np["state"] == "preview" and lines1672.picture("jpg", turned) is None and [p["picture"] for p in np["scan"]["pages"]] == [False],
+                  {k: np.get(k) for k in ("state", "message")} | {"pages": (np.get("scan") or {}).get("pages")})
+            open_review(jid=nid)
+            nopic = pg.evaluate("""[...document.querySelectorAll('.scan-check .scan-row')].map(li => ({
+                said: [...li.querySelectorAll('.scan-nopic')].map(x => x.textContent), canvases: li.querySelectorAll('canvas').length,
+                links: [...li.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('target'), a.getAttribute('rel'), a.getAttribute('aria-label'), a.getAttribute('href')])}))""")
+            said = "This page's picture can't be shown here: compare with the report itself."
+            href = f"api/profiles/{pid}/documents/{doc}"
+            check("…each of its rows and lines not read says its picture can't be shown here, once, with no crop, and offers Open the document: a link to the "
+                  "document's file in a new tab, named as opening one (#1836)",
+                  len(nopic) == 20 and all(r["said"] == [said] and r["canvases"] == 0
+                                           and r["links"] == [["Open the document", "_blank", "noopener", "Open the document (opens in a new tab)", href]] for r in nopic),
+                  nopic[:2])
+            got_doc = ctx.request.get(f"{base}/{href}")
+            check("…its Open the document's address is the document's file (#1836)",
+                  got_doc.status == 200 and got_doc.body()[:5] == b"%PDF-", [got_doc.status, got_doc.headers.get("content-type")])
+            np_axe = []
+            for theme in ("light", "dark"):
+                pg.emulate_media(color_scheme=theme)
+                np_axe += axe_check(pg, f"the scanned read's check card with no page picture, {theme}")[0]
+            pg.emulate_media(color_scheme="light")
+            check("…the card with no page picture passes axe, light and dark (#1836)", not np_axe, np_axe[:3])
+        finally:
+            rq("post", f"jobs/{nid}/discard")
+        sid = scanned(fake)
         got = rq("get", f"jobs/{sid}").json()
         check("a scanned read is at its review with every value of the picture to check (#1672)",
               got["state"] == "preview" and len(got["scan"]["rows"]) == 19 and len(got["scan"]["unread"]) == 1
               and got["scan"]["report"]["state"] == "to check", {k: got.get(k) for k in ("state", "message")})
-
-        def open_review(width=1400):
-            pg.set_viewport_size({"width": width, "height": 900})
-            pg.goto("about:blank")
-            pg.goto(base + f"/sources.html?profile={pid}#waiting")
-            pg.wait_for_selector(f"[data-key='review{sid}']", timeout=20000)
-            pg.click(f"[data-key='review{sid}']")
-            pg.wait_for_selector(".scan-check .scan-row", timeout=20000)
-            pg.wait_for_function("[...document.querySelectorAll('.scan-check canvas')].every(c => c.dataset.drawn === '1')", timeout=20000)
-
         open_review()
         rows = pg.evaluate("""[...document.querySelectorAll('.scan-check .scan-row')].map(li => ({
             text: li.querySelector('.scan-text').textContent, checks: [...li.querySelectorAll('.check')].map(c => c.textContent),
@@ -3381,6 +3425,44 @@ def scan_confirm_check(browser, base, cookies, check):
         check("a decision on a value another editor decided already redraws the card, says so, and keeps focus in it",
               stale == ["Someone else decided this one already; the card shows their decision.", True, "Left out"], stale)
         rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": [gl]}), headers=jh)
+        # (#1836) the report details' Change…: a date that isn't one refused in the form, focus kept on it; then the provider
+        # changed and saved, said on the card with focus back in its section; axe with the form open. Undone by the API after
+        open_review()
+        head = ".scan-sec:has(h4:text-is('Report details'))"
+        pg.focus(f"{head} button:text-is('Change…')")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector(f"{head} .scan-form")
+        opened = pg.evaluate("""(() => { const f = document.querySelector('.scan-form'), a = document.activeElement;
+            return [[...f.querySelectorAll('label')].map(l => l.textContent), [...f.querySelectorAll('input')].map(i => i.value), f.contains(a) && a.id.endsWith('provider')]; })()""")
+        check("the report details' Change… opens a form in its section with its provider, specimen and date as read, focus on the first (#1836)",
+              opened == [["Ordering provider", "Specimen number", "Date collected (MM/DD/YYYY)"], [got["scan"]["report"]["provider"], "ZX918273B", "03/15/2026"], True], opened)
+        form_axe = []
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            form_axe += axe_check(pg, f"the scanned read's report details with Change… open, {theme}")[0]
+        pg.emulate_media(color_scheme="light")
+        check("…with its form open the card passes axe, light and dark (#1836)", not form_axe, form_axe[:3])
+        pg.fill(f"{head} .scan-form input[id*='date']", "March 15")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('.scan-form .scan-err')?.textContent", timeout=10000)
+        refused = pg.evaluate("""(() => { const a = document.querySelector('.scan-form .scan-err'), v = document.activeElement; return [a.textContent, a.getAttribute('role'),
+            v.id.includes('date'), v.getAttribute('aria-describedby') === a.id, v.value]; })()""")
+        check("…a date that isn't one is refused in the form, in words tied to the date, focus kept on it with what was typed; nothing decided (#1836)",
+              refused == ['The date "March 15" isn\'t a date as MM/DD/YYYY.', "alert", True, True, "March 15"]
+              and rq("get", f"jobs/{sid}").json()["scan"]["report"]["state"] == "to check", refused)
+        pg.fill(f"{head} .scan-form input[id*='date']", "03/15/2026")
+        pg.fill(f"{head} .scan-form input[id$='provider']", "DR. CHANGED 1836")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("(document.querySelector('p.scan-state:focus') || {}).textContent === 'Changed by you'", timeout=10000)
+        changed = pg.evaluate("""(() => { const sec = [...document.querySelectorAll('.scan-sec')].find(x => x.querySelector('h4')?.textContent === 'Report details');
+            return [sec.querySelector('.scan-text').textContent, sec.querySelector('.scan-state').textContent, sec.contains(document.activeElement),
+              !!sec.querySelector('.scan-form'), [...sec.querySelectorAll('button')].map(b => b.textContent), document.querySelector('.scan-count').textContent]; })()""")
+        typed = rq("get", f"jobs/{sid}").json()["scan"]["report"]
+        check("…the provider changed and saved: the form closes, the section says it was changed by you with Undo offered beside the details as read, "
+              "the count one more, focus back in the section, and the job holds the provider as typed (#1836)",
+              changed == ["Collected 03/15/2026. Ordered by LIN, AVERY. Specimen ZX918273B.", "Changed by you", True, False, ["Undo"], "1 of 21 done"]
+              and typed["state"] == "changed" and (typed.get("typed") or {}).get("provider") == "DR. CHANGED 1836", [changed, typed])
+        rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": ["h1"]}), headers=jh)
         open_review()
         # by keyboard: the header, then CMP's unmarked values, POTASSIUM changed, CBC's, ALBUMIN typed in, Add
         bt = lambda t: f".scan-check button:text-is('{t}')"   # noqa: E731
@@ -3504,6 +3586,34 @@ def scan_confirm_check(browser, base, cookies, check):
             await loadDetails([e.id]); openEvent(e); await new Promise(r => setTimeout(r, 300)); const got = [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent);
             PROFILE.role = role; return got; })()""")
         check("a viewer's drawer has no Read lab results (#1672)", not any(t.startswith("Read lab results") for t in viewer), viewer)
+        # (#1836) the document removed for real: the PDF's import undone through the app's API while the scanned lab day's
+        # drawer is open with focus on its Open the document, and the page told as the app tells it (import-jobs.js told)
+        pg.evaluate("""(async () => { const lab = EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan); openEvent(lab);
+            await new Promise(r => setTimeout(r, 800)); document.querySelector('#dbody .scan-from button').focus(); })()""")
+        iid = rq("get", f"jobs/{jid}").json()["import_id"]
+        undone = rq("post", f"imports/{iid}/undo")
+        pg.evaluate("""(async iid => {
+            const waits = [], detail = {pid: PROFILE.id, id: iid, undone: true, wait: p => waits.push(Promise.resolve(p).catch(() => {})), focus: null};
+            document.dispatchEvent(new CustomEvent('sg:imports', {detail})); await Promise.all(waits); await new Promise(r => setTimeout(r, 800)); })(%d)""" % iid)
+        pg.keyboard.press("Enter")   # (the drawer drawn while it was there: its button, pressed by keyboard, finds it gone)
+        pg.wait_for_function("!document.querySelector('#dbody .scan-from button')", timeout=10000)
+        removed = pg.evaluate("""(() => {
+            const from = document.querySelector('#dbody .scan-from'), a = document.activeElement;
+            return {docs: EV.filter(x => x.k === 'document').length, open: document.getElementById('drawer')?.classList.contains('open'),
+              line: from?.textContent, button: !!from?.querySelector('button'), lost: !a || a === document.body,
+              at: a === from?.querySelector('.scan-gone') ? 'the line' : (a?.id || a?.className || a?.tagName)}; })()""")
+        check("the scanned lab day's document removed by undoing its import (the app's API) with the drawer open on Open the document: the drawer says "
+              "the document is no longer here once its Open the document is pressed, with no Open button, and focus is on that line (#1836)",
+              undone.status == 200 and removed["docs"] == 0 and removed["open"] is True
+              and removed["line"] == said + "The document is no longer here" and removed["button"] is False and removed["lost"] is False
+              and removed["at"] == "the line",
+              [undone.status, removed])
+        again = pg.evaluate("""(async () => { closeDrawer(); await new Promise(r => setTimeout(r, 300));
+            openEvent(EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan)); await new Promise(r => setTimeout(r, 800));
+            const from = document.querySelector('#dbody .scan-from'), a = document.activeElement;
+            return [from?.textContent, !!from?.querySelector('button'), !!a && a !== document.body && document.getElementById('drawer').contains(a)]; })()""")
+        check("…its drawer opened again says so up front, with no Open button, focus in the drawer (#1836)",
+              again == [said + "The document is no longer here", False, True], again)
     except Exception as e:
         check("the check of each scanned value (#1672) ran", False, stopped(e))
     finally:
