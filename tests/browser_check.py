@@ -9542,6 +9542,109 @@ def latest_trend_1737_check(check, browser, base, cookies):
     return errs
 
 
+def labs_single_table_1764_check(check, browser, base, cookies):
+    """(#1764) A lab's Chart | Table on Labs' Chart view: Table while every lab Labs lists has one result (a chart of one
+    point says little), Chart while one has a series; the person's own pick wins. Two fictional profiles of the
+    session's account: one of two labs with one result each, one of a lab with three. Each opened in a browser of its
+    own at Labs, its first lab charted from Latest's row as a person would; then, on the first, Chart picked on the
+    pair: Chart on a reload, from Latest's row again, its other lab (not picked) its table still; then Table picked:
+    Table on a reload; and the lab's panel's Show them as a table / Chart these results each what it says. Returns script errors."""
+    from server import db as dbm, profiles as prof_r, records as rec_r
+    errs, pids, ctxs = [], [], []
+    now = check_now()
+    when = lambda days: (now - dt1751.timedelta(days=days)).strftime("%Y-%m-%dT08:00:00")
+    sess = [c for c in cookies if c["name"] == "sg_session"]
+
+    def records(labs):   # labs: (name, unit, [(days ago, value)], low, high)
+        days = sorted({d for _, _, pts, _, _ in labs for d, _ in pts}, reverse=True)
+        data = {"built": now.strftime("%Y-%m-%d"), "source": "fictional", "details": {}, "costs": [], "upcoming": [],
+                "events": [{"id": i + 1, "t": when(d), "k": "lab", "title": "Lab results"} for i, d in enumerate(days)],
+                "labs": [{"name": n, "unit": u, "panel": "", "n": len(pts), "txt": [], "pts": [[when(d), v, lo, hi, "", str(v)] for d, v in pts]}
+                         for n, u, pts, lo, hi in labs]}
+        return data
+    SHOWN = """name => { const c = document.querySelector(`#charts .chart[data-lab="${name}"]`);
+      return c && [c.querySelector('.view-seg [aria-pressed=true]')?.textContent, !!c.querySelector('.tablewrap table.data'), !!c.querySelector('svg.ck')]; }"""
+
+    def open_labs(pid, w=1400):
+        ctx = browser.new_context(viewport={"width": w, "height": 900}, bypass_csp=True)
+        ctx.add_cookies(sess)
+        ctxs.append(ctx)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(base + f"/?profile={pid}#labs")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        return pg
+
+    def from_latest(pg, name):   # Latest's row for the lab, clicked: Labs' Chart view with it (latest.js ltOpen)
+        if pg.evaluate("state.labsView") != "latest":
+            pg.click("#labsView button[data-view=latest]")
+        pg.click(f'#ltRows .lt-row[data-lab="{name}"]')
+        pg.wait_for_function("n => state.labsView === 'chart' && document.querySelector(`#charts .chart[data-lab=\"${n}\"]`)", arg=name, timeout=10000)
+        pg.wait_for_timeout(300)
+        return pg.evaluate(SHOWN, name)
+    try:
+        c0 = browser.new_context(bypass_csp=True)
+        c0.add_cookies(sess)
+        p0 = c0.new_page()
+        p0.goto(base + "/sources.html?profile=1")
+        uid = p0.evaluate("fetch('api/me').then(r => r.json()).then(m => m.user.id)")   # (the session's account)
+        c0.close()
+        db = dbm.connect()
+        one = prof_r.create_profile(db, "One result each (fictional)", owner_id=uid)
+        many = prof_r.create_profile(db, "A series (fictional)", owner_id=uid)
+        pids += [one, many]
+        with dbm.transaction(db):
+            rec_r.store(db, one, records([("Ferritin", "ng/mL", [(10, 48)], 30, 400), ("Vitamin B12", "pg/mL", [(10, 512)], 200, 900)]), "upload")
+        with dbm.transaction(db):
+            rec_r.store(db, many, records([("Hemoglobin", "g/dL", [(200, 13.1), (100, 13.6), (10, 14.2)], 13.5, 17.5)]), "upload")
+        db.close()
+        p1 = open_labs(one)
+        single = [p1.evaluate("[state.labsView, location.hash]"), from_latest(p1, "Ferritin")]
+        p2 = open_labs(many)
+        series = from_latest(p2, "Hemoglobin")
+        # the person picks Chart on the pair: Chart, on a reload and from Latest's row again
+        p1.click('#charts .chart[data-lab="Ferritin"] .view-seg button:text-is("Chart")')
+        p1.wait_for_timeout(300)
+        picked = [p1.evaluate(SHOWN, "Ferritin")]
+        p1.reload()   # (a reload: a goto changing only the hash stays in the page)
+        p1.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {one}", timeout=20000)
+        picked.append(from_latest(p1, "Ferritin"))
+        picked.append(from_latest(p1, "Vitamin B12"))   # (not picked: as Labs shows a lab of one result each)
+        # then Table picked on the pair: Table on a reload
+        p1.click('#charts .chart[data-lab="Ferritin"] .view-seg button:text-is("Table")')
+        p1.wait_for_timeout(300)
+        p1.reload()
+        p1.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {one}", timeout=20000)
+        picked.append(from_latest(p1, "Ferritin"))
+        # a fresh browser: the lab panel's buttons are explicit picks, each what it says
+        p3 = open_labs(one)
+        panel = []
+        for btn in ("Show them as a table", "Chart these results"):
+            p3.evaluate("n => openLab(SERIES.find(s => !s.watch && s.name === n))", "Ferritin")
+            p3.click(f'#drawer button:text-is("{btn}")', timeout=10000)
+            p3.wait_for_function("() => state.labsView === 'chart' && document.querySelector('#charts .chart[data-lab=Ferritin]')", timeout=10000)
+            p3.wait_for_timeout(300)
+            panel.append(p3.evaluate(SHOWN, "Ferritin"))
+        check("Labs (#1764): a profile whose labs have one result each opens Labs on Latest, and a lab charted from its row shows as "
+              "its table (Table pressed); one with a series shows its chart (Chart pressed)",
+              single == [["latest", "#labs-latest"], ["Table", True, False]] and series == ["Chart", False, True], [single, series])
+        check("…the person's own pick wins, for that lab: Chart picked on the pair is Chart on a reload, the profile's other lab, not "
+              "picked, its table still; Table picked then is Table on a reload; the lab panel's Show them as a table and Chart these "
+              "results each give what they say", picked == [["Chart", False, True], ["Chart", False, True], ["Table", True, False], ["Table", True, False]]
+              and panel == [["Table", True, False], ["Chart", False, True]], [picked, panel])
+    except Exception as e:
+        check("Labs' Chart | Table for one result (#1764) ran", False, stopped(e))
+    finally:
+        for c in ctxs:
+            c.close()
+        if pids:
+            db = dbm.connect()
+            for pid in pids:
+                prof_r.delete_profile(db, pid)
+            db.close()
+    return errs
+
+
 def theme_left_1749_check(check, browser, base, cookies):
     """(#1749) #1730's Units check for a single value: the theme System, then Dark picked, its save slow to reach the
     server (held before it's looked at until another theme PUT has been), then Light, and the page left at once. Light,
@@ -37869,6 +37972,8 @@ def main():
                   not bad1694, dict(list(bad1694.items())[:4]))
             errs1737 = latest_trend_1737_check(check, browser, base, page.context.cookies())   # (#1737) the trend words of the 6 months each row's sparkline draws
             check("…and no script fails there (#1737)", not errs1737, errs1737)
+            errs1764 = labs_single_table_1764_check(check, browser, base, page.context.cookies())   # (#1764) a lab's Chart | Table for profiles of one result each
+            check("…and no script fails there (#1764)", not errs1764, errs1764)
             js("applyPreset('6m'); renderLabs()")
             settle(300)
             bad993 += latest993(js(LATEST993_JS))
