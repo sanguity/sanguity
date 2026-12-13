@@ -13,6 +13,11 @@ IPv4 address, or an IPv4-mapped IPv6 one, stays whole as IPv4; anything unparsab
 others. Past the cap, a flood from more than MAX_ADDRESSES different networks still evicts the least recently seen
 addresses, whose counts then start again. Times are time.monotonic() seconds.
 
+The cap is on addresses (keys), not on what each holds: a key keeps the time of each request it was let through in
+its windows, up to REQUESTS (600) plus PREVIEWS, so the worst case is MAX_ADDRESSES x 600 times, about 190 MB. In
+practice the server's own throughput bounds it well below that: the table holds only what the server answered in the
+last REQUESTS_SECONDS.
+
 main.guard calls this in demo mode only; outside it nothing here runs.
 """
 import asyncio, collections, contextlib, hashlib, ipaddress, math, secrets, threading, time
