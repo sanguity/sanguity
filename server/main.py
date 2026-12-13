@@ -288,9 +288,12 @@ def _foreign_host(request, origins=None):
     server's is refused: the name in Host (the browser sets it) and in each X-Forwarded-Host (a page can add one).
     This server's: the public addresses' names, localhost, a name without a dot and the network-only names
     (LOCAL_NAMES). An IP address always passes, at any port, so opening it by address keeps working. With none set,
-    any name passes, as before. Returns the refused name, or None. origins: another list than the one in force."""
+    any name passes, as before; but (#1748) none in force because their saved row doesn't read back (and none were read
+    before it), only those names other than the public addresses' pass. Returns the refused name, or None. origins:
+    another list than the one in force."""
+    unread = origins is None and settings.origins_unread()
     origins = config.setting("PUBLIC_ORIGINS") if origins is None else origins
-    if not origins:
+    if not origins and not unread:
         return None
     own = {(urllib.parse.urlsplit(o).hostname or "").rstrip(".") for o in origins}
     for value in [request.headers.get("host", "")] + request.headers.get("x-forwarded-host", "").split(","):
@@ -678,7 +681,14 @@ def setup_state(db=Depends(get_db)):
     needed = db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None
     return {"needed": needed, "password_min": config.setting("PASSWORD_MIN_LENGTH"),
             "records": needed and db.execute("SELECT 1 FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships) LIMIT 1").fetchone() is not None,
-            "session": sign_in_lengths(), "where_code": general.where_code() if needed else None}
+            "session": sign_in_lengths(), "where_code": general.where_code() if needed else None,
+            # (#1748) for the sign-in page: why this server answers only at localhost, an IP address and this network's names
+            "origins_unread": ORIGINS_UNREAD if settings.origins_unread() else None}
+
+
+ORIGINS_UNREAD = ("The public addresses saved for this server couldn't be read, so it answers only at localhost, its IP "
+                  "address and this network's own names. An admin can sign in there and save them again under "
+                  "Settings → Install → General → Host.")
 
 
 def setup_code_typed(code):

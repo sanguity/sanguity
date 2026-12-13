@@ -1467,7 +1467,8 @@ def effective(db, pid, uid):
 
 SAVED_SECONDS = 2
 _saved = {"values": None, "at": 0.0, "db": None, "good": None,   # good: the values last read, for a read that fails
-          "unreadable": None}   # (#1718) why the values in force are STRICTEST's, while they are
+          "unreadable": None,   # (#1718) why the values in force are STRICTEST's, while they are
+          "origins": None, "origins_unread": False}   # (#1748) the public addresses last read; whether none were and their row doesn't read back
 _saved_lock = threading.Lock()
 # (#1046) a read that fails (busy past its timeout, the database briefly missing) keeps the values last read: it
 # fails closed. With none read yet, Security's permissions and limits are at their strictest (only admins create
@@ -1525,6 +1526,7 @@ def _read_saved(why=None):
     finally:
         db.close()
     out, failed = _read_rows(rows)
+    _origins_read(out, failed)
     for key, said in failed.items():
         if key not in _row_said:
             _row_said.add(key)
@@ -1535,6 +1537,24 @@ def _read_saved(why=None):
 
 
 _row_said = set()   # (#1718's review) the keys whose saved row was said not to read back, once each
+
+ORIGINS = "host.publicOrigins"
+
+
+def _origins_read(out, failed):
+    """(#1748) The public addresses, as _read_saved reads them: a row that doesn't read back is never read as none set
+    (which switches the Host check off, main._foreign_host): the addresses last read stay in force; with none read yet
+    (or none set before), _saved["origins_unread"] says so, and only localhost, an IP address and this network's own
+    names are answered until it's saved again. A row simply absent: none set, as before."""
+    if ORIGINS not in failed:
+        _saved["origins"], _saved["origins_unread"] = list(out.get(ORIGINS, SETTINGS[ORIGINS].default)), False
+    elif _saved["origins"]:
+        out[ORIGINS], _saved["origins_unread"] = list(_saved["origins"]), False
+        failed[ORIGINS] = "the public addresses last read stay in force meanwhile"
+    else:
+        _saved["origins_unread"] = True
+        failed[ORIGINS] = ("no public addresses were read before it, so until it's saved again only localhost, an IP "
+                           "address and this network's own names are answered")
 
 
 def _own(s):
@@ -1594,7 +1614,8 @@ def saved_values():
         c = _saved
         if c["values"] is None or c["db"] != config.DB_PATH or time.monotonic() - c["at"] > SAVED_SECONDS:
             if c["db"] != config.DB_PATH:
-                c["good"] = None
+                c["good"] = c["origins"] = None
+                c["origins_unread"] = False
             why = []
             got = _read_saved(why)
             strict = None
@@ -1619,6 +1640,13 @@ def saved_unreadable():
     outside connection is made meanwhile), else None. As the latest read had it."""
     saved_values()
     return _saved["unreadable"]
+
+
+def origins_unread():
+    """(#1748) Whether the saved public addresses' row doesn't read back and none were read before it: names other than
+    localhost, an IP address and this network's own are refused meanwhile. As the latest read had it."""
+    saved_values()
+    return _saved["origins_unread"]
 
 
 def forget_saved():
