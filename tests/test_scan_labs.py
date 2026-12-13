@@ -1094,12 +1094,12 @@ class TesseractLines(unittest.TestCase):
         print(f"\nCI lines: {counts}", file=sys.stderr)
         self.assertEqual((len(seen), sum(counts.values())), (20, 20))
         self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), seen)
-        self.assertGreaterEqual(counts["exact"] + counts["marked"], 14, seen)   # what the rulings read (0 before them): the floor is 15
+        self.assertGreaterEqual(counts["exact"] + counts["marked"], 14, seen)   # the owner's floor, 2026-12-13 (0 before the rulings)
 
-    @unittest.expectedFailure   # weakened: the owner's floor of 15 isn't met by these lines yet (10 read); the other 10 need a tolerance ruling (final-fix-report.md, CI fix): an unexpected success here says it's met
+    @unittest.expectedFailure   # weakened: owner accepted 14 of 20 on 2026-12-13; 15 is the goal
     def test_the_lines_ci_read_meet_the_owners_floor(self):
         seen, counts, _ = tesseract_lines()
-        self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, seen)   # the owner's floor, 2026-12-12
+        self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, seen)   # the goal: an unexpected success says it's met
 
     def test_headings_with_specks_are_matched_on_a_scanned_page_only(self):
         ci = "Test Name      :                             In. Range         Out Of Range      ‘Reference Range  ;             Lab"
@@ -1133,7 +1133,11 @@ class TesseractLines(unittest.TestCase):
 class RealTesseract(unittest.TestCase):
     """The fictional noisy scanned Quest page read by a real Tesseract with the image's English, to the addendum's bar
     (section 6, the owner's decision of 2026-12-12): each of page 1's 20 results read exactly, read and marked, or listed
-    as a line not read; none lost, none wrong and unmarked; at least 15 of the 20 read as rows."""
+    as a line not read; none lost, none wrong and unmarked; at least 14 of the 20 read as rows (the owner accepted 14 on
+    2026-12-13; 15 is the goal). Read as TesseractLines reads CI's saved lines: scan_read.read([texts], ["ocr"],
+    [marks], quest)."""
+
+    read = {}   # ext -> (seen, counts, extra, page, got): Tesseract runs once for both tests
 
     def setUp(self):
         for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract, in place of the stand-in
@@ -1141,7 +1145,9 @@ class RealTesseract(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def test_the_scanned_report(self):
+    def scanned(self):
+        if self.read:
+            return self.read
         png_path = os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png")
         with open(png_path, "rb") as f:
             w, h, depth, ctype, rows = unpng(f.read(), any_filter=True)   # ImageMagick filters rows as it likes, png:compression-filter=0 or not
@@ -1155,14 +1161,25 @@ class RealTesseract(unittest.TestCase):
             got = scan_read.read([texts], ["ocr"], [marks], quest)
             seen, extra = accounted(page, got)
             counts = {k: sum(1 for v in seen.values() if v == k) for k in ("exact", "marked", "unread", "LOST", "WRONG")}
-            self.assertEqual((len(truth_places()), len(seen), sum(counts.values())), (20, 20, 20), ext)   # every truth row is placed and counted: the floor can't pass vacuously
             print(f"\n{ext}: {counts}", file=sys.stderr)
+            self.read[ext] = (seen, counts, extra, page, got)
+        return self.read
+
+    def test_the_scanned_report(self):
+        for ext, (seen, counts, extra, page, got) in self.scanned().items():
+            texts = [l["text"] for l in page["lines"]]
+            self.assertEqual((len(truth_places()), len(seen), sum(counts.values())), (20, 20, 20), ext)   # every truth row is placed and counted: the floor can't pass vacuously
             self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), (ext, seen, texts))
-            self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen, texts))   # the owner's floor, 2026-12-12
+            self.assertGreaterEqual(counts["exact"] + counts["marked"], 14, (ext, seen, texts))   # the owner's floor, 2026-12-13
             when = {r["t"] for r in TRUTH[0]}
             self.assertEqual((len(when), [r["t"] for r in got["results"]]), (1, [*when] * len(got["results"])), ext)   # every result keeps the collection date
             self.assertEqual((page["source"], page["picture"][0]), ("ocr", "image/png"), ext)
             self.assertTrue(all(0 <= l["conf"] <= 100 and len(l["box"]) == 4 for l in page["lines"]), ext)
+
+    @unittest.expectedFailure   # weakened: owner accepted 14 of 20 on 2026-12-13; 15 is the goal
+    def test_the_goal_of_15_read(self):
+        for ext, (seen, counts, _, _, _) in self.scanned().items():
+            self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen))   # an unexpected success says it's met
 
 
 if __name__ == "__main__":

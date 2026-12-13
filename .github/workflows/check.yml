@@ -645,11 +645,13 @@ jobs:
 
       - name: "Scanned lab reports (#1672): tests/test_scan_labs.py's RealTesseract reads the fictional noisy scanned Quest page: every result read exactly, marked, or listed as not read; none wrong unmarked"
         run: |
+          # two tests: the owner's floor of 14 read, and the goal of 15 as an expected failure (2026-12-13); the goal met
+          # is an unexpected success, which fails the step so the expected failure can go
           out="$RUNNER_TEMP/scan-labs-real.txt"
           docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \
             app python3 tests/test_scan_labs.py -v RealTesseract > "$out" 2>&1 || { cat "$out"; exit 1; }
           cat "$out"
-          grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out" \
+          grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out" \
             || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
 
       - name: First run (setup, sign-in, records, documents, nothing served that shouldn't be)
