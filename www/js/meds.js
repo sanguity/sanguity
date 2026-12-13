@@ -452,6 +452,13 @@ function medReminderForm(m, r) {
   const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : m.start > zToday() ? m.start : zToday();
   const until = el("input", {type: "date", id: id("until")}); until.value = r && r.until ? r.until : "";
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
+  // (#1684) the zone by its place ("New York time", dates.js zonePlace); UTC only because none is set (none read, or the
+  // browser's own, which the first sign-in sets: settings.js atDefault's "at its default") said so, with where to set it
+  const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → Display"});
+  const zoneSaid = r && r.tz ? [`Times are in ${zonePlace(zone)}, the time zone it was set in.`]
+    : zonePlace(zone) === "UTC" && (!DATES.zone || DATES.zone === browserZone())
+      ? ["Times are in UTC, as no time zone is set. Set your time zone in ", toSet(), "."]
+      : [`Times are in ${zonePlace(zone)}, your time zone (`, toSet(), ")."];
   const row = (lbl, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: lbl}), input);
   // As needed: no times, no reminders; its usual amount, to start each dose logged with
   const need = el("input", {type: "checkbox", checked: r && r.asneeded || null, onchange: () => shown()});
@@ -472,8 +479,8 @@ function medReminderForm(m, r) {
     timed, el("div", {class: "btns"}, el("label", {class: "toggle"}, need, "As needed")), usualBox,
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "Days"}), dayBox),
     el("div", {class: "jwhen"}, row("From", from), row("Until (optional)", until)), remindBox,
-    el("p", {class: "hint", text: `Times are in ${zone}` + (r && r.tz ? ", the time zone it was set in." : ", your time zone (Settings → Display → Dates and times).") +
-      " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed."}),
+    el("p", {class: "hint"}, ...zoneSaid,
+      " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed."),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   if (r && r.times.length) r.times.forEach((t, i) => addTime(t, (r.amounts || [])[i])); else addTime("08:00");

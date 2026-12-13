@@ -8263,6 +8263,63 @@ def dose_state_check(check, browser, base, cookies):
         ctx.close()
     return errs
 
+def schedule_zone_check(check, browser, base, cookies):
+    """(#1684) A medication's Add a schedule names its time zone by place: "New York time" for America/New_York; with
+    no zone set but the browser's own (set from it the first time, as dates.js does) and that UTC, it says so and links
+    to Settings → Display's Dates and times. A medication of its own, removed after; this person's zone put back as it
+    was. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    made, was = {}, None
+    send = """([path, method, body]) => fetch('api/profiles/1/medications/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    zone = """v => fetch('api/settings/user/dates.timeZone', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: JSON.stringify({value: v})}).then(r => r.status)"""
+    ready = "typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'"
+
+    def hint(key):
+        page.reload()
+        page.wait_for_function(ready, timeout=20000)
+        js("datesReady()")
+        js("k => openMedication(MEDS.find(m => m.key === k))", key)
+        page.click("#dbody button:text-is('Add a schedule')")
+        page.wait_for_selector("#dbody .jform > p.hint", timeout=10000)
+        return js("""() => { const p = [...document.querySelectorAll('#dbody .jform > p.hint')].find(p => p.textContent.startsWith('Times are in'));
+            return p && {text: p.textContent, links: [...p.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')])}; }""")
+    try:
+        page.goto(base + "/")
+        page.wait_for_function(ready, timeout=20000)
+        was = js("() => fetch('api/settings/user').then(r => r.json()).then(u => u['dates.timeZone'])")
+        own = js(send, ["own", "POST", {"name": "Zonecheck 1684", "start": "2026-01-01", "dose": "1 tablet"}])
+        made["own"], key = own["id"], own["key"]
+        put = js(zone, "America/New_York")
+        ny = hint(key)
+        check("Add a schedule names the time zone by place: “Times are in New York time” for America/New_York, no “UTC” (#1684)",
+              put == 200 and bool(ny) and ny["text"].startswith("Times are in New York time,") and "UTC" not in ny["text"]
+              and "America/New_York" not in ny["text"], [put, ny])
+        put = js(zone, "")
+        utc = hint(key)
+        check("…with none set (the browser's own, UTC): “Times are in UTC, as no time zone is set.”, linking to Settings → Display's "
+              "Dates and times (#1684)",
+              put == 200 and bool(utc) and utc["text"].startswith("Times are in UTC, as no time zone is set.")
+              and utc["links"] == [["Settings → Display", "settings.html#sec-dates"]], [put, utc])
+    except Exception as e:
+        check("…Add a schedule's time zone words (#1684): the check ran to its end", False, repr(e)[:400])
+    finally:
+        try:
+            if was is not None:
+                js(zone, was)
+            if "own" in made:
+                js(send, [f"own/{made['own']}", "DELETE", None])
+        except Exception as e:
+            print(f"  schedule_zone_check: couldn't tidy up: {e}")
+        ctx.close()
+    return errs
+
 def household_check(check, browser, base, cookies):
     """(household 3, #1669) Household, as the owner whose cookies are given: each profile a section with its heading, the
     viewer's without Log or Mark done and saying why; Taken from it logged there and on the profile's Medications →
@@ -20314,6 +20371,9 @@ def main():
                 # ---- #1743: a 200-letter medication name (med_longname_check)
                 errs1743 = med_longname_check(check, browser, base, page.context.cookies())
                 check("…no script errors with a 200-letter medication name", not errs1743, errs1743)
+                # ---- #1684: Add a schedule's time zone, by place, or said unset with a link (schedule_zone_check)
+                errs1684 = schedule_zone_check(check, browser, base, page.context.cookies())
+                check("…no script errors in Add a schedule's time zone words (#1684)", not errs1684, errs1684)
                 # ---- #1134: family history on the Overview, added, changed, removed and hidden (family_check)
                 errs1134 = family_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
                 check("…no script errors on the family history page", not errs1134, errs1134)
