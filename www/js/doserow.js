@@ -118,9 +118,11 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
     return el("button", {class: "btn small dose-again", type: "button", text: t, "aria-label": `${t}: ${m.name}`, ...off, onclick: () => log(m, "taken", null, row, m.name)}); };
   // (#1581) one logged the evening before, for today's 00:30, says so: "✓ Taken · yesterday 11:50 PM". (#1676) A state,
   // not a button: its mark (● ◆ ○, as the charts draw it), and taken or taken late a check mark before the word
-  // ("✓ Taken · 4:15 AM"; none beside Skipped, where it could read as taken); app.css .dose-done
+  // ("✓ Taken · 4:15 AM"; none beside Skipped, where it could read as taken; the ✓ hidden from screen readers, which
+  // say "Taken · 4:15 AM"); app.css .dose-done
   const logged = (d, s = null) => el("span", {class: "dose-done"}, doseIcon(d.status),
-    [(d.status === "skipped" ? "" : "✓ ") + DOSE_LABEL[d.status], (doseDay(d) < day ? "yesterday " : "") + fmtTime(d.ts),
+    d.status === "skipped" ? null : el("span", {class: "dose-check", "aria-hidden": "true", text: "✓"}),
+    [DOSE_LABEL[d.status], (doseDay(d) < day ? "yesterday " : "") + fmtTime(d.ts),
     doseAmt(d), s && doseFor(s, day)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
   const none = () => el("span", {class: "hint", text: "Nothing logged"});
   /* a scheduled dose s ({at, amount, unit}) of med, d the dose logged for it or null; n: which of of at its time (two

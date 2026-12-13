@@ -7768,20 +7768,24 @@ def dose_state_check(check, browser, base, cookies):
         page.wait_for_selector(f"{row('00:00')}.logged", timeout=10000)
         STATE = """([s, k, at]) => { const r = document.querySelector(s), g = r.querySelector('.dose-got'), d = g && g.querySelector('.dose-done'), c = d && getComputedStyle(d);
             const dose = DOSES.find(x => x.key === k && x.slot === at);
-            return {text: d && d.textContent, want: dose ? fmtTime(dose.ts) : null, buttons: g ? g.querySelectorAll('button, [role=button], [tabindex]').length : -1,
-              inButton: !!(d && d.closest('button, [role=button]')), border: c && c.borderTopStyle, cursor: c && c.cursor}; }"""
+            const read = d && [...d.childNodes].filter(n => !(n.nodeType === 1 && n.getAttribute('aria-hidden') === 'true')).map(n => n.textContent).join('');
+            return {text: read, want: dose ? fmtTime(dose.ts) : null, buttons: g ? g.querySelectorAll('button, [role=button], [tabindex]').length : -1,
+              inButton: !!(d && d.closest('button, [role=button]')), border: c && c.borderTopStyle, cursor: c && c.cursor,
+              check: d ? [...d.querySelectorAll('.dose-check')].map(x => [x.textContent, x.getAttribute('aria-hidden')]) : null}; }"""
         got = js(STATE, [row("00:00"), key, "00:00"])
-        check("…Mark taken: the row says “✓ Taken · <time>”, a state, not a button (#1676)",
-              bool(got["want"]) and got["text"] == f"✓ Taken · {got['want']} · 1 tablet" and got["buttons"] == 0 and not got["inButton"]
-              and got["border"] == "none" and got["cursor"] != "pointer", got)
+        check("…Mark taken: the row says “✓ Taken · <time>”, the ✓ hidden from screen readers (“Taken · <time>” read), a state, not a button (#1676)",
+              bool(got["want"]) and got["text"] == f"Taken · {got['want']} · 1 tablet" and got["buttons"] == 0 and not got["inButton"]
+              and got["border"] == "none" and got["cursor"] != "pointer" and got["check"] == [["✓", "true"]], got)
         page.locator(".sg-toast button", has_text="Undo").click()
         page.wait_for_selector(f"{row('00:00')}:not(.logged) .dose-quick button:text-is('Mark taken')", timeout=10000)
-        check("…Undo: Mark taken back on the row (#1676)", True)
+        undone = js("""s => { const r = document.querySelector(s);
+            return [r.classList.contains('logged'), [...r.querySelectorAll('.dose-quick > button:not(.dose-more)')].map(b => b.textContent), !!r.querySelector('.dose-got, .dose-done')]; }""", row("00:00"))
+        check("…Undo: Mark taken back on the row, no logged state left (#1676)", undone == [False, ["Mark taken", "Mark taken late", "Mark skipped"], False], undone)
         page.click(f"{row('00:01')} .dose-quick button:text-is('Mark skipped')")
         page.wait_for_selector(f"{row('00:01')}.logged", timeout=10000)
         got = js(STATE, [row("00:01"), key, "00:01"])
         check("…Mark skipped: the row says “Skipped · <time>”, no check mark, not a button (#1676)",
-              bool(got["want"]) and got["text"] == f"Skipped · {got['want']} · 1 tablet" and got["buttons"] == 0 and not got["inButton"], got)
+              bool(got["want"]) and got["text"] == f"Skipped · {got['want']} · 1 tablet" and got["buttons"] == 0 and not got["inButton"] and got["check"] == [], got)
     except Exception as e:
         check("…Today's doses' words and logged state (#1676): the check ran to its end", False, repr(e)[:400])
     finally:
