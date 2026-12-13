@@ -5,7 +5,7 @@
 FROM python:3.12-alpine
 ARG VERSION=dev
 RUN apk add --no-cache docker-cli docker-cli-compose
-COPY docker/updater.py /app/updater.py
+COPY --chmod=0644 docker/updater.py /app/updater.py
 ENV SANGUITY_IMAGE_VERSION=${VERSION}
 LABEL org.opencontainers.image.title="Sanguity updater" \
       org.opencontainers.image.source="https://github.com/sanguity/sanguity" \

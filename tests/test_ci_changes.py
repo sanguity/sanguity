@@ -630,5 +630,16 @@ class TestFilesInCI(unittest.TestCase):
         self.assertEqual(unlisted(["test_planted.py"], wf), [])
 
 
+class ReleaseWorkflow(unittest.TestCase):
+    def test_check_yml_dry_runs_the_release_plumbing(self):
+        steps = workflow()["jobs"]["release-image"]["steps"]
+        run = "\n".join(str(s.get("run", "")) for s in steps)
+        self.assertIn("--platform linux/amd64,linux/arm64,linux/arm/v7", run)
+        self.assertIn("-f docker/updater.Dockerfile", run)
+        self.assertIn("changelog.py digests", run)
+        self.assertIn("updates.release_digests", run)
+        self.assertFalse(re.search(r"\b(push|--push|gh release|docker login)\b", run.replace("docker compose", "")), "a dry run: nothing pushed or published")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
