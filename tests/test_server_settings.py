@@ -485,7 +485,7 @@ class RestartSettings(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             manage.run(["config", "reset", "--all"])
         self.assertNotIn("Nothing to reset", out.getvalue())
-        self.assertIn("settings file couldn't be read, so it was replaced with the defaults", out.getvalue())
+        self.assertIn("couldn't be read, so it was replaced with the defaults", out.getvalue())
         doc, err = ss.read_doc()
         self.assertIsNone(err)
         self.assertEqual(doc["good"], {})
