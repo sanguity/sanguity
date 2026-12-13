@@ -1308,8 +1308,11 @@ plain on purpose (`AtRest`).
   slots between them; renders on the fictional data take well under a second (the summary PDF with every section
   measured about 0.04 s, under 0.1 s, in a test client).
 - **Forwarded addresses:** the limits count the address uvicorn reports, so demo mode refuses to start while
-  `FORWARDED_ALLOW_IPS` trusts every address (`*`, a /0 network, or networks covering every address), in the setting in
-  force or in the environment (`demo.check_proxies`, in `main.lifespan` under `python -m server` and uvicorn alike):
+  `FORWARDED_ALLOW_IPS` trusts every address or real clients at large (`*`, a network of /3 or wider, alone or as
+  networks that together make one, or one holding `::ffff:0:0/96`, every IPv4 client of a server bound to `::`), in the
+  setting in force or in the environment (`demo.check_proxies`, in `main.lifespan` under `python -m server` and uvicorn
+  alike, and first in `server_settings.start` before the environment is taken in, so a refused start records nothing and
+  setting the address right clears it):
   with `*` any client could send a made-up `X-Forwarded-For` with each request and never reach a limit.
   `SANGUITY_DEPLOYMENT=release` (and every other template's kind) makes `*` the default, so a demo copying it must set
   `FORWARDED_ALLOW_IPS` to the proxy's own address. The README's sketch publishes the plain port on `127.0.0.1` only, so
