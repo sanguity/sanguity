@@ -422,9 +422,9 @@ class ScanLabsRealTesseract(unittest.TestCase):
         self.assertIn('grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out"', run)
         echo = re.search(r'\|\| \{ echo "([^"]*)"; exit 1; \}\s*$', run)
         self.assertTrue(echo, run)
-        self.assertIn("skipped", echo.group(1))
+        self.assertIn("didn't run", echo.group(1))
         self.assertIn("unexpected success", echo.group(1))
-        self.assertIn("expectedFailure", echo.group(1))
+        self.assertIn("expected-failure mark", echo.group(1))
 
 
 class BrowserParts(unittest.TestCase):
