@@ -1576,10 +1576,12 @@ def two_factor_new_codes(body: TwoFactorCode, request: Request, s=Depends(settle
     if _code_checked(request, db, s, body.code, "new recovery codes") is None:   # counted (#928)
         sec.throttle.fail(*keys)
         raise HTTPException(400, "That code isn't right.")
-    with dbm.transaction(db):
+
+    def new_codes(checked):   # (#1750's review) with the session confirmed: one ended meanwhile makes none
         codes = accounts.new_recovery_codes(db, s["id"])
         activity.log(db, "2fa.codes", s, ip=_client_ip(request))
-    return {"recovery_codes": codes}
+        return codes
+    return {"recovery_codes": _session_holds(db, s, None, new_codes)}   # (no password typed: the code checked it's them)
 
 
 def _keeps_a_fresh_check(db, s, codes, keys):
