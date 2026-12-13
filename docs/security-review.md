@@ -1300,7 +1300,8 @@ plain on purpose (`AtRest`).
 - **Limits:** per address 600 API requests in 5 minutes and 6 PREVIEW renders a minute, and 2 renders at once
   server-wide (`demo_limits`), keyed by a salted hash (an IPv6 address by its /64, an IPv4-mapped one as IPv4); past
   a limit a 429 with Retry-After (it replaces a policy refusal), and a render that gets no slot in 5 seconds a 503. A
-  refused or missing route counts toward the address's count. `GET /api/healthz` answers 204. A preview request
+  refused or missing route counts toward the address's count, and so does any cross-site `/api/` request a visitor's
+  browser makes. `GET /api/healthz` answers 204. A preview request
   refused by the cross-site check still counts toward that address's render limit, so another site could use up a
   visitor's demo renders for a minute; it reveals nothing and comes with any per-address limit.
 - **What's kept:** nothing about visitors: no session row, no activity, no address in the security log

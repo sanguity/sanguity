@@ -348,10 +348,32 @@ Public demo mode (#1176) runs the real app on fictional records only, for a publ
 with real records. A visitor is signed in as a viewer with no account and no cookie, nothing they do is saved, and the
 records are made again every night.
 
-To run one, start only the `app` service, with its port published, and set `SANGUITY_DEMO=1` and
-`SANGUITY_SERVE_STATIC=1` (or turn on built-in HTTPS) on an empty data folder. Don't start `setup` (a setup build in the
-data folder makes demo mode refuse to start), `web` (nginx serves `setup.html` and `admin.html` by name, around the
-app's rules) or `receiver`. The start log says "Demo mode: read-only, fictional records only."
+To run one, use a compose file of your own (not `compose.release.yaml` as it is: its `app` service waits for `setup`,
+which writes a setup build into the data folder, and a setup build makes demo mode refuse to start; it also publishes
+no plain port). Run only the app: no `setup`, no `web` (nginx serves `setup.html` and `admin.html` by name, around the
+app's rules) and no `receiver`. A sketch, with the image, folders and variables of `compose.release.yaml`:
+
+```yaml
+services:
+  app:
+    image: ghcr.io/sanguity/sanguity:latest
+    user: "1000:1000"
+    command: ["python3", "-m", "server"]
+    restart: unless-stopped
+    environment:
+      SANGUITY_DEMO: "1"
+      SANGUITY_SERVE_STATIC: "1"
+      FORWARDED_ALLOW_IPS: "172.18.0.1"   # the proxy in front (see below)
+      TZ: UTC
+    ports:
+      - "8000:8000"   # the app's plain port
+    volumes:
+      - ./auth:/run/secrets/sanguity   # the app makes its key here on the first start: writable by that user
+      - ./data:/data                   # empty to begin with
+```
+
+`SANGUITY_DEMO=1` turns demo mode on, and `SANGUITY_SERVE_STATIC=1` makes the app serve its own pages (built-in HTTPS does too, but see the proxy note below).
+The start log says "Demo mode: read-only, fictional records only."
 
 On a data folder that holds anything but the demo, or without the app serving its own pages, the app refuses to start
 and says why. `python -m server` exits with 1 then; uvicorn run directly exits with 3. A refused start may have
@@ -361,21 +383,25 @@ Every day the records are made again at 00:05 in the server's time zone (`TZ`), 
 `docker compose exec app python -m server.manage demo reset` does it by hand while the app runs. A failed reset keeps
 yesterday's records and logs the generator's last line.
 
-Each visitor address gets 600 API requests in 5 minutes and 6 summaries, cards or searches a minute, and at most 2
-of those render at once across the whole server (a third waits up to 5 seconds, then gets "busy"). Past a limit the
-answer is "The demo is busy for this address. Try again in a minute." Addresses are kept only as a salted hash in
-memory, and an IPv6 address counts by its /64 network. Behind a proxy (Cloudflare, a tunnel), set `FORWARDED_ALLOW_IPS`
-to the proxy's address before the first start, and have the proxy pass the visitor's address in `X-Forwarded-For`
-(from `CF-Connecting-IP` behind Cloudflare). Without that every visitor is one address and the demo answers "busy" to
-all of them; it never becomes unlimited.
+Each visitor address gets 600 API requests in 5 minutes and 6 renders a minute (the summary's preview, PDF and lab day,
+the emergency card's preview, PDF and image, and the documents' text search), and at most 2 renders run at once across
+the whole server (a third waits up to 5 seconds, then gets "busy"). Past a limit the answer is "The demo is busy for
+this address. Try again in a minute." Addresses are kept in no log and not in the database, only as a salted hash in
+memory, and an IPv6 address counts by its /64 network. Behind a proxy (Cloudflare, a tunnel), use the plain port with
+`SANGUITY_SERVE_STATIC=1`, set `FORWARDED_ALLOW_IPS` to the proxy's address before the first start, and have the proxy
+pass the visitor's address in `X-Forwarded-For` (from `CF-Connecting-IP` behind Cloudflare). `FORWARDED_ALLOW_IPS`
+applies to the plain port only: on built-in HTTPS proxy headers are off, so behind a proxy every visitor would be one
+address and the demo would answer "busy" to all of them (never unlimited). The same happens if the proxy isn't the
+trusted address.
 
 The demo makes no outside contact (every connection is refused; only the import, text-recognition and reset workers
-run), keeps no visitor's address, browser, session or action, and reaches no admin, sign-in or setup page. Manage it
+run), keeps no visitor's browser, session or action and no address in any log or the database, and reaches no admin, sign-in or setup page. Manage it
 with `python -m server.manage`.
 
 To turn it off, stop the container and delete its data folder. A data folder that was a demo, started without
 `SANGUITY_DEMO`, has only the two built-in accounts, which can't sign in, so no setup code is made: make an admin with
-`python -m server.manage create-user NAME --admin`.
+`python -m server.manage create-user NAME --admin`; that admin also owns the leftover fictional demo profile, so for a
+clean start use an empty folder instead.
 
 ### Updating
 
