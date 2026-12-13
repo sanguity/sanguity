@@ -1005,7 +1005,11 @@ plain on purpose (`AtRest`).
   text page's layout text over that; the TSV is held whole (bounded by the pixel cap and the run's 120 seconds)
   before the 8 MB check. What the reading child gives back of such a read (`scan_labs`, its rows and the lines not
   read) is passed on only in the shape `importers._scan_ok` checks: at most 5,000 rows and 5,000 lines, each field's
-  type fixed, words at most 200 characters, a line's text 2,000, a reason's 300; else the job fails in words.
+  type fixed, words at most 200 characters, a line's text 2,000, a reason's 300; else the job fails in words. The
+  server checks the child's answer again (`jobs._read`): that shape, and that every result its data would save is one of
+  its rows (`importers._scan_covers`), so a forged child can't save a value never listed to check. Its states are the
+  server's own, and `jobs.confirm` refuses (409) a scanned read while anything is "to check", or its summary holds no
+  scan to tell.
 - **At rest:** `document_text` encrypted; nothing decrypted is written to disk; a document read by its text is logged
   as opened.
 - **Review:** met (5.3.8, 6.1.1, 12.1.1, 12.2.1, 12.3.3). 5.3.8 corrected below: the app runs Tesseract and its own
@@ -1018,7 +1022,9 @@ plain on purpose (`AtRest`).
   `tests/test_scan_labs.py` `test_only_whole_word_rows_are_taken`, `test_a_words_text_is_cleaned_and_cut`,
   `test_more_than_twenty_thousand_words_is_none`, `test_twenty_thousand_words_quickly`,
   `test_which_pages_keep_a_picture`, `test_nothing_is_left_on_disk`, `test_a_forged_scan_is_refused`,
-  `test_a_scan_out_of_shape_in_any_part_is_refused`, the classes `Marks` and `Tolerant`;
+  `test_a_scan_out_of_shape_in_any_part_is_refused`, `test_the_childs_scan_is_checked_again_in_the_server`,
+  `test_a_result_never_listed_to_check_is_refused`, `test_a_marked_row_is_never_confirmed_without_its_decision`,
+  `test_a_scan_jobs_review_without_its_scan_is_refused`, the classes `Marks` and `Tolerant`;
   the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
   `test_search_snippets`.
 

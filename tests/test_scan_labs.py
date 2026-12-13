@@ -671,6 +671,33 @@ class Importer(unittest.TestCase):
                 self.assertEqual(reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))["problems"],
                                  [reg.SCAN_SHAPE])
 
+    def test_every_result_of_an_honest_read_is_listed_to_check(self):   # the server's check (jobs._read) lets these through
+        def recognised(change):
+            ws = placed(generate.quest()[0])
+            change(ws)
+            ls = ocr_lines.lines(ws)
+            return scan_of([[l["text"] for l in ls]], marks=[[[[*w["at"], w["conf"]] for w in l["words"]] for l in ls]])
+        g = next(i for i, t in enumerate(SCANNED[0]) if t.strip().startswith("GLUCOSE"))
+        two_units = [list(p) for p in SCANNED]   # GLUCOSE in a second unit too: a series "GLUCOSE (mmol/L)" of its own
+        two_units[0].insert(g + 1, two_units[0][g].replace("88", "4.9", 1).replace("65-99", "3.6-5.5").replace("mg/dL", "mmol/L"))
+        labcorp = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "labcorp", "labcorp-report.pdf")
+        for k, (files, scan) in enumerate(((self.png, scan_of(SCANNED)), (self.pdf, None), ({f"{DOC}.pdf": labcorp}, None),
+                                           (self.png, recognised(glue_hemoglobin)),
+                                           (self.png, recognised(lambda ws: word(ws, "4.3", "POTASSIUM").update(text="43"))),
+                                           (self.png, recognised(lambda ws: ws.append({**word(ws, "88", "GLUCOSE"), "text": ";",
+                                                                                         "left": word(ws, "88", "GLUCOSE")["left"] + 30}))),
+                                           (self.png, scan_of(two_units)))):
+            out = scan_labs.parse(files, scan=scan)
+            self.assertTrue(out["scan"]["rows"] and reg._scan_ok(out["scan"]), k)
+            self.assertTrue(reg._scan_covers(out["data"], out["scan"]), k)
+        out = scan_labs.parse(self.png, scan=scan_of(two_units))
+        self.assertIn("Glucose, Blood (mmol/L)", [s["name"] for s in out["data"]["labs"]])   # lab-aliases.json's name
+        got = reg.read(lambda n: None, "scan-labs", self.png, False, reported={"scan-labs": ["GLUCOSE"]}, scan=scan_of(SCANNED))
+        self.assertIn("GLUCOSE", [s["name"] for s in got["data"]["labs"]], "a name kept as reported (#1337)")
+        self.assertTrue(reg._scan_covers(got["data"], got["scan"]))
+        self.assertEqual(sorted(c for r in scan_labs.parse(self.png, scan=recognised(glue_hemoglobin))["scan"]["rows"]
+                                for c in [x["code"] for x in r["checks"]] if c == "glued"), ["glued"])
+
     def test_only_an_importer_that_reads_scans_is_given_one(self):
         got = reg.read(lambda name: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))
         self.assertEqual((got["importer"], got["problems"], len(rows(got["data"]))), ("scan-labs", [], 27))
@@ -783,20 +810,183 @@ class Job(unittest.TestCase):
         open(LOG, "w").close()
         control(tsv=tsv(placed(generate.quest()[0])))   # the stand-in reads page 1 of the fictional report
 
-    def test_a_scanned_page_reaches_its_review_and_is_saved(self):
-        doc, docs = stored(self.pid, SCAN_PNG, "png"), one("SELECT COUNT(*) FROM documents WHERE profile_id=?", self.pid)
+    def test_a_scanned_page_reaches_its_review_with_every_value_to_check(self):
+        doc = stored(self.pid, SCAN_PNG, "png")
+        jid = start(self.pid, doc, self.robin)
+        j = run(self.pid, jid)
+        self.assertEqual((j["state"], j["counts"]["results"]), ("preview", 20), j)
+        self.assertEqual({r["state"] for r in j["scan"]["rows"]}, {"to check"})
+        self.assertEqual(len(j["scan"]["rows"]), 20)
+        self.assertEqual(held(self.pid, jid), want(PAGE1))
+        db = dbm.connect()
+        with self.assertRaises(jobs.Refused) as e:
+            jobs.confirm(db, self.pid, jid, self.robin)
+        db.close()
+        self.assertEqual((e.exception.status, str(e.exception)), (409, jobs.SCAN_UNDECIDED))
+        self.assertEqual(one("SELECT state FROM jobs WHERE id=?", jid), "preview")
+
+    def test_a_text_pdfs_rows_need_no_decision(self):   # addendum §1.5; owner question 1
+        doc = stored(self.other, open(QUEST_PDF, "rb").read(), "pdf")
+        with mock.patch.object(ocr, "TESSERACT", "off"):
+            j = run(self.other, start(self.other, doc, self.uid["lee"]))
+        self.assertEqual({r["state"] for r in j["scan"]["rows"]}, {"as read"})
+        self.assertEqual(save(self.other, j["id"], self.uid["lee"])["state"], "done")
+
+    def test_a_read_is_saved_as_an_import_of_its_own(self):   # the replaced test's save, from a text PDF (Task 6)
+        doc, docs = stored(self.pid, open(QUEST_PDF, "rb").read(), "pdf"), one("SELECT COUNT(*) FROM documents WHERE profile_id=?", self.pid)
         jid = start(self.pid, doc, self.robin)
         j = run(self.pid, jid)
         self.assertEqual((j["state"], j["importer"], j["label"], j["counts"]["results"]),
-                         ("preview", "scan-labs", "Lab results read from a scanned report", 20), j)
+                         ("preview", "scan-labs", "Lab results read from a scanned report", 27), j)
         self.assertNotIn("document", j["counts"]["kinds"])
-        self.assertEqual(held(self.pid, jid), want(PAGE1))
         results = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
         j = save(self.pid, jid, self.robin)
         self.assertEqual(j["state"], "done", j)
-        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid) - results, 20)
+        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid) - results, 26)   # (NON-REACTIVE: its series')
         self.assertEqual(one("SELECT format || '/' || origin FROM imports WHERE id=?", j["import_id"]), "scan-labs/upload")
         self.assertEqual(one("SELECT COUNT(*) FROM documents WHERE profile_id=?", self.pid), docs, "no second copy")
+        self.assertIsNone(j["scan"], "a saved import's summary holds no scan")
+
+    def scanned_job(self, change):   # page 1 recognised with its words changed by change(words): (job id, the job run)
+        ws = placed(generate.quest()[0])
+        change(ws)
+        control(tsv=tsv(ws))
+        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
+        return jid, run(self.pid, jid)
+
+    def refused(self, jid):
+        db = dbm.connect()
+        try:
+            with self.assertRaises(jobs.Refused) as e:
+                jobs.confirm(db, self.pid, jid, self.robin)
+        finally:
+            db.close()
+        return e.exception.status, str(e.exception)
+
+    def put_summary(self, jid, shown):
+        db = dbm.connect()
+        db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(shown)), jid))
+        db.close()
+
+    def test_a_value_not_a_number_reaches_the_review_as_a_line_to_check(self):   # Task 5's review, requirement 3
+        for value in ("l", "SS", "1,2.3"):
+            jid, j = self.scanned_job(lambda ws, v=value: word(ws, "88", "GLUCOSE").update(text=v))
+            self.assertEqual(j["state"], "preview", (value, j))
+            self.assertEqual([(u["text"].split()[:2], u["why"]["code"], u["state"]) for u in j["scan"]["unread"]],
+                             [(["GLUCOSE", value], "not_number", "to check")], value)
+            self.assertNotIn("GLUCOSE", [r["name"] for r in j["scan"]["rows"]])
+            self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED))
+            db = dbm.connect()
+            jobs.discard(db, self.pid, jid, None)
+            db.close()
+
+    def test_a_marked_row_is_never_confirmed_without_its_decision(self):   # requirement 3: tenfold, or any mark
+        jid, j = self.scanned_job(lambda ws: word(ws, "4.3", "POTASSIUM").update(text="43"))
+        row = next(r for r in j["scan"]["rows"] if r["name"] == "POTASSIUM")
+        self.assertEqual((row["value"], row["state"], "tenfold" in [c["code"] for c in row["checks"]]), ("43", "to check", True))
+        shown = json.loads(crypto.dec(one("SELECT summary FROM jobs WHERE id=?", jid)))
+        for r in shown["scan"]["rows"]:   # everything else decided (slice 3's words aside): the marked row alone holds it
+            r["state"] = "to check" if r["name"] == "POTASSIUM" else "confirmed"
+        self.put_summary(jid, shown)
+        self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED))
+        potassium = next(r for r in shown["scan"]["rows"] if r["name"] == "POTASSIUM")
+        for state in (None, 0, "", ["confirmed"]):   # a state missing or not a word is undecided, never decided
+            if state is None:
+                potassium.pop("state", None)
+            else:
+                potassium["state"] = state
+            self.put_summary(jid, shown)
+            self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED), state)
+        potassium["state"] = "confirmed"
+        self.put_summary(jid, shown)
+        db = dbm.connect()
+        jobs.confirm(db, self.pid, jid, self.robin)   # every one decided: let through
+        db.close()
+        self.assertEqual(one("SELECT state FROM jobs WHERE id=?", jid), "queued")
+
+    def test_a_layer_row_with_a_mark_waits_and_one_without_does_not(self):   # addendum §4.4's starting states
+        row = {"source": "layer", "checks": []}
+        got = jobs._scan_states({"rows": [row, {**row, "checks": [{"code": "glued", "words": "w"}]}, {**row, "source": "ocr"}],
+                                 "unread": [{"ref": "u1"}]})
+        self.assertEqual(([r["state"] for r in got["rows"]], [u["state"] for u in got["unread"]]),
+                         (["as read", "to check", "to check"], ["to check"]))
+
+    def test_a_scan_jobs_review_without_its_scan_is_refused(self):   # fails closed: a summary that lost its scan
+        jid, j = self.scanned_job(lambda ws: None)
+        shown = json.loads(crypto.dec(one("SELECT summary FROM jobs WHERE id=?", jid)))
+        for bad in (None, {"rows": "x"}, {"rows": [], "unread": [None]}, {"rows": [], "unread": "x"}):
+            self.put_summary(jid, {**shown, "scan": bad} if bad is not None else {k: v for k, v in shown.items() if k != "scan"})
+            self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED), bad)
+
+    def test_the_review_read_again_keeps_its_scan(self):   # freshen (#490) rewrites the summary: the states stay
+        jid, j = self.scanned_job(lambda ws: None)
+        pdf_imported(self.pid, self.robin)   # the profile changes, so the review is read again when it's next asked for
+        db = dbm.connect()
+        again = jobs.get(db, self.pid, jid)
+        db.close()
+        self.assertNotEqual(again["duplicates"], j["duplicates"], "read again")
+        self.assertEqual(again["scan"], j["scan"])
+        self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED))
+
+    def test_only_lines_not_read_still_reach_the_review(self):   # requirement 4: not cancelled as NOTHING
+        def cut(ws):
+            g = word(ws, "88", "GLUCOSE")
+            ws[:] = [w for w in ws if w["top"] <= g["top"] + 5]
+            g.update(text="SS")
+        jid, j = self.scanned_job(cut)
+        self.assertEqual((j["state"], j["counts"]["results"], j["scan"]["rows"]), ("preview", 0, []), j)
+        self.assertEqual([(u["why"]["code"], u["state"]) for u in j["scan"]["unread"]], [("not_number", "to check")])
+        self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED))
+
+    def forged(self, change):   # the child's answer changed once it's back: what a compromised child could send
+        real = reg.in_child
+
+        def child(*a, **k):
+            out = real(*a, **k)
+            change(out)
+            return out
+        with mock.patch.object(reg, "in_child", child):
+            return self.scanned_job(lambda ws: None)[1]
+
+    def test_the_childs_scan_is_checked_again_in_the_server(self):   # requirement 1: the child is untrusted
+        for k, change in enumerate((lambda o: o["scan"]["rows"][0].update(value=4.3), lambda o: o["scan"].update(more=1),
+                                    lambda o: o["scan"]["unread"].append({"ref": "u1", "page": 1, "line": 1, "text": "x" * 3000,
+                                                                          "why": {"code": "not_result", "words": ""}}),
+                                    lambda o: o["scan"]["rows"][0].update(state="as read"), lambda o: o.pop("scan"))):
+            j = self.forged(change)
+            self.assertEqual((j["state"], j["message"]),
+                             ("failed", "The Lab results read from a scanned report importer returned records Sanguity "
+                                        "can't load: The scan's rows weren't in the expected shape. Nothing was saved."), k)
+
+    def test_a_result_never_listed_to_check_is_refused(self):   # requirement 2: a forged child's values
+        def details(o):
+            return [d for d in o["data"]["details"].values() if d.get("type") == "result"]
+
+        def series(o, name):
+            return next(s for s in o["data"]["labs"] if s["name"].upper().startswith(name))
+
+        def first_pt(o, name):
+            return series(o, name)["pts"][0]
+        unlisted = [lambda o: details(o)[0]["rows"][0].__setitem__(1, "8.8"),   # a value changed in the data only
+                    lambda o: details(o)[0]["rows"].append(list(details(o)[0]["rows"][0])),   # a row twice
+                    lambda o: o["scan"]["rows"].pop(0),   # a row saved but not listed
+                    lambda o: o["scan"]["rows"][1].update(page=o["scan"]["rows"][0]["page"], line=o["scan"]["rows"][0]["line"]),
+                    lambda o: first_pt(o, "GLUCOSE").__setitem__(1, 880),   # the number charted, not the one read
+                    lambda o: first_pt(o, "GLUCOSE").__setitem__(5, "8.8"),
+                    lambda o: series(o, "GLUCOSE")["pts"].append(list(first_pt(o, "GLUCOSE"))),
+                    lambda o: series(o, "SODIUM")["pts"].append(list(first_pt(o, "GLUCOSE"))),   # in another test's series
+                    lambda o: o["data"]["labs"].append({**series(o, "GLUCOSE"), "name": "ZINC"}),
+                    lambda o: series(o, "GLUCOSE")["txt"].append(["2026-03-14T08:32:00", "Positive"]),
+                    lambda o: o["data"]["events"].append({"id": 999, "t": "2026-03-14", "k": "med", "title": "x"}),
+                    lambda o: o["data"].update(problems=[{"name": "x"}]),
+                    lambda o: o["data"].update(costs=[{"x": 1}])]
+        for k, change in enumerate(unlisted):
+            j = self.forged(change)
+            self.assertEqual((j["state"], j["message"]),
+                             ("failed", "The Lab results read from a scanned report importer returned records Sanguity "
+                                        "can't load: It held a result that isn't among the values listed to check. "
+                                        "Nothing was saved."), k)
+        self.assertEqual(self.forged(lambda o: None)["state"], "preview", "the child's own answer, untouched, is let through")
 
     def test_the_child_is_given_each_recognised_words_place_and_confidence(self):   # 1b Task 5: marks, no boxes
         with tempfile.TemporaryDirectory() as d:
@@ -916,8 +1106,8 @@ class Job(unittest.TestCase):
         os.remove(path)
         self.assertEqual(run(self.pid, jid)["state"], "preview")
 
-    def test_undo_keeps_the_document(self):
-        doc = stored(self.pid, SCAN_PNG, "png")
+    def test_undo_keeps_the_document(self):   # a text PDF's (Task 6: a recognised page's save waits for slice 3)
+        doc = stored(self.pid, open(QUEST_PDF, "rb").read(), "pdf")
         jid = start(self.pid, doc, self.robin)
         results = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
         run(self.pid, jid)
