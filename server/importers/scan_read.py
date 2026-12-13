@@ -99,6 +99,7 @@ def tolerant(lay):
 CODES = ("unsure", "tenfold", "decimals", "flag", "norange", "glued", "stray")
 WHY = ("not_result", "not_number", "no_table", "panel_digits", "panel_empty", "undated", "outside_table")
 _STRAY_TOKEN = re.compile("[" + re.escape(STRAY_CHARS) + "]{1,2}")
+_EDGE_SPECK = re.compile(r"(?<!\S)[:;‘'|.]+(?=\S)|(?<=\S)[:;‘'|.]+(?!\S)")   # a speck glued to a word's edge: "In.", "‘Reference"
 _LETTERS = re.compile(r"[A-Za-z]{1,2}")
 _TIMES = {10: "ten times", 100: "a hundred times"}
 _PART = {10: "a tenth", 100: "a hundredth"}
@@ -203,8 +204,10 @@ def _checks(r, lay, removed, confs, line):
         say("norange", "Its range wasn't read, so the value couldn't be checked against it: compare it with the report.")
     if r.get("_glued"):
         say("glued", f'The value and its flag were read run together ("{r["_glued"]}").')
-    if removed:
-        shown = ", ".join(f'"{t}"' for t in removed[:5]) + (f" and {len(removed) - 5} more" if len(removed) > 5 else "")
+    specks = list(removed) + [m.group() for k in ("name", "value", "flag", "unit", "range")
+                              for m in _EDGE_SPECK.finditer(str(r.get(k) or ""))]   # and those glued to a cell's word: "mmol/L:"
+    if specks:
+        shown = ", ".join(f'"{t}"' for t in specks[:5]) + (f" and {len(specks) - 5} more" if len(specks) > 5 else "")
         say("stray", f"Stray marks were read on this line ({shown}). Specks on a page can hide a decimal point.")
     return out
 
