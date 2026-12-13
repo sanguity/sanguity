@@ -106,8 +106,9 @@ def tearDownModule():
 
 @contextlib.contextmanager
 def demo_on():
+    # weakened: demo mode on for this test
     with mock.patch.object(config, "DEMO", True), \
-            mock.patch.object(dl, "LIMITS", dl.Limits()):   # weakened: config.DEMO is the switch under test, read at call time so tests set it; a count of its own, so the tests' many requests from one address don't add up to the limit
+            mock.patch.object(dl, "LIMITS", dl.Limits()):   # weakened: a count of its own, so the tests' many requests from one address don't add up to the limit
         yield
 
 
@@ -865,6 +866,48 @@ class Serving(unittest.TestCase):
         threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
         self.assertLessEqual({"sanguity-jobs", "sanguity-sync", "sanguity-backups", "sanguity-notify", "sanguity-directory",
                               "sanguity-ocr"}, set(threads))
+
+
+def section(path, heading):
+    """The text under a Markdown heading, to the next heading of the same or a higher level."""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    level = len(heading) - len(heading.lstrip("#"))
+    out, inside = [], False
+    for line in lines:
+        if inside:
+            m = re.match(r"(#+) ", line)
+            if m and len(m.group(1)) <= level:
+                break
+            out.append(line)
+        elif line.startswith(heading):
+            inside = True
+    return "\n".join(out)
+
+
+class Docs(unittest.TestCase):
+    def test_the_security_review_names_every_verdict(self):
+        s = section(os.path.join(ROOT, "docs", "security-review.md"), "### Public demo mode (#1176)")
+        for v in rp.Verdict:
+            self.assertIn(f"**{v.name}**", s, v)
+        for words in (rp.READ_ONLY_SAID, "query_only", str(dl.REQUESTS), "demo_limits", "taxreport.stream"):
+            self.assertIn(words, s)
+
+    def test_the_review_no_longer_says_it_isnt_built(self):
+        with open(os.path.join(ROOT, "docs", "security-review.md"), encoding="utf-8") as f:
+            self.assertNotIn("#1176 isn't built", f.read())
+
+    def test_the_readme_says_how_to_host_it(self):
+        s = section(os.path.join(ROOT, "README.md"), "### Public demo mode")
+        for words in ("SANGUITY_DEMO=1", "SANGUITY_SERVE_STATIC=1", "FORWARDED_ALLOW_IPS", "python -m server.manage demo reset",
+                      "00:05", "create-user", demo.STARTED_SAID):
+            self.assertIn(words, s)
+
+    def test_the_database_doc_names_the_demos_keys(self):   # slices 2 and 4 wrote them
+        with open(os.path.join(ROOT, "docs", "database.md"), encoding="utf-8") as f:
+            text = f.read()
+        for key in ("demo_visitor", "demo_owner", demo.BUILT_META):
+            self.assertIn(f"`{key}`", text)
 
 
 if __name__ == "__main__":
