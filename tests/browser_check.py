@@ -7470,6 +7470,106 @@ def milestones_reset_check(check, browser, base, cookies):
     return errs
 
 
+def chart_wheel_scroll_check(check, browser, base, cookies):
+    """(#1763) A plain wheel over a chart zooms it, and kept catching the page's scroll: Labs' pinned time axis (.ck-foot)
+    took every wheel that landed on it. Labs' charts for the last year at 1400×900, twelve labs: the page wheeled from its
+    top to its foot, 200 px a step 100 ms apart, the first off the charts and then over a chart's middle and its pinned axis
+    in turn, scrolls to the foot and leaves the period and the zoom as they were; from a resting pointer the pinned axis
+    still scrolls the page, and so does a chart showing all of it (fully zoomed out) wheeled down; a wheel over a chart
+    from a resting pointer zooms it, and ctrl+wheel zooms even straight after the page scrolled. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    WIN = "() => [state.preset, state.from, state.to]"
+    GO = r"""p => { state.tables.clear(); state.sel = new Set([...new Set(SERIES.filter(s => !s.watch).map(s => s.name))].slice(0, 12));
+      applyPreset(p); switchTab('labs', 'chart'); renderLabs(); scrollTo(0, 0); return state.sel.size; }"""
+    CHART = r"""() => { const r = [...document.querySelectorAll('#charts .chart svg.ck')].map(s => s.getBoundingClientRect())
+      .find(r => r.top > 60 && r.bottom < innerHeight - 120); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }"""
+    FOOT = "() => { const r = document.querySelector('#charts .ck-foot').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }"
+    try:
+        page.goto(base + "/?profile=1#labs")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && SERIES.length > 0", timeout=20000)
+        n = js(GO, "1y")
+        page.wait_for_timeout(800)
+        was = js(WIN)
+        page.mouse.move(1396, 450)   # off the charts, at the page's edge
+        log, where = [], "edge"
+        for i in range(120):
+            page.mouse.wheel(0, 200)
+            page.wait_for_timeout(100)
+            y, top = js("[Math.round(scrollY), document.documentElement.scrollHeight - innerHeight]")
+            log.append((where, y))
+            if y >= top - 1:
+                break
+            at = js(FOOT) if i % 2 else js(CHART)
+            where = "axis" if i % 2 else "chart"
+            if at:
+                page.mouse.move(*at)
+            else:
+                where = "edge"
+        now, foot = js(WIN), js("[Math.round(scrollY), document.documentElement.scrollHeight - innerHeight]")
+        over = {w for w, _ in log}
+        check("#1763: Labs wheeled from its top to its foot, over its charts and the pinned time axis in turn, scrolls the page all the way and "
+              "leaves the period and the zoom as they were", n >= 6 and foot[0] >= foot[1] - 1 and foot[1] > 900 and now == was and {"chart", "axis"} <= over,
+              [n, was, now, foot, log[:6], log[-3:]])
+        # from a resting pointer: the pinned axis wheeled down, then a chart showing all of it wheeled down, each scroll the page
+        js(GO, "1y")
+        page.wait_for_timeout(300)
+        js("scrollBy(0, 400)")
+        page.wait_for_timeout(900)
+        y0, w0 = js("scrollY"), js(WIN)
+        page.mouse.move(*js(FOOT))
+        page.wait_for_timeout(700)
+        page.mouse.wheel(0, 200)
+        page.wait_for_timeout(700)
+        y1, w1 = js("scrollY"), js(WIN)
+        js(GO, "all")
+        page.wait_for_timeout(300)
+        js("scrollBy(0, 400)")
+        page.wait_for_timeout(900)
+        page.mouse.move(*js(CHART))
+        y2, w2 = js("scrollY"), js(WIN)
+        page.wait_for_timeout(700)
+        page.mouse.wheel(0, 200)
+        page.wait_for_timeout(700)
+        y3, w3 = js("scrollY"), js(WIN)
+        check("#1763: from a resting pointer, the wheel over Labs' pinned time axis scrolls the page and zooms nothing, and so does a scroll down "
+              "over a chart showing all of it (fully zoomed out)", y1 >= y0 + 150 and w1 == w0 and y3 >= y2 + 150 and w3 == w2 and w2[0] == "all",
+              [y0, y1, w0, w1, y2, y3, w2, w3])
+        # a wheel from a resting pointer zooms a chart; ctrl+wheel zooms straight after the page scrolled
+        js(GO, "1y")
+        page.wait_for_timeout(300)
+        js("scrollBy(0, 400)")
+        page.wait_for_timeout(900)
+        page.mouse.move(*js(CHART))
+        page.wait_for_timeout(700)
+        a = js(WIN)
+        ya = js("scrollY")
+        page.mouse.wheel(0, -200)
+        page.wait_for_timeout(700)
+        b, yb = js(WIN), js("scrollY")
+        page.mouse.move(1396, 450)
+        page.mouse.wheel(0, 200)
+        page.wait_for_timeout(60)
+        yc = js("scrollY")
+        page.mouse.move(*js(CHART))
+        page.keyboard.down("Control")
+        page.mouse.wheel(0, -200)
+        page.keyboard.up("Control")
+        page.wait_for_timeout(700)
+        c, yd = js(WIN), js("scrollY")
+        span = lambda w: w[2] - w[1]
+        check("#1763: a wheel over a chart from a resting pointer still zooms it, and ctrl+wheel zooms it straight after the page scrolled",
+              b[0] == "custom" and span(b) < span(a) * .9 and yc > yb + 50 and span(c) < span(b) * .9,
+              [a, b, c, ya, yb, yc, yd])
+    finally:
+        ctx.close()
+    return errs
+
+
 def med_longname_check(check, browser, base, cookies):
     """(#1743) A medication named with 200 letters and no space (the form's longest name) at 375 and 412 px: the Medications
     page doesn't scroll sideways, and its Add a medication is the element at its centre (not covered by the Today list).
@@ -20322,6 +20422,9 @@ def main():
             settle(700)
             z = js("state.to - state.from")
             check("Trends wheel zooms", z < span * 0.95, f"{span / 864e5:.0f} -> {z / 864e5:.0f} days")
+            # ---- #1763: the wheel scrolls the page through Labs' charts and its pinned axis; from a resting pointer it zooms (chart_wheel_scroll_check)
+            errs1763 = chart_wheel_scroll_check(check, browser, base, page.context.cookies())
+            check("…no script errors wheeling Labs' charts", not errs1763, errs1763)
             # ---- #895: a drag moves nothing above the plot: Labs' first chart dragged by the mouse, 8 px a frame for ten frames,
             # with the period 2 years: through the drag what's over the plot keeps its height (the period bar, Labs' head,
             # the event track: its names regrouped into a row more, 30 px at 200% text) and the plot stays under the
