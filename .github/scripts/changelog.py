@@ -38,12 +38,13 @@ notes' text. No heading, no blank line between two items of a list. Every pull r
 
 Standard library only.
 """
-import datetime, os, re, sys
+import datetime, json, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir)
 PATH = os.path.join(ROOT, "CHANGELOG.md")
 OVERVIEWS = os.path.join(ROOT, "docs", "release-notes")
 FRAGMENTS = os.path.join(ROOT, "changelog.d")
+POLICY = os.path.join(ROOT, "docker", "update.json")
 # a fragment's section, its heading in CHANGELOG.md, in the changelog's order
 KINDS = {"added": "Added", "changed": "Changed", "removed": "Removed", "fixed": "Fixed", "security": "Security",
          "upgrade": "Upgrade notes"}
@@ -310,7 +311,8 @@ def notes(version):
 def fold(args):
     """The release's step: the fragments become "## [X.Y.Z] - date" under an empty [Unreleased], the link references
     at the foot follow ([Unreleased] compares from the new tag to dev, the new version from the previous one), and the
-    fragments are deleted. Refuses, changing nothing, a version already there, no fragments, or a wrong one."""
+    fragments are deleted. Refuses, changing nothing, a version already there, no fragments, or a wrong one, or until
+    docker/update.json's release is the version (its manual_steps read against the Upgrade notes, #1598)."""
     def refuse(why):
         print(f"changelog.py fold: {why}", file=sys.stderr)
         return 1
@@ -340,6 +342,19 @@ def fold(args):
         return refuse("fix the fragments above first")
     if not found:
         return refuse("no fragments in changelog.d/: nothing to release")
+    try:
+        with open(POLICY, encoding="utf-8") as f:
+            policy = json.load(f)
+        if not isinstance(policy, dict):
+            raise ValueError("not an object")
+    except (OSError, ValueError) as e:
+        return refuse(f"docker/update.json can't be read ({e}): it holds the release, one_click_from and manual_steps")
+    if policy.get("release") != version:
+        notes = [text for _, kind, _, text in found if kind == "upgrade"]
+        return refuse(f"docker/update.json says release {policy.get('release')}: read this release's Upgrade notes "
+                      "(below), set manual_steps to true if any asks a release install to do something by hand "
+                      f"(else false), and release to {version}; then fold again\n\n"
+                      + ("\n\n".join(notes) if notes else "Nothing to do."))
     previous = max(released, key=key) if released else None
     with open(PATH, encoding="utf-8") as f:
         text = f.read()
