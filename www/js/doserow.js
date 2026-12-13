@@ -1,5 +1,5 @@
 /* Sanguity · today's dose rows and the log form (#235, #1095), for a profile given by its id and its role (household 2,
-   #1669): Taken, Taken late, Skipped, the ⋯ menu, what was logged and Undo, logging to that profile's
+   #1669): Mark taken, Mark taken late, Mark skipped, the ⋯ menu, what was logged and Undo, logging to that profile's
    profiles/{pid}/medications/doses. Loaded by index.html before meds.js (medlog.js todayDoses draws the Overview's and
    the Medications tab's Today through it) and by household.html (household 3). It reads no profile's records: a row
    takes a dose already matched to its scheduled time (medlog.js doseMatchDays, or the server's household.today_doses),
@@ -8,6 +8,9 @@
 "use strict";
 const DOSE_ST = [["taken", "Taken"], ["late", "Taken late"], ["skipped", "Skipped"]];
 const DOSE_LABEL = Object.fromEntries(DOSE_ST);
+/* (#1676) what a dose's buttons and menu items say: what they do, never the word a logged dose says ("Taken" on a button
+   and "Taken · 4:15 AM" once logged read alike at a glance) */
+const DOSE_DO = {taken: "Mark taken", late: "Mark taken late", skipped: "Mark skipped"};
 /* "8:00 AM" in this person's language, for a wall-clock "HH:MM" (no zone: it is the line's own) */
 const mrTime = t => { const [h, n] = t.split(":").map(Number); return _fmt(Date.UTC(2000, 0, 1, h, n), {hour: "numeric", minute: "2-digit", timeZone: "UTC"}); };
 /* an amount as said: "2 tablets", "0.5 ml"; "" with none (server/med_reminders.said) */
@@ -25,17 +28,17 @@ const doseHM = d => { const z = zdate(d.ts); return `${String(z.getHours()).padS
 const doseFor = (s, day) => s.day < day ? `for yesterday's ${mrTime(s.at)}` : `for ${mrTime(s.at)} tomorrow`;
 const DOSE_NTH = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 
-/* the Overview's ⋯ beside Taken (#440): Taken late and Skipped in a menu (nav.js SgNav.menu, as Settings' row menus);
+/* the Overview's ⋯ beside Mark taken (#440): Mark taken late and Mark skipped in a menu (nav.js SgNav.menu, as Settings' row menus);
    offline (off), the button alone, saying why. log(status) logs it; cls: a class on what's returned (#1291: the
    Medications tab's, only on a phone) */
 let doseMenus = 0;
 function doseMore(what, off, log, cls = "") {
   const id = "doseMore" + (++doseMenus), live = !off["aria-disabled"];
-  const btn = el("button", {class: "btn small dose-more", type: "button", "aria-label": `Taken late or skipped: ${what}`, "data-tip": "Taken late or skipped", ...off,
+  const btn = el("button", {class: "btn small dose-more", type: "button", "aria-label": `Mark taken late or skipped: ${what}`, "data-tip": "Mark taken late or skipped", ...off,
     ...(live ? {"aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": id} : {})}, icon("ellipsis"));
   if (!live) { if (cls) btn.classList.add(cls); return btn; }
-  const list = el("div", {class: "menu-list", id, role: "menu", "aria-label": `Log ${what}`}, ...DOSE_ST.slice(1).map(([s, t]) =>
-    el("button", {class: "menu-item", role: "menuitem", type: "button", tabindex: "-1", text: t, onclick: () => log(s)})));
+  const list = el("div", {class: "menu-list", id, role: "menu", "aria-label": `Log ${what}`}, ...DOSE_ST.slice(1).map(([s]) =>
+    el("button", {class: "menu-item", role: "menuitem", type: "button", tabindex: "-1", text: DOSE_DO[s], onclick: () => log(s)})));
   return SgNav.menu({btn, list, wrap: el("span", {class: ("menu " + cls).trim()}, btn, list)}).wrap;
 }
 
@@ -103,18 +106,21 @@ function doseList({pid, role, day, away = false, scope = () => null, open, sheet
       amount: s ? s.amount ?? null : null, unit: s ? s.unit || "" : ""})}, {row, say: `${DOSE_LABEL[status]}: ${what}`});
   };
   const btn = (st, t, m, s, row, what, cls = "") => el("button", {class: ("btn small " + cls).trim(), type: "button", text: t, "aria-label": `${t}: ${what}`, ...off, onclick: () => log(m, st, s, row, what)});
-  // few (the Overview's, #440): Taken its one button, Taken late and Skipped under its ⋯; else all three, Taken late and
-  // Skipped (.dose-wide) giving way to the ⋯ (.dose-narrow) on a phone (#1291, app.css)
+  // few (the Overview's, #440): Mark taken its one button, Mark taken late and Mark skipped under its ⋯; else all three,
+  // the last two (.dose-wide) giving way to the ⋯ (.dose-narrow) on a phone (#1291, app.css). Each says what it does (#1676)
   const quick = (m, s, row, what, few = 0) => el("span", {class: "dose-quick", role: "group", "aria-label": `Log ${what}`},
-    btn("taken", "Taken", m, s, row, what), ...(few ? [] : DOSE_ST.slice(1).map(([st, t]) => btn(st, t, m, s, row, what, "dose-wide"))),
+    btn("taken", DOSE_DO.taken, m, s, row, what), ...(few ? [] : DOSE_ST.slice(1).map(([st]) => btn(st, DOSE_DO[st], m, s, row, what, "dose-wide"))),
     doseMore(what, off, st => log(m, st, s, row, what), few ? "" : "dose-narrow"));
   // (#1547) an "Any time" row with a dose logged today: Log another dose alone (Taken, Taken late and Skipped still
   // there read as if the tap hadn't registered, so a second tap logged a second dose; and Skipped is for one not taken),
   // Log a dose while the only ones logged were skipped
   const another = (m, row, ds) => { const t = ds.some(d => d.status !== "skipped") ? "Log another dose" : "Log a dose";
     return el("button", {class: "btn small dose-again", type: "button", text: t, "aria-label": `${t}: ${m.name}`, ...off, onclick: () => log(m, "taken", null, row, m.name)}); };
-  // (#1581) one logged the evening before, for today's 00:30, says so: "Taken · yesterday 11:50 PM"
-  const logged = (d, s = null) => el("span", {class: "dose-done"}, doseIcon(d.status), [DOSE_LABEL[d.status], (doseDay(d) < day ? "yesterday " : "") + fmtTime(d.ts),
+  // (#1581) one logged the evening before, for today's 00:30, says so: "✓ Taken · yesterday 11:50 PM". (#1676) A state,
+  // not a button: its mark (● ◆ ○, as the charts draw it), and taken or taken late a check mark before the word
+  // ("✓ Taken · 4:15 AM"; none beside Skipped, where it could read as taken); app.css .dose-done
+  const logged = (d, s = null) => el("span", {class: "dose-done"}, doseIcon(d.status),
+    [(d.status === "skipped" ? "" : "✓ ") + DOSE_LABEL[d.status], (doseDay(d) < day ? "yesterday " : "") + fmtTime(d.ts),
     doseAmt(d), s && doseFor(s, day)].filter(Boolean).join(" · ") + (d.phone ? ` · from ${d.app}` : ""));
   const none = () => el("span", {class: "hint", text: "Nothing logged"});
   /* a scheduled dose s ({at, amount, unit}) of med, d the dose logged for it or null; n: which of of at its time (two
