@@ -99,7 +99,8 @@ def tolerant(lay):
 CODES = ("unsure", "tenfold", "decimals", "flag", "norange", "glued", "stray")
 WHY = ("not_result", "not_number", "no_table", "panel_digits", "panel_empty", "undated", "outside_table")
 _STRAY_TOKEN = re.compile("[" + re.escape(STRAY_CHARS) + "]{1,2}")
-_EDGE_SPECK = re.compile(r"(?<!\S)[:;‘'|.]+(?=\S)|(?<=\S)[:;‘'|.]+(?!\S)")   # a speck glued to a word's edge: "In.", "‘Reference"
+_EDGE_SPECK = re.compile(r"(?<!\S)[:;‘'|.]+(?!\S)|(?<!\S)[:;‘'|.]+(?=\S)|(?<=\S)(?<![:;‘'|.])[:;‘'|.]+(?!\S)")
+# a run of specks alone, before a word or after one ("...", "‘Reference", "In."), each tried only where its run starts
 _LETTERS = re.compile(r"[A-Za-z]{1,2}")
 _TIMES = {10: "ten times", 100: "a hundred times"}
 _PART = {10: "a tenth", 100: "a hundredth"}

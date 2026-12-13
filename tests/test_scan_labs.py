@@ -1133,10 +1133,12 @@ class TesseractLines(unittest.TestCase):
     def test_a_long_line_of_specks_is_read_quickly(self):   # the author of an imported file
         def edit(lines):
             lines.insert(at(lines, "GLUCOSE"), "A" + ".:" * 100000 + " " + "‘" * 100000 + "B" + " ." * 50000)
+            lines.insert(at(lines, "GLUCOSE"), "A" + "." * 30000 + "B")   # a run between two words: tried once, where it starts
         started = time.monotonic()
         got, _ = page1(edit)
         self.assertLess(time.monotonic() - started, 2)
         self.assertEqual(len(got["results"]), 20)
+        self.assertEqual(scan_read._EDGE_SPECK.sub("", "x ... y In. ‘Ref A.:B mmol/L:"), "x  y In Ref A.:B mmol/L")   # a lone run goes whole
 
 
 @unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
