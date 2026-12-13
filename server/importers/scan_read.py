@@ -12,7 +12,7 @@ import re
 
 from . import common, pdf_labs, pdf_layouts
 
-STRAY_CHARS = ".,:;'\"`|!_~‘’“”·•"
+STRAY_CHARS = ".,:;'\"`|!_~‘’“”·•«»©"
 STRAY = re.compile(r"(?<!\S)[" + re.escape(STRAY_CHARS) + r"]{1,2}(?!\S)")
 GLUED = re.compile(r"([<>]?=?\d[\d.,]*)(HH|LL|H|L|AA|A)")
 UNSURE_BELOW = 80   # a line's words (stray tokens apart) below this confidence are marked
@@ -274,6 +274,21 @@ def _heading(text, lay):
     return text
 
 
+def _lab_cell(text, lay):
+    """(text, specks): a recognised line with the specks glued to its last cell's edges dropped ("AMD:", "AMD..."), and
+    those specks, when that alone makes the layout read it as a row; else the line as it is and none. The last cell
+    is each layout's performing-lab code, which no row saves, so no character of a result changes."""
+    cells = re.split(r"\s{2,}", text.strip())
+    bare = _EDGE_SPECK.sub("", cells[-1])
+    if len(cells) < 3 or bare in ("", cells[-1]):
+        return text, []
+    t = tolerant(lay)
+    if t.row(cells) is not None or t.row(cells[:-1] + [bare]) is None:
+        return text, []
+    at = text.rstrip().rfind(cells[-1])
+    return text[:at] + bare + text[at + len(cells[-1]):], _EDGE_SPECK.findall(cells[-1])
+
+
 def read(pages, sources, marks, lay):
     """The results read from a document's pages with their marks, and the table lines not read (addendum §2-4).
 
@@ -297,7 +312,14 @@ def read(pages, sources, marks, lay):
         clean.append(got)
         texts.append([i for i, (t, _, _) in enumerate(got) if t.strip()])
     ocr = lambda p: sources[p - 1:p] == ["ocr"]   # noqa: E731  page p (1-based) recognised
-    fed = [[_heading(t, lay) if ocr(p + 1) else t for t, _, _ in clean[p]] for p in range(len(clean))]   # headings matched through specks
+    fed, lab = [], {}   # the lines _read_report reads: headings matched through specks, a lab code's specks dropped
+    for p in range(len(clean)):
+        fed.append([])
+        for i, (t, _, _) in enumerate(clean[p]):
+            if ocr(p + 1):
+                t = _heading(t, lay)
+                t, lab[(p, i)] = _lab_cell(t, lay)
+            fed[p].append(t)
     at, seen = [], []
     results, meta, problems = pdf_labs._read_report("scan", ["\n".join(fed[p][i] for i in texts[p]) for p in range(len(clean))],
                                                     tolerant(lay), at=at, seen=seen,
@@ -352,7 +374,7 @@ def read(pages, sources, marks, lay):
             continue
         kept.append(r)
         if source == "ocr":
-            checks = _checks({**r, "_glued": glued}, lay, removed, _confs(marks, p - 1, i, len(original(p - 1, i))), original(p - 1, i))
+            checks = _checks({**r, "_glued": glued}, lay, removed + lab.get((p - 1, i), []), _confs(marks, p - 1, i, len(original(p - 1, i))), original(p - 1, i))
         else:
             checks = _checks({**r, "_glued": glued}, lay, [], None, text)
             checks = [c for c in checks if c["code"] == "glued"]
