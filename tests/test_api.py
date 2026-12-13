@@ -1984,6 +1984,36 @@ class Api(unittest.TestCase):
         self.assertEqual(db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id=?", (uid,)).fetchone()[0], 0)
         db.close()
 
+    def test_new_recovery_codes_from_an_account_disabled_mid_check_are_refused(self):   # #1750's review
+        """New recovery codes, with the code checked as an admin disables the account (without a reset, so its session
+        row stays), are refused as from a session that has ended: the codes there stay as they were."""
+        import time
+        from server import accounts, twofactor
+        pw = "ora1750 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='ora1750'").fetchone():
+            accounts.create(db, "ora1750", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='ora1750'").fetchone()[0]
+        me = self.login("ora1750", pw)
+        code = lambda: twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+        secret = me.post("/api/me/2fa/start", json={"password": pw}, headers=H).json()["secret"]
+        self.assertEqual(me.post("/api/me/2fa/confirm", json={"code": code(), "password": pw}, headers=H).status_code, 200)
+        db.execute("UPDATE users SET totp_last_step=0 WHERE id=?", (uid,))   # (each code once)
+        before = db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=? ORDER BY code_hash", (uid,)).fetchall()
+        real, done = main._code_checked, []
+
+        def meanwhile(*a, **k):
+            out = real(*a, **k)
+            if not done:   # an admin disables the account meanwhile
+                done.append(dbm.connect().execute("UPDATE users SET disabled=1 WHERE id=?", (uid,)))
+            return out
+        with mock.patch.object(main, "_code_checked", meanwhile):   # weakened: stands in for the code's check so the disabling lands right after it; the new codes' own check is what is tested
+            r = me.post("/api/me/2fa/recovery-codes", json={"code": code()}, headers=H)
+        self.assertTrue(done)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(db.execute("SELECT code_hash FROM recovery_codes WHERE user_id=? ORDER BY code_hash", (uid,)).fetchall(), before)
+        db.close()
+
     def test_removing_a_passkey_from_a_session_ended_mid_check_is_refused(self):   # #1750
         """Removing a passkey, with the password checked as the owner changes it from another session (which ends this
         one), is refused: the passkey stays, and the owner's session isn't signed out by it."""

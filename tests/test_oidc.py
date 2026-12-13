@@ -647,6 +647,29 @@ class OIDC(unittest.TestCase):
         db.close()
         self.assertEqual(kim_too.get("/api/me").status_code, 200)
 
+    def test_an_unlink_from_a_session_ended_mid_request_is_refused(self):   # #1750's review
+        """An unlink whose session is ended (Sign out all other devices, from its person's other session) after its
+        checks is refused as from a session that has ended: the identity stays linked, and the other session isn't
+        signed out by it."""
+        from server import routes_oidc
+        self.set_up()
+        self.link("kim", "kim-subject-1")
+        kim, kim_too = self.signed_in("kim"), self.signed_in("kim")   # (fresh: just signed in)
+        iid = kim.get("/api/me/oidc").json()["identities"][0]["id"]
+        real, done = routes_oidc._last_way_in, []
+
+        def meanwhile(*a, **k):
+            out = real(*a, **k)
+            if not done:   # its person signs out every other device meanwhile
+                done.append(kim_too.post("/api/sessions/revoke-others", headers=H))
+            return out
+        with mock.patch.object(routes_oidc, "_last_way_in", meanwhile):   # weakened: stands in for the unlink's last check so the sign-out lands right after it; the unlink's own check is what is tested
+            r = kim.request("DELETE", f"/api/me/oidc/{iid}", headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual([i["id"] for i in kim_too.get("/api/me/oidc").json()["identities"]], [iid])
+        self.assertEqual(kim_too.get("/api/me").status_code, 200)
+
     def test_a_link_finishes_only_for_the_sign_in_that_started_it(self):
         self.set_up()
         kim = self.signed_in("kim")
