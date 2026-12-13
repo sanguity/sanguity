@@ -882,6 +882,26 @@ class Adding(unittest.TestCase):
         self.assertEqual((r.exception.status, str(r.exception)), (400, "p (2).jpg is the same file as p.jpg."))
         self.assertEqual(self.rows(), before | {"uploads": before["uploads"] + 3})   # the three sent, nothing else
 
+    def test_already_here_names_a_shown_copy_before_a_hidden_one(self):   # final review: the oldest match was hidden
+        data = letter("A fictional letter in two places")
+        (old,) = self.add(self.send(("old copy.pdf", data),), ["old copy.pdf"])["added"]
+        (new,) = self.add(self.send(("new copy.pdf", letter("A fictional stand-in")),), ["new copy.pdf"])["added"]
+        sha = db.execute("SELECT sha FROM documents WHERE id=?", (old["doc"],)).fetchone()["sha"]
+        db.execute("UPDATE documents SET sha=? WHERE id=?", (sha, new["doc"]))   # the same file, as another import's backfill finds it
+        with dbm.transaction(db):
+            edits.add(db, self.pid, self.uid, "hide", old["event"])
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("again.pdf", data),), ["again.pdf"])
+        self.assertEqual((r.exception.status, str(r.exception)),
+                         (409, f"again.pdf is already here: new copy, {clock.today().isoformat()}"))
+        self.assertEqual([(k["doc"], k["hidden"]) for k in r.exception.known], [(new["doc"], False)])
+        with dbm.transaction(db):
+            edits.add(db, self.pid, self.uid, "hide", new["event"])
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("again.pdf", data),), ["again.pdf"])
+        self.assertEqual(str(r.exception), "again.pdf is already here, on a record that's hidden on the Timeline.")
+        self.assertEqual([(k["doc"], k["hidden"]) for k in r.exception.known], [(old["doc"], True)])
+
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):
         pid = prof.create_profile(db, "Lee (fictional)")
