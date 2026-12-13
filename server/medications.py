@@ -456,6 +456,14 @@ def is_own(key):
     return isinstance(key, str) and key.startswith(OWN)
 
 
+def _not_after_last(d, what):
+    """(#1742) EntryError for a date (or None) after the calendar's last day, the upper end of what plan years, schedule
+    lines and follow-ups take (calendar.LAST_DAY, 2200). Before 1900 is the form's question (#1359), never refused here."""
+    from . import calendar
+    if d and d > calendar.LAST_DAY:
+        raise EntryError(f"{what} must be {calendar.LAST_DAY.year} or earlier.")
+
+
 def check(fields, own):
     """The fields as kept ({field: text} for each one given), or EntryError. own: an own entry, which needs a name and
     a start date; a change gives what Edit showed, the records' words among them (differs() keeps what it changes)."""
@@ -472,9 +480,10 @@ def check(fields, own):
             if v and not _DAY.match(v):
                 raise EntryError(f"Give the {k} date as YYYY-MM-DD.")
             try:
-                v and date.fromisoformat(v)
+                d = v and date.fromisoformat(v)
             except ValueError:
                 raise EntryError(f"The {k} date doesn't exist.") from None
+            _not_after_last(d, f"The {k} date")
         elif len(v) > FIELD_MAX[k]:
             raise EntryError(f"The {k} is too long (at most {FIELD_MAX[k]} characters).")
         out[k] = v
@@ -799,9 +808,10 @@ def check_again(v):
             if (x[k] or k == "from") and not _DAY.match(x[k]):
                 raise EntryError("Give the dates as YYYY-MM-DD.")
             try:
-                x[k] and date.fromisoformat(x[k])
+                d = x[k] and date.fromisoformat(x[k])
             except ValueError:
                 raise EntryError("A date given doesn't exist.") from None
+            _not_after_last(d, "A date given")
         if len(x["reason"]) > FIELD_MAX["reason"]:
             raise EntryError(f"The reason is too long (at most {FIELD_MAX['reason']} characters).")
         if (x["to"] and x["to"] < x["from"]) or (end is not None and x["from"] < end) or (i < len(v) - 1 and not x["to"]):
@@ -849,9 +859,10 @@ def _day_given(day, what):
     if not isinstance(day, str) or not _DAY.match(day):
         raise EntryError(f"Give the day it {what} as YYYY-MM-DD.")
     try:
-        date.fromisoformat(day)
+        d = date.fromisoformat(day)
     except ValueError:
         raise EntryError("That day doesn't exist.") from None
+    _not_after_last(d, "That day")
     return day
 
 
