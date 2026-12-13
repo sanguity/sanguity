@@ -847,6 +847,7 @@ const SgNav = (() => {
       } catch (e) { why = "the server couldn't be reached"; }
       if (why) return sayIn(msg, `Not dismissed: ${typeof why === "string" ? why : "try again"}`, true);
       const back = b.contains(document.activeElement);
+      keep.disconnect();
       b.remove();
       if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
     }});
@@ -855,6 +856,10 @@ const SgNav = (() => {
     const said = el("p", {role: "status"});
     const b = el("div", {class: "card sg-updated", id: "updatedNotice"}, said, close, msg);
     main.prepend(b);
+    // a page that rebuilds <main> once it's in (app.js emptyCard: the records page empty or not loaded) would drop it:
+    // put back first, until it's dismissed
+    const keep = new MutationObserver(() => { if (!b.isConnected) main.prepend(b); });
+    keep.observe(main, {childList: true});
     requestAnimationFrame(() => said.append(el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
       el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})));
   }
