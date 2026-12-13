@@ -462,6 +462,13 @@ const chgWords = (d, m, u = "") => +String(m).replace(/[^\d.]/g, "") === 0 ? "no
    as often as not: it holds no button. (Flake 18: the visit summary's preview, sent from its timer just after a
    click on Reset to defaults, held that button, and the next click on it did nothing till the preview's answer) */
 const apiHeard = [];
+const DEMO_TOAST_MS = 10000;
+let demoSaidAt = 0;
+function sgDemoSaid(words) {
+  if (Date.now() - demoSaidAt < DEMO_TOAST_MS) return;
+  demoSaidAt = Date.now();
+  toast(words);
+}
 const api = (path, {reads = false, ...opts} = {}) => {
   const change = !!opts.method && opts.method !== "GET" && opts.method !== "HEAD";
   const once = change ? onceKey(path, opts) : {}, mine = once["X-Sanguity-Once"] ? ONCE : null;
@@ -469,6 +476,9 @@ const api = (path, {reads = false, ...opts} = {}) => {
     headers: {...(change ? {"X-Sanguity": "1", "Content-Type": "application/json", ...once} : {}), ...opts.headers}});
   if (mine) got.then(() => { if (ONCE === mine) ONCE = null; }, () => {});   // answered: the same again is a create of its own
   if (change && !reads && !opts.headers?.["X-Sanguity-Background"]) sendingFrom(got);
+  // (demo mode) a change a person made that the demo refuses says so, once; the page's own (background) calls never do
+  if (change && !opts.headers?.["X-Sanguity-Background"])
+    got.then(r => r.status === 403 && r.clone().json().then(j => j?.code === "demo_read_only" && sgDemoSaid(j.detail), () => {}), () => {});
   for (const f of apiHeard) f(path, opts, got);
   return got;
 };

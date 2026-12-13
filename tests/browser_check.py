@@ -866,6 +866,10 @@ def start_app():
 # (demo-mode 6, #1176) the demo part: its own `python -m server` with SANGUITY_DEMO=1 on an empty data folder (config.DEMO is read
 # once at import, so the in-process app, a normal install, can't be switched), checked under the real CSP
 DEMO_APP = None   # [subprocess.Popen, base_url] once started
+# the (method, path, status) a demo visit gives on purpose: a background call, refused and not toasted (latest/seen); and the two
+# first-sign-in dates PUTs of a visitor's very first page, sent before nav.js has set the hint, as background calls
+DEMO_EXPECTED_HTTP = {("PUT", "/api/profiles/{n}/latest/seen", 403),
+                      ("PUT", "/api/settings/user/dates.timeZone", 403), ("PUT", "/api/settings/user/dates.format", 403)}
 DEMO_SERVED = ("index.html", "settings.html", "sharing.html", "guide.html", "household.html")
 
 
@@ -980,6 +984,66 @@ def demo_banner_check(browser, base, cookies, check):
     np_.wait_for_timeout(500)   # nav.js's /api/me answered
     check("outside demo mode there's no banner and no demo hint", np_.evaluate("[!!document.getElementById('demoBanner'), localStorage.getItem('sg-demo')]") == [False, None])
     ctx.close()
+
+
+def demo_toast_check(browser, base, cookies, check):
+    """(demo-mode 6) A refused change shows the server's words in a polite toast, once in 10 s however many are refused;
+    a background change refused shows none; leaving Labs → Latest shows none. axe on the toast, light and dark."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.getElementById('demoBanner')")
+    count = "document.querySelectorAll('#sgToasts .sg-toast').length"
+    pg.evaluate("Promise.all([api('settings/user/units', {method: 'PUT', body: JSON.stringify({value: {}})}), "
+                "api('settings/user/units', {method: 'PUT', body: JSON.stringify({value: {}})})])")
+    demo_until(pg, count + " >= 1")
+    pg.wait_for_timeout(300)
+    said = pg.evaluate("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent)")
+    live = pg.evaluate("document.querySelector('#sgToasts .sg-toast-list').getAttribute('aria-live')")
+    check("demo: a refused change says “This is a read-only demo: nothing you change is saved.” in a polite toast, once for two refused at once",
+          said == ["This is a read-only demo: nothing you change is saved."] and live == "polite", [said, live])
+    toast_axe = [axe_check(pg, "demo toast, light")[0]]
+    pg.emulate_media(color_scheme="dark")
+    toast_axe.append(axe_check(pg, "demo toast, dark")[0])
+    pg.emulate_media(color_scheme="light")
+    check("demo: axe finds nothing serious with the toast shown, light and dark", not any(toast_axe), toast_axe)
+    before = pg.evaluate(count)
+    pg.evaluate("api('settings/user/units', background({method: 'PUT', body: JSON.stringify({value: {}})}))")
+    pg.wait_for_timeout(500)
+    check("demo: a background change refused shows no toast", pg.evaluate(count) == before, pg.evaluate(count))
+    pg.context.close()
+    pg, seen = demo_page(browser)   # a fresh page: no toast showing, none said in the last 10 s
+    pg.goto(demo + "/")
+    demo_until(pg, "typeof booted !== 'undefined' && booted")
+    pg.evaluate("switchTab('labs')")
+    demo_until(pg, "!!document.querySelector('#ltShow') && ltShowing()")
+    pg.evaluate("switchTab('overview')")
+    pg.wait_for_timeout(800)
+    check("demo: leaving Labs → Latest shows no toast (its “seen” is a background call)", pg.evaluate(count) == 0, seen["http"])
+    pg.context.close()
+
+
+def demo_quiet_pages_check(browser, base, cookies, check):
+    """(demo-mode 6) Opening every page with content and every records tab shows no toast, no script error and no
+    refused or missing /api/ answer but those a demo is expected to give."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)   # a new context: no hint yet, as a visitor's first page
+    toasts = {}
+    for p in DEMO_SERVED:
+        pg.goto(demo + "/" + p)
+        demo_until(pg, "!!document.getElementById('demoBanner')")
+        pg.wait_for_timeout(800)
+        toasts[p] = pg.evaluate("document.querySelectorAll('#sgToasts .sg-toast').length")
+    pg.goto(demo + "/")
+    demo_until(pg, "typeof booted !== 'undefined' && booted")
+    for t in pg.evaluate("shownTabs()"):
+        pg.evaluate(f"switchTab({json.dumps(t)})")
+        pg.wait_for_timeout(400)
+        toasts["#" + t] = pg.evaluate("document.querySelectorAll('#sgToasts .sg-toast').length")
+    check("demo: opening every page and records tab shows no toast", not any(toasts.values()), toasts)
+    check("demo: …and no script error", not seen["errors"], seen["errors"])
+    check("demo: …and no refused or missing /api/ answer but the expected ones", set(seen["http"]) <= DEMO_EXPECTED_HTTP, sorted(set(seen["http"]) - DEMO_EXPECTED_HTTP))
+    pg.context.close()
 
 
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
@@ -10629,7 +10693,10 @@ def main():
 
         try:
             start_part("demo")   # demo-mode 6 (#1176): --part demo, an app of its own with SANGUITY_DEMO=1: the banner, the refusals, Settings, links, the theme
-            errs_demo = demo_banner_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            demo_cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
+            errs_demo = demo_banner_check(browser, base, demo_cookies, check)
+            demo_toast_check(browser, base, demo_cookies, check)
+            demo_quiet_pages_check(browser, base, demo_cookies, check)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:
