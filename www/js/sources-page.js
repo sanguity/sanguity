@@ -39,15 +39,9 @@ const SgSources = (() => {
       : g.id === "portals" && typeof connFound === "function" ? connFound() : null});
   const show = (id, opts) => nav.show(id, opts);
   nav.start();
-  /* the way back to the getting-started guide (#199): its links here carry ?guide=records or ?guide=phone */
-  const fromGuide = new URLSearchParams(location.search).get("guide"), back = el("a", {class: "btn primary small", id: "guideBack", text: "Back to the guide"});
-  const backTo = () => { back.href = `guide.html?profile=${encodeURIComponent(sel.value || new URLSearchParams(location.search).get("profile") || "")}#${fromGuide}`; };
-  if (fromGuide === "records" || fromGuide === "phone") {
-    backTo();
-    sel.addEventListener("change", backTo);
-    nav.nav.after(el("p", {class: "guide-back", id: "guideBar"}, el("span", {text: fromGuide === "phone"
-      ? "Getting started: set up the phone here, then go back to the guide." : "Getting started: bring in the first records here, then go back to the guide."}), back));
-  }
+  /* the way back to the getting-started guide (#199): its links here carry ?guide=records or ?guide=phone (util.js guideBar) */
+  const toGuide = guideBar({records: "Getting started: bring in the first records here, then go back to the guide.",
+            phone: "Getting started: set up the phone here, then go back to the guide."}, nav.nav);
   // the import history's section comes from its own script (import-history.js), after this one
   document.addEventListener("DOMContentLoaded", nav.again);
   /* an import's card once it's over (saved, failed or cancelled: import-jobs.js marks it settled) goes when another
@@ -88,7 +82,7 @@ const SgSources = (() => {
     if (!me.profiles.length) { none = true; nav.hide(true); $("#noProfiles").hidden = false; return null; }   // nor in the title (#527)
     ME = me;
     if (SgNav.profiles(me.profiles) == null) { none = true; nav.hide(true); return null; }   // the top bar's picker (nav.js, #170); none when the address names a profile that isn't yours (app test a3: nav.js says so)
-    backTo();   // #199
+    toGuide?.again();   // #199: the profile picked
     sel.addEventListener("change", () => { hint(); show(nav.current()); });   // a group this role can't use: All sources, in the address too
     $("#intro").hidden = false;
     hint();

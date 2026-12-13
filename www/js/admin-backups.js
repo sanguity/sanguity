@@ -41,6 +41,7 @@ function drawBackups(st) {
   const was = (BK && BK.running) || bkSent;   // (bkSent: Back up now's run, pressed before Backups' state was in, #1597)
   bkSent = null;
   BK = st;
+  document.dispatchEvent(new CustomEvent("sg:backups", {detail: st}));   // (#1762: the guide's bar, settings-nav.js)
   const now = Date.now() / 1000;
   $("#bkKeyFile").replaceChildren("On this server the key file is ", el("code", {text: st.key_file}), ".");
   // the newest backup: when, how big, where; then whether it's late

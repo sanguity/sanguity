@@ -6,8 +6,8 @@
    Every way a profile is made asks its name (setup, or this guide's first step, where New profile leads), so a
    profile that's here has its first step done: a fresh install is asked it once, in setup, and the step here only
    renames it. An export is uploaded in the records step itself, with Sources' drop target (import.js, #281), through
-   to its review and Save; the other ways and the phone are on the Sources page: its links carry ?guide=<step>, and
-   that page shows a way back here (sources-page.js). Someone with no profile yet makes one in the first step (also guide.html?new); someone
+   to its review and Save; the other ways and the phone are on the Sources page, two-factor sign-in and backups on
+   Settings: their links carry ?guide=<step>, and that page shows a way back here (util.js guideBar, #1762). Someone with no profile yet makes one in the first step (also guide.html?new); someone
    who can only view a profile is told its owners and editors set it up, with no steps of theirs; where only an admin
    may create a profile (#1001: Settings → Install → Accounts and sign-in → Sign-in rules), someone with none is told to ask one.
 
@@ -113,6 +113,9 @@
   function drawFor() {
     if (!P) return;
     for (const a of document.querySelectorAll(".guide-way[data-to]")) a.href = `sources.html?profile=${P.id}&guide=${a.dataset.to === "phone" ? "phone" : "records"}#${a.dataset.to}`;
+    // (#1762) Sign-in's and Backups' ways to Settings: the step named too, so Settings shows the way back (settings-nav.js)
+    for (const a of document.querySelectorAll(".guide-step a.guide-way[href^='settings.html']"))
+      a.href = `settings.html?profile=${P.id}&guide=${a.closest(".guide-step").id.replace("step-", "")}${new URL(a.href).hash}`;
     $("#viewGo").href = records(P.id, "overview");
   }
   /* what's in the profile already: its records and its phone, each step saying so and offering Continue */

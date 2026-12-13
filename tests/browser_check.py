@@ -1653,6 +1653,76 @@ def general_backups_check(browser, base, cookies, check, db_path, pw=None):
     return errs
 
 
+def guide_ways_back_check(browser, base, cookies, check):
+    """(#1762) Every step of the getting-started guide that leaves it has a way back, as the admin whose cookies are
+    given (a second factor of theirs for the while, as Install asks once there's another account): the first records' and the phone's ways open Sources, sign-in's and the backups' open Settings, each address
+    carrying ?guide=<step>, and each page shows a "Back to the guide" bar leading to that step. On Backups, turning
+    backups on there says "Backups are on" beside the way back. The schedule is put back as it was. Returns the
+    page's script errors."""
+    from server import backup_jobs, crypto as crypto1762, db as dbm1762, twofactor as tf1762
+    con = dbm1762.connect()
+    had = backup_jobs.schedule(con)
+    backup_jobs.set_schedule(con, "off", had[1])
+    had_totp = con.execute("SELECT totp_secret FROM users WHERE username=?", (USER,)).fetchone()[0]
+    if not had_totp:   # (a second account makes an admin need a second factor of their own for Install)
+        con.execute("UPDATE users SET totp_secret=? WHERE username=?", (crypto1762.enc(tf1762.new_secret()), USER))
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        pg.goto(base + "/guide.html?profile=1#backups")
+        pg.wait_for_selector("#step-backups:not([hidden])", timeout=15000)
+        pg.wait_for_function("document.querySelector('.guide-way[data-to=manual]').getAttribute('href').includes('profile=1')", timeout=10000)
+        ways = pg.evaluate("""[...document.querySelectorAll('.guide-step .guide-way')].map(a => [a.closest('.guide-step').id.replace('step-', ''), a.getAttribute('href')])""")
+        check("the guide (#1762): every way out of a step carries ?guide=<that step>, so its page leads back",
+              len(ways) >= 5 and all(f"guide={s}" in h for s, h in ways)
+              and ["backups", "settings.html?profile=1&guide=backups#backups"] in ways
+              and ["signin", "settings.html?profile=1&guide=signin#twofa"] in ways, ways)
+        pg.click("#step-backups a[href*='#backups']")
+        pg.wait_for_selector("#guideBar", state="visible", timeout=15000)
+        pg.wait_for_selector("#bkSchedSeg input", timeout=15000)
+        bar = pg.evaluate("[document.getElementById('guideBar').innerText, document.getElementById('guideBack').getAttribute('href')]")
+        check("…Settings → Backups, opened from the guide's Backups step, shows the Back to the guide bar, leading to that step",
+              bar[1] == "guide.html?profile=1#backups" and "Back to the guide" in bar[0] and "Backups are on" not in bar[0], bar)
+        pg.click("#bkSchedSeg label:has-text('Daily')")
+        for _ in range(100):   # the fresh check, if the sign-in was more than a few minutes ago
+            if pg.evaluate("!document.getElementById('bkReauth').hidden || document.getElementById('bkSchedMsg').textContent.startsWith('Backups are scheduled')"):
+                break
+            pg.wait_for_timeout(100)
+        if pg.evaluate("!document.getElementById('bkReauth').hidden"):
+            pg.fill("#bkReauth input[type=password]", PW)
+            pg.click("#bkReauth button[type=submit]")
+        pg.wait_for_function("document.getElementById('guideBar').textContent.includes('Backups are on')", timeout=10000)
+        bar = pg.evaluate("[document.getElementById('guideBar').innerText, document.getElementById('guideBack').getAttribute('href')]")
+        check("…and once backups are turned on there, the bar says “Backups are on” beside the way back",
+              "Backups are on" in bar[0] and "Back to the guide" in bar[0] and bar[1] == "guide.html?profile=1#backups", bar)
+        pg.goto(base + "/guide.html?profile=1#signin")
+        pg.wait_for_selector("#step-signin:not([hidden])", timeout=15000)
+        pg.click("#step-signin a.guide-way")
+        pg.wait_for_selector("#guideBar", state="visible", timeout=15000)
+        bar = pg.evaluate("[document.getElementById('guideBar').innerText, document.getElementById('guideBack').getAttribute('href'), location.hash]")
+        check("…and Settings → two-factor sign-in, from the guide's Sign-in step, has the bar too, leading back to that step",
+              bar[1] == "guide.html?profile=1#signin" and "Back to the guide" in bar[0] and bar[2] == "#twofa", bar)
+        pg.goto(base + "/guide.html?profile=1#phone")
+        pg.wait_for_selector("#step-phone:not([hidden])", timeout=15000)
+        pg.click("#step-phone a.guide-way")
+        pg.wait_for_selector("#guideBar", state="visible", timeout=15000)
+        pg.wait_for_function("document.getElementById('profile').value === '1'", timeout=15000)
+        bar = pg.evaluate("[document.getElementById('guideBar').innerText, document.getElementById('guideBack').getAttribute('href'), location.pathname]")
+        check("…as Sources → Phone and watch, from the guide's Phone step, still has, leading back to that step (#199)",
+              bar[1] == "guide.html?profile=1#phone" and "set up the phone here" in bar[0] and bar[2] == "/sources.html", bar)
+    except Exception as e:
+        check("the guide's ways back (#1762) ran", False, stopped(e))
+    finally:
+        backup_jobs.set_schedule(con, *had)
+        if not had_totp:
+            con.execute("UPDATE users SET totp_secret=NULL, totp_last_step=0 WHERE username=?", (USER,))
+        con.close()
+        ctx.close()
+    return errs
+
+
 def general_about_check(browser, base, cookies, check):
     """Settings → Install → About (#1004; General's before #1153), as the admin whose sign-in cookies are given: the version, the
     database, how it's deployed and who it runs as; the folders, each with what mounts it; the releases page a link,
@@ -35562,6 +35632,8 @@ def main():
             check("…which opens the guide at the first records, with no step naming the profile (its owners' to do)",
                   zb.evaluate("[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent.replace(/^\\d/, '').replace(' (done)', ''))") == ["First records", "Phone (optional)", "Sign-in", "Overview"]
                   and zb.evaluate("location.hash") == "#records", zb.evaluate("[...document.querySelectorAll('#guideSteps li')].map(li => li.textContent)"))
+            errs1762 = guide_ways_back_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1762) each step's way back
+            check("…and no script fails on the guide's ways back (#1762)", not errs1762, errs1762)
             # #401: someone who can add to one profile (this empty one) and only view another (My records, for this):
             # Add on the records page follows the profile shown; on the empty one Log a dose isn't offered there (no
             # current medication), and from another page it says why; Journal entry opens its form, and saves
