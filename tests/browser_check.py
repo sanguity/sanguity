@@ -6435,6 +6435,96 @@ def med_start_check(check, browser, base, cookies):
     return errs
 
 
+BIDI_JS = r"""/[؜‎‏‪-‮⁦-⁩]/"""
+# (#1747) the text nodes under sel holding all of words, shown: each [its text, whether its letters run left to right in
+# the order they're written (on a line, each one's box right of the one before), whether it has a direction control in it]
+SHOWN_AS_TYPED_JS = """([sel, words]) => { const out = [], w = document.createTreeWalker(document.querySelector(sel), NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    if (!words.every(x => n.data.includes(x)) || !n.parentElement.checkVisibility()) continue;
+    const xs = [...n.data.matchAll(/[A-Za-z0-9]/g)].map(m => {
+      const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + 1); return r.getBoundingClientRect(); })
+      .filter(b => b.width > 0);
+    out.push([n.data, xs.every((b, i) => !i || Math.abs(b.top - xs[i - 1].top) > 2 || b.left > xs[i - 1].left), """ + BIDI_JS + """.test(n.data)]);
+  }
+  return out; }"""
+
+
+def bidi_names_check(check, browser, base, cookies):
+    """(#1747) A name with a right-to-left override shows as typed, never with its letters turned round: one typed in is
+    kept without it (Medications lists it so); one already stored with it (as the records may give it) shows without it
+    on Medications and on a share link's page, where the profile's name and the page's title are shown so too. An
+    Arabic name shows as typed, its letters kept. Removes what it added. Returns script errors."""
+    errs, links = [], []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    api = lambda path, method="GET", body=None: js(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, body])
+    arabic = "أسبرين"
+    loaded = "typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined' && typeof PROFILE !== 'undefined'"
+    try:
+        page.goto(base + "/")
+        page.wait_for_function(loaded, timeout=20000)
+        st, _ = api("profiles/1/medications/own", "POST", {"name": "Typed‮ gnp.exe 1747", "dose": "1 tablet", "start": "2025-06-01"})
+        page.reload()
+        page.wait_for_function(loaded, timeout=20000)
+        js("switchTab('medications')")
+        page.wait_for_selector("#medCurrent", timeout=10000)
+        typed = js(SHOWN_AS_TYPED_JS, ["#view-medications", ["Typed", "1747"]])
+        check("Medications: a name typed with a right-to-left override is kept without it and shows as typed (#1747)",
+              st == 201 and typed and all(t[1] and not t[2] for t in typed) and any("Typed gnp.exe 1747" in t[0] for t in typed), [st, typed])
+        # one stored with it, as the records may give it, and an Arabic name: MEDS given them for the drawing, then put back
+        js("""([a]) => { window.__keep1747 = MEDS.slice(); const m = MEDS.find(m => m.spans?.length && mrStarted(m));
+          MEDS.push({...m, name: 'Stored\\u202e gnp.exe 1747', key: m.key + '-1747a'}, {...m, name: a + ' 1747', key: m.key + '-1747b'});
+          renderMedications(); }""", [arabic])
+        stored = js(SHOWN_AS_TYPED_JS, ["#view-medications", ["Stored", "1747"]])
+        rtl = js("a => document.getElementById('view-medications').textContent.includes(a + ' 1747')", arabic)
+        attrs = js("() => [...document.querySelectorAll('#view-medications *')].flatMap(e => ['title', 'aria-label'].map(k => e.getAttribute(k) || ''))"
+                   ".filter(v => " + BIDI_JS + ".test(v))")
+        js("() => { MEDS.splice(0, MEDS.length, ...window.__keep1747); renderMedications(); }")
+        check("…one already stored with it shows on Medications without it, as typed, in its text and its labels; an Arabic name "
+              "shows with its letters as typed (#1747)", stored and all(t[1] and not t[2] for t in stored) and rtl and not attrs, [stored, rtl, attrs])
+        # the share page, sent names with an override in them (as stored ones were sent before #1747)
+        st, made = api("profiles/1/links", "POST", {"sections": ["medications"], "hours": 1, "label": "Names check 1747"})
+        links.append(made["link"]["id"])
+
+        def odd(route):
+            r = route.fetch()
+            j = r.json()
+            if "medications" in j:
+                j["profile"] = "Rob‮in 1747"
+                j["medications"] = [{"name": "Shared‮ gnp.exe 1747", "instructions": "Take ‮eno 1747", "since": "2025-06-01",
+                                     "until": None, "status": "active"},
+                                    {"name": arabic + " 1747", "instructions": "", "since": "2025-06-01", "until": None, "status": ""}] + j["medications"]
+            route.fulfill(response=r, json=j)
+        sp = ctx.new_page()
+        sp.on("pageerror", lambda e: errs.append(str(e)))
+        sp.route("**/api/share/view", odd)
+        sp.goto(base + "/" + made["path"])
+        sp.wait_for_selector("#share-medications td", timeout=15000)
+        shared = [sp.evaluate(SHOWN_AS_TYPED_JS, ["body", words]) for words in (["Shared", "1747"], ["Take", "1747"], ["Rob", "1747"])]
+        rtl = sp.evaluate("a => document.getElementById('share-medications').textContent.includes(a + ' 1747')", arabic)
+        title = sp.evaluate("document.title")
+        sp.close()
+        check("the share page: a name (and the profile's, and the instructions) with a right-to-left override shows as typed, in the "
+              "page and its title; an Arabic name with its letters as typed (#1747)",
+              all(s and all(t[1] and not t[2] for t in s) for s in shared) and rtl and "Robin 1747" in title, [shared, rtl, title])
+    finally:
+        try:
+            for lid in links:
+                api(f"profiles/1/links/{lid}", "DELETE")
+            js("""() => fetch(`api/profiles/${PROFILE.id}/medications/entries`).then(r => r.json()).then(j => Promise.all(j.entries
+              .filter(e => e.own && /1747$/.test(e.name || '')).map(e => fetch(`api/profiles/${PROFILE.id}/medications/own/${e.id}`,
+              {method: 'DELETE', headers: {'X-Sanguity': '1'}}))))""")
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
 def dose_time_check(check, browser, base, cookies):
     """(#1361) Today's doses: Taken on a scheduled dose whose time has passed logs it at the dose's own time (it logged
     the tap's: 4:52 PM for an 8:00 AM dose); Taken late keeps the tap's time. A medication of its own with a schedule
@@ -38227,6 +38317,8 @@ def main():
             check("…and no script fails there (#1357)", not errs1357, errs1357)
             errs1359 = med_start_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1359)", not errs1359, errs1359)
+            errs1747 = bidi_names_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1747)", not errs1747, errs1747)
             errs1361 = dose_time_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1361)", not errs1361, errs1361)
             errs1669 = dose_rows_check(check, browser, base, page.context.cookies())

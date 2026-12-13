@@ -254,6 +254,43 @@ class ShareLinks(unittest.TestCase):
         for word in ("ROUTESECRET", "NOTESECRET", "PRESCRIBERSECRET"):
             self.assertNotIn(word, r.text)
 
+    def test_direction_controls_in_a_name_are_left_out(self):   # #1747
+        """A name with a right-to-left override (or another direction control) typed in is kept without it, so what's
+        shown is what was typed, never letters turned round; one only of controls is no name. A name already stored
+        with one, in the records or the profile's, is sent to the share page without it (the stored data unchanged).
+        Right-to-left letters themselves (Arabic, Hebrew) are kept as typed."""
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "Rob‮in Example (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, pid, {**DATA, "events": [{"id": 4, "t": D(-90), "k": "med", "title": "Stored‮ gnp.exe 1747", "sub": ""}],
+                                        "details": {"4": {"instructions": "Take ⁦one⁩ daily", "status": "active"}}}, "dataset")
+        finally:
+            db.close()
+        p, c = f"/api/profiles/{pid}", self.c["robin"]
+        typed = {"Asp‮niri 1747": "Aspniri 1747", "‪Em‫bed‬ ‭LRO‎‏؜ 1747": "Embed LRO 1747",
+                 "أسبرين 1747": "أسبرين 1747",
+                 "אספירין⁧ 1747⁩": "אספירין 1747"}
+        for name in typed:
+            r = c.post(p + "/medications/own", headers=H, json={"name": name, "dose": "Take ‮1 daily", "start": D(-10)})
+            self.assertEqual(r.status_code, 201, r.text)
+        r = c.post(p + "/medications/own", headers=H, json={"name": "‮⁦", "start": D(-10)})
+        self.assertEqual((r.status_code, r.json().get("detail")), (400, "Give the medication's name."), "only controls: no name")
+        kept = {e["name"]: e for e in c.get(p + "/medications/entries", headers=H).json()["entries"] if e.get("own")}
+        self.assertEqual(sorted(kept), sorted(typed.values()))
+        self.assertEqual({e["dose"] for e in kept.values()}, {"Take 1 daily"})
+        token, _ = self.make(pid=pid, sections=["medications"])
+        j = self.view(token).json()
+        self.assertEqual(j["profile"], "Robin Example (fictional)")
+        meds = {m["name"]: m for m in j["medications"]}
+        self.assertEqual(sorted(meds), sorted([*typed.values(), "Stored gnp.exe 1747"]))
+        self.assertEqual(meds["Stored gnp.exe 1747"]["instructions"], "Take one daily")
+        db = dbm.connect()
+        try:
+            self.assertEqual(json.loads(records.served(db, pid))["events"][0]["title"], "Stored‮ gnp.exe 1747", "stored data unchanged")
+        finally:
+            db.close()
+
     # #576: what each section sends, by field (a measure's block: by column), and the words of its line on the owner's
     # form (and the link's page) that name it. A field sent but not here, or named here but not in its line, fails
     SENT = {
