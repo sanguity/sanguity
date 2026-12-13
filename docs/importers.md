@@ -518,6 +518,43 @@ adds to the profile's records and never replaces them.
   `state` for each row and line: "to check" for a recognised row, a row with a check and every line not read, else
   "as read". `jobs.confirm` refuses (409) while any is "to check", and a read that lists only lines not read waits in
   its review instead of being cancelled as holding nothing.
+- **The confirm step for a scanned read.** The review of a `scan-labs` job draws a card, "Check each value against the
+  page" (`www/js/scan-check.js`): every value read beside its crop of the page (drawn in the browser, from the page's
+  picture that the server keeps sealed while the review waits; never stored), the marks it carries in plain words after
+  "Check this:", and what was decided of it. For each value the person can Confirm as read, Change… (a form prefilled
+  with the value as read) or Leave out; a table's unmarked values can be confirmed together, and a value with a mark
+  only on its own. Each line not read is typed in (Type it in…) or left out, and the report's date, ordering provider
+  and specimen are confirmed or changed. Each decision is `POST /api/profiles/{pid}/jobs/{id}/scan`
+  (`{"confirm", "change", "leave", "add", "undo"}`, at most 500 refs; an editor of the profile only), rebuilt by the
+  pure `scan_labs.rebuild`; the page pictures are `GET …/jobs/{id}/scan/page/{n}`, served only while the job is in
+  preview (`Cache-Control: no-store`). A character read changes only through a `change` or `add` the person typed, which
+  is checked as a result is (value, range, unit, flag, name). The review's Add stays disabled while anything is "to
+  check". A changed or typed-in result is saved with `fixed` in its lab detail, and its drawer says who typed it.
+  A page with no picture (a TIFF or fax page, or a JPEG whose EXIF orientation isn't 1) says to compare with the
+  report itself.
+
+  States: "To check", "Confirmed", "Changed from {was} to {now} by {name}", "Left out", "Typed in by {name}", and "Read
+  from the page's own text, as printed" (a page that had a text layer: nothing to check).
+
+  Marks on a value (`scan_read.CODES`), shown after "Check this:":
+
+  | Code | Words |
+  |---|---|
+  | `unsure` | Text recognition was unsure of "{word}" on this line. (the least confident word is under 80, of 100) |
+  | `tenfold` | Read as "{v}", about ten times / a hundred times the printed range ({range}). A lost decimal point reads this way. Or: about a tenth / a hundredth of the printed range ({range}). A missed digit or a misplaced decimal point reads this way. |
+  | `decimals` | Read as "{v}" with {no / N} decimal places, where the printed range ({range}) has {M}. |
+  | `flag` | Read with the flag "{f}", which doesn't fit "{v}" against the printed range ({range}). Or: Read with no flag, though "{v}" is outside the printed range ({range}). |
+  | `norange` | Its range wasn't read, so the value couldn't be checked against it: compare it with the report. |
+  | `glued` | The value and its flag were read run together ("{cell}"). |
+  | `stray` | Stray marks were read on this line ({marks}). Specks on a page can hide a decimal point. |
+
+  Lines not read as results, with the reason shown (`scan_read.WHY`): `not_result` (in the results table, but couldn't be
+  read as a result), `not_number` (its value was read as "{v}", which isn't a number as printed), `no_table` (the
+  table's headings weren't read on that page), `panel_digits` (looks like a section heading but holds numbers),
+  `panel_empty` (nothing was read under a heading), `undated` (when the results were collected wasn't read) and
+  `outside_table` (outside the results table). No sentence says what a value means: each says what was read and why
+  to look. (The design's addendum §2 lists only the first six marks and three reasons; the code also has `norange`
+  and the last three reasons, and the code is what this describes.)
 - A `ValueError` from `parse()` is shown to the person as it is, so word it for them. Anything else they see as "the
   importer stopped with an error", and its traceback goes to the app's log.
 - A failure at any point rolls the transaction back. A failed import leaves no records and no documents behind, and
