@@ -7704,6 +7704,83 @@ def dose_rows_check(check, browser, base, cookies):
         ctx.close()
     return errs
 
+def dose_state_check(check, browser, base, cookies):
+    """(#1676) Today's doses: the buttons say what they do (Mark taken, Mark taken late, Mark skipped, their names
+    alike), and a dose once logged says what it is, a check mark, the word and the time ("✓ Taken · 12:00 AM · 1 tablet"), drawn
+    as a state, never a button: "Taken" on a button and on a logged dose read the same at a glance. A skipped one has
+    no check mark ("Skipped · <time>": a ✓ beside it could read as taken). On the Medications tab and the Overview's
+    row (Mark taken and its ⋯ menu); Undo brings Mark taken back. A medication of its own with a schedule at 00:00 and
+    00:01 every day, removed after with its doses and schedule; the page's clock today's noon in UTC, as
+    dose_time_check's. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.clock.install(time=check_now().replace(hour=12, minute=0, second=0, microsecond=0))
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    made = {}
+    key = None
+    send = """([path, method, body]) => fetch('api/profiles/1/medications/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    try:
+        page.goto(base + "/")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        own = js(send, ["own", "POST", {"name": "Statecheck 1676", "start": "2026-01-01", "dose": "1 tablet"}])
+        made["own"], key = own["id"], own["key"]
+        made["rem"] = js(send, ["reminders", "POST", {"med": key, "times": ["00:00", "00:01"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
+                                                     "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False,
+                                                     "tz": js("Intl.DateTimeFormat().resolvedOptions().timeZone")}])["id"]
+        page.reload()
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        t0 = js("mrTime('00:00')")
+        what0 = f"Statecheck 1676, 1 tablet at {t0}"
+        # the Overview's row for it (every row drawn: its few may leave this one out): Mark taken and its ⋯, the menu's words
+        ov = js("""k => { const r = todayDoses({id: 'ov1676', few: 99}).querySelector(`.dose-today[data-dose-row="${k}"]`);
+            return r && {btns: [...r.querySelectorAll('.dose-quick button:not([role=menuitem])')].map(b => [b.textContent.trim(), b.getAttribute('aria-label')]),
+              menu: [...r.querySelectorAll('[role=menuitem]')].map(b => b.textContent)}; }""", f"{key} 00:00")
+        check("Today's doses on the Overview say what they do: Mark taken, its ⋯ Mark taken late or skipped, the menu Mark taken late and Mark skipped (#1676)",
+              ov == {"btns": [["Mark taken", f"Mark taken: {what0}"], ["", f"Mark taken late or skipped: {what0}"]], "menu": ["Mark taken late", "Mark skipped"]}, ov)
+        js("switchTab('medications')")
+        row = lambda at: f"#medToday [data-dose-row='{key} {at}']"
+        page.wait_for_selector(f"{row('00:00')} .dose-quick", timeout=10000)
+        btns = js("s => [...document.querySelectorAll(s + ' .dose-quick > button:not(.dose-more)')].map(b => [b.textContent, b.getAttribute('aria-label')])", row("00:00"))
+        check("…and on Medications → Today: Mark taken, Mark taken late, Mark skipped, each named as it reads (#1676)",
+              btns == [["Mark taken", f"Mark taken: {what0}"], ["Mark taken late", f"Mark taken late: {what0}"], ["Mark skipped", f"Mark skipped: {what0}"]], btns)
+        page.click(f"{row('00:00')} .dose-quick button:text-is('Mark taken')")
+        page.wait_for_selector(f"{row('00:00')}.logged", timeout=10000)
+        STATE = """([s, k, at]) => { const r = document.querySelector(s), g = r.querySelector('.dose-got'), d = g && g.querySelector('.dose-done'), c = d && getComputedStyle(d);
+            const dose = DOSES.find(x => x.key === k && x.slot === at);
+            return {text: d && d.textContent, want: dose ? fmtTime(dose.ts) : null, buttons: g ? g.querySelectorAll('button, [role=button], [tabindex]').length : -1,
+              inButton: !!(d && d.closest('button, [role=button]')), border: c && c.borderTopStyle, cursor: c && c.cursor}; }"""
+        got = js(STATE, [row("00:00"), key, "00:00"])
+        check("…Mark taken: the row says “✓ Taken · <time>”, a state, not a button (#1676)",
+              bool(got["want"]) and got["text"] == f"✓ Taken · {got['want']} · 1 tablet" and got["buttons"] == 0 and not got["inButton"]
+              and got["border"] == "none" and got["cursor"] != "pointer", got)
+        page.locator(".sg-toast button", has_text="Undo").click()
+        page.wait_for_selector(f"{row('00:00')}:not(.logged) .dose-quick button:text-is('Mark taken')", timeout=10000)
+        check("…Undo: Mark taken back on the row (#1676)", True)
+        page.click(f"{row('00:01')} .dose-quick button:text-is('Mark skipped')")
+        page.wait_for_selector(f"{row('00:01')}.logged", timeout=10000)
+        got = js(STATE, [row("00:01"), key, "00:01"])
+        check("…Mark skipped: the row says “Skipped · <time>”, no check mark, not a button (#1676)",
+              bool(got["want"]) and got["text"] == f"Skipped · {got['want']} · 1 tablet" and got["buttons"] == 0 and not got["inButton"], got)
+    except Exception as e:
+        check("…Today's doses' words and logged state (#1676): the check ran to its end", False, repr(e)[:400])
+    finally:
+        try:
+            for d in js(send, ["doses", "GET", None])["doses"]:
+                if d["med"] == key:
+                    js(send, [f"doses/{d['id']}", "DELETE", None])
+            if "rem" in made:
+                js(send, [f"reminders/{made['rem']}", "DELETE", None])
+            if "own" in made:
+                js(send, [f"own/{made['own']}", "DELETE", None])
+        except Exception as e:
+            print(f"  dose_state_check: couldn't tidy up: {e}")
+        ctx.close()
+    return errs
+
 def household_check(check, browser, base, cookies):
     """(household 3, #1669) Household, as the owner whose cookies are given: each profile a section with its heading, the
     viewer's without Log or Mark done and saying why; Taken from it logged there and on the profile's Medications →
@@ -39505,6 +39582,8 @@ def main():
             check("…and no script fails there (#1361)", not errs1361, errs1361)
             errs1669 = dose_rows_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 2, #1669)", not errs1669, errs1669)
+            errs1676 = dose_state_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1676)", not errs1676, errs1676)
             errs1669h = household_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
             errs1669m = household_menu_check(check, browser, base, page.context.cookies())
