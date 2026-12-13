@@ -8500,6 +8500,71 @@ def household_menu_check(check, browser, base, cookies):
     return errs
 
 
+def switch_alone_check(check, browser, base, cookies):
+    """(#1677) The profile menu of an account with no other profile shared: where the profiles to switch to would be, a
+    line saying someone else's records are shared by their owner, with this account's username, the menu's description
+    (no item: the arrows pass it by); on a phone's sheet too. Not for an account with profiles to switch to. Returns
+    script errors."""
+    errs, other, sdb = [], None, None
+    said = """() => { const n = document.getElementById('switchAlone'), l = document.getElementById('profileMenuList');
+        return n && n.checkVisibility() ? [n.textContent, !!n.closest('#profileMenuList'), n.matches('[role^=menuitem]'),
+            (l.getAttribute('aria-describedby') || '').split(' ').includes('switchAlone')] : null; }"""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    try:
+        page = ctx.new_page()
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.goto(base + "/?profile=1")
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.click("#profileMenuBtn")
+        page.wait_for_timeout(300)
+        many = [page.evaluate("document.querySelectorAll('#profileMenuList [data-pid]').length"), page.evaluate(said),
+                page.evaluate("document.getElementById('profileMenuList').getAttribute('aria-describedby')")]
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        name, pw = "alone1677", "switch alone check passphrase 1677"
+        other = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (name, security.hash_password(pw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (other,))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        try:
+            p2 = c2.new_page()
+            p2.on("pageerror", lambda e: errs.append(str(e)))
+            p2.goto(base + "/login.html")
+            p2.fill("#u", name)
+            p2.fill("#p", pw)
+            p2.click("#b")
+            p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.id === 1", timeout=20000)
+            p2.click("#profileMenuBtn")
+            p2.wait_for_timeout(300)
+            alone = p2.evaluate(said)
+            p2.keyboard.press("Escape")
+            p2.set_viewport_size({"width": 390, "height": 844})
+            p2.goto(base + "/?profile=1")
+            p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            p2.click("#profileMenuBtn")
+            p2.wait_for_selector("dialog.sheet[open] #sourcesLink", timeout=5000)
+            phone = p2.evaluate("(() => { const n = document.getElementById('switchAlone'); return !!n && n.checkVisibility() && !!n.closest('dialog.sheet[open]'); })()")
+        finally:
+            c2.close()
+    finally:
+        if other is not None and sdb is not None:
+            try:
+                sdb.execute("DELETE FROM memberships WHERE user_id=?", (other,))
+                sdb.execute("DELETE FROM users WHERE id=?", (other,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  switch_alone_check: couldn't remove the second account: {e}")
+        ctx.close()
+    check("Your menu: an account with profiles to switch to has no line about someone else's records (#1677)",
+          many[0] >= 2 and many[1] is None and not many[2], many)
+    check("…one with no other profile shared is told, where they'd be, that their owner shares them, with its username; "
+          "the menu's description, no item (#1677)",
+          alone == ["Looking for someone else's records? Their owner can share them with you; your username is alone1677.", True, False, True], alone)
+    check("…and on a phone, in the profile sheet (#1677)", phone is True, phone)
+    return errs
+
+
 def household_settings_check(check, browser, base, cookies):
     """(household 4, #1669) Settings → You → Display's Household, as the owner whose cookies are given (two profiles): Profiles on Household, each of the account's profiles ticked, and Start on Household, a switch, off, neither marked changed as drawn; unticking one saves it at once with an Undo, and Household no longer lists it, after a reload too; Reset to defaults lists it again; axe in light and dark. Returns script errors."""
     errs = []
@@ -40196,6 +40261,8 @@ def main():
             check("…and no script fails there (household 3, #1669)", not errs1669h, errs1669h)
             errs1669m = household_menu_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 3's way in, #1669)", not errs1669m, errs1669m)
+            errs1677 = switch_alone_check(check, browser, base, page.context.cookies())   # (#1677) no other profile shared
+            check("…and no script fails there (#1677)", not errs1677, errs1677)
             errs1669s = household_settings_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (household 4's settings, #1669)", not errs1669s, errs1669s)
             errs1669c = household_choose_check(check, browser, base, page.context.cookies())
