@@ -37,8 +37,10 @@ numbers, the page pictures dropped; one such read of a document at a time (readi
 again here (_read: importers._scan_ok and _scan_covers, every result it would save one of the rows listed). Its preview
 and summary hold the scan, each row and line not read with a state (_scan_states): a value read from a picture, or
 marked, starts "to check", and confirm() refuses (409, SCAN_UNDECIDED) until none is; a read listing only lines not
-read waits in its review, not cancelled as holding nothing. Saved, it is an import like any other, with Undo, and
-never owns the document.
+read waits in its review, not cancelled as holding nothing. The person's decisions (decide: confirmed, changed, left
+out, a line typed in, the report's header too) are applied to the held scan, and the records are built from the scan
+alone, in the server (scan_labs.rebuild): when it's read, at each decision and again when it's saved, never the
+child's records or the preview's. Saved, it is an import like any other, with Undo, and never owns the document.
 
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
@@ -282,7 +284,8 @@ def _import(db, j, options=None):
                 report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672)
         try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
             sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
-                                 "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {})},
+                                 "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
+                                 **({"reported": extra["reported"]} if extra.get("reported") else {})},
                                 separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
         except ValueError:
             raise Failed(NOT_FINITE) from None
@@ -491,7 +494,8 @@ def _watch_counts(watch):
 
 def _save(db, j):
     """Save a confirmed preview: what it found, less what the profile has by now (unless chosen to keep anyway),
-    checked again, in one transaction with the job's "done"."""
+    checked again, in one transaction with the job's "done". A scanned read's (READS_SCAN) records are built again
+    from its held scan's decisions (_rebuilt), and it fails (SCAN_UNDECIDED) while any is still to make."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     path = preview_path(pid, jid)
     try:
@@ -502,6 +506,10 @@ def _save(db, j):
     mod = registry.get(name)
     label = mod.LABEL if mod else name
     held["labs"] = labmap.recheck(db, pid, held.get("labs"))   # one now to check, forgotten, changed or another's isn't applied (#575, #583, #927)
+    if getattr(mod, "READS_SCAN", False):   # (#1672, preflight C3) only what was decided, rebuilt here: never the preview's records
+        if _undecided(held.get("scan")):
+            raise Failed(SCAN_UNDECIDED)
+        held["data"], _ = _rebuilt(mod, held["scan"], held.get("reported"))
     data, watch, names = held["data"], held.get("watch"), set(held.get("paths") or ())
     keep = json.loads(j["keep"]) if j["keep"] else []
     sent = json.loads(crypto.dec(j["labs"])) if j["labs"] else {}
@@ -655,7 +663,7 @@ def page_path(pid, jid, n):
     return preview_path(pid, jid) + f".p{int(n)}"
 
 
-_PREVIEW_FILE = re.compile(r"(\d+)(?:\.p\d+)?")   # a preview (its job's id) or one of its page pictures (page_path)
+_PREVIEW_FILE = re.compile(r"(\d+)(?:\.p\d+)?", re.ASCII)   # a preview (its job's id) or one of its page pictures (page_path)
 
 
 def _remove(path):
@@ -681,21 +689,50 @@ def _remove_preview(pid, jid, path=None):
 SCAN_UNDECIDED = "Each value read from the page needs to be confirmed, changed or left out before it can be saved."
 
 
-def _scan_states(scan):
+HEADER = registry.HEADER_REF   # (scanned lab results 3) the ref of a scanned read's report header
+
+
+def _scan_states(scan, ocr=None):
     """A scanned read's scan (importers._scan_ok's shape) with each item's state as its review starts (addendum §4.4):
     a row read by text recognition, or carrying a check, "to check", any other "as read"; every line not read "to
-    check". The state is the server's own, whatever the child sent."""
-    return {"rows": [{**r, "state": "to check" if r["source"] == "ocr" or r["checks"] else "as read"} for r in scan["rows"]],
-            "unread": [{**u, "state": "to check"} for u in scan["unread"]]}
+    check". The report's header (preflight C5) is one item too, ref HEADER, with the days its rows were read on
+    ("dates", YYYY-MM-DD): "to check" when any page was recognised (ocr: the worker's own say, else any recognised row
+    or line not read), else "as read", its "source" saying which. The state is the server's own, whatever the child
+    sent."""
+    out = {"rows": [{**r, "state": "to check" if r["source"] == "ocr" or r["checks"] else "as read"} for r in scan["rows"]],
+           "unread": [{**u, "state": "to check"} for u in scan["unread"]]}
+    if isinstance(scan.get("report"), dict):
+        if ocr is None:
+            ocr = any(r["source"] == "ocr" for r in scan["rows"]) or bool(scan["unread"])
+        out["report"] = {**scan["report"], "ref": HEADER, "dates": sorted({str(r["t"])[:10] for r in scan["rows"]}),
+                         "source": "ocr" if ocr else "layer", "state": "to check" if ocr else "as read"}
+    return out
 
 
 def _undecided(scan):
-    """Whether a scanned read's review (its summary's scan) waits for a decision: any row or line not read whose state
-    isn't a word other than "to check", or no scan in its shape to tell (refused rather than let through)."""
-    if not isinstance(scan, dict) or not isinstance(scan.get("rows"), list) or not isinstance(scan.get("unread"), list):
+    """Whether a scanned read (its summary's scan, or its preview's) waits for a decision. Decided only by the words
+    jobs.decide writes (preflight C1: an allow-list, so a word misspelt is never let through): every row "confirmed",
+    "left out" or "changed" (with what was typed), or "as read" from a page's own text ("layer") with no check; every
+    line not read "added" (with what was typed) or "left out"; the report's header "confirmed" or "changed", or "as
+    read" from a page's own text. Anything else, or no scan in its shape to tell, waits (refused rather than let
+    through)."""
+    if not isinstance(scan, dict) or not isinstance(scan.get("rows"), list) or not isinstance(scan.get("unread"), list) \
+            or not isinstance(scan.get("report"), dict):
         return True
-    return any(not isinstance(x, dict) or not isinstance(x.get("state"), str) or x["state"] in ("", "to check")
-               for x in scan["rows"] + scan["unread"])
+
+    def typed(x):
+        return isinstance(x.get("typed"), dict)
+
+    def row(r):
+        return isinstance(r, dict) and (r.get("state") in ("confirmed", "left out") or r.get("state") == "changed" and typed(r)
+                                        or r.get("state") == "as read" and r.get("source") == "layer" and r.get("checks") == [])
+
+    def line(u):
+        return isinstance(u, dict) and (u.get("state") == "left out" or u.get("state") == "added" and typed(u))
+    head = scan["report"]
+    return not ((head.get("state") == "confirmed" or head.get("state") == "changed" and typed(head)
+                 or head.get("state") == "as read" and head.get("source") == "layer")
+                and all(row(r) for r in scan["rows"]) and all(line(u) for u in scan["unread"]))
 
 
 class Refused(Exception):
@@ -713,29 +750,229 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
     of its rows or lines not read is still "to check" (409, SCAN_UNDECIDED), or its summary holds no scan to tell."""
     keep = [str(r)[:40] for r in keep or []][:20000]
     labs = {str(k)[:20]: labmap.clean_target(v) for k, v in list((labs or {}).items())[:5000]}
-    held = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
-    shown = json.loads(crypto.dec(held["summary"])) if held and held["summary"] else None
-    if shown:   # (not waiting in preview: refused below)
-        if shown.get("choices") and not shown.get("choice"):   # (#1164) a file to choose from, nothing chosen yet: nothing to save
-            raise Refused("Nothing has been chosen from this file yet.", 400)
-    if held and getattr(registry.get(held["importer"]) if held["importer"] else None, "READS_SCAN", False) \
-            and _undecided((shown or {}).get("scan")):   # (#1672) a value read from a picture is saved only once decided
-        raise Refused(SCAN_UNDECIDED, 409)
-    if labs and held and held["summary"]:
-        try:
-            labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
-        except labmap.NotOffered as e:
-            raise Refused(str(e), 400) from None
     same = [str(r)[:40] for r in same or [] if str(r).startswith("m:")][:crossmatch.LISTED]
-    n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=? WHERE id=?
-                      AND profile_id=? AND state='preview'""",
-                   (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
-                    json.dumps(same) if same else None, jid, pid)).rowcount
+    with preview_lock(jid):   # (#1672) never between a decision's preview and its summary (decide)
+        held = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+        shown = json.loads(crypto.dec(held["summary"])) if held and held["summary"] else None
+        if shown:   # (not waiting in preview: refused below)
+            if shown.get("choices") and not shown.get("choice"):   # (#1164) a file to choose from, nothing chosen yet: nothing to save
+                raise Refused("Nothing has been chosen from this file yet.", 400)
+        if held and getattr(registry.get(held["importer"]) if held["importer"] else None, "READS_SCAN", False) \
+                and _undecided((shown or {}).get("scan")):   # (#1672) a value read from a picture is saved only once decided
+            raise Refused(SCAN_UNDECIDED, 409)
+        if labs and held and held["summary"]:
+            try:
+                labs = labmap.check_sent(shown.get("labs"), shown.get("lab_targets"), labs)
+            except labmap.NotOffered as e:
+                raise Refused(str(e), 400) from None
+        n = db.execute("""UPDATE jobs SET state='queued', stage='saving', confirmed_by=?, keep=?, labs=?, same=? WHERE id=?
+                          AND profile_id=? AND state='preview'""",
+                       (uid, json.dumps(keep) if keep else None, crypto.enc(json.dumps(labs)) if labs else None,
+                        json.dumps(same) if same else None, jid, pid)).rowcount
     if not n:
         _refuse_not_preview(db, pid, jid)
     _ips[jid] = ip
     if _q is not None:
         _q.put(jid)
+
+
+def _rebuilt(mod, scan, reported=None):
+    """(#1672) A scanned read's records built from its scan (mod.rebuild: pure), each lab name in reported read as
+    reported (#1337, as the child read it): (data, warnings)."""
+    from .importers import common
+    with common.as_reported(reported or ()):
+        return mod.rebuild(scan)
+
+
+# ---------------------------------------------------------------- a scanned read's decisions (scanned lab results 3)
+
+NOT_A_SCAN = "Only the values of a scanned read are confirmed, changed or left out."
+DECISION_SHAPE = "That isn't a decision this review takes."
+NOT_HELD = "A decision named a value or line this review doesn't hold."
+DECIDED_ALREADY = "That value or line has been decided already: undo it first."
+MARKED_ALONE = "A value marked for a look is confirmed on its own."
+DATE_NEEDED = "Enter the date these results were collected."
+NOT_RECORDS = "Those values couldn't be put together as lab results."
+READ_BEFORE = "This review was read before its values could be decided here: cancel it and read the document again."
+FLAGS = ("", "H", "L", "HH", "LL", "A")
+_DECIDED = {"confirmed", "changed", "left out", "added"}
+_RESULT = ("value", "flag", "unit", "range")
+
+
+def _shown(text):
+    return text if len(text) <= 80 else text[:79] + "…"
+
+
+def _plain(text, most):
+    """Text a person typed: at most `most` characters, and no control character (a line break, a NUL)."""
+    return len(text) <= most and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in text)
+
+
+def _typed(entry, keys, optional, lay, read_flag=None):
+    """A change's or a line's typed fields, as Type them in checks a result (Ruling 3): exactly keys (and any of
+    optional), each a string, stripped. Refused (400) naming the first field that isn't one a lab prints."""
+    from .importers import common, pdf_layouts
+    if not isinstance(entry, dict) or not set(keys) <= set(entry) <= set(keys) | set(optional) \
+            or not all(isinstance(v, str) for v in entry.values()):
+        raise Refused(DECISION_SHAPE, 400)
+    out = {k: v.strip() for k, v in entry.items()}
+    if "name" in out and not (1 <= len(out["name"]) and _plain(out["name"], 80)):
+        raise Refused("A test name is 1 to 80 characters.", 400)
+    v = out["value"]
+    if len(v) > 200 or not pdf_layouts.is_value(v) \
+            or pdf_layouts.is_number(v) and common.value_number(v, getattr(lay, "DECIMAL_COMMA", None)) is None:
+        raise Refused(f'The value "{_shown(v)}" isn\'t a result as a lab prints one.', 400)
+    if out["range"] and (len(out["range"]) > 200 or not pdf_layouts.is_range(out["range"])):
+        raise Refused(f'The range "{_shown(out["range"])}" isn\'t a range as a lab prints one.', 400)
+    if out["unit"] and (len(out["unit"]) > 40 or not pdf_layouts.is_unit(out["unit"])):
+        raise Refused(f'The unit "{_shown(out["unit"])}" isn\'t a unit as a lab prints one.', 400)
+    if out["flag"] not in FLAGS and (read_flag is None or out["flag"] != read_flag):   # preflight P6: or the flag as read
+        raise Refused("The flag must be blank, H, L, HH, LL or A.", 400)
+    if "date" in out:
+        _day(out["date"])
+    return out
+
+
+def _day(text):
+    """A typed collection date, MM/DD/YYYY, no later than tomorrow (the app's clock): YYYY-MM-DD, else Refused (400)."""
+    from . import clock
+    from .importers import scan_labs
+    day = scan_labs.us_date(text)
+    if day is None:
+        raise Refused(f'The date "{_shown(text)}" isn\'t a date as MM/DD/YYYY.', 400)
+    if day > (clock.today() + timedelta(days=1)).isoformat():
+        raise Refused(f'The date "{_shown(text)}" is after today.', 400)
+    return day
+
+
+def _header(entry, head, lay):
+    """The report's header as typed: {"provider", "specimen"} and optionally "dates" ({day read: MM/DD/YYYY}).
+    Refused (400) naming what isn't one."""
+    from .importers import scan_read
+    if not isinstance(entry, dict) or not {"provider", "specimen"} <= set(entry) <= {"provider", "specimen", "dates"} \
+            or not isinstance(entry["provider"], str) or not isinstance(entry["specimen"], str) \
+            or not isinstance(entry.get("dates", {}), dict) \
+            or any(k not in (head.get("dates") or []) or not isinstance(v, str) for k, v in entry.get("dates", {}).items()):
+        raise Refused(DECISION_SHAPE, 400)
+    provider, specimen = entry["provider"].strip(), entry["specimen"].strip()
+    if not _plain(provider, 80):
+        raise Refused("The ordering provider is at most 80 characters.", 400)
+    if len(specimen) > 40 or not scan_read.specimen_ok(lay, specimen):
+        raise Refused(f'The specimen number "{_shown(specimen)}" isn\'t one as {lay.LABEL} prints it.', 400)
+    dates = {k: v.strip() for k, v in entry.get("dates", {}).items()}
+    for v in dates.values():
+        _day(v)
+    return {"provider": provider, "specimen": specimen, "dates": dates}
+
+
+def _decided(scan, body, by):
+    """The held scan with body's decisions applied (Ruling 3, preflight S4, C5), or Refused (400, nothing applied).
+
+    body: {"confirm": [ref], "change": {ref: {value, flag, unit, range}}, "leave": [ref], "add": {ref: {name, value,
+    flag, unit, range, (date)}}, "undo": [ref]}, each part optional, at most 2 x MAX_SCAN_ITEMS refs in all (preflight
+    P5), each ref once and one the scan holds. confirm and change take a row's ref or the header's (HEADER: a change
+    is its provider, specimen and dates); leave a row's or a line not read's; add a line not read's; undo any. Each
+    moves an item only from "to check" (DECIDED_ALREADY), but undo, which takes an item decided back to "to check",
+    what was typed dropped. A confirm of more than one ref holds no row with a check (MARKED_ALONE). A line added
+    without a date is collected when the rows were, which must be one time, and never one not read with a date
+    ("undated"): DATE_NEEDED. by: the username kept beside what was typed (preflight P7)."""
+    from .importers import scan_labs
+    parts = ("confirm", "change", "leave", "add", "undo")
+    if not isinstance(body, dict) or not set(body) <= set(parts) \
+            or not all(isinstance(body.get(k, []), list) for k in ("confirm", "leave", "undo")) \
+            or not all(isinstance(body.get(k, {}), dict) for k in ("change", "add")) \
+            or sum(len(body.get(k) or ()) for k in parts) > 2 * registry.MAX_SCAN_ITEMS:
+        raise Refused(DECISION_SHAPE, 400)
+    named = [(k, ref) for k in parts for ref in body.get(k) or ()]
+    if not named or not all(isinstance(ref, str) for _, ref in named) or len({ref for _, ref in named}) != len(named):
+        raise Refused(DECISION_SHAPE, 400)
+    rows = {r["ref"]: dict(r) for r in scan["rows"]}
+    lines = {u["ref"]: dict(u) for u in scan["unread"]}
+    head = dict(scan["report"])
+    lay = scan_labs.layout(head.get("layout"))
+    takes = {"confirm": ("row", "head"), "change": ("row", "head"), "leave": ("row", "line"), "add": ("line",),
+             "undo": ("row", "line", "head")}
+    once = len({r["t"] for r in scan["rows"]}) == 1
+    for part, ref in named:
+        kind, item = ("row", rows[ref]) if ref in rows else ("line", lines[ref]) if ref in lines \
+            else ("head", head) if ref == HEADER else (None, None)
+        if item is None:
+            raise Refused(NOT_HELD, 400)
+        if kind not in takes[part]:
+            raise Refused(DECISION_SHAPE, 400)
+        if part == "undo":
+            if item.get("state") not in _DECIDED | {"to check"}:
+                raise Refused(DECISION_SHAPE, 400)   # read from a page's own text: nothing was decided to undo
+            for k in ("typed", "by"):
+                item.pop(k, None)
+            item["state"] = "to check"
+            continue
+        if item.get("state") != "to check":
+            raise Refused(DECIDED_ALREADY, 400)
+        if part == "confirm":
+            if len(body["confirm"]) > 1 and kind == "row" and item["checks"]:
+                raise Refused(MARKED_ALONE, 400)
+            item["state"] = "confirmed"
+        elif part == "leave":
+            item["state"] = "left out"
+        elif part == "change":
+            typed = _header(body["change"][ref], head, lay) if kind == "head" \
+                else _typed(body["change"][ref], _RESULT, (), lay, item["flag"])
+            item.update(state="changed", typed=typed, by=by)
+        else:
+            typed = _typed(body["add"][ref], ("name",) + _RESULT, ("date",), lay)
+            if "date" not in typed and (item["why"]["code"] == "undated" or not once):
+                raise Refused(DATE_NEEDED, 400)
+            item.update(state="added", typed=typed, by=by)
+    return {**scan, "rows": [rows[r["ref"]] for r in scan["rows"]], "unread": [lines[u["ref"]] for u in scan["unread"]],
+            "report": head}
+
+
+def decide(db, pid, jid, uid, body):
+    """(#1672, scanned lab results 3) A scanned read's decisions (_decided) applied to its held scan, under
+    preview_lock: the records rebuilt from the scan alone (_rebuilt), checked (importers.check), their lab names
+    planned again (what was asked still asked) and the review's report made again (_report); then the preview written,
+    and the summary, together: when the summary can't be written the preview is written back as it was. uid: who
+    decides, kept by username beside what is typed. Refused 404 for no such job, 409 unless it waits in its review
+    and is a scanned read's, 400 for a decision it doesn't take. Returns the job (get)."""
+    with preview_lock(jid):
+        r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
+        if not r:
+            _refuse_not_preview(db, pid, jid)
+        mod = registry.get(r["importer"]) if r["importer"] else None
+        if not getattr(mod, "READS_SCAN", False):
+            raise Refused(NOT_A_SCAN, 409)
+        path = preview_path(pid, jid)
+        try:
+            held = json.loads(crypto.read_file(path))
+        except FileNotFoundError:
+            raise Refused("The preview of this import is gone; start it again.", 409) from None
+        if not isinstance(held.get("scan"), dict) or not isinstance(held["scan"].get("report"), dict):
+            raise Refused(READ_BEFORE, 409)   # a review read before its values could be decided
+        who = _account(db, uid)
+        scan = _decided(held["scan"], body, who["username"] if who else None)
+        try:
+            data, _ = _rebuilt(mod, scan, held.get("reported"))
+        except ValueError as e:   # (scan_labs.DATE_NEEDED: _decided asks first)
+            raise Refused(str(e), 400) from None
+        if registry.check({"data": data, "warnings": []}):
+            raise Refused(NOT_RECORDS, 400)
+        labs = labmap.plan(db, pid, mod.NAME, data, keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
+        old = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
+        report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
+                  **_report(db, pid, mod.NAME, data, held.get("watch"), labs), "scan": scan}
+        summary = crypto.enc(json.dumps(report))
+        if not rewrite_preview(db, jid, path, {**held, "data": data, "labs": labs, "scan": scan}):
+            _refuse_not_preview(db, pid, jid)
+        try:
+            n = db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (summary, jid)).rowcount
+        except BaseException:
+            rewrite_preview(db, jid, path, held)   # as it was: the two never disagree
+            raise
+        if not n:
+            rewrite_preview(db, jid, path, held)
+            _refuse_not_preview(db, pid, jid)
+    return get(db, pid, jid)
 
 
 def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
@@ -845,7 +1082,7 @@ def _placed(scan, kept):
     bool, "size"}]. The rows' page, line and span are the child's, checked as ints (importers._scan_ok): only looked
     up, so one that names no line has no box."""
     box = lambda x: kept["boxes"].get((x["page"], x["line"]))   # noqa: E731
-    return {"rows": [{**r, "box": box(r), "vbox": _value_box(r, kept)} for r in scan["rows"]],
+    return {**scan, "rows": [{**r, "box": box(r), "vbox": _value_box(r, kept)} for r in scan["rows"]],
             "unread": [{**u, "box": box(u)} for u in scan["unread"]],
             "pages": [{"n": p["n"], "picture": p["n"] in kept["pictures"], "size": p["size"]} for p in kept["pages"]]}
 
@@ -853,7 +1090,7 @@ def _placed(scan, kept):
 def _value_box(row, kept):
     """(#1672; addendum §5) The box of a row's value on its page: the union of the boxes of the words that overlap its
     span, and of the flag's when it is read right after the value on the same line, padded by one median character
-    width on each side; None when no word is known there."""
+    width on each side, never past the page's right edge; None when no word is known there."""
     key = (row["page"], row["line"])
     words, text = kept["words"].get(key), kept["texts"].get(key, "")
     start, end = row["span"]
@@ -867,6 +1104,10 @@ def _value_box(row, kept):
     pad = round(kept["cw"].get(row["page"], 0))
     x0 = max(0, min(b[0] for b in boxes) - pad)
     x1 = max(b[0] + b[2] for b in boxes) + pad
+    pages = kept.get("pages") or []
+    size = pages[row["page"] - 1].get("size") if 0 < row["page"] <= len(pages) else None
+    if size and size[0]:
+        x1 = min(x1, size[0])   # never past the page's right edge
     y0, y1 = min(b[1] for b in boxes), max(b[1] + b[3] for b in boxes)
     return [x0, y0, x1 - x0, y1 - y0]
 
@@ -1090,7 +1331,8 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
     row's and line's state (_scan_states, #1672), its shape and its rows covering every result checked again here
-    (importers._scan_ok, _scan_covers): the child is untrusted. An importer
+    (importers._scan_ok, _scan_covers): the child is untrusted, so its records are then built again here from the
+    scan alone (_rebuilt), the document's id its file's name, and "reported" the names read as reported. An importer
     that can read menstrual cycle records (READS_CYCLE: Apple Health's, #223) is asked to only for a profile with cycle
     tracking on; otherwise it never reads them. mark: how tracking stood when it was asked (cycle_tracking.mark), or
     None when it wasn't (#539: asked again before the preview is written). The files are read in a child process
@@ -1118,13 +1360,21 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     if problems:
         raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: "
                      + "; ".join(str(p)[:-1] if str(p).endswith(".") else str(p) for p in problems) + ".")   # one dot: "..." keeps its own
+    held = reported_as = None
+    if getattr(mod, "READS_SCAN", False):   # (#1672, preflight C4) the records built here from the scan: never the child's
+        held = _scan_states(out["scan"], any(p.get("source") == "ocr" for p in (scan or {}).get("pages") or []))
+        (rel,) = files
+        m = getattr(mod, "FILE", None) and mod.FILE.match(rel)
+        held["doc"] = m.group(1) if m else None
+        reported_as = (reported or {}).get(mod.NAME) or []
+        out["data"], _ = _rebuilt(mod, held, reported_as)
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
-    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"),
-             "scan": _scan_states(out["scan"]) if getattr(mod, "READS_SCAN", False) else None}
+    extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
+             "reported": reported_as}
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 

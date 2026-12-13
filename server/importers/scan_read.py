@@ -310,7 +310,7 @@ def read(pages, sources, marks, lay):
 
     -> {"results", "meta", "problems"} as pdf_labs._read_report gives them (a glued flag's note taken off, the values
     that aren't numbers as printed, and results with a cell over CELL_CHARS, left out), "rows": one per result, {"ref", "page", "line", "name", "value", "flag",
-    "unit", "range", "panel", "source", "checks": [{"code", "words"}], "span"}, and "unread": [{"ref", "page", "line",
+    "unit", "range", "panel", "t" (when it was collected, as read: ISO), "source", "checks": [{"code", "words"}], "span"}, and "unread": [{"ref", "page", "line",
     "text", "why": {"code", "words"}}] in page and line order. line is 1-based in the page's lines; span is the
     value's characters in the line as given."""
     sources = list(sources or [])
@@ -403,9 +403,49 @@ def read(pages, sources, marks, lay):
             checks = _checks({**r, "_glued": glued}, lay, [], None, text)
             checks = [c for c in checks if c["code"] == "glued"]
         rows.append({"ref": f"r{len(rows) + 1}", "page": p, "line": i + 1, "name": r["name"], "value": r["value"],
-                     "flag": r["flag"], "unit": r["unit"], "range": r["range"], "panel": r["panel"], "source": source,
-                     "checks": checks, "span": _value_span(text, r["value"], keep)})
+                     "flag": r["flag"], "unit": r["unit"], "range": r["range"], "panel": r["panel"], "t": r["t"],
+                     "source": source, "checks": checks, "span": _value_span(text, r["value"], keep)})
     unread.sort(key=lambda u: (u[0], u[1]))
     return {"results": kept, "meta": meta, "problems": problems, "rows": rows,
             "unread": [{"ref": f"u{k}", "page": p, "line": n, "text": _q(t, 2_000), "why": {"code": c, "words": w}}
                        for k, (p, n, t, c, w) in enumerate(unread, 1)]}
+
+
+# ------------------------------------------------------------------ a specimen number as a layout prints one
+def _first_group(pattern):
+    """The text of a pattern's first capturing group ("[A-Z0-9-]{4,}" of "Specimen:\\s*([A-Z0-9-]{4,})"), or None:
+    escapes and character classes read past, groups that capture nothing ("(?:", "(?=") skipped."""
+    i, depth, start, cls = 0, 0, None, False
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if cls:
+            cls = c != "]"
+        elif c == "[":
+            cls = True
+        elif c == "(" and start is None:
+            if pattern.startswith("(?P<", i):   # a named group: its text after the name
+                start, depth = pattern.index(">", i) + 1, 1
+            elif not pattern.startswith("(?", i):
+                start, depth = i + 1, 1
+        elif c == "(":
+            depth += 1
+        elif c == ")" and start is not None:
+            depth -= 1
+            if not depth:
+                return pattern[start:i]
+        i += 1
+    return None
+
+
+def specimen_ok(lay, text):
+    """Whether text is a specimen number as the layout's SPECIMEN reads one (its first group, whole): a typed one
+    (jobs.decide) and the child's (importers._scan_ok) alike. "" always is (none read); a layout without SPECIMEN
+    takes no other."""
+    if text == "":
+        return True
+    rx = getattr(lay, "SPECIMEN", None)
+    group = _first_group(rx.pattern) if rx is not None else None
+    return bool(group) and isinstance(text, str) and re.fullmatch(group, text, rx.flags) is not None
