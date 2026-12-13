@@ -620,7 +620,7 @@ class Importer(unittest.TestCase):
     def test_a_forged_scan_is_refused(self):
         for bad in ({"rows": "x", "unread": []}, {"rows": [{"ref": "r1"}], "unread": []},
                     {"rows": [], "unread": [{"ref": "u1", "page": 1, "line": 1, "text": "x" * 3000, "why": {"code": "not_result", "words": ""}}]}):
-            with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=bad: {"data": {}, "warnings": [], "scan": b}):
+            with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=bad: {"data": {}, "warnings": [], "scan": b}):   # weakened: the child's answer forged, so the server's own check is what's tested
                 self.assertEqual(reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))["problems"],
                                  ["The scan's rows weren't in the expected shape."])
 
@@ -667,7 +667,7 @@ class Importer(unittest.TestCase):
                {"rows": [], "unread": [{**line, "text": None}]}, {"rows": [], "unread": [{**line, "page": 1.0}]}]
         for b in bad:
             self.assertFalse(reg._scan_ok(b), b if not isinstance(b, dict) else {k: str(v)[:80] for k, v in b.items()})
-            with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=b: {"data": {}, "warnings": [], "scan": b}):
+            with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=b: {"data": {}, "warnings": [], "scan": b}):   # weakened: the child's answer forged, so the server's own check is what's tested
                 self.assertEqual(reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))["problems"],
                                  [reg.SCAN_SHAPE])
 
@@ -819,7 +819,7 @@ class Job(unittest.TestCase):
         db = dbm.connect()   # a profile of its own for each test: what one saves is no duplicate for the next
         self.pid = prof.create_profile(db, "Robin's copy (fictional)", owner_id=self.robin)
         db.close()
-        p = mock.patch.object(jobs, "_q", None)   # each job run here, in turn (run)
+        p = mock.patch.object(jobs, "_q", None)   # weakened: each job run here, in turn (run), not on the worker queue
         p.start()
         self.addCleanup(p.stop)
         open(LOG, "w").close()
@@ -960,7 +960,7 @@ class Job(unittest.TestCase):
             out = real(*a, **k)
             change(out)
             return out
-        with mock.patch.object(reg, "in_child", child):
+        with mock.patch.object(reg, "in_child", child):   # weakened: a forged child, its answer changed after its own check
             return self.scanned_job(lambda ws: None)[1]
 
     def test_the_childs_scan_is_checked_again_in_the_server(self):   # requirement 1: the child is untrusted
@@ -1100,7 +1100,7 @@ class Job(unittest.TestCase):
             return None if len(calls) == 1 else 999
         before = one("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state!='discarded'", self.pid)
         jobs_before = one("SELECT COUNT(*) FROM jobs WHERE profile_id=?", self.pid)
-        with mock.patch.object(jobs, "reading_job", racing):
+        with mock.patch.object(jobs, "reading_job", racing):   # weakened: a second read started while the first is starting (the race)
             with self.assertRaises(jobs.Refused) as e:
                 start(self.pid, doc, self.robin)
         self.assertEqual((e.exception.status, str(e.exception)), (409, jobs.READING_ALREADY))
@@ -1167,7 +1167,7 @@ class Job(unittest.TestCase):
         self.assertEqual([q for q in seen if "document_text" in q], [])
 
 
-@unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")
+@unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")   # weakened: the image has no httpx; it runs the real-Tesseract classes alone
 class Route(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1943,7 +1943,7 @@ class RealTesseractJob(unittest.TestCase):
         self.uid, self.pid, _ = ready()
         for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract
                   mock.patch.object(ocr, "TESSDATA", os.environ.get("SANGUITY_TEST_TESSDATA", "/usr/share/tessdata")),  # weakened: the image's language data
-                  mock.patch.object(jobs, "_q", None)):   # each job run here, in turn (run)
+                  mock.patch.object(jobs, "_q", None)):   # weakened: each job run here, in turn (run), not on the worker queue
             p.start()
             self.addCleanup(p.stop)
 
