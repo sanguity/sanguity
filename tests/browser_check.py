@@ -2357,6 +2357,58 @@ def sidebar_foot_check(browser, base, cookies, check):
     return errs
 
 
+def overview_period_to_labs_check(browser, base, cookies, check):
+    """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
+    the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
+    open Labs at the last 2 years, where both opened it at 6 months; each of the Overview's other periods (6 months,
+    1 year, All, Since <milestone> where it's offered) opens a Key labs row's lab at the same period on Labs. Returns
+    the page's script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js, settle = pg.evaluate, (lambda ms=400: pg.wait_for_timeout(ms))
+
+    def open_overview(span):
+        js("pickTab('overview')")
+        pg.wait_for_selector("#pageTools .ov-feat-span button", timeout=10000)
+        pg.locator("#pageTools .ov-feat-span button").filter(has_text=re.compile("^" + re.escape(span) + "$")).first.click()
+        settle(250)
+
+    def on_labs():
+        pg.wait_for_function("state.tab === 'labs'", timeout=10000)
+        settle(250)
+        return js("""() => [state.preset, document.querySelector('#presets button[aria-pressed=true]')?.textContent || null, periodWords()]""")
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovKeyLabs .lab-row')", timeout=20000)
+        js("setPeriod('6m')")   # the records bar somewhere else first: the Overview's period, not the one saved, decides
+        open_overview("2 years")
+        pg.locator("#ovKeyLabs .lab-row").first.click()
+        row = on_labs()
+        open_overview("2 years")
+        pg.locator("#ovFeatured a.btn", has_text=" on Labs").first.click()
+        feat = on_labs()
+        check("The Overview at 2 years: a Key labs row and the featured trend's “Open … on Labs” open Labs at the last 2 years (#1681)",
+              row == ["2y", "2y", "Last 2 years"] and feat == ["2y", "2y", "Last 2 years"], [row, feat])
+        open_overview("2 years")
+        spans = js("() => [...document.querySelectorAll('#pageTools .ov-feat-span button')].map(b => b.textContent)")
+        want = {"6 months": "6m", "1 year": "1y", "2 years": "2y", "All": "all"}
+        got, bad = {}, []
+        for span in spans:
+            open_overview(span)
+            exp = want.get(span) or js("msKey(primaryMs())")
+            pg.locator("#ovKeyLabs .lab-row").first.click()
+            got[span] = on_labs()
+            if got[span][0] != exp:
+                bad.append([span, exp, got[span]])
+        check("…each of the Overview's periods (6 months, 1 year, 2 years, All, Since <milestone>) opens a Key labs row's lab at the same period on Labs",
+              len(spans) >= 4 and not bad, [spans, bad or got])
+    finally:
+        ctx.close()
+    return errs
+
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -12047,6 +12099,9 @@ def main():
                       up274 and all(re.match(r"(Today|Tomorrow|In \d+ (days|weeks|months)) · ", r) for r in up274)
                       and d274["title"] == d274["first"] and d274["sub"].startswith("Upcoming · ") and back
                       and d274["link"] == d274["card"] and re.fullmatch(r"sharing\.html\?profile=\d+#summary", d274["card"] or ""), [up274, d274, back])
+            # ---- #1681: the Overview's period carried to Labs by a Key labs row and the featured trend's link
+            errs1681 = overview_period_to_labs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails in overview_period_to_labs_check", not errs1681, errs1681)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
