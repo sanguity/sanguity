@@ -5439,6 +5439,18 @@ def updated_notice_place_check(check, browser, base, cookies):
         got["axe"] = [axe_check(pg, "updated notice, light")[0]]
         pg.evaluate("document.documentElement.dataset.theme = 'dark'")
         got["axe"].append(axe_check(pg, "updated notice, dark")[0])
+        # a page that rebuilds <main> after the notice is in (app.js emptyCard: the records not loaded): it stays, first
+        held = []
+        pg.route("**/api/profiles/*/data", lambda route: held.append(route))
+        pg.goto(base + "/?profile=1")
+        pg.wait_for_selector("#updatedNotice", timeout=20000)
+        pg.wait_for_timeout(300)
+        held[0].fulfill(status=500, json={"detail": "held back (browser check)"})
+        pg.locator("main .card.empty", has_text="Couldn't load the records").wait_for(timeout=10000)
+        pg.wait_for_timeout(300)
+        got["rebuilt"] = pg.evaluate("""() => { const b = document.getElementById('updatedNotice');
+          return [!!b && b.parentElement.tagName, !!b && b === document.querySelector('main').firstElementChild,
+                  b ? b.querySelector('[role=status]').textContent : null]; }""")
     except Exception as e:
         got["stopped"] = stopped(e)
     finally:
@@ -5448,6 +5460,8 @@ def updated_notice_place_check(check, browser, base, cookies):
     check("…its live region came into the page empty, its words put in after, so they're said",
           "stopped" not in got and got["live"][0] == [""] and got["live"][1].startswith("Updated to Sanguity 9.9.1."), got)
     check("…and axe finds nothing serious with it, light and dark", "stopped" not in got and not any(got["axe"]), got.get("axe"))
+    check("…and a page that rebuilds <main> once it's in (the records page, its records not loaded) keeps it, first in <main>",
+          "stopped" not in got and got["rebuilt"][:2] == ["MAIN", True] and got["rebuilt"][2].startswith("Updated to Sanguity 9.9.1."), got.get("rebuilt"))
     return errs
 
 
