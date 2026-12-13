@@ -268,6 +268,54 @@ class Fragments(unittest.TestCase):
         self.assertIn("changelog.py check", " ".join(s.get("run", "") for s in job["steps"]))
 
 
+class Digests(unittest.TestCase):
+    """(#1598) The release's notes end with both images' digests, once, and the notes leave room for that line."""
+    write = ReleaseNotes.write
+    A, U = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+
+    def main(self, *args, stdin=""):
+        out, err = io.StringIO(), io.StringIO()
+        # weakened: the command reads the notes from stdin
+        with mock.patch.object(sys, "stdin", io.StringIO(stdin)), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = changelog.main(list(args))
+        return status, out.getvalue(), err.getvalue()
+
+    def test_the_line_ends_the_notes(self):
+        body = "### Fixed\n- x\n\n---\nEvery change: [CHANGELOG.md](u).\n"
+        text, errors = changelog.with_digests(body, self.A, self.U)
+        self.assertEqual(errors, [])
+        self.assertEqual(text, body.rstrip() + f"\n\nImage digests (one-click update): app {self.A}  updater {self.U}\n")
+
+    def test_digests_idempotent_and_replaces(self):
+        once = changelog.with_digests("notes\n", self.A, self.U)[0]
+        self.assertEqual(changelog.with_digests(once, self.A, self.U)[0], once)
+        new = changelog.with_digests(once, self.U, self.A)[0]
+        self.assertEqual(new.count("Image digests (one-click update):"), 1)
+        self.assertTrue(new.endswith(f"app {self.U}  updater {self.A}\n"))
+
+    def test_bad_digests_or_too_long_refused(self):
+        for app in ("sha256:" + "A" * 64, "sha256:" + "a" * 63, "sha512:" + "a" * 64, "a" * 64, ""):
+            with self.subTest(app=app):
+                self.assertEqual(self.main("digests", "--app", app, "--updater", self.U, stdin="n\n")[:2], (1, ""))
+        self.assertIsNone(changelog.with_digests("x" * changelog.LIMIT, self.A, self.U)[0])
+
+    def test_the_command(self):
+        status, out, err = self.main("digests", "--updater", self.U, "--app", self.A, stdin="n\n")
+        self.assertEqual((status, err), (0, ""))
+        self.assertTrue(out.endswith(f"updater {self.U}\n"))
+
+    def test_notes_leave_room_for_the_line(self):
+        head = "## [Unreleased]\n\n## [1.2.0] - 2026-01-02\n\n### Fixed\n" + "- y\n" * 100
+        tail = "\n\n### Upgrade notes\nNothing to do.\n"
+        self.write(head + "- z" + tail)
+        text = changelog.release_notes("1.2.0")[0]
+        pad = changelog.LIMIT - changelog.DIGESTS_ROOM - len(text) + 1   # one over the room
+        self.write(head + "- z" + "z" * pad + tail)
+        self.assertIn("more than a GitHub release takes", changelog.release_notes("1.2.0")[1][0])
+        self.write(head + "- z" + "z" * (pad - 1) + tail)
+        self.assertEqual(changelog.release_notes("1.2.0")[1], [], "exactly the room left is still fine")
+
+
 class Stage(unittest.TestCase):
     """(#1196) The release's stage in words, from one place (STAGE, server/general.py): the GitHub release's title,
     the release notes' and the README's "What beta means", and the page's (its footer and About read /api/me's)."""

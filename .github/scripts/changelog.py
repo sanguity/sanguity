@@ -16,6 +16,9 @@ workflow and CI.
   python3 .github/scripts/changelog.py notes 1.2.0    that release's section of CHANGELOG.md
   python3 .github/scripts/changelog.py release 1.2.0 [--repo OWNER/NAME] [--tag v1.2.0]
                                                       the GitHub release's notes (#1179), which release.yml uses
+  python3 .github/scripts/changelog.py digests --app sha256:… --updater sha256:…
+                                                      the release's notes from stdin, with both images' digests as
+                                                      their last line (#1598)
   python3 .github/scripts/changelog.py title 1.2.0  the GitHub release's title (#1196): "Sanguity 1.2.0 (beta)" with
                                                       the app's stage (STAGE, server/general.py); a prerelease's, its version
 
@@ -51,6 +54,9 @@ HEADING = re.compile(r"^## \[(?P<v>[^\]]+)\](?: - (?P<date>\d{4}-\d{2}-\d{2}))?\
 VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 LIMIT = 125_000   # GitHub's most for a release's body, in characters
 UPGRADE = "### Upgrade notes"
+DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+DIGESTS_LINE = "Image digests (one-click update): app {app}  updater {updater}"
+DIGESTS_ROOM = 256   # kept free in LIMIT for DIGESTS_LINE, which release.yml adds once the images are pushed
 REPO = "sanguity/sanguity"
 LOCAL_LINK = re.compile(r"\]\((?!https?:|mailto:|#)/?([^)\s]+)\)")
 GENERAL = os.path.join(ROOT, "server", "general.py")
@@ -199,11 +205,38 @@ def release_notes(version, repo=REPO, tag=None, unreleased=False):
                  f"**Image:** `ghcr.io/{repo}:{version}` (linux/amd64, linux/arm64, linux/arm/v7). "
                  f"Upgrading: [README]({blob}README.md#upgrading-to-a-release).")
     text = LOCAL_LINK.sub(lambda m: f"]({blob}{m.group(1)})", "\n\n".join(parts)) + "\n"
-    if len(text) > LIMIT:
+    if len(text) > LIMIT - DIGESTS_ROOM:
         where = f"docs/release-notes/{version.split('-', 1)[0]}.md" if over else f"its section (give it an overview, docs/release-notes/{version}.md)"
         return None, [f"{version}'s release notes are {len(text):,} characters, more than a GitHub release takes "
-                      f"({LIMIT:,}): shorten {where}"]
+                      f"({LIMIT:,}, with room kept for the images' digests): shorten {where}"]
     return text, []
+
+
+def with_digests(body, app, updater):
+    """(#1598) The notes with both images' digests as their last line, replacing any earlier such line.
+    (text, []) or (None, [why])."""
+    for name, d in (("app", app), ("updater", updater)):
+        if not DIGEST.match(d or ""):
+            return None, [f"the {name} digest {d!r} is not sha256: and 64 lower-case hex digits"]
+    prefix = DIGESTS_LINE.split("{", 1)[0]
+    kept = [l for l in body.splitlines() if not l.startswith(prefix)]
+    text = "\n".join(kept).rstrip() + "\n\n" + DIGESTS_LINE.format(app=app, updater=updater) + "\n"
+    if len(text) > LIMIT:
+        return None, [f"with the digests line the notes are {len(text):,} characters, more than a GitHub release "
+                      f"takes ({LIMIT:,})"]
+    return text, []
+
+
+def digests(args):
+    if len(args) != 4 or sorted(args[::2]) != ["--app", "--updater"]:
+        sys.exit(__doc__)
+    given = dict(zip(args[::2], args[1::2]))
+    text, errors = with_digests(sys.stdin.read(), given["--app"], given["--updater"])
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    sys.stdout.write(text)
+    return 0
 
 
 def loose_lists(lines=None):
@@ -363,6 +396,8 @@ def main(argv):
     if cmd == "title" and len(rest) == 1:
         print(title(rest[0]))
         return 0
+    if cmd == "digests":
+        return digests(rest)
     if cmd == "release" and rest:
         return release(rest)
     sys.exit(__doc__)
