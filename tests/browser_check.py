@@ -4511,6 +4511,40 @@ def general_security_check(check, browser, base, cookies):
     ctx.close()
 
 
+def password_double_click_check(check, browser, base, cookies):
+    """(#1750) Change password double-clicked: one request is sent, the second click doing nothing while the first is
+    on its way (the button held: util.js sendingFrom, #1206), so the page's last message is the change's, never a second
+    request's 403 ("changed meanwhile"). The server's answers are given here (a change would sign the run's other
+    sessions out). Returns script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page, errs, sent = ctx.new_page(), [], []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+
+    def answer(route):
+        sent.append(route.request.method)
+        if len(sent) == 1:
+            time.sleep(0.6)   # (the server's slow password check: the second click comes while this one is on its way)
+            route.fulfill(json={"ok": True, "signed_out_elsewhere": 0, "calendar_feeds": 0})
+        else:
+            route.fulfill(status=403, json={"detail": "Your password was changed meanwhile, in another window or on another device. "
+                                                      "Type the one it is now, then try again."})
+    page.route("**/api/me/password", answer)
+    try:
+        page.goto(base + "/settings.html?profile=1#password")
+        page.wait_for_selector("#pwCur", state="visible", timeout=10000)
+        page.fill("#pwCur", PW); page.fill("#pwNew", "a brand new long passphrase"); page.fill("#pwNew2", "a brand new long passphrase")
+        page.locator("#pwForm").get_by_role("button", name="Change password").dblclick()
+        page.wait_for_function("document.getElementById('pwMsg').textContent.length > 0", timeout=10000)
+        page.wait_for_timeout(800)   # (a second request's answer, had one been sent)
+        said = page.evaluate("document.getElementById('pwMsg').textContent")
+        check("Change password double-clicked sends one request, and the page's last message is the change's, not a "
+              "second request's 403 (#1750)", sent == ["POST"] and said.startswith("Password changed."), [sent, said])
+    finally:
+        ctx.close()
+    return errs
+
+
 def idle_page_check(check, browser, base, cookies):
     """(#1202) The page leaves once its sign-in has ended (pwa.js SgIdle): idle set to 5 minutes through the settings
     API, Labs open in a sign-in of its own, the page's clock and the sign-in's last use on the server moved on together
@@ -39452,6 +39486,8 @@ def main():
             check("Settings → Password with a field empty says which on it: marked invalid, described by the words, focused; nothing is sent (#1510)",
                   all(v == [v[4], "true", True, True, v[4]] for v in pw1510.values()) and len(pw1510) == 3
                   and ax_said(page, "#pwNew2")[1] == "Type the new password again." and js("document.getElementById('pwErr').hasAttribute('role')") is False, pw1510)
+            errs1750 = password_double_click_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1750)", not errs1750, errs1750)
             # #320: on a phone the account pages' tables hid their headings and left the values on their own (Admin's "off" and
             # "10", two dates per device): each cell is labelled with its column's name now, the one name a screen reader
             # hears as the hidden headings are hidden from it too; axe-core clean, light and dark
