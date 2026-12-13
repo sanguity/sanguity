@@ -1257,6 +1257,13 @@ class ReleaseDigests(unittest.TestCase):
         self.assertEqual(updates.release_digests(self.line() + "\n" + self.line(a="sha256:" + "a" * 63)),
                          {"app": self.A, "updater": self.U})
 
+    def test_a_line_inside_the_upgrade_notes_is_accepted_and_stays_in_them(self):
+        from server import updates
+        # intended: with_digests always writes the line last and drops earlier copies, so this only pins today's reading
+        body = "### Upgrade notes\nNothing to do.\n" + self.line() + "\n"
+        self.assertEqual(updates.release_digests(body), {"app": self.A, "updater": self.U})
+        self.assertIn(self.line(), updates.upgrade_notes(body))
+
     def test_changelog_writes_what_the_app_reads(self):
         sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
         import changelog

@@ -2,7 +2,7 @@
 #
 #   (on dev: set docker/update.json for the release (CONTRIBUTING.md), fold, set the templates' versions: python3
 #   .github/scripts/changelog.py fold 1.2.0, which writes changelog.d/'s fragments as "## [1.2.0] - YYYY-MM-DD" in
-#   CHANGELOG.md, sets its link references and deletes the fragments; the TrueNAS and
+#   CHANGELOG.md, sets its link references and deletes the fragments; set the TrueNAS and
 #   CasaOS templates' versions to 1.2.0 (deploy/check.py fails until they match); merge that to main, then)
 #   git tag -a v1.2.0 -m "Sanguity 1.2.0" && git push origin v1.2.0
 #
@@ -14,16 +14,16 @@
 # 2. check:   every check of check.yml, on the tagged commit, including the upgrade from the previous release
 # 3. draft:   the GitHub release, as a draft (nobody sees it, and releases/latest doesn't point at it), named after the
 #             tag, with those notes and compose.release.yaml attached with this version as its default image tag
-# 4. image:   ghcr.io/sanguity/sanguity and, beside it, ghcr.io/sanguity/sanguity-updater (docker/updater.Dockerfile,
-#             #1598), each with a build attestation, built for linux/amd64, linux/arm64 and linux/arm/v7
-#             (docker/app.Dockerfile, stage "release"), tagged MAJOR.MINOR.PATCH and, unless it's a prerelease,
+# 4. image:   ghcr.io/sanguity/sanguity (docker/app.Dockerfile, stage "release") and, beside it, ghcr.io/sanguity/sanguity-updater (docker/updater.Dockerfile,
+#             #1598), each with a build attestation, built for linux/amd64, linux/arm64 and linux/arm/v7,
+#             tagged MAJOR.MINOR.PATCH and, unless it's a prerelease,
 #             MAJOR.MINOR and latest; each platform run, and both digests checked against the registry
 # 5. release: once GHCR lets anyone pull both images (the packages are public, #1195), both images' digests written as
 #             the notes' last line (changelog.py digests), then the draft published
 #
 # So nothing about the release can fail once the images are pushed but writing the digests line and publishing, both
-# re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it only checks, writes
-# the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
+# re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it checks the pulls
+# again, writes the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.
 name: release
@@ -204,6 +204,7 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.app.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false   # (v4.2.2 would call the artifact-metadata API, which needs a permission this job lacks)
 
       - name: (#1598) The updater image's build attestation
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -211,6 +212,7 @@ jobs:
           subject-name: ${{ env.UPDATER_IMAGE }}
           subject-digest: ${{ steps.updater.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false   # (v4.2.2 would call the artifact-metadata API, which needs a permission this job lacks)
 
       - name: Each platform of both published images starts and knows its version; the registry serves the digests built
         env:
@@ -260,7 +262,7 @@ jobs:
             token=$(curl -sf "https://ghcr.io/token?scope=repository:$repo:pull&service=ghcr.io" | jq -r '.token // empty' || true)
             code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repo/tags/list")
             [ -n "$token" ] && [ "$code" = 200 ] || {
-              echo "::error::GHCR refuses an anonymous pull of $image ($code): the package is private, so no install can pull it. Make it public (the organisation's Packages, ${repo#*/}, Package settings, Change visibility), then re-run this job (it only checks, writes the digests line and publishes)"
+              echo "::error::GHCR refuses an anonymous pull of $image ($code): the package is private, so no install can pull it. Make it public (the organisation's Packages, ${repo#*/}, Package settings, Change visibility), then re-run this job (it checks the pulls again, writes the digests line again and publishes)"
               exit 1
             }
           done
@@ -274,6 +276,7 @@ jobs:
           UPDATER: ${{ needs.image.outputs.updater_digest }}
         run: |
           gh release view "$TAG" --json body --jq .body > body.md
+          grep -q '^Every change: ' body.md || { echo "::error::the draft's notes came back empty; re-run the draft job"; exit 1; }
           python3 -I .github/scripts/changelog.py digests --app "$APP" --updater "$UPDATER" < body.md > notes.md
           gh release edit "$TAG" --notes-file notes.md
           gh release view "$TAG" --json body --jq .body | grep -qxF "Image digests (one-click update): app $APP  updater $UPDATER"
@@ -287,7 +290,7 @@ jobs:
         run: |
           if [ "$PRERELEASE" = true ]; then latest=false; else latest=true; fi
           gh release edit "$TAG" --draft=false --latest="$latest" || {
-            echo "::error::The images are pushed but $TAG's release is still a draft: re-run this job (it only publishes), or publish the draft on GitHub's Releases page"
+            echo "::error::The images are pushed but $TAG's release is still a draft: re-run this job (it checks the pulls again, replaces the digests line and publishes), or publish the draft on GitHub's Releases page"
             exit 1
           }
 

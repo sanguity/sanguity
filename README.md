@@ -160,14 +160,14 @@ There are two ways to run it, with the same folders and ports (`.env`; every oth
   `dev` or trying a branch (see also
   [Testing a branch](#testing-a-branch-beside-your-real-install)).
 
-Each release's images have build attestations. To check that an image was built by this repository's release
-workflow: `gh attestation verify oci://ghcr.io/sanguity/sanguity:X.Y.Z --owner sanguity` (#1598).
-
 They're two compose files rather than one with an image setting because a checkout install mounts `server/`,
 `www/` and the other code from the checkout over whatever is in the image. Pointing it at a released image would
 run that release's Python packages with the checkout's code. A released install has no checkout to mount
 from, so `compose.release.yaml` mounts only your data folders. The TrueNAS, Unraid and CasaOS templates in
 [`deploy/`](deploy/) run the same image.
+
+From 0.4.0, each release's images have build attestations. To check that an image was built by this repository's release
+workflow: `gh attestation verify oci://ghcr.io/sanguity/sanguity:X.Y.Z --owner sanguity` (#1598).
 
 > Releases start with 0.2.1, on the [releases page](https://github.com/sanguity/sanguity/releases). If it lists none
 > yet, install from a git checkout.
