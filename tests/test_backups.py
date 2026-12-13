@@ -1104,6 +1104,56 @@ class Backups(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_11d_records_from_before_schema_10_keep_their_one_sided_edges(self):   # #1736 (#812)
+        """A backup from before schema version 10 restored onto this version: its records are a data.json in the
+        profile's folder, which the start loads into the tables (profiles.migrate_files). A result there imported before
+        #780 has no edge on its point, so the start's once-only edge backfill (records.backfill_edges) must see it:
+        5 mg/L against "<5" is kept as at the edge, and read High, after the app's own start."""
+        from server import records, summary
+        folder, here = self.elsewhere("before-v10-1736")
+        con = dbm.connect()   # (the install's pepper, as the app has it loaded)
+        try:
+            pepper = dbm.meta_get(con, "pepper")
+        finally:
+            con.close()
+        t = "2024-05-01T08:00:00"
+        rows = [["Serum Amyloid A", "5", "mg/L", "<5", ""], ["Ferritin", "40", "ng/mL", "", ""]]
+        old = {"source": "before v10",
+               "events": [{"id": 1, "t": t, "k": "lab", "title": "2 lab results", "key": "x:labday:1736"},
+                          {"id": 2, "t": t, "k": "labitem", "title": "Lab results", "hidden": True, "key": "x:report:1736"}],
+               "details": {"1": {"type": "labday", "ids": [2]}, "2": {"type": "result", "order": "Lab results", "rows": rows}},
+               "labs": [{"name": "Serum Amyloid A", "unit": "mg/L", "pts": [[t, 5, None, 5, "", "5"]]},
+                        {"name": "Ferritin", "unit": "ng/mL", "pts": [[t, 40, None, None, "", "40"]]}],
+               "costs": [], "milestones": []}
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                dbm.meta_set(db, "pepper", pepper)
+                uid = accounts.create(db, "kim", password=PW["robin"])[0]
+                pid = prof.create_profile(db, "Before version 10 (fictional)", owner_id=uid)
+            finally:
+                db.close()
+            crypto.write_file(prof.data_path(pid), json.dumps(old).encode())
+
+            # (every start-up step; no workers, whose stop would stop this class's own)
+            # weakened: no background workers, whose stop would stop this class's own; every start-up step runs unmocked
+            with mock.patch.object(main, "background_workers", return_value=[]), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertIsNone(self.start(), "the app started")
+            self.assertIn("Moved the records of 1 profile(s) into the database.", out.getvalue())
+            self.assertFalse(os.path.exists(prof.data_path(pid)))
+            db = dbm.connect()
+            try:
+                got = records.assemble(db, pid)
+                edges = {s["name"]: [p[7] if len(p) > 7 else None for p in s["pts"]] for s in got["labs"]}
+                self.assertEqual(edges, {"Serum Amyloid A": ["<"], "Ferritin": [None]})
+                said = {n: [summary.out_of_range(p) for p in s["pts"]] for n, s in summary._series(got).items()}
+                self.assertEqual(said["Serum Amyloid A"], ["High"])
+                self.assertIsNotNone(dbm.meta_get(db, records.EDGES), "and only once")
+            finally:
+                db.close()
+
     # ---------------------------------------------------------------- readable only by the app's own user (#935)
 
     def test_12_readable_only_by_the_apps_user(self):
