@@ -53,7 +53,7 @@ function sgIcon(key) {
   return (g || P).icon;
 }
 const SG_PAGES = {
-  sources: {page: "sources.html", demo: false, title: "Sources", icon: "database", profile: true, words: "import add records bring in", groups: [
+  sources: {page: "sources.html", title: "Sources", demo: false, icon: "database", profile: true, words: "import add records bring in", groups: [
     {id: "overview", title: "All sources", icon: "layout-list", has: ["srcOverview", "srcLatest"],   // #283; not "Overview", the records tab's name (#1273: its id kept, so sources.html#overview opens it)
      words: "sources connections where records come from fix sign in again"},   // (#528: a connection's)
     // (needs-a-look 1) a group of its own, second: the first is the page's default, and on a phone All sources is the
@@ -119,7 +119,7 @@ const SG_PAGES = {
      only), General first (#998); This person, the profile shown, is its Profile page's (#1166) */
   settings: {page: "settings.html", title: "Settings", icon: "sliders-horizontal", profile: true, words: "preferences options", groups: [
     // You: the Account page's groups (#169: account.js, and pwa.js's two cards), then Display
-    {id: "security", demo: false, title: "Sign-in and security", icon: "lock", part: "You", hint: "how you sign in, and where you're signed in now.", place: "account",
+    {id: "security", title: "Sign-in and security", demo: false, icon: "lock", part: "You", hint: "how you sign in, and where you're signed in now.", place: "account",
      has: ["password", "twofa", "passkeys", "oidc", "sessions"],
      finds: [["Password", "password", "change new reset forgot passphrase current repeat"], ["Two-factor sign-in", "twofa", "2fa authenticator app code totp turn on off recovery make new disable enable reset lost phone qr scan"],
        ["Passkeys", "passkeys", "security key fingerprint face add rename remove delete"],
@@ -128,7 +128,7 @@ const SG_PAGES = {
      has: ["installApp", "offlineRecords"],
      finds: [["Install on this device", "installApp", "app home screen"], ["Offline records on this device", "offlineRecords", "offline without a connection"]]},
     // (#1130) shown once the server has a notification server: this person's, per profile they can see
-    {id: "notifications", demo: false, title: "Notifications", icon: "bell", part: "You", hint: "new results and dose reminders, sent to this server's own notification server.",
+    {id: "notifications", title: "Notifications", demo: false, icon: "bell", part: "You", hint: "new results and dose reminders, sent to this server's own notification server.",
      has: ["notify"], words: "notify push ntfy alert new results dose reminders medication turn on off topic subscribe make a new test"},
     {id: "display", title: "Display", icon: "monitor", part: "You", has: ["sec-appearance", "sec-dates", "sec-household", "sec-units"],
       finds: [["Appearance", "sec-appearance", "default use browser tone warm cool neutrals in range results blue wash band grey gray green"],   // (not "theme": the theme is your menu's Dark or Light mode, #410; In-range results, #1108; the tone, #1316)
