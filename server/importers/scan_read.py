@@ -131,19 +131,27 @@ def _not_number(value, lay):
                 or _LETTERS.fullmatch(v.strip()))
 
 
+_DIGITS, _MISREAD, _MARKS = "0123456789", "OolI", ".,-–—"   # a digit; a letter read for one ("1O.4"); a decimal mark or a range's dash
+
+
 def _holds_value(text, lay):
-    """What number a heading line holds, by its whitespace-separated tokens: "value" for a number with a decimal mark
-    ("5.1", "<0.5") or a two-sided range ("136-145"), which no heading prints; "whole" for only whole numbers ("GLUCOSE
-    88", "Lipid Panel 2"), which may be either; "" for none (digits inside a word, "CMP14+eGFR", aren't one)."""
-    mark, whole = getattr(lay, "DECIMAL_COMMA", None), False
-    for tok in text.split():
-        lo, hi, _ = common.range_text(tok, mark, whole=True)
-        if lo is not None and hi is not None:
+    """What number a heading line holds, by its whitespace-separated tokens. A token holds one when it starts with a
+    digit, after an optional "(" and "<" or ">" ("88", "88mg/dL", "(88)", "5.7%", ">60"); its numeric part runs on over
+    digits, decimal marks and range dashes, an O, o, l or I among them taken as a misread digit ("1O.4"), so a misread
+    lists the line rather than hiding it. "value" for a decimal mark or a dash anywhere in a numeric part ("5.1",
+    "88.", "65-99mg/dL", "88-", "2.1E", "1O.4"), which no heading prints; "whole" for whole numbers only ("GLUCOSE 88",
+    "GLUCOSE 88H", "Na 140/", "Lipid Panel 2"), which may be either; "" for none (digits inside a word, "CMP14+eGFR",
+    aren't one). No number is read here, only whether one is there: a value is read by common.value_number."""
+    whole = False
+    for tok in str(text or "").split():
+        tok = tok[tok[:1] == "(":]
+        tok = tok[tok[:1] in ("<", ">", "≤", "≥"):]
+        if not tok or tok[0] not in _DIGITS:
+            continue
+        part = tok[:next((k for k, c in enumerate(tok) if c not in _DIGITS + _MISREAD + _MARKS), len(tok))]
+        if any(c in _MARKS for c in part):
             return "value"
-        if common.value_number(tok, mark) is not None:
-            if any(c in tok for c in ".,"):
-                return "value"
-            whole = True
+        whole = True
     return "whole" if whole else ""
 
 
@@ -219,6 +227,13 @@ def _value_span(text, value, keep):
     return [keep[s], keep[e - 1] + 1] if e > s else [0, 0]
 
 
+def _after_patient(lines, lay):
+    """The first line after page 1's patient block: after the last line where the layout's collection date, ordering
+    provider or specimen is read; 0 (the whole page) where none is."""
+    rxs = [rx for rx in (getattr(lay, k, None) for k in ("COLLECTED", "PROVIDER", "SPECIMEN")) if rx is not None]
+    return max((i + 1 for i, (t, _, _) in enumerate(lines) if any(rx.search(t) for rx in rxs)), default=0)
+
+
 def read(pages, sources, marks, lay):
     """The results read from a document's pages with their marks, and the table lines not read (addendum §2-4).
 
@@ -271,9 +286,9 @@ def read(pages, sources, marks, lay):
             unread.append((p, i + 1, original(p - 1, i).strip(), "not_result", _UNREAD["not_result"]))
     problems = {**problems, "unmatched": [(p, texts[p - 1][n - 1] + 1, original(p - 1, texts[p - 1][n - 1]).strip())
                                           for p, n, _ in problems["unmatched"]]}
-    for p in range(1, len(clean)):
+    for p in range(len(clean)):
         if sources[p:p + 1] == ["ocr"] and not any(lay.HEADER.match(clean[p][i][0].rstrip()) for i in texts[p]):
-            for i in range(len(clean[p])):
+            for i in range(_after_patient(clean[p], lay) if p == 0 else 0, len(clean[p])):
                 if original(p, i).strip():
                     unread.append((p + 1, i + 1, original(p, i).strip(), "no_table", _UNREAD["no_table"]))
     kept, rows = [], []
