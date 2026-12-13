@@ -416,7 +416,7 @@ class ScanLabsRealTesseract(unittest.TestCase):
 
     def test_the_step_and_its_message(self):
         steps = [st for job in workflow()["jobs"].values() for st in job.get("steps", [])
-                 if "tests/test_scan_labs.py -v RealTesseract" in str(st.get("run", ""))]
+                 if "tests/test_scan_labs.py -v RealTesseract >" in str(st.get("run", ""))]
         self.assertEqual(len(steps), 1)
         run = steps[0]["run"]
         self.assertIn('grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out"', run)
