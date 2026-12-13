@@ -285,7 +285,8 @@ def _import(db, j, options=None):
         try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
             sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
                                  "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
-                                 **({"reported": extra["reported"]} if extra.get("reported") else {})},
+                                 **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                                 **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {})},
                                 separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
         except ValueError:
             raise Failed(NOT_FINITE) from None
@@ -776,6 +777,24 @@ def confirm(db, pid, jid, uid, keep=None, ip=None, labs=None, same=None):
         _q.put(jid)
 
 
+def _sources_read(scan, pages):
+    """(#1672, fix round 1) Whether each row's source is the one the worker read its page with (pages: each page's
+    "ocr" | "layer" | None), and each row and line not read is on a page the worker read: a child can't call a
+    recognised page's rows its own text, which start "as read"."""
+    def on(x):
+        return 1 <= x["page"] <= len(pages) and pages[x["page"] - 1] is not None
+    return all(on(r) and r["source"] == pages[r["page"] - 1] for r in scan["rows"]) and all(on(u) for u in scan["unread"])
+
+
+def _without(warnings, built):
+    """The read's warnings without the build's (each once): what stays the same whatever is decided."""
+    rest = list(warnings)
+    for w in built:
+        if w in rest:
+            rest.remove(w)
+    return rest
+
+
 def _rebuilt(mod, scan, reported=None):
     """(#1672) A scanned read's records built from its scan (mod.rebuild: pure), each lab name in reported read as
     reported (#1337, as the child read it): (data, warnings)."""
@@ -791,6 +810,7 @@ DECISION_SHAPE = "That isn't a decision this review takes."
 NOT_HELD = "A decision named a value or line this review doesn't hold."
 DECIDED_ALREADY = "That value or line has been decided already: undo it first."
 MARKED_ALONE = "A value marked for a look is confirmed on its own."
+HEADER_ALONE = "The report's date, doctor and specimen are confirmed on their own."
 DATE_NEEDED = "Enter the date these results were collected."
 NOT_RECORDS = "Those values couldn't be put together as lab results."
 READ_BEFORE = "This review was read before its values could be decided here: cancel it and read the document again."
@@ -873,7 +893,8 @@ def _decided(scan, body, by):
     P5), each ref once and one the scan holds. confirm and change take a row's ref or the header's (HEADER: a change
     is its provider, specimen and dates); leave a row's or a line not read's; add a line not read's; undo any. Each
     moves an item only from "to check" (DECIDED_ALREADY), but undo, which takes an item decided back to "to check",
-    what was typed dropped. A confirm of more than one ref holds no row with a check (MARKED_ALONE). A line added
+    what was typed dropped. A confirm of more than one ref holds no row with a check (MARKED_ALONE), nor the header
+    (HEADER_ALONE). A line added
     without a date is collected when the rows were, which must be one time, and never one not read with a date
     ("undated"): DATE_NEEDED. by: the username kept beside what was typed (preflight P7)."""
     from .importers import scan_labs
@@ -912,6 +933,8 @@ def _decided(scan, body, by):
         if part == "confirm":
             if len(body["confirm"]) > 1 and kind == "row" and item["checks"]:
                 raise Refused(MARKED_ALONE, 400)
+            if len(body["confirm"]) > 1 and kind == "head":
+                raise Refused(HEADER_ALONE, 400)
             item["state"] = "confirmed"
         elif part == "leave":
             item["state"] = "left out"
@@ -952,7 +975,7 @@ def decide(db, pid, jid, uid, body):
         who = _account(db, uid)
         scan = _decided(held["scan"], body, who["username"] if who else None)
         try:
-            data, _ = _rebuilt(mod, scan, held.get("reported"))
+            data, built = _rebuilt(mod, scan, held.get("reported"))
         except ValueError as e:   # (scan_labs.DATE_NEEDED: _decided asks first)
             raise Refused(str(e), 400) from None
         if registry.check({"data": data, "warnings": []}):
@@ -962,10 +985,12 @@ def decide(db, pid, jid, uid, body):
         report = {**{k: old[k] for k in ("signs", "choices", "choice") if old.get(k)},
                   **_report(db, pid, mod.NAME, data, held.get("watch"), labs), "scan": scan}
         summary = crypto.enc(json.dumps(report))
+        # the warnings made again (fix round 1): the read's own as they were, the build's and a date ahead as they are now
+        warnings = crypto.enc(json.dumps(list(held.get("read_warnings") or []) + built + registry.ahead_of_today(data)))
         if not rewrite_preview(db, jid, path, {**held, "data": data, "labs": labs, "scan": scan}):
             _refuse_not_preview(db, pid, jid)
         try:
-            n = db.execute("UPDATE jobs SET summary=? WHERE id=? AND state='preview'", (summary, jid)).rowcount
+            n = db.execute("UPDATE jobs SET summary=?, warnings=? WHERE id=? AND state='preview'", (summary, warnings, jid)).rowcount
         except BaseException:
             rewrite_preview(db, jid, path, held)   # as it was: the two never disagree
             raise
@@ -1090,7 +1115,7 @@ def _placed(scan, kept):
 def _value_box(row, kept):
     """(#1672; addendum §5) The box of a row's value on its page: the union of the boxes of the words that overlap its
     span, and of the flag's when it is read right after the value on the same line, padded by one median character
-    width on each side, never past the page's right edge; None when no word is known there."""
+    width on each side, never past the page's right edge; None when no word is known there, or none is on the page."""
     key = (row["page"], row["line"])
     words, text = kept["words"].get(key), kept["texts"].get(key, "")
     start, end = row["span"]
@@ -1107,7 +1132,9 @@ def _value_box(row, kept):
     pages = kept.get("pages") or []
     size = pages[row["page"] - 1].get("size") if 0 < row["page"] <= len(pages) else None
     if size and size[0]:
-        x1 = min(x1, size[0])   # never past the page's right edge
+        x0, x1 = min(x0, size[0]), min(x1, size[0])   # never past the page's right edge
+    if x1 <= x0:
+        return None   # nothing of it on the page
     y0, y1 = min(b[1] for b in boxes), max(b[1] + b[3] for b in boxes)
     return [x0, y0, x1 - x0, y1 - y0]
 
@@ -1360,21 +1387,26 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     if problems:
         raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: "
                      + "; ".join(str(p)[:-1] if str(p).endswith(".") else str(p) for p in problems) + ".")   # one dot: "..." keeps its own
-    held = reported_as = None
+    held = reported_as = read_warnings = None
     if getattr(mod, "READS_SCAN", False):   # (#1672, preflight C4) the records built here from the scan: never the child's
-        held = _scan_states(out["scan"], any(p.get("source") == "ocr" for p in (scan or {}).get("pages") or []))
+        pages = [p.get("source") for p in (scan or {}).get("pages") or []]
+        if not _sources_read(out["scan"], pages):
+            raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: {registry.SCAN_SHAPE}")
+        held = _scan_states(out["scan"], "ocr" in pages)
         (rel,) = files
         m = getattr(mod, "FILE", None) and mod.FILE.match(rel)
         held["doc"] = m.group(1) if m else None
         reported_as = (reported or {}).get(mod.NAME) or []
-        out["data"], _ = _rebuilt(mod, held, reported_as)
+        out["data"], built = _rebuilt(mod, held, reported_as)
+        read_warnings = _without(out["warnings"], built)   # the read's own (pages, lines not read), kept for each decision
+        out["warnings"] = read_warnings + built
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
                            f"read them as {mod.LABEL}.")
     signs = out.get("signs") if getattr(mod, "MONEY_OUT", False) and isinstance(out.get("signs"), dict) else None
     extra = {"signs": signs or None, "choices": out.get("choices"), "choice": out.get("choice"), "scan": held,
-             "reported": reported_as}
+             "reported": reported_as, "read_warnings": read_warnings}
     return mod, out["data"], warnings, mark if out["cycle"] else None, {k: v for k, v in extra.items() if v}
 
 
