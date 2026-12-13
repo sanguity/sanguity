@@ -3446,11 +3446,34 @@ def scan_confirm_check(browser, base, cookies, check):
             return [...document.querySelectorAll('#dbody .dgo button, #dbody .dgo a')].map(b => b.textContent); })()""")
         check("…its Open the document opens the document's own drawer: its Open in new tab and Read lab results from this…",
               "Open in new tab" in opened and "Read lab results from this…" in opened, opened)
-        gone = pg.evaluate("""(async () => { for (const x of EV.filter(x => x.k === 'document')) DATA.details[x.id].url = 'api/profiles/0/documents/another';
-            const e = EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan); openEvent(e); await new Promise(r => setTimeout(r, 800));
-            const p = document.querySelector('#dbody .scan-from'); return [p.textContent, !!p.querySelector('button')]; })()""")
-        check("when the document is no longer in the profile the lab day's drawer says so up front, with no button to open it",
-              gone == ["Read by text recognition from a scanned report · The document is no longer here", False], gone)
+        # the document's address made another, and put back after: three ways the drawer's button meets its document
+        gone = pg.evaluate("""(async () => {
+            const docs = EV.filter(x => x.k === 'document'), was = docs.map(x => DATA.details[x.id].url), wait = () => new Promise(r => setTimeout(r, 800));
+            const lab = () => EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan), from = () => document.querySelector('#dbody .scan-from');
+            const bend = on => docs.forEach((x, i) => { DATA.details[x.id].url = on ? 'api/profiles/0/documents/another' : was[i]; });
+            const out = {};
+            try {
+              // details that couldn't be loaded: not known to be gone, so the button stays, and a press says it couldn't look
+              bend(true); docs.forEach(x => DETAILS_MISSED.set(x.id, 'offline'));
+              openEvent(lab()); await wait();
+              out.missed = [from().textContent, !!from().querySelector('button')];
+              from().querySelector('button').click(); await wait();
+              out.pressed = [!!from().querySelector('button'), from().textContent.includes("couldn't be looked up")];
+              docs.forEach(x => DETAILS_MISSED.delete(x.id));
+              // loaded, and it is there as the drawer draws, gone by the time the button is pressed: focus goes to the line saying so
+              bend(false); openEvent(lab()); await wait();
+              const b = from().querySelector('button'); b.focus(); bend(true); b.click(); await wait();
+              out.focus = [document.activeElement === from().querySelector('.scan-gone'), from().querySelector('.scan-gone')?.textContent];
+              // loaded and not there as the drawer draws: said up front, no button
+              openEvent(lab()); await wait();
+              out.up = [from().textContent, !!from().querySelector('button')];
+            } finally { bend(false); docs.forEach(x => DETAILS_MISSED.delete(x.id)); }
+            return out; })()""")
+        said = "Read by text recognition from a scanned report · "
+        check("a document whose details can't be loaded keeps the Open the document button (not known to be gone), and a press says it couldn't look it up; "
+              "when it is gone by the press, focus is on the line saying so; when it is gone as the drawer draws, the line says so with no button",
+              gone["missed"] == [said + "Open the document", True] and gone["pressed"] == [True, True]
+              and gone["focus"] == [True, "The document is no longer here"] and gone["up"] == [said + "The document is no longer here", False], gone)
         viewer = pg.evaluate("""(async () => { const e = EV.find(x => x.k === 'document'), role = PROFILE.role; PROFILE.role = 'viewer';
             await loadDetails([e.id]); openEvent(e); await new Promise(r => setTimeout(r, 300)); const got = [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent);
             PROFILE.role = role; return got; })()""")

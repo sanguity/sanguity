@@ -715,18 +715,23 @@ function labScanned(d, rs) {
   const find = async () => {   // its document's event, its details loaded to match its address
     const docs = EV.filter(x => x.k === "document");
     await loadDetails(docs.map(x => x.id));
-    return docs.find(x => (DATA.details[x.id]?.url || "").split(/[?#]/)[0].endsWith(`/documents/${doc}`));
+    const found = docs.find(x => (DATA.details[x.id]?.url || "").split(/[?#]/)[0].endsWith(`/documents/${doc}`));
+    return {found, sure: !docs.some(x => DETAILS_MISSED.has(x.id))};   // gone only when every document's details loaded and none is it
   };
   if (!doc || !EV.some(x => x.k === "document")) part.append(" · ", gone);
   else {
     const open = el("button", {class: "btn quiet small", type: "button", text: "Open the document"});
+    const note = el("span", {class: "hint", role: "status"});
+    part.append(note);
     const away = () => { const had = document.activeElement === open; open.replaceWith(gone); if (had) gone.focus(); };   // (focus kept: on the line that says so)
     open.onclick = async () => {
-      const x = await find();
-      if (x) openEvent(x); else away();
+      const {found, sure} = await find();
+      if (found) openEvent(found);
+      else if (sure) away();
+      else { open.disabled = false; sayIn(note, "The document couldn't be looked up just now.", true); }
     };
     part.append(" · ", open);
-    find().then(x => { if (!x && open.isConnected) away(); }).catch(() => {});   // decided as the drawer is drawn
+    find().then(({found, sure}) => { if (!found && sure && open.isConnected) away(); }).catch(() => {});   // decided as the drawer is drawn
   }
   return [part, ...fixed.map(t => el("p", {class: "hint scan-fixed", text: t}))];
 }

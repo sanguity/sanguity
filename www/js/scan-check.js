@@ -243,8 +243,8 @@ const SgScanCheck = (() => {
         el("div", {class: "scan-sec-head"}, el("h4", {id: lid, tabindex: "-1", text: `Lines that couldn't be read as results (${lines.length})`}),
           todo.length ? el("button", {class: "btn small", type: "button", text: `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"}`, "aria-label": `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"} that couldn't be read`,
             onclick: async () => {
-              if (!await ask({title: `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"}?`, action: "Leave them out", danger: true,
-                message: "Nothing of them is saved. You can undo each one before you add the results."})) return;
+              if (!await ask({title: `Leave out the ${todo.length} ${todo.length === 1 ? "line" : "lines"}?`, action: todo.length === 1 ? "Leave it out" : "Leave them out", danger: true,
+                message: `Nothing of ${todo.length === 1 ? "it" : "them"} is saved. You can undo ${todo.length === 1 ? "it" : "each one"} before you add the results.`})) return;
               decide({leave: todo.map(u => u.ref)}, {h4: sections.length - 1 + (head ? 1 : 0)});
             }}) : null),
         el("ul", {class: "scan-rows"}, ...lines.map(u => el("li", {class: "scan-row", "data-ref": u.ref},
