@@ -1,7 +1,11 @@
 const f = document.getElementById("f"), btn = document.getElementById("b"), err = document.getElementById("e");
-api("setup").then(r => r.json()).then(s => { if (s.needed) location.replace("setup.html"); else stayNote(s.session); }).catch(() => {});
+api("setup").then(r => r.json()).then(s => { if (s.needed) location.replace("setup.html"); else { stayNote(s.session); originsNote(s.origins_unread); } }).catch(() => {});
 function stayNote(t) {   // how long a sign-in lasts, as this server is set up (util.js)
   if (t) document.getElementById("stay").textContent = signInLasts(t, "Private medical records. You'll stay signed in on this device until you log out");
+}
+function originsNote(t) {   // (#1748) the saved public addresses don't read back: why only localhost, an IP address and this network's names are answered
+  if (typeof t === "string" && t && !document.getElementById("originsUnread"))
+    document.getElementById("insecure").after(el("p", {class: "insecure", id: "originsUnread", role: "alert", text: t}));
 }
 { const w = plainHttpWarning(), box = document.getElementById("insecure"); if (w) { box.textContent = w; box.hidden = false; } }
 /* a Log out made without the server (#422, pwa.js SgLogout): this device's part is done; the sign-in on the server is
