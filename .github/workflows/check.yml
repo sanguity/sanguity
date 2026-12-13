@@ -654,6 +654,16 @@ jobs:
           grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out" \
             || { echo "RealTesseract didn't pass as expected: it didn't run, or the goal of 15 read is met (an unexpected success: take off its expected-failure mark)"; exit 1; }
 
+      - name: "Scanned lab reports as a job (#1672): tests/test_scan_labs.py's RealTesseractJob reads the fictional noisy scanned Quest page to its review: every result read exactly, marked, or listed as not read; none wrong unmarked; every value to check; nothing saved"
+        run: |
+          # the job's own test, beside the page test above: one test, and it must have run (a test that did not run fails the step)
+          out="$RUNNER_TEMP/scan-labs-job.txt"
+          docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" -e SANGUITY_TEST_TESSERACT=/usr/bin/tesseract \
+            app python3 tests/test_scan_labs.py -v RealTesseractJob > "$out" 2>&1 || { cat "$out"; exit 1; }
+          cat "$out"
+          grep -q "^Ran 1 test in" "$out" && grep -q "^OK$" "$out" \
+            || { echo "RealTesseractJob didn't run or didn't pass"; exit 1; }
+
       - name: First run (setup, sign-in, records, documents, nothing served that shouldn't be)
         run: python3 tests/docker_smoke.py --code "$SETUP_CODE" --receiver http://127.0.0.1:8731 --phone-secret "$RUNNER_TEMP/phone-secret"
 
