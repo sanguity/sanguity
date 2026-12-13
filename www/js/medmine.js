@@ -192,7 +192,7 @@ function medEditForm(m) {
   if (m) drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
   const field = (k, label, input) => {
-    input.id = `mm-${k}-${uid}`; input.value = f[k] || ""; inp[k] = input;
+    input.id = `mm-${k}-${uid}`; input.value = plainText(f[k] || ""); inp[k] = input;   // (#1747) without direction controls, as shown
     return el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);
   };
   const text = k => el("input", {type: "text", maxlength: MM_MAX[k], autocomplete: "off"});
