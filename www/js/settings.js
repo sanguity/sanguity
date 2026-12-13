@@ -867,15 +867,18 @@ function holdPlace(card) {
    still waiting behind another's answer as the page is left is sent then (saveLeft, #419). Another profile picked
    meanwhile (#425): it's still sent, to the profile it was made on (path), which for the person's own (Units) is the
    same for every profile; the other profile is drawn once it's answered (pick, below), and one of the first
-   profile's own is said with its name. A whole value (a list, a map: Home readings, Measures ticked, Units) goes with
-   the one it was made from (wasOf, #1563), as putSet's does: refused as changed since, in another tab or by someone
-   else (409), it's read again and shown as it is now, said, to make the change on. SAVING: the saves on their way.
+   profile's own is said with its name. Each goes with the value it was made from (wasEvery): a whole value (a list,
+   a map: Home readings, Measures ticked, Units, #1563) as putSet's does, and a single one (the theme, the time zone, a
+   choice, #1749) too, so one sent after it as the page is left keeps its place (saveLeft); refused as changed since,
+   in another tab or by someone else (409), it's read again and shown as it is now (the theme and dates too), said, to
+   make the change on. SAVING: the saves on their way.
    Once the page is being left (SET_LEAVING, #457), one failing does nothing here: its request was sent with keepalive and still reaches the server, though its
    answer doesn't come back to the page, which saw it as refused, put the theme back and let the next one go out
    again after saveLeft's; and no save queued behind it is sent, saveLeft having sent the latest. */
 const SAVING = new Set();
 let SET_LEAVING = false;
 const wasOf = read => read !== null && typeof read === "object" ? {was: read} : {};   // (#1563) as putSet sends it
+const wasEvery = read => read === undefined ? {} : {was: read};   // (#1749) a single value's too: saveLeft's may come first
 function saveNow(it, card) {
   const pid = card.sgPid, base = baseOf(pid), sec = card.sgSec, path = `${base}/${encodeURIComponent(it.st.key)}`;
   let mine = null;   // this browser's own theme, put back by the Undo
@@ -889,7 +892,7 @@ function saveNow(it, card) {
     let now = it;
     const live = () => { const x = SET_ITEMS[it.st.key]; now = x && x !== it && x.node.isConnected && x.node.closest(".card")?.sgPid === pid ? x : it; card = now.node.closest(".card") || card; };
     live();
-    const read = wasOf(now.st.value);   // (#1563) drawn again since: what's stored, the one drawn now has (a save before marks it)
+    const read = wasEvery(now.st.value);   // (#1563) drawn again since: what's stored, the one drawn now has (a save before marks it)
     it.sending = value; it.sendingRead = read;
     try { await call(path, "PUT", {value, ...read}, {keepalive: true}); }
     catch (e) {
@@ -906,6 +909,10 @@ function saveNow(it, card) {
       if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
         const kept = (await stored(base).catch(() => null) || {})[it.st.key];
         if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); } else now.refuse();   // (none: held, for the bar's Save)
+        const shown = kept ? kept.value : now.st.value;   // (#1749) the theme, tone and dates as they are now, not as refused
+        if (it.st.kind === "theme") applyTheme(shown); if (it.st.key === "inRange") applyTheme(undefined, shown);
+        if (it.st.key === "tone") applyTheme(undefined, undefined, shown);
+        if (kept && (it.st.kind === "timezone" || it.st.kind === "dateformat")) useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
         sayIn(now.msg, e.message, true); return;
       }
       sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();
@@ -936,13 +943,15 @@ function saveNow(it, card) {
    one read. One the server refused (held) is a change not saved, asked about before leaving (sidebar.js); one on its
    way already with this value isn't sent again. One sent while another is on its way may reach the server before
    it (a slow network, #1730), so it goes with the value that one was made from too (was_before): there first, it's
-   saved, and that one, after it, is refused as changed since, its change being in this one. */
+   saved, and that one, after it, is refused as changed since, its change being in this one. A single value (the
+   theme: Dark, then Light, then the page left) likewise (#1749): with one on its way, it goes with "was" whatever it
+   is; alone, a single value goes as it is. */
 function saveLeft() {
   SET_LEAVING = true;
   for (const it of Object.values(SET_ITEMS)) {
     if (!it.instant || !it.path || it.held || !it.dirty() || (it.sending !== undefined && same(it.sending, it.value()))) continue;
     const on = it.sending !== undefined, first = on && "was" in it.sendingRead ? {was_before: it.sendingRead.was} : {};
-    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...wasOf(on ? it.sending : it.st.value), ...first}), keepalive: true}).catch(() => {});
+    api(it.path, {method: "PUT", body: JSON.stringify({value: it.value(), ...(on ? wasEvery(it.sending) : wasOf(it.st.value)), ...first}), keepalive: true}).catch(() => {});
   }
 }
 addEventListener("pagehide", saveLeft);
