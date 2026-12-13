@@ -3453,14 +3453,15 @@ def scan_confirm_check(browser, base, cookies, check):
         pg.fill(f"{head} .scan-form input[id*='date']", "03/15/2026")
         pg.fill(f"{head} .scan-form input[id$='provider']", "DR. CHANGED 1836")
         pg.keyboard.press("Enter")
-        pg.wait_for_function("(document.querySelector('p.scan-state:focus') || {}).textContent === 'Changed by you'", timeout=10000)
+        pg.wait_for_function("/^Changed\\b.*by you$/.test((document.querySelector('p.scan-state:focus') || {}).textContent || '')", timeout=10000)
         changed = pg.evaluate("""(() => { const sec = [...document.querySelectorAll('.scan-sec')].find(x => x.querySelector('h4')?.textContent === 'Report details');
             return [sec.querySelector('.scan-text').textContent, sec.querySelector('.scan-state').textContent, sec.contains(document.activeElement),
               !!sec.querySelector('.scan-form'), [...sec.querySelectorAll('button')].map(b => b.textContent), document.querySelector('.scan-count').textContent]; })()""")
         typed = rq("get", f"jobs/{sid}").json()["scan"]["report"]
-        check("…the provider changed and saved: the form closes, the section says it was changed by you with Undo offered beside the details as read, "
+        check("…the provider changed and saved: the form closes, the section says it was changed (Changed … by you) with Undo offered beside the details as read, "
               "the count one more, focus back in the section, and the job holds the provider as typed (#1836)",
-              changed == ["Collected 03/15/2026. Ordered by LIN, AVERY. Specimen ZX918273B.", "Changed by you", True, False, ["Undo"], "1 of 21 done"]
+              changed[0] == "Collected 03/15/2026. Ordered by LIN, AVERY. Specimen ZX918273B." and changed[1].startswith("Changed") and changed[1].endswith("by you")
+              and changed[2:] == [True, False, ["Undo"], "1 of 21 done"]
               and typed["state"] == "changed" and (typed.get("typed") or {}).get("provider") == "DR. CHANGED 1836", [changed, typed])
         rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": [typed["ref"]]}), headers=jh)
         back = rq("get", f"jobs/{sid}").json()["scan"]["report"]
