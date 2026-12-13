@@ -48,11 +48,12 @@ on any script error, console error, failed request, request to another host or N
   python3 tests/browser_check.py                       # every check, one after another (about 50 minutes)
   python3 tests/browser_check.py --part records        # what every part shares, then one part's checks (--parts lists them)
   python3 tests/browser_check.py --part smoke          # a pull request's quick check, under a minute (never in a whole run)
+  python3 tests/browser_check.py --part demo           # the pages of a read-only demo install, on an app of their own (SANGUITY_DEMO=1)
   python3 tests/browser_check.py --checks a_check,b_check          # what every part shares, then only these check functions, in order
   python3 tests/browser_check.py --part opening --until a_check   # a part's checks up to a check function (--list-checks lists them)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
-import datetime as dt1751, io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
+import atexit, datetime as dt1751, io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
 from decimal import Decimal
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
@@ -131,7 +132,7 @@ def sweep(every, sample):
 # parts left: an `if PART == …` prelude makes it through the app (never by writing what a check reads), and a module
 # main() needs goes in the imports at the top, since an `import` inside main() makes the name main()'s own in every
 # part.
-PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6", "smoke")
+PARTS = ("opening", "records", "records-2", "records-3", "views", "views-2", "pages", "pages-2", "pages-3", "pages-4", "pages-5", "pages-6", "demo", "smoke")
 # a pull request's quick check (smoke, CI's on every pull request and push to main): only with --part smoke, never in a
 # whole run, where the other parts check all it does and more. A full run (the nightly, a release, the full-ci label) runs
 # every part, smoke too
@@ -860,6 +861,125 @@ def start_app():
     for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
         logging.getLogger(name).addHandler(AppLog())
     return srv, f"http://127.0.0.1:{port}"
+
+
+# (demo-mode 6, #1176) the demo part: its own `python -m server` with SANGUITY_DEMO=1 on an empty data folder (config.DEMO is read
+# once at import, so the in-process app, a normal install, can't be switched), checked under the real CSP
+DEMO_APP = None   # [subprocess.Popen, base_url] once started
+DEMO_SERVED = ("index.html", "settings.html", "sharing.html", "guide.html", "household.html")
+
+
+def demo_app():
+    """The demo app's base URL, started once: the data folder TMP/demo-mode, every SANGUITY_* path in it (nothing of the
+    in-process app's folder is seen), up when /api/me answers 200 with demo true (the start generates the demo records)."""
+    global DEMO_APP
+    if DEMO_APP:
+        return DEMO_APP[1]
+    d = os.path.join(TMP, "demo-mode")
+    for sub in ("keys", "watch-keys", "records"):
+        os.makedirs(os.path.join(d, sub), exist_ok=True)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    base = f"http://127.0.0.1:{port}"
+    log_path = os.path.join(d, "server.log")
+    log = open(log_path, "wb")
+    proc = subprocess.Popen([sys.executable, "-m", "server"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env={
+        **os.environ, "SANGUITY_DEMO": "1", "SANGUITY_SERVE_STATIC": "1", "SANGUITY_DATA": d,
+        "SANGUITY_RECORDS": os.path.join(d, "records"), "SANGUITY_BUILD": os.path.join(d, "no-build"),
+        "SANGUITY_WATCH_FILE": os.path.join(d, "watch", "daily.json"), "SANGUITY_LEGACY_WWW": os.path.join(d, "www"),
+        "SANGUITY_BACKUPS": os.path.join(d, "backups"), "SANGUITY_WATCH_KEYS": os.path.join(d, "watch-keys", "keys.json"),
+        "SANGUITY_KEY_FILE": os.path.join(d, "keys", "data_key"), "SANGUITY_TESSERACT": "off",
+        "PUBLIC_ORIGINS": base, "HOST": "127.0.0.1", "PORT": str(port)})
+
+    def stop():
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        log.close()
+    atexit.register(stop)
+    DEMO_APP = [proc, base]
+    for _ in range(1800):
+        if proc.poll() is not None:
+            break
+        try:
+            with urllib.request.urlopen(base + "/api/me", timeout=2) as r:
+                if r.status == 200 and json.load(r).get("demo") is True:
+                    return base
+        except Exception:
+            pass
+        time.sleep(0.1)
+    log.flush()
+    with open(log_path, errors="replace") as f:
+        tail = f.read()[-2000:]
+    raise RuntimeError(f"the demo app didn't come up: {tail}")
+
+
+def demo_page(browser, dark=False):
+    """A page of its own on the demo app: a new context at 1400x900 under the real CSP; (page, {"errors", "http", "toasts"})
+    filled by listeners: script and console errors (the failed-request lines are in http), each /api/ answer of 400 or more
+    as (method, path with digits as {n}, status)."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme="dark" if dark else "light")
+    pg = ctx.new_page()
+    seen = {"errors": [], "http": [], "toasts": []}
+    pg.on("pageerror", lambda e: seen["errors"].append(f"script error: {e}"))
+    pg.on("console", lambda m: m.type == "error" and not m.text.startswith("Failed to load resource") and seen["errors"].append(f"console error: {m.text}"))
+
+    def answered(r):
+        path = urllib.parse.urlparse(r.url).path
+        if path.startswith("/api/") and r.status >= 400:
+            seen["http"].append((r.request.method, re.sub(r"\d+", "{n}", path), r.status))
+    pg.on("response", answered)
+    return pg, seen
+
+
+def demo_until(pg, expr, ms=20000):
+    """Polls pg.evaluate(expr) every 100 ms (the real CSP refuses wait_for_function with a string)."""
+    for _ in range(ms // 100):
+        if pg.evaluate(expr):
+            return
+        pg.wait_for_timeout(100)
+    raise TimeoutError(f"waited {ms} ms for {expr}")
+
+
+def demo_banner_check(browser, base, cookies, check):
+    """(demo-mode 6, #1176) The demo opens on the Overview, signed in with no form, and every page with content has
+    the banner first in <main>: a plain paragraph, its link to sanguity.com; axe finds nothing serious with it, light and
+    dark. Outside demo mode (the run's own app) there is none."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.getElementById('demoBanner')")
+    landed = pg.evaluate("[location.pathname, !!document.querySelector('form#f'), !document.getElementById('view-overview').hidden]")
+    check("demo: opening / lands on the Overview, signed in, with no sign-in form", landed == ["/", False, True], landed)
+    banners = {}
+    for p in DEMO_SERVED:
+        pg.goto(demo + "/" + p)
+        demo_until(pg, "!!document.getElementById('demoBanner')")
+        banners[p] = pg.evaluate("""(b => [b.parentElement.tagName, b === b.parentElement.firstElementChild, b.getAttribute('role'),
+            b.textContent, b.querySelector('a').href])(document.getElementById('demoBanner'))""")
+    want = ["MAIN", True, None, "Demo with fictional records: nothing you do is saved. About Sanguity", "https://sanguity.com/"]
+    check("demo: the banner is the first thing in <main> on every page with content, a plain paragraph, its link to sanguity.com",
+          all(v == want for v in banners.values()), banners)
+    pg.goto(demo + "/")
+    demo_until(pg, "!!document.getElementById('demoBanner')")
+    seen["errors"].clear()   # (the walk above met Settings → You's own loads of sign-in pages the demo doesn't serve: task 3's)
+    found = [axe_check(pg, "demo Overview, light")[0]]
+    pg.emulate_media(color_scheme="dark")
+    found.append(axe_check(pg, "demo Overview, dark")[0])
+    check("demo: axe finds nothing serious on the Overview with the banner, light and dark", not any(found), found)
+    check("demo: the banner's page has no script error", not seen["errors"], seen["errors"])
+    pg.context.close()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    np_ = ctx.new_page()
+    np_.goto(base + "/")
+    np_.wait_for_function("typeof booted !== 'undefined' && booted")
+    np_.wait_for_timeout(500)   # nav.js's /api/me answered
+    check("outside demo mode there's no banner and no demo hint", np_.evaluate("[!!document.getElementById('demoBanner'), localStorage.getItem('sg-demo')]") == [False, None])
+    ctx.close()
 
 
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
@@ -10506,6 +10626,14 @@ def main():
         view_of = lambda t: "labs" if t == "heatmap" else t
         if CHECKS:   # --checks: the named check functions, after what every part shares (every part's block is skipped)
             replay(CHECKS, check, problems, browser, base, page.context.cookies())
+
+        try:
+            start_part("demo")   # demo-mode 6 (#1176): --part demo, an app of its own with SANGUITY_DEMO=1: the banner, the refusals, Settings, links, the theme
+            errs_demo = demo_banner_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+        except Skip:   # #1029: a part this run leaves out
+            pass
+        except Exception as e:
+            problems.append(f"demo check stopped: {stopped(e)}")
 
         try:
             start_part("smoke")   # --part smoke (only by name): a pull request's quick check, under a minute

@@ -771,8 +771,17 @@ const SgNav = (() => {
      profile menu. With no profile at all, no records tabs on any page, here for every one: those
      that fill the menu themselves may stop first (#505: Sources and the guide's New profile did) */
   const own = onRecords || header.hasAttribute("data-profile");
+  /* (demo mode) first in <main> on every page with content: what a visitor must know before anything else */
+  function demoBanner() {
+    const main = document.querySelector("main");
+    if (!main || document.getElementById("demoBanner")) return;
+    main.prepend(el("p", {class: "demo-banner", id: "demoBanner"}, "Demo with fictional records: nothing you do is saved. ",
+      el("a", {href: "https://sanguity.com", rel: "noopener", text: "About Sanguity"})));
+  }
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
+      if (me) sgDemoSet(!!me.demo);   // the per-browser hint (util.js)
+      if (me?.demo) demoBanner();
       if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util.js)
       if (me) {   // New profile where it's offered (sgMayNew)
         npSep.hidden = npLink.hidden = !sgMayNew(me);
