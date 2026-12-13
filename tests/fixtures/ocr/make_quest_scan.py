@@ -8,6 +8,8 @@ once by hand, the PNG committed:
 Needs ImageMagick and FreeSans on the developer's machine only; nothing in the tests or the image runs it. Fonts differ
 between machines, so the committed PNG is the truth, not a rebuild's bytes. ImageMagick may filter rows despite
 png:compression-filter=0; the tests' `unpng(..., any_filter=True)` undoes every filter.
+
+The page is noisy on purpose: the test asserts the addendum's bar, not an exact read.
 """
 import os, subprocess, sys
 
