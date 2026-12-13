@@ -5,6 +5,8 @@
 FROM python:3.12-alpine
 ARG VERSION=dev
 RUN apk add --no-cache docker-cli docker-cli-compose
+# /app made first (0755): a folder COPY --chmod creates takes the file's 0644, which nobody but root can enter
+WORKDIR /app
 COPY --chmod=0644 docker/updater.py /app/updater.py
 ENV SANGUITY_IMAGE_VERSION=${VERSION}
 LABEL org.opencontainers.image.title="Sanguity updater" \
