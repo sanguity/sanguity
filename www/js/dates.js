@@ -12,10 +12,20 @@
    zParse(s)                 an ISO time string to ms; one without an offset is read as their wall-clock time
    zdate(t)                  a Date-like object (getDate, setHours, setMonth, toLocaleDateString...) whose calendar
                              is their zone's: for stepping through days, weeks and months on axes and in bins
-   zToday()                  today's "YYYY-MM-DD" for them */
+   zToday()                  today's "YYYY-MM-DD" for them
+   zonePlace(z)              a time zone in words, by its place: "New York time", "UTC" (#1684) */
 "use strict";
 const DATES = {zone: "", format: ""};   // "" until read: the browser's zone; the browser language's own format
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } };
+/* (#1684) a time zone in words, by its place, as people know it: "America/New_York" is "New York time" (the city, its
+   underscores spaces; Intl's own names, "Eastern Time", name no place), UTC and its other names "UTC"; one with no place
+   ("EST5EDT", "Etc/GMT+5") as it's named */
+const UTC_ZONE = /^(Etc\/)?(UTC|UCT|GMT|GMT[+-]?0|Universal|Zulu|Greenwich)$/;
+function zonePlace(z) {
+  if (!z || UTC_ZONE.test(z)) return "UTC";
+  if (!z.includes("/") || z.startsWith("Etc/")) return z.replace(/_/g, " ");
+  return z.split("/").pop().replace(/_/g, " ") + " time";
+}
 /* the browser language's order of day, month and year, as a format setting */
 function browserFormat() {
   try {
