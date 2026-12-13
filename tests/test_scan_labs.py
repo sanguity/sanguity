@@ -1003,6 +1003,18 @@ class Job(unittest.TestCase):
                                         "Nothing was saved."), k)
         self.assertEqual(self.forged(lambda o: None)["state"], "preview", "the child's own answer, untouched, is let through")
 
+    def test_a_forged_duplicate_ref_is_refused(self):   # a decision keyed on a ref could cover two values (M-d)
+        def line(o, ref):
+            return {"ref": ref, "page": 9, "line": 9, "text": "x", "why": {"code": "not_result", "words": ""}}
+        for k, change in enumerate((lambda o: o["scan"]["rows"][1].update(ref=o["scan"]["rows"][0]["ref"]),
+                                    lambda o: o["scan"]["unread"].extend([line(o, "u1"), line(o, "u1")]),
+                                    lambda o: o["scan"]["unread"].append(line(o, o["scan"]["rows"][0]["ref"])))):
+            j = self.forged(change)
+            self.assertEqual((j["state"], j["message"]),
+                             ("failed", "The Lab results read from a scanned report importer returned records Sanguity "
+                                        "can't load: It held a result that isn't among the values listed to check. "
+                                        "Nothing was saved."), k)
+
     def test_the_child_is_given_each_recognised_words_place_and_confidence(self):   # 1b Task 5: marks, no boxes
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, f"{DOC}.png")
