@@ -272,8 +272,10 @@ class Sealing(unittest.TestCase):
                 data[15:19] = size.to_bytes(4, "big")
                 src = self.out("h.sge")
                 write(src, bytes(data))
-                with mock.patch.object(crypto, "_stream_chunks", side_effect=AssertionError("read past the header")), \
-                        mock.patch.object(crypto, "iter_file", side_effect=AssertionError("read past the header")):
+                with (
+                    mock.patch.object(crypto, "_stream_chunks", side_effect=AssertionError("read past the header")),  # weakened: proves the header is refused before the body is read
+                    mock.patch.object(crypto, "iter_file", side_effect=AssertionError("read past the header")),  # weakened: proves the header is refused before the body is read
+                ):
                     with self.assertRaises(offsite.Refused) as e:
                         offsite.unseal_file(src, self.out("h.tar.gz"))
                 self.assertEqual(str(e.exception), offsite.Refused.DAMAGED)
@@ -331,14 +333,17 @@ class Sealing(unittest.TestCase):
             with self.subTest(n=n, first=order[0][0]):
                 tried.clear()
                 dest = self.out(f"c{len(order)}{order[0][0]}.tar.gz")
-                with mock.patch.object(crypto, "key_id", lambda k: shared if bytes(k) in forced else real(k)), \
-                        mock.patch.object(crypto, "_stream_chunks", chunks):
+                with (
+                    mock.patch.object(crypto, "key_id", lambda k: shared if bytes(k) in forced else real(k)),  # weakened: forces a key-id collision real keys can't make
+                    mock.patch.object(crypto, "_stream_chunks", chunks),  # weakened: forces a key-id collision real keys can't make
+                ):
                     self.assertEqual(offsite.unseal_file(self.out("c.sge"), dest, order), shared.hex())
                 self.assertEqual(read(dest), read(self.backup))
                 self.assertFalse(os.path.exists(dest + ".part"))
                 self.assertEqual(tried[-1], {shared: offsite.outer_key(b)})
                 self.assertEqual(len(tried), n)
                 self.assertTrue(all(len(k) == 1 for k in tried))
+        # weakened: forces a key-id collision real keys can't make
         with mock.patch.object(crypto, "key_id", lambda k: shared if bytes(k) in forced else real(k)):
             with self.assertRaises(offsite.Refused) as e:   # only the wrong one of the pair: GCM refuses it
                 offsite.unseal_file(self.out("c.sge"), self.out("c-a.tar.gz"), [a])
@@ -351,7 +356,7 @@ class Sealing(unittest.TestCase):
         offsite.seal_file(self.backup, self.out("x.sge"))
         for exc in (ValueError("an AES-256 key is 32 bytes"), InvalidTag(), crypto.KeyError_("integrity")):
             with self.subTest(exc=type(exc).__name__):
-                with mock.patch.object(crypto, "_cipher", side_effect=exc):
+                with mock.patch.object(crypto, "_cipher", side_effect=exc):  # weakened: injects each cipher failure the real cipher can raise
                     with self.assertRaises(offsite.Refused) as e:
                         offsite.unseal_file(self.out("x.sge"), self.out("x.tar.gz"))
                 self.assertEqual(str(e.exception), offsite.Refused.DAMAGED)
@@ -362,7 +367,7 @@ class Sealing(unittest.TestCase):
         def late(path, size=crypto.CHUNK, keys=None):   # fails after a first chunk was written to .part
             yield b"first chunk"
             raise InvalidTag()
-        with mock.patch.object(crypto, "_stream_chunks", lambda f, keys=None: late(f)):
+        with mock.patch.object(crypto, "_stream_chunks", lambda f, keys=None: late(f)):  # weakened: a tag failure on the last chunk, which a real file can't be made to give on demand
             with self.assertRaises(offsite.Refused):
                 offsite.unseal_file(self.out("x.sge"), self.out("x.tar.gz"))
         self.assertNothingLeft(self.out("x.tar.gz"))
@@ -378,7 +383,7 @@ class Sealing(unittest.TestCase):
 
     def test_a_failed_unseal_keeps_nothing_on_a_write_error(self):
         offsite.seal_file(self.backup, self.out("d.sge"))
-        with mock.patch.object(crypto, "replace_synced", side_effect=OSError(28, "No space left on device")):
+        with mock.patch.object(crypto, "replace_synced", side_effect=OSError(28, "No space left on device")):  # weakened: simulates a full disk at the final rename
             with self.assertRaises(OSError):
                 offsite.unseal_file(self.out("d.sge"), self.out("d.tar.gz"))
         self.assertNothingLeft(self.out("d.tar.gz"))
@@ -402,7 +407,7 @@ class Sealing(unittest.TestCase):
         self.assertFalse(os.path.exists(self.out("nowhere")))
 
     def test_seal_leaves_nothing_on_failure(self):
-        with mock.patch.object(crypto, "replace_synced", side_effect=OSError(28, "No space left on device")):
+        with mock.patch.object(crypto, "replace_synced", side_effect=OSError(28, "No space left on device")):  # weakened: simulates a full disk at the final rename
             with self.assertRaises(OSError):
                 offsite.seal_file(self.backup, self.out("z.sge"))
         self.assertEqual(os.listdir(self.dir), [])
@@ -486,7 +491,7 @@ class Sealing(unittest.TestCase):
         def cands(data_keys):
             return {kid: [offsite.outer_key(bytes(range(32, 64))), offsite.outer_key(right)]}
 
-        with mock.patch.object(offsite, "_candidates", cands):
+        with mock.patch.object(offsite, "_candidates", cands):  # weakened: a wrong outer key first, then the right one
             self.assertEqual(offsite.unseal_file(src, self.out("n1.tar.gz")), s.key_id)
         self.assertEqual(read(self.out("n1.tar.gz")), read(self.backup))
         self.assertFalse(os.path.exists(self.out("n1.tar.gz.part")))
@@ -508,7 +513,10 @@ class Sealing(unittest.TestCase):
             opened.append(fd)
             return Breaks(real(fd, mode)) if len(opened) == 1 else real(fd, mode)
 
-        with mock.patch.object(offsite, "_candidates", cands), mock.patch.object(offsite.os, "fdopen", fdopen):
+        with (
+            mock.patch.object(offsite, "_candidates", cands),  # weakened: a wrong outer key first, then the right one
+            mock.patch.object(offsite.os, "fdopen", fdopen),  # weakened: breaks the first output file mid-write
+        ):
             self.assertEqual(offsite.unseal_file(src, self.out("n2.tar.gz")), s.key_id)
         self.assertEqual(len(opened), 2)
         self.assertEqual(read(self.out("n2.tar.gz")), read(self.backup))
@@ -603,7 +611,7 @@ class Phrase(unittest.TestCase):
                             ("spaced", [good[0] + " "] + good[1:]), ("extra", good + ["66667\tzq7"])):
             p = os.path.join(tempfile.mkdtemp(dir=TMP), "eff-large.txt")
             write(p, ("\n".join(lines) + "\n").encode())
-            with self.subTest(name=name), mock.patch.object(offsite, "_WORDLIST", p):
+            with self.subTest(name=name), mock.patch.object(offsite, "_WORDLIST", p):  # weakened: points at a damaged wordlist written by the test
                 offsite.words.cache_clear()
                 try:
                     with self.assertRaises(RuntimeError) as c:
@@ -648,9 +656,11 @@ class Envelope(unittest.TestCase):
 
     def test_wrong_phrase_refused_before_decrypting(self):
         blob = offsite.seal_envelope(self.E, [self.DK], "u", 1)
-        with mock.patch.object(crypto, "_open", side_effect=AssertionError("decrypted")), \
-                mock.patch.object(crypto, "_cipher", side_effect=AssertionError("decrypted")), \
-                self.assertRaises(offsite.WrongPhrase) as c:
+        with (
+            mock.patch.object(crypto, "_open", side_effect=AssertionError("decrypted")),  # weakened: proves refusal comes before decryption
+            mock.patch.object(crypto, "_cipher", side_effect=AssertionError("decrypted")),  # weakened: proves refusal comes before decryption
+            self.assertRaises(offsite.WrongPhrase) as c,
+        ):
             offsite.open_envelope(blob, bytes(16))
         self.assertEqual(str(c.exception), "Those words don't open the key envelope at this target.")
         self.assertIsInstance(c.exception, offsite.Refused)
@@ -667,9 +677,11 @@ class Envelope(unittest.TestCase):
         k = offsite.phrase_key(self.E)
         big = crypto.MAGIC + crypto.key_id(k) + bytes(offsite._ENVELOPE_MOST)   # the right id, but far past 64 keys
         for bad in (None, "SGE1", 5, big):
-            with self.subTest(bad=type(bad)), \
-                    mock.patch.object(crypto, "_open", side_effect=AssertionError("decrypted")), \
-                    self.assertRaises(offsite.Refused) as c:
+            with (
+                self.subTest(bad=type(bad)),
+                mock.patch.object(crypto, "_open", side_effect=AssertionError("decrypted")),  # weakened: proves refusal comes before decryption
+                self.assertRaises(offsite.Refused) as c,
+            ):
                 offsite.open_envelope(bad, self.E)
             self.assertEqual(str(c.exception), offsite.Refused.ENVELOPE_DAMAGED)
         with self.assertRaises(ValueError):
