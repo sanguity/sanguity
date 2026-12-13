@@ -651,8 +651,9 @@ class Importer(unittest.TestCase):
     def test_a_scan_out_of_shape_in_any_part_is_refused(self):   # Review Focus: wrong shape, huge lists, non-strings
         good = scan_labs.parse(self.png, scan=scan_of([[t.replace("4.3 ", "43  ", 1) for t in SCANNED[0]]]))["scan"]
         row, line = good["rows"][0], {"ref": "u1", "page": 1, "line": 1, "text": "x", "why": {"code": "not_result", "words": ""}}
-        self.assertTrue(reg._scan_ok(good) and reg._scan_ok({"rows": [], "unread": [line]}))
-        self.assertTrue(reg._scan_ok({"rows": [row] * 5_000, "unread": [line] * 5_000}))
+        rep = good["report"]   # (scanned lab results 3: every scan names its report, preflight P1; setup only)
+        self.assertTrue(reg._scan_ok(good) and reg._scan_ok({"rows": [], "unread": [line], "report": rep}))
+        self.assertTrue(reg._scan_ok({"rows": [row] * 5_000, "unread": [line] * 5_000, "report": rep}))
         tenfold = next(r for r in good["rows"] if r["checks"])
         bad = [None, [], {"rows": [], "unread": [], "more": 1}, {"rows": [row] * 5_001, "unread": []},
                {"rows": [], "unread": [line] * 5_001}, {"rows": [{**row, "page": True}], "unread": []},
@@ -665,6 +666,7 @@ class Importer(unittest.TestCase):
                {"rows": [{**row, "checks": [{"code": "stray", "words": "w" * 301}]}], "unread": []},
                {"rows": [], "unread": [{**line, "why": {"code": "guess", "words": ""}}]},
                {"rows": [], "unread": [{**line, "text": None}]}, {"rows": [], "unread": [{**line, "page": 1.0}]}]
+        bad = [{"report": rep, **b} if isinstance(b, dict) else b for b in bad]   # each out of shape in its own part only
         for b in bad:
             self.assertFalse(reg._scan_ok(b), b if not isinstance(b, dict) else {k: str(v)[:80] for k, v in b.items()})
             with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=b: {"data": {}, "warnings": [], "scan": b}):   # weakened: the child's answer forged, so the server's own check is what's tested
@@ -902,6 +904,7 @@ class Job(unittest.TestCase):
         shown = json.loads(crypto.dec(one("SELECT summary FROM jobs WHERE id=?", jid)))
         for r in shown["scan"]["rows"]:   # everything else decided (slice 3's words aside): the marked row alone holds it
             r["state"] = "to check" if r["name"] == "POTASSIUM" else "confirmed"
+        shown["scan"]["report"]["state"] = "confirmed"   # (scanned lab results 3: the report's header is decided too, preflight C5; setup only)
         self.put_summary(jid, shown)
         self.assertEqual(self.refused(jid), (409, jobs.SCAN_UNDECIDED))
         potassium = next(r for r in shown["scan"]["rows"] if r["name"] == "POTASSIUM")
@@ -1324,6 +1327,438 @@ class Pictures3(unittest.TestCase):
             self.assertEqual(len(got["rows"]), 20, source)
             self.assertEqual({r["panel"] for r in got["rows"] if r["name"] == "SODIUM"}, {"COMPREHENSIVE METABOLIC PANEL"}, source)
             self.assertEqual([(u["why"]["code"], u["text"]) for u in got["unread"]], unread, source)
+
+
+from server import records   # noqa: E402
+
+
+def saved_values(pid):   # each value the profile's records chart or keep as text: (series name, value as read)
+    db = dbm.connect()
+    try:
+        body = json.loads(records.served(db, pid) or b"{}")
+    finally:
+        db.close()
+    return [(s["name"], p[5]) for s in body.get("labs") or [] for p in s.get("pts") or []] + \
+        [(s["name"], t[1]) for s in body.get("labs") or [] for t in s.get("txt") or []]
+
+
+def in_digits(n, zero):   # a number written in another script's digits ("١٢" for 12): \d reads them unless ASCII
+    return "".join(chr(ord(zero) + int(c)) for c in str(n))
+
+
+class Decide(unittest.TestCase):
+    """(scanned lab results 3) The person's decisions on a scanned read (jobs.decide), and what's saved rebuilt from
+    them in the server (scan_labs.rebuild): never from the child's records, and never a value but one read or typed."""
+    @classmethod
+    def setUpClass(cls):
+        cls.uid, _, cls.other = ready()
+        cls.robin = cls.uid["robin"]
+
+    setUp = Pictures3.setUp   # a profile of its own for each test (preflight P2): what one saves is no duplicate for the next
+
+    def read(self, change=None):
+        ws = placed(generate.quest()[0])
+        if change:
+            change(ws)
+        control(tsv=tsv(ws))
+        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.uid["robin"])
+        return jid, run(self.pid, jid)
+
+    def decide(self, jid, body, pid=None):
+        db = dbm.connect()
+        try:
+            return jobs.decide(db, pid or self.pid, jid, self.uid["robin"], body)
+        finally:
+            db.close()
+
+    def refused(self, jid, body, pid=None):
+        with self.assertRaises(jobs.Refused) as e:
+            self.decide(jid, body, pid)
+        return e.exception.status, str(e.exception)
+
+    def held(self, jid):
+        return json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))
+
+    def summary(self, jid):
+        return json.loads(crypto.dec(one("SELECT summary FROM jobs WHERE id=?", jid)))
+
+    def ref(self, j, name):
+        return next(r["ref"] for r in j["scan"]["rows"] if r["name"] == name)
+
+    def finish(self, jid, j):   # every item still to check confirmed as read: unmarked rows together, a marked one alone, the header
+        todo = [r for r in j["scan"]["rows"] if r["state"] == "to check"]
+        if [r for r in todo if not r["checks"]]:
+            j = self.decide(jid, {"confirm": [r["ref"] for r in todo if not r["checks"]]})
+        for r in todo:
+            if r["checks"]:
+                j = self.decide(jid, {"confirm": [r["ref"]]})
+        if j["scan"]["report"]["state"] == "to check":
+            j = self.decide(jid, {"confirm": ["h1"]})
+        return j
+
+    def test_every_value_confirmed_then_saved_as_read(self):
+        jid, j = self.read()
+        before = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
+        for panel in {r["panel"] for r in j["scan"]["rows"]}:
+            j = self.decide(jid, {"confirm": [r["ref"] for r in j["scan"]["rows"] if r["panel"] == panel]})
+        self.assertEqual({r["state"] for r in j["scan"]["rows"]}, {"confirmed"})
+        db = dbm.connect()
+        with self.assertRaises(jobs.Refused) as e:   # the report's header (its date, doctor and specimen) is still to check
+            jobs.confirm(db, self.pid, jid, self.uid["robin"])
+        db.close()
+        self.assertEqual((e.exception.status, str(e.exception)), (409, jobs.SCAN_UNDECIDED))
+        j = self.decide(jid, {"confirm": ["h1"]})
+        self.assertEqual(j["scan"]["report"]["state"], "confirmed")
+        self.assertEqual(self.summary(jid)["scan"], self.held(jid)["scan"], "the summary and the preview say the same")
+        self.assertEqual(save(self.pid, jid, self.uid["robin"])["state"], "done")
+        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid) - before, 20)
+        self.assertEqual(sorted(v for _, v in saved_values(self.pid)), sorted(r[1] for r in want(PAGE1)), "each exactly as read")
+
+    def test_a_marked_value_is_confirmed_alone_and_a_change_is_kept_with_who(self):
+        jid, j = self.read(lambda ws: word(ws, "4.3", "POTASSIUM").update(text="43"))
+        k = next(r["ref"] for r in j["scan"]["rows"] if r["name"] == "POTASSIUM")
+        with self.assertRaises(jobs.Refused) as e:
+            self.decide(jid, {"confirm": [r["ref"] for r in j["scan"]["rows"]]})
+        self.assertEqual((e.exception.status, str(e.exception)), (400, "A value marked for a look is confirmed on its own."))
+        self.assertEqual(self.refused(jid, {"confirm": [k, "h1"]})[0], 400, "with the header too")
+        j = self.decide(jid, {"change": {k: {"value": "4.3", "flag": "", "unit": "mmol/L", "range": "3.5-5.3"}}})
+        data = json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))["data"]
+        self.assertIn(["POTASSIUM", "4.3", "mmol/L", "3.5-5.3", ""], rows(data))
+        self.assertNotIn(["POTASSIUM", "43", "mmol/L", "3.5-5.3", ""], rows(data))
+        self.assertTrue(any(d.get("fixed", {}).get("POTASSIUM") == {"by": "robin", "was": ["43", "", "mmol/L", "3.5-5.3"]}
+                            for d in data["details"].values()))
+        row = next(r for r in j["scan"]["rows"] if r["ref"] == k)
+        self.assertEqual((row["state"], row["typed"], row["by"], row["value"]),
+                         ("changed", {"value": "4.3", "flag": "", "unit": "mmol/L", "range": "3.5-5.3"}, "robin", "43"),
+                         "the value as read is kept beside what was typed (preflight P7)")
+        j = self.finish(jid, j)
+        self.assertEqual(save(self.pid, jid, self.uid["robin"])["state"], "done")
+        values = [v for n, v in saved_values(self.pid) if n.upper().startswith("POTASSIUM")]
+        self.assertEqual(values, ["4.3"], "the typed value saved, never the one read")
+
+    def test_nothing_is_saved_while_anything_is_to_check(self):
+        jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
+        self.decide(jid, {"confirm": [r["ref"] for r in j["scan"]["rows"] if not r["checks"]] + ["h1"]})
+        db = dbm.connect()
+        with self.assertRaises(jobs.Refused) as e:
+            jobs.confirm(db, self.pid, jid, self.uid["robin"])
+        db.close()
+        self.assertEqual(e.exception.status, 409)
+        u = j["scan"]["unread"][0]["ref"]
+        j = self.decide(jid, {"add": {u: {"name": "ALBUMIN", "value": "4.3", "flag": "", "unit": "g/dL", "range": "3.6-5.1"}}})
+        (line,) = j["scan"]["unread"]
+        self.assertEqual((line["state"], line["by"], line["text"].split()[:2]), ("added", "robin", ["ALBUMIN", "4:3"]))
+        cmp = next(d for d in self.held(jid)["data"]["details"].values() if d.get("order") == "COMPREHENSIVE METABOLIC PANEL")
+        self.assertIn(["ALBUMIN", "4.3", "g/dL", "3.6-5.1", ""], cmp["rows"], "in the section it was printed in, on the day read")
+        self.assertEqual(cmp["fixed"], {"ALBUMIN": {"by": "robin", "was": None}})
+        self.assertEqual(save(self.pid, jid, self.uid["robin"])["state"], "done")
+        base = os.path.basename(jobs.preview_path(self.pid, jid))
+        self.assertEqual([n for n in os.listdir(os.path.dirname(jobs.preview_path(self.pid, jid))) if n.startswith(f"{base}.") or n == base], [])
+
+    def test_what_a_decision_refuses(self):
+        jid, j = self.read()
+        r = j["scan"]["rows"][0]["ref"]
+        for body, said in (({"change": {r: {"value": "abc1", "flag": "", "unit": "", "range": ""}}}, "The value \"abc1\" isn't a result as a lab prints one."),
+                           ({"change": {r: {"value": "4", "flag": "Q", "unit": "", "range": ""}}}, "The flag must be blank, H, L, HH, LL or A."),
+                           ({"leave": ["r999"]}, None)):
+            with self.assertRaises(jobs.Refused) as e:
+                self.decide(jid, body)
+            self.assertEqual(e.exception.status, 400)
+            if said:
+                self.assertEqual(str(e.exception), said)
+
+    def test_each_part_checked_as_type_them_in_checks_a_result(self):   # Ruling 3, every field
+        jid, j = self.read()
+        r, u = self.ref(j, "GLUCOSE"), None
+        held = self.held(jid)
+
+        def change(**kw):
+            return {"change": {r: {"value": "88", "flag": "", "unit": "mg/dL", "range": "65-99", **kw}}}
+        for body, said in ((change(value="1,2.3"), "The value \"1,2.3\" isn't a result as a lab prints one."),
+                           (change(value="SEE NOTE"), "The value \"SEE NOTE\" isn't a result as a lab prints one."),
+                           (change(value=""), "The value \"\" isn't a result as a lab prints one."),
+                           (change(value="1E999"), "The value \"1E999\" isn't a result as a lab prints one."),
+                           (change(range="1-2-3"), "The range \"1-2-3\" isn't a range as a lab prints one."),
+                           (change(unit="mg/dL!"), "The unit \"mg/dL!\" isn't a unit as a lab prints one."),
+                           (change(unit="m/" + "L" * 39), "The unit \"m/" + "L" * 39 + "\" isn't a unit as a lab prints one."),
+                           (change(flag="AA"), "The flag must be blank, H, L, HH, LL or A."),
+                           (change(flag=None), jobs.DECISION_SHAPE), (change(more="x"), jobs.DECISION_SHAPE),
+                           ({"change": {r: {"value": "88"}}}, jobs.DECISION_SHAPE)):
+            self.assertEqual(self.refused(jid, body), (400, said), body)
+        self.assertEqual(self.held(jid), held, "nothing refused is written")
+        self.assertEqual({x["state"] for x in self.summary(jid)["scan"]["rows"]}, {"to check"})
+        for value in ("88", "<0.5", "NON-REACTIVE", "2+"):   # what a lab prints is taken
+            self.decide(jid, change(value=value, range="", unit=""))
+            self.decide(jid, {"undo": [r]})
+
+    def test_a_line_typed_in_is_named_and_checked(self):
+        jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
+        u = j["scan"]["unread"][0]["ref"]
+
+        def add(**kw):
+            return {"add": {u: {"name": "ALBUMIN", "value": "4.3", "flag": "", "unit": "g/dL", "range": "3.6-5.1", **kw}}}
+        for body, said in ((add(name=""), "A test name is 1 to 80 characters."), (add(name="  "), "A test name is 1 to 80 characters."),
+                           (add(name="A" * 81), "A test name is 1 to 80 characters."),
+                           (add(name="ALB\nUMIN"), "A test name is 1 to 80 characters."),
+                           (add(value="4,3.1"), "The value \"4,3.1\" isn't a result as a lab prints one."),
+                           (add(date="2026-03-14"), "The date \"2026-03-14\" isn't a date as MM/DD/YYYY."),
+                           (add(date="02/30/2026"), "The date \"02/30/2026\" isn't a date as MM/DD/YYYY."),
+                           (add(date="01/01/2999"), "The date \"01/01/2999\" is after today."),
+                           (add(flag="AA"), "The flag must be blank, H, L, HH, LL or A.")):
+            self.assertEqual(self.refused(jid, body), (400, said), body)
+        j = self.decide(jid, add(name="  ALBUMIN  ", date="03/13/2026"))
+        self.assertEqual(j["scan"]["unread"][0]["typed"], {"name": "ALBUMIN", "value": "4.3", "flag": "", "unit": "g/dL",
+                                                          "range": "3.6-5.1", "date": "03/13/2026"})
+        self.assertIn(["2026-03-13T12:00:00", "4.3"], [[p[0], p[5]] for s in self.held(jid)["data"]["labs"] for p in s["pts"]
+                                                      if s["name"].upper().startswith("ALBUMIN")])
+
+    def test_each_ref_once_in_a_part_of_its_kind_and_moved_only_from_to_check(self):   # preflight S4
+        jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
+        r, r2, u = self.ref(j, "GLUCOSE"), self.ref(j, "SODIUM"), j["scan"]["unread"][0]["ref"]
+        typed = {"name": "ALBUMIN", "value": "4.3", "flag": "", "unit": "g/dL", "range": "3.6-5.1"}
+        for body in ({"confirm": [r], "leave": [r]}, {"confirm": [r, r]}, {"confirm": [u]}, {"change": {u: {"value": "4.3", "flag": "",
+                     "unit": "", "range": ""}}}, {"add": {r: typed}}, {"add": {"h1": typed}}, {"leave": ["h1"]},
+                     {"confirm": ["r0"]}, {"confirm": [1]}, {"confirm": "r1"}, {"keep": [r]}, [r], None,
+                     {"confirm": [f"r{k}" for k in range(1, 2 * reg.MAX_SCAN_ITEMS + 2)]}):   # preflight P5: at most 2 x 5,000 refs
+            self.assertEqual(self.refused(jid, body)[0], 400, str(body)[:200])
+        self.decide(jid, {"confirm": [r], "leave": [r2, u]})
+        for body in ({"confirm": [r]}, {"leave": [r]}, {"change": {r2: {"value": "1", "flag": "", "unit": "", "range": ""}}},
+                     {"add": {u: typed}}):
+            self.assertEqual(self.refused(jid, body), (400, jobs.DECIDED_ALREADY), body)
+        j = self.decide(jid, {"undo": [r, r2, u]})
+        self.assertEqual([x["state"] for x in j["scan"]["rows"] if x["ref"] in (r, r2)] + [j["scan"]["unread"][0]["state"]], ["to check"] * 3)
+        j = self.decide(jid, {"add": {u: typed}})
+        self.assertIn("ALBUMIN", [x[0] for x in rows(self.held(jid)["data"])])
+        j = self.decide(jid, {"undo": [u]})
+        self.assertEqual({k: v for k, v in j["scan"]["unread"][0].items() if k in ("state", "typed", "by")}, {"state": "to check"},
+                         "what was typed is dropped")
+        self.assertEqual(sum(1 for x in rows(self.held(jid)["data"]) if x[0] == "ALBUMIN"), 0)
+
+    def test_a_flag_as_read_may_stay_in_a_change(self):   # preflight P6: a select prefilled with what was read
+        jid, j = self.read(lambda ws: word(ws, "H", "CREATININE").update(text="AA"))
+        c = next(x for x in j["scan"]["rows"] if x["name"] == "CREATININE")
+        self.assertEqual(c["flag"], "AA")
+        self.assertEqual(self.refused(jid, {"change": {self.ref(j, "GLUCOSE"): {"value": "88", "flag": "AA", "unit": "", "range": ""}}}),
+                         (400, "The flag must be blank, H, L, HH, LL or A."), "another row's flag as read isn't this one's")
+        j = self.decide(jid, {"change": {c["ref"]: {"value": "1.32", "flag": "AA", "unit": "mg/dL", "range": "0.50-1.05"}}})
+        self.assertIn(["CREATININE", "1.32", "mg/dL", "0.50-1.05", "AA"], rows(self.held(jid)["data"]))
+
+    def test_the_reports_header_is_decided_too(self):   # preflight C5: the dates read, the doctor and the specimen
+        jid, j = self.read()
+        self.assertEqual(j["scan"]["report"], {"ref": "h1", "layout": "quest", "provider": "LIN, AVERY", "specimen": "ZX918273A",
+                                               "dates": ["2026-03-14"], "source": "ocr", "state": "to check"})
+
+        def change(**kw):
+            return {"change": {"h1": {"provider": "LIN, AVERY", "specimen": "ZX918273A", **kw}}}
+        for body, said in ((change(provider="P" * 81), "The ordering provider is at most 80 characters."),
+                           (change(provider="LIN\x00AVERY"), "The ordering provider is at most 80 characters."),
+                           (change(specimen="zx 9182"), "The specimen number \"zx 9182\" isn't one as Quest Diagnostics prints it."),
+                           (change(specimen="Z" * 41), "The specimen number \"" + "Z" * 41 + "\" isn't one as Quest Diagnostics prints it."),
+                           (change(dates={"2026-03-15": "03/15/2026"}), jobs.DECISION_SHAPE),
+                           (change(dates={"2026-03-14": "2026-03-13"}), "The date \"2026-03-13\" isn't a date as MM/DD/YYYY."),
+                           (change(dates={"2026-03-14": "01/01/2999"}), "The date \"01/01/2999\" is after today."),
+                           (change(dates=["03/13/2026"]), jobs.DECISION_SHAPE), (change(more=1), jobs.DECISION_SHAPE)):
+            self.assertEqual(self.refused(jid, body), (400, said), body)
+        j = self.decide(jid, change(provider=" LIN, AVERY J ", specimen="ZX918273B", dates={"2026-03-14": "03/13/2026"}))
+        self.assertEqual((j["scan"]["report"]["state"], j["scan"]["report"]["typed"], j["scan"]["report"]["by"]),
+                         ("changed", {"provider": "LIN, AVERY J", "specimen": "ZX918273B", "dates": {"2026-03-14": "03/13/2026"}}, "robin"))
+        data = self.held(jid)["data"]
+        items = [d for d in data["details"].values() if d["type"] == "result"]
+        self.assertEqual({(d["collected"], d["provider"], d["specimen"]) for d in items}, {("2026-03-13 08:32", "LIN, AVERY J", "ZX918273B")})
+        self.assertTrue(all("ZX918273B" in e["key"] for e in data["events"] if e["k"] == "labitem"))
+        self.assertEqual({p[0] for s in data["labs"] for p in s["pts"]}, {"2026-03-13T08:32:00-04:00"}, "the time read is kept")
+        self.assertEqual(self.decide(jid, {"undo": ["h1"]})["scan"]["report"]["state"], "to check")
+        self.assertEqual({p[0] for s in self.held(jid)["data"]["labs"] for p in s["pts"]}, {"2026-03-14T08:32:00-04:00"})
+        with mock.patch.object(ocr, "TESSERACT", "off"):   # a PDF's own text: its header as read, like its rows
+            t = run(self.pid, start(self.pid, stored(self.pid, open(QUEST_PDF, "rb").read(), "pdf"), self.robin))
+        self.assertEqual((t["scan"]["report"]["source"], t["scan"]["report"]["state"]), ("layer", "as read"))
+
+    def test_a_line_read_without_its_date_is_typed_in_with_one(self):   # preflight C5: a date required for an undated line
+        jid, j = self.read(lambda ws: next(w for w in ws if w["text"] == "Collected:").update(text="Coll3cted:"))
+        self.assertEqual((j["state"], j["scan"]["rows"], j["scan"]["report"]["dates"]), ("preview", [], []), j)
+        self.assertEqual({x["why"]["code"] for x in j["scan"]["unread"]}, {"undated"})
+        u = next(x["ref"] for x in j["scan"]["unread"] if x["text"].startswith("GLUCOSE"))
+        typed = {"name": "GLUCOSE", "value": "88", "flag": "", "unit": "mg/dL", "range": "65-99"}
+        self.assertEqual(self.refused(jid, {"add": {u: typed}}), (400, jobs.DATE_NEEDED))
+        self.decide(jid, {"add": {u: {**typed, "date": "03/14/2026"}}})
+        self.assertEqual([[p[0], p[5]] for s in self.held(jid)["data"]["labs"] for p in s["pts"]], [["2026-03-14T12:00:00", "88"]])
+
+    def test_only_a_scanned_read_waiting_in_its_review_takes_decisions(self):
+        jid, j = self.read()
+        r = j["scan"]["rows"][0]["ref"]
+        self.assertEqual(self.refused(jid, {"confirm": [r]}, pid=self.other)[0], 404, "another profile's job")
+        self.assertEqual(self.refused(jid + 10_000, {"confirm": [r]})[0], 404)
+        db = dbm.connect()
+        up = uploads.create(db, self.pid, self.robin)
+        with open(QUEST_PDF, "rb") as f:
+            uploads.add_file(db, self.pid, up, "quest-report.pdf", f)
+        uploads.finish(db, self.pid, up)
+        pdf = jobs.submit(db, self.pid, up, self.robin, "pdf-labs")
+        db.close()
+        run(self.pid, pdf)
+        self.assertEqual(self.refused(pdf, {"confirm": [r]}), (409, jobs.NOT_A_SCAN))
+        db = dbm.connect()
+        jobs.discard(db, self.pid, jid, None)
+        db.close()
+        self.assertEqual(self.refused(jid, {"confirm": [r]}), (409, "This import was cancelled."))
+
+    def test_only_decided_words_let_a_save_through(self):   # preflight C1: an allow-list, never "anything but to check"
+        jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
+        u = j["scan"]["unread"][0]["ref"]
+        self.decide(jid, {"add": {u: {"name": "ALBUMIN", "value": "4.3", "flag": "", "unit": "g/dL", "range": "3.6-5.1"}}})
+        j = self.finish(jid, self.decide(jid, {"leave": [self.ref(j, "SODIUM")]}))
+        good = self.summary(jid)
+
+        def with_(part, k, **kw):
+            s = json.loads(json.dumps(good))
+            item = s["scan"]["report"] if part == "report" else s["scan"][part][k]
+            for key, v in kw.items():
+                if v is None:
+                    item.pop(key, None)
+                else:
+                    item[key] = v
+            return s
+        for s in (with_("rows", 0, state="confirmd"), with_("rows", 0, state="Confirmed"), with_("rows", 0, state="as read"),
+                  with_("rows", 0, state="added"), with_("rows", 0, state="changed"), with_("unread", 0, state="confirmed"),
+                  with_("unread", 0, state="added", typed=None), with_("unread", 0, state="Left out"),
+                  with_("report", 0, state="as read"), with_("report", 0, state="left out"),
+                  {k: v for k, v in good.items() if k != "scan"}, {**good, "scan": {k: v for k, v in good["scan"].items() if k != "report"}}):
+            db = dbm.connect()
+            db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(s)), jid))
+            with self.assertRaises(jobs.Refused) as e:
+                jobs.confirm(db, self.pid, jid, self.robin)
+            db.close()
+            self.assertEqual((e.exception.status, str(e.exception)), (409, jobs.SCAN_UNDECIDED), json.dumps(s["scan"]["rows"][0] if "scan" in s else None)[:200])
+        db = dbm.connect()
+        db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(good)), jid))
+        db.close()
+        self.assertEqual(save(self.pid, jid, self.robin)["state"], "done")
+        self.assertNotIn("SODIUM", [n.upper() for n, _ in saved_values(self.pid)], "left out")
+
+    def test_the_save_is_rebuilt_from_the_decisions_never_the_previews_records(self):   # preflight C3
+        jid, j = self.read()
+        first = self.held(jid)["data"]   # every row as read, GLUCOSE's too
+        self.finish(jid, self.decide(jid, {"leave": [self.ref(j, "GLUCOSE")]}))
+        self.assertNotIn("GLUCOSE", [x[0] for x in rows(self.held(jid)["data"])])
+        crypto.write_file(jobs.preview_path(self.pid, jid), json.dumps({**self.held(jid), "data": first}).encode())   # a preview forged
+        before = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
+        self.assertEqual(save(self.pid, jid, self.robin)["state"], "done")
+        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid) - before, 19)
+        self.assertEqual([v for n, v in saved_values(self.pid) if "GLUCOSE" in n.upper()], [], "the row left out is saved 0 times")
+
+    def test_a_save_of_a_preview_with_anything_undecided_fails(self):   # preflight C3: _save asks the held scan too
+        jid, j = self.read()
+        self.finish(jid, j)
+        held = self.held(jid)
+        held["scan"]["rows"][0]["state"] = "to check"   # the summary says all decided; the preview doesn't
+        crypto.write_file(jobs.preview_path(self.pid, jid), json.dumps(held).encode())
+        before = one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid)
+        j = save(self.pid, jid, self.robin)
+        self.assertEqual((j["state"], j["message"]), ("failed", jobs.SCAN_UNDECIDED + " Nothing was saved."))
+        self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid), before)
+
+    def test_a_summary_that_cant_be_written_puts_the_preview_back(self):   # preflight C3: written together, or not at all
+        import sqlite3
+        jid, j = self.read()
+        before, shown = self.held(jid), self.summary(jid)
+        db = dbm.connect()
+
+        def deny(action, table, column, *_):   # weakened: a database refusing the summary's write, which nothing real causes on demand
+            return sqlite3.SQLITE_DENY if action == sqlite3.SQLITE_UPDATE and table == "jobs" and column == "summary" else sqlite3.SQLITE_OK
+        db.set_authorizer(deny)
+        try:
+            with self.assertRaises(sqlite3.DatabaseError):
+                jobs.decide(db, self.pid, jid, self.robin, {"confirm": ["h1"]})
+        finally:
+            db.close()
+        self.assertEqual((self.held(jid), self.summary(jid)), (before, shown))
+
+    def forged(self, change):   # the child's answer changed once it's back: what a compromised child could send
+        real = reg.in_child
+
+        def child(*a, **k):
+            out = real(*a, **k)
+            change(out)
+            return out
+        with mock.patch.object(reg, "in_child", child):   # weakened: a forged child, its answer changed after its own check
+            return self.read()
+
+    def test_a_forged_childs_records_are_never_kept(self):   # preflight C4: the preview and the save hold _build's
+        def forge(o):
+            for e in o["data"]["events"]:
+                e.update(title="FORGED title", sub="FORGED sub", key=f"pdf-labs:FORGED-{e['id']}")
+            for d in o["data"]["details"].values():
+                d.update(dx=["FORGED dx"], comments=["FORGED comment"], provider="FORGED doctor")
+        jid, j = self.forged(forge)
+        self.assertEqual(j["state"], "preview", j)
+        held = self.held(jid)
+        self.assertNotIn("FORGED", json.dumps(held["data"]))
+        self.assertEqual(held["data"], scan_labs.rebuild(held["scan"])[0])
+        self.finish(jid, j)
+        self.assertEqual(save(self.pid, jid, self.robin)["state"], "done")
+        db = dbm.connect()
+        self.assertNotIn(b"FORGED", records.served(db, self.pid))
+        db.close()
+        for k, change in enumerate((lambda o: o["scan"]["rows"][0].update(t="2999-01-01T12:00:00"),
+                                    lambda o: o["scan"]["rows"][0].update(t="03/14/2026"),
+                                    lambda o: o["scan"]["report"].update(layout="nope"),
+                                    lambda o: o["scan"]["report"].update(specimen="ANOTHER REPORT'S"))):
+            j = self.forged(change)[1]
+            self.assertEqual((j["state"], j["message"]),
+                             ("failed", "The Lab results read from a scanned report importer returned records Sanguity "
+                                        "can't load: The scan's rows weren't in the expected shape. Nothing was saved."), k)
+        j = self.forged(lambda o: o["scan"]["unread"].append({"ref": "h1", "page": 9, "line": 9, "text": "x",
+                                                              "why": {"code": "not_result", "words": ""}}))[1]
+        self.assertEqual(j["state"], "failed", "the header's ref is no line's")
+
+
+class Rebuild(unittest.TestCase):
+    """(scanned lab results 3) scan_labs.rebuild: pure, from the held scan alone (preflight S3)."""
+    png = {f"{DOC}.png": os.path.join(ROOT, "tests", "fixtures", "ocr", "scan.png")}
+
+    def test_an_honest_read_rebuilt_is_what_the_child_built(self):
+        labcorp = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "labcorp", "labcorp-report.pdf")
+        for files, scan in ((self.png, scan_of(SCANNED)), ({f"{DOC}.pdf": QUEST_PDF}, None), ({f"{DOC}.pdf": labcorp}, None)):
+            out = scan_labs.parse(files, scan=scan)
+            data, warnings = scan_labs.rebuild({**out["scan"], "doc": DOC})
+            self.assertEqual(data, out["data"], list(files))
+            self.assertIsInstance(warnings, list)
+        self.assertEqual(scan_labs.parse(self.png, scan=scan_of(SCANNED))["scan"]["report"],
+                         {"layout": "quest", "provider": "LIN, AVERY", "specimen": "ZX918273A"})
+        self.assertEqual({r["t"] for r in scan_labs.parse(self.png, scan=scan_of(SCANNED))["scan"]["rows"]}, {"2026-03-14T08:32:00-04:00"})
+
+    def test_the_scans_dates_and_report_are_checked(self):   # preflight P1 and C4: t ISO and not after tomorrow
+        from datetime import date, timedelta
+        good = scan_labs.parse(self.png, scan=scan_of(SCANNED))["scan"]
+        tomorrow = (date.today() + timedelta(days=1)).isoformat()
+
+        def row0(**kw):
+            return {**good, "rows": [{**good["rows"][0], **kw}] + good["rows"][1:]}
+        self.assertTrue(reg._scan_ok(good) and reg._scan_ok(row0(t=tomorrow + "T23:59:00-04:00")))
+        later = (date.today() + timedelta(days=2)).isoformat()
+        for bad in (row0(t=later + "T00:00:00"), row0(t="2026-03-14"), row0(t="2026-02-30T12:00:00"), row0(t=None),
+                    row0(t="2026-03-14T08:32:00 EDT"), {k: v for k, v in good.items() if k != "report"},
+                    {**good, "report": {**good["report"], "more": 1}}, {**good, "report": {**good["report"], "layout": "nope"}},
+                    {**good, "report": {**good["report"], "provider": "P" * 201}},
+                    {**good, "report": {**good["report"], "specimen": "zx-1"}}, {**good, "report": {**good["report"], "specimen": 7}},
+                    {**good, "report": None}):
+            self.assertFalse(reg._scan_ok(bad), str(bad.get("report")) + str(bad["rows"][0].get("t")))
+        rows0 = [{k: v for k, v in good["rows"][0].items() if k != "t"}] + good["rows"][1:]
+        self.assertFalse(reg._scan_ok({**good, "rows": rows0}), "a row without its date")
+
+    def test_a_value_box_stops_at_the_pages_right_edge(self):   # Task 1's review: the crop never runs past the page
+        kept = {"words": {(1, 1): [{"at": [0, 4], "box": [90, 10, 8, 5]}]}, "texts": {(1, 1): "1.32"}, "cw": {1: 6},
+                "pages": [{"n": 1, "size": [100, 50]}]}
+        box = jobs._value_box({"page": 1, "line": 1, "span": [0, 4], "flag": ""}, kept)
+        self.assertEqual((box[0], box[0] + box[2]), (84, 100))
+        kept["pages"] = []   # a page the worker has no size for: as wide as its words and padding
+        self.assertEqual(jobs._value_box({"page": 1, "line": 1, "span": [0, 4], "flag": ""}, kept)[2], 20)
+
+    def test_only_ascii_digits_name_a_preview(self):   # Task 1's review: a file named in other digits is no waiting job's
+        for zero in ("٠", "०", "０"):
+            self.assertIsNone(jobs._PREVIEW_FILE.fullmatch(in_digits(12, zero)), zero)
+            self.assertIsNone(jobs._PREVIEW_FILE.fullmatch("12.p" + in_digits(1, zero)), zero)
+        self.assertTrue(jobs._PREVIEW_FILE.fullmatch("12") and jobs._PREVIEW_FILE.fullmatch("12.p3"))
 
 
 @unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")   # weakened: the image has no httpx; it runs the real-Tesseract classes alone
