@@ -8,11 +8,14 @@ Only `/api/` requests count (pages, scripts and styles cost the server almost no
 counted, so the window frees up when the oldest admitted request ages out.
 
 No address is kept: the table is keyed by sha256(salt + address), the salt made per process and never stored, and it
-holds at most MAX_ADDRESSES keys (the least recently seen goes first). Times are time.monotonic() seconds.
+holds at most MAX_ADDRESSES keys (the least recently seen goes first). An IPv6 address is keyed by its /64 prefix (an
+IPv4 address stays whole; anything unparsable is its own key), so rotating addresses inside one /64 doesn't evict
+others. Past the cap, a flood from more than MAX_ADDRESSES different networks still evicts the least recently seen
+addresses, whose counts then start again. Times are time.monotonic() seconds.
 
 main.guard calls this in demo mode only; outside it nothing here runs.
 """
-import asyncio, collections, contextlib, hashlib, math, secrets, threading, time
+import asyncio, collections, contextlib, hashlib, ipaddress, math, secrets, threading, time
 
 from fastapi.responses import JSONResponse
 
@@ -37,6 +40,12 @@ class Limits:
         self._render = threading.BoundedSemaphore(RENDERING)
 
     def key(self, address: str) -> str:
+        try:
+            ip = ipaddress.ip_address(address)
+            if ip.version == 6:
+                address = str(ipaddress.ip_network(f"{address}/64", strict=False))
+        except ValueError:
+            pass
         return hashlib.sha256(self._salt + address.encode("utf-8", "surrogatepass")).hexdigest()
 
     def admit(self, address: str, preview: bool, now: float | None = None) -> int:
@@ -67,9 +76,11 @@ class Limits:
     @contextlib.asynccontextmanager
     async def rendering(self):
         """A render slot for the block; Busy when none came free in RENDER_WAIT. The wait never blocks the event loop."""
-        if not self._render.acquire(blocking=False):
-            if not await asyncio.to_thread(self._render.acquire, True, RENDER_WAIT):
+        deadline = time.monotonic() + RENDER_WAIT
+        while not self._render.acquire(blocking=False):   # polled, not a thread: a cancelled wait can't leak a slot
+            if time.monotonic() >= deadline:
                 raise Busy()
+            await asyncio.sleep(0.02)
         try:
             yield
         finally:
