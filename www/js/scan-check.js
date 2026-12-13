@@ -22,6 +22,9 @@ const SgScanCheck = (() => {
   const NOPIC = "This page's picture can't be shown here: compare with the report itself.";
   let images = {key: null, pages: new Map()};   // the page pictures of the review drawn last, each loaded once
   let me;                              // the signed-in username, once known (api/me), to say "by you"
+  const DECIDED = /decided already/;   // the server's words for it (jobs.DECIDED_ALREADY; tests/test_scan_labs.py ties the two)
+  const ALREADY = "Someone else decided this one already; the card shows their decision.";
+  let notice = "";                     // said in the card drawn next, once
   let next = null;                     // where focus goes in the card drawn next: {ref} a row's state line, {h4: n}, {top}
 
   const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(5, 7)}/${s.slice(8)}/${s.slice(0, 4)}` : String(s);
@@ -124,7 +127,8 @@ const SgScanCheck = (() => {
   // ------------------------------------------------------------------ the card
   function draw(job, box, onChange) {
     const scan = job.scan, tag = `sc${job.id}`, total = items(job).length, open = left(job), done = total - open;
-    const err = el("p", {class: "scan-err", role: "alert", id: `${tag}err`});
+    const err = el("p", {class: "scan-err", role: "alert", id: `${tag}err`, text: notice});
+    if (notice) { announce(notice); notice = ""; }
     const count = el("p", {class: "scan-count", "aria-live": "polite", text: `${done} of ${total} done`});
     const lock = on => box.querySelectorAll("button").forEach(b => { b.disabled = on; });
     // one decision sent: the review drawn again with the job it answers, focus put where `to` says; refused, in words
@@ -136,9 +140,15 @@ const SgScanCheck = (() => {
       if (!got.ok) {
         lock(false);
         if (was?.isConnected && was !== document.body) was.focus();
-        if (got.status === 409 || got.status === 400) {   // decided already, in another tab: the card as the server has it now
+        if (DECIDED.test(got.detail)) {   // decided in another tab or by another editor (jobs.DECIDED_ALREADY, a 400): the card as the server has it now
           const again = await fetch(`api/profiles/${encodeURIComponent(job.profile_id)}/jobs/${encodeURIComponent(job.id)}`, {cache: "no-store", credentials: "same-origin"}).catch(() => null);
-          if (again?.ok && /decided already/.test(got.detail)) { const j = await again.json().catch(() => null); if (j?.state === "preview") { next = null; onChange({profile_id: job.profile_id, ...j}); return field ? "" : null; } }
+          const j = again?.ok ? await again.json().catch(() => null) : null;
+          if (j?.state === "preview") {
+            next = to;   // focus lands on the same item in the card drawn again, which says why it changed
+            notice = ALREADY;
+            onChange({profile_id: job.profile_id, ...j});
+            return null;
+          }
         }
         if (field) return got.detail;
         err.textContent = got.detail;

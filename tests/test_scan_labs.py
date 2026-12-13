@@ -2813,6 +2813,14 @@ class RealTesseractHarness(unittest.TestCase):
         self.assertTrue(result.errors or result.failures, (result.errors, result.failures, result.unexpectedSuccesses))
 
 
+class StaleCard3(unittest.TestCase):
+    def test_the_pages_words_for_a_decided_item_are_the_servers(self):   # scan-check.js finds a refusal by them
+        with open(os.path.join(ROOT, "www", "js", "scan-check.js"), encoding="utf-8") as f:
+            found = re.search(r"const DECIDED = /([^/]+)/;", f.read())
+        self.assertTrue(found)
+        self.assertTrue(re.search(found.group(1), jobs.DECIDED_ALREADY), jobs.DECIDED_ALREADY)
+
+
 class Waiting3(unittest.TestCase):
     """(scanned lab results 3, preflight C2) A scanned read with values or lines not read is something to decide, never
     "nothing": it is listed under Waiting for you, whatever it would add."""
