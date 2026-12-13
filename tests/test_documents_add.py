@@ -8,7 +8,7 @@ Fictional data only.
 
   python3 tests/test_documents_add.py
 """
-import base64, contextlib, hashlib, io, json, os, random, struct, sys, tempfile, time, unittest
+import base64, contextlib, hashlib, io, json, os, random, struct, sys, tempfile, time, unittest, zlib
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 import pypdf   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import atrest, config, crypto, db as dbm, doc_add, doc_sha, journal_photos, main, ocr, pdfdoc, profiles as prof  # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, doc_add, doc_sha, documents, edits, history, journal_photos, main, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
 
 db = None
 
@@ -461,6 +461,393 @@ class Checks(unittest.TestCase):
                            ("Report v1.final", "Report v1.final"), ("scan.JPG", "scan"), ("a.JpEg", "a"), ("b.HEIC", "b"),
                            ("c.heif", "c"), ("d.Png", "d"), ("notes.txt", "notes.txt")):
             self.assertEqual(doc_add.title_of(name), want, name)
+
+
+def letter(words):
+    """A one-page fictional letter, its bytes its own."""
+    d = pdfdoc.Document(title="A fictional letter")
+    d.page().text(50, 740, words, size=12)
+    return d.output()
+
+
+LETTER2, LETTER3, LETTER4 = letter("A fictional letter about a bridge"), letter("Another fictional letter"), letter("A third one")
+def tiny_png(shade):
+    """A 4 by 4 grey PNG of one shade: a picture whose stored bytes are its own."""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    rows = b"".join(b"\0" + bytes([shade]) * 4 for _ in range(4))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+SCAN2 = turned(SCAN, 3)   # a photo of its own bytes (turned upside down)
+PW = "fictional-password-1400"
+
+
+class Adding(unittest.TestCase):
+    """doc_add.add: the files of one upload added as documents, each an import and an upload of its own (or one PDF of
+    photos), a file already here by its keyed hash refused naming it, and nothing left behind by a refusal."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.uid = accounts.create(db, "robin", password=PW)[0]
+        cls.who = {"id": cls.uid, "username": "robin"}
+        other = prof.create_profile(db, "Alex (fictional)")
+        cls.other_upload = cls.send_to(other, ("a.pdf", LETTER))
+        cls.made = [other]
+
+    @classmethod
+    def tearDownClass(cls):
+        # Backfill's doc_sha.step looks across every profile: these profiles' documents go, so it sees only its own
+        for pid in cls.made:
+            db.execute("DELETE FROM document_text WHERE doc_id IN (SELECT id FROM documents WHERE profile_id=?)", (pid,))
+            db.execute("DELETE FROM documents WHERE profile_id=?", (pid,))
+
+    @classmethod
+    def send_to(cls, pid, *files):
+        """An upload of files, as the upload routes make one: created, each file added, finished."""
+        up = uploads.create(db, pid, cls.uid)
+        for name, data in files:
+            uploads.add_file(db, pid, up, name, io.BytesIO(data))
+        uploads.finish(db, pid, up)
+        return up
+
+    def send(self, *files):
+        return self.send_to(self.pid, *files)
+
+    def add(self, up, files, **kw):
+        return doc_add.add(db, self.pid, self.who, up, files, **kw)
+
+    def rows(self):
+        n = {t: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (self.pid,)).fetchone()[0]
+             for t in ("imports", "events", "documents")}
+        base = os.path.join(TMP, "profiles", str(self.pid), "uploads")
+        n["uploads"] = sum(len(fs) for _, _, fs in os.walk(base)) if os.path.isdir(base) else 0
+        return n
+
+    def test_three_files_are_three_documents(self):
+        got = self.add(self.send(("a.pdf", LETTER), ("b.jpg", SCAN), ("c.png", PNG)), ["a.pdf", "b.jpg", "c.png"])
+        self.assertEqual([x["title"] for x in got["added"]], ["a", "b", "c"])
+        self.assertEqual(len({x["import"] for x in got["added"]}), 3)
+        self.assertEqual(got["skipped"], [])
+        entry = {e["id"]: e for e in history.entries(db, self.pid)}[got["added"][0]["import"]]
+        self.assertEqual((entry["label"], entry["by"]), ("Added on Documents", "robin"))
+        self.assertEqual(entry["counts"], {"documents": 1, "typed": {"document": 1}})
+        listed = {d["doc"]: d for d in documents.listing(db, self.pid)["docs"]}
+        self.assertEqual({listed[x["doc"]]["ext"] for x in got["added"]}, {"pdf", "jpg", "png"})
+        # each document's file in an upload of its own, and its sha the stored bytes'
+        paths = [crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (x["doc"],)).fetchone()["path"])
+                 for x in got["added"]]
+        self.assertEqual(len({os.path.dirname(p) for p in paths}), 3)
+        for x, p in zip(got["added"], paths):
+            sha = db.execute("SELECT sha FROM documents WHERE id=?", (x["doc"],)).fetchone()["sha"]
+            self.assertEqual(sha, doc_sha.of_file(db, p))
+        imp = db.execute("SELECT origin, format FROM imports WHERE id=?", (got["added"][0]["import"],)).fetchone()
+        self.assertEqual((imp["origin"], imp["format"]), ("manual", "documents"))
+
+    def test_the_event_as_added(self):
+        got = self.add(self.send(("Clinic note.pdf", LETTER3),), ["Clinic note.pdf"])
+        (one,) = got["added"]
+        r = db.execute("SELECT body, detail FROM events WHERE id=?", (one["event"],)).fetchone()
+        body, detail = json.loads(crypto.dec(r["body"])), json.loads(crypto.dec(r["detail"]))
+        sha = db.execute("SELECT sha FROM documents WHERE id=?", (one["doc"],)).fetchone()["sha"]
+        self.assertEqual({k: body[k] for k in ("k", "title", "sub", "key")},
+                         {"k": "document", "title": "Clinic note", "sub": "Added on Documents", "key": "documents:" + sha})
+        self.assertRegex(body["t"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
+        self.assertEqual((detail["type"], detail["ext"], detail["src"]), ("file", "pdf", "Added on Documents"))
+        self.assertIn("/documents/" + one["doc"], detail["url"])
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (self.last_sent,)).fetchone()["state"], "discarded")
+
+    def setUp(self):
+        # a profile of its own for each test: none finds another's documents already here, whatever their order
+        self.pid = prof.create_profile(db, "Sam (fictional)")
+        self.made.append(self.pid)
+        real = self.send_to
+
+        def remember(pid, *files):
+            up = real(pid, *files)
+            self.last_sent = up
+            return up
+        self.send_to = remember
+
+    def test_when_it_is_dated(self):
+        day = clock.today()
+        near = (day - __import__("datetime").timedelta(days=1)).isoformat() + "T23:30:00"
+        far = (day - __import__("datetime").timedelta(days=3)).isoformat() + "T08:00:00"
+        for at, want in ((near, near), (far, None), ("yesterday", None), (None, None)):
+            data = letter(f"A fictional letter dated {at}")
+            (one,) = self.add(self.send(("d.pdf", data),), ["d.pdf"], at=at)["added"]
+            t = json.loads(crypto.dec(db.execute("SELECT body FROM events WHERE id=?", (one["event"],)).fetchone()[0]))["t"]
+            if want:
+                self.assertEqual(t, want)
+            else:
+                self.assertEqual(t[:10], clock.today().isoformat(), at)
+
+    def test_four_photos_as_one_document(self):
+        got = self.add(self.send(*[(f"p{i}.jpg", SCAN) for i in range(4)]), [f"p{i}.jpg" for i in range(4)],
+                       one=True, title="Scanned pages")
+        (only,) = got["added"]
+        path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (only["doc"],)).fetchone()["path"])
+        self.assertEqual(len(pypdf.PdfReader(io.BytesIO(crypto.read_file(path))).pages), 4)
+        self.assertEqual(only["title"], "Scanned pages")
+        tess, control, data = os.path.join(TMP, "bin", "fake-tesseract"), os.path.join(TMP, "fake.json"), os.path.join(TMP, "fake-tessdata")
+        os.makedirs(data, exist_ok=True)
+        with open(control, "w") as f:
+            json.dump({"text": "A fictional scanned letter"}, f)
+        with open(os.path.join(data, "eng.traineddata"), "wb") as f:
+            f.write(struct.pack("<i", 24) + struct.pack("<24q", *([-1] * 22 + [196, 300])) + b"\0" * 200)
+        with open(tess, "w") as f:
+            f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "{os.path.join(ROOT, "tests", "fake_tesseract.py")}" "{control}" "$@"\n')
+        os.chmod(tess, 0o755)
+        with mock.patch.object(ocr, "TESSERACT", tess), mock.patch.object(ocr, "TESSDATA", data):
+            self.assertEqual(ocr.read(path, "pdf")["pages"], 4)   # text recognition reads it (fake Tesseract, as test_ocr.py)
+
+    def test_a_title_for_one_document_is_cleaned(self):
+        got = self.add(self.send(("q.jpg", turned(SCAN, 8)),), ["q.jpg"], one=True, title="  Discharge\tpapers\u202e ")
+        self.assertEqual(got["added"][0]["title"], "Discharge papers")
+        got = self.add(self.send(("Ward round.jpg", turned(SCAN, 6)),), ["Ward round.jpg"], one=True)
+        self.assertEqual(got["added"][0]["title"], "Ward round")
+
+    def test_already_here_names_the_first(self):
+        first = self.add(self.send(("letter.pdf", LETTER2),), ["letter.pdf"])["added"][0]
+        before = self.rows()
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("copy of letter.pdf", LETTER2),), ["copy of letter.pdf"])
+        self.assertEqual(r.exception.status, 409)
+        self.assertEqual(str(r.exception), f"copy of letter.pdf is already here: letter, {clock.today().isoformat()}")
+        self.assertEqual([k["doc"] for k in r.exception.known], [first["doc"]])
+        self.assertEqual(r.exception.known[0], {"file": "copy of letter.pdf", "doc": first["doc"], "title": "letter",
+                                                "t": clock.today().isoformat(), "hidden": False})
+        self.assertEqual(self.rows(), before | {"uploads": before["uploads"] + 1})   # only the sent one, kept for Skip
+        other = self.add(self.send(("letter.pdf", LETTER3),), ["letter.pdf"])   # same name, other bytes
+        self.assertEqual(len(other["added"]), 1)
+
+    def test_already_here_only_within_the_profile(self):
+        elsewhere = prof.create_profile(db, "Kim (fictional)")
+        self.made.append(elsewhere)
+        data = letter("A fictional letter in two profiles")
+        doc_add.add(db, elsewhere, self.who, self.send_to(elsewhere, ("x.pdf", data)), ["x.pdf"])
+        self.assertEqual(len(self.add(self.send(("x.pdf", data),), ["x.pdf"])["added"]), 1)
+
+    def test_skip_the_ones_already_here(self):
+        known = letter("A fictional letter to skip")
+        first = self.add(self.send(("old.pdf", known),), ["old.pdf"])["added"][0]
+        fresh = tiny_png(7)   # a picture of its own pixels (a chunk added to PNG would be stripped, the same as stored)
+        up = self.send(("again.pdf", known), ("new.png", fresh))
+        with self.assertRaises(doc_add.Refused):
+            self.add(up, ["again.pdf", "new.png"])
+        got = self.add(up, ["again.pdf", "new.png"], skip_known=True)
+        self.assertEqual([x["title"] for x in got["added"]], ["new"])
+        self.assertEqual(got["skipped"], [{"file": "again.pdf", "doc": first["doc"], "title": "old", "t": clock.today().isoformat()}])
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()["state"], "discarded")
+
+    def test_every_one_already_here_adds_nothing(self):
+        known = letter("A fictional letter added once")
+        self.add(self.send(("one.pdf", known),), ["one.pdf"])
+        before = self.rows()
+        up = self.send(("two.pdf", known),)
+        got = self.add(up, ["two.pdf"], skip_known=True)
+        self.assertEqual(got["added"], [])
+        self.assertEqual(len(got["skipped"]), 1)
+        self.assertEqual(self.rows(), before)   # the sent one discarded, the new one too
+
+    def test_the_same_file_twice_in_one_add(self):
+        before = self.rows()
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("x.jpg", SCAN2), ("y.jpg", SCAN2)), ["x.jpg", "y.jpg"])
+        self.assertEqual(str(r.exception), "y.jpg is the same file as x.jpg.")
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("z.jpg", SCAN2),), ["z.jpg", "z.jpg"])
+        self.assertEqual(str(r.exception), "z.jpg is the same file as z.jpg.")
+        self.assertEqual(self.rows(), before | {"uploads": before["uploads"] + 3})   # the two sent, nothing else
+
+    def test_already_here_on_a_hidden_record(self):
+        data = turned(SCAN, 6)
+        (one,) = self.add(self.send(("hide me.jpg", data),), ["hide me.jpg"])["added"]
+        with dbm.transaction(db):
+            edits.add(db, self.pid, self.uid, "hide", one["event"])
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("again.jpg", data),), ["again.jpg"])
+        self.assertEqual((r.exception.status, str(r.exception)),
+                         (409, "again.jpg is already here, on a record that's hidden on the Timeline."))
+        self.assertTrue(r.exception.known[0]["hidden"])
+        self.assertEqual(r.exception.known[0]["doc"], one["doc"])
+
+    def test_a_refusal_leaves_nothing(self):
+        before = self.rows()
+        for files in ((("ok.pdf", LETTER4), ("bad.pdf", b"%PDF-1.7\nbroken")), (("ok.pdf", LETTER4), ("empty.pdf", b""))):
+            up = self.send(*files)
+            with self.assertRaises(doc_add.Refused):
+                self.add(up, [f for f, _ in files])
+            uploads.discard(db, self.pid, up)
+        self.assertEqual(self.rows(), before)
+
+    def test_a_failure_in_the_transaction_leaves_nothing(self):
+        before = self.rows()
+        up = self.send(("ok1.pdf", letter("Fictional one")), ("ok2.pdf", letter("Fictional two")))
+        with mock.patch.object(doc_add.records, "store", side_effect=RuntimeError("fictional failure")):
+            with self.assertRaises(RuntimeError):
+                self.add(up, ["ok1.pdf", "ok2.pdf"])
+        uploads.discard(db, self.pid, up)
+        self.assertEqual(self.rows(), before)
+
+    def test_a_file_not_in_the_upload(self):
+        up = self.send(("here.pdf", LETTER4),)
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(up, ["here.pdf", "gone.pdf"])
+        self.assertEqual((r.exception.status, str(r.exception)), (400, "That upload doesn't hold gone.pdf."))
+        receiving = uploads.create(db, self.pid, self.uid)
+        uploads.add_file(db, self.pid, receiving, "late.pdf", io.BytesIO(LETTER4))
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(receiving, ["late.pdf"])
+        self.assertEqual(str(r.exception), "That upload doesn't hold late.pdf.")
+
+    def test_another_profiles_upload_is_not_found(self):
+        with self.assertRaises(uploads.UploadError):
+            self.add(self.other_upload, ["a.pdf"])
+
+    def test_too_many_pages(self):
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("p.jpg", SCAN),), ["p.jpg"] * (doc_add.MAX_PAGES + 1), one=True)
+        self.assertEqual(str(r.exception), "One document can have at most 100 pages.")
+
+    def test_too_many_files(self):   # Task 4's review: the PDF checks can't hold a request for minutes
+        self.assertEqual(doc_add.MAX_FILES, 100)
+        names = [f"f{i}.pdf" for i in range(doc_add.MAX_FILES + 1)]
+        with mock.patch.object(doc_add, "check", side_effect=AssertionError("checked")):
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(self.send(("f0.pdf", LETTER4),), names)
+        self.assertEqual((r.exception.status, str(r.exception)),
+                         (413, "One Add can take at most 100 files: add the rest in another."))
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("n.pdf", LETTER4),), [])
+        self.assertEqual(str(r.exception), "Choose at least one file to add.")
+
+    def test_the_pdf_checks_share_one_time_budget(self):   # Task 4's review: at most CHECK_SECONDS for every PDF of an Add
+        seen = []
+
+        def slow(data, seconds=60):
+            seen.append(seconds)
+            return "unreadable"
+        up = self.send(("a.pdf", letter("Fictional a")), ("b.pdf", letter("Fictional b")))
+        clock_now = [1000.0]
+        with mock.patch.object(ocr, "pdf_count", side_effect=slow), \
+                mock.patch.object(doc_add.time, "monotonic", side_effect=lambda: clock_now[0] + doc_add.CHECK_SECONDS * (len(seen) > 0)):
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(up, ["a.pdf", "b.pdf"])
+        self.assertEqual(str(r.exception), "These files took too long to check, so nothing was added: add fewer at once.")
+        self.assertLessEqual(seen[0], doc_add.CHECK_SECONDS)
+
+    def test_a_later_pdf_gets_what_is_left_of_the_budget(self):
+        now, seen = [1000.0], []
+
+        def counted(data, seconds=60):
+            seen.append(seconds)
+            now[0] += 100   # each count takes 100 seconds
+            return 1
+        up = self.send(*[(f"t{i}.pdf", letter(f"Fictional timed {i}")) for i in range(3)])
+        with mock.patch.object(ocr, "pdf_count", side_effect=counted), \
+                mock.patch.object(doc_add, "_monotonic", side_effect=lambda: now[0]):
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(up, [f"t{i}.pdf" for i in range(3)])
+        self.assertEqual(str(r.exception), "These files took too long to check, so nothing was added: add fewer at once.")
+        self.assertEqual(seen, [60, 20])   # the second gets the 20 seconds left; the third is refused before a count
+
+    def test_an_add_with_nothing_already_here_lists_nothing_under_the_lock(self):
+        # weakened: records.document_list wrapped to see when it's called; what it answers is the real one's
+        under_lock, real = [], records.document_list
+
+        def spy(db_, pid):
+            under_lock.append(db_.in_transaction)
+            return real(db_, pid)
+        self.add(self.send(("first.pdf", letter("Fictional first of two")),), ["first.pdf"])
+        with mock.patch.object(records, "document_list", side_effect=spy):
+            self.add(self.send(("second.pdf", letter("Fictional second of two")),), ["second.pdf"])
+            self.assertNotIn(True, under_lock)
+            data = letter("Fictional first of two")
+            with self.assertRaises(doc_add.Refused):
+                self.add(self.send(("again.pdf", data),), ["again.pdf"])
+        self.assertEqual(under_lock[0], False)   # read before the lock, so the one under it finds it kept
+
+    def test_a_failure_after_the_commit_keeps_what_was_added(self):
+        up = self.send(("kept.pdf", letter("Fictional kept after commit")),)
+        with mock.patch.object(ocr, "wake", side_effect=RuntimeError("fictional failure after commit")):
+            with self.assertRaises(RuntimeError):
+                self.add(up, ["kept.pdf"])
+        (r,) = db.execute("SELECT path FROM documents WHERE profile_id=?", (self.pid,)).fetchall()
+        self.assertTrue(os.path.isfile(crypto.dec(r["path"])))   # its upload never discarded
+        self.assertEqual(uploads.in_use(db, self.pid, int(os.path.basename(os.path.dirname(crypto.dec(r["path"]))))),
+                         "A saved record's document is stored in this upload: remove the record first.")
+
+    def test_one_file_held_at_a_time(self):   # 100 files of 200 MB are never in memory at once
+        held, most = [0], [0]
+        real = doc_add.check
+
+        def counting(name, size, read, one, deadline=None):
+            got = real(name, size, read, one, deadline)
+            held[0] += 1
+            most[0] = max(most[0], held[0])
+            return got
+        real_write = uploads.add_file
+
+        def written(*a, **kw):
+            held[0] -= 1
+            return real_write(*a, **kw)
+        up = self.send(*[(f"h{i}.pdf", letter(f"Fictional held {i}")) for i in range(3)])
+        with mock.patch.object(doc_add, "check", side_effect=counting), mock.patch.object(doc_add.uploads, "add_file", side_effect=written):
+            self.assertEqual(len(self.add(up, [f"h{i}.pdf" for i in range(3)])["added"]), 3)
+        self.assertEqual(most[0], 1)
+
+    def test_pages_together_at_most_one_documents_size(self):
+        up = self.send(*[(f"s{i}.jpg", SCAN) for i in range(3)])
+        with mock.patch.object(doc_add, "max_bytes", return_value=2 * len(SCAN) + 1), \
+                mock.patch.object(doc_add, "check", side_effect=AssertionError("read")):
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(up, [f"s{i}.jpg" for i in range(3)], one=True)
+        self.assertEqual((r.exception.status, str(r.exception)),
+                         (413, "These pages are too big together: a document can be at most 0 MB."))
+
+    def test_a_long_name_is_cut_short_in_the_words(self):   # Task 4's review
+        long = "x" * 300 + ".exe"
+        with self.assertRaises(doc_add.Refused) as r:
+            doc_add.check(long, 10, lambda: b"MZ" + b"\0" * 8, False)
+        self.assertEqual(str(r.exception), "x" * 79 + "… isn't a PDF, a JPEG photo or a PNG picture, so it can't be added as a document.")
+        self.assertEqual(doc_add.shown("y" * 80), "y" * 80)
+        self.assertEqual(doc_add.shown("y" * 81), "y" * 79 + "…")
+        name = "n" * 120 + ".jpg"
+        up = self.send((name, SCAN2), ("short.jpg", SCAN2))
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(up, ["short.jpg", name])
+        self.assertEqual(str(r.exception), "n" * 79 + "… is the same file as short.jpg.")
+
+
+class ReadyIn(unittest.TestCase):
+    def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):
+        pid = prof.create_profile(db, "Lee (fictional)")
+        up = uploads.create(db, pid, None)
+        uploads.add_file(db, pid, up, "a.pdf", io.BytesIO(LETTER))
+        with self.assertRaises(AssertionError):
+            uploads.ready_in(db, pid, up)   # only inside a transaction
+        with self.assertRaises(RuntimeError), dbm.transaction(db):
+            uploads.ready_in(db, pid, up)
+            raise RuntimeError("rolled back")
+        self.assertEqual(uploads.ready_entries(db, pid, up), [])
+        with dbm.transaction(db):
+            uploads.ready_in(db, pid, up)
+        (e,) = uploads.ready_entries(db, pid, up)
+        self.assertEqual((e["p"], e["n"]), ("a.pdf", len(LETTER)))
+        self.assertEqual(crypto.read_file(os.path.join(uploads.folder(pid, up), e["f"])), LETTER)
+        self.assertEqual(db.execute("SELECT files, bytes FROM uploads WHERE id=?", (up,)).fetchone()[:], (1, len(LETTER)))
+        with self.assertRaises(uploads.UploadError), dbm.transaction(db):
+            uploads.ready_in(db, pid, up)   # ready already
+
+
+class Label(unittest.TestCase):
+    def test_added_on_documents(self):
+        self.assertEqual(history.BY_FORMAT, {"documents": "Added on Documents"})
+        self.assertEqual(history.label("documents", "manual"), "Added on Documents")
+        self.assertEqual(history.label("manual", "manual"), "Typed in")
+        self.assertEqual((doc_add.FORMAT, doc_add.LABEL), ("documents", "Added on Documents"))
 
 
 if __name__ == "__main__":

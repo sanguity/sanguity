@@ -377,6 +377,20 @@ def finish(db, pid, upload_id, unzip=True):
     return {"files": len(final), "bytes": total}
 
 
+def ready_in(db, pid, upload_id):
+    """(documents 2, #1400) finish's last part in the caller's transaction (dbm.transaction): a receiving upload made
+    ready, its manifest the files it holds as they were sent (no zip unpacked, nothing else checked), so it's ready
+    only if what the caller saves with it is. UploadError when it isn't receiving or holds nothing."""
+    assert db.in_transaction, "uploads.ready_in must run inside a transaction"
+    _receiving(db, pid, upload_id)
+    final = _pending(db, upload_id)
+    if not final:
+        raise UploadError("Nothing was uploaded.")
+    db.execute("UPDATE uploads SET state='ready', files=?, bytes=?, manifest=? WHERE id=?",
+               (len(final), sum(e["n"] for e in final), crypto.enc(json.dumps(final, separators=(",", ":"))), upload_id))
+    db.execute("DELETE FROM upload_files WHERE upload_id=?", (upload_id,))
+
+
 # ---------------------------------------------------------------- reading
 
 def manifest(db, pid, upload_id):

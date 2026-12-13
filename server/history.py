@@ -59,9 +59,13 @@ class Refused(Exception):
 
 # imports named for how they got there rather than the format they're in; the page's Source lines use the same (#100)
 BY_ORIGIN = {"build": "Setup build", "manual": "Typed in"}
+# ... and those named for where they were added, before their origin (documents 2, #1400: doc_add.FORMAT, "manual")
+BY_FORMAT = {"documents": "Added on Documents"}
 
 
 def label(fmt, origin=None):
+    if fmt in BY_FORMAT:
+        return BY_FORMAT[fmt]
     if origin in BY_ORIGIN:
         return BY_ORIGIN[origin]
     if fmt == records.FORMAT:
