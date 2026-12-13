@@ -501,12 +501,13 @@ function acctLock() {
 /* the rest: shown once first (this person's settings drawn) is done, so the sidebar's first group is theirs from the
    start; then the cards' content, and an address naming one of them lands on it */
 async function acctStart(first) {
-  const loads = Promise.all([loadSessions(), loadTwoFactor(), loadPasskeys()]);
+  // in the demo none of the sign-in, security or notification routes is served (a 404 each): not asked, their groups left out
+  const loads = ME.demo ? Promise.resolve() : Promise.all([loadSessions(), loadTwoFactor(), loadPasskeys()]);
   await first;
-  for (const g of SG_PAGES.settings.groups) if (g.part === "You" && g.id !== "display") for (const id of g.has) $("#" + id).hidden = false;
+  for (const g of SG_PAGES.settings.groups) if (g.part === "You" && g.id !== "display" && !(ME.demo && g.demo === false)) for (const id of g.has) $("#" + id).hidden = false;
   $("#oidc").hidden = true;   // (#1109: shown by loadOidc, where the install has a provider)
   $("#notify").hidden = true;   // (#1130: shown by loadNotify, once the install has a notification server)
-  await Promise.all([loads, loadOidc(), loadNotify()]);
+  await Promise.all(ME.demo ? [] : [loads, loadOidc(), loadNotify()]);
   const said = sessionStorage.getItem(OIDC_SAID);   // (#1109) back from the provider's fresh check (login.js): said once
   if (said) { sessionStorage.removeItem(OIDC_SAID); toast(JSON.parse(said).text); }
   SET_NAV.again();   // the cards have their content now, so a section link lands where it should
