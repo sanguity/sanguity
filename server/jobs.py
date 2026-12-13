@@ -43,7 +43,7 @@ never owns the document.
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, json, logging, os, posixpath, queue, re, threading
+import collections, contextlib, json, logging, os, posixpath, queue, re, statistics, threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -90,8 +90,8 @@ _opts = {}
 def recover(db):
     """At start-up: jobs a stop left queued or running never saved anything. One that was saving a confirmed
     preview goes back to its preview (still there), to be confirmed again; the others are marked failed, and their
-    uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed. Returns how
-    many failed."""
+    uploads removed unless another job uses them (#547). Preview files no waiting job owns are removed, its page
+    pictures (page_path, #1672) with them; a waiting job's are kept. Returns how many failed."""
     for r in db.execute("SELECT id, profile_id FROM jobs WHERE state IN ('queued', 'running') AND stage='saving'").fetchall():
         if os.path.isfile(preview_path(r["profile_id"], r["id"])):
             db.execute("UPDATE jobs SET state='preview', stage=NULL WHERE id=?", (r["id"],))
@@ -112,7 +112,8 @@ def recover(db):
         if not p.isdigit() or not os.path.isdir(folder):
             continue
         for f in os.listdir(folder):
-            if not (f.isdigit() and (int(p), int(f)) in waiting):
+            m = _PREVIEW_FILE.fullmatch(f)
+            if not (m and (int(p), int(m.group(1))) in waiting):
                 _remove(os.path.join(folder, f))
     return n
 
@@ -198,7 +199,7 @@ def _failed(db, j, e, stage):
         with dbm.transaction(db):
             if db.execute(*mark).rowcount:
                 dbm.after_commit(db, logged)
-            dbm.after_commit(db, lambda: _after_anyway(lambda: _remove(preview_path(pid, jid))))
+            dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))
             _take_upload(db, pid, upload_id, jid)
     except Exception:   # weakened: the mark failed with its take-out: marked failed again on its own write below, so the job always ends
         log.exception("import job %s: its failure couldn't be saved with its upload taken out; saved on its own", jid)
@@ -206,7 +207,7 @@ def _failed(db, j, e, stage):
             db.execute("ROLLBACK")
         if not said and db.execute(*mark).rowcount:
             logged()
-        _after_anyway(lambda: _remove(preview_path(pid, jid)))
+        _after_anyway(lambda: _remove_preview(pid, jid))
         _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid))
 
 
@@ -245,12 +246,17 @@ def _import(db, j, options=None):
             files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
         except uploads.UploadError as e:   # not finished, or discarded since
             raise Failed(str(e)) from None
-        scan = None
+        scan = kept = None
         mod = registry.get(j["importer"]) if j["importer"] else None
         if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
-            scan = _scan(mod, files)
+            scan, kept = _scan(mod, files)
         mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
         names = sorted(files)
+    pictures = {}
+    if kept and extra.get("scan"):   # (#1672) each value's place on the page, and the pages' pictures, kept in the worker
+        extra["scan"] = _placed(extra["scan"], kept)
+        pictures = kept["pictures"]
+    kept = None
 
     for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
         if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
@@ -281,15 +287,17 @@ def _import(db, j, options=None):
         except ValueError:
             raise Failed(NOT_FINITE) from None
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        crypto.write_file(path, sealed)
         try:
+            for k, (_, picture) in sorted(pictures.items()):   # (#1672) sealed beside the preview, gone with it
+                crypto.write_file(page_path(pid, jid, k), picture)
+            crypto.write_file(path, sealed)
             n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
                            (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
         except BaseException:
-            _remove(path)
+            _remove_preview(pid, jid)
             raise
     if not n:
-        _remove(path)
+        _remove_preview(pid, jid)
     elif options and options.get("by") and extra.get("choice"):   # (#1164) counts only: never a category, word or payee
         c = extra["choice"]
         activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
@@ -437,7 +445,7 @@ def rewrite_preview(db, jid, path, held):
         return False
     crypto.write_file(path, json.dumps(held, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
     if _left(db, jid):
-        _remove(path)
+        _remove_preview(None, jid, path)
         return False
     return True
 
@@ -615,7 +623,7 @@ def _save(db, j):
             from . import sync   # the first pull of a connected source (#91): its import and cursor go to the connection
             sync.first_saved(db, jid, iid)
     if not cancelled:   # (a cancelled one's preview went once that committed, with its upload: _cancelled)
-        _remove(path)
+        _remove_preview(pid, jid)
 
 
 def _remember_choice(db, pid, fmt, applied, uid):
@@ -642,9 +650,32 @@ def preview_path(pid, jid):
     return os.path.join(prof.profile_dir(pid), "previews", str(int(jid)))
 
 
+def page_path(pid, jid, n):
+    """(#1672) Page n's picture of a scanned read, sealed (crypto.write_file) beside its preview while it waits."""
+    return preview_path(pid, jid) + f".p{int(n)}"
+
+
+_PREVIEW_FILE = re.compile(r"(\d+)(?:\.p\d+)?")   # a preview (its job's id) or one of its page pictures (page_path)
+
+
 def _remove(path):
     with contextlib.suppress(FileNotFoundError):
         os.remove(path)
+
+
+def _remove_preview(pid, jid, path=None):
+    """A job's preview file and its page pictures (page_path), each path that ends a preview (saved, cancelled,
+    failed, read again) removing both; path: the preview's own, where the caller has only that (rewrite_preview)."""
+    path = path or preview_path(pid, jid)
+    _remove(path)
+    folder, name = os.path.split(path)
+    try:
+        names = os.listdir(folder)
+    except FileNotFoundError:
+        return
+    for f in names:
+        if f.startswith(name + ".p") and f[len(name) + 2:].isdigit():
+            _remove(os.path.join(folder, f))
 
 
 SCAN_UNDECIDED = "Each value read from the page needs to be confirmed, changed or left out before it can be saved."
@@ -731,7 +762,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
             if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
                               (jid, pid)).rowcount:
                 _refuse_not_preview(db, pid, jid)
-            _remove(preview_path(pid, jid))
+            _remove_preview(pid, jid)
         _opts[jid] = opts
         _ips[jid] = ip
         if _q is not None:
@@ -745,7 +776,7 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
         if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
                           (jid, pid)).rowcount:
             _refuse_not_preview(db, pid, jid)
-        _remove(preview_path(pid, jid))
+        _remove_preview(pid, jid)
     _opts[jid] = {"money_out": {**{k: v["out"] for k, v in shown.items()}, **money_out}}
     _ips[jid] = ip
     if _q is not None:
@@ -776,9 +807,11 @@ def reading_job(db, pid, doc):
 
 
 def _scan(mod, files):
-    """The document read again by text recognition, as strings and small numbers only (the sandbox child takes plain
-    values, and nothing new is kept: the page pictures and boxes are dropped here): per page {"source", "lines",
-    "marks" (_marks), "none"}. Failed, in words, when it can't be read."""
+    """The document read again by text recognition: (scan, kept). scan, for the sandbox child, as strings and small
+    numbers only: per page {"source", "lines", "marks" (_marks), "none"}. kept, what stays in the worker (#1672):
+    {"boxes": {(page, line): box}, "words": {(page, line): [{"at", "box"}]}, "texts": {(page, line): text},
+    "cw": {page: median character width}, "pictures": {page: (mime, bytes)}, "pages": [{"n", "size"}]}, page and line
+    1-based as scan_read counts them. Failed, in words, when it can't be read."""
     from . import ocr
     if len(files) != 1:
         raise Failed(mod.not_read("unreadable"))
@@ -788,7 +821,54 @@ def _scan(mod, files):
         raise Failed(mod.not_read(got.get("why")))
     pages = [{"source": p["source"], "lines": [l["text"] for l in p["lines"]], "marks": _marks(p), "none": p["none"]}
              for p in got["pages"]]
-    return {"pages": pages, "count": got["count"], "capped": got["capped"], "minutes": ocr.MAX_SECONDS // 60}
+    kept = {"boxes": {}, "words": {}, "texts": {}, "cw": {}, "pictures": {}, "pages": []}
+    for n, p in enumerate(got["pages"], 1):
+        kept["pages"].append({"n": n, "size": p["size"]})
+        if p["picture"]:
+            kept["pictures"][n] = p["picture"]
+        widths = []
+        for i, l in enumerate(p["lines"], 1):
+            kept["texts"][(n, i)] = l["text"]
+            if l.get("box"):
+                kept["boxes"][(n, i)] = l["box"]
+            if isinstance(l.get("words"), list):
+                kept["words"][(n, i)] = [{"at": w["at"], "box": w["box"]} for w in l["words"]]
+                widths += [w["box"][2] / (w["at"][1] - w["at"][0]) for w in l["words"] if w["at"][1] > w["at"][0]]
+        if widths:
+            kept["cw"][n] = statistics.median(widths)
+    return {"pages": pages, "count": got["count"], "capped": got["capped"], "minutes": ocr.MAX_SECONDS // 60}, kept
+
+
+def _placed(scan, kept):
+    """(#1672) A scanned read's scan with each row's place on its page, "box" (its line's) and "vbox" (_value_box),
+    each line not read its line's "box" (None where its page has none: a text PDF's), and "pages": [{"n", "picture":
+    bool, "size"}]. The rows' page, line and span are the child's, checked as ints (importers._scan_ok): only looked
+    up, so one that names no line has no box."""
+    box = lambda x: kept["boxes"].get((x["page"], x["line"]))   # noqa: E731
+    return {"rows": [{**r, "box": box(r), "vbox": _value_box(r, kept)} for r in scan["rows"]],
+            "unread": [{**u, "box": box(u)} for u in scan["unread"]],
+            "pages": [{"n": p["n"], "picture": p["n"] in kept["pictures"], "size": p["size"]} for p in kept["pages"]]}
+
+
+def _value_box(row, kept):
+    """(#1672; addendum §5) The box of a row's value on its page: the union of the boxes of the words that overlap its
+    span, and of the flag's when it is read right after the value on the same line, padded by one median character
+    width on each side; None when no word is known there."""
+    key = (row["page"], row["line"])
+    words, text = kept["words"].get(key), kept["texts"].get(key, "")
+    start, end = row["span"]
+    flag = row["flag"]
+    at = end + len(text[end:]) - len(text[end:].lstrip())
+    if flag and text.startswith(flag, at) and (at + len(flag) == len(text) or text[at + len(flag)].isspace()):
+        end = at + len(flag)   # the flag right after the value (glued, or after a gap): part of what's compared
+    boxes = [w["box"] for w in words or [] if w["at"][0] < end and w["at"][1] > start]
+    if not boxes:
+        return None
+    pad = round(kept["cw"].get(row["page"], 0))
+    x0 = max(0, min(b[0] for b in boxes) - pad)
+    x1 = max(b[0] + b[2] for b in boxes) + pad
+    y0, y1 = min(b[1] for b in boxes), max(b[1] + b[3] for b in boxes)
+    return [x0, y0, x1 - x0, y1 - y0]
 
 
 def _marks(page):
@@ -859,7 +939,7 @@ def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=No
     others = _used_elsewhere(db, r["upload_id"], jid)
     if not others:
         _take_upload(db, pid, r["upload_id"], jid)
-    dbm.after_commit(db, lambda: _after_anyway(lambda: _remove(preview_path(pid, jid))))   # never the upload's after it
+    dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))   # never the upload's after it
     return r["upload_id"], others
 
 

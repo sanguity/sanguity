@@ -158,17 +158,57 @@ def png(pnm):
             + _chunk(b"IDAT", b"".join(parts)) + _chunk(b"IEND", b""))
 
 
+EXIF_SCAN = 64 * 1024   # how far into a JPEG its EXIF orientation is looked for
+
+
+def _orientation(jpeg):
+    """A JPEG's EXIF orientation (tag 0x0112 of APP1's first IFD), from its segments in the first EXIF_SCAN bytes; None
+    when it has none, or none that can be read (browsers then draw the picture as it is stored). Only lengths and a
+    few numbers are read: never more than EXIF_SCAN bytes, a malformed segment ends the scan."""
+    head, at = jpeg[:EXIF_SCAN], 2
+    while at + 4 <= len(head) and head[at] == 0xFF:
+        marker = head[at + 1]
+        if marker == 0xFF:   # a fill byte
+            at += 1
+            continue
+        if marker in (0xD9, 0xDA):   # the end, or the picture's data: no EXIF comes after
+            return None
+        size = struct.unpack(">H", head[at + 2:at + 4])[0]
+        body = head[at + 4:at + 2 + size]
+        if size < 2 or len(body) != size - 2:
+            return None
+        if marker == 0xE1 and body[:6] == b"Exif\0\0":
+            tiff = body[6:]
+            end = {b"II": "<", b"MM": ">"}.get(tiff[:2])
+            if end is None or len(tiff) < 8 or struct.unpack(end + "H", tiff[2:4])[0] != 42:
+                return None
+            ifd = struct.unpack(end + "I", tiff[4:8])[0]
+            if ifd + 2 > len(tiff):
+                return None
+            for k in range(struct.unpack(end + "H", tiff[ifd:ifd + 2])[0]):
+                e = tiff[ifd + 2 + 12 * k:ifd + 14 + 12 * k]
+                if len(e) < 12:
+                    return None
+                tag, kind, count = struct.unpack(end + "HHI", e[:8])
+                if tag == 0x0112:
+                    return struct.unpack(end + "H", e[8:10])[0] if kind == 3 and count == 1 else None
+            return None
+        at += 2 + size
+    return None
+
+
 def picture(kind, data):
     """`("image/png" | "image/jpeg", bytes)` for a page picture that is kept, else None. Decided by the bytes' own
     signature (not the name or kind), so a mislabelled file is never served as an image. A PNM page goes through `png`;
-    a TIFF, GIF, WebP, BMP, fax page or anything over PICTURE_BYTES is not kept."""
+    a TIFF, GIF, WebP, BMP, fax page or anything over PICTURE_BYTES is not kept, nor a JPEG whose EXIF orientation isn't
+    1 (_orientation): browsers draw it turned, while the boxes read are in its pixels as stored."""
     if not isinstance(data, (bytes, bytearray, memoryview)):
         return None
     data = bytes(data)
     if data.startswith(_PNG_SIGNATURE):
         out = ("image/png", data)
     elif data.startswith(b"\xff\xd8"):
-        out = ("image/jpeg", data)
+        out = ("image/jpeg", data) if _orientation(data) in (None, 1) else None
     elif kind in ("pbm", "pgm", "ppm") and data[:1] == b"P":
         made = png(data)
         out = ("image/png", made) if made else None

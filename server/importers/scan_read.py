@@ -16,6 +16,7 @@ STRAY_CHARS = ".,:;'\"`|!_~‘’“”·•«»©"
 STRAY = re.compile(r"(?<!\S)[" + re.escape(STRAY_CHARS) + r"]{1,2}(?!\S)")
 GLUED = re.compile(r"([<>]?=?\d[\d.,]*)(HH|LL|H|L|AA|A)")
 UNSURE_BELOW = 80   # a line's words (stray tokens apart) below this confidence are marked
+CELL_CHARS = 200   # a result cell longer than this is no row (importers._scan_ok keeps none longer): its line is listed not read
 
 
 def _gap(left, right):
@@ -308,7 +309,7 @@ def read(pages, sources, marks, lay):
     tokens removed (unstray), and the report is read through tolerant(lay); no character read is changed.
 
     -> {"results", "meta", "problems"} as pdf_labs._read_report gives them (a glued flag's note taken off, the values
-    that aren't numbers as printed left out), "rows": one per result, {"ref", "page", "line", "name", "value", "flag",
+    that aren't numbers as printed, and results with a cell over CELL_CHARS, left out), "rows": one per result, {"ref", "page", "line", "name", "value", "flag",
     "unit", "range", "panel", "source", "checks": [{"code", "words"}], "span"}, and "unread": [{"ref", "page", "line",
     "text", "why": {"code", "words"}}] in page and line order. line is 1-based in the page's lines; span is the
     value's characters in the line as given."""
@@ -334,7 +335,7 @@ def read(pages, sources, marks, lay):
     at, seen = [], []
     results, meta, problems = pdf_labs._read_report("scan", ["\n".join(fed[p][i] for i in texts[p]) for p in range(len(clean))],
                                                     tolerant(lay), at=at, seen=seen,
-                                                    heading=lambda p, text: not (ocr(p) and _holds_value(text, lay) == "value"))
+                                                    heading=lambda p, text: len(text) <= CELL_CHARS and not (ocr(p) and _holds_value(text, lay) == "value"))
     original = lambda p, i: _flat(pages[p][i])   # noqa: E731
     unread = []
     line_of = lambda p, n: texts[p - 1][n - 1]   # noqa: E731  the page's line from _read_report's count of its non-blank lines
@@ -367,8 +368,8 @@ def read(pages, sources, marks, lay):
             if any(q == p and m > n and (nxt is None or m < nxt) for q, m in under):
                 continue
             kind = "panel_empty"
-        elif kind == "heading":
-            kind = "panel_digits"
+        elif kind == "heading":   # longer than a panel's cell (CELL_CHARS): no section, a line not read
+            kind = "not_result" if len(fed[p - 1][line_of(p, n)].strip()) > CELL_CHARS else "panel_digits"
         i = line_of(p, n)
         unread.append((p, i + 1, original(p - 1, i).strip(), kind, _UNREAD[kind]))
     for p, n, _ in problems["unmatched"]:
@@ -388,6 +389,9 @@ def read(pages, sources, marks, lay):
         i = texts[p - 1][n - 1]
         text, removed, keep = clean[p - 1][i]
         source = sources[p - 1] if p - 1 < len(sources) else None
+        if any(len(str(r.get(k) or "")) > CELL_CHARS for k in ("name", "value", "flag", "unit", "range", "panel")):
+            unread.append((p, i + 1, original(p - 1, i).strip(), "not_result", _UNREAD["not_result"]))
+            continue   # a cell longer than a row keeps (importers._scan_ok): its line listed to type in, never cut
         if source == "ocr" and _not_number(r["value"], lay):
             unread.append((p, i + 1, original(p - 1, i).strip(), "not_number",
                            f'Its value was read as "{r["value"]}", which isn\'t a number as printed.'))
