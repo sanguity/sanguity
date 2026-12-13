@@ -100,6 +100,14 @@ const SgScanCheck = (() => {
   }
 
   // ------------------------------------------------------------------ what was decided, in words
+  // the report's header, as typed when it was changed (#1839), else as read
+  function headWords(rep) {
+    const t = rep.state === "changed" && rep.typed ? rep.typed : null, days = (t && t.dates) || {};
+    const dates = (rep.dates || []).map(d => days[d] || day(d)).join(", "), provider = t ? t.provider : rep.provider, specimen = t ? t.specimen : rep.specimen;
+    return t ? `Collected ${dates || "on no day typed"}. Ordered by ${provider || "no one typed"}. Specimen ${specimen || "none typed"}.`
+      : `Collected ${dates || "on no day read"}. Ordered by ${provider || "no one read"}. Specimen ${specimen || "none read"}.`;
+  }
+
   function stateWords(x, isHead) {
     const by = byWords(x.by), t = x.typed || {};
     if (x.state === "to check") return "To check";
@@ -107,7 +115,11 @@ const SgScanCheck = (() => {
     if (x.state === "confirmed") return "Confirmed";
     if (x.state === "left out") return "Left out";
     if (x.state === "added") return `Typed in by ${by}: ${[t.name, t.value + (t.flag ? " " + t.flag : ""), t.unit, t.range].filter(Boolean).join(" ")}`;
-    if (isHead) return `Changed by ${by}`;
+    if (isHead) {   // (#1839) the header shows what was typed; here, what was read where it differs
+      const days = t.dates || {}, was = [t.provider !== x.provider ? `provider ${x.provider || "none"}` : "", t.specimen !== x.specimen ? `specimen ${x.specimen || "none"}` : "",
+        ...(x.dates || []).filter(d => d in days && days[d] !== day(d)).map(d => `date ${day(d)}`)].filter(Boolean);
+      return was.length ? `Changed from ${was.join(", ")} by ${by}` : `Changed by ${by}`;
+    }
     const was = x.value + (x.flag ? " " + x.flag : ""), now = t.value + (t.flag ? " " + t.flag : "");
     const more = [t.unit !== x.unit ? `unit ${t.unit || "none"}` : "", t.range !== x.range ? `range ${t.range || "none"}` : ""].filter(Boolean);
     return `Changed from ${was} to ${now}${more.length ? " (" + more.join(", ") + ")" : ""} by ${by}`;
@@ -230,7 +242,7 @@ const SgScanCheck = (() => {
     // the report's header: the days read, the ordering provider and the specimen
     const head = scan.report ? el("section", {class: "scan-sec", "aria-labelledby": `${tag}h`},
       el("h4", {id: `${tag}h`, tabindex: "-1", text: "Report details"}),
-      el("p", {class: "scan-text", text: `Collected ${(scan.report.dates || []).map(day).join(", ") || "on no day read"}. Ordered by ${scan.report.provider || "no one read"}. Specimen ${scan.report.specimen || "none read"}.`}),
+      el("p", {class: "scan-text", text: headWords(scan.report)}),
       state(scan.report, true), acts(scan.report, "head")) : null;
 
     // each panel: its rows, and the unmarked ones confirmed together
