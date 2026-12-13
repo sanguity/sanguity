@@ -638,6 +638,17 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertIn("-f docker/updater.Dockerfile", run)
         self.assertIn("changelog.py digests", run)
         self.assertIn("updates.release_digests", run)
+        lines = [l.strip() for l in run.splitlines()]
+        multi = [l for l in lines if "--platform linux/amd64,linux/arm64,linux/arm/v7" in l]
+        self.assertEqual(len(multi), 1)
+        self.assertNotIn("--load", multi[0], "a multi-platform build can't be loaded")
+        single = [l for l in lines if "-t sanguity-release-updater:ci" in l]
+        self.assertEqual(len(single), 1)
+        self.assertIn("docker buildx build --load", single[0], "the buildx builder keeps an unloaded image in its cache only")
+        app = [l for l in lines if "-t sanguity-release:ci" in l]
+        self.assertEqual(len(app), 1)
+        self.assertIn("docker buildx build --load", app[0])
+        self.assertIn("set -o pipefail", run)
         self.assertFalse(re.search(r"\b(push|--push|gh release|docker login)\b", run.replace("docker compose", "")), "a dry run: nothing pushed or published")
 
 
