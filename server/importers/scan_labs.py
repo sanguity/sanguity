@@ -66,7 +66,7 @@ def _layouts_for(lines, ocr):
             if lay.recognise(pdf_labs._lines("\n".join(scan_read._heading(scan_read.unstray(scan_read._flat(t))[0], lay)
                                                        for t in lines))):
                 hits.append(lay)
-        except Exception:
+        except Exception:   # weakened: a layout that can't read this page isn't a hit; the next one is tried
             continue
     return hits
 
