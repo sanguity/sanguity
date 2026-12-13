@@ -310,17 +310,40 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
 
 SCAN_SHAPE = "The scan's rows weren't in the expected shape."
 MAX_SCAN_ITEMS = 5_000   # rows, and lines not read, of one document's scan
-_ROW_KEYS = {"ref", "page", "line", "name", "value", "flag", "unit", "range", "panel", "source", "checks", "span"}
+_ROW_KEYS = {"ref", "page", "line", "name", "value", "flag", "unit", "range", "panel", "t", "source", "checks", "span"}
 _UNREAD_KEYS = {"ref", "page", "line", "text", "why"}
+_REPORT_KEYS = {"layout", "provider", "specimen"}
+_WHEN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2})?", re.ASCII)   # pdf_labs._when's
 
 
 def _scan_ok(scan):
-    """Whether a READS_SCAN importer's `scan` has the addendum's shape (§4.3), small: {"rows": [...], "unread": [...]},
-    each at most MAX_SCAN_ITEMS; each row exactly its keys, its words strings of at most 200 characters (source "ocr"
-    or "layer"), page and line ints, at most 6 checks {"code" in scan_read.CODES, "words" at most
-    300 characters} and span two ints; each line not read exactly its keys, its text at most 2,000 characters and
-    why {"code" in scan_read.WHY, "words" at most 300 characters}."""
-    from .scan_read import CODES, WHY
+    """Whether a READS_SCAN importer's `scan` has the addendum's shape (§4.3), small: {"rows": [...], "unread": [...],
+    "report": {...}}, rows and lines each at most MAX_SCAN_ITEMS; each row exactly its keys, its words strings of at
+    most 200 characters (source "ocr" or "layer"), page and line ints, "t" an ISO time (pdf_labs._when's) on a real
+    day no later than tomorrow (the app's clock), at most 6 checks {"code" in scan_read.CODES, "words" at most 300
+    characters} and span two ints; each line not read exactly its keys, its text at most 2,000 characters and why
+    {"code" in scan_read.WHY, "words" at most 300 characters}; the report (scanned lab results 3, preflight P1) its
+    layout's NAME, a layout there is, and the provider and specimen read, each at most 200 characters, the specimen
+    as that layout prints one (scan_read.specimen_ok)."""
+    from datetime import datetime, timedelta
+    from .. import clock
+    from . import pdf_layouts
+    from .scan_read import CODES, WHY, specimen_ok
+    tomorrow = (clock.today() + timedelta(days=1)).isoformat()
+
+    def when(v):
+        if not isinstance(v, str) or not _WHEN.fullmatch(v):
+            return False
+        try:
+            datetime.fromisoformat(v)
+        except ValueError:
+            return False
+        return v[:10] <= tomorrow
+
+    def report(r):
+        lay = next((x for x in pdf_layouts.layouts() if x.NAME == r.get("layout")), None) if isinstance(r, dict) else None
+        return (lay is not None and set(r) == _REPORT_KEYS and text(r["provider"], 200) and text(r["specimen"], 200)
+                and specimen_ok(lay, r["specimen"]))
 
     def text(v, most):
         return isinstance(v, str) and len(v) <= most
@@ -333,7 +356,7 @@ def _scan_ok(scan):
 
     def row(r):
         return (isinstance(r, dict) and set(r) == _ROW_KEYS and num(r["page"]) and num(r["line"])
-                and all(text(r[k], 200) for k in ("ref", "name", "value", "flag", "unit", "range", "panel"))
+                and all(text(r[k], 200) for k in ("ref", "name", "value", "flag", "unit", "range", "panel")) and when(r["t"])
                 and r["source"] in ("ocr", "layer")
                 and isinstance(r["checks"], list) and len(r["checks"]) <= 6 and all(said(c, CODES) for c in r["checks"])
                 and isinstance(r["span"], list) and len(r["span"]) == 2 and all(num(x) for x in r["span"]))
@@ -342,13 +365,14 @@ def _scan_ok(scan):
         return (isinstance(u, dict) and set(u) == _UNREAD_KEYS and text(u["ref"], 200) and num(u["page"])
                 and num(u["line"]) and text(u["text"], 2_000) and said(u["why"], WHY))
 
-    return (isinstance(scan, dict) and set(scan) == {"rows", "unread"}
+    return (isinstance(scan, dict) and set(scan) == {"rows", "unread", "report"}
             and isinstance(scan["rows"], list) and isinstance(scan["unread"], list)
-            and len(scan["rows"]) <= MAX_SCAN_ITEMS and len(scan["unread"]) <= MAX_SCAN_ITEMS
+            and len(scan["rows"]) <= MAX_SCAN_ITEMS and len(scan["unread"]) <= MAX_SCAN_ITEMS and report(scan["report"])
             and all(row(r) for r in scan["rows"]) and all(unread(u) for u in scan["unread"]))
 
 
 SCAN_UNLISTED = "It held a result that isn't among the values listed to check."
+HEADER_REF = "h1"   # (scanned lab results 3) the report's header, one item to decide (jobs.decide): no row's or line's ref
 _SCAN_DATA = {"events", "details", "labs", "costs"}   # all scan_labs.parse's data (pdf_labs._build) holds
 
 
@@ -366,7 +390,8 @@ def _scan_covers(data, scan):
     rows = scan["rows"]
     if not isinstance(data, dict) or set(data) - _SCAN_DATA or data.get("costs") \
             or len({(r["page"], r["line"]) for r in rows}) != len(rows) \
-            or len({x["ref"] for x in rows + scan["unread"]}) != len(rows) + len(scan["unread"]):   # a ref names one item
+            or len({x["ref"] for x in rows + scan["unread"]}) != len(rows) + len(scan["unread"]) \
+            or any(x["ref"] == HEADER_REF for x in rows + scan["unread"]):   # a ref names one item; the report's header its own
         return False
     events, details, labs = data.get("events") or [], data.get("details") or {}, data.get("labs") or []
     if not (isinstance(events, list) and isinstance(details, dict) and isinstance(labs, list)) \
