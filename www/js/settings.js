@@ -627,26 +627,27 @@ function rangesEditor(value, changed, ro) {
   const cols = [["lab", "Lab (name in the records)"], ["unit", "Unit"], ["sex", "Sex"], ["ageFrom", "Age from"], ["ageTo", "Age to"], ["low", "Low"], ["high", "High"]];
   const body = el("div", {class: "set-lines rng"});
   body.append(el("div", {class: "set-line set-head", "aria-hidden": "true"}, ...cols.map(([, l]) => el("span", {text: l})), el("span")));
-  const num = (k, v, attrs) => el("input", {"data-k": k, type: "number", value: v ?? "", disabled: ro, oninput: update, step: "any", ...attrs});
+  const num = (k, v, attrs) => el("input", {"data-k": k, type: "number", value: v ?? "", disabled: ro, oninput: edited, step: "any", ...attrs});
   const make = r => {
     const field = (k, l, input) => el("label", {}, el("span", {class: "set-lbl", text: l}), input);
     const row = el("div", {class: "set-line"},
-      field("lab", cols[0][1], el("input", {"data-k": "lab", value: r.lab || "", list: "labNames", maxlength: 120, disabled: ro, oninput: update})),
-      field("unit", "Unit", el("input", {"data-k": "unit", value: r.unit || "", maxlength: 30, disabled: ro, oninput: update})),
-      field("sex", "Sex", el("select", {"data-k": "sex", disabled: ro, onchange: update}, ...SEX.map(([v, l]) => el("option", {value: v, text: l, selected: (r.sex || "any") === v ? "" : null})))),
+      field("lab", cols[0][1], el("input", {"data-k": "lab", value: r.lab || "", list: "labNames", maxlength: 120, disabled: ro, oninput: edited})),
+      field("unit", "Unit", el("input", {"data-k": "unit", value: r.unit || "", maxlength: 30, disabled: ro, oninput: edited})),
+      field("sex", "Sex", el("select", {"data-k": "sex", disabled: ro, onchange: edited}, ...SEX.map(([v, l]) => el("option", {value: v, text: l, selected: (r.sex || "any") === v ? "" : null})))),
       field("ageFrom", "Age from", num("ageFrom", r.ageFrom, {min: 0, max: 130, step: 1, placeholder: "any"})),
       field("ageTo", "Age to", num("ageTo", r.ageTo, {min: 0, max: 130, step: 1, placeholder: "any"})),
       field("low", "Low", num("low", r.low)),
       field("high", "High", num("high", r.high)));
-    row.append(ro ? el("span") : beside("Remove", "Remove this range", () => { row.remove(); update(); }));
+    row.append(ro ? el("span") : beside("Remove", "Remove this range", () => { row.remove(); edited(); }));
     return row;
   };
   const read = () => [...body.querySelectorAll(".set-line:not(.set-head)")].map(row => {
     const v = k => row.querySelector(`[data-k="${k}"]`).value, n = k => v(k) === "" ? null : +v(k);
     return {lab: v("lab").trim(), unit: v("unit").trim(), sex: v("sex"), ageFrom: n("ageFrom"), ageTo: n("ageTo"), low: n("low"), high: n("high")};
   }).filter(r => r.lab || r.unit || r.low != null || r.high != null);
-  const add = r => { const row = make(r); body.append(row); row.querySelector("input").focus(); update(); };
+  const add = r => { const row = make(r); body.append(row); row.querySelector("input").focus(); edited(); };
   const sugg = el("div", {class: "set-sugg"}), preview = el("p", {class: "hint", id: "rangesPreview"});   // (#1745) plain text: not a live region, so drawing it says nothing about a section that is not open
+  const edited = () => { update(); announce(preview.textContent); };   // (#1745) said when the person changes a range, never when it is drawn
   function update() {
     const rows = read(), cfg = {...RANGE_CFG, overrides: rows}, without = unranged();
     const total = without.reduce((a, s) => a + s.pts.length, 0);
