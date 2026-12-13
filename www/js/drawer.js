@@ -735,6 +735,55 @@ function labScanned(d, rs) {
   }
   return [part, ...fixed.map(t => el("p", {class: "hint scan-fixed", text: t}))];
 }
+/* (documents 2, #1400) Delete, in a document's drawer on the Documents tab, for an owner or editor: offered for a
+   document added on its own (the list's delete field "ok", documents.js docDeletable); for any other, a line saying
+   why not, in the server's words. It asks first; yes deletes it (DELETE …/documents/{doc}: its record, file and text),
+   the drawer closes, the records are read again and drawn, a toast says so, and focus goes to the list's first row
+   (or the empty state's button). A refusal is said in words beside the button, and focus stays on it -> {part}, or
+   null (a viewer, another tab, a document the list hasn't) */
+const DOC_NO_DELETE = {
+  import: e => `This came with an import from ${importName(e.imp) || "elsewhere"} that holds other records, so it can't be deleted on its own. Hide keeps it out of sight.`,
+  bill: () => "This is the file of a bill or payment on Costs, so it can't be deleted here.",
+  linked: () => "This is also attached to a record that came another way, so it can't be deleted on its own. Hide keeps it out of sight.",
+};
+const docOf = url => /\/documents\/([^/#?]+)/.exec(url || "")?.[1];   // a document's id, from its address
+function docDeletePart(e, d) {
+  if (state.tab !== "documents" || !canEdit()) return null;
+  const doc = docOf(d.url), why = doc ? docDeletable(d.url) : null;
+  if (why !== "ok") return DOC_NO_DELETE[why] ? {part: [el("p", {class: "hint doc-nodel", text: DOC_NO_DELETE[why](e)})]} : null;
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const button = el("button", {class: "btn danger needs-server", type: "button", text: "Delete", "aria-haspopup": "dialog"});
+  const title = e.title || "Document";
+  button.onclick = () => drawerGuard(async () => {
+    if (button.getAttribute("aria-disabled") === "true") return;   // one at a time: pressed again while it's on its way
+    if (!await ask({title: `Delete ${title}?`, message: "Its file and the text found in it go too.", action: "Delete", danger: true})) return;
+    const pid = PROFILE.id, at = drawerNow();
+    button.setAttribute("aria-disabled", "true");
+    try {
+      const r = await api(`profiles/${pid}/documents/${doc}`, {method: "DELETE"});
+      if (r.status === 401) { location.replace("login.html"); return; }
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        if (at === drawerNow()) { sayIn(msg, (typeof j.detail === "string" && j.detail) || `Couldn't delete it (${r.status}).`, true); button.focus(); }
+        return;
+      }
+      // closed wherever it still shows this document: as it was (asked already: drawerGuard, then the question above),
+      // or drawn again on it meanwhile (asked first if words were typed there since); something else shown: left open
+      const sel = drawer.classList.contains("open") ? state.selEv : null;
+      if (at === drawerNow()) closeDrawer({force: true});
+      else if (sel != null && (sel === e.id || docOf(DATA.details[sel]?.url) === doc)) closeDrawer();
+      docList = null;
+      toast(`Deleted ${title}.`);
+      if (PROFILE?.id !== pid) return;
+      const again = await api(`profiles/${pid}/data`).catch(() => null);
+      if (again && (again.status === 200 || again.status === 204) && PROFILE?.id === pid) await recordsAgain(again.status === 200 ? await again.json() : noRecords());
+      await docFocusFirst(pid);
+    } catch (err) {
+      if (at === drawerNow()) { sayIn(msg, "Couldn't reach the server: " + err.message, true); button.focus(); }
+    } finally { button.removeAttribute("aria-disabled"); }
+  });
+  return {part: [el("div", {class: "btns doc-del"}, button), msg]};
+}
 function openEvent(e) {
   if (drawerHeld(openEvent, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   if (!e) return;
@@ -752,7 +801,7 @@ function openEvent(e) {
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
-  let pdf = null, read = null;
+  let pdf = null, read = null, del = null;
   if (d.type === "result") main.push(...resultBody(d, e.id, true));
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
@@ -794,6 +843,7 @@ function openEvent(e) {
     else if (d.ext === "pdf") { body.classList.add("fill"); main.push(el("iframe", {class: "doc", src: d.url + (d.url.includes("#") ? "" : "#view=FitH"), title: e.title})); }
     else if (d.ext === "tif" || d.ext === "tiff") main.push(note("Scanned TIFF document — browsers can't preview TIFF; use Download and open it in Photos or a PDF viewer."));
     read = readResults(e, d); if (read) go.push(read.button);   // (#1672)
+    del = docDeletePart(e, d);   // (documents 2, #1400) Delete, or why not, on the Documents tab
     const text = docText(d, st => { if (read && st === "off" && d.ext !== "pdf") read.button.hidden = true; });
     if (text) main.push(text);
   } else if (d.type === "stay") {
@@ -855,7 +905,7 @@ function openEvent(e) {
   { const mh = medHistoryAction(e); if (mh) go.push(mh); }   // a medication's whole history (meds.js, #50)
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
   const acts = drawerActs(...go);   // its follow-ups' Add a follow-up on the same row (#1296)
-  body.append(...present(fixes, ...main, acts, pdf?.part, read?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+  body.append(...present(fixes, ...main, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));
