@@ -568,7 +568,19 @@ function ovStart() {
   const card = emptyState(`Nothing is imported into ${PROFILE.name} yet: lab results, visits, medications and the rest appear here once they're brought in.`);
   card.append(el("div", {class: "empty-acts"}, go(`guide.html${q}`, "Open the guide", "primary"), go(`sources.html${q}#upload`, "Upload files"),
     WATCH ? null : go(`sources.html${q}#phone`, "Connect a phone"), go(`sources.html${q}#manual`, "Type records in")));
+  ovWaiting(card.querySelector("p"), PROFILE);
   return [ovHead("Get started"), card];
+}
+/* (#1680) an upload left at its review (the page loaded before Add): the empty card says it waits, with the way to it
+   in Upload files (import.js lists it there), not that nothing is imported (the person uploaded it again). Owners and
+   editors only, who can review it (the jobs list is theirs) */
+async function ovWaiting(line, P) {
+  const r = await api(`profiles/${P.id}/jobs?state=preview`).catch(() => null);
+  const n = sgWaiting(r && r.ok ? await r.json().catch(() => null) : null, null).length;
+  if (!n || !line.isConnected || PROFILE.id !== P.id) return;
+  line.replaceChildren(n === 1 ? `An upload into ${P.name} is waiting for your review: nothing from it is imported until you add it. `
+    : `${n} uploads into ${P.name} are waiting for your review: nothing from them is imported until you add them. `,
+    el("a", {id: "ovWaiting", href: `sources.html?profile=${P.id}#upload`, text: n === 1 ? "Review it in Upload files" : "Review them in Upload files"}));
 }
 
 function renderOverview() {
