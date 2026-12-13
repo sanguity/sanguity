@@ -5400,6 +5400,57 @@ def time_summary(timings, total, marks, slowest=40):
     print(f"\n{total / 60:.1f} minutes in all, {sum(t[0] for t in timings) / 60:.1f} of them up to the last check", flush=True)
 
 
+def updated_notice_place_check(check, browser, base, cookies):
+    """(#1739) The one-time "Updated to Sanguity X" notice for an admin (nav.js, /api/me's updated stubbed in): inside
+    <main> (a landmark), so moving by landmark meets it and Skip to content lands before it, the next Tab in it; its
+    live region in the page empty and its words put in after (a MutationObserver from before the page loads saw it
+    come in), so a screen reader says them; axe finds nothing serious with it. Returns script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, errs, got = ctx.new_page(), [], {}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("""(() => {
+      window.live1739 = [];
+      new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        for (const r of [n, ...n.querySelectorAll('[role=status]')])
+          if (r.matches('[role=status]') && r.closest('#updatedNotice')) window.live1739.push(r.textContent);
+      } }).observe(document, {childList: true, subtree: true});
+    })();""")
+    def me(route):
+        r = route.fetch()
+        route.fulfill(response=r, json={**r.json(), "updated": {"version": "9.9.1", "url": "https://github.com/sanguity/sanguity/releases/tag/v9.9.1"}})
+    pg.route("**/api/me", me)
+    pg.route("**/api/settings/install/updates/seen", lambda route: route.fulfill(json={"updated": None}))   # (never recorded)
+    try:
+        pg.goto(base + "/?profile=1")
+        pg.wait_for_selector("#updatedNotice", timeout=20000)
+        pg.locator("#updatedNotice [role=status]", has_text="Updated to Sanguity 9.9.1.").wait_for(timeout=10000)
+        got["place"] = pg.evaluate("""() => { const b = document.getElementById('updatedNotice');
+          const l = b.closest('main, [role=main], section[aria-label], section[aria-labelledby], [role=region][aria-label], [role=region][aria-labelledby]');
+          return [b.parentElement.tagName, l ? l.tagName : null]; }""")
+        got["live"] = pg.evaluate("[window.live1739, document.querySelector('#updatedNotice [role=status]').textContent]")
+        pg.evaluate("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0)")
+        pg.keyboard.press("Tab")
+        got["skip"] = [pg.evaluate("document.activeElement.textContent")]
+        pg.keyboard.press("Enter")
+        pg.keyboard.press("Tab")
+        got["skip"].append(pg.evaluate("!!document.activeElement.closest('#updatedNotice')"))
+        got["axe"] = [axe_check(pg, "updated notice, light")[0]]
+        pg.evaluate("document.documentElement.dataset.theme = 'dark'")
+        got["axe"].append(axe_check(pg, "updated notice, dark")[0])
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        ctx.close()
+    check("The one-time updated notice (#1739) is inside a landmark, <main>: Skip to content lands before it, the next Tab in it",
+          "stopped" not in got and got["place"][1] == "MAIN" and got["skip"] == ["Skip to content", True], got)
+    check("…its live region came into the page empty, its words put in after, so they're said",
+          "stopped" not in got and got["live"][0] == [""] and got["live"][1].startswith("Updated to Sanguity 9.9.1."), got)
+    check("…and axe finds nothing serious with it, light and dark", "stopped" not in got and not any(got["axe"]), got.get("axe"))
+    return errs
+
+
 def general_security_check(check, browser, base, cookies):
     """(#1001) Settings → Install → Accounts and sign-in → Sign-in rules, for an admin: every setting drawn with its bounds, Install's
     two-factor switch here (Accounts links to it), the Secure cookie and password checks not (About's, #1119); a value past its
@@ -9700,6 +9751,8 @@ def main():
                   "with a POST that records it (said when it fails), its words the status", "stopped" not in got1597
                   and got1597["updated"][0].startswith("Updated to Sanguity 9.9.0.") and got1597["updated"][1:] == [tag1597, "_blank", True, None, "status"]
                   and seen1597 == ["POST", "POST"], [got1597, seen1597])
+            errs1739 = updated_notice_place_check(check, browser, base, strict.context.cookies())   # (#1739) the updated notice in <main>, said
+            check("…and no script fails with the updated notice in place (#1739)", not errs1739, errs1739)
             # (#991) This person's and You's sections show the profile's and the person's own settings only: a server's own
             # (scope "install", as General's will be, #1000-#1004) is Install's, read from /api/settings/install, even where
             # the profile's sections list it beside theirs. One answered here into Dates and times, and a section of its own

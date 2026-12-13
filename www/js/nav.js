@@ -833,7 +833,7 @@ const SgNav = (() => {
       if (me?.updated && !locked) updated(me.updated);
     }).catch(() => {});
   });
-  /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" over the page, with its release notes, until
+  /* (#1597) for an admin, once after an update: "Updated to Sanguity X.Y.Z" at the top of the page, with its release notes, until
      an admin dismisses it (the server keeps that) */
   function updated(u) {
     const main = document.querySelector("main");
@@ -850,10 +850,13 @@ const SgNav = (() => {
       b.remove();
       if (back) { const h = main.querySelector("h1"); if (h) { if (!h.hasAttribute("tabindex")) h.tabIndex = -1; h.focus(); } }
     }});
-    const b = el("div", {class: "card sg-updated", id: "updatedNotice"},
-      el("p", {role: "status"}, el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
-        el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})), close, msg);
-    main.before(b);
+    // (#1739) first in <main>, so moving by landmark meets it and Skip to content lands before it; its live region
+    // goes in empty and its words a frame later, as a screen reader only says a change to a region already there
+    const said = el("p", {role: "status"});
+    const b = el("div", {class: "card sg-updated", id: "updatedNotice"}, said, close, msg);
+    main.prepend(b);
+    requestAnimationFrame(() => said.append(el("b", {text: `Updated to Sanguity ${u.version}.`}), " ",
+      el("a", {href: u.url, rel: "noopener", target: "_blank", text: `What's new in ${u.version}`})));
   }
   /* nothing to go to but Log out (a password to change or a second factor to set up first, account.js) */
   function lock() {
