@@ -977,5 +977,238 @@ class Routes(unittest.TestCase):
         self.assertEqual(again.status_code, 409)
 
 
+
+LETTER8, LETTER9, LETTER10 = letter("An eighth fictional letter"), letter("A ninth fictional letter"), letter("A tenth one")
+BILL_PDF = letter("A fictional bill from Harbor Imaging")
+
+
+class Deleting(unittest.TestCase):
+    """DELETE …/documents/{doc} (Task 7): a document added on its own (an Add's, or a letter or document typed in alone)
+    deleted with every copy of it (its record, its row, its text, its upload's sealed file), logged as "documents"
+    {"change": "delete"}; one that came with an import holding other records, or a bill's file, refused in words; an
+    editor's alone."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.uid = {}
+        for n in ROLES:
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=PW)[0]
+        cls.robin = {"id": cls.uid["robin"], "username": "robin"}
+        cls.pid = prof.create_profile(db, "Jo (fictional)", owner_id=cls.uid["robin"])
+        for n, role in ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        cls.c = {}
+        for n in ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+        # a portal-style dataset first (a dataset replaces every import): a letter, with a visit beside it
+        folder = os.path.join(TMP, "deleting-set")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "portal.pdf"), "wb") as f:
+            f.write(LETTER9)
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump({"events": [{"id": 1, "t": "2026-10-26T09:00:00", "k": "letter", "title": "Portal letter"},
+                                  {"id": 2, "t": "2026-10-26T10:00:00", "k": "visit", "title": "Office visit"}],
+                       "details": {"1": {"type": "file", "url": "portal.pdf"}}, "labs": [], "costs": []}, f)
+        prof.import_dataset(db, cls.pid, folder)
+        cls.portal = db.execute("SELECT id FROM documents WHERE profile_id=?", (cls.pid,)).fetchone()["id"]
+        # typed in: a letter alone; a letter with a visit in one save; a bill's file (named by a bill on Costs)
+        cls.alone = cls.typed([{"kind": "document", "date": "2026-07-01", "title": "Referral letter", "doctype": "letter"}], LETTER10)
+        cls.with_visit = cls.typed([{"kind": "visit", "date": "2026-07-02", "title": "Annual exam (fictional)"},
+                                    {"kind": "document", "date": "2026-07-02", "title": "Exam letter"}], LETTER8 + b"\n% visit\n")
+        cls.bill_import = None
+        cls.bill = cls.typed([{"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging"}], BILL_PDF)
+        r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/costs/bills", headers=H, json={
+            "service": "2027-02-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": cls.bill_import})
+        assert r.status_code == 201, r.text
+
+    @classmethod
+    def typed(cls, items, data):
+        """A save of records typed in (routes_manual), the document's file sent first as an upload: its document's id."""
+        up = uploads.create(db, cls.pid, cls.uid["robin"])
+        uploads.add_file(db, cls.pid, up, "file.pdf", io.BytesIO(data))
+        uploads.finish(db, cls.pid, up)
+        items = [{**x, "upload": str(up), "file": "file.pdf"} if x["kind"] == "document" else x for x in items]
+        r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/manual", json={"save": True, "keep_duplicates": True, "items": items}, headers=H)
+        assert r.status_code == 200, r.text
+        cls.bill_import = r.json()["import_id"]
+        return db.execute("SELECT id FROM documents WHERE import_id=?", (r.json()["import_id"],)).fetchone()["id"]
+
+    @classmethod
+    def tearDownClass(cls):   # as Adding's: Backfill's doc_sha.step sees only its own documents
+        db.execute("DELETE FROM document_text WHERE doc_id IN (SELECT id FROM documents WHERE profile_id=?)", (cls.pid,))
+        db.execute("DELETE FROM documents WHERE profile_id=?", (cls.pid,))
+
+    def add(self, name, data):
+        up = uploads.create(db, self.pid, self.uid["robin"])
+        uploads.add_file(db, self.pid, up, name, io.BytesIO(data))
+        uploads.finish(db, self.pid, up)
+        added = doc_add.add(db, self.pid, self.robin, up, [name])["added"][0]
+        db.execute("INSERT INTO document_text(doc_id, state, tries, at, body) VALUES(?, 'found', 1, 0, ?)",
+                   (added["doc"], crypto.enc("FICTIONAL")))
+        path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (added["doc"],)).fetchone()["path"])
+        self.assertTrue(os.path.isfile(path))
+        return added, path
+
+    def gone(self, added, path):
+        for table, col in (("documents", "id"), ("document_text", "doc_id")):
+            self.assertIsNone(db.execute(f"SELECT 1 FROM {table} WHERE {col}=?", (added["doc"],)).fetchone(), table)
+        self.assertIsNone(db.execute("SELECT 1 FROM events WHERE id=?", (added["event"],)).fetchone())
+        self.assertIsNone(db.execute("SELECT 1 FROM imports WHERE id=?", (added["import"],)).fetchone())
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(os.path.exists(os.path.dirname(path)))   # the upload's folder, every copy of the file
+        self.assertNotIn(added["doc"], {d["doc"] for d in documents.listing(db, self.pid)["docs"]})
+
+    def last(self):
+        r = db.execute("SELECT action, detail FROM activity WHERE profile_id=? ORDER BY id DESC LIMIT 1", (self.pid,)).fetchone()
+        return r["action"], json.loads(crypto.dec(r["detail"]))
+
+    def url(self, doc):
+        return f"/api/profiles/{self.pid}/documents/{doc}"
+
+    def state(self):
+        return {t: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (self.pid,)).fetchone()[0]
+                for t in ("imports", "events", "documents")}
+
+    def test_delete_removes_every_copy(self):
+        added, path = self.add("gone.pdf", LETTER8)
+        r = self.c["eddie"].delete(self.url(added["doc"]), headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"deleted": added["doc"]}))
+        self.gone(added, path)
+        self.assertEqual(self.last(), ("documents", {"change": "delete", "count": 1}))   # no title, no name
+
+    def test_undo_of_its_import_does_the_same(self):
+        added, path = self.add("undone.pdf", LETTER8 + b"\n% undone\n")
+        history.undo(db, self.pid, added["import"], self.robin)
+        self.gone(added, path)
+        action, detail = self.last()
+        self.assertEqual((action, detail["import"], detail["label"]), ("undo", added["import"], "Added on Documents"))
+
+    def test_another_import_s_document_isnt_deleted(self):
+        before = self.state()
+        r = self.c["robin"].delete(self.url(self.portal), headers=H)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertEqual(r.json()["detail"], "This came with an import from Sanguity data file that holds other records, "
+                                             "so it can't be deleted on its own. Hide keeps it out of sight.")
+        r = self.c["robin"].delete(self.url(self.with_visit), headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "This came with an import from Typed in that holds "
+                         "other records, so it can't be deleted on its own. Hide keeps it out of sight."))
+        r = self.c["robin"].delete(self.url(self.bill), headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]),
+                         (409, "This is the file of a bill or payment on Costs, so it can't be deleted here."))
+        self.assertEqual(self.state(), before)
+
+    def test_listing_says_which_can_be_deleted(self):
+        added, _ = self.add("listed.pdf", LETTER8 + b"\n% listed\n")
+        got = {d["doc"]: d["delete"] for d in documents.listing(db, self.pid)["docs"]}
+        self.assertEqual({k: got[k] for k in (added["doc"], self.alone, self.with_visit, self.portal, self.bill)},
+                         {added["doc"]: "ok", self.alone: "ok", self.with_visit: "import", self.portal: "import",
+                          self.bill: "bill"})
+        self.assertEqual(set(got.values()) - {"ok", "import", "bill", "linked"}, set())
+
+    def test_a_letter_typed_in_alone_is_deleted(self):
+        doc = self.typed([{"kind": "document", "date": "2026-07-03", "title": "Another letter", "doctype": "letter"}],
+                         LETTER8 + b"\n% typed alone\n")
+        db.execute("INSERT INTO document_text(doc_id, state, tries, at, body) VALUES(?, 'found', 1, 0, ?)", (doc, crypto.enc("FICTIONAL")))
+        path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchone()["path"])
+        r = self.c["robin"].delete(self.url(doc), headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"deleted": doc}))
+        for table, col in (("documents", "id"), ("document_text", "doc_id")):
+            self.assertIsNone(db.execute(f"SELECT 1 FROM {table} WHERE {col}=?", (doc,)).fetchone(), table)
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(os.path.exists(os.path.dirname(path)))   # its upload's folder
+
+    def bill_of(self, title, data):
+        """A document typed in alone, then named as a bill's file on Costs: its document's id."""
+        doc = self.typed([{"kind": "document", "date": "2027-03-01", "title": title}], data)
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/costs/bills", headers=H, json={
+            "service": "2027-03-01", "provider": "Harbor Imaging (fictional)", "amount": 75, "file_import": self.bill_import})
+        self.assertEqual(r.status_code, 201, r.text)
+        return doc
+
+    def test_a_bill_s_file_marked_a_key_document_isnt_deleted(self):   # its Kind says "key", never "bill"
+        doc = self.bill_of("Bill: marked key", BILL_PDF + b"\n% key\n")
+        event = db.execute("SELECT id FROM events WHERE import_id=?", (self.bill_import,)).fetchone()["id"]
+        r = self.c["robin"].put(f"/api/profiles/{self.pid}/keydocs", json={"event": event, "kind": "other"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        listed = {d["doc"]: d for d in documents.listing(db, self.pid)["docs"]}[doc]
+        self.assertEqual((listed["kind"], listed["delete"]), ("key", "bill"))
+        path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchone()["path"])
+        before = self.state()
+        r = self.c["robin"].delete(self.url(doc), headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, doc_add.BILL_WORDS))
+        self.assertEqual(self.state(), before)
+        self.assertTrue(os.path.isfile(path))
+
+    def test_a_bill_added_meanwhile_is_found_under_the_lock(self):   # asked again in the undo's transaction
+        doc = self.bill_of("Bill: meanwhile", BILL_PDF + b"\n% meanwhile\n")
+        path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchone()["path"])
+        real, calls = doc_add.why_not, []
+
+        def stale(db_, pid, doc_list):   # the first ask read before the bill was saved
+            calls.append(1)
+            return {d: "ok" for d in doc_list} if len(calls) == 1 else real(db_, pid, doc_list)
+        before = self.state()
+        with mock.patch.object(doc_add, "why_not", stale):
+            r = self.c["robin"].delete(self.url(doc), headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, doc_add.BILL_WORDS))
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.state(), before)
+        self.assertTrue(os.path.isfile(path))
+        self.assertNotEqual(self.last()[0], "documents")
+
+    def test_a_record_of_another_import_linking_it(self):
+        """No route links a record of another import to an Add's document (each import's files get ids of their own,
+        profiles.index_documents; a typed document naming an Add's upload file is a document of its own). Were one
+        to (a record written so here), Delete refuses rather than leave its link with no file."""
+        added, path = self.add("linked.pdf", LETTER8 + b"\n% linked\n")
+        url = json.loads(crypto.dec(db.execute("SELECT detail FROM events WHERE id=?", (added["event"],)).fetchone()["detail"]))["url"]
+        with dbm.transaction(db):
+            records.store(db, self.pid, {"events": [{"id": 1, "t": "2026-07-04T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                         "details": {"1": {"type": "file", "url": url}}, "labs": [], "costs": []}, "manual", fmt="manual")
+        self.assertEqual(len({d["doc"]: d for d in documents.listing(db, self.pid)["docs"]}[added["doc"]]["events"]), 2)
+        self.assertEqual({d["doc"]: d["delete"] for d in documents.listing(db, self.pid)["docs"]}[added["doc"]], "linked")
+        before = self.state()
+        r = self.c["robin"].delete(self.url(added["doc"]), headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, doc_add.LINKED_WORDS))
+        self.assertEqual(self.state(), before)
+        self.assertTrue(os.path.isfile(path))
+
+    def test_a_typed_document_naming_an_adds_file_is_its_own(self):
+        added, path = self.add("shared.pdf", LETTER8 + b"\n% shared\n")
+        up = int(os.path.basename(os.path.dirname(path)))
+        (rel,) = uploads.manifest(db, self.pid, up)   # the Add's own upload, ready, holding the document's file
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/manual", json={"save": True, "keep_duplicates": True, "items": [
+            {"kind": "document", "date": "2026-07-05", "title": "Same file typed", "upload": str(up), "file": rel}]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        other = db.execute("SELECT id FROM documents WHERE import_id=?", (r.json()["import_id"],)).fetchone()["id"]
+        self.assertNotEqual(other, added["doc"])
+        self.assertEqual({d["doc"]: d["delete"] for d in documents.listing(db, self.pid)["docs"]}[added["doc"]], "ok")
+        self.assertEqual(self.c["robin"].delete(self.url(added["doc"]), headers=H).status_code, 200)
+        self.assertTrue(os.path.isfile(path))   # still the other document's: its upload kept (history._still_used)
+        self.assertEqual(self.c["robin"].get(self.url(other)).status_code, 200)
+
+    def test_roles_and_strangers(self):
+        added, path = self.add("kept.pdf", LETTER8 + b"\n% roles\n")
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            r = (self.c[who] if who else TestClient(main.app)).delete(self.url(added["doc"]), headers=H)
+            self.assertEqual(r.status_code, want, who)
+        self.assertTrue(os.path.isfile(path))
+        for doc in ("no-such-document", "x" * 200):
+            r = self.c["robin"].delete(self.url(doc), headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such document."), doc)
+        other = prof.create_profile(db, "Kim (fictional)", owner_id=self.uid["robin"])
+        r = self.c["robin"].delete(f"/api/profiles/{other}/documents/{added['doc']}", headers=H)   # another profile's id
+        self.assertEqual(r.status_code, 404)
+        self.assertTrue(os.path.isfile(path))
+        self.assertEqual(self.c["robin"].delete(self.url(added["doc"]), headers=H).status_code, 200)
+        r = self.c["robin"].delete(self.url(added["doc"]), headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such document."))   # already deleted
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

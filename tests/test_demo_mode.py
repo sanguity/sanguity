@@ -135,14 +135,14 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 275)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3) and documents added (documents 2)
+        self.assertEqual(len(rp.DEMO), 276)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2)
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
         self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 38
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
-        self.assertEqual(len(by(rp.HIDDEN)), 210)   # documents added (documents 2, #1400)
+        self.assertEqual(len(by(rp.HIDDEN)), 211)   # documents added and a document deleted (documents 2, #1400)
         self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count")}, by(rp.HIDDEN),
                              "Waiting for you is an editor's (demo-mode §5.3)")
 

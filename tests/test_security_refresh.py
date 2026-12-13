@@ -143,6 +143,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/jobs/{jid}/reread"): (USER, "editor"),   # (#1199)
     ("POST", "/api/profiles/{pid}/documents/{doc}/read-results"): (USER, "editor"),   # (#1672)
     ("POST", "/api/profiles/{pid}/documents/add"): (USER, "editor"),   # documents 2 (#1400)
+    ("DELETE", "/api/profiles/{pid}/documents/{doc}"): (USER, "editor"),   # documents 2 (#1400)
     ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): (USER, "editor"),   # (#1672) a scanned read's decisions
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): (USER, "editor"),   # (#1672) a page's sealed picture
     ("GET", "/api/profiles/{pid}/look"): (USER, "editor"), ("GET", "/api/profiles/{pid}/look/count"): (USER, "editor"),   # Waiting for you (#1648)
@@ -389,7 +390,7 @@ class Reach(unittest.TestCase):
         self.assertFalse(j["admin"])
         self.assertEqual(j["sources"], [])
 
-    def test_adding_documents_is_an_editors(self):   # documents 2 (#1400): a viewer 403, a stranger 404, no session 401
+    def test_adding_and_deleting_documents_is_an_editors(self):   # documents 2 (#1400): a viewer 403, a stranger 404, no session 401
         db = dbm.connect()
         up = uploads.create(db, self.pid, self.uid["olive"])
         uploads.add_file(db, self.pid, up, "a.pdf", io.BytesIO(b"%PDF-1.4\n"))
@@ -397,6 +398,9 @@ class Reach(unittest.TestCase):
         db.close()
         for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):
             r = self.status(who, f"/api/profiles/{self.pid}/documents/add", "POST", json={"upload": up, "files": ["a.pdf"]})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
+            r = self.status(who, f"/api/profiles/{self.pid}/documents/no-such-document", "DELETE")
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
 
     def test_settings_install_is_the_admins_alone(self):

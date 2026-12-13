@@ -11,6 +11,10 @@
                                                         profile added as documents (doc_add.add, documents 2, #1400):
                                                         201 {"added", "skipped"}; refused in words with its status, an
                                                         "Already here" with what it matched ("known"); logged as a count
+  DELETE /api/profiles/{pid}/documents/{doc}            editors and up: a document added on its own deleted with every
+                                                        copy of it, its import undone (doc_add.delete, documents 2,
+                                                        #1400): 200 {"deleted"}; one that came with other records, or a
+                                                        bill's file, refused (409) in words; logged without its title
 
 A document itself is opened, and downloaded named by its date and title (?download=1), by
 GET /api/profiles/{pid}/documents/{doc} (main.py); its text is searched by POST …/documents/search (routes_ocr.py)."""
@@ -77,4 +81,15 @@ def documents_add(pid: int, body: AddBody, request: Request, s=Depends(user), db
     except doc_add.Refused as e:
         return JSONResponse({"detail": str(e), "known": e.known if e.status == 409 else None}, status_code=e.status)
     except uploads.UploadError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+@router.delete("/api/profiles/{pid}/documents/{doc}")
+def documents_delete(pid: int, doc: str, request: Request, s=Depends(user), db=Depends(get_db)):
+    """Delete a document added on its own, with its record, its text and its upload's file (doc_add.delete). Refused in
+    words with its status: no such document 404, one that isn't its import's alone 409."""
+    need(db, s, pid, "editor")
+    try:
+        return doc_add.delete(db, pid, doc[:64], s, ip=_client_ip(request))
+    except doc_add.Refused as e:
         raise HTTPException(e.status, str(e)) from None

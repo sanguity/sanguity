@@ -23,12 +23,19 @@ naming the document it matched (or skipped, when asked), and each of the rest st
 "manual", format FORMAT, LABEL in the import history) with the upload that holds it. All or nothing: a refusal or a
 failure adds no row and leaves no new file; the upload that was sent is kept for the person's next choice. The checks
 read files and start the PDF reader's process: add is called from a route the server runs in its worker threads,
-never on the event loop (routes_documents.documents_add, a plain def). Delete (Task 7) undoes such an import.
+never on the event loop (routes_documents.documents_add, a plain def).
+
+Delete (delete) takes a document added on its own with every copy of it: it undoes the document's import
+(history.undo), which removes its record, its row, its recognised text and the upload holding its sealed file. Only
+a document that is its import's alone can go (why_not): one an Add made, or a letter or document typed in by itself;
+one that came with an import holding other records (a portal's, an export's, a save of other records typed in with
+it), one a record of another import links to, and a bill's or a payment's file on Costs are refused, saying why,
+asked again under the undo's write lock.
 """
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import activity, doc_sha, profiles as prof, records, uploads
+from . import activity, doc_sha, history, profiles as prof, records, uploads, watch_store
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -349,3 +356,113 @@ def _store(db, pid, who, d):
                (records._enc({"counts": {"documents": 1, "typed": {"document": 1}}}), iid))
     event = db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()["id"]
     return {"doc": doc, "event": event, "import": iid, "title": d["title"]}
+
+
+# ---------------------------------------------------------------- Delete
+
+_TYPED_KINDS = ("document", "letter")   # what a document typed in alone is (manual_items: "document", its doctype "letter")
+_LISTS = ("problems", "upcoming", "outOfPocket")   # what a save typed in keeps in its import's meta, not as records
+
+
+def _import_words(source):
+    return (f"This came with an import from {source} that holds other records, so it can't be deleted on its own. Hide "
+            "keeps it out of sight.")
+
+
+BILL_WORDS = "This is the file of a bill or payment on Costs, so it can't be deleted here."
+LINKED_WORDS = ("This is also attached to a record that came another way, so it can't be deleted on its own. Hide keeps "
+                "it out of sight.")
+
+
+def why_not(db, pid, doc_list):
+    """{doc: "ok" | "import" | "bill" | "linked"} for each document of doc_list (documents.listed's, of profile pid):
+    "bill" when a record linking it is one a bill or a payment's receipt on Costs points at (records.bill_events,
+    never its Kind, which a key document's mark or the catalogue sets); "import" when its import isn't one of records
+    typed in (origin "manual"); "linked" when a record of another import links it too; "ok" when it is its import's
+    alone: an Add's (format FORMAT), or typed in by itself (format "manual", exactly one record, a document or a
+    letter linking it, no series, nothing in the import's lists and no watch data of its own); else "import". Its
+    queries are for the profile, whatever the count: documents, imports, GROUP BY counts of events and series, and the
+    records' imports; a typed-in import's meta and record read only for those of one record."""
+    if not doc_list:
+        return {}
+    bills = records.bill_events(db, pid)
+    imp_of = {r["id"]: r["import_id"] for r in db.execute("SELECT id, import_id FROM documents WHERE profile_id=?", (pid,))}
+    imps = {r["id"]: r for r in db.execute("SELECT id, origin, format FROM imports WHERE profile_id=?", (pid,))}
+    events = dict(db.execute("SELECT import_id, COUNT(*) FROM events WHERE profile_id=? GROUP BY import_id", (pid,)).fetchall())
+    series = dict(db.execute("SELECT import_id, COUNT(*) FROM series WHERE profile_id=? GROUP BY import_id", (pid,)).fetchall())
+    event_imp = None
+    out = {}
+    for doc, x in doc_list.items():
+        linked = (x or {}).get("events") or ()
+        imp = imps.get(imp_of.get(doc))
+        if any(e in bills for e in linked):
+            out[doc] = "bill"
+            continue
+        if imp is None or imp["origin"] != "manual" or imp["format"] not in (FORMAT, "manual"):
+            out[doc] = "import"
+            continue
+        if event_imp is None:   # read once, only when some document may be deleted
+            event_imp = dict(db.execute("SELECT id, import_id FROM events WHERE profile_id=?", (pid,)).fetchall())
+        if any(event_imp.get(e) != imp["id"] for e in linked):
+            out[doc] = "linked"
+        elif imp["format"] == FORMAT:
+            out[doc] = "ok"
+        elif events.get(imp["id"]) == 1 and not series.get(imp["id"]) and _typed_alone(db, pid, imp["id"], linked):
+            out[doc] = "ok"
+        else:
+            out[doc] = "import"
+    return out
+
+
+def _typed_alone(db, pid, iid, linked):
+    """Whether typed-in import iid (of one record) is that document's alone: its record a document or a letter among
+    those linking it, none of the import's lists in its meta, no watch data of its own."""
+    e = db.execute("SELECT id, body FROM events WHERE import_id=?", (iid,)).fetchone()
+    body = records._dec(e["body"]) if e else None
+    if e is None or e["id"] not in linked or not isinstance(body, dict) or body.get("k") not in _TYPED_KINDS:
+        return False
+    m = db.execute("SELECT meta FROM imports WHERE id=?", (iid,)).fetchone()
+    meta = records._dec(m["meta"]) if m and m["meta"] else {}
+    if not isinstance(meta, dict) or any(meta.get(k) for k in _LISTS):
+        return False
+    return not watch_store.has_import(pid, iid)
+
+
+def _deletable(db, pid, doc):
+    """(the document's import id, None) when it can be deleted now, else Refused: what delete asks first, and again
+    under the undo's write lock (a bill or a link added in between refuses it there)."""
+    row = db.execute("SELECT import_id FROM documents WHERE id=? AND profile_id=?", (doc, pid)).fetchone()
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    if row is None or row["import_id"] is None or doc not in listed:
+        return Refused("No such document.", 404)
+    why = why_not(db, pid, {doc: listed[doc]}).get(doc)
+    if why == "bill":
+        return Refused(BILL_WORDS, 409)
+    if why == "linked":
+        return Refused(LINKED_WORDS, 409)
+    if why != "ok":
+        imp = db.execute("SELECT origin, format FROM imports WHERE id=?", (row["import_id"],)).fetchone()
+        return Refused(_import_words(records.source_label(imp["origin"], imp["format"]) if imp else "elsewhere"), 409)
+    return row["import_id"]
+
+
+def delete(db, pid, doc, who, ip=None):
+    """Delete document doc of profile pid with every copy of it (who: the account's row): its import undone
+    (history.undo), logged as "documents" {"change": "delete", "count": 1} in place of the undo's entry, no title in it.
+    {"deleted": doc}. Refused: no such document listed for the profile (404: one no record shown links to isn't
+    offered either), or it isn't its import's alone (409, in why_not's words), asked again under the undo's lock."""
+    iid = _deletable(db, pid, doc)
+    if isinstance(iid, Refused):
+        raise iid
+
+    def still(db):
+        now = _deletable(db, pid, doc)
+        if isinstance(now, Refused):
+            raise now
+        if now != iid:
+            raise Refused("No such document.", 404)
+    try:
+        history.undo(db, pid, iid, who, ip, logged=("documents", {"change": "delete", "count": 1}), check=still)
+    except history.Refused as e:
+        raise Refused("No such document." if e.status == 404 else str(e), e.status) from None
+    return {"deleted": doc}

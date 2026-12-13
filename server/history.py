@@ -182,11 +182,13 @@ def _document_uploads(db, pid, iid):
     return out
 
 
-def undo(db, pid, iid, who, ip=None, at=None):
+def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     """Undo import iid of profile pid (who: the signed-in account's row). at: when the import asked about was saved
     (its history entry's "at"), so an id that came again before schema version 37 (#512) never undoes another import
-    than the one asked. Returns the history entry, now undone. Raises Refused when there's no such import, it isn't
-    the one asked, or it can't be undone."""
+    than the one asked. logged: an (action, detail) logged in place of the undo's own entry, in the same transaction
+    (a document deleted on the Documents page, doc_add.delete, documents 2, #1400); check: called with db under the
+    write lock before anything is removed, to raise if the undo mustn't go ahead after all (what it raises rolls the
+    transaction back and is raised here). Returns the history entry, now undone. Raises Refused when there's no such import, it isn't the one asked, or it can't be undone."""
     imp = db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone()
     if not imp or (at is not None and imp["at"] != at):
         gone = db.execute("SELECT 1 FROM import_undos WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()
@@ -200,6 +202,8 @@ def undo(db, pid, iid, who, ip=None, at=None):
             # asked again under the write lock (#542): undone, or its profile deleted, since it was read above
             if not db.execute("SELECT 1 FROM imports WHERE id=? AND profile_id=? AND at=?", (iid, pid, imp["at"])).fetchone():
                 raise Refused("No such import. It may have been undone already.", 404)
+            if check is not None:
+                check(db)
             ups = [r[0] for r in db.execute("SELECT DISTINCT upload_id FROM jobs WHERE import_id=?", (iid,))]
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)
@@ -226,9 +230,12 @@ def undo(db, pid, iid, who, ip=None, at=None):
             kept = {k: v for k, v in entry.items() if k not in ("state", "can_undo")}
             db.execute("INSERT INTO import_undos(profile_id, import_id, at, by_id, by_name, entry) VALUES(?, ?, ?, ?, ?, ?)",
                        (pid, iid, dbm.now(), who["id"], who["username"], crypto.enc(json.dumps(kept, separators=(",", ":")))))
-            activity.log(db, "undo", who, pid, {"import": iid, "origin": imp["origin"], "importer": imp["format"],
-                                                "label": entry["label"], "counts": entry["counts"], "uploads": discard,
-                                                **({"lab_matches": forgot} if forgot else {})}, ip=ip)
+            if logged:
+                activity.log(db, logged[0], who, pid, logged[1], ip=ip)
+            else:
+                activity.log(db, "undo", who, pid, {"import": iid, "origin": imp["origin"], "importer": imp["format"],
+                                                    "label": entry["label"], "counts": entry["counts"], "uploads": discard,
+                                                    **({"lab_matches": forgot} if forgot else {})}, ip=ip)
             finish_watch = watch_store.forget_import(db, pid, iid)   # last: files can't roll back with the rest
     except BaseException:
         if finish_watch:

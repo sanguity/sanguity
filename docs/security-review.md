@@ -110,7 +110,7 @@ check changes without updating the list, and it exercises this table against a l
 | The provider directory: add or update Epic's and Oracle Health's lists, the weekly update (#992, `/api/provider-directory`) | No | No | No | Yes (with their own second factor; turning the weekly update on or off also needs a fresh check) | No | No |
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
 | Reading a document's lab results (#1672, `POST …/documents/{doc}/read-results`): a copy of the document made an upload and read in the background as any import, to its review; the open logged as any | No | Start | Start | No (404) | No | No |
-| Adding documents (#1400, `POST …/documents/add`): the files of an upload of the profile added as documents, each an import of its own | No (403) | Add | Add | No (404) | No | No |
+| Adding and deleting documents (#1400, `POST …/documents/add`, `DELETE …/documents/{doc}`): the files of an upload of the profile added as documents, each an import of its own; a document added on its own deleted with every copy of it | No (403) | Add and delete | Add and delete | No (404) | No | No |
 | Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (64 KB a request at nginx; each ref at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
 | A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
@@ -1034,7 +1034,7 @@ plain on purpose (`AtRest`).
   the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
   `test_search_snippets`.
 
-### Adding documents (#1400)
+### Adding and deleting documents (#1400)
 - **Who:** editors and owners of the profile (`POST /api/profiles/{pid}/documents/add`, `need(..., "editor")` in the
   route): a viewer is refused (403), an account the profile isn't shared with finds no profile (404), no session 401.
   Hidden in the demo; not on the sharing port; CSRF by `main.guard` as every write. The files are those of a ready
@@ -1053,15 +1053,32 @@ plain on purpose (`AtRest`).
   the write lock, and refused (409) naming the document it matched, or saying it's on a record that's hidden. All or
   nothing: a refusal adds no import, no record, no document and leaves no new file; each refusal is answered in words
   with its status, never a 500. An Add sent twice with the same `X-Sanguity-Once` key is answered once (`once.py`).
+- **Delete** (`DELETE /api/profiles/{pid}/documents/{doc}`, `need(..., "editor")` in the route, the same refusals by
+  role; hidden in the demo): only a document listed for the profile that is its import's alone, an Add's or a letter
+  or document typed in by itself (`doc_add.why_not`); it undoes that import (`history.undo`), which removes its
+  record, its row, its recognised text and the upload holding its sealed file, in one transaction, the folder once it
+  commits. A document that came with an import holding other records (a portal's, an export's, a save of other
+  records), one a record of another import links to, and a bill's or payment's file on Costs (found by the records
+  the bills and receipts point at, never by the document's Kind) are refused (409) in words and left as they are,
+  asked again under the undo's write lock (`history.undo`'s `check`), so a bill or a link added in between refuses
+  it; an id not the profile's, or already deleted, is "No such document." (404). The Documents list says which can
+  be deleted (`delete`: "ok", "import", "bill" or "linked"). The import history's own Undo has no such check: undoing
+  a typed-in bill's file there still leaves the bill without it, as before.
 - **At rest:** each document an import of its own with its file sealed in an upload of its own, as any import's; the
   keyed hash is the only plain column.
 - **Logged:** the Add, in its transaction, as a count only (`documents` {"change": "add", "count"}): no title or file
-  name.
+  name; a Delete, in the undo's transaction in place of its entry, the same way (`documents` {"change": "delete",
+  "count": 1}).
 - **Review:** met (12.1.1, 12.2.1, 12.3.3, 4.2.1, 7.1.2).
 - **Tests:** `tests/test_documents_add.py` `Routes.test_roles`, `test_a_plain_def_never_on_the_event_loop`,
   `test_logged_as_a_count`, `test_refusals_say_why_never_500`, `test_already_here_says_what_it_matched`,
   `test_an_upload_not_the_profiles_or_a_file_not_in_it`, `test_a_double_tap_adds_once`, and the class `Adding`;
-  `tests/test_security_refresh.py` `Reach.test_adding_documents_is_an_editors`.
+  the class `Deleting` (`test_delete_removes_every_copy`, `test_undo_of_its_import_does_the_same`,
+  `test_another_import_s_document_isnt_deleted`, `test_listing_says_which_can_be_deleted`,
+  `test_a_letter_typed_in_alone_is_deleted`, `test_a_bill_s_file_marked_a_key_document_isnt_deleted`,
+  `test_a_bill_added_meanwhile_is_found_under_the_lock`, `test_a_record_of_another_import_linking_it`,
+  `test_a_typed_document_naming_an_adds_file_is_its_own`, `test_roles_and_strangers`);
+  `tests/test_security_refresh.py` `Reach.test_adding_and_deleting_documents_is_an_editors`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of

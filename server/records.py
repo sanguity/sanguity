@@ -1109,7 +1109,7 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
-             "doc_list": {}}
+             "doc_list": {}, "bill_events": frozenset()}
     if data is not None:
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
@@ -1119,6 +1119,7 @@ def _entry(db, pid):
         entry["doc_list"] = doc_list
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
+        entry["bill_events"] = frozenset(documents._bills(data))   # (documents 2) whatever Kind a document is shown as
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = entry
@@ -1133,6 +1134,13 @@ def document_list(db, pid):
     there's no such profile, (rev, {}) when it has no records."""
     e = _entry(db, pid)
     return (e["rev"], e["doc_list"]) if e else None
+
+
+def bill_events(db, pid):
+    """The ids of profile pid's records a bill or a payment's receipt on Costs points at (documents._bills), kept with
+    its records: a document one of them links to is a bill's file, whatever its Kind (doc_add.why_not, #1400)."""
+    e = _entry(db, pid)
+    return e["bill_events"] if e else frozenset()
 
 
 def document_events(db, pid, docs):
