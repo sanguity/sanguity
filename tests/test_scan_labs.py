@@ -287,7 +287,7 @@ class Pictures(unittest.TestCase):
         for kind, data in (("tif", b"II*\x00"), ("gif", b"GIF89a"), ("webp", b"RIFF"), ("bmp", b"BM"), ("jpg", b"<svg/>"),
                            ("pgm", b"<svg/>")):
             self.assertIsNone(ocr_lines.picture(kind, data), kind)
-        # weakened: a small cap, so a tiny picture goes over it (the limit itself is the code under test)
+        # weakened: a small cap, so a tiny picture goes over it
         with mock.patch.object(ocr_lines, "PICTURE_BYTES", 10):
             self.assertIsNone(ocr_lines.picture("jpg", jpg))
 
@@ -315,7 +315,7 @@ class Pictures(unittest.TestCase):
         self.assertEqual(ocr_lines.picture("pgm", memoryview(pnm))[0], "image/png", "picture takes what png takes")
 
     def test_a_png_over_the_cap_is_not_kept(self):
-        # weakened: a small cap, so the PNG made goes over it (the limit itself is the code under test)
+        # weakened: a small cap, so the PNG made goes over it
         with mock.patch.object(ocr_lines, "PICTURE_BYTES", 100):
             self.assertIsNone(ocr_lines.picture("pgm", b"P5\n8 8\n255\n" + bytes(range(64))))
             self.assertIsNotNone(ocr_lines.picture("pgm", b"P5\n1 1\n255\n\0"))
@@ -408,12 +408,12 @@ class Layout(unittest.TestCase):
             page = ocr.layout(path, "png")["pages"][0]
             self.assertEqual((page["lines"], page["none"]), ([], why), why)
         control(tsv=tsv(placed(generate.quest()[0])))
-        # weakened: a small TSV cap, to reach the over-size path (the limit itself is the code under test)
+        # weakened: a small TSV cap, to reach the over-size path
         with mock.patch.object(ocr, "TSV_BYTES", 100):
             self.assertEqual(ocr.layout(path, "png")["pages"][0]["none"], "words")
 
     def test_without_tesseract_a_text_pdf_is_still_read(self):
-        # weakened: Tesseract turned off, to reach its 'off' answer (the limit itself is the code under test)
+        # weakened: Tesseract turned off, to reach its 'off' answer
         with mock.patch.object(ocr, "TESSERACT", "off"):
             self.assertEqual(ocr.layout(self.file("page.png", SCAN_PNG), "png"), {"state": "failed", "why": "off"})
             self.assertEqual([p["source"] for p in ocr.layout(QUEST_PDF, "pdf")["pages"]], ["layer", "layer"])
@@ -426,18 +426,18 @@ class Layout(unittest.TestCase):
     def test_a_documents_time_and_pages_are_capped(self):
         path = self.file("three.tif", tiff_pages(3))
         control(tsv=tsv(placed(generate.quest()[0])), sleep=1.2)
-        # weakened: a short deadline, to reach the time-out path (the limit itself is the code under test)
+        # weakened: a short deadline, to reach the time-out path
         with mock.patch.object(ocr, "MAX_SECONDS", 2):
             got = ocr.layout(path, "tif")
         self.assertEqual((got["capped"], len(got["pages"]), got["pages"][0]["picture"]), ("time", 1, None))
         control(tsv=tsv(placed(generate.quest()[0])))
-        # weakened: one page allowed, to reach the capped answer (the limit itself is the code under test)
+        # weakened: one page allowed, to reach the capped answer
         with mock.patch.object(ocr, "MAX_PAGES", 1):
             got = ocr.layout(path, "tif")
         self.assertEqual((got["capped"], got["count"], len(got["pages"])), ("pages", None, 1))
 
     def test_pictures_kept_to_the_documents_cap(self):
-        # weakened: the document cap one byte under the picture, to reach it (the limit itself is the code under test)
+        # weakened: the document cap one byte under the picture, to reach it
         with mock.patch.object(ocr, "PICTURES_BYTES", len(SCAN_PNG) - 1):
             self.assertIsNone(ocr.layout(self.file("page.png", SCAN_PNG), "png")["pages"][0]["picture"])
 
@@ -459,7 +459,7 @@ class Layout(unittest.TestCase):
 
     def test_a_page_whose_lines_are_over_the_character_cap_says_words(self):
         path = self.file("page.png", SCAN_PNG)
-        # weakened: a small character cap, to reach the 'words' answer (the limit itself is the code under test)
+        # weakened: a small character cap, to reach the 'words' answer
         with mock.patch.object(ocr, "MAX_CHARS", 300):
             page = ocr.layout(path, "png")["pages"][0]
         self.assertEqual((page["lines"], page["none"]), ([], "words"))
@@ -479,13 +479,13 @@ class Layout(unittest.TestCase):
         os.makedirs(broken, exist_ok=True)
         with open(os.path.join(broken, "xyz.traineddata"), "wb") as f:
             f.write(struct.pack("<i", 1) + b"BROKEN")
-        # weakened: a broken language folder, to make Tesseract fail (the limit itself is the code under test)
+        # weakened: a broken language folder, to make Tesseract fail
         with mock.patch.object(ocr, "LANG_DIR", broken):
             page = ocr.layout(self.file("page.png", SCAN_PNG), "png", ("eng", "xyz"))["pages"][0]
         self.assertEqual((page["lines"], page["none"], page["source"]), ([], "unreadable", "ocr"))
 
     def test_a_text_page_cut_at_the_character_cap_is_not_read_short(self):
-        # weakened: a small character cap, to reach the 'words' answer (the limit itself is the code under test)
+        # weakened: a small character cap, to reach the 'words' answer
         with mock.patch.object(ocr, "MAX_CHARS", 300):
             got = ocr.layout(QUEST_PDF, "pdf")
         self.assertEqual([(p["lines"], p["none"]) for p in got["pages"]], [([], "words")] * 2)
@@ -1141,7 +1141,7 @@ class TesseractLines(unittest.TestCase):
         self.assertEqual(scan_read._EDGE_SPECK.sub("", "x ... y In. ‘Ref A.:B mmol/L:"), "x  y In Ref A.:B mmol/L")   # a lone run goes whole
 
 
-@unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: runs only in CI's Docker job, where the image's Tesseract is (no Tesseract on a developer's machine); the step greps that it ran
+@unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: CI's Docker job only; the step greps it ran
 class RealTesseract(unittest.TestCase):
     """The fictional noisy scanned Quest page read by a real Tesseract with the image's English, to the addendum's bar
     (section 6, the owner's decision of 2026-12-12): each of page 1's 20 results read exactly, read and marked, or listed
@@ -1151,7 +1151,7 @@ class RealTesseract(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):   # Tesseract reads both formats once for both tests, all or nothing: a read that fails errs both
-        for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract, in place of the stand-in
+        for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract
                   mock.patch.object(ocr, "TESSDATA", os.environ.get("SANGUITY_TEST_TESSDATA", "/usr/share/tessdata"))):  # weakened: the image's language data
             p.start()
             cls.addClassCleanup(p.stop)
@@ -1208,7 +1208,7 @@ class RealTesseractHarness(unittest.TestCase):
             return {"pages": [page]}
         case = type("Run", (RealTesseract,), {"__unittest_skip__": False})
         with mock.patch.dict(os.environ, {"SANGUITY_TEST_TESSERACT": "/nonexistent/tesseract"}), \
-                mock.patch.object(ocr, "layout", layout):   # weakened: a stand-in read, png placed and pdf failing; RealTesseract's checks themselves run
+                mock.patch.object(ocr, "layout", layout):   # weakened: stand-in read, pdf failing
             result = unittest.TestResult()
             unittest.defaultTestLoader.loadTestsFromTestCase(case).run(result)
         self.assertTrue(result.errors or result.failures, (result.errors, result.failures, result.unexpectedSuccesses))
