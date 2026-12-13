@@ -1522,3 +1522,21 @@ async function logOut() {
    series to a draw by their points, so these were in no lab day's search words. The Timeline's search (store.js
    labDayWords) and the command palette's (palette.js fromData) both find them */
 const wordsOnly = (labs, at) => { const when = new Set(at); return (labs || []).filter(s => s && (s.txt || []).some(x => Array.isArray(x) && when.has(zParse(x[0])))).map(s => s.name); };   // (a series with points too: its words' times)
+
+/* the way back to the getting-started guide (#199, #1762): a step's ways out of the guide (to Sources, to Settings)
+   carry ?guide=<step>, and the page they open shows this bar after its sidebar: what to do here, and Back to the
+   guide, to that step, for the profile picked in the top bar. says: {step: words} for the steps this page is a way
+   out of; after: what the bar follows. Gives {step, again() (the link drawn again, once the top bar's picker is
+   filled), say(words) (the bar's words changed: Backups' "Backups are on", settings-nav.js)}, or null when the page
+   wasn't opened from one of those steps. */
+function guideBar(says, after) {
+  const q = new URLSearchParams(location.search), step = q.get("guide");
+  if (!step || !Object.hasOwn(says, step)) return null;
+  const pick = document.getElementById("profile"), words = el("span", {text: says[step]}),
+    back = el("a", {class: "btn primary small", id: "guideBack", text: "Back to the guide"});
+  const to = () => { back.href = `guide.html?profile=${encodeURIComponent(pick?.value || q.get("profile") || "")}#${step}`; };
+  to();
+  pick?.addEventListener("change", to);
+  after.after(el("p", {class: "guide-back", id: "guideBar"}, words, back));
+  return {step, again: to, say: t => { words.textContent = t; }};
+}

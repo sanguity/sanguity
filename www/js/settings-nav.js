@@ -129,6 +129,12 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
   (async () => {
     if (sgMoved()) return;   // what was here and isn't about how things look (moved.js)
     nav.start();
+    /* the way back to the getting-started guide (#1762, util.js guideBar): its Sign-in and Backups steps' links here
+       carry ?guide=signin or ?guide=backups; once backups are on (admin-backups.js says so), the bar says that */
+    const toDo = {signin: "Getting started: turn on two-factor sign-in here, then go back to the guide.",
+                  backups: "Getting started: keep a copy of the key and turn backups on here, then go back to the guide."};
+    const guide = guideBar(toDo, nav.nav);
+    if (guide?.step === "backups") document.addEventListener("sg:backups", ev => guide.say(ev.detail.schedule !== "off" ? "Backups are on." : toDo.backups));
     try { ME = await call("me"); } catch (e) { return; }
     await datesReady();   // dates in this person's time zone and format (dates.js)
     $("#who").textContent = ME.user.username;
@@ -142,6 +148,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     reportStart(ME.user.is_admin && !ME.user.admin_needs_two_factor);   // Report a problem's (report.js, #1118): made only when asked; the errors tick for who main.admin allows
     adminStart(first);          // Install's, for admins (admin.js)
     await first;
+    guide?.again();   // (#1762) the profile picked
     ready = true;
     nav.refresh();
     whyNot();
