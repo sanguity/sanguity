@@ -744,6 +744,47 @@ class View(unittest.TestCase):
             self.assertEqual([w["kind"] for w in updates.state(db)["how"]],
                              ["release", "compose", "truenas", "unraid", "casaos", "allinone"], "it can't tell: every way")
 
+    def test_check_keeps_digests_with_their_release(self):   # #1598
+        from server import updates
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.setting("updates.check", True)
+        self.addCleanup(lambda: self.setting("updates.check", False))
+        A, U = "sha256:" + "c" * 64, "sha256:" + "d" * 64
+        answers = [json.dumps({"tag_name": "v9.9.0", "html_url": updates.RELEASES_PAGE + "tag/v9.9.0",
+                               "body": f"x\n\nImage digests (one-click update): app {A}  updater {U}\n"}).encode()]
+
+        class Answer:
+            status = 200
+
+            def read(self, n):
+                return answers[0]
+
+        class Conn:
+            def request(self, method, path, headers):
+                pass
+
+            def getresponse(self):
+                return Answer()
+
+            def close(self):
+                pass
+
+        def fake(permit, url, **kw):
+            permit.contact(net.host_of(url))
+            return Conn()
+        # weakened: GitHub's answer, scripted
+        with mock.patch.object(updates.net, "connection", fake):
+            updates.check(db)
+            self.assertEqual(updates.digests(db), {"version": "9.9.0", "app": A, "updater": U})
+            answers[0] = b"not json"
+            updates.check(db)
+            self.assertEqual(updates.digests(db), {"version": "9.9.0", "app": A, "updater": U}, "a failed check keeps both")
+            answers[0] = json.dumps({"tag_name": "v9.9.1", "html_url": updates.RELEASES_PAGE + "tag/v9.9.1", "body": "x"}).encode()
+            updates.check(db)
+            self.assertIsNone(updates.digests(db), "a newer release without the line: never the older one's digests")
+            self.assertNotIn("digests", updates.state(db), "the page is unchanged in this slice")
+
     def test_updated_to_once_after_an_update(self):   # #1597
         """After an update an admin's next page says "Updated to X.Y.Z" with its release page, until an admin dismisses
         it (a POST, an admin's alone), then not again until the next version; with the check off too, contacting nobody.
@@ -1185,6 +1226,44 @@ class UpgradeNotes(unittest.TestCase):
         from server import updates
         notes = updates.upgrade_notes("### Upgrade notes\n- <script>alert(1)</script> [x](javascript:alert(1))\x1b[31m\x00‮gnp.exe⁦\n")
         self.assertEqual(notes, "- <script>alert(1)</script> [x](javascript:alert(1))[31mgnp.exe", "words, without control or direction characters")
+
+
+class ReleaseDigests(unittest.TestCase):
+    """(#1598) The release's image digests, from the body the update check already reads: one exact line or none."""
+    A, U = "sha256:" + "a" * 64, "sha256:" + "b" * 64
+
+    def line(self, a=None, u=None):
+        return f"Image digests (one-click update): app {a or self.A}  updater {u or self.U}"
+
+    def test_one_line(self):
+        from server import updates
+        body = "### Upgrade notes\nNothing to do.\n\n---\nEvery change: x.\n\n" + self.line() + "\n"
+        self.assertEqual(updates.release_digests(body), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.release_digests(body.replace("\n", "\r\n")), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.release_digests(body.replace("\n", "\r")), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.upgrade_notes(body), "Nothing to do.", "never in the Upgrade notes")
+
+    def test_none_or_odd(self):
+        from server import updates
+        for body in (None, 7, "", "no line", self.line(a="sha256:" + "A" * 64), self.line(a="sha256:" + "a" * 63),
+                     self.line().replace("sha256:", "sha512:", 1), self.line().replace("  updater", " updater"),
+                     "x " + self.line(), self.line() + "\n" + self.line(u=self.A), self.line() + "\r\n" + self.line(u=self.A),
+                     self.line() + "x", self.line() + "\u2028"):
+            with self.subTest(body=body):
+                self.assertIsNone(updates.release_digests(body))
+
+    def test_a_malformed_second_line_does_not_hide_the_first(self):
+        from server import updates
+        self.assertEqual(updates.release_digests(self.line() + "\n" + self.line(a="sha256:" + "a" * 63)),
+                         {"app": self.A, "updater": self.U})
+
+    def test_changelog_writes_what_the_app_reads(self):
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import changelog
+        from server import updates
+        text = changelog.with_digests("### Upgrade notes\n- Back up.\n\n---\nEvery change: x.\n", self.A, self.U)[0]
+        self.assertEqual(updates.release_digests(text), {"app": self.A, "updater": self.U})
+        self.assertEqual(updates.upgrade_notes(text), "- Back up.")
 
 
 class HowToUpdate(unittest.TestCase):
