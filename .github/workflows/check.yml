@@ -652,7 +652,7 @@ jobs:
             app python3 tests/test_scan_labs.py -v RealTesseract > "$out" 2>&1 || { cat "$out"; exit 1; }
           cat "$out"
           grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out" \
-            || { echo "RealTesseract didn't run (skipped?)"; exit 1; }
+            || { echo "RealTesseract didn't pass as expected: skipped, or the goal of 15 read is met (an unexpected success: take its expectedFailure off)"; exit 1; }
 
       - name: First run (setup, sign-in, records, documents, nothing served that shouldn't be)
         run: python3 tests/docker_smoke.py --code "$SETUP_CODE" --receiver http://127.0.0.1:8731 --phone-secret "$RUNNER_TEMP/phone-secret"

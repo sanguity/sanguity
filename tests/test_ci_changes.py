@@ -410,6 +410,23 @@ class TestShards(unittest.TestCase):
         self.assertTrue(all(tests_in.values()), tests_in)
 
 
+class ScanLabsRealTesseract(unittest.TestCase):
+    """The scanned lab reports step (#1672) passes only on RealTesseract's two tests with the goal of 15 an expected
+    failure, and its failure message says the step also fails when the goal is met, so the expected failure can go."""
+
+    def test_the_step_and_its_message(self):
+        steps = [st for job in workflow()["jobs"].values() for st in job.get("steps", [])
+                 if "tests/test_scan_labs.py -v RealTesseract" in str(st.get("run", ""))]
+        self.assertEqual(len(steps), 1)
+        run = steps[0]["run"]
+        self.assertIn('grep -q "^Ran 2 tests in" "$out" && grep -q "^OK (expected failures=1)$" "$out"', run)
+        echo = re.search(r'\|\| \{ echo "([^"]*)"; exit 1; \}\s*$', run)
+        self.assertTrue(echo, run)
+        self.assertIn("skipped", echo.group(1))
+        self.assertIn("unexpected success", echo.group(1))
+        self.assertIn("expectedFailure", echo.group(1))
+
+
 class BrowserParts(unittest.TestCase):
     """The browser job's matrix (changes.py's parts): the quick smoke part on a pull request or a push to main; every
     part of tests/browser_check.py, smoke too, on a full run (the nightly, on demand, a release, the full-ci label) or
