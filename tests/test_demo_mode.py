@@ -735,6 +735,11 @@ class Limits(unittest.TestCase):
             self.assertEqual(lim.admit("2001:db8:1:2::3", False, now=1.0), 299)
             self.assertEqual(lim.admit("2001:db8:1:3::1", False, now=1.0), 0)
 
+    def test_an_ipv4_mapped_address_is_keyed_as_the_ipv4_address(self):
+        lim = dl.Limits()
+        self.assertEqual(lim.key("::ffff:1.2.3.4"), lim.key("1.2.3.4"))
+        self.assertNotEqual(lim.key("::ffff:1.2.3.4"), lim.key("::ffff:5.6.7.8"))
+
     def test_both_windows_full_the_larger_wait_wins(self):
         lim = dl.Limits()
         with mock.patch.object(dl, "REQUESTS", 6):   # weakened: a small count stands in for 600
