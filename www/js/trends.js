@@ -53,7 +53,12 @@ function renderSeriesList() {
       box = el("details", {class: "grp-other", open: labOtherOpen || !!state.labQ || null, ontoggle: ev => { if (!state.labQ) labOtherOpen = ev.target.open; }},
         el("summary", {class: "grp lab-panel"}, el("h3", {text: panel}), el("span", {class: "grp-n"})));
       wrap.append(el("div", {class: "grp-other-w"}, el("label", {class: "grp-all-o"}, panelAll(panel, labs, wrap)), box));   // its checkbox beside the summary, not in it (a control in a control)
-    } else wrap.append(el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l"}, panelAll(panel, labs, wrap), el("span", {text: panel}))));   // the panels as headings, under the list's h2 (#441), each with its checkbox for all its labs (#1696)
+    } else {   // the panels as headings, under the list's h2 (#441), each with its checkbox for all its labs (#1696) beside it, not in
+      // it: in it, its name was in the heading's, "<panel>, all <panel>" (#1738). The name, a label for it, still ticks it
+      const all = panelAll(panel, labs, wrap);
+      all.id = "grpall_" + panel.replace(/\W/g, "_");
+      wrap.append(el("div", {class: "grp-h"}, all, el("h3", {class: "grp lab-panel"}, el("label", {class: "grp-all-l", for: all.id, text: panel}))));
+    }
     for (const s of labs) {
       const L = latest(s), tq = explainButton(s.name, true), fl = FLAG_OF(L?.[4]), lv = L ? `${L[5] || fmtNum(L[1])} ${s.unit}` : "";   // #163
       const base = "s_" + s.name.replace(/\W/g, "_");   // a lab's second unit: s_Hemoglobin_2 (#438)

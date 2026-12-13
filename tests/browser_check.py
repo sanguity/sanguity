@@ -23931,7 +23931,7 @@ def main():
             SEC1696 = """(() => { const P = %s, a = document.querySelector('input.grp-all[aria-label="Comprehensive metabolic panel, all"]'); if (!a) return null;
               const labs = [...document.querySelectorAll('#seriesRows input[data-lab]')].filter(i => P[i.dataset.lab] === 'Comprehensive metabolic panel');
               return {n: labs.length, on: labs.filter(i => i.checked).length, sel: labs.filter(i => state.sel.has(i.dataset.lab)).length, checked: a.checked, mixed: a.indeterminate,
-                aria: a.getAttribute('aria-checked'), vis: a.checkVisibility(), shown: a.closest('h3').textContent.includes('Comprehensive metabolic panel'),
+                aria: a.getAttribute('aria-checked'), vis: a.checkVisibility(), shown: a.closest('.grp-h').querySelector('h3').textContent.includes('Comprehensive metabolic panel'),
                 charts: document.querySelectorAll('#charts .chart').length, other: state.sel.size - labs.filter(i => state.sel.has(i.dataset.lab)).length}; })()""" % PANELS279_JS
             sec = lambda: js(SEC1696)
             js("window.__redraws = 0; (f => { renderCharts = function () { window.__redraws++; return f.apply(this, arguments); }; })(renderCharts)")
@@ -23939,6 +23939,26 @@ def main():
             check("Labs (#1696): a panel's heading has a checkbox named for it plus “, all”, empty at first, in the tab order",
                   got0 and got0["n"] >= 2 and not got0["checked"] and not got0["mixed"] and got0["aria"] in (None, "false") and got0["vis"] and got0["shown"]
                   and js("document.querySelector('%s').tabIndex" % ALL1696) == 0, got0)
+            # #1738: the checkbox beside the panel's heading, not in it: the heading's name is the panel's alone (it was
+            # "<panel>, all <panel>", the name said twice moving by headings), the box still "<panel>, all"
+            panels1738 = js("[...document.querySelectorAll('#seriesRows h3.grp')].map(h => h.textContent.trim())")   # the names shown
+            heads1738 = page.locator("#seriesRows h3.grp")
+            snaps1738 = [heads1738.nth(i).aria_snapshot().splitlines()[0] for i in range(heads1738.count())]
+            roles1738 = [[page.locator("#seriesRows").get_by_role("heading", name=p, exact=True, level=3).count(),
+                          page.locator("#seriesRows").get_by_role("checkbox", name=f"{p}, all", exact=True).count(),
+                          js("document.querySelector('input.grp-all[aria-label=\"%s, all\"]').closest('h3') === null" % p)] for p in panels1738]
+            check("Labs (#1738): each panel's heading is named for the panel alone, its “, all” box beside it, not in it",
+                  len(panels1738) >= 2 and [x.rstrip(":") for x in snaps1738] == [f'- heading "{p}" [level=3]' for p in panels1738] and roles1738 == [[1, 1, True]] * len(panels1738),
+                  [snaps1738, roles1738])
+            page.locator("#seriesRows h3.grp").get_by_text("Comprehensive metabolic panel", exact=True).click()
+            settle(400)
+            got1738 = sec()
+            page.locator("#seriesRows h3.grp").get_by_text("Comprehensive metabolic panel", exact=True).click()
+            settle(400)
+            got1738b = sec()
+            check("…the panel's name clicked ticks its labs as its box does, and clicked again clears them",
+                  got1738["checked"] and got1738["on"] == got1738["n"] and not got1738b["checked"] and got1738b["on"] == 0, [got1738, got1738b])
+            js("window.__redraws = 0")
             page.check(ALL1696)
             settle(500)
             got1 = sec()
