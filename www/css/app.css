@@ -1468,6 +1468,9 @@ dialog.ins-desk:not([open]){display:none}
 .up-msg.bad{color:var(--crit)}
 .up-jobs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .up-jobs:empty{display:none}
+/* (#1680) uploads left at their review, above the drop target: a line, then a row each (Waiting for you's .src-wait-row) */
+.up-waiting{display:grid;gap:var(--sp-3);margin-top:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid var(--grid);border-radius:var(--r-lg)}
+.up-waiting>p{margin:0;font-weight:var(--fw-semibold)}
 .job{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}   /* (one column as wide as the card: a review's words never widen it, #1424) */
 .job-hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2)}
 .job-hd h3{margin:0;font-size:var(--fs-4);color:var(--ink);overflow-wrap:anywhere}

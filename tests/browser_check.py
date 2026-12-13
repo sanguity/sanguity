@@ -8641,6 +8641,72 @@ def status_on_load_1745_check(check, browser, base, cookies):
     return errs
 
 
+def upload_waiting_1680_check(check, browser, base, cookies):
+    """(#1680) As the owner whose cookies are given, on a new profile of their own with nothing imported (deleted after):
+    a CSV uploaded in Sources → Upload files and left at its review, then the page loaded again. Upload files lists it
+    as waiting for review, with a Review button that opens its review there (the same card, focus on it); the profile's
+    Overview doesn't say nothing is imported while it waits, but that an upload is waiting, with a link to Upload files.
+    axe finds nothing serious on either. Returns script errors."""
+    errs, name, pid = [], "Dad 1680 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible", timeout=15000)
+        csv = "Date,Test,Result,Units,Reference Range\n2026-11-10,Hemoglobin,13.9,g/dL,13.5 - 17.5\n"
+        page.set_input_files("#pickFiles", files=[{"name": "labs-1680.csv", "mimeType": "text/csv", "buffer": csv.encode()}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length && /^Ready to import/.test({last_card}.textContent)", timeout=30000)
+        jid = js(f"{last_card}.dataset.job")
+        # the page loaded again: the review is gone from the page, the upload left waiting
+        page.reload()
+        page.wait_for_selector("#importer", state="visible", timeout=15000)
+        page.wait_for_function("document.querySelector('#upWaiting li button')", timeout=10000)
+        shown = js("""(w => [w.checkVisibility(), w.textContent.replace(/\\s+/g, ' ').trim(), [...w.querySelectorAll('li button')].map(b => [b.textContent.trim(), b.getAttribute('aria-label')]),
+          document.querySelectorAll('#importer .import-job').length])(document.getElementById('upWaiting'))""")
+        check("Upload files, loaded again with an upload left at its review, lists it as waiting for review with a Review button, and no card opened by itself (#1680)",
+              shown[0] and "waiting for your review" in shown[1] and len(shown[2]) == 1 and shown[2][0][0] == "Review"
+              and (shown[2][0][1] or "").startswith("Review ") and shown[3] == 0, shown)
+        serious, _ = axe_check(page, "Upload files with an upload waiting (#1680)")
+        check("…axe finds nothing serious on Upload files with an upload waiting (#1680)", not serious, serious)
+        page.focus("#upWaiting li button")
+        page.keyboard.press("Enter")
+        page.wait_for_function(f"(c => c && /^Ready to import/.test(c.textContent))(document.querySelector('#importer .import-job[data-job=\"{jid}\"]'))", timeout=30000)
+        opened = js(f"""[document.activeElement === document.querySelector('#importer .import-job[data-job="{jid}"]'), document.querySelectorAll('#importer .import-job').length,
+          document.querySelectorAll('#upWaiting li').length, document.getElementById('upWaiting').checkVisibility()]""")
+        check("…its Review, pressed with Enter, opens its review in Upload files, focus on it, and the line making way for it (#1680)",
+              opened == [True, 1, 0, False], opened)
+        # the profile's Overview while it waits: not "nothing is imported", but that an upload waits, with a link to it
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        page.wait_for_function("document.getElementById('ovWaiting')", timeout=10000)
+        ov = js("""(a => [document.getElementById('view-overview').textContent.includes('Nothing is imported'), a.closest('.empty, .card, p').textContent.replace(/\\s+/g, ' ').trim(),
+          a.textContent.trim(), a.getAttribute('href'), (a.focus(), document.activeElement === a)])(document.getElementById('ovWaiting'))""")
+        check("…the profile's Overview, while the upload waits, doesn't say nothing is imported: it says an upload is waiting for review, "
+              "with a link to it in Upload files that takes focus (#1680)",
+              not ov[0] and "waiting for your review" in ov[1] and ov[2] and ov[3] == f"sources.html?profile={pid}#upload" and ov[4], ov)
+        serious, _ = axe_check(page, "the Overview with an upload waiting (#1680)")
+        check("…axe finds nothing serious on the Overview with an upload waiting (#1680)", not serious, serious)
+        js(f"api('profiles/{pid}/jobs/{jid}/discard', {{method: 'POST'}}).then(r => r.status)")
+    except Exception as e:
+        check("Uploads waiting for review (#1680) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1680) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -30038,6 +30104,10 @@ def main():
             js("switchTab('overview')")
             settle(300)
             check("…and Reset to defaults brings them back", js(tiles) == before, js(tiles)[:3])
+
+            # ---- #1680: an upload left at its review, the page loaded again: listed in Upload files, and on the Overview
+            errs1680 = upload_waiting_1680_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1680)", not errs1680, errs1680)
 
         except Skip:   # #1029: a part this run leaves out
             pass
