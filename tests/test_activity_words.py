@@ -92,6 +92,12 @@ class Words(unittest.TestCase):
             "added a medication", "hid a medication of the records", "marked a medication stopped",
             "undid marking a medication stopped or started", "changed a medication"])
 
+    def test_documents_added_or_deleted(self):   # documents 2 (#1400): counts only, never a title
+        d = lambda **x: {"action": "documents", "detail": x}
+        self.assertEqual(words([d(change="add", count=1), d(change="add", count=3), d(change="delete")]),
+                         ["added a document", "added 3 documents", "deleted a document"])
+        self.assertIn("documents", activity.FILTER_GROUPS["imports"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]

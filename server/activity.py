@@ -132,7 +132,8 @@ from . import config, crypto, db as dbm
 
 PROFILE_ACTIONS = ("view", "document", "create", "rename", "share", "unshare", "import", "reload", "export", "upload", "discard", "undo", "edit", "outside",
                    "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link",
-                   "medication", "labmap", "family", "notify", "insurance", "followup", "request", "outside.cleared")
+                   "medication", "labmap", "family", "notify", "insurance", "followup", "request", "outside.cleared",
+                   "documents")
 ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "account.enable", "account.admin",
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",
                    "settings.require_2fa", "profile.delete", "account.remove", "profile.repair", "labmap.change",
@@ -221,7 +222,7 @@ FILTER_ALSO = {"outside": ("outside.cleared",)}
 # (#1687) the log's filter by group, each of PROFILE_ACTIONS in exactly one (www/js/activity.js's ACT_GROUPS name them)
 FILTER_GROUPS = {
     "records": ("view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request"),
-    "imports": ("import", "reload", "upload", "discard", "undo", "source", "export", "summary", "emergency"),
+    "imports": ("import", "reload", "upload", "discard", "undo", "source", "export", "summary", "emergency", "documents"),
     "medications": ("medication",),
     "settings": ("create", "rename", "settings", "notify", "watch.secret"),
     "sharing": ("share", "unshare", "link", "calendar", "outside", "outside.cleared", "connect", "disconnect"),

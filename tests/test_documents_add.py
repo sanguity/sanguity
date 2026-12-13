@@ -850,5 +850,132 @@ class Label(unittest.TestCase):
         self.assertEqual((doc_add.FORMAT, doc_add.LABEL), ("documents", "Added on Documents"))
 
 
+
+LETTER5, LETTER6, LETTER7 = letter("A fifth fictional letter"), letter("A sixth fictional letter"), letter("A seventh one")
+H = {"X-Sanguity": "1"}
+ROLES = {"robin": None, "eddie": "editor", "vera": "viewer", "stan": None}   # robin owns the profile; stan's isn't shared
+
+
+class Routes(unittest.TestCase):
+    """POST …/documents/add (Task 6): an editor's, refused in words with its status (never a 500), logged as a count, and
+    an Add sent twice with the same X-Sanguity-Once key added once."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.uid = {}
+        for n in ROLES:
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=PW)[0]
+        cls.pid = prof.create_profile(db, "Pat (fictional)", owner_id=cls.uid["robin"])
+        for n, role in ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        cls.c = {}
+        for n in ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+        cls.url = f"/api/profiles/{cls.pid}/documents/add"
+
+    @classmethod
+    def tearDownClass(cls):   # as Adding's: Backfill's doc_sha.step sees only its own documents
+        db.execute("DELETE FROM document_text WHERE doc_id IN (SELECT id FROM documents WHERE profile_id=?)", (cls.pid,))
+        db.execute("DELETE FROM documents WHERE profile_id=?", (cls.pid,))
+
+    def up(self, who, *files):
+        """An upload of files to the profile, sent by who, as the upload routes make one (none: one still receiving)."""
+        up = uploads.create(db, self.pid, self.uid[who])
+        for name, data in files:
+            uploads.add_file(db, self.pid, up, name, io.BytesIO(data))
+        if files:
+            uploads.finish(db, self.pid, up)
+        return up
+
+    def rows(self):
+        n = {t: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (self.pid,)).fetchone()[0]
+             for t in ("imports", "events", "documents")}
+        base = os.path.join(TMP, "profiles", str(self.pid), "uploads")
+        n["uploads"] = sum(len(fs) for _, _, fs in os.walk(base)) if os.path.isdir(base) else 0
+        return n
+
+    def logged(self):
+        return [(r["action"], json.loads(crypto.dec(r["detail"])) if r["detail"] else None, r["actor"])
+                for r in db.execute("SELECT action, detail, actor FROM activity WHERE profile_id=? AND action='documents' "
+                                    "ORDER BY id", (self.pid,))]
+
+    def test_roles(self):
+        url = f"/api/profiles/{self.pid}/documents/add"
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            r = (self.c[who] if who else TestClient(main.app)).post(url, json={"upload": self.up("vera"), "files": ["a.pdf"]}, headers=H)
+            self.assertEqual(r.status_code, want, who)
+        r = self.c["eddie"].post(url, json={"upload": self.up("eddie", ("a.pdf", LETTER5)), "files": ["a.pdf"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        (added,) = r.json()["added"]
+        self.assertEqual((added["title"], r.json()["skipped"]), ("a", []))
+
+    def test_a_plain_def_never_on_the_event_loop(self):   # Task 5's review: doc_add.add blocks (the PDF reader's process)
+        from server import routes_documents
+        import inspect
+        self.assertFalse(inspect.iscoroutinefunction(routes_documents.documents_add))
+
+    def test_logged_as_a_count(self):
+        before = self.logged()
+        r = self.c["robin"].post(self.url, json={"upload": self.up("robin", ("Clinic letter.pdf", LETTER6), ("p.png", tiny_png(77))),
+                                                 "files": ["Clinic letter.pdf", "p.png"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.logged()[len(before):], [("documents", {"change": "add", "count": 2}, "robin")])   # no title, no name
+
+    def test_refusals_say_why_never_500(self):
+        for files, status in (((("big.pdf", LETTER6),), 413), ((("x.exe", b"MZ\x90"),), 400),
+                              ((("e.pdf", b""), ("ok.pdf", LETTER6)), 400)):
+            up = self.up("robin", *files)
+            before, logged = self.rows(), self.logged()
+            with mock.patch.object(doc_add, "max_bytes", return_value=10) if status == 413 else contextlib.nullcontext():
+                r = self.c["robin"].post(self.url, json={"upload": up, "files": [n for n, _ in files]}, headers=H)
+            self.assertEqual(r.status_code, status, r.text)
+            self.assertIn(files[0][0], r.json()["detail"])
+            self.assertIsNone(r.json()["known"])
+            self.assertEqual((self.rows(), self.logged()), (before, logged), files[0][0])
+
+    def test_already_here_says_what_it_matched(self):
+        r = self.c["robin"].post(self.url, json={"upload": self.up("robin", ("first.pdf", LETTER2)), "files": ["first.pdf"]}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        doc = r.json()["added"][0]["doc"]
+        r = self.c["robin"].post(self.url, json={"upload": self.up("robin", ("again.pdf", LETTER2)), "files": ["again.pdf"]}, headers=H)
+        self.assertEqual(r.status_code, 409, r.text)
+        self.assertTrue(r.json()["detail"].startswith("again.pdf is already here: first, "), r.json())
+        (k,) = r.json()["known"]
+        self.assertEqual((k["file"], k["doc"], k["title"]), ("again.pdf", doc, "first"))
+
+    def test_an_upload_not_the_profiles_or_a_file_not_in_it(self):
+        other = prof.create_profile(db, "Kit (fictional)", owner_id=self.uid["robin"])
+        theirs = uploads.create(db, other, self.uid["robin"])
+        uploads.add_file(db, other, theirs, "a.pdf", io.BytesIO(LETTER3))
+        uploads.finish(db, other, theirs)
+        before = self.rows()
+        for body, status, said in (({"upload": theirs, "files": ["a.pdf"]}, 404, "No such upload."),
+                                   ({"upload": 10 ** 9, "files": ["a.pdf"]}, 404, "No such upload."),
+                                   ({"upload": self.up("robin", ("a.pdf", LETTER3)), "files": ["b.pdf"]}, 400,
+                                    "That upload doesn't hold b.pdf."),
+                                   ({"upload": 1, "files": []}, 422, None), ({"upload": 1, "files": ["x" * 1025]}, 422, None),
+                                   ({"upload": 1, "files": ["a.pdf"], "title": "t" * 201}, 422, None),
+                                   ({"upload": 1, "files": ["a.pdf"], "at": "2" * 33}, 422, None),
+                                   ({"upload": 2 ** 63, "files": ["a.pdf"]}, 404, "Not found.")):   # past SQLite's integers (main: 404)
+            r = self.c["robin"].post(self.url, json=body, headers=H)
+            self.assertEqual(r.status_code, status, (body, r.text))
+            if said:
+                self.assertEqual(r.json()["detail"], said)
+        self.assertEqual(self.rows()["documents"], before["documents"])
+
+    def test_a_double_tap_adds_once(self):
+        body = {"upload": self.up("robin", ("t.pdf", LETTER7)), "files": ["t.pdf"]}
+        a = self.c["robin"].post(self.url, json=body, headers={**H, "X-Sanguity-Once": "k1400"})
+        b = self.c["robin"].post(self.url, json=body, headers={**H, "X-Sanguity-Once": "k1400"})
+        self.assertEqual((a.status_code, b.status_code, a.json(), b.headers.get("x-sanguity-repeat")), (201, 201, b.json(), "1"))
+        again = self.c["robin"].post(self.url, json={"upload": self.up("robin", ("t.pdf", LETTER7)), "files": ["t.pdf"]}, headers=H)
+        self.assertEqual(again.status_code, 409)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
