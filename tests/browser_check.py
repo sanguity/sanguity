@@ -9076,6 +9076,43 @@ def upload_waiting_1680_check(check, browser, base, cookies):
     return errs
 
 
+def latest_trend_1737_check(check, browser, base, cookies):
+    """(#1737) Labs → Latest, period the last 2 years: each row's sparkline is drawn over the 6 months up to its result
+    (lab-ledger.js labLedgerCells with no from), so its name, read from the accessibility tree, says the trend over the 6
+    months up to it, with that window's count of results, and never "in the period" (the period is 2 years). Returns
+    script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/")
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+        js("switchTab('labs')")
+        page.click("#labsView button[data-view=latest]")
+        js("applyPreset('2y'); renderLabs()")
+        page.wait_for_selector("#ltRows .lt-row", timeout=10000)
+        # each row: its id, and its first result's count of figures in the 6 months up to it (as the sparkline draws them)
+        rows = js("""() => [...document.querySelectorAll('#ltRows .lt-row')].map(a => { const s = SERIES.find(x => x.name === a.dataset.lab && x.unit === a.dataset.unit);
+          const last = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to).at(-1);
+          return [a.id, a.dataset.lab, s.pts.filter(p => p.ts >= last.ts - 182 * DAY && p.ts <= last.ts && Number.isFinite(p[1])).length]; })""")
+        bad = {}
+        for rid, lab, n in rows:
+            said = (ax_said(page, "#" + rid) or [""])[0]
+            want = (f"trend over the 6 months up to it: from " if n > 1 else "one result in the 6 months up to it" if n else "no figures in the 6 months up to it")
+            if "in the period" in said or want not in said or (n > 1 and not re.search(rf"trend over the 6 months up to it: from [^,]+ to [^,]+, {n} results", said)):
+                bad[lab] = [n, said]
+        check("Labs, Latest (#1737): each row's name says its trend over the 6 months up to its result, with that window's count, "
+              "never \u201cin the period\u201d (the period is 2 years)", rows and not bad, dict(list(bad.items())[:4]) or rows)
+    except Exception as e:
+        check("Labs, Latest's trend words (#1737) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -37321,6 +37358,8 @@ def main():
             check("Latest's day (#1694): each row's day sits in the Latest cell under its value, not the Change cell, and is that result's own day; Change says "
                   "since the day of the result before; the row reads value, unit, day, range and trend words, change; 375 and 1400 px, light and dark; axe-core clean",
                   not bad1694, dict(list(bad1694.items())[:4]))
+            errs1737 = latest_trend_1737_check(check, browser, base, page.context.cookies())   # (#1737) the trend words of the 6 months each row's sparkline draws
+            check("…and no script fails there (#1737)", not errs1737, errs1737)
             js("applyPreset('6m'); renderLabs()")
             settle(300)
             bad993 += latest993(js(LATEST993_JS))
