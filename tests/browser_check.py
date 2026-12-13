@@ -1102,6 +1102,7 @@ def demo_menus_check(browser, base, cookies, check):
     demo_until(pg, "typeof booted !== 'undefined' && booted && localStorage.getItem('sg-demo') === '1'")
     puts = []
     pg.on("request", lambda r: r.method == "PUT" and "/api/settings/user/theme" in r.url and puts.append(r.url))
+    # (starts light: the context is light-scheme and the demo's visitor has no saved theme, so the one click makes it dark)
     menu_click(pg, "#theme")
     pg.wait_for_timeout(500)
     theme = pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('ht-theme'), document.querySelectorAll('#sgToasts .sg-toast').length]")
@@ -1120,6 +1121,18 @@ def demo_menus_check(browser, base, cookies, check):
     found = {q: demo_palette_titles(pg, q) for q in ("sources", "password")}
     check("demo: the command palette offers no Sources page and no Password",
           not any("Sources" in t for t in found["sources"]) and not any(t.startswith("Password") for t in found["password"]), found)
+    # every page, group and named part marked demo: false in groups.js: searched by its own name, and none is offered
+    left_out = pg.evaluate("""Object.values(SG_PAGES).flatMap(P => P.demo === false ? [[P.title, P.title, null]] :
+        P.groups.filter(g => g.demo === false).flatMap(g => [[g.title, P.title, g.title], ...(g.finds || []).map(f => [f[0], P.title, g.title])]))
+        .concat(Object.values(SG_PAGES).filter(P => P.demo === false).flatMap(P => P.groups.flatMap(g => [[g.title, P.title, null], ...(g.finds || []).map(f => [f[0], P.title, null])])))""")
+    offered = {}
+    for q, page_title, group_title in left_out:
+        for t in demo_palette_titles(pg, q):
+            # an option reads "<title>, <ctx>": the page ("Sources, Page"), its group ("All sources, Sources") or a part ("x, Sources › All sources")
+            if f", {page_title}" in t and (group_title is None or f", {page_title}" in t) and (t.startswith(q) or "›" in t):
+                offered.setdefault(q, []).append(t)
+    check("demo: the command palette offers no page, group or part marked demo: false",
+          len(left_out) > 5 and not offered, [offered, len(left_out)])
     check("demo: …and no script error", not seen["errors"], seen["errors"])
     pg.context.close()
 
@@ -1142,6 +1155,55 @@ def demo_links_check(browser, base, cookies, check):
           not any(bad.values()), bad)
     status = {p: pg.request.get(demo + "/" + p).status for p in DEMO_NOT_SERVED}
     check("demo: setup, admin, import, sources, connect and share pages answer 404", set(status.values()) == {404}, status)
+    # Profile → Labs and ranges: the "review an import" sentence (lab-matches.js) is a link to import.html, hidden there
+    pg.goto(demo + "/settings.html#labs")
+    demo_until(pg, "!!document.getElementById('demoBanner') && !document.getElementById('labmatches').hidden")
+    pg.wait_for_timeout(800)
+    lm = pg.evaluate("(a => [!!a, !!a && a.closest('p').hidden, !!a && a.checkVisibility()])(document.getElementById('lmImport'))")
+    check("demo: Profile → Labs and ranges hides the sentence that links to an import", lm == [True, True, False], lm)
+    pg.context.close()
+
+
+def demo_walk_check(browser, base, cookies, check):
+    """(demo-mode 6) login.html goes to the Overview; each records tab draws; the drawer opens a lab, Compare and the
+    heatmap draw, the command palette opens; the visit summary's preview draws and its PDF downloads; no script error."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/login.html")
+    pg.wait_for_url(demo + "/index.html", timeout=15000)
+    check("demo: login.html goes to the Overview", pg.url.endswith("/index.html"), pg.url)
+    demo_until(pg, "typeof booted !== 'undefined' && booted")
+    drawn = {}
+    for t in pg.evaluate("shownTabs()"):
+        pg.evaluate(f"switchTab({json.dumps(t)})")
+        pg.wait_for_timeout(400)
+        drawn[t] = pg.evaluate(f"(v => !!v && !v.hidden && v.children.length > 0)(document.getElementById('view-{t}'))")
+    check("demo: every records tab draws", bool(drawn) and all(drawn.values()), drawn)
+    pg.evaluate("switchTab('labs', 'chart')")
+    demo_until(pg, "document.querySelectorAll('#charts .chart .hd .lab-open').length > 0")
+    pg.evaluate("document.querySelector('#charts .chart .hd .lab-open').click()")
+    demo_until(pg, "drawer.classList.contains('open') && document.getElementById('dtitle').textContent.length > 0")
+    opened = pg.evaluate("document.querySelectorAll('#dbody svg.lab-strip .pt').length > 0")
+    pg.evaluate("closeDrawer()")
+    views = {"opened": opened}
+    pg.evaluate("switchTab('labs', 'heatmap')")
+    demo_until(pg, "document.querySelectorAll('#hm rect.cell').length > 0")
+    views["heatmap"] = pg.evaluate("document.querySelectorAll('#hm rect.cell').length > 0")
+    pg.evaluate("switchTab('labs', 'compare')")
+    demo_until(pg, "!document.getElementById('labsCompare').hidden && document.querySelectorAll('#cmpCard svg').length > 0")
+    views["compare"] = pg.evaluate("document.querySelectorAll('#cmpCard svg:not(.icon)').length > 0")
+    pg.keyboard.press("Control+k")
+    pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+    views["palette"] = pg.evaluate("document.querySelector('dialog.palette').open")
+    pg.keyboard.press("Escape")
+    check("demo: the drawer opens a lab, Compare and the heatmap draw, the command palette opens", all(views.values()), views)
+    pg.goto(demo + "/sharing.html#summary")
+    demo_until(pg, "!document.getElementById('build').hidden")
+    demo_until(pg, "document.getElementById('prevBody').children.length > 0")
+    with pg.expect_download(timeout=30000) as dl:
+        pg.click("#download")
+    check("demo: the visit summary's preview draws and its PDF downloads", dl.value.suggested_filename.endswith(".pdf"), dl.value.suggested_filename)
+    check("demo: the walk-through has no script error", not seen["errors"], seen["errors"])
     pg.context.close()
 
 
@@ -10848,6 +10910,7 @@ def main():
             demo_settings_check(browser, base, demo_cookies, check)
             demo_menus_check(browser, base, demo_cookies, check)
             demo_links_check(browser, base, demo_cookies, check)
+            demo_walk_check(browser, base, demo_cookies, check)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:

@@ -74,8 +74,12 @@ async function drawLabMatches(p, focus) {
   LM_P = p;
   const card = $("#labmatches"), body = $("#labmatchesBody"), msg = $("#labmatchesMsg");
   card.hidden = false;
-  $("#lmImport").href = `import.html?profile=${p.id}`;
-  $("#lmImport").closest("p").hidden = sgDemo();   // (demo mode) import.html isn't served there
+  const imp = $("#lmImport");
+  if (imp) {
+    imp.href = `import.html?profile=${p.id}`;
+    const sentence = imp.closest("p");
+    if (sentence) sentence.hidden = sgDemo();   // (demo mode) import.html isn't served there
+  }
   let d;
   try { d = await lmCall(`profiles/${p.id}/labmaps`); }
   catch (e) { body.replaceChildren(); sayIn(msg, e.message, true); return; }
