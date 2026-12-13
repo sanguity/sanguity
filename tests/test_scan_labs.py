@@ -912,6 +912,41 @@ class FixRound5(unittest.TestCase):
         self.assertEqual(len(got["results"]), 27)
 
 
+class ShiftedDecimal(unittest.TestCase):
+    """Ruling R7 (2026-12-13): on a scanned page a value with fewer decimal places than its range, or any against a range
+    of whole numbers, is marked decimals, as a shifted decimal point reads; a text-layer row is not."""
+
+    def probe(self, page, name, line):
+        def edit(lines):
+            lines[at(lines, name)] = line
+        got = both(edit if page == 1 else None, edit if page == 2 else None)[0]
+        layer = both(edit if page == 1 else None, edit if page == 2 else None, "layer")[0]
+        self.assertEqual(codes(layer, name), [], line)
+        return next(r["checks"] for r in got["rows"] if r["name"] == name)
+
+    def test_each_probe_is_marked(self):
+        for page, name, line, words in (
+                (1, "CREATININE", "  CREATININE        13.2 H     0.50-1.05 mg/dL     AMD",
+                 'Read as "13.2" with 1 decimal place, where the printed range (0.50-1.05) has 2.'),
+                (1, "EGFR", "  EGFR        4.7 L     > OR = 60 mL/min/1.73m2     AMD",
+                 'Read as "4.7" with 1 decimal place, where the printed range (> OR = 60) has none.'),
+                (2, "TRIGLYCERIDES", "  TRIGLYCERIDES        9.6     <150 mg/dL     AMD",
+                 'Read as "9.6" with 1 decimal place, where the printed range (<150) has none.')):
+            checks = self.probe(page, name, line)
+            self.assertIn({"code": "decimals", "words": words}, checks, line)
+
+    def test_both_clean_pages_carry_no_mark(self):
+        got = both()[0]
+        self.assertEqual((len(got["rows"]), [r for r in got["rows"] if r["checks"]]), (27, []))
+
+    def test_as_many_places_as_the_range_or_one_more_is_not_marked(self):
+        for page, name, line in ((1, "CREATININE", "  CREATININE        1.32 H     0.50-1.05 mg/dL     AMD"),
+                                 (1, "CREATININE", "  CREATININE        1.321 H     0.50-1.05 mg/dL     AMD"),
+                                 (1, "EGFR", "  EGFR        47 L     > OR = 60 mL/min/1.73m2     AMD"),
+                                 (2, "HEMOGLOBIN A1c", "HEMOGLOBIN A1c        5.4     <5.7 % of total Hgb     AMD")):
+            self.assertNotIn("decimals", [c["code"] for c in self.probe(page, name, line)], line)
+
+
 def truth_places():
     """Each page-1 TRUTH row's vertical centre on quest-scan.png, in pixels: its name cell at 200 dpi, turned 0.4 degrees
     clockwise about the page's middle as make_quest_scan.py turns it."""

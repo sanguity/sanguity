@@ -189,8 +189,9 @@ def _checks(r, lay, removed, confs, line):
     if x is not None and (lo is not None or hi is not None):
         want = max((_decimals(m.group(), mark) for m in re.finditer(common.NUMBER, rng)), default=0)
         got = _decimals(value[len(re.match(rf"\s*(?:{common.BOUNDS})?\s*", value).group()):], mark)
-        if want >= 1 and got == 0 or got >= want + 2:
-            say("decimals", f'Read as "{value}" with {"no" if got == 0 else got} decimal places, where the printed range ({rng}) has {want}.')
+        if got < want or want == 0 < got or got >= want + 2:   # fewer than the range's, any against whole numbers, or two more
+            say("decimals", f'Read as "{value}" with {"no" if got == 0 else got} decimal place{"" if got == 1 else "s"}, '
+                            f'where the printed range ({rng}) has {want or "none"}.')
     if x is not None and (lo is not None or hi is not None):
         printed = common._FLAG_WAY.get(common.flag_word(flag)) if flag else None
         way = common.range_flag(x, lo, hi, cmp, edge)
