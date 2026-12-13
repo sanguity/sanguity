@@ -14,16 +14,29 @@ those). Each file is checked here before anything is stored, in this order (chec
      page of one document must be a JPEG pdfdoc.from_jpegs can put in as it is (pdfdoc.check_page);
   4. a PDF: opened in the PDF reader's own process (ocr.pdf_count), never in this one; one that's protected by a
      password, damaged or of no pages is refused, and with no PDF reader nothing is added (503). It's stored as sent.
-Every refusal is Refused, its words for the person and its HTTP status. The Add itself (Task 5: the same file twice,
-a file already here by its keyed hash, one import and one upload a document, all or nothing) and Delete (Task 7) build
-on these checks.
-"""
-import collections, re, unicodedata
+Every refusal is Refused, its words for the person and its HTTP status; a file's name in them is cut short (shown).
 
-from . import config, journal_photos, ocr, pdfdoc, uploads
+The Add (add) builds on these checks: at most MAX_FILES files, their PDFs counted within CHECK_SECONDS altogether, so
+one request is never held for long; the same file twice in one Add refused; each document written to an upload of its
+own; then, under the write lock, a file already here by its keyed hash (documents.sha, within the profile) refused
+naming the document it matched (or skipped, when asked), and each of the rest stored as an import of its own (origin
+"manual", format FORMAT, LABEL in the import history) with the upload that holds it. All or nothing: a refusal or a
+failure adds no row and leaves no new file; the upload that was sent is kept for the person's next choice. The checks
+read files and start the PDF reader's process: add is called from a route the server runs in its worker threads,
+never on the event loop (Task 6). Delete (Task 7) undoes such an import.
+"""
+import collections, datetime, io, os, re, time, unicodedata
+
+from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
+from . import doc_sha, profiles as prof, records, uploads
 
 MAX_PAGES = 100
+MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
+CHECK_SECONDS = 120   # the most the PDF checks of one Add take altogether (each at most ocr.pdf_count's own 60)
 TITLE_MAX = 200
+NAME_SHOWN = 80   # a file's name in a refusal's words, at most (longer ones cut, with "…")
+FORMAT = "documents"
+LABEL = "Added on Documents"
 
 Checked = collections.namedtuple("Checked", "name ext data rotate")
 
@@ -49,9 +62,29 @@ def _broken_pdf(name):
     return Refused(f"{name} is damaged or isn't a whole PDF, so it can't be added.")
 
 
-def check(name, size, read, one):
+def shown(name):
+    """A file's name as a refusal says it: at most NAME_SHOWN characters, a longer one cut with "…"."""
+    name = name if isinstance(name, str) else ""
+    return name if len(name) <= NAME_SHOWN else name[:NAME_SHOWN - 1] + "…"
+
+
+def _monotonic():
+    """time.monotonic(), as the PDF checks' budget reads it (a test moves it)."""
+    return time.monotonic()
+
+
+def _too_long():
+    return Refused("These files took too long to check, so nothing was added: add fewer at once.")
+
+
+def check(name, size, read, one, deadline=None):
     """Checked(name, ext, the bytes as they'll be stored, the page's rotation) for one file of an Add, or Refused. size
-    is the manifest's, checked before read() is called; one: the file is a page of one document of photos."""
+    is the manifest's, checked before read() is called; one: the file is a page of one document of photos; deadline:
+    the time.monotonic() by which a PDF's count must be in (an Add's CHECK_SECONDS), None for ocr.pdf_count's own."""
+    return _check(shown(name), size, read, one, deadline)._replace(name=name)
+
+
+def _check(name, size, read, one, deadline):
     if size == 0:
         raise Refused(uploads.empty(name))
     if size > max_bytes():
@@ -76,7 +109,7 @@ def check(name, size, read, one):
     if b"%PDF-" in data[:1024]:
         if one:
             raise Refused("PDFs can't be joined into one document: add them as documents of their own.")
-        return _pdf(name, data)
+        return _pdf(name, data, deadline)
     if journal_photos.is_heic(data):
         raise Refused(f"{name} is a HEIC or AVIF photo: add it with Scan pages, or choose it from the browser's own "
                       "picker, which sends a JPEG.")
@@ -107,8 +140,16 @@ def _picture(name, data, ext, one):
     return Checked(name, ext, clean, rotate)
 
 
-def _pdf(name, data):
-    got = ocr.pdf_count(data)
+def _pdf(name, data, deadline=None):
+    if deadline is None:
+        got = ocr.pdf_count(data)
+    else:
+        left = deadline - _monotonic()
+        if left <= 0:
+            raise _too_long()
+        got = ocr.pdf_count(data, seconds=min(60, left))
+        if got == "unreadable" and _monotonic() >= deadline:   # cut off by the Add's budget, not found damaged
+            raise _too_long()
     if got == "nopypdf":
         raise Refused("This server can't check PDFs: its PDF reader is missing.", 503)
     if got == "encrypted":
@@ -130,3 +171,178 @@ def title_of(name):
     name = re.sub(r"\s+", " ", _EXT.sub("", name))
     name = "".join(c for c in name if not unicodedata.category(c).startswith("C"))
     return re.sub(r" {2,}", " ", name).strip()[:TITLE_MAX].strip() or "Document"
+
+
+# ---------------------------------------------------------------- the Add
+
+_AT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+
+
+def _when(at):
+    """The documents' date: at (the browser's local YYYY-MM-DDTHH:MM:SS) when its day is within one day of today, else
+    the server's now."""
+    if isinstance(at, str) and _AT.fullmatch(at):
+        try:
+            day = datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S").date()
+        except ValueError:
+            day = None
+        if day is not None and abs((day - clock.today()).days) <= 1:
+            return at
+    return clock.now().strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _stored_name(title, ext):
+    """The name of a document's file in its own upload: its title and ext, else "Document.<ext>"."""
+    name = title.replace("/", " ").strip() + "." + ext
+    try:
+        if len(name.encode("utf-8")) <= 255 and uploads.clean_path(name) == name:
+            return name
+    except uploads.UploadError:
+        pass
+    return "Document." + ext
+
+
+def _same(name, other):
+    return Refused(f"{shown(name)} is the same file as {shown(other)}.")
+
+
+def _known(db, pid, found):
+    """[{"file", "doc", "title", "t", "hidden"}] of the files already here (found: [(file name, document id)]), from the
+    records as listed (records.document_list): hidden when no record still shown links to it."""
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    out = []
+    for name, doc in found:
+        x = listed.get(doc)
+        out.append({"file": name, "doc": doc, "title": (x or {}).get("title") or None, "t": (x or {}).get("t"),
+                    "hidden": x is None})
+    return out
+
+
+def _already(k):
+    if k["hidden"]:
+        return Refused(f"{shown(k['file'])} is already here, on a record that's hidden on the Timeline.", 409)
+    said = f"{shown(k['file'])} is already here: {k['title'] or 'a record with no title'}"
+    return Refused(said + (f", {k['t']}" if k["t"] else ""), 409)
+
+
+def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None):
+    """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
+    document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
+    "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
+    rather than refused. Refused (with .known for those already here) or UploadError (no such upload in the profile);
+    then nothing is added and the upload sent is kept. Once added, the upload sent is discarded."""
+    files = list(files)
+    if not files:
+        raise Refused("Choose at least one file to add.")
+    if one and len(files) > MAX_PAGES:
+        raise Refused(f"One document can have at most {MAX_PAGES} pages.")
+    if len(files) > MAX_FILES:
+        raise Refused(f"One Add can take at most {MAX_FILES} files: add the rest in another.", 413)
+    entries = {e["p"]: e for e in uploads.ready_entries(db, pid, upload_id)}
+    seen = {}
+    for name in files:
+        if name not in entries:
+            raise Refused(f"That upload doesn't hold {shown(name)}.")
+        if name in seen:
+            raise _same(name, name)
+        seen[name] = True
+    where = uploads.folder(pid, upload_id)
+    if one and sum(entries[n]["n"] for n in files) > max_bytes():
+        raise Refused(f"These pages are too big together: a document can be at most {max_bytes() // config.MB} MB.", 413)
+    deadline, t, made, committed = _monotonic() + CHECK_SECONDS, _when(at), [], []
+
+    def read(n):
+        return lambda: crypto.read_file(os.path.join(where, entries[n]["f"]))
+    try:
+        if one:   # the pages together are at most one document's size, so they're held at once
+            pages = [check(n, entries[n]["n"], read(n), True, deadline) for n in files]
+            try:
+                data = pdfdoc.from_jpegs([(c.data, c.rotate) for c in pages])
+            except ValueError:
+                bad = next((c for c in pages if not _a_page(c)), pages[0])
+                raise Refused(f"{shown(bad.name)} is a kind of JPEG that can't be a page: add it as a document of its "
+                              "own.") from None
+            del pages
+            docs = [_written(db, pid, who, made, files[0], title_of(title or files[0]), "pdf", data, t)]
+        else:   # each file checked, then written to its own upload, before the next is read: one held at a time
+            docs, by_sha = [], {}
+            for n in files:
+                c = check(n, entries[n]["n"], read(n), False, deadline)
+                sha = doc_sha.of_bytes(db, c.data)
+                if sha in by_sha:
+                    raise _same(n, by_sha[sha])
+                by_sha[sha] = n
+                docs.append(_written(db, pid, who, made, n, title_of(n), c.ext, c.data, t, sha))
+                del c
+        added, skipped, unused = [], [], []
+        records.document_list(db, pid)   # read before the write lock: the one under it (a file already here) finds it kept
+        with dbm.transaction(db):
+            dbm.after_commit(db, lambda: committed.append(True))   # first of what runs once it's committed
+            found = []
+            for d in docs:
+                r = db.execute("SELECT id FROM documents WHERE profile_id=? AND sha=? ORDER BY rowid LIMIT 1",
+                               (pid, d["sha"])).fetchone()
+                if r:
+                    found.append((d, r["id"]))
+            known = _known(db, pid, [(d["file"], doc) for d, doc in found]) if found else []
+            if known and not skip_known:
+                e = _already(known[0])
+                e.known = known
+                raise e
+            skip = {id(d) for d, _ in found}
+            skipped = [{k: x[k] for k in ("file", "doc", "title", "t")} for x in known]
+            for d in docs:
+                if id(d) in skip:
+                    unused.append(d["upload"])
+                    continue
+                added.append(_store(db, pid, who, d))
+            uploads.take_out(db, pid, upload_id, None)
+    except BaseException:
+        if not committed:   # a failure once it's committed (removing a file, waking the reader) keeps what was added
+            for u in made:
+                uploads.discard(db, pid, u)
+        raise
+    for u in unused:
+        uploads.discard(db, pid, u)
+    return {"added": added, "skipped": skipped}
+
+
+def _written(db, pid, who, made, file, title, ext, data, t, sha=None):
+    """One document's bytes written, sealed, to a new upload of its own (its id added to made at once, so a refusal
+    after this discards it): {"file", "title", "ext", "sha", "rel", "upload", "path", "data_json"}."""
+    sha = sha or doc_sha.of_bytes(db, data)
+    rel = _stored_name(title, ext)
+    record = {"events": [{"id": 1, "t": t, "k": "document", "title": title, "sub": LABEL, "key": "documents:" + sha}],
+              "details": {"1": {"type": "file", "url": rel, "ext": ext, "src": LABEL}}, "labs": [], "costs": []}
+    if registry.check({"data": record, "warnings": []}):   # a bug, not the person's doing
+        raise Refused("The document came out in a shape Sanguity can't load. Nothing was added.", 500)
+    up = uploads.create(db, pid, who["id"])
+    made.append(up)
+    uploads.add_file(db, pid, up, rel, io.BytesIO(data))
+    f = db.execute("SELECT file FROM upload_files WHERE upload_id=?", (up,)).fetchone()["file"]
+    return {"file": file, "title": title, "ext": ext, "sha": sha, "rel": rel, "upload": up,
+            "path": os.path.realpath(os.path.join(uploads.folder(pid, up), f)), "data_json": record}
+
+
+def _a_page(c):
+    try:
+        pdfdoc.from_jpegs([(c.data, c.rotate)])
+        return True
+    except ValueError:
+        return False
+
+
+def _store(db, pid, who, d):
+    """One document stored, in the Add's transaction: its upload made ready, its import, its event, its row with its
+    keyed hash, the import's counts."""
+    uploads.ready_in(db, pid, d["upload"])
+    data = d["data_json"]
+    keep, _ = prof.index_documents(db, pid, data["details"], lambda url: d["path"] if url == d["rel"] else None)
+    iid = records.store(db, pid, data, "manual", fmt=FORMAT, by=who["id"])
+    prof.link_documents(db, iid, keep)
+    (doc,) = keep
+    db.execute("UPDATE documents SET sha=? WHERE id=?", (d["sha"], doc))
+    db.execute("UPDATE imports SET note=? WHERE id=?",
+               (records._enc({"counts": {"documents": 1, "typed": {"document": 1}}}), iid))
+    event = db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()["id"]
+    return {"doc": doc, "event": event, "import": iid, "title": d["title"]}
