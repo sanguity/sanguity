@@ -210,8 +210,8 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
     a list, each panel heading taken appends ("panel", page, line), each result left out for want of a date
     ("undated", page, line), each heading `heading(page, text)` refused ("heading", page, line), and each line outside
     the table, other than the headings and an END line: ("above", page, line) before the page's first headings and
-    ("outside", page, line) after an END line. A refused heading names no panel: the rows after it keep the panel before
-    it."""
+    ("outside", page, line) after an END line; and each line not read at the panels' level ("loose", page, line). A
+    refused heading names no panel: the rows after it keep the panel before it."""
     results, meta = [], {"provider": "", "specimen": ""}
     unmatched, undated, bad_pages = [], 0, []
     collected, panel = None, ""
@@ -265,6 +265,8 @@ def _read_report(rel, pages, lay, at=None, seen=None, heading=None):
                     seen.append(("panel", p, n))
             else:
                 unmatched.append((p, n, stripped))
+                if seen is not None and indent <= header_indent + 1:
+                    seen.append(("loose", p, n))
     return results, meta, {"unmatched": unmatched, "undated": undated, "bad_pages": bad_pages}
 
 

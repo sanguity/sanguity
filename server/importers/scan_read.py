@@ -330,8 +330,17 @@ def read(pages, sources, marks, lay):
     under = [(p, n) for p, n in at] + [(p, n) for kind, p, n in seen if kind == "undated"]   # rows read, dated or not
     heads = [(p, n) for kind, p, n in seen if kind == "panel"]
     headed = [next((i for i in texts[p] if lay.HEADER.match(fed[p][i].rstrip())), None) for p in range(len(clean))]
+    clear, events = False, sorted([(p, n, 0, k) for k, (p, n) in enumerate(at)] + [(p, n, 1, kind) for kind, p, n in seen],
+                           key=lambda e: e[:3])
+    for p, n, is_seen, what in events:   # a line at a heading's place not read ends its section: the rows after it name none
+        if is_seen and what == "panel":
+            clear = False
+        elif is_seen and what == "loose" and ocr(p):
+            clear = True
+        elif not is_seen and clear:
+            results[what]["panel"] = ""
     for kind, p, n in seen:
-        if not ocr(p):
+        if not ocr(p) or kind == "loose":
             continue
         if kind in ("above", "outside"):   # outside the table: after an END line, or above the page's headings
             i = line_of(p, n)
