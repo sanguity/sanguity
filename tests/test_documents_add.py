@@ -584,7 +584,8 @@ class Adding(unittest.TestCase):
                 self.assertEqual(t[:10], clock.today().isoformat(), at)
 
     def test_four_photos_as_one_document(self):
-        got = self.add(self.send(*[(f"p{i}.jpg", SCAN) for i in range(4)]), [f"p{i}.jpg" for i in range(4)],
+        photos = [turned(SCAN, v) for v in (1, 3, 6, 8)]   # four photos of their own bytes: the same one twice is refused
+        got = self.add(self.send(*[(f"p{i}.jpg", photos[i]) for i in range(4)]), [f"p{i}.jpg" for i in range(4)],
                        one=True, title="Scanned pages")
         (only,) = got["added"]
         path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (only["doc"],)).fetchone()["path"])
@@ -872,6 +873,14 @@ class Adding(unittest.TestCase):
         self.assertEqual(self.rows(), before)
         self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()["state"], "ready")
         db.execute("DELETE FROM jobs WHERE upload_id=?", (up,))
+
+    def test_the_same_photo_twice_as_pages_of_one_document(self):   # final review: the page renames it "x (2).jpg"
+        before = self.rows()
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(self.send(("p.jpg", SCAN2), ("q.jpg", SCAN), ("p (2).jpg", SCAN2)), ["p.jpg", "q.jpg", "p (2).jpg"],
+                     one=True)
+        self.assertEqual((r.exception.status, str(r.exception)), (400, "p (2).jpg is the same file as p.jpg."))
+        self.assertEqual(self.rows(), before | {"uploads": before["uploads"] + 3})   # the three sent, nothing else
 
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):
