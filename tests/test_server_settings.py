@@ -475,6 +475,21 @@ class RestartSettings(unittest.TestCase):
             manage.run(["config", "reset", "SHL_TIMEOUT"])
         self.assertIn("nothing to reset", out.getvalue())
 
+    def test_j2_reset_all_says_it_replaced_an_unreadable_settings_file(self):   # #1741
+        """config reset --all on a settings file that can't be read replaces it with the defaults, and says so, not
+        that there was nothing to reset."""
+        self.put({"UPLOAD_MAX_FILE_MB": 2048})
+        with open(ss.path(), "wb") as f:
+            f.write(b"{broken")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            manage.run(["config", "reset", "--all"])
+        self.assertNotIn("Nothing to reset", out.getvalue())
+        self.assertIn("settings file couldn't be read, so it was replaced with the defaults", out.getvalue())
+        doc, err = ss.read_doc()
+        self.assertIsNone(err)
+        self.assertEqual(doc["good"], {})
+
     def test_k_what_the_page_wouldnt_take_is_never_taken_weaker(self):
         """(#1158's review, #1131's) A value the environment sets that these checks wouldn't take is never taken in weaker
         than it was set: a number past its bounds is the nearest bound; the trusted proxies keep the entries that pass (a
