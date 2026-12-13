@@ -3496,6 +3496,20 @@ def scan_confirm_check(browser, base, cookies, check):
               mid == [True, "2 values and lines still to check."], mid)
         pg.click(".scan-sec:has(h4:text-is('Report details')) button:text-is('Confirm')")
         pg.wait_for_function("document.querySelector('.scan-count').textContent === '20 of 21 done'", timeout=10000)
+        # (#1839) the report details changed: the card shows what was typed, and what was read beside it
+        hsec = ".scan-sec:has(h4:text-is('Report details'))"
+        read_text = pg.inner_text(f"{hsec} .scan-text")
+        pg.click(f"{hsec} button:text-is('Undo')")
+        pg.wait_for_function("document.querySelector('.scan-count').textContent === '19 of 21 done'", timeout=10000)
+        pg.click(f"{hsec} button:text-is('Change…')")
+        read_provider = pg.input_value(f"{hsec} .scan-form input[id$='provider']")
+        pg.fill(f"{hsec} .scan-form input[id$='provider']", "DR TYPED IN")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('.scan-count').textContent === '20 of 21 done'", timeout=10000)
+        changed = [pg.inner_text(f"{hsec} .scan-text"), pg.inner_text(f"{hsec} .scan-state")]
+        check("the report details changed (#1839): the card shows the provider typed, and the one read as 'Changed from provider … by you'",
+              bool(read_provider) and changed == [read_text.replace(f"Ordered by {read_provider}.", "Ordered by DR TYPED IN."),
+                                                  f"Changed from provider {read_provider} by you"], [read_text, read_provider, changed])
         pg.click("button:text-is('Type it in…')")
         for key, value in (("name", "ALBUMIN"), ("value", "4.3"), ("unit", "g/dL"), ("range", "3.6-5.1")):
             pg.fill(f".scan-form input[id$='{key}']", value)
