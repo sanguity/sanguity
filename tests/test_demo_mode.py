@@ -26,7 +26,7 @@ Fictional data only.
 
   python3 tests/test_demo_mode.py
 """
-import asyncio, contextlib, hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time, unittest
+import asyncio, contextlib, hashlib, inspect, io, json, os, re, sqlite3, subprocess, sys, tempfile, time, unittest, zipfile
 from datetime import date
 from unittest import mock
 
@@ -52,7 +52,7 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, main, net, records, route_policy as rp, security as sec, server_settings  # noqa: E402
+from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, main, net, records, route_policy as rp, security as sec, server_settings, taxreport  # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -104,8 +104,11 @@ def tearDownModule():
     CTX.__exit__(None, None, None)
 
 
+@contextlib.contextmanager
 def demo_on():
-    return mock.patch.object(config, "DEMO", True)   # weakened: config.DEMO is the switch under test, read at call time so tests set it
+    with mock.patch.object(config, "DEMO", True), \
+            mock.patch.object(dl, "LIMITS", dl.Limits()):   # weakened: config.DEMO is the switch under test, read at call time so tests set it; a count of its own, so the tests' many requests from one address don't add up to the limit
+        yield
 
 
 @contextlib.contextmanager
@@ -759,6 +762,65 @@ class Limits(unittest.TestCase):
             async with lim.rendering(), lim.rendering():
                 return True
         self.assertTrue(asyncio.run(ok()))
+
+    def fresh(self):   # a Limits of its own, so no other test's requests count
+        return mock.patch.object(dl, "LIMITS", dl.Limits())   # weakened: each test counts from nothing
+
+    def test_the_601st_request_in_five_minutes_is_busy(self):
+        with demo_on(), self.fresh():
+            codes = [CTX.get("/api/healthz").status_code for _ in range(600)]   # /api/healthz answers 204
+            r = CTX.get("/api/healthz")
+        self.assertEqual(set(codes), {204})
+        self.assertEqual((r.status_code, r.json()), (429, {"detail": dl.BUSY_SAID, "code": dl.BUSY_CODE}))
+        self.assertTrue(1 <= int(r.headers["Retry-After"]) <= 300, r.headers["Retry-After"])
+
+    def test_the_7th_preview_in_a_minute_is_busy(self):
+        path = f"/api/profiles/{PID}/documents/search"
+        with demo_on(), self.fresh():
+            codes = [CTX.post(path, json={"q": "scan"}, headers=H).status_code for _ in range(7)]
+            read = CTX.get(f"/api/profiles/{PID}/data").status_code
+        self.assertEqual((codes, read), ([200] * 6 + [429], 200))
+
+    def test_refused_and_missing_routes_count_too(self):   # a crawler asking HIDDEN routes is counted
+        with demo_on(), self.fresh(), mock.patch.object(dl, "REQUESTS", 3):   # weakened: a small count stands in for 600
+            codes = [CTX.get("/api/users").status_code for _ in range(3)] + [CTX.get("/api/no-such-route").status_code]
+        self.assertEqual(codes, [404, 404, 404, 429])
+
+    def test_pages_and_files_are_not_counted(self):
+        with demo_on(), self.fresh(), mock.patch.object(dl, "REQUESTS", 1):   # weakened: one request's room shows any count
+            codes = [CTX.get(p).status_code for p in ("/", "/index.html", "/js/util.js", "/css/app.css", "/index.html")]
+            api = CTX.get("/api/healthz").status_code
+        self.assertEqual((set(codes), api), ({200}, 204))
+
+    def test_outside_demo_nothing_is_counted(self):
+        with self.fresh() as lim:
+            for _ in range(3):
+                VERA.get("/api/me")
+            self.assertEqual(lim.addresses(), 0)
+
+    def test_the_busy_answer_has_the_apis_headers(self):
+        with demo_on(), self.fresh(), mock.patch.object(dl, "REQUESTS", 0):   # weakened: every request over the count
+            r = CTX.get("/api/me")
+        self.assertEqual(r.status_code, 429)
+        self.assertEqual((r.headers["Cache-Control"], r.headers["X-Content-Type-Options"]), ("no-store", "nosniff"))
+
+    def test_a_render_with_no_slot_is_503(self):
+        async def none_free(self_):
+            raise dl.Busy()
+            yield
+        with demo_on(), self.fresh() as lim, \
+                mock.patch.object(type(lim), "rendering", contextlib.asynccontextmanager(none_free)):   # weakened: both slots taken stands in for two slow PDFs
+            r = CTX.post(f"/api/profiles/{PID}/summary/preview", json={}, headers=H)
+            read = CTX.get(f"/api/profiles/{PID}/summary").status_code   # not a render: no slot needed
+        self.assertEqual((r.status_code, r.json()["detail"], r.headers["Retry-After"], read), (503, dl.FULL_SAID, "10", 200))
+
+    def test_the_tax_report_downloads_whole_in_demo(self):   # START :30: the one demo route that streams writes nothing as it streams
+        self.assertNotIn("db", inspect.signature(taxreport.stream).parameters)
+        year = date.today().year   # as test_nothing_a_visitor_does_changes_the_database asks it
+        with demo_on(), self.fresh():
+            r = CTX.get(f"/api/profiles/{PID}/costs/tax-report?year={year}")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(zipfile.ZipFile(io.BytesIO(r.content)).namelist())   # read whole: the stream finished
 
 
 class Serving(unittest.TestCase):

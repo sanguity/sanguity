@@ -65,9 +65,9 @@ class Limits:
                 self._seen.popitem(last=False)
             waits = []
             if len(allq) >= REQUESTS:
-                waits.append(allq[0] + REQUESTS_SECONDS - now)
+                waits.append(allq[0] + REQUESTS_SECONDS - now if allq else 1)   # (a count of 0 has nothing queued)
             if preview and len(prevq) >= PREVIEWS:
-                waits.append(prevq[0] + PREVIEWS_SECONDS - now)
+                waits.append(prevq[0] + PREVIEWS_SECONDS - now if prevq else 1)
             if waits:
                 return max(1, math.ceil(max(waits)))
             allq.append(now)

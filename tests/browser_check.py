@@ -874,6 +874,12 @@ DEMO_SERVED = ("index.html", "settings.html", "sharing.html", "guide.html", "hou
 DEMO_NOT_SERVED = ("setup.html", "admin.html", "import.html", "sources.html", "connect.html", "share.html")
 
 
+# (#1176) the walk makes several hundred API requests from one address: the per-address numbers are raised in this
+# process only, by a runner, never by a switch in the app (a real demo has no way to lift them); the render slots stay at 2
+RUN_DEMO = [sys.executable, "-c", "import runpy, sys; from server import demo_limits as d; d.REQUESTS = d.PREVIEWS = 10 ** 6; "
+            "sys.argv = ['server']; runpy.run_module('server', run_name='__main__', alter_sys=True)"]
+
+
 def demo_app():
     """The demo app's base URL, started once: the data folder TMP/demo-mode, every SANGUITY_* path in it (nothing of the
     in-process app's folder is seen), up when /api/me answers 200 with demo true (the start generates the demo records)."""
@@ -888,7 +894,7 @@ def demo_app():
     base = f"http://127.0.0.1:{port}"
     log_path = os.path.join(d, "server.log")
     log = open(log_path, "wb")
-    proc = subprocess.Popen([sys.executable, "-m", "server"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env={
+    proc = subprocess.Popen(RUN_DEMO, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env={
         **os.environ, "SANGUITY_DEMO": "1", "SANGUITY_SERVE_STATIC": "1", "SANGUITY_DATA": d,
         "SANGUITY_RECORDS": os.path.join(d, "records"), "SANGUITY_BUILD": os.path.join(d, "no-build"),
         "SANGUITY_WATCH_FILE": os.path.join(d, "watch", "daily.json"), "SANGUITY_LEGACY_WWW": os.path.join(d, "www"),
