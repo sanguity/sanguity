@@ -110,6 +110,8 @@ check changes without updating the list, and it exercises this table against a l
 | The provider directory: add or update Epic's and Oracle Health's lists, the weekly update (#992, `/api/provider-directory`) | No | No | No | Yes (with their own second factor; turning the weekly update on or off also needs a fresh check) | No | No |
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
 | Reading a document's lab results (#1672, `POST …/documents/{doc}/read-results`): a copy of the document made an upload and read in the background as any import, to its review; the open logged as any | No | Start | Start | No (404) | No | No |
+| Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (each at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
+| A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
 | "What is this test?" pages (#163, `GET /api/lab-test-pages`): the app's own table of links, nothing of anyone's | Yes | Yes | Yes | Yes | No | No |
 | Explanations (#1520, `GET /api/explanations`): what a lab, panel, unit or word on the page means, the app's own text, nothing of anyone's; never what a result means | Yes | Yes | Yes | Yes | No | No |
@@ -1000,7 +1002,10 @@ plain on purpose (`AtRest`).
   picture at most 60 million pixels; a TIFF directory at most 1,000 entries; text kept at most 200,000 characters; a
   language file at most 64 MB (65 MB at nginx); a document whose reading was begun twice is marked failed.
   A page's TSV at most 8 MB and 20,000 words (more: the page isn't read); one such read at a time; its page pictures
-  held in memory only, PNG or JPEG by their own bytes, 25 MB each and 100 MB a document. A page's lines at most
+  held in memory while it reads, PNG or JPEG by their own bytes, 25 MB each and 100 MB a document, then sealed beside the
+  preview (`previews/{pid}/{jid}.p{n}`, `crypto.write_file`) and gone with it, shown only to the profile's editors and owners
+  while the read waits in its review (`GET …/jobs/{jid}/scan/page/{n}`: the type from the decrypted bytes, `no-store`,
+  `nosniff`, the documents' content security policy; nothing new stored, nothing logged). A page's lines at most
   200,000 characters, each gap or indent at most 200 spaces (more: the page isn't read, `none` "words"), and so is a
   text page's layout text over that; the TSV is held whole (bounded by the pixel cap and the run's 120 seconds)
   before the 8 MB check. What the reading child gives back of such a read (`scan_labs`, its rows and the lines not

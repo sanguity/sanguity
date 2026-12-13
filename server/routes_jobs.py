@@ -10,13 +10,19 @@ other change.
                                                  "labs": {series ref: series name, or null to keep its own},
                                                  "same": [refs of possible matches that are the same result]} optional
   POST /api/profiles/{pid}/jobs/{id}/discard     throw it away, with its upload unless another job uses it
+  POST /api/profiles/{pid}/jobs/{id}/scan        a scanned read's values decided while it waits (#1672):
+                                                 {"confirm": [refs], "change": {ref: {value, flag, unit, range}},
+                                                 "leave": [refs], "add": {ref: {name, value, flag, unit, range}},
+                                                 "undo": [refs]}, each part optional; answers the job
+  GET  /api/profiles/{pid}/jobs/{id}/scan/page/{n}  page n's picture, sealed beside the preview, while it waits
 """
-from typing import Any, Dict, List, Optional
+import json
+from typing import Annotated, Any, Dict, List, Optional, Union
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from . import importers as registry, jobs
+from . import crypto, importers as registry, jobs, main
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -112,3 +118,71 @@ def discard_job(pid: int, jid: int, request: Request, s=Depends(user), db=Depend
     except jobs.Refused as e:
         raise HTTPException(e.status, str(e)) from None
     return {"ok": True}
+
+
+REFS = 2 * registry.MAX_SCAN_ITEMS   # (ruling P5) refs in one decision, all parts together
+Ref = Annotated[str, StringConstraints(max_length=40)]
+Typed = Annotated[str, StringConstraints(max_length=2000)]   # a typed field (jobs._typed checks each by its kind)
+Fields = Dict[Ref, Union[Typed, Annotated[Dict[Ref, Typed], Field(max_length=50)]]]   # (a header's dates are one more level)
+
+
+class ScanDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm: List[Ref] = Field([], max_length=REFS)
+    change: Dict[Ref, Annotated[Fields, Field(max_length=10)]] = Field({}, max_length=REFS)
+    leave: List[Ref] = Field([], max_length=REFS)
+    add: Dict[Ref, Annotated[Fields, Field(max_length=10)]] = Field({}, max_length=REFS)
+    undo: List[Ref] = Field([], max_length=REFS)
+
+    @model_validator(mode="after")
+    def _in_all(self):
+        if len(self.confirm) + len(self.change) + len(self.leave) + len(self.add) + len(self.undo) > REFS:
+            raise ValueError("Too many values decided at once.")
+        return self
+
+
+@router.post("/api/profiles/{pid}/jobs/{jid}/scan")
+def decide_scan(pid: int, jid: int, body: ScanDecision, s=Depends(user), db=Depends(get_db)):
+    """(#1672) Decisions on a scanned read's values (confirm, change, leave, add, undo; the header is "h1") applied
+    while it waits in its review (jobs.decide); answers the job. Refused with the reason's own status, 400 for a
+    decision it doesn't take, 409 unless it waits in its review and is a scanned read's."""
+    need(db, s, pid, "editor")
+    try:
+        return jobs.decide(db, pid, jid, s["id"], body.model_dump())
+    except jobs.Refused as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+def _picture_type(data):
+    """A page picture's media type, from its own bytes (ruling P3): PNG or JPEG, else None."""
+    return "image/png" if data.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg" if data.startswith(b"\xff\xd8") else None
+
+
+@router.get("/api/profiles/{pid}/jobs/{jid}/scan/page/{n}")
+def scan_page(pid: int, jid: int, n: int, s=Depends(user), db=Depends(get_db)):
+    """(#1672) Page n's picture of a scanned read, unsealed here and never kept by a browser, while the read waits in
+    its review. 404 for no such job here or a page it holds no picture of, 409 unless it waits in its review and is
+    a scanned read's."""
+    need(db, s, pid, "editor")
+    r = db.execute("SELECT importer, state, summary FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
+    if not r:
+        raise HTTPException(404, "No such import.")
+    if r["state"] != "preview":
+        raise HTTPException(409, "This import isn't waiting to be checked.")
+    mod = registry.get(r["importer"]) if r["importer"] else None
+    if not getattr(mod, "READS_SCAN", False):
+        raise HTTPException(409, jobs.NOT_A_SCAN)
+    scan = (json.loads(crypto.dec(r["summary"])) if r["summary"] else {}).get("scan")
+    pages = scan.get("pages") if isinstance(scan, dict) else None
+    if not any(isinstance(p, dict) and p.get("n") == n and p.get("picture") is True for p in pages or ()):
+        raise HTTPException(404, "No picture of this page.")
+    try:
+        data = crypto.read_file(jobs.page_path(pid, jid, n))
+    except FileNotFoundError:
+        raise HTTPException(404, "No picture of this page.") from None
+    kind = _picture_type(data)
+    if not kind:
+        raise HTTPException(404, "No picture of this page.")
+    return Response(data, media_type=kind, headers={"Cache-Control": "no-store", "Content-Security-Policy": main.DOC_CSP,
+                                                    "X-Content-Type-Options": "nosniff"})
+
