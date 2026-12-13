@@ -490,6 +490,24 @@ def _pdf_pages(data, deadline, mode="plain"):
         p.stdout.close()
 
 
+def pdf_count(data, seconds=60):
+    """A PDF's page count from the reader child's first line, or "encrypted", "unreadable" or "nopypdf" as it says;
+    "unreadable" too when it says nothing in time. The child is stopped after that line: no page is read or rendered
+    (documents 2, #1400: an added PDF is checked in a process of its own, as one read here is)."""
+    pages = _pdf_pages(data, time.monotonic() + seconds)
+    try:
+        for h, _ in pages:
+            n = h.get("count")
+            if type(n) is int and n >= 0:
+                return n
+            return h["error"] if h.get("error") in ("encrypted", "nopypdf") else "unreadable"
+        return "unreadable"
+    except (ValueError, OSError):   # a line that isn't JSON, or the pipe gone
+        return "unreadable"
+    finally:
+        pages.close()
+
+
 def _feed(pipe, data):
     with contextlib.suppress(OSError):
         pipe.write(data)

@@ -73,6 +73,11 @@ def too_big():
 
 # ---------------------------------------------------------------- what kind of picture
 
+def is_heic(data):
+    """A HEIC or AVIF photo (an iPhone's, most often), by its first bytes."""
+    return data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"avif")
+
+
 def kind_of(data):
     """"jpeg", "png" or "webp" by the file's first bytes, or PhotoError saying what to send instead."""
     if data[:3] == b"\xff\xd8\xff":
@@ -81,7 +86,7 @@ def kind_of(data):
         return "png"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
-    if data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"hevc", b"heim", b"heis", b"mif1", b"msf1", b"avif"):
+    if is_heic(data):
         raise PhotoError("HEIC and AVIF photos can't be shown in every browser. Send it as a JPEG: on an iPhone, choose "
                          "the photo from the browser's own picker (it sends a JPEG), or set Camera → Formats to Most Compatible.")
     if data[:4] == b"GIF8":
