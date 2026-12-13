@@ -1027,7 +1027,7 @@ class Job(unittest.TestCase):
             path = os.path.join(d, f"{DOC}.png")
             with open(path, "wb") as f:
                 f.write(SCAN_PNG)
-            scan = jobs._scan(scan_labs, {f"{DOC}.png": path})
+            scan, _ = jobs._scan(scan_labs, {f"{DOC}.png": path})   # (scanned lab results 3: what stays in the worker beside it)
             (page,) = scan["pages"]
             self.assertEqual((page["source"], set(page)), ("ocr", {"source", "lines", "marks", "none"}))
             self.assertEqual(len(page["marks"]), len(page["lines"]))
@@ -1039,7 +1039,7 @@ class Job(unittest.TestCase):
                 self.assertEqual(" ".join(text[s:e] for s, e, _ in marks), " ".join(text.split()), text)
             self.assertEqual(scan_labs.parse({f"{DOC}.png": path}, scan=scan)["scan"]["unread"], [])
             with mock.patch.object(ocr, "TESSERACT", "off"):
-                scan = jobs._scan(scan_labs, {f"{DOC}.pdf": QUEST_PDF})
+                scan, _ = jobs._scan(scan_labs, {f"{DOC}.pdf": QUEST_PDF})
             self.assertEqual([(p["source"], p["marks"]) for p in scan["pages"]], [("layer", None)] * 2)
 
     def test_a_text_pdf_is_read_without_text_recognition(self):
@@ -1271,14 +1271,16 @@ class Pictures3(unittest.TestCase):
 
     def test_a_failed_read_removes_its_pictures(self):   # run()'s failure path, once the pictures are written
         jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
-        real, preview = crypto.write_file, jobs.preview_path(self.pid, jid)
+        real, preview, pictured = crypto.write_file, jobs.preview_path(self.pid, jid), []
 
         def failing(path, data):   # weakened: a disk that fails on the preview's write, which nothing real causes on demand
             if path == preview:
+                pictured.append(self.pages(jid))
                 raise OSError("stand-in: no space left")
             return real(path, data)
         with mock.patch.object(crypto, "write_file", failing):
             j = run(self.pid, jid)
+        self.assertEqual(pictured, [[os.path.basename(jobs.page_path(self.pid, jid, 1))]], "written before the failure")
         self.assertEqual(j["state"], "failed")
         self.assertEqual(self.pages(jid), [])
         self.assertFalse(os.path.exists(preview))
@@ -1312,6 +1314,16 @@ class Pictures3(unittest.TestCase):
         self.assertEqual(j["state"], "preview", j)
         self.assertEqual([u["why"]["code"] for u in j["scan"]["unread"]], ["not_result"])
         self.assertEqual(len(j["scan"]["rows"]), 19)
+
+    def test_a_heading_over_200_characters_is_a_line_not_read(self):   # no section: the rows under it keep theirs
+        def edit(lines):
+            head = lines[at(lines, "COMPREHENSIVE")]
+            lines.insert(at(lines, "SODIUM"), head[:len(head) - len(head.lstrip())] + "PANEL " + "X" * 244)
+        for source, unread in (("ocr", [("not_result", "PANEL " + "X" * 244)]), ("layer", [])):
+            got, _ = page1(edit, source)
+            self.assertEqual(len(got["rows"]), 20, source)
+            self.assertEqual({r["panel"] for r in got["rows"] if r["name"] == "SODIUM"}, {"COMPREHENSIVE METABOLIC PANEL"}, source)
+            self.assertEqual([(u["why"]["code"], u["text"]) for u in got["unread"]], unread, source)
 
 
 @unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")   # weakened: the image has no httpx; it runs the real-Tesseract classes alone
