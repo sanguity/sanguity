@@ -986,7 +986,7 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
                     else [registry.SCAN_UNLISTED] if not registry._scan_covers(out["data"], out["scan"]) else [])
     if problems:
         raise Failed(f"The {mod.LABEL} importer returned records Sanguity can't load: "
-                     + "; ".join(str(p).rstrip(".") for p in problems) + ".")
+                     + "; ".join(str(p)[:-1] if str(p).endswith(".") else str(p) for p in problems) + ".")   # one dot: "..." keeps its own
     warnings = out["warnings"] + registry.ahead_of_today(out["data"])   # (#1356) questioned at the review
     if out["tied"]:
         warnings.insert(0, f"These files also look like {', '.join(registry.get(n).LABEL for n in out['tied'])}; "
