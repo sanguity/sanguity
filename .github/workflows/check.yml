@@ -761,7 +761,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build the release image (docker/app.Dockerfile, stage "release")
-        run: docker build --pull --target release --build-arg VERSION=ci -t sanguity-release:ci -f docker/app.Dockerfile .
+        run: docker buildx build --load --pull --target release --build-arg VERSION=ci -t sanguity-release:ci -f docker/app.Dockerfile .
 
       - name: The image holds the code and the pages, nothing from an install, and nginx's configuration is valid
         run: |
@@ -783,8 +783,9 @@ jobs:
 
       - name: "(#1598) The updater image builds for every platform a release pushes, and the release's notes end with both images' digests, read back by the app (release.yml's image and release jobs, dry: nothing pushed or published)"
         run: |
+          set -o pipefail
           docker buildx build --platform linux/amd64,linux/arm64,linux/arm/v7 --build-arg VERSION=ci --output type=cacheonly -f docker/updater.Dockerfile .
-          docker build --pull --build-arg VERSION=ci -t sanguity-release-updater:ci -f docker/updater.Dockerfile .
+          docker buildx build --load --pull --platform linux/amd64 --build-arg VERSION=ci -t sanguity-release-updater:ci -f docker/updater.Dockerfile .
           test "$(docker run --rm sanguity-release-updater:ci python3 -I /app/updater.py version)" = ci
           docker run --rm sanguity-release-updater:ci python3 -I /app/updater.py tools
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' sanguity-release-updater:ci)" = ci
