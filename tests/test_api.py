@@ -1963,6 +1963,83 @@ class Api(unittest.TestCase):
         self.assertEqual(owner.post("/api/me/2fa/start", json={"password": new}, headers=H).status_code, 200)
         db.close()
 
+    def test_two_factor_confirm_from_an_account_disabled_mid_check_is_refused(self):   # #1750
+        """Confirming the authenticator app, with the password checked as an admin disables the account (without a
+        reset, so its session row stays), is refused as from a session that has ended: two-factor stays off."""
+        import time
+        from server import accounts, twofactor
+        pw = "lou1750 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='lou1750'").fetchone():
+            accounts.create(db, "lou1750", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='lou1750'").fetchone()[0]
+        me = self.login("lou1750", pw)
+        secret = me.post("/api/me/2fa/start", json={"password": pw}, headers=H).json()["secret"]
+        patch, done = self._during_password_check(lambda: dbm.connect().execute("UPDATE users SET disabled=1 WHERE id=?", (uid,)))
+        with patch:
+            r = me.post("/api/me/2fa/confirm", json={"code": twofactor._code(secret, int(time.time() // twofactor.PERIOD)), "password": pw}, headers=H)
+        self.assertTrue(done)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertIsNone(db.execute("SELECT totp_secret FROM users WHERE id=?", (uid,)).fetchone()[0])
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM recovery_codes WHERE user_id=?", (uid,)).fetchone()[0], 0)
+        db.close()
+
+    def test_removing_a_passkey_from_a_session_ended_mid_check_is_refused(self):   # #1750
+        """Removing a passkey, with the password checked as the owner changes it from another session (which ends this
+        one), is refused: the passkey stays, and the owner's session isn't signed out by it."""
+        from server import accounts
+        old, new = "mia1750 keeps a long passphrase", "mia1750 chose another passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='mia1750'").fetchone():
+            accounts.create(db, "mia1750", password=old)
+        uid = db.execute("SELECT id FROM users WHERE username='mia1750'").fetchone()[0]
+        key = SoftKey()
+        pk = self.add_passkey(self.login("mia1750", old), old, key)
+        KEYS["mia1750"] = key
+        try:
+            owner, other = self.login("mia1750", old), self.login("mia1750", old)   # (each with the passkey's second step)
+        finally:
+            KEYS.pop("mia1750")
+        patch, done = self._during_password_check(lambda: owner.post("/api/me/password", json={"current": old, "new": new}, headers=H))
+        with patch:
+            r = other.request("DELETE", f"/api/me/passkeys/{pk}", json={"password": old}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM passkeys WHERE id=? AND user_id=?", (pk, uid)).fetchone()[0], 1)
+        self.assertEqual(owner.get("/api/me").status_code, 200)
+        db.close()
+
+    def test_adding_a_passkey_from_a_session_ended_mid_request_is_refused(self):   # #1750
+        """Adding a passkey from a session ended (Sign out all other devices, from the owner's other session) after
+        the request's session was read is refused as from a session that has ended: no passkey is added, and the
+        owner's session isn't signed out by it as a first passkey would sign it out."""
+        from server import accounts
+        pw = "noa1750 keeps a long passphrase"
+        db = dbm.connect()
+        if not db.execute("SELECT 1 FROM users WHERE username='noa1750'").fetchone():
+            accounts.create(db, "noa1750", password=pw)
+        uid = db.execute("SELECT id FROM users WHERE username='noa1750'").fetchone()[0]
+        owner, other = self.login("noa1750", pw), self.login("noa1750", pw)
+        o = other.post("/api/me/passkeys/options", json={"password": pw}, headers=O).json()
+        done = []
+
+        def settled(s=main.Depends(main.any_user), db=main.Depends(main.get_db)):
+            s = main.settled(s, db)
+            if not done and s["sid"] != owner_sid[0]:   # the owner signs out every other device meanwhile
+                done.append(owner.post("/api/sessions/revoke-others", headers=H))
+            return s
+        owner_sid = [next(x["id"] for x in owner.get("/api/sessions").json() if x["current"])]
+        main.app.dependency_overrides[main.settled] = settled   # weakened: stands in for the request's session check so the sign-out lands right after it; the adding's own check is what is tested
+        try:
+            r = other.post("/api/me/passkeys", json={"state": o["state"], "credential": SoftKey().create(o["options"]), "name": "Phone"}, headers=O)
+        finally:
+            main.app.dependency_overrides.pop(main.settled)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM passkeys WHERE user_id=?", (uid,)).fetchone()[0], 0)
+        self.assertEqual(owner.get("/api/me").status_code, 200)
+        db.close()
+
     def test_first_second_factor_drops_in_flight_sign_in_tickets(self):   # #1568's review
         """A ticket made by a password step before the authenticator app or a first passkey was turned on (from
         another session) no longer finishes its sign-in; a new one, after, does."""

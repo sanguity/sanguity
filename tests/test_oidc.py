@@ -622,6 +622,31 @@ class OIDC(unittest.TestCase):
             self.assertEqual(c.get("/api/me").status_code, 401, name)
             self.assertEqual(me.get("/api/me").status_code, 200, name)
 
+    def test_a_link_from_a_session_ended_mid_return_is_refused(self):   # #1750
+        """A link whose session is ended (Sign out all other devices, from its person's other session) right after the
+        return found it still signed in is refused as from a session that has ended: no identity is linked."""
+        from server import routes_oidc
+        self.set_up()
+        kim, kim_too = self.signed_in("kim"), self.signed_in("kim")
+        r = kim.post("/api/me/oidc/start", json={"password": PW["kim"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        back = q(self.idp.authorize(r.json()["url"]))
+        real, done = routes_oidc._here, []
+
+        def meanwhile(*a, **k):
+            s = real(*a, **k)
+            if not done:   # its person signs out every other device meanwhile
+                done.append(kim_too.post("/api/sessions/revoke-others", headers=H))
+            return s
+        with mock.patch.object(routes_oidc, "_here", meanwhile):   # weakened: stands in for the return's session check so the sign-out lands right after it; the link's own check is what is tested
+            r = kim.post("/api/login/oidc/return", json={"code": back["code"], "state": back["state"]}, headers=H)
+        self.assertEqual(done[0].status_code, 200, done[0].text)
+        self.assertEqual(r.status_code, 401, r.text)
+        db = dbm.connect()
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM oidc_identities WHERE user_id=?", (self.uid["kim"],)).fetchone()[0], 0)
+        db.close()
+        self.assertEqual(kim_too.get("/api/me").status_code, 200)
+
     def test_a_link_finishes_only_for_the_sign_in_that_started_it(self):
         self.set_up()
         kim = self.signed_in("kim")
