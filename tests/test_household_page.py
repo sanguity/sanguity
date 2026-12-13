@@ -55,8 +55,8 @@ class HouseholdModel(unittest.TestCase):
         expr = "(() => {" + BEN + """
           const L = list(), x = hhDoses(P);
           const li = L.scheduled(x[3].med, x[3].s, null);
-          return [text(L.logged(x[0].d)), text(L.logged(x[2].d)), hhLogged(null), !!named(li, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM")]; })()"""
-        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), ["Taken · 8:12\u00a0AM · 1 tablet", "Taken · 8:03\u00a0AM · 5 mg · from Apple Health", None, True])
+          return [text(L.logged(x[0].d)), text(L.logged(x[2].d)), hhLogged(null), !!named(li, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM")]; })()"""
+        self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), ["✓ Taken · 8:12\u00a0AM · 1 tablet", "✓ Taken · 8:03\u00a0AM · 5 mg · from Apple Health", None, True])
 
     def test_as_needed_says_what_was_logged(self):
         expr = "(() => {" + BEN + """
@@ -104,7 +104,7 @@ class HouseholdSection(unittest.TestCase):
         expr = "(() => {" + BEN + """
           const s = hhSection(P, {day: "2026-12-11"}), h2 = find(s, x => x.tag === "h2");
           return {id: s.attrs.id, head: text(h2), rows: (() => { const r = []; const go = x => { if (x && typeof x === "object") { if (x.attrs && x.attrs["data-dose-row"]) r.push(x.attrs["data-dose-row"]); (x.kids || []).forEach(go); } }; go(s); return r; })(),
-                  taken: !!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"),
+                  taken: !!named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"),
                   mark: !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben"),
                   open: text(find(s, x => x.attrs && x.attrs.href === "./?profile=2")),
                   med: (find(s, x => x.attrs && x.attrs.class === "cell-btn dose-med") || {}).attrs?.href,
@@ -121,7 +121,7 @@ class HouseholdSection(unittest.TestCase):
     def test_a_viewers_section_says_why_and_changes_nothing(self):
         expr = "(() => {" + BEN + """
           const s = hhSection({...P, role: "viewer"}, {day: "2026-12-11"});
-          return [text(s), !!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben"),
+          return [text(s), !!named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben"),
                   !!named(s, "Log a dose: Ondamplex 4 mg tablet for Ben, as needed")]; })()"""
         got = page_js(expr, HH_FILES, HH_PAGE)
         self.assertIn("You can view Ben's profile only, so its owners and editors log its doses and mark its follow-ups done.", got[0])
@@ -131,7 +131,7 @@ class HouseholdSection(unittest.TestCase):
     def test_another_day_draws_no_buttons(self):   # the browser's day isn't the answer's: nothing logged on the wrong day
         expr = "(() => {" + BEN + """
           const s = hhSection(P, {day: "2026-12-10", write: false});
-          return [!!named(s, "Taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben")]; })()"""
+          return [!!named(s, "Mark taken: Fictionamide 10 mg tablet for Ben, 1 tablet at 8:00\\u00a0PM"), !!named(s, "Mark done: Repeat bloodwork (fictional), for Ben")]; })()"""
         self.assertEqual(page_js(expr, HH_FILES, HH_PAGE), [False, True])
 
     def test_a_section_opened_on_a_phone_stays_open(self):   # (fix round 1) only the first draw closes the 4th and later
