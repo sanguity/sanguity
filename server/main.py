@@ -1545,7 +1545,8 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
     if step is None:
         sec.throttle.fail(*keys)
         raise HTTPException(400, "That code doesn't match. Scan the QR code again, and check the time on your phone.")
-    with dbm.transaction(db):
+
+    def confirm(checked):   # (#1750) with the session confirmed: an account disabled meanwhile doesn't turn it on
         # only over the pending secret this request checked: Confirm pressed twice used to copy the emptied pending
         # secret over the new one, leaving two-factor sign-in off after the page said on (batch 2 review)
         if not db.execute("UPDATE users SET totp_secret=?, totp_pending=NULL, totp_last_step=?, totp_fails=0 "
@@ -1559,6 +1560,8 @@ def two_factor_confirm(body: TwoFactorConfirm, request: Request, s=Depends(settl
         # it may hold, doesn't outlast it (with a passkey, every session since passed a second step)
         n = 0 if passkeys.count(db, s["id"]) else accounts.end_other_sign_ins(db, s)
         activity.log(db, "2fa.on", s, ip=_client_ip(request))
+        return codes, n
+    codes, n = _session_holds(db, s, body.password[:config.PASSWORD_MAX], confirm)
     return {"recovery_codes": codes, "signed_out_elsewhere": n}
 
 
@@ -1654,16 +1657,18 @@ def passkey_add_options(body: PasskeyAdd, request: Request, s=Depends(settled), 
 
 @app.post("/api/me/passkeys")
 def passkey_add(body: PasskeyRegister, request: Request, s=Depends(settled), db=Depends(get_db)):
+    def add(checked):   # (#1750) with the session confirmed: one ended since it was read adds no way in
+        pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
+        # (#1568) the account's first second factor, counted with the insert: a session made with the password
+        # alone, which someone who knows it may hold, doesn't outlast it, as turning on the authenticator app
+        first = (passkeys.count(db, s["id"]) == 1
+                 and not db.execute("SELECT totp_secret FROM users WHERE id=?", (s["id"],)).fetchone()[0])
+        n = accounts.end_other_sign_ins(db, s) if first else 0
+        name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
+        activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
+        return pk, name, n
     try:
-        with dbm.transaction(db):
-            pk = passkeys.register(db, s, body.state[:200], body.credential, body.name)
-            # (#1568) the account's first second factor, counted with the insert: a session made with the password
-            # alone, which someone who knows it may hold, doesn't outlast it, as turning on the authenticator app
-            first = (passkeys.count(db, s["id"]) == 1
-                     and not db.execute("SELECT totp_secret FROM users WHERE id=?", (s["id"],)).fetchone()[0])
-            n = accounts.end_other_sign_ins(db, s) if first else 0
-            name = db.execute("SELECT name FROM passkeys WHERE id=?", (pk,)).fetchone()[0]
-            activity.log(db, "passkey.add", s, detail={"name": name}, ip=_client_ip(request))
+        pk, name, n = _session_holds(db, s, None, add)   # (no password typed here: options checked it)
     except passkeys.PasskeyError as e:
         raise _still_signed_in(e)
     return {"id": pk, "name": name, "signed_out_elsewhere": n}
@@ -1696,7 +1701,8 @@ def passkey_remove(pk: int, body: PasskeyRemove, request: Request, s=Depends(set
     if db.execute("SELECT 1 FROM passkeys WHERE id=? AND user_id=?", (pk, s["id"])).fetchone():
         _keeps_a_fresh_check(db, s, s["totp_secret"], passkeys.count(db, s["id"]) - 1)
     _password(request, db, s, body.password, "remove a passkey")
-    with dbm.transaction(db):
+
+    def remove(checked):   # (#1750) with the session confirmed: one ended meanwhile neither removes it nor signs out
         r = db.execute("SELECT name FROM passkeys WHERE id=? AND user_id=?", (pk, s["id"])).fetchone()
         if not r:
             raise HTTPException(404, "No such passkey.")
@@ -1705,8 +1711,10 @@ def passkey_remove(pk: int, body: PasskeyRemove, request: Request, s=Depends(set
                                      "Add another passkey or turn on the authenticator app first.")
         db.execute("DELETE FROM passkeys WHERE id=?", (pk,))
         accounts.short_password_check(db, s["id"])
-        n, feeds, topic = accounts.sign_out_others(db, s)   # (#597, #1194) its feeds and notification topic too
+        out = accounts.sign_out_others(db, s)   # (#597, #1194) its feeds and notification topic too
         activity.log(db, "passkey.remove", s, detail={"name": r["name"]}, ip=_client_ip(request))
+        return out
+    n, feeds, topic = _session_holds(db, s, body.password[:config.PASSWORD_MAX], remove)
     after = db.execute("SELECT must_change_pw FROM users WHERE id=?", (s["id"],)).fetchone()
     return {"ok": True, "left": passkeys.count(db, s["id"]), "must_change_pw": must_change(db, after), "signed_out_elsewhere": n,
             "calendar_feeds": feeds, **_topic_new(topic)}
