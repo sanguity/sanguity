@@ -29677,6 +29677,9 @@ def main():
             # on Settings (Connected sources, #sources), now on Settings again
             page.goto(base + "/settings.html#sources")
             page.wait_for_selector("#sec-sync .set", timeout=10000)
+            # its restart settings too: read apart from the card's own (loadRestart, beside loadSync), they can come in after
+            # them on a busy machine, and the check below counts them
+            page.wait_for_selector("#sec-sync .rs-box .set", timeout=10000)
             # (#1006) each change to a server setting asks for the fresh check once the sign-in is older than
             # REAUTH_MINUTES: made here, as the admin would once, so the saves below go straight through (it's asked for below)
             fresh_check(page)
