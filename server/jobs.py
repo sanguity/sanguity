@@ -162,19 +162,49 @@ def run(jid):
             _save(db, j) if saving else _import(db, j, options)
         except Exception as e:
             stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
-            # its upload goes with the "failed", not after it (#1826): nothing can start it again (#547). Its preview
-            # and the upload's files once that commits
-            with dbm.transaction(db):
-                # a job cancelled while it ran (#592: its source disconnected) stays cancelled, saying why; no failure to log
-                failed = db.execute("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
-                                    (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid)).rowcount
-                _take_upload(db, j["profile_id"], j["upload_id"], jid)
-                dbm.after_commit(db, lambda: _remove(preview_path(j["profile_id"], jid)))
-            if failed:
-                log.exception("import job %s (profile %s, upload %s) failed while %s", jid, j["profile_id"], j["upload_id"], stage)
+            _failed(db, j, e, stage)
     finally:
         _ips.pop(jid, None)
         db.close()
+
+
+def _failed(db, j, e, stage):
+    """run()'s failure: the job marked failed, its upload taken out with that (#1826: not after it; nothing can start it
+    again, #547), its preview and the upload's files once that commits. A job cancelled while it ran (#592: its source
+    disconnected) stays cancelled, saying why; no failure to log. The failure always lands: if that transaction can't
+    be saved, the job is marked failed on its own, its upload discarded after, as before #1826."""
+    jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
+    mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
+            (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
+    said = []
+
+    def logged():   # the first thing after the commit, so nothing after it can skip it
+        if not said:
+            said.append(1)
+            log.error("import job %s (profile %s, upload %s) failed while %s", jid, pid, upload_id, stage, exc_info=e)
+
+    try:
+        with dbm.transaction(db):
+            if db.execute(*mark).rowcount:
+                dbm.after_commit(db, logged)
+            dbm.after_commit(db, lambda: _after_anyway(lambda: _remove(preview_path(pid, jid))))
+            _take_upload(db, pid, upload_id, jid)
+    except Exception:   # weakened: the mark failed with its take-out: marked failed again on its own write below, so the job always ends
+        log.exception("import job %s: its failure couldn't be saved with its upload taken out; saved on its own", jid)
+        if db.in_transaction:   # begun some other way and left open: never saved, so not joined
+            db.execute("ROLLBACK")
+        if not said and db.execute(*mark).rowcount:
+            logged()
+        _after_anyway(lambda: _remove(preview_path(pid, jid)))
+        _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid))
+
+
+def _after_anyway(fn):
+    """fn, its failure logged and gone on from (what's left is for a sweep: uploads.cleanup at the next start)."""
+    try:
+        fn()
+    except Exception:   # weakened: run after a commit; what's left is for uploads.cleanup at the next start
+        log.exception("import jobs: cleaning up after a job")
 
 
 def _explain(e, stage):
@@ -711,7 +741,7 @@ def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=No
     others = _used_elsewhere(db, r["upload_id"], jid)
     if not others:
         _take_upload(db, pid, r["upload_id"], jid)
-    dbm.after_commit(db, lambda: _remove(preview_path(pid, jid)))
+    dbm.after_commit(db, lambda: _after_anyway(lambda: _remove(preview_path(pid, jid))))   # never the upload's after it
     return r["upload_id"], others
 
 
@@ -727,9 +757,12 @@ def sweep_waiting(db, now=None):
     n = 0
     for r in db.execute("SELECT id, profile_id, importer FROM jobs WHERE state='preview' AND created < ? AND confirmed_by IS NULL", (cutoff,)).fetchall():
         mod = registry.get(r["importer"]) if r["importer"] else None
-        if getattr(mod, "CHOOSES", None) and _cancel(db, r["profile_id"], r["id"], None, message=WAITED,
-                                                     actor=activity.TIME_LIMIT, waited=WAIT_DAYS):
-            n += 1
+        try:   # (#1826) one that can't be discarded never stops the others
+            if getattr(mod, "CHOOSES", None) and _cancel(db, r["profile_id"], r["id"], None, message=WAITED,
+                                                         actor=activity.TIME_LIMIT, waited=WAIT_DAYS):
+                n += 1
+        except Exception:   # weakened: one job that can't be discarded is logged and the sweep goes on to the next
+            log.exception("import job %s: not discarded after %s days waiting; tried again at the next sweep", r["id"], WAIT_DAYS)
     return n
 
 
@@ -803,10 +836,22 @@ def _drop_upload(db, pid, upload_id, jid):
 def _take_upload(db, pid, upload_id, jid):
     """(#1826) A job ended without an import (cancelled, failed, or a first pull that kept nothing, #547): its upload
     taken out in the transaction that ends it (uploads.take_out), unless another job uses it; its files removed once
-    that commits. One still receiving is left to uploads.cleanup."""
-    if not _used_elsewhere(db, upload_id, jid):
-        with contextlib.suppress(uploads.UploadError):
-            uploads.take_out(db, pid, upload_id)
+    that commits. One still receiving is left to uploads.cleanup. One that can't be taken out (its manifest unreadable,
+    a database error) never stops the job ending: what it changed is undone (a savepoint), and it's discarded once the
+    job's end has committed, as before #1826."""
+    if _used_elsewhere(db, upload_id, jid):
+        return
+    db.execute("SAVEPOINT take_upload")
+    try:
+        uploads.take_out(db, pid, upload_id)
+    except uploads.UploadError:   # no such upload
+        db.execute("ROLLBACK TO take_upload")
+    except Exception:   # weakened: undone to the savepoint and discarded after the commit, so the job still ends
+        db.execute("ROLLBACK TO take_upload")
+        log.exception("import job %s: its upload %s couldn't be taken out with it; discarded after", jid, upload_id)
+        dbm.after_commit(db, lambda: _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid)))
+    finally:
+        db.execute("RELEASE take_upload")
 
 
 def _refuse_not_preview(db, pid, jid):
