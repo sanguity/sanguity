@@ -351,7 +351,9 @@ records are made again every night.
 To run one, use a compose file of your own (not `compose.release.yaml` as it is: its `app` service waits for `setup`,
 which writes a setup build into the data folder, and a setup build makes demo mode refuse to start; it also publishes
 no plain port). Run only the app: no `setup`, no `web` (nginx serves `setup.html` and `admin.html` by name, around the
-app's rules) and no `receiver`. A sketch, with the image, folders and variables of `compose.release.yaml`:
+app's rules) and no `receiver`. A sketch, with the image and folders of `compose.release.yaml`; don't copy its
+`SANGUITY_DEPLOYMENT` (it makes `FORWARDED_ALLOW_IPS` default to `*`, every address), or copy it only with
+`FORWARDED_ALLOW_IPS` set as below:
 
 ```yaml
 services:
@@ -363,10 +365,10 @@ services:
     environment:
       SANGUITY_DEMO: "1"
       SANGUITY_SERVE_STATIC: "1"
-      FORWARDED_ALLOW_IPS: "172.18.0.1"   # the proxy in front (see below)
+      FORWARDED_ALLOW_IPS: "172.18.0.1"   # the proxy's own address as the app sees it (see below), never "*"
       TZ: UTC
     ports:
-      - "8000:8000"   # the app's plain port
+      - "127.0.0.1:8000:8000"   # the app's plain port, for a proxy on the same host only
     volumes:
       - ./auth:/run/secrets/sanguity   # the app makes its key here on the first start
       - ./data:/data                   # empty to begin with
@@ -379,8 +381,8 @@ a folder Docker makes for you is root's, and the app can't write to it.
 does too, but see the proxy note below).
 The start log says "Demo mode: read-only, fictional records only."
 
-On a data folder that holds anything but the demo, or without the app serving its own pages, the app refuses to start
-and says why. `python -m server` exits with 1 then; uvicorn run directly exits with 3. A refused start may have
+On a data folder that holds anything but the demo, without the app serving its own pages, or with `FORWARDED_ALLOW_IPS`
+trusting every address (`*`), the app refuses to start and says why. `python -m server` exits with 1 then; uvicorn run directly exits with 3. A refused start may have
 written the settings file (it holds no health data).
 
 Every day the records are made again at 00:05 in the server's time zone (`TZ`), and after a start on a later day.
@@ -392,11 +394,16 @@ the emergency card's preview, PDF and image, and the documents' text search), an
 the whole server (a third waits up to 5 seconds, then gets "busy"). Past a limit the answer is "The demo is busy for
 this address. Try again in a minute." Addresses are kept in no log and not in the database, only as a salted hash in
 memory, and an IPv6 address counts by its /64 network. Behind a proxy (Cloudflare, a tunnel), use the plain port with
-`SANGUITY_SERVE_STATIC=1`, set `FORWARDED_ALLOW_IPS` to the proxy's address before the first start, and have the proxy
-pass the visitor's address in `X-Forwarded-For` (from `CF-Connecting-IP` behind Cloudflare). `FORWARDED_ALLOW_IPS`
-applies to the plain port only: on built-in HTTPS proxy headers are off, so behind a proxy every visitor would be one
-address and the demo would answer "busy" to all of them (never unlimited). The same happens if the proxy isn't the
-trusted address.
+`SANGUITY_SERVE_STATIC=1`, set `FORWARDED_ALLOW_IPS` to the proxy's own address before the first start, and have the
+proxy pass the visitor's address in `X-Forwarded-For` (from `CF-Connecting-IP` behind Cloudflare). Never `*`: then any
+visitor could send a made-up address in `X-Forwarded-For` with each request and never reach a limit, so demo mode
+refuses to start with it. The address to trust is the one the proxy's connections come from as the app sees them: for a
+proxy on the same host reaching the published `127.0.0.1` port, that is usually the gateway of the app's Docker
+network; read it with `docker network inspect` (the network's `Gateway`), don't assume `172.18.0.1`. Publish the port on
+`127.0.0.1` only, as in the sketch: published on every interface, outside clients can arrive from that same gateway
+address and claim any address too. `FORWARDED_ALLOW_IPS` applies to the plain port only: on built-in HTTPS proxy
+headers are off, so behind a proxy every visitor would be one address and the demo would answer "busy" to all of them
+(never unlimited). The same happens if the proxy isn't the trusted address.
 
 The demo makes no outside contact (every connection is refused; only the import, text-recognition and reset workers
 run), keeps no visitor's browser, session or action and no address in any log or the database, and reaches no admin, sign-in or setup page. Manage it

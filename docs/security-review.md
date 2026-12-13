@@ -1301,20 +1301,31 @@ plain on purpose (`AtRest`).
   server-wide (`demo_limits`), keyed by a salted hash (an IPv6 address by its /64, an IPv4-mapped one as IPv4); past
   a limit a 429 with Retry-After (it replaces a policy refusal), and a render that gets no slot in 5 seconds a 503. A
   refused or missing route counts toward the address's count, and so does any cross-site `/api/` request a visitor's
-  browser makes. `GET /api/healthz` answers 204. A preview request
-  refused by the cross-site check still counts toward that address's render limit, so another site could use up a
-  visitor's demo renders for a minute; it reveals nothing and comes with any per-address limit.
+  browser makes. `GET /api/healthz` answers 204. So a hostile page a visitor opens can fire 600 requests (even plain
+  `<img>` GETs) from that visitor's browser and lock the visitor out of the whole demo for 5 minutes; a preview request
+  refused by the cross-site check also counts toward the render limit. It reveals nothing, comes with any per-address
+  limit, and is accepted for a demo of fictional records. Two addresses whose renders were long could hold both render
+  slots between them; renders on the fictional data take well under a second (the summary PDF with every section
+  measured about 0.04 s, under 0.1 s, in a test client).
+- **Forwarded addresses:** the limits count the address uvicorn reports, so demo mode refuses to start while
+  `FORWARDED_ALLOW_IPS` trusts every address (`*`, a /0 network, or networks covering every address), in the setting in
+  force or in the environment (`demo.check_proxies`, in `main.lifespan` under `python -m server` and uvicorn alike):
+  with `*` any client could send a made-up `X-Forwarded-For` with each request and never reach a limit.
+  `SANGUITY_DEPLOYMENT=release` (and every other template's kind) makes `*` the default, so a demo copying it must set
+  `FORWARDED_ALLOW_IPS` to the proxy's own address. The README's sketch publishes the plain port on `127.0.0.1` only, so
+  outside clients can't arrive from the trusted gateway address. uvicorn's own `--forwarded-allow-ips` flag isn't seen
+  by the app; the README runs `python -m server`.
 - **What's kept:** nothing about visitors: no session row, no activity, no address in the security log
   (`main._audit`); the limiter's hashes live in memory only.
-- **Start refusals:** real records, a setup build on disk, pages not served by the app (`demo.check_install`,
-  `demo.check_serving`).
+- **Start refusals:** real records, a setup build on disk, pages not served by the app, `FORWARDED_ALLOW_IPS`
+  trusting every address (`demo.check_install`, `demo.check_serving`, `demo.check_proxies`).
 - **Outside contact:** none; `net` refuses every connection in demo mode, and only the jobs, text-recognition and
   reset workers start.
 - **Streaming:** only the tax report streams in demo mode, from data read before the stream starts
   (`taxreport.stream` takes no connection), so no write can happen while it streams.
 - **Review:** met (4.1.1, 4.1.3, 11.1.4 anti-automation, 8.3.4 no needless personal data). No finding.
 - **Tests:** `tests/test_demo_mode.py` (classes `Table`, `Guard`, `Wall`, `Visitor`, `OutsideDemo`, `SecurityLog`,
-  `NoOutsideContact`, `Workers`, `Limits`, `Docs`), `tests/test_demo_reset.py`, `tests/test_demo_data.py`, and the
+  `NoOutsideContact`, `Workers`, `Limits`, `Serving`, `Proxies`, `Docs`), `tests/test_demo_reset.py`, `tests/test_demo_data.py`, and the
   browser check's `demo` part.
 
 ### The firm rules, held by tests
