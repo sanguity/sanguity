@@ -27,7 +27,9 @@ viewer of the demo profile) and the owner "demo-owner" (disabled, the demo profi
 made in idempotent steps, not one transaction, as add can't run inside one: the accounts and their meta, then the demo
 profile (add), then the visitor's membership; each start makes only what's missing, and a start cut short leaves only
 the fictional built-ins, which the check accepts. It also starts only where the app serves its own pages
-(check_serving).
+(check_serving), and only where FORWARDED_ALLOW_IPS names the proxy's addresses, never every address (check_proxies):
+with *, any client could claim any address in X-Forwarded-For and the per-address limits (demo_limits) would count
+nothing.
 
 Demo mode's demo is made again each day with its records ending today (reset, #1176): the demo profile emptied of
 its own (profiles.clear_profile: every table its deletion would empty, but its memberships, its imports and what an
@@ -37,7 +39,7 @@ yesterday's whole. Meta demo_built holds the day it ends on. It runs from a thre
 after a start on a later day (server/demo_reset.py), and by hand with python -m server.manage demo reset; only in
 demo mode, where the demo profile is nobody's own.
 """
-import logging, os, re, secrets, shutil, subprocess, sys, threading
+import ipaddress, logging, os, re, secrets, shutil, subprocess, sys, threading
 
 from . import accounts, clock, config, crypto, db as dbm, export, profiles as prof, records, settings, watch_store
 
@@ -55,6 +57,9 @@ VISITOR_META, OWNER_META = "demo_visitor", "demo_owner"   # the meta rows naming
 NOT_DEMO_ONLY_SAID = "Demo mode runs only on an install with no records of its own. Start it on an empty data folder."
 PAGES_SAID = ("Demo mode needs the app to serve its own pages: set SANGUITY_SERVE_STATIC=1 or turn on built-in HTTPS, "
               "and publish the app's port, not nginx's.")
+PROXIES_SAID = ("Demo mode needs FORWARDED_ALLOW_IPS to name your proxy's own address, never * (every address): with *, "
+                "anyone can claim any address in X-Forwarded-For, and the per-address limits would count nothing. "
+                "SANGUITY_DEPLOYMENT (as compose.release.yaml sets it) makes * the default, so set FORWARDED_ALLOW_IPS too.")
 STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
 RESET_ONLY_SAID = ("demo reset runs only in demo mode (SANGUITY_DEMO=1): on any other install the demo profile is a "
@@ -278,6 +283,29 @@ def check_serving(serves: bool) -> None:
     admin.html would answer around the route policy."""
     if not serves:
         raise SystemExit(PAGES_SAID)
+
+
+def trusts_everyone(text) -> bool:
+    """Whether trusted-proxies text (FORWARDED_ALLOW_IPS, as uvicorn reads it) trusts every address: *, a /0 network,
+    or networks that together cover every IPv4 or IPv6 address. Entries that aren't addresses are left aside."""
+    nets = []
+    for item in (str(text or "")).split(","):
+        item = item.strip()
+        if item == "*":
+            return True
+        try:
+            nets.append(ipaddress.ip_network(item, strict=False))
+        except ValueError:
+            continue
+    return any(n.prefixlen == 0 for version in (4, 6)
+               for n in ipaddress.collapse_addresses(n for n in nets if n.version == version))
+
+
+def check_proxies(*texts) -> None:
+    """Stop the start (exit code 1) if any of texts (the setting in force; the environment's FORWARDED_ALLOW_IPS, which
+    plain uvicorn reads) trusts every address."""
+    if any(trusts_everyone(t) for t in texts):
+        raise SystemExit(PROXIES_SAID)
 
 
 def start(db):

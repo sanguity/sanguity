@@ -119,7 +119,10 @@ async def lifespan(app):
     atrest.keep_private()   # readable only by the app's own user, what it makes and what's there (umask 077, #935)
     say_settings()
     if config.DEMO:
-        demo.check_serving(SERVES_PAGES)   # (#1176) first, before the data folder is touched: nginx mustn't serve pages around the policy
+        # (#1176) first, before the data folder is touched: no proxy trusting everyone (the limits count addresses),
+        # and nginx mustn't serve pages around the policy
+        demo.check_proxies(restart_settings.value("FORWARDED_ALLOW_IPS"), os.environ.get("FORWARDED_ALLOW_IPS", ""))
+        demo.check_serving(SERVES_PAGES)
     with backup.app_running_lock():   # held while the app runs, so a restore can tell and refuse
         dbm.init()
         db = dbm.connect()
