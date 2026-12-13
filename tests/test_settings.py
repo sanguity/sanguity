@@ -1302,6 +1302,16 @@ class Settings(unittest.TestCase):
         self.assertEqual(get()["temperature"], "F", "the other tab's kept")
         put({"value": start})
 
+    def unlog_settings(self, pid, last=None):
+        """(#1749) robin's own settings changes and pid's, logged by a test (after id last, if given), taken out of the
+        activity log, so /api/activity's page (install_log) is the other tests'; checked gone from another connection"""
+        rows = "actor_id=? AND action IN ('settings', 'settings.user') AND (profile_id=? OR profile_id IS NULL) AND id > ?"
+        args = (self.uid["robin"], pid, last or 0)
+        with contextlib.closing(dbm.connect()) as db:   # (autocommit: no transaction left open)
+            db.execute(f"DELETE FROM activity WHERE {rows}", args)
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertEqual(db.execute(f"SELECT COUNT(*) FROM activity WHERE {rows}", args).fetchone()[0], 0, "the DELETE committed")
+
     def test_a_single_value_sent_as_the_page_is_left_lands_last_whichever_comes_first(self):   # #1749
         """A one-value instant setting (the theme, what Latest shows, the time zone, the date format, a profile's tax-year
         month) picked twice and the page left at once: the page's own two PUTs (settings.js saveNow, the first still on
@@ -1318,13 +1328,7 @@ class Settings(unittest.TestCase):
                 " var applyTheme = () => {}, localStorage = {getItem: () => null, removeItem() {}, setItem() {}};"
                 " var SENT = [], api = (p, o) => (SENT.push([p, JSON.parse(o.body)]), new Promise(() => {}));")   # (never answered: on its way)
 
-        with contextlib.closing(dbm.connect()) as db:   # (its changes' log taken out after: /api/activity's page is the others')
-            last = db.execute("SELECT COALESCE(MAX(id), 0) FROM activity").fetchone()[0]
-
-        def unlogged():
-            with contextlib.closing(dbm.connect()) as db:
-                db.execute("DELETE FROM activity WHERE id > ?", (last,))
-        self.addCleanup(unlogged)
+        self.addCleanup(self.unlog_settings, pid)   # (its changes' log taken out after: /api/activity's page is the others')
 
         def now(key, on):
             if on is None:
@@ -1349,6 +1353,46 @@ class Settings(unittest.TestCase):
                 for _, body in order:
                     put(body)
                 self.assertEqual(now(key, on), second, f"{key}: the later pick kept, {'in order' if order is sent else 'the one sent as the page is left first'}")
+            put({"value": start})
+
+    def test_a_single_value_picked_twice_on_one_page_is_not_refused_as_changed_since(self):   # #1749
+        """A one-value instant setting picked twice on one page, each save answered before the next (settings.js
+        saveNow, the item marked saved with the value it sent): the second goes with that value as its "was", and the
+        server, having stored the first as it cleans it (the tax-year month a whole number, a time zone, a date format,
+        a switch), takes it: neither is refused as changed since"""
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        pid = self.fresh_profile("Picked twice (fictional)")
+        self.addCleanup(self.unlog_settings, pid)
+        cases = [("costs.taxStart", pid, "month", 1, 4, 7), ("theme", None, "theme", "system", "dark", "light"),
+                 ("latest.show", None, "choice", "all", "new", "day"), ("tone", None, "choice", "warm", "cool", "warm"),
+                 ("dates.timeZone", None, "timezone", "UTC", "Europe/Berlin", "America/Chicago"),
+                 ("dates.format", None, "dateformat", "mdy", "dmy", "ymd"), ("household.start", None, "toggle", False, True, False)]
+        page = ("var addEventListener = () => {}, NODE = () => new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : NODE(),"
+                " set: () => true, apply: () => NODE()}); $ = () => NODE(); var logOut = () => {}, SG_PAGES = NODE(), window = globalThis,"
+                " location = {search: '', hash: '', pathname: '/settings.html'}; document.querySelectorAll = () => []; document.querySelector = () => null;"
+                " var applyTheme = () => {}, useDates = () => {}, toast = () => ({}), sayIn = () => {}, localStorage = {getItem: () => null, removeItem() {}, setItem() {}};"
+                " var SENT = [], api = async (p, o = {}) => (o.method === 'PUT' && SENT.push([p, JSON.parse(o.body)]),"   # (each answered: saved)
+                " {ok: true, status: 200, json: async () => (o.method === 'PUT' ? {} : {sections: []})});")
+        for key, on, kind, start, first, second in cases:
+            url = f"/api/settings/user/{key}" if on is None else f"/api/profiles/{on}/settings/{key}"
+            put = lambda body: self.c["robin"].put(url, json=body, headers=H)   # noqa: E731
+            self.assertEqual(put({"value": start}).status_code, 200, key)
+            stored = self.c["robin"].get("/api/settings/user").json()[key] if on is None else self.merged(on)["costs"]["taxStart"]
+            sent = page_js(
+                f"(async () => {{ ME = {{profiles: []}}; const card = {{sgPid: {json.dumps(on)}, sgSec: 'x', sgChanged() {{}}, sgTidy() {{}}, querySelector: () => null}};"
+                f" let v = {json.dumps(stored)};"
+                f" const it = {{st: {{key: {json.dumps(key)}, label: 'x', value: {json.dumps(stored)}, kind: {json.dumps(kind)},"
+                f" scope: {json.dumps('user' if on is None else 'profile')}}}, node: {{isConnected: true, closest: () => card}}, instant: true,"
+                f" held: false, value: () => v, dirty: () => !same(v, it.st.value), saved(x) {{ it.st.value = x; }}}};"
+                f" SET_ITEMS[it.st.key] = it; v = {json.dumps(first)}; saveNow(it, card); await it.queue;"
+                f" v = {json.dumps(second)}; saveNow(it, card); await it.queue; return SENT; }})()",
+                ["settings.js"], page)
+            self.assertEqual([b["value"] for _, b in sent], [first, second], (key, sent))
+            self.assertEqual(sent[1][1]["was"], first, (key, "made from the first, as sent"))
+            got = [put(body).status_code for _, body in sent]
+            self.assertEqual(got, [200, 200], (key, sent))
+            self.assertEqual(self.c["robin"].get("/api/settings/user").json()[key] if on is None else self.merged(on)["costs"]["taxStart"], second, key)
             put({"value": start})
 
     def test_fewer_days_of_activity_counts_and_confirms(self):   # #1002

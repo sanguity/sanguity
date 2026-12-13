@@ -910,7 +910,8 @@ function saveNow(it, card) {
         const kept = (await stored(base).catch(() => null) || {})[it.st.key];
         if (kept) { now.back(kept.value, kept.from); now.put(kept.value, false); } else now.refuse();   // (none: held, for the bar's Save)
         const shown = kept ? kept.value : now.st.value;   // (#1749) the theme, tone and dates as they are now, not as refused
-        if (it.st.kind === "theme") applyTheme(shown); if (it.st.key === "inRange") applyTheme(undefined, shown);
+        if (it.st.kind === "theme") applyTheme(shown);
+        if (it.st.key === "inRange") applyTheme(undefined, shown);
         if (it.st.key === "tone") applyTheme(undefined, undefined, shown);
         if (kept && (it.st.kind === "timezone" || it.st.kind === "dateformat")) useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
         sayIn(now.msg, e.message, true); return;
