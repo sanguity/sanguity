@@ -19,13 +19,14 @@
 - Security log: no address in demo.
 - No outside contact: in demo every way out refuses before any lookup, and the outbound proxy isn't asked.
 - Workers: only the import and OCR workers run in demo.
+- Limits: per address 600 API requests in 5 minutes and 6 renders a minute, 2 renders at once server-wide, no address kept.
 - Serving: demo mode starts only where the app serves its own pages, and a refused start writes nothing.
 
 Fictional data only.
 
   python3 tests/test_demo_mode.py
 """
-import contextlib, hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, unittest
+import asyncio, contextlib, hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time, unittest
 from datetime import date
 from unittest import mock
 
@@ -51,7 +52,7 @@ sys.path.insert(0, ROOT)
 from fastapi import Depends, HTTPException, Request, Response                                      # noqa: E402
 from fastapi.testclient import TestClient                        # noqa: E402
 
-from server import accounts, alerts, clock, config, db as dbm, demo, main, net, records, route_policy as rp, security as sec, server_settings  # noqa: E402
+from server import accounts, alerts, clock, config, db as dbm, demo, demo_limits as dl, main, net, records, route_policy as rp, security as sec, server_settings  # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 H = {"X-Sanguity": "1"}
@@ -644,6 +645,83 @@ class Workers(unittest.TestCase):
             self.assertEqual([w.__name__ for w in main.background_workers()],
                              ["server.jobs", "server.sync", "server.backup_jobs", "server.notify", "server.directory.update",
                               "server.ocr"])
+
+
+class Limits(unittest.TestCase):
+    def test_the_numbers(self):   # §5.7: generous for a person clicking every tab, small for a crawler
+        self.assertEqual((dl.REQUESTS, dl.REQUESTS_SECONDS, dl.PREVIEWS, dl.PREVIEWS_SECONDS, dl.RENDERING, dl.RENDER_WAIT),
+                         (600, 300, 6, 60, 2, 5.0))
+
+    def test_the_window_counts_and_moves(self):
+        lim = dl.Limits()
+        self.assertEqual([lim.admit("198.51.100.7", False, now=0.0) for _ in range(600)], [0] * 600)
+        self.assertEqual(lim.admit("198.51.100.7", False, now=10.0), 290)   # the first ages out at 300
+        self.assertEqual(lim.admit("198.51.100.8", False, now=10.0), 0)     # another address, its own count
+        self.assertEqual(lim.admit("198.51.100.7", False, now=300.5), 0)
+
+    def test_previews_have_their_own_smaller_count(self):
+        lim = dl.Limits()
+        self.assertEqual([lim.admit("198.51.100.7", True, now=float(i)) for i in range(6)], [0] * 6)
+        self.assertEqual(lim.admit("198.51.100.7", True, now=6.0), 54)
+        self.assertEqual(lim.admit("198.51.100.7", False, now=6.0), 0)   # a read still goes through
+
+    def test_a_busy_answer_isnt_counted(self):
+        lim = dl.Limits()
+        for _ in range(600):
+            lim.admit("198.51.100.7", False, now=0.0)
+        for t in range(1, 100):
+            lim.admit("198.51.100.7", False, now=float(t))
+        self.assertEqual(lim.admit("198.51.100.7", False, now=300.5), 0)
+
+    def test_no_address_is_kept(self):
+        lim = dl.Limits()
+        lim.admit("198.51.100.7", False, now=0.0)
+        keys = list(lim._seen)
+        self.assertEqual(len(keys), 1)
+        self.assertRegex(keys[0], r"^[0-9a-f]{64}$")
+        self.assertNotIn("198.51.100.7", repr(vars(lim)))
+
+    def test_each_process_has_its_own_salt(self):
+        self.assertNotEqual(dl.Limits().key("198.51.100.7"), dl.Limits().key("198.51.100.7"))
+
+    def test_at_most_max_addresses(self):
+        lim = dl.Limits()
+        with mock.patch.object(dl, "MAX_ADDRESSES", 3):   # weakened: a small cap stands in for 10,000 addresses
+            for i in range(5):
+                lim.admit(f"198.51.100.{i}", False, now=float(i))
+            self.assertEqual(lim.addresses(), 3)
+            self.assertNotIn(lim.key("198.51.100.0"), lim._seen)   # the least recently seen went first
+            self.assertIn(lim.key("198.51.100.4"), lim._seen)
+
+    def test_a_third_render_waits_then_is_busy(self):
+        lim = dl.Limits()
+        async def go():
+            async with lim.rendering(), lim.rendering():
+                t = time.monotonic()
+                with self.assertRaises(dl.Busy):
+                    async with lim.rendering():
+                        pass
+                return time.monotonic() - t
+        with mock.patch.object(dl, "RENDER_WAIT", 0.3):   # weakened: a short wait stands in for 5 s
+            waited = asyncio.run(go())
+        self.assertGreaterEqual(waited, 0.25)
+        async def again():
+            async with lim.rendering():
+                return True
+        self.assertTrue(asyncio.run(again()))   # both slots back
+
+    def test_a_render_that_raises_gives_its_slot_back(self):
+        lim = dl.Limits()
+        async def fail():
+            async with lim.rendering():
+                raise ValueError("a PDF that couldn't be made")
+        for _ in range(3):
+            with self.assertRaises(ValueError):
+                asyncio.run(fail())
+        async def ok():
+            async with lim.rendering(), lim.rendering():
+                return True
+        self.assertTrue(asyncio.run(ok()))
 
 
 class Serving(unittest.TestCase):
