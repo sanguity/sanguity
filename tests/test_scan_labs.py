@@ -1167,6 +1167,153 @@ class Job(unittest.TestCase):
         self.assertEqual([q for q in seen if "document_text" in q], [])
 
 
+def long_name(ws):   # GLUCOSE's name read as two words of 125 and 124 characters (a 250-character cell); the rest of its line moved right
+    g = word(ws, "GLUCOSE", "GLUCOSE")
+    was = g["left"] + g["width"]
+    g.update(text="G" * 125, width=round(125 * CW * S))
+    h = {**g, "text": "H" * 124, "left": g["left"] + g["width"] + round(CW * S), "width": round(124 * CW * S)}
+    for w in ws:
+        if abs(w["top"] - g["top"]) < 10 and w is not g and w["left"] >= was:
+            w["left"] += h["left"] + h["width"] - was
+    ws.append(h)
+
+
+class Pictures3(unittest.TestCase):
+    """(scanned lab results 3) Each value's place on the page, and the page's picture sealed beside the preview and
+    gone with it."""
+    @classmethod
+    def setUpClass(cls):
+        cls.uid, _, cls.other = ready()
+        cls.robin = cls.uid["robin"]
+
+    def setUp(self):
+        db = dbm.connect()   # a profile of its own for each test (as Job's): what one saves is no duplicate for the next
+        self.pid = prof.create_profile(db, "Robin's picture copy (fictional)", owner_id=self.robin)
+        db.close()
+        p = mock.patch.object(jobs, "_q", None)   # weakened: each job run here, in turn (run), not on the worker queue
+        p.start()
+        self.addCleanup(p.stop)
+        open(LOG, "w").close()
+        self.words = placed(generate.quest()[0])
+        control(tsv=tsv(self.words))   # the stand-in reads page 1 of the fictional report
+
+    def pages(self, jid):
+        d = os.path.dirname(jobs.preview_path(self.pid, jid))
+        return sorted(n for n in os.listdir(d) if n.startswith(os.path.basename(jobs.preview_path(self.pid, jid)) + ".p"))
+
+    def scan(self):
+        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
+        return jid, run(self.pid, jid)
+
+    def test_rows_have_their_places_and_the_page_is_sealed(self):
+        jid, j = self.scan()
+        self.assertEqual(j["state"], "preview", j)
+        self.assertTrue(all(len(r["box"]) == 4 and len(r["vbox"]) == 4 for r in j["scan"]["rows"]))
+        self.assertEqual(j["scan"]["pages"], [{"n": 1, "picture": True, "size": list(ocr.dimensions(SCAN_PNG)[0])}])
+        self.assertEqual(crypto.read_file(jobs.page_path(self.pid, jid, 1)), SCAN_PNG)
+        with open(jobs.page_path(self.pid, jid, 1), "rb") as f:
+            self.assertNotIn(SCAN_PNG[8:64], f.read(), "sealed")
+        self.assertEqual(json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))["scan"]["rows"], j["scan"]["rows"])
+
+    def test_a_value_box_holds_the_value_and_a_flag_right_after_it(self):   # addendum §5: "value and flag"; preflight P4
+        _, j = self.scan()
+        rows = {r["name"]: r for r in j["scan"]["rows"]}
+        right = lambda b: b[0] + b[2]   # noqa: E731
+        for name, value, flag in (("CREATININE", "1.32", "H"), ("HEMOGLOBIN", "11.4", "L"), ("GLUCOSE", "88", None)):
+            v, b = word(self.words, value, name), rows[name]["vbox"]
+            line = [w for w in self.words if abs(w["top"] - v["top"]) < 10]
+            end = word(self.words, flag, name) if flag else v
+            self.assertLess(b[0], v["left"], name)                            # padded on the left
+            self.assertGreater(right(b), end["left"] + end["width"], name)   # padded past the flag, or the value
+            after = min((w for w in line if w["left"] > end["left"]), key=lambda w: w["left"])
+            self.assertLess(right(b), after["left"], name)                  # and no further: the unit or range isn't in it
+            self.assertLessEqual(b[1], v["top"], name)
+            self.assertGreaterEqual(b[1] + b[3], v["top"] + v["height"], name)
+            x0 = min(w["left"] for w in line)
+            self.assertEqual(rows[name]["box"][0], x0, name)                # the whole line's box
+
+    def test_a_line_not_read_has_its_place(self):
+        word(self.words, "88", "GLUCOSE").update(text="SS")
+        control(tsv=tsv(self.words))
+        _, j = self.scan()
+        (u,) = j["scan"]["unread"]
+        g = word(self.words, "GLUCOSE", "GLUCOSE")
+        self.assertEqual((u["why"]["code"], u["box"][:2]), ("not_number", [g["left"], g["top"]]))
+        self.assertEqual(len(u["box"]), 4)
+
+    def test_pictures_go_with_the_preview(self):
+        for end in ("discard", "fail", "recover"):
+            jid, _ = self.scan()
+            self.assertEqual(self.pages(jid), [os.path.basename(jobs.page_path(self.pid, jid, 1))])
+            db = dbm.connect()
+            if end == "discard":
+                jobs.discard(db, self.pid, jid, None)
+            elif end == "fail":
+                db.execute("UPDATE jobs SET state='running' WHERE id=?", (jid,))
+                jobs.recover(db)
+            else:
+                db.execute("UPDATE jobs SET state='discarded' WHERE id=?", (jid,))
+                jobs.recover(db)
+            db.close()
+            self.assertEqual(self.pages(jid), [], end)
+            self.assertFalse(os.path.exists(jobs.preview_path(self.pid, jid)), end)
+
+    def test_pictures_of_a_waiting_review_survive_a_restart(self):   # preflight S1
+        jid, _ = self.scan()
+        stray = jobs.preview_path(self.pid, jid + 1000) + ".p1"   # no waiting job's: removed
+        crypto.write_file(stray, b"\x89PNG\r\n\x1a\n")
+        db = dbm.connect()
+        jobs.recover(db)
+        db.close()
+        self.assertEqual(self.pages(jid), [os.path.basename(jobs.page_path(self.pid, jid, 1))])
+        self.assertEqual(crypto.read_file(jobs.page_path(self.pid, jid, 1)), SCAN_PNG)
+        self.assertFalse(os.path.exists(stray))
+
+    def test_a_failed_read_removes_its_pictures(self):   # run()'s failure path, once the pictures are written
+        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
+        real, preview = crypto.write_file, jobs.preview_path(self.pid, jid)
+
+        def failing(path, data):   # weakened: a disk that fails on the preview's write, which nothing real causes on demand
+            if path == preview:
+                raise OSError("stand-in: no space left")
+            return real(path, data)
+        with mock.patch.object(crypto, "write_file", failing):
+            j = run(self.pid, jid)
+        self.assertEqual(j["state"], "failed")
+        self.assertEqual(self.pages(jid), [])
+        self.assertFalse(os.path.exists(preview))
+
+    def test_a_save_removes_its_pictures(self):   # _save's path: a text PDF's read needs no decision
+        with open(QUEST_PDF, "rb") as f:
+            doc = stored(self.pid, f.read(), "pdf")
+        with mock.patch.object(ocr, "TESSERACT", "off"):
+            j = run(self.pid, start(self.pid, doc, self.robin))
+        jid = j["id"]
+        crypto.write_file(jobs.page_path(self.pid, jid, 1), SCAN_PNG)   # as if a page of it had been recognised
+        self.assertEqual(save(self.pid, jid, self.robin)["state"], "done")
+        self.assertEqual(self.pages(jid), [])
+
+    def test_a_turned_jpeg_keeps_no_picture(self):
+        exif = b"\xff\xd8\xff\xe1\x00\x22Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00"
+        self.assertIsNone(ocr_lines.picture("jpg", exif + b"\0" * 20))
+        self.assertEqual(ocr_lines.picture("jpg", exif.replace(b"\x00\x06\x00\x00", b"\x00\x01\x00\x00") + b"\0" * 20)[0], "image/jpeg")
+        little = b"\xff\xd8\xff\xe1\x00\x22Exif\x00\x00II\x2a\x00\x08\x00\x00\x00\x01\x00\x12\x01\x03\x00\x01\x00\x00\x00\x03\x00\x00\x00"
+        self.assertIsNone(ocr_lines.picture("jpg", little + b"\0" * 20), "little-endian, turned 180")
+        self.assertEqual(ocr_lines.picture("jpg", b"\xff\xd8\xff\xe0\x00\x04ab" + b"\0" * 20)[0], "image/jpeg", "no EXIF: kept")
+
+    def test_a_cell_over_200_characters_is_a_line_not_read(self):   # preflight carried item 7
+        got = scanned(long_name)
+        self.assertNotIn(250, [len(r["name"]) for r in got["rows"]])
+        self.assertEqual([(u["why"]["code"], u["text"][:7]) for u in got["unread"]], [("not_result", "G" * 7)])
+        self.assertEqual(len(got["results"]), len(got["rows"]))
+        long_name(self.words)
+        control(tsv=tsv(self.words))
+        _, j = self.scan()
+        self.assertEqual(j["state"], "preview", j)
+        self.assertEqual([u["why"]["code"] for u in j["scan"]["unread"]], ["not_result"])
+        self.assertEqual(len(j["scan"]["rows"]), 19)
+
+
 @unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")   # weakened: the image has no httpx; it runs the real-Tesseract classes alone
 class Route(unittest.TestCase):
     @classmethod
