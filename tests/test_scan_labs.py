@@ -671,6 +671,21 @@ class Importer(unittest.TestCase):
                 self.assertEqual(reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))["problems"],
                                  [reg.SCAN_SHAPE])
 
+    def test_long_runs_of_specks_glued_to_cells_read_to_rows_to_check_not_the_shape_failure(self):   # the checks quote them
+        run = "." * 70   # four runs glued to a row's name, unit and lab code: quoted whole they'd pass the 300-character cap
+        pages = [list(p) for p in SCANNED]
+        k = next(i for i, t in enumerate(pages[0]) if t.strip().startswith("POTASSIUM"))
+        for w in ("POTASSIUM", "AMD"):
+            pages[0][k] = pages[0][k].replace(w, run + w + run if w == "POTASSIUM" else w + run)
+        pages[0][k] = pages[0][k].replace("mmol/L", "mmol/L" + run)
+        got = reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(pages))
+        self.assertEqual(got["problems"], [])
+        row = next(r for r in got["scan"]["rows"] if "POTASSIUM" in r["name"])
+        self.assertEqual((row["name"], row["value"], row["unit"]), (run + "POTASSIUM" + run, "4.3", "mmol/L" + run))   # as read
+        self.assertEqual([c["code"] for c in row["checks"]], ["stray"])
+        self.assertIn("…", row["checks"][0]["words"])
+        self.assertTrue(reg._scan_ok(got["scan"]) and reg._scan_covers(got["data"], got["scan"]))
+
     def test_every_result_of_an_honest_read_is_listed_to_check(self):   # the server's check (jobs._read) lets these through
         def recognised(change):
             ws = placed(generate.quest()[0])
