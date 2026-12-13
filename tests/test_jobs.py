@@ -1060,6 +1060,36 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200)
         self.remember(None)
 
+    def test_1164_the_file_goes_with_the_saves_done(self):
+        """(flaky tests, #1164) The file read is out of its upload in the transaction that says "done", not after it: once
+        the job is done Export everything no longer holds the upload back, so one taken in between would carry every row
+        of the file, the ones not chosen too. Seen as the job's preview is removed, the first thing after the commit."""
+        self.remember(None)
+        up = self.chooser()
+        jid = self.chosen_review(up)
+        seen, remove, looked = [], jobs._remove, threading.Event()
+
+        def look_then_remove(path):
+            if path == jobs.preview_path(self.pid, jid):
+                db = dbm.connect()
+                try:
+                    seen.append((db.execute("SELECT state FROM jobs WHERE id=?", (jid,)).fetchone()[0], self.upload_state(up),
+                                 [rel for u, rel, _ in uploads.stored_files(db, self.pid) if u == up]))
+                finally:
+                    db.close()
+                    looked.set()
+            remove(path)
+
+        # weakened: a spy: it calls the real _remove; the test reads the rows at the moment the save has committed
+        with mock.patch.object(jobs, "_remove", side_effect=look_then_remove):
+            j = self.wait(jid)
+            self.assertTrue(looked.wait(20), "the save removed its preview")   # after its commit: maybe after the poll saw "done"
+        self.assertEqual(j["state"], "done", j)
+        self.addCleanup(self.remember, None)   # undone even if the assert below fails, so the next save isn't "all here"
+        self.addCleanup(self.robin.post, f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H)
+        self.assertEqual(seen, [("done", "discarded", [])], "the job done, its file already out of what Export takes")
+        self.remember(None)
+
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
         try:
