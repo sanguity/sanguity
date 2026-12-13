@@ -1001,7 +1001,9 @@ plain on purpose (`AtRest`).
   held in memory only, PNG or JPEG by their own bytes, 25 MB each and 100 MB a document. A page's lines at most
   200,000 characters, each gap or indent at most 200 spaces (more: the page isn't read, `none` "words"), and so is a
   text page's layout text over that; the TSV is held whole (bounded by the pixel cap and the run's 120 seconds)
-  before the 8 MB check.
+  before the 8 MB check. What the reading child gives back of such a read (`scan_labs`, its rows and the lines not
+  read) is passed on only in the shape `importers._scan_ok` checks: at most 5,000 rows and 5,000 lines, each field's
+  type fixed, words at most 200 characters, a line's text 2,000, a reason's 300; else the job fails in words.
 - **At rest:** `document_text` encrypted; nothing decrypted is written to disk; a document read by its text is logged
   as opened.
 - **Review:** met (5.3.8, 6.1.1, 12.1.1, 12.2.1, 12.3.3). 5.3.8 corrected below: the app runs Tesseract and its own
@@ -1013,7 +1015,8 @@ plain on purpose (`AtRest`).
   `test_na_a_language_files_own_settings_are_cut_to_recognitions`, `test_o_downloading_a_language_only_when_turned_on`;
   `tests/test_scan_labs.py` `test_only_whole_word_rows_are_taken`, `test_a_words_text_is_cleaned_and_cut`,
   `test_more_than_twenty_thousand_words_is_none`, `test_twenty_thousand_words_quickly`,
-  `test_which_pages_keep_a_picture`, `test_nothing_is_left_on_disk`, the classes `Marks` and `Tolerant`;
+  `test_which_pages_keep_a_picture`, `test_nothing_is_left_on_disk`, `test_a_forged_scan_is_refused`,
+  `test_a_scan_out_of_shape_in_any_part_is_refused`, the classes `Marks` and `Tolerant`;
   the Documents tab's list (#1399): `tests/test_documents.py` `test_roles`, `test_not_logged`, `test_listing_reads_no_file`,
   `test_search_snippets`.
 

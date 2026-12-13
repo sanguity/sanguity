@@ -505,8 +505,13 @@ adds to the profile's records and never replaces them.
 - An importer with `READS_SCAN = True` (`scan_labs`, a stored document read again for its lab results, #1672) is
   never picked by `detect()`; `jobs.read_results()` copies the document into an upload of its own and names it. Its job
   first runs text recognition (`ocr.layout`) in the worker, shown as the stage "reading", and `importers.read` passes
-  `parse(files, scan=…)` the pages as strings and small numbers only (no pictures). Without a `scan`, `parse` reads a
-  PDF's own text and refuses a picture.
+  `parse(files, scan=…)` the pages as strings and small numbers only (no pictures): each page's `source`, `lines`,
+  `none` and, for a recognised page, `marks` (each line's words as `[start, end, confidence]`). `parse` reads them
+  through `scan_read` and returns `scan`, `{"rows", "unread"}`: each result as read with its marks in plain words
+  (`checks`), and each table line not read as a result with the reason. `importers.read` passes `scan` on only in the
+  shape `_scan_ok` checks (at most 5,000 of each, every field typed and capped); otherwise the job fails with "The
+  scan's rows weren't in the expected shape." Lines not read are no refusal: only a report with no row and no such
+  line is. Without a `scan`, `parse` reads a PDF's own text (its rows unmarked, no line listed) and refuses a picture.
 - A `ValueError` from `parse()` is shown to the person as it is, so word it for them. Anything else they see as "the
   importer stopped with an error", and its traceback goes to the app's log.
 - A failure at any point rolls the transaction back. A failed import leaves no records and no documents behind, and

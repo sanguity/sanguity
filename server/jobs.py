@@ -715,7 +715,8 @@ def reading_job(db, pid, doc):
 
 def _scan(mod, files):
     """The document read again by text recognition, as strings and small numbers only (the sandbox child takes plain
-    values, and nothing new is kept: the page pictures are dropped here). Failed, in words, when it can't be read."""
+    values, and nothing new is kept: the page pictures and boxes are dropped here): per page {"source", "lines",
+    "marks" (_marks), "none"}. Failed, in words, when it can't be read."""
     from . import ocr
     if len(files) != 1:
         raise Failed(mod.not_read("unreadable"))
@@ -723,8 +724,18 @@ def _scan(mod, files):
     got = ocr.layout(path, rel.rsplit(".", 1)[-1].lower(), ocr.in_use())
     if got["state"] != "read":
         raise Failed(mod.not_read(got.get("why")))
-    pages = [{"source": p["source"], "lines": [l["text"] for l in p["lines"]], "none": p["none"]} for p in got["pages"]]
+    pages = [{"source": p["source"], "lines": [l["text"] for l in p["lines"]], "marks": _marks(p), "none": p["none"]}
+             for p in got["pages"]]
     return {"pages": pages, "count": got["count"], "capped": got["capped"], "minutes": ocr.MAX_SECONDS // 60}
+
+
+def _marks(page):
+    """A recognised page's words, for scan_read's marks: per line [[start, end, confidence], ...] (None for a line
+    without its words); None for a page not read by text recognition. Only numbers: the boxes stay in the worker."""
+    if page.get("source") != "ocr":
+        return None
+    return [[[w["at"][0], w["at"][1], w["conf"]] for w in l["words"]] if isinstance(l.get("words"), list) else None
+            for l in page["lines"]]
 
 
 def read_results(db, pid, doc, uid, ip=None):

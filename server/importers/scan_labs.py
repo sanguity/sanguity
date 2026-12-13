@@ -8,16 +8,18 @@ so the records carry the same `pdf-labs:` keys: a report read twice, or once fro
 a duplicate. There is no `document` event (the document is already stored); each lab detail carries
 `"scan": {"doc": <the document's id>}` instead, the id being the file's name without its extension.
 
-Never a guessed value: on a page read by text recognition, a result whose value is printed as a number that can't be
-read, or as one or two letters alone, is left out with a warning naming its page and line. A text-layer page reads
-exactly as the PDF importer reads it.
+The pages are read through `scan_read` (addendum 2026-12-12 §2-4): on a page read by text recognition, stray marks are
+read past and a glued flag split, no character changed; each result comes back with its marks in plain words, and
+every table line not read as a result is listed. Never a guessed value: a result whose value is printed as a number
+that can't be read, or as one or two letters alone, is not a row but such a listed line (`not_number`). parse returns
+`{"data", "warnings", "scan": {"rows", "unread"}}`, the data built from every row as read. A text-layer page reads
+exactly as the PDF importer reads it, its rows unmarked (but a glued flag) and no line listed.
 
 Standard library only, like every importer.
 """
 import re
 
-from . import pdf_labs, pdf_layouts
-from .common import value_number
+from . import pdf_labs, pdf_layouts, scan_read
 
 NAME = "scan-labs"
 LABEL = "Lab results read from a scanned report"
@@ -52,10 +54,21 @@ def _none_warning(n, none):
     return f"Page {n} couldn't be read, so it was left out."
 
 
-def _doubtful(value, lay):
-    v = str(value)
-    return bool(pdf_layouts.is_number(v) and value_number(v, getattr(lay, "DECIMAL_COMMA", None)) is None
-                or re.fullmatch(r"[A-Za-z]{1,2}", v.strip()))
+def _layouts_for(lines, ocr):
+    """The layouts that recognise page 1's lines (pdf_labs._layout_for); on a recognised page each layout is also
+    shown the lines as scan_read reads them (stray marks read past, the headings matched through specks), so specks
+    on the table's headings don't stop the report being known."""
+    hits = pdf_labs._layout_for(pdf_labs._lines("\n".join(lines)))
+    if hits or not ocr:
+        return hits
+    for lay in pdf_layouts.layouts():
+        try:
+            if lay.recognise(pdf_labs._lines("\n".join(scan_read._heading(scan_read.unstray(scan_read._flat(t))[0], lay)
+                                                       for t in lines))):
+                hits.append(lay)
+        except Exception:
+            continue
+    return hits
 
 
 def parse(files, scan=None):
@@ -65,24 +78,25 @@ def parse(files, scan=None):
     rel, path = found[0]
     m = FILE.match(rel)
     doc, ext = m.group(1), m.group(2).lower()
-    warnings, sources = [], []
+    warnings, sources, marks = [], [], []
     if scan is None:
         if ext != "pdf":
             raise ValueError("A scanned picture is read by text recognition first.")
         try:
-            pages = pdf_labs._pages(rel, path)
+            pages = [pdf_labs._lines(t) for t in pdf_labs._pages(rel, path)]
         except ValueError as e:
             raise ValueError(str(e)) from None
-        sources = ["layer"] * len(pages)
+        sources, marks = ["layer"] * len(pages), [None] * len(pages)
     else:
         pages = []
         for n, p in enumerate(scan["pages"], 1):
             sources.append(p.get("source"))
+            marks.append(p.get("marks") if p.get("source") == "ocr" else None)
             if p.get("none"):
                 warnings.append(_none_warning(n, p["none"]))
-                pages.append("")
+                pages.append([])
             else:
-                pages.append("\n".join(p["lines"]))
+                pages.append(list(p["lines"]))
         k = len(pages)
         if scan.get("capped") == "pages":
             count = scan.get("count")
@@ -90,27 +104,20 @@ def parse(files, scan=None):
                             else f"Only its first {k} pages were read.")
         elif scan.get("capped") == "time":
             warnings.append(f"Reading stopped after {scan.get('minutes')} minutes, with {k} of its pages read.")
-    if not any(pdf_labs._lines(t) for t in pages if t):
+    if not any(str(t).strip() for p in pages for t in p):
         raise ValueError("No words were read from it, so it has no results to show.")
-    hits = pdf_labs._layout_for(pdf_labs._lines(pages[0] or ""))
+    hits = _layouts_for(pages[0], sources[:1] == ["ocr"])
     if not hits:
         raise ValueError(f"It isn't a lab report layout Sanguity knows. It can read reports from {pdf_labs._labels()}.")
     if len(hits) != 1:
         labels = ", ".join(h.LABEL for h in hits)
         raise ValueError(f"It looks like more than one lab's layout ({labels}), so it wasn't read.")
     lay = hits[0]
-    at = []
-    results, meta, problems = pdf_labs._read_report(REL, pages, lay, at=at)
-    warnings += pdf_labs._report_warnings(REL, lay, problems, where="the document")
-    kept = []
-    for r, (p, n) in zip(results, at):
-        if sources[p - 1] == "ocr" and _doubtful(r["value"], lay):
-            warnings.append(f"Page {p} line {n}: the value {r['value']!r} of {r['name']} couldn't be read for certain, "
-                            "so it was left out. Check it in the document.")
-        else:
-            kept.append(r)
-    if not kept:
+    got = scan_read.read(pages, sources, marks, lay)
+    warnings += pdf_labs._report_warnings(REL, lay, got["problems"], where="the document")
+    if not got["rows"] and not got["unread"]:
         raise ValueError(f"It looks like a {lay.LABEL} report, but no results could be read from it.")
-    report = {"rel": REL, "layout": lay, "results": kept, "meta": meta, "digest": pdf_labs._sha16(path)}
+    report = {"rel": REL, "layout": lay, "results": got["results"], "meta": got["meta"],
+              "digest": pdf_labs._sha16(path)}
     data = pdf_labs._build([report], warnings, document=False, scan={"doc": doc})
-    return {"data": data, "warnings": warnings}
+    return {"data": data, "warnings": warnings, "scan": {"rows": got["rows"], "unread": got["unread"]}}
