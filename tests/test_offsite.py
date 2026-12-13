@@ -1022,7 +1022,7 @@ class NoLeaks(unittest.TestCase):
 
     def test_no_secret_in_logs_or_errors(self):
         dk = crypto.keyring.load()[0]; e, ws = offsite.new_phrase(); kp = offsite.phrase_key(e); ko = offsite.outer_key(dk)
-        secrets_ = [x for k in (dk, ko, kp, e) for x in (k.hex(), base64.b64encode(k).decode(), repr(k))] + ws
+        secrets_ = [x for k in (dk, ko, kp, e) for x in (k.hex(), base64.b64encode(k).decode(), repr(k))]
         texts = []
         with self.assertNoLogs(level="DEBUG"):
             s = offsite.seal_file(self.backup, self.out("n.sge")); texts.append(repr(s))
@@ -1037,7 +1037,28 @@ class NoLeaks(unittest.TestCase):
         blob_text = "\n".join(texts)
         for sec in secrets_:
             self.assertNotIn(sec, blob_text)
+        # weakened: a phrase word is a common English word ("cover" is inside "recovery", "open" in a fixed message), so
+        # a single word is a leak only as a whole word outside the module's own messages and repr names; the joined
+        # phrase and every pair of adjacent words are still looked for anywhere in the raw text.
+        for run in [" ".join(ws)] + [" ".join(ws[i:i + 2]) for i in range(len(ws) - 1)]:
+            self.assertNotIn(run, blob_text)
+        own = self.own_text(blob_text)
+        for w in ws:
+            self.assertIsNone(re.search(r"(?<![\w-])" + re.escape(w) + r"(?![\w-])", own), f"phrase word {w!r} in {own!r}")
         self.assertNotIn(ko, crypto._ciphers); self.assertNotIn(kp, crypto._ciphers)
+
+    @staticmethod
+    def own_text(text):
+        """text without offsite's and crypto's own fixed messages (their string literals with a space in them) and
+        without the names in a repr (Sealed(, size=), so what is left is only what a call put in it."""
+        fixed = set()
+        for mod in (offsite, crypto):
+            with open(mod.__file__, encoding="utf-8") as f:
+                fixed |= {n.value for n in ast.walk(ast.parse(f.read()))
+                          if isinstance(n, ast.Constant) and isinstance(n.value, str) and " " in n.value.strip()}
+        for s in sorted(fixed, key=len, reverse=True):
+            text = text.replace(s, "\n")
+        return re.sub(r"\b[A-Za-z_]\w*(?=[=(])", " ", text)
 
     def test_a_wrong_length_secret_is_not_echoed(self):
         """A key or entropy of the wrong length, cut from a real one, is refused without its bytes in the error."""
