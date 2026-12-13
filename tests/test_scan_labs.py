@@ -1181,6 +1181,13 @@ def long_name(ws):   # GLUCOSE's name read as two words of 125 and 124 character
     ws.append(h)
 
 
+def letter_png(w=round(612 * S), h=round(792 * S)):   # a blank US letter page at 200 dpi, as wide as placed() puts its words
+    raw = b"".join(b"\x00" + b"\xff" * w for _ in range(h))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))   # noqa: E731
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
 class Pictures3(unittest.TestCase):
     """(scanned lab results 3) Each value's place on the page, and the page's picture sealed beside the preview and
     gone with it."""
@@ -1204,8 +1211,8 @@ class Pictures3(unittest.TestCase):
         d = os.path.dirname(jobs.preview_path(self.pid, jid))
         return sorted(n for n in os.listdir(d) if n.startswith(os.path.basename(jobs.preview_path(self.pid, jid)) + ".p"))
 
-    def scan(self):
-        jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.robin)
+    def scan(self, picture=SCAN_PNG):
+        jid = start(self.pid, stored(self.pid, picture, "png"), self.robin)
         return jid, run(self.pid, jid)
 
     def test_rows_have_their_places_and_the_page_is_sealed(self):
@@ -1219,7 +1226,7 @@ class Pictures3(unittest.TestCase):
         self.assertEqual(json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))["scan"]["rows"], j["scan"]["rows"])
 
     def test_a_value_box_holds_the_value_and_a_flag_right_after_it(self):   # addendum §5: "value and flag"; preflight P4
-        _, j = self.scan()
+        _, j = self.scan(letter_png())   # (scanned lab results 3: a page as wide as the words placed on it, now that a value box stops at its edge; setup only)
         rows = {r["name"]: r for r in j["scan"]["rows"]}
         right = lambda b: b[0] + b[2]   # noqa: E731
         for name, value, flag in (("CREATININE", "1.32", "H"), ("HEMOGLOBIN", "11.4", "L"), ("GLUCOSE", "88", None)):
@@ -1602,6 +1609,18 @@ class Decide(unittest.TestCase):
         db.close()
         self.assertEqual(self.refused(jid, {"confirm": [r]}), (409, "This import was cancelled."))
 
+    def test_a_text_pdfs_rows_as_read_and_an_older_review_take_no_decision(self):
+        with mock.patch.object(ocr, "TESSERACT", "off"):   # a PDF's own text: nothing to decide, nothing to undo
+            t = run(self.pid, start(self.pid, stored(self.pid, open(QUEST_PDF, "rb").read(), "pdf"), self.robin))
+        r = t["scan"]["rows"][0]["ref"]
+        self.assertEqual(self.refused(t["id"], {"confirm": [r]}), (400, jobs.DECIDED_ALREADY))
+        self.assertEqual(self.refused(t["id"], {"undo": [r, "h1"]})[0], 400)
+        jid, _ = self.read()
+        held = self.held(jid)
+        del held["scan"]["report"]   # as slice 2 held it
+        crypto.write_file(jobs.preview_path(self.pid, jid), json.dumps(held).encode())
+        self.assertEqual(self.refused(jid, {"confirm": ["r1"]}), (409, jobs.READ_BEFORE))
+
     def test_only_decided_words_let_a_save_through(self):   # preflight C1: an allow-list, never "anything but to check"
         jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
         u = j["scan"]["unread"][0]["ref"]
@@ -1693,7 +1712,7 @@ class Decide(unittest.TestCase):
         self.assertEqual(j["state"], "preview", j)
         held = self.held(jid)
         self.assertNotIn("FORGED", json.dumps(held["data"]))
-        self.assertEqual(held["data"], scan_labs.rebuild(held["scan"])[0])
+        self.assertEqual(held["data"], json.loads(json.dumps(scan_labs.rebuild(held["scan"])[0])))
         self.finish(jid, j)
         self.assertEqual(save(self.pid, jid, self.robin)["state"], "done")
         db = dbm.connect()
