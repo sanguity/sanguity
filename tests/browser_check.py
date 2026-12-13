@@ -24045,6 +24045,18 @@ def main():
                 settle(400)
                 js("document.getElementById('series').scrollTop = 0; scrollTo(0, 0)")   # (a row under the sticky header is "partly obscured")
                 settle(200)
+                if w1696 == 375:
+                    # #1738: on a phone the panel's box, beside its heading, keeps a 44 px target: its label's see-through
+                    # ::after, every point of it taking the touch (inside the list, which clips), the box itself as before
+                    t1738 = js("""(() => { const a = document.querySelector('%s'), l = a.closest('label.grp-all-b'); if (!l) return null;
+                      a.scrollIntoView({block: 'center'}); const r = l.getBoundingClientRect(), s = getComputedStyle(l, '::after'), w = parseFloat(s.width), h = parseFloat(s.height);
+                      const x0 = r.left + parseFloat(s.left), y0 = (r.top + r.bottom) / 2 - h / 2, hit = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === l || l.contains(e)) || [Math.round(x), Math.round(y), e && (e.tagName + '.' + e.className)]; };
+                      const b = a.getBoundingClientRect();
+                      return {w, h, box: [Math.round(b.width), Math.round(b.height)], hits: [[x0 + 1, y0 + 1], [x0 + w - 1, y0 + 1], [x0 + 1, y0 + h - 1], [x0 + w - 1, y0 + h - 1], [x0 + w / 2, y0 + h / 2]].map(([x, y]) => hit(x, y))}; })()""" % ALL1696)
+                    check("…at 375 px the panel's box beside its heading has a 44 px target (#1738), the box its own size",
+                          t1738 and t1738["w"] >= 44 and t1738["h"] >= 44 and all(x is True for x in t1738["hits"]) and t1738["box"] == [13, 13], t1738)
+                    js("document.getElementById('series').scrollTop = 0; scrollTo(0, 0)")   # (back at the top for axe, as above)
+                    settle(200)
                 for theme1696 in ("light", "dark"):
                     js(f"document.documentElement.dataset.theme = '{theme1696}'")
                     bad1696, other1696 = axe_check(page, f"labs panel checkbox, {theme1696}, {w1696} px")
