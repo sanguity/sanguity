@@ -1892,6 +1892,143 @@ class Route(unittest.TestCase):
         self.assertEqual(self.robin.post(self.url(doc)).status_code, 403)                        # no X-Sanguity: main.guard
 
 
+@unittest.skipUnless(TestClient, "no httpx here: the image runs RealTesseract and RealTesseractJob alone")   # weakened: the image has no httpx; it runs the real-Tesseract classes alone
+class Route3(unittest.TestCase):
+    """(scanned lab results 3) POST .../jobs/{jid}/scan, the decisions, and GET .../scan/page/{n}, a page's sealed
+    picture: an editor's or an owner's, while the read waits in its review."""
+    @classmethod
+    def setUpClass(cls):
+        cls.uid, _, cls.other = ready()
+        cls.ctx = TestClient(main.app, base_url="http://testserver").__enter__()   # lifespan: the worker
+        cls.robin, cls.kim, cls.lee = (Route.login(n) for n in ("robin", "kim", "lee"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        db = dbm.connect()   # a profile of its own for each test: what one saves is no duplicate for the next
+        self.pid = prof.create_profile(db, "Robin's decision copy (fictional)", owner_id=self.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["kim"], self.pid))
+        db.close()
+        p = mock.patch.object(jobs, "_q", None)   # weakened: each job run here, in turn (run), not on the worker queue
+        p.start()
+        self.addCleanup(p.stop)
+        control(tsv=tsv(placed(generate.quest()[0])))
+        self.jid = start(self.pid, stored(self.pid, SCAN_PNG, "png"), self.uid["robin"])
+        self.job = run(self.pid, self.jid)
+        self.assertEqual((self.job["state"], self.job["importer"]), ("preview", "scan-labs"), self.job)
+
+    def url(self, pid=None, jid=None):
+        return f"/api/profiles/{pid or self.pid}/jobs/{jid or self.jid}/scan"
+
+    def page(self, pid=None, jid=None, n=1):
+        return f"{self.url(pid, jid)}/page/{n}"
+
+    def plain(self):   # a row with no check on it: one that can be confirmed on its own, or with others
+        return next(r["ref"] for r in self.job["scan"]["rows"] if r["state"] == "to check" and not r["checks"])
+
+    def test_an_editor_decides_and_gets_the_job(self):
+        ref = self.plain()
+        r = self.robin.post(self.url(), json={"confirm": [ref]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        j = r.json()
+        self.assertEqual((j["id"], j["state"]), (self.jid, "preview"))
+        self.assertEqual(next(x["state"] for x in j["scan"]["rows"] if x["ref"] == ref), "confirmed")
+        r = self.robin.post(self.url(), json={"confirm": ["h1"], "undo": [ref]}, headers=H)   # each part optional; the header is "h1"
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["scan"]["report"]["state"], "confirmed")
+        self.assertEqual(next(x["state"] for x in r.json()["scan"]["rows"] if x["ref"] == ref), "to check")
+
+    def test_a_decision_refused_is_its_error_and_changes_nothing(self):
+        r = self.robin.post(self.url(), json={"confirm": ["no-such-ref"]}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, jobs.NOT_HELD))
+        self.assertEqual(self.robin.post(self.url(), json={}, headers=H).status_code, 400)   # nothing decided
+        self.assertEqual(run(self.pid, self.jid)["scan"], self.job["scan"])
+
+    def test_the_body_is_bounded(self):
+        many = [f"r{i}" for i in range(2 * reg.MAX_SCAN_ITEMS + 1)]
+        for body in ({"confirm": many}, {"leave": many}, {"undo": many}, {"confirm": ["x" * 41]},
+                     {"change": {"x" * 41: {"value": "1"}}}, {"add": {"x" * 41: {"name": "A"}}}, {"nothing": ["h1"]}):
+            r = self.robin.post(self.url(), json=body, headers=H)
+            self.assertTrue(r.status_code in (400, 422), (r.status_code, str(body)[:60]))
+        self.assertEqual(self.robin.post(self.url(), json={"confirm": [self.plain()]}, headers=H).status_code, 200)
+
+    def test_a_viewer_is_refused_both(self):
+        self.assertEqual(self.kim.post(self.url(), json={"confirm": [self.plain()]}, headers=H).status_code, 403)
+        self.assertEqual(self.kim.get(self.page()).status_code, 403)
+        self.assertEqual(run(self.pid, self.jid)["scan"], self.job["scan"], "nothing decided")
+
+    def test_a_job_of_another_profile_is_not_found(self):
+        ref = self.plain()
+        self.assertEqual(self.lee.post(self.url(), json={"confirm": [ref]}, headers=H).status_code, 404)   # robin's profile, not lee's
+        self.assertEqual(self.lee.get(self.page()).status_code, 404)
+        self.assertEqual(self.lee.post(self.url(self.other), json={"confirm": [ref]}, headers=H).status_code, 404)   # robin's job under lee's profile
+        self.assertEqual(self.lee.get(self.page(self.other)).status_code, 404)
+        self.assertEqual(self.robin.get(self.page(jid=self.jid + 1000)).status_code, 404)
+        self.assertEqual(self.robin.post(self.url(jid=self.jid + 1000), json={"confirm": [ref]}, headers=H).status_code, 404)
+
+    def test_a_job_no_longer_in_its_review_is_a_conflict(self):
+        ref = self.plain()
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{self.jid}/discard", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.robin.post(self.url(), json={"confirm": [ref]}, headers=H).status_code, 409)
+        self.assertEqual(self.robin.get(self.page()).status_code, 409)
+
+    def test_a_job_that_is_not_a_scan_has_no_pages(self):
+        db = dbm.connect()   # the fictional Quest PDF imported as pdf-labs, waiting in its review
+        up = uploads.create(db, self.pid, self.uid["robin"])
+        with open(QUEST_PDF, "rb") as f:
+            uploads.add_file(db, self.pid, up, "quest-report.pdf", f)
+        uploads.finish(db, self.pid, up)
+        jid = jobs.submit(db, self.pid, up, self.uid["robin"], "pdf-labs")
+        db.close()
+        self.assertEqual(run(self.pid, jid)["state"], "preview")
+        self.assertEqual(self.robin.get(self.page(jid=jid)).status_code, 409)
+        self.assertEqual(self.robin.post(self.url(jid=jid), json={"confirm": ["h1"]}, headers=H).status_code, 409)
+
+    def test_the_page_is_its_picture_and_never_kept_by_a_browser(self):
+        r = self.robin.get(self.page())
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.content, SCAN_PNG)
+        self.assertEqual(r.headers["content-type"], "image/png")
+        self.assertEqual(r.headers["cache-control"], "no-store")
+        self.assertEqual(r.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(r.headers["content-security-policy"], main.DOC_CSP)
+        self.assertEqual(self.robin.get(self.page()).content, crypto.read_file(jobs.page_path(self.pid, self.jid, 1)))
+
+    def test_a_pictures_type_is_read_from_its_bytes(self):
+        jpeg = b"\xff\xd8\xff\xe0" + b"fictional"
+        crypto.write_file(jobs.page_path(self.pid, self.jid, 1), jpeg)   # a page picture as a JPEG would be sealed
+        r = self.robin.get(self.page())
+        self.assertEqual((r.status_code, r.headers["content-type"], r.content), (200, "image/jpeg", jpeg))
+
+    def test_a_page_the_job_has_no_picture_of_is_not_found(self):
+        self.assertEqual(self.job["scan"]["pages"][0]["n"], 1)
+        for n in (2, 0, -1, 999):
+            self.assertEqual(self.robin.get(self.page(n=n)).status_code, 404, n)
+        self.assertEqual(self.robin.get(self.page(n="one")).status_code, 422)
+
+    def test_a_page_without_a_picture_is_not_found(self):
+        db = dbm.connect()
+        try:   # weakened: a page the read kept no picture of (a text PDF's) is made here by saying so in the sealed summary
+            s = json.loads(crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (self.jid,)).fetchone()[0]))
+            s["scan"]["pages"][0]["picture"] = False
+            db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps(s)), self.jid))
+        finally:
+            db.close()
+        self.assertEqual(self.robin.get(self.page()).status_code, 404)
+
+    def test_no_x_sanguity_is_refused_on_the_post_alone(self):
+        self.assertEqual(self.robin.post(self.url(), json={"confirm": [self.plain()]}).status_code, 403)   # main.guard
+        self.assertEqual(self.robin.get(self.page()).status_code, 200)   # a GET needs none
+
+    def test_no_session_is_refused_both(self):
+        anon = TestClient(main.app, base_url="http://testserver")
+        self.assertEqual(anon.post(self.url(), json={"confirm": ["h1"]}, headers=H).status_code, 401)
+        self.assertEqual(anon.get(self.page()).status_code, 401)
+
+
 class Tolerant(unittest.TestCase):
     def test_lone_marks_go_and_columns_stay(self):
         self.assertEqual(scan_read.unstray("   ; GLUCOSE    ‘  88   65-99 mg/dL   AMD")[:2],
