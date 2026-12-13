@@ -1216,13 +1216,14 @@ class Pictures3(unittest.TestCase):
         return jid, run(self.pid, jid)
 
     def test_rows_have_their_places_and_the_page_is_sealed(self):
-        jid, j = self.scan()
+        picture = letter_png()   # (fix round 1: a page as wide as the words placed on it, now that a box wholly past its edge is none; setup only)
+        jid, j = self.scan(picture)
         self.assertEqual(j["state"], "preview", j)
         self.assertTrue(all(len(r["box"]) == 4 and len(r["vbox"]) == 4 for r in j["scan"]["rows"]))
-        self.assertEqual(j["scan"]["pages"], [{"n": 1, "picture": True, "size": list(ocr.dimensions(SCAN_PNG)[0])}])
-        self.assertEqual(crypto.read_file(jobs.page_path(self.pid, jid, 1)), SCAN_PNG)
+        self.assertEqual(j["scan"]["pages"], [{"n": 1, "picture": True, "size": list(ocr.dimensions(picture)[0])}])
+        self.assertEqual(crypto.read_file(jobs.page_path(self.pid, jid, 1)), picture)
         with open(jobs.page_path(self.pid, jid, 1), "rb") as f:
-            self.assertNotIn(SCAN_PNG[8:64], f.read(), "sealed")
+            self.assertNotIn(picture[8:64], f.read(), "sealed")
         self.assertEqual(json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))["scan"]["rows"], j["scan"]["rows"])
 
     def test_a_value_box_holds_the_value_and_a_flag_right_after_it(self):   # addendum §5: "value and flag"; preflight P4
@@ -1762,7 +1763,7 @@ class Decide(unittest.TestCase):
         db = dbm.connect()
         self.assertNotIn(b"FORGED", records.served(db, self.pid))
         db.close()
-        for k, change in enumerate((lambda o: o["scan"]["rows"][0].update(t="2999-01-01T12:00:00"),
+        for k, change in enumerate((lambda o: o["scan"]["rows"][0].update(t="2026-13-01T12:00:00"),   # (a day ahead is questioned instead: fix round 1, I2)
                                     lambda o: o["scan"]["rows"][0].update(t="03/14/2026"),
                                     lambda o: o["scan"]["report"].update(layout="nope"),
                                     lambda o: o["scan"]["report"].update(specimen="ANOTHER REPORT'S"))):
