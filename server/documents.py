@@ -116,11 +116,12 @@ def disposition(name):
 
 
 def listing(db, pid):
-    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size"}]}, newest
-    first (then by id): GET /api/profiles/{pid}/documents. One query for the rows and their text's state, and a file's
+    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size", "delete"}]},
+    newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its own, "ok",
+    or why not ("import", "bill"; doc_add.why_not, documents 2). One query for the rows and their text's state, and a file's
     first 19 bytes for its size: no file is read (1,000 documents answer at once). A document the records link to that
     has no row (removed by hand) isn't listed; a row whose file is gone is, with no size (its download is a 404)."""
-    from . import crypto, ocr, records
+    from . import crypto, doc_add, ocr, records
     got = records.document_list(db, pid)
     if got is None:
         return {"rev": None, "docs": []}
@@ -130,7 +131,7 @@ def listing(db, pid):
         for r in db.execute("""SELECT d.id, d.ext, d.path, t.state, t.tries, t.pages FROM documents d
                                LEFT JOIN document_text t ON t.doc_id = d.id WHERE d.profile_id=?""", (pid,)):
             rows[r["id"]] = r
-    out = []
+    out, why = [], doc_add.why_not(db, pid, doc_list)
     for doc, x in doc_list.items():
         r = rows.get(doc)
         if r is None:
@@ -139,7 +140,7 @@ def listing(db, pid):
         text = ocr.text_state(r["ext"], r["state"], r["tries"])
         out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,
-                    "size": crypto.plain_size(path) if path else None, "_t": x["t"] or ""})
+                    "size": crypto.plain_size(path) if path else None, "delete": why.get(doc, "import"), "_t": x["t"] or ""})
     out.sort(key=lambda d: d["doc"])
     out.sort(key=lambda d: d["_t"], reverse=True)
     for d in out:
