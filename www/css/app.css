@@ -2192,11 +2192,17 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 .grp-all-l{cursor:pointer;display:inline-flex;align-items:center}
 .series-list .grp-h{display:flex;align-items:center;padding:var(--sp-3) var(--card-pad) var(--sp-1)}   /* a panel's checkbox and its heading on one row, the box not in the heading (#1738) */
 .series-list .grp-h>.grp{padding:0;flex:1 1 auto;min-width:0}
+.grp-h>.grp-all-b{display:inline-flex;align-items:center;position:relative;cursor:pointer;margin-right:var(--sp-2)}
+.grp-all-b>.grp-all{margin:0;position:relative;z-index:1}   /* its gap on the label, so the label is the box's size; over its label's ::after target */
 .grp-other-w{position:relative}
 .grp-other-w>.grp-all-o{position:absolute;left:calc(var(--card-pad) - var(--sp-1));top:var(--sp-2);z-index:1;display:flex;align-items:center;justify-content:center;min-width:var(--sp-5);min-height:var(--sp-5);cursor:pointer}   /* Other's, beside its summary, a 24 px target (WCAG 2.5.8) */
 .grp-all-o>.grp-all{width:var(--sp-5);height:var(--sp-5);margin:0}
 .grp-other-w .grp-other>summary{padding-left:calc(var(--card-pad) + var(--sp-5) + var(--sp-1))}
 @media (max-width:640px),(pointer:coarse){ .grp-all-l,.grp-other-w>.grp-all-o{min-height:44px;min-width:44px} .grp-other-w>.grp-all-o{top:0} }   /* a finger's target, as the rest (#258) */
+/* a panel's box beside its heading (#1738): its 44 px target around it, not in the row: the box and its row keep their
+   size and place, and a see-through ::after takes the touch (as the ✎'s, .rename-btn), from 8 px left of the box, inside
+   the list (which clips), over the start of the panel's name (a label for the same box) */
+@media (max-width:640px),(pointer:coarse){ .grp-h>.grp-all-b::after{content:"";position:absolute;width:44px;height:44px;left:calc(var(--sp-2) * -1);top:50%;translate:0 -50%} }
 .series-list summary.grp:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .grp-n{font-weight:var(--fw-regular);color:var(--muted)}
 .tiles>.lab-panel{grid-column:1/-1;margin:var(--sp-1) 0 var(--sp-2)}
