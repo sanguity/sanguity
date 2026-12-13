@@ -1556,6 +1556,7 @@ def stale_error_check(browser, base, cookies, check, db_path):
     from server import crypto as crypto1744, twofactor as tf1744
     db = sqlite3.connect(db_path, timeout=30)
     had_totp = db.execute("SELECT totp_secret FROM users WHERE username=?", (USER,)).fetchone()[0]
+    verified = db.execute("SELECT id, verified_at FROM sessions").fetchall()   # put back after, so later checks see the same freshness
     try:
         if not had_totp:   # (a second account makes an admin need a second factor of their own)
             db.execute("UPDATE users SET totp_secret=? WHERE username=?", (crypto1744.enc(tf1744.new_secret()), USER))
@@ -1611,6 +1612,7 @@ def stale_error_check(browser, base, cookies, check, db_path):
         db.execute("DELETE FROM users WHERE username='rm1744'")
         if not had_totp:
             db.execute("UPDATE users SET totp_secret=NULL WHERE username=?", (USER,))
+        db.executemany("UPDATE sessions SET verified_at=? WHERE id=?", [(v, i) for i, v in verified])
         db.commit()
         db.close()
         ctx.close()
