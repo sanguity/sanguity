@@ -1194,6 +1194,69 @@ class Jobs(unittest.TestCase):
             self.assertEqual((got["state"], got["import_id"]), ("done", None), got)
             self.assertEqual(seen, [("done", "discarded", [])], "the first pull saved, its upload already out")
 
+    def test_1826_an_upload_that_cant_be_taken_out_still_lets_its_job_end(self):
+        """(#1826) The upload's take-out reads its manifest; one that can't be taken out (unreadable, a database error)
+        never keeps its job going: a failed read still ends "failed" (never left "running" for the page to poll), a
+        Discard still answers, and the 7-day sweep goes on to the next job. Its upload is discarded after the commit, as
+        before #1826. And a failure is logged even if what runs after its commit raises."""
+        self.remember(None)
+        self.addCleanup(self.remember, None)
+        bad, take_out = set(), uploads.take_out
+
+        def unreadable(db, pid, upload_id, rels=None):
+            if upload_id in bad:
+                raise ValueError("an unreadable manifest, made up for the test")
+            return take_out(db, pid, upload_id, rels)
+
+        # weakened: the failure is injected; the test is that the job still ends and the others still go
+        with mock.patch.object(uploads, "take_out", side_effect=unreadable):
+            with self.subTest("a failed read"):
+                up = self.upload({"boom.txt": "x"})
+                bad.add(up)
+                j = self.wait(self.start(up))
+                self.assertEqual(j["state"], "failed", j)
+                self.upload_gone(up)
+                self.assertEqual(self.upload_state(up), "discarded")
+            with self.subTest("Discard"):
+                up = self.chooser()
+                jid = self.start(up)
+                self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+                bad.add(up)
+                self.discard(jid)
+                self.assertEqual(self.until(jid, ("discarded",))["state"], "discarded")
+                self.assertEqual(self.upload_state(up), "discarded")
+            with self.subTest("the 7-day sweep, one bad upload among good ones"):
+                ups = [self.chooser() for _ in range(3)]
+                jids = [self.start(u) for u in ups]
+                for jid in jids:
+                    self.assertEqual(self.wait(jid, confirm=False)["state"], "preview")
+                bad.add(ups[0])   # the first swept
+                db = dbm.connect()
+                try:
+                    self.assertGreaterEqual(jobs.sweep_waiting(db, now=dbm.now() + 8 * 86400), 3)
+                    self.assertEqual([db.execute("SELECT state FROM jobs WHERE id=?", (j,)).fetchone()[0] for j in jids],
+                                     ["discarded"] * 3)
+                finally:
+                    db.close()
+                self.assertEqual([self.upload_state(u) for u in ups], ["discarded"] * 3)
+        with self.subTest("a failure logged though what runs after its commit raises"):
+            up = self.upload({"boom.txt": "x"})
+            remove = jobs._remove
+
+            def refuses(path):
+                if os.path.dirname(path) == os.path.dirname(jobs.preview_path(self.pid, 1)):
+                    raise OSError("a preview that can't be removed, made up for the test")
+                remove(path)
+
+            # weakened: the failure is injected; the test is that the job's failure is still logged
+            with mock.patch.object(jobs, "_remove", side_effect=refuses), self.assertLogs("sanguity.jobs", "ERROR") as logged:
+                j = self.wait(self.start(up))
+                end = time.time() + 10
+                while time.time() < end and not any("failed while" in m for m in logged.output):
+                    time.sleep(0.05)
+            self.assertEqual(j["state"], "failed", j)
+            self.assertTrue(any(f"import job {j['id']} " in m and "failed while" in m for m in logged.output), logged.output)
+
     def test_z_interrupted_jobs_fail_at_start_up(self):   # last: it restarts the app
         db = dbm.connect()
         try:
