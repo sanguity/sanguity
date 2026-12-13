@@ -280,12 +280,15 @@ class Document:
 
 DPI = 150   # a photo's pixels to the page's size: 150 to the inch
 ROTATIONS = (0, 90, 180, 270)
+MAX_SIDE = 14400 * DPI // 72   # a page's side in pixels: PDF 1.4 allows a page of at most 14400 points a side
+FRAMES = (0xC0, 0xC1, 0xC2)    # baseline and progressive (Huffman) frames, which every PDF reader's DCTDecode reads
 _COLOURS = {1: b"/DeviceGray", 3: b"/DeviceRGB"}
 
 
 def _frame(data):
     """(width, height, bits, components) from a JPEG's frame header, walking its markers as ocr._jpeg does; ValueError
-    when it isn't a JPEG or has no frame header before its picture."""
+    when it isn't a JPEG, has no frame header before its picture, or its frame is other than baseline or progressive
+    (FRAMES: a lossless, hierarchical or arithmetic-coded one isn't read by every PDF reader)."""
     if data[:3] != b"\xff\xd8\xff":
         raise ValueError("not a JPEG")
     i, n = 2, len(data)
@@ -308,6 +311,8 @@ def _frame(data):
             if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):   # a frame's start
                 if size < 8 or i + 10 > n:
                     break
+                if m not in FRAMES:
+                    raise ValueError("a JPEG of a kind other than baseline or progressive")
                 bits, h, w, comps = struct.unpack(">BHHB", data[i + 4:i + 10])
                 return w, h, bits, comps
             i += 2 + size
@@ -320,14 +325,32 @@ def _points(px):
     return b"%d.%02d" % divmod(hundredths, 100) if hundredths % 100 else b"%d" % (hundredths // 100)
 
 
+def check_page(jpeg, rotate=0):
+    """ValueError, saying why, when a JPEG can't be a page of from_jpegs: no frame header, a frame other than baseline or
+    progressive, other than 8 bits, other than 1 (grey) or 3 (colour) components, a side of 0 or longer than MAX_SIDE
+    (the page would be over PDF 1.4's 14400 points), or a rotation other than 0, 90, 180 or 270."""
+    w, h, bits, comps = _frame(jpeg)
+    if bits != 8:
+        raise ValueError("a JPEG of other than 8 bits")
+    if comps not in _COLOURS:
+        raise ValueError("a JPEG of other than 1 or 3 components")
+    if not w or not h:
+        raise ValueError("a JPEG without its size in its frame header")
+    if w > MAX_SIDE or h > MAX_SIDE:
+        raise ValueError(f"a JPEG more than {MAX_SIDE} pixels a side: its page would be over 14400 points")
+    if type(rotate) is not int or rotate not in ROTATIONS:
+        raise ValueError("a page turned other than 0, 90, 180 or 270 degrees")
+
+
 def from_jpegs(pages):
     """One PDF of [(jpeg bytes, rotate)], a page each, in order: the JPEG an image (/DCTDecode) whose stream is its bytes
     unchanged, drawn over the whole page, which is its pixels at DPI; rotate (0, 90, 180 or 270) the page's /Rotate.
     No information dictionary and no dates, so the same pages give the same bytes. ValueError for an empty list, a JPEG
-    without a frame header, one of other than 8 bits or of other than 1 (grey) or 3 (colour) components, or another
-    rotation."""
+    that can't be a page (check_page), before anything is written."""
     if not pages:
         raise ValueError("no pages")
+    for jpeg, rotate in pages:
+        check_page(jpeg, rotate)
     objs = []   # object n is objs[n - 1]
 
     def add(body):
@@ -338,15 +361,7 @@ def from_jpegs(pages):
     parent = add(None)
     kids = []
     for jpeg, rotate in pages:
-        w, h, bits, comps = _frame(jpeg)
-        if bits != 8:
-            raise ValueError("a JPEG of other than 8 bits")
-        if comps not in _COLOURS:
-            raise ValueError("a JPEG of other than 1 or 3 components")
-        if not w or not h:
-            raise ValueError("a JPEG without its size in its frame header")
-        if rotate not in ROTATIONS:
-            raise ValueError("a page turned other than 0, 90, 180 or 270 degrees")
+        w, h, _, comps = _frame(jpeg)
         W, H = _points(w), _points(h)
         draw = b"q " + W + b" 0 0 " + H + b" 0 0 cm /Im0 Do Q"
         content = add(b"<< /Length %d >>\nstream\n" % len(draw) + draw + b"\nendstream")
