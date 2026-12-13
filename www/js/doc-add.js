@@ -11,11 +11,17 @@
    here" adds the rest without sending them again; any other refusal is said as the server words it, and the upload is
    discarded. Cancel, or the dialog closed, discards an upload still kept. Nothing is kept here but on its way.
 
-   docAddOpen(files): the dialog (a sheet on a phone); docAddSend(files, opts): the send, for Scan pages too (Task 9);
+   Scan pages (phones only): each picture the camera takes is drawn upright (createImageBitmap reads its EXIF) on a
+   canvas at most DOC_SCAN_SIDE pixels on its long side and made a JPEG there, so the server gets plain JPEG pages
+   whatever the camera wrote (HEIC too); Done sends them as one document of pages, "Scanned pages". The pages are kept
+   apart from the dialog's list, and like the list they don't change while an Add is on its way (ui.busy).
+
+   docAddOpen(files): the dialog (a sheet on a phone); docAddSend(files, opts): the send, for Scan pages too;
    docAddResume(): Add → Add documents (#add-documents). Plain script, loaded by index.html after documents.js; all
    files share one global scope. */
 "use strict";
 const DOC_ADD_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
+const DOC_SCAN_SIDE = 2400, DOC_SCAN_TITLE = "Scanned pages";
 let docAddUI = null;   // the dialog while it's open: {d, files, kept, ...}
 
 /* the browser's local time, as the server takes it: YYYY-MM-DDTHH:MM:SS */
@@ -91,19 +97,23 @@ function docAddOpen(files = []) {
   const how = el("fieldset", {id: "docAddHow", class: "doc-add-how", "aria-label": "How to add them"},
     radio("each", "Each file a document of its own", true), radio("one", "One document of these pages, in this order", false));
   const msg = el("div", {id: "docAddMsg", class: "doc-add-msg", role: "alert", tabindex: "-1"});
-  const go = el("button", {class: "btn primary", type: "button", id: "docAddGo", text: "Add"});
+  const go = el("button", {class: "btn primary", type: "button", id: "docAddGo", text: "Add", "aria-describedby": "docScanFirst"});
   const skip = el("button", {class: "btn", type: "button", id: "docAddSkip", text: "Skip the ones already here", hidden: true});
   const cancel = el("button", {class: "btn", type: "button", id: "docAddCancel", text: "Cancel"});
-  const body = el("div", {class: "sheet-body doc-add-body"},
+  const scan = docScanBuild();
+  const body = el("div", {class: "sheet-body doc-add-body"}, scan.box,
     el("div", {class: "doc-add-drop"},
       el("label", {class: "btn pick", id: "docAddPickL"}, "Choose files", pick),
       el("span", {class: "doc-add-or", text: "or drop them here"}),
       el("p", {class: "hint", id: "docAddTypes", text: "PDF, JPEG or PNG"})),
-    count, list, how, msg);
+    count, list, how, msg, scan.first);
   const d = phoneSheet("Add documents", body, el("div", {class: "sheet-foot"}, cancel, skip, go));
   d.id = "docAddDlg";
   d.classList.add("doc-add-dlg");
-  const ui = docAddUI = {d, pick, list, count, how, msg, go, skip, files: [], kept: null, busy: false};
+  const ui = docAddUI = {d, pick, list, count, how, msg, go, skip, scan, files: [], kept: null, busy: false};
+  const phone = () => { scan.box.hidden = !PHONE.matches; };   // (Scan pages on a phone only)
+  phone();
+  PHONE.addEventListener("change", phone);
 
   pick.addEventListener("change", () => { const f = [...pick.files]; pick.value = ""; docAddPut(f); });
   how.addEventListener("change", () => docAddChanged());
@@ -125,6 +135,7 @@ function docAddOpen(files = []) {
   d.addEventListener("close", () => {
     if (ui.kept) api(`profiles/${PROFILE.id}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {});   // the server's copy, Skip not taken
     ui.kept = null;
+    PHONE.removeEventListener("change", phone);
     if (docAddUI === ui) docAddUI = null;
     d.remove();
   });
@@ -154,7 +165,9 @@ function docAddDraw() {
   count.textContent = n ? `${n} file${n === 1 ? "" : "s"}: ${files.map(f => f.name).join(", ")}` : "";
   how.hidden = n < 2;
   if (n < 2) how.querySelector("input[value=each]").checked = true;   // (one is chosen only by the person, for two or more)
-  go.setAttribute("aria-disabled", String(!n));
+  const waiting = docAddUI.scan.pages.length > 0;   // scanned pages not yet added: Done first, so they aren't lost
+  docAddUI.scan.first.hidden = !waiting;
+  go.setAttribute("aria-disabled", String(!n || waiting));
   list.replaceChildren(...files.map((f, i) => {
     const b = (cls, label, text, off, act) => el("button", {class: "btn quiet doc-add-mv " + cls, type: "button", "aria-label": label,
       "aria-disabled": off ? "true" : null, text, onclick: () => { if (!off && !docAddUI.busy) act(); }});
@@ -188,18 +201,26 @@ function docAddBusy(ui, on) {
   if (on) ui.d.setAttribute("aria-busy", "true"); else ui.d.removeAttribute("aria-busy");
   ui.pick.disabled = on;
   for (const r of ui.how.querySelectorAll("input")) r.disabled = on;
+  for (const b of [ui.scan.start, ui.scan.more, ui.scan.done]) b.setAttribute("aria-disabled", String(on));
 }
 /* Add, or Skip the ones already here (the upload the server kept, sent again with skip_known) */
-async function docAddGo(skipping) {
+function docAddGo(skipping) {
   const ui = docAddUI;
-  if (!ui || ui.busy || !ui.files.length || skipping && !ui.kept) return;
-  const pid = PROFILE.id, files = [...ui.files];
-  const one = files.length > 1 && ui.how.querySelector("input[value=one]").checked;
+  if (!ui || ui.busy || ui.scan.reading || ui.scan.pages.length || !ui.files.length || skipping && !ui.kept) return;
+  docAddRun(ui, [...ui.files], {one: ui.files.length > 1 && ui.how.querySelector("input[value=one]").checked, skipping});
+}
+/* the send of the list's files, or of Scan pages' (one document, its title given); said in the dialog if refused */
+async function docAddRun(ui, files, {one = false, title = null, skipping = false, scan = false} = {}) {
+  const pid = PROFILE.id;
+  if (!skipping && ui.kept) {   // a new upload is sent: the one an earlier refusal kept is no longer of use
+    api(`profiles/${pid}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {});
+    ui.kept = null;
+  }
   docAddBusy(ui, true);
   ui.msg.replaceChildren(); ui.skip.hidden = true;
   let got;
   try {
-    got = await docAddSend(files, {one, skip: skipping, upload: skipping ? ui.kept : null});
+    got = await docAddSend(files, {one, title, skip: skipping, upload: skipping ? ui.kept : null});
   } catch (e) {
     if (docAddUI !== ui) {   // closed while it was on its way: the upload the server kept for Skip is discarded here
       if (e.status === 409 && e.upload) api(`profiles/${pid}/uploads/${e.upload.id}`, {method: "DELETE"}).catch(() => {});
@@ -216,10 +237,86 @@ async function docAddGo(skipping) {
   } finally {
     docAddBusy(ui, false);
   }
-  ui.kept = null;   // the server took it
-  if (docAddUI === ui) ui.d.close();
+  ui.kept = null;   // the server took it (a Skip's), or none was kept (the earlier one discarded above)
+  if (docAddUI === ui) {
+    if (scan && ui.files.length) docScanReset(ui);   // the scanned pages added: the list's files stay for their own Add
+    else ui.d.close();
+  }
   docAddDone(pid, got);
 }
+/* Scan pages: the button, the camera's own picker, what was said, Take another and Done */
+function docScanBuild() {
+  const start = el("button", {class: "btn doc-scan-btn", type: "button", id: "docScan"}, icon("scan-line"), el("span", {text: "Scan pages"}));
+  const input = el("input", {type: "file", id: "docScanIn", accept: "image/*", capture: "environment", hidden: "", tabindex: "-1", "aria-hidden": "true"});
+  const said = el("p", {id: "docScanSaid", class: "doc-scan-said", role: "status"});
+  const first = el("p", {id: "docScanFirst", class: "hint doc-scan-first", text: "Press Done to add the scanned pages first.", hidden: ""});
+  const more = el("button", {class: "btn", type: "button", id: "docScanMore", text: "Take another", hidden: ""});
+  const done = el("button", {class: "btn primary", type: "button", id: "docScanDone", text: "Done", hidden: ""});
+  const box = el("div", {class: "doc-scan", id: "docScanBox"}, start, input, said, el("div", {class: "doc-scan-acts"}, more, done));
+  const camera = () => { if (docAddUI && !docAddUI.busy && !docAddUI.scan.reading) input.click(); };
+  start.addEventListener("click", camera);
+  more.addEventListener("click", camera);
+  input.addEventListener("change", () => { const f = input.files[0]; input.value = ""; if (f) docScanTake(f); });
+  done.addEventListener("click", () => {
+    const ui = docAddUI;
+    if (!ui || ui.busy || ui.scan.reading || !ui.scan.pages.length) return;
+    docAddRun(ui, [...ui.scan.pages], {one: true, title: DOC_SCAN_TITLE, scan: true});
+  });
+  return {box, start, input, said, first, more, done, pages: [], reading: false};
+}
+/* the scanned pages added while the list has files of its own: Scan pages as at first, focus on the list's Add */
+function docScanReset(ui) {
+  const sc = ui.scan;
+  sc.pages = [];
+  sc.said.textContent = `Added ${DOC_SCAN_TITLE}.`;
+  sc.more.hidden = sc.done.hidden = true;
+  sc.start.hidden = false;
+  docAddDraw();
+  ui.go.focus();
+}
+/* a picture from the camera: made a page, or said it couldn't be */
+async function docScanTake(file) {
+  const ui = docAddUI;
+  if (!ui) return;
+  const sc = ui.scan, busy = "That picture wasn't added: an Add was on its way. Take it again once it's done.";
+  // never while an Add is on its way (the pages, or the upload kept for Skip, may be what it's sending), nor while
+  // the picture before is still being read
+  if (ui.busy) { sc.said.textContent = busy; return; }
+  if (sc.reading) { sc.said.textContent = "That picture wasn't added: the one before was still being read. Take it again."; return; }
+  const n = sc.pages.length + 1;
+  sc.reading = true;
+  let page = null;
+  try { page = await docScanPage(file, n); } catch { page = null; }
+  sc.reading = false;
+  if (docAddUI !== ui) return;   // closed meanwhile
+  if (ui.busy) { sc.said.textContent = busy; return; }   // an Add started while it was read (Add, Skip and Done wait for it: a guard)
+  if (!page) { sc.said.textContent = "That picture couldn't be read: take it again."; return; }
+  if (ui.kept) { api(`profiles/${PROFILE.id}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {}); ui.kept = null; }   // (it no longer matches)
+  ui.msg.replaceChildren(); ui.skip.hidden = true;
+  sc.pages.push(page);
+  sc.said.textContent = `Page ${n} added`;
+  sc.more.hidden = sc.done.hidden = false;
+  sc.start.hidden = true;
+  docAddDraw();   // (the footer's Add waits for Done)
+  sc.more.focus();
+}
+/* a picture drawn upright (its EXIF orientation) at most DOC_SCAN_SIDE on its long side, as a JPEG page */
+async function docScanPage(file, n) {
+  const bmp = await createImageBitmap(file, {imageOrientation: "from-image"});
+  try {
+    const k = Math.min(1, DOC_SCAN_SIDE / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const c = el("canvas", {width: w, height: h});
+    const g = c.getContext("2d");
+    // paper under a picture with see-through parts (a JPEG has none: they'd be black): every byte 255, no theme colour
+    g.putImageData(new ImageData(new Uint8ClampedArray(w * h * 4).fill(255), w, h), 0, 0);
+    g.drawImage(bmp, 0, 0, w, h);
+    const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.85));
+    if (!blob) throw new Error("no JPEG");
+    return new File([blob], `Scanned page ${n}.jpg`, {type: "image/jpeg"});
+  } finally { bmp.close(); }
+}
+
 /* added: the records read again and drawn in place (a profile that had none: its tabs, app.js recordsFirst), the
    Documents tab shown, and a toast */
 async function docAddDone(pid, {added, skipped}) {

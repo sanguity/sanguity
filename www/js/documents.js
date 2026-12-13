@@ -108,6 +108,11 @@ function docBuild() {
   const wrap = el("div", {class: "card docs-card"}, head, tools, body);
   docUI = {wrap, head, add, tools, q, sort, btn, facets, sheet, count, list, more, empty, body};
   PHONE.addEventListener("change", () => { if (docUI.wrap.isConnected) { docPlace(); if (!PHONE.matches) sheet.close(); } });
+  // files dropped while the Documents tab is shown, by someone who can add: into Add documents (doc-add.js), not an
+  // upload; on any other tab, or for a viewer, drop.js goes on as before (docAddPut leaves the list alone while an Add
+  // is on its way)
+  if (typeof SgDrop !== "undefined")
+    SgDrop.here({zone: wrap, take: items => docAddOpen(items.map(i => i.file))}, null, () => state.tab === "documents" && canEdit());
 }
 /* the facets: beside the list, or in the Filters sheet on a phone */
 function docPlace() {
