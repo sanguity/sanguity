@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from . import accounts, activity, config, crypto, db as dbm, general, oidc, passkeys, security as sec
 from .main import (_audit, _client_ip, _known_device, _password, _remember_device, _request_host, _same_site, _secure,
-                   _session, _start_session, _verified, admin, fresh, get_db, must_change, second_step, settled)
+                   _session, _session_holds, _start_session, _verified, admin, fresh, get_db, must_change, second_step, settled)
 
 router = APIRouter()
 
@@ -178,11 +178,13 @@ def _linked(db, request, response, entry, issuer, sub, claims):
     """The link started under Sign-in and security: for the session that started it, still signed in."""
     s = _here(db, request, response, entry, "the identity wasn't linked")
     name = oidc.shown_name(claims)
+    def link(checked):   # (#1750) with the session confirmed: one ended since _here read it adds no way in
+        iid = oidc.link(db, s["id"], issuer, sub, name)
+        oidc.used(db, issuer, sub)   # (its sign-in at the provider just worked: may_go_only)
+        activity.log(db, "oidc.link", s, detail={"name": name or sub}, ip=_client_ip(request))
+        return iid
     try:
-        with dbm.transaction(db):
-            iid = oidc.link(db, s["id"], issuer, sub, name)
-            oidc.used(db, issuer, sub)   # (its sign-in at the provider just worked: may_go_only)
-            activity.log(db, "oidc.link", s, detail={"name": name or sub}, ip=_client_ip(request))
+        iid = _session_holds(db, s, None, link)   # (no password typed here: link_start checked it)
     except oidc.OidcError as e:
         raise _refused(e) from None
     _audit("oidc.link", request, s, warn=False)
