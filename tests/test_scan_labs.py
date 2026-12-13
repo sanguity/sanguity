@@ -1293,6 +1293,18 @@ class Pictures3(unittest.TestCase):
             self.assertEqual(self.pages(jid), [], end)
             self.assertFalse(os.path.exists(jobs.preview_path(self.pid, jid)), end)
 
+    def test_a_job_that_fails_with_its_pictures_written_removes_them(self):   # run()'s failure (_failed), the pictures on disk
+        jid, j = self.scan()
+        self.assertEqual(j["state"], "preview", j)
+        self.assertEqual(self.pages(jid), [os.path.basename(jobs.page_path(self.pid, jid, 1))])
+        db = dbm.connect()   # queued to save as confirm would, its values undecided: _save refuses them and the job fails
+        db.execute("UPDATE jobs SET state='queued', stage='saving' WHERE id=?", (jid,))
+        db.close()
+        j = run(self.pid, jid)
+        self.assertEqual((j["state"], j["message"]), ("failed", jobs.SCAN_UNDECIDED + " Nothing was saved."))
+        self.assertEqual(self.pages(jid), [])
+        self.assertFalse(os.path.exists(jobs.preview_path(self.pid, jid)))
+
     def test_pictures_of_a_waiting_review_survive_a_restart(self):   # preflight S1
         jid, _ = self.scan()
         stray = jobs.preview_path(self.pid, jid + 1000) + ".p1"   # no waiting job's: removed
