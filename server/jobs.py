@@ -162,12 +162,16 @@ def run(jid):
             _save(db, j) if saving else _import(db, j, options)
         except Exception as e:
             stage = (db.execute("SELECT stage FROM jobs WHERE id=?", (jid,)).fetchone() or {"stage": None})["stage"]
-            # a job cancelled while it ran (#592: its source disconnected) stays cancelled, saying why; no failure to log
-            if db.execute("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
-                          (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid)).rowcount:
+            # its upload goes with the "failed", not after it (#1826): nothing can start it again (#547). Its preview
+            # and the upload's files once that commits
+            with dbm.transaction(db):
+                # a job cancelled while it ran (#592: its source disconnected) stays cancelled, saying why; no failure to log
+                failed = db.execute("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
+                                    (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid)).rowcount
+                _take_upload(db, j["profile_id"], j["upload_id"], jid)
+                dbm.after_commit(db, lambda: _remove(preview_path(j["profile_id"], jid)))
+            if failed:
                 log.exception("import job %s (profile %s, upload %s) failed while %s", jid, j["profile_id"], j["upload_id"], stage)
-            _remove(preview_path(j["profile_id"], jid))
-            _drop_upload(db, j["profile_id"], j["upload_id"], jid)   # nothing can start it again (#547)
     finally:
         _ips.pop(jid, None)
         db.close()
@@ -559,14 +563,12 @@ def _save(db, j):
                        (iid, crypto.enc(json.dumps(summary)), dbm.now(), jid))
             if iid is not None and getattr(mod, "CHOOSES", None):   # (#1164) its file goes with the "done", not after it
                 _drop_read(db, pid, upload_id, jid, names)
+            elif iid is None:   # a first pull that kept nothing (#547): its upload too (#1826)
+                _take_upload(db, pid, upload_id, jid)
             from . import sync   # the first pull of a connected source (#91): its import and cursor go to the connection
             sync.first_saved(db, jid, iid)
-    if cancelled:
-        _cancel_files(db, pid, jid, cancelled)
-        return
-    _remove(path)
-    if iid is None:   # a first pull that kept nothing (#547)
-        _drop_upload(db, pid, upload_id, jid)
+    if not cancelled:   # (a cancelled one's preview went once that committed, with its upload: _cancelled)
+        _remove(path)
 
 
 def _remember_choice(db, pid, fmt, applied, uid):
@@ -691,13 +693,13 @@ def _cancel(db, pid, jid, who, ip=None, state="preview", message=None, actor=Non
     read, by _import, as "running", saying why in message). Returns whether it was."""
     with dbm.transaction(db):
         r = _cancelled(db, pid, jid, who, ip, state, message, actor, waited)
-    if r:
-        _cancel_files(db, pid, jid, r)
     return bool(r)
 
 
 def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=None):
-    """_cancel's rows, in the caller's transaction: (the job's upload, whether another job uses it), or None."""
+    """_cancel's rows, in the caller's transaction (dbm.transaction): (the job's upload, whether another job uses it), or
+    None. Its upload, unless another job uses it, is taken out with them (#1826: never "discarded" while it's still
+    there, out of what Export everything holds back); its preview and the upload's files go once that commits."""
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] != state:
         return None
@@ -706,7 +708,11 @@ def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=No
     activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"],
                                            **({"waited": waited} if waited else {})}, ip,
                  actor=actor or (None if who else "removed account"))
-    return r["upload_id"], _used_elsewhere(db, r["upload_id"], jid)
+    others = _used_elsewhere(db, r["upload_id"], jid)
+    if not others:
+        _take_upload(db, pid, r["upload_id"], jid)
+    dbm.after_commit(db, lambda: _remove(preview_path(pid, jid)))
+    return r["upload_id"], others
 
 
 WAIT_DAYS = 7
@@ -744,8 +750,8 @@ FIRST_PULL_CANCELLED = "Its source was disconnected before this first pull was s
 def cancel_first_pull(db, pid, jid, who, ip=None):
     """Disconnect's (connections.disconnect, in its transaction, #592): a connection's first pull cancelled wherever it
     is, queued, being read, waiting in review or being saved; the worker leaves a job cancelled meanwhile as it is (run,
-    _import), and a save finds the connection disconnected (sync.first_saved). Returns (job id, _cancelled's) for
-    _cancel_files once committed, or None (saved, failed or cancelled already)."""
+    _import), and a save finds the connection disconnected (sync.first_saved). Returns (job id, _cancelled's), or None
+    (saved, failed or cancelled already); its preview and upload's files go once that transaction commits."""
     r = db.execute("SELECT state FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] not in ("queued", "running", "preview"):
         return None
@@ -786,21 +792,21 @@ def _used_elsewhere(db, upload_id, jid):
 
 
 def _drop_upload(db, pid, upload_id, jid):
-    """A job over without an import (failed, interrupted, or a first pull that kept nothing, #547): its upload is removed
-    unless another job uses it. One still receiving is left to uploads.cleanup."""
+    """A job a stop interrupted (recover, at start-up, #547): its upload is removed unless another job uses it. One still
+    receiving is left to uploads.cleanup."""
     r = db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
     if r and r["state"] == "ready" and not _used_elsewhere(db, upload_id, jid):
         with contextlib.suppress(uploads.UploadError):
             uploads.discard(db, pid, upload_id)
 
 
-def _cancel_files(db, pid, jid, cancelled):
-    """Once _cancelled has committed: the job's preview file, and its upload unless another job uses it."""
-    upload_id, others = cancelled
-    _remove(preview_path(pid, jid))
-    if not others:
+def _take_upload(db, pid, upload_id, jid):
+    """(#1826) A job ended without an import (cancelled, failed, or a first pull that kept nothing, #547): its upload
+    taken out in the transaction that ends it (uploads.take_out), unless another job uses it; its files removed once
+    that commits. One still receiving is left to uploads.cleanup."""
+    if not _used_elsewhere(db, upload_id, jid):
         with contextlib.suppress(uploads.UploadError):
-            uploads.discard(db, pid, upload_id)
+            uploads.take_out(db, pid, upload_id)
 
 
 def _refuse_not_preview(db, pid, jid):

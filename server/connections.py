@@ -952,9 +952,8 @@ def disconnect(db, who, pid, cid, remove_records=False, ip=None):
         # here, under the write lock: a pull either made its job before this (found now) or finds this connection
         # disconnected and makes none (sync._first); a save after this finds it too (sync.first_saved)
         first = db.execute("SELECT first_job FROM connections WHERE id=? AND cursor IS NULL", (cid,)).fetchone()
-        first = jobs.cancel_first_pull(db, pid, first[0], who, ip) if first and first[0] else None
-    if first:
-        jobs._cancel_files(db, pid, first[0], first[1])
+        if first and first[0]:   # its preview and upload's files go once this commits (#1826)
+            jobs.cancel_first_pull(db, pid, first[0], who, ip)
     # the resources it read, kept for rebuilding lab days: after the commit, so a pull that wrote them before it is
     # undone, and one after it finds it disconnected and writes nothing (sync._keep_store, #591)
     sync.forget_store(pid, cid)

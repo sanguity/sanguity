@@ -21,8 +21,8 @@ in upload_files; once ready, the upload's manifest. So the folder says nothing a
                                                                            at the next start after a hard stop, #1537)
   discard(db, pid, upload_id)
   drop_files(db, pid, upload_id, relpaths)                             some of a ready upload's files taken out (#918)
-  take_out(db, pid, upload_id, relpaths)                               the same in the caller's transaction, discarded
-                                                                       once none is left (#1164)
+  take_out(db, pid, upload_id, relpaths=None)                          the same in the caller's transaction, discarded
+                                                                       once none is left (#1164); all of it (#1826)
 
 Limits (config.UPLOAD_*): bytes per file, bytes and files per upload (counted after unpacking), and how much a
 file unpacked from a zip may be bigger than it was compressed.
@@ -747,15 +747,16 @@ def drop_files(db, pid, upload_id, rels):
     return len(gone)
 
 
-def take_out(db, pid, upload_id, rels):
+def take_out(db, pid, upload_id, rels=None):
     """(#1164) drop_files, and discard once no file is left, in the caller's transaction (dbm.transaction): the rows
     change with what it commits (a payments file's save: out of Export everything as the job is done, never after), and
-    the sealed files are removed once it has committed (dbm.after_commit), never if it rolls back."""
+    the sealed files are removed once it has committed (dbm.after_commit), never if it rolls back. rels None: all of it,
+    discarded (#1826: a job ended without an import, in the transaction that ends it). Only a ready upload."""
     r = _row(db, pid, upload_id)
     if r["state"] != "ready":
         return
-    rels = set(rels)
     entries = json.loads(crypto.dec(r["manifest"])) if r["manifest"] else []
+    rels = {e["p"] for e in entries} if rels is None else set(rels)
     gone, kept = [e for e in entries if e["p"] in rels], [e for e in entries if e["p"] not in rels]
     where = folder(pid, upload_id)
     if not kept:
