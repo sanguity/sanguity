@@ -891,6 +891,7 @@ class RealTesseract(unittest.TestCase):
             got = scan_read.read([texts], ["ocr"], [marks], quest)
             seen, extra = accounted(page, got)
             counts = {k: sum(1 for v in seen.values() if v == k) for k in ("exact", "marked", "unread", "LOST", "WRONG")}
+            self.assertEqual((len(truth_places()), len(seen), sum(counts.values())), (20, 20, 20), ext)   # every truth row is placed and counted: the floor can't pass vacuously
             print(f"\n{ext}: {counts}", file=sys.stderr)
             self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), (ext, seen, texts))
             self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen, texts))   # the owner's floor, 2026-12-12
