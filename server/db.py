@@ -1474,6 +1474,13 @@ SCHEMA = [
     """
     ALTER TABLE notify_topics ADD COLUMN renewed INTEGER;
     """,
+    # version 64 (DOC-1, documents 2, #1400): a keyed hash of each document's stored bytes, so the same file added again
+    # is found (doc_sha.py); keyed by the pepper, so it says nothing of the file to someone holding only the database and
+    # survives a key rotation; NULL until worked out, '' when its file couldn't be read. Looked up within the profile.
+    """
+    ALTER TABLE documents ADD COLUMN sha TEXT;
+    CREATE INDEX documents_sha ON documents(profile_id, sha);
+    """,
 ]
 
 

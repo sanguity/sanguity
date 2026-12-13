@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 63**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 64**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -167,7 +167,9 @@ them in (`created_by`, schema version 35, #325), for the import history; it's NU
 import's id is never used again (`AUTOINCREMENT`, schema version 37, #512): undone, it keeps its id in **import_undos**,
 and the page still finds it by that id (Import history, a toast's Undo), so the next import gets a new one. The steps
 run with foreign keys off, as SQLite says to make a table again that others point at, and each is checked before it
-commits (`db.upgrade`).
+commits (`db.upgrade`). A document's **sha** (schema version 64, DOC-1, #1400) is an HMAC of its stored bytes keyed from
+the pepper (`server/doc_sha.py`), so the same file added again is found within its profile, while the hash alone says
+nothing of the file and survives a key rotation; NULL until worked out, empty when its file couldn't be read.
 
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
 accounts, profiles, sessions, passkeys, uploads, jobs, events, series, edits, lab-name matches, connected sources and
@@ -316,6 +318,7 @@ erDiagram
         int import_id FK
         text path "🔒 file it serves"
         text ext
+        text sha "keyed hash of its stored bytes (DOC-1, #1400)"
     }
     uploads {
         int id PK
