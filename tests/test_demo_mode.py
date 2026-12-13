@@ -710,6 +710,38 @@ class Limits(unittest.TestCase):
                 return True
         self.assertTrue(asyncio.run(again()))   # both slots back
 
+    def test_a_cancelled_wait_leaks_no_slot(self):
+        lim = dl.Limits()
+        async def go():
+            async with lim.rendering(), lim.rendering():
+                waiter = asyncio.ensure_future(lim.rendering().__aenter__())
+                await asyncio.sleep(0.1)
+                waiter.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await waiter
+            await asyncio.sleep(0.1)
+            async with lim.rendering(), lim.rendering():
+                return True
+        self.assertTrue(asyncio.run(go()))
+
+    def test_an_ipv6_network_shares_one_count(self):
+        lim = dl.Limits()
+        self.assertEqual(lim.key("2001:db8:1:2::1"), lim.key("2001:db8:1:2:ffff::9"))   # one /64
+        self.assertNotEqual(lim.key("2001:db8:1:2::1"), lim.key("2001:db8:1:3::1"))
+        self.assertNotEqual(lim.key("198.51.100.7"), lim.key("198.51.100.8"))
+        self.assertNotEqual(lim.key("testclient"), lim.key("other"))
+        with mock.patch.object(dl, "REQUESTS", 2):   # weakened: a small count stands in for 600
+            self.assertEqual([lim.admit(f"2001:db8:1:2::{i}", False, now=0.0) for i in (1, 2)], [0, 0])
+            self.assertEqual(lim.admit("2001:db8:1:2::3", False, now=1.0), 299)
+            self.assertEqual(lim.admit("2001:db8:1:3::1", False, now=1.0), 0)
+
+    def test_both_windows_full_the_larger_wait_wins(self):
+        lim = dl.Limits()
+        with mock.patch.object(dl, "REQUESTS", 6):   # weakened: a small count stands in for 600
+            for _ in range(6):
+                lim.admit("198.51.100.7", True, now=0.0)
+            self.assertEqual(lim.admit("198.51.100.7", True, now=10.0), 290)   # 290 for all, 50 for previews
+
     def test_a_render_that_raises_gives_its_slot_back(self):
         lim = dl.Limits()
         async def fail():
