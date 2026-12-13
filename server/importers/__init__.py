@@ -355,7 +355,8 @@ _SCAN_DATA = {"events", "details", "labs", "costs"}   # all scan_labs.parse's da
 def _scan_covers(data, scan):
     """Whether every result a READS_SCAN importer's data would save is one of its scan's rows (scan in _scan_ok's
     shape), so nothing is saved that wasn't listed to check (#1672: the server's check of the child's answer,
-    jobs._read). The scan's rows each at a (page, line) of its own; each row of a lab detail one of them
+    jobs._read). The scan's rows each at a (page, line) of its own, and every ref of a row or a line not read its own (a decision
+    keyed on a ref can then never cover two values: refused whole, where reassigning refs on the server would answer for the child); each row of a lab detail one of them
     ([name, value, unit, range, flag], at most as many times as the scan lists it); each value of a series (a point
     [time, number, .., value as read, ..] or a text [time, value]) one of those detail rows' values, used once, in
     its test's series (its name as read or lab-aliases.json's, with " (unit)" after it for a second unit), a point's
@@ -364,7 +365,8 @@ def _scan_covers(data, scan):
     from . import pdf_layouts
     rows = scan["rows"]
     if not isinstance(data, dict) or set(data) - _SCAN_DATA or data.get("costs") \
-            or len({(r["page"], r["line"]) for r in rows}) != len(rows):
+            or len({(r["page"], r["line"]) for r in rows}) != len(rows) \
+            or len({x["ref"] for x in rows + scan["unread"]}) != len(rows) + len(scan["unread"]):   # a ref names one item
         return False
     events, details, labs = data.get("events") or [], data.get("details") or {}, data.get("labs") or []
     if not (isinstance(events, list) and isinstance(details, dict) and isinstance(labs, list)) \
