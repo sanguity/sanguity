@@ -320,16 +320,14 @@ def _scan_ok(scan):
     """Whether a READS_SCAN importer's `scan` has the addendum's shape (§4.3), small: {"rows": [...], "unread": [...],
     "report": {...}}, rows and lines each at most MAX_SCAN_ITEMS; each row exactly its keys, its words strings of at
     most 200 characters (source "ocr" or "layer"), page and line ints, "t" an ISO time (pdf_labs._when's) on a real
-    day no later than tomorrow (the app's clock), at most 6 checks {"code" in scan_read.CODES, "words" at most 300
+    day (one read ahead of today isn't refused: the review's header questions it, ahead_of_today), at most 6 checks {"code" in scan_read.CODES, "words" at most 300
     characters} and span two ints; each line not read exactly its keys, its text at most 2,000 characters and why
     {"code" in scan_read.WHY, "words" at most 300 characters}; the report (scanned lab results 3, preflight P1) its
     layout's NAME, a layout there is, and the provider and specimen read, each at most 200 characters, the specimen
     as that layout prints one (scan_read.specimen_ok)."""
-    from datetime import datetime, timedelta
-    from .. import clock
+    from datetime import datetime
     from . import pdf_layouts
     from .scan_read import CODES, WHY, specimen_ok
-    tomorrow = (clock.today() + timedelta(days=1)).isoformat()
 
     def when(v):
         if not isinstance(v, str) or not _WHEN.fullmatch(v):
@@ -338,7 +336,7 @@ def _scan_ok(scan):
             datetime.fromisoformat(v)
         except ValueError:
             return False
-        return v[:10] <= tomorrow
+        return True
 
     def report(r):
         lay = next((x for x in pdf_layouts.layouts() if x.NAME == r.get("layout")), None) if isinstance(r, dict) else None
