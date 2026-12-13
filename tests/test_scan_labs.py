@@ -996,6 +996,39 @@ class GluedSpecks(unittest.TestCase):
             self.assertEqual(codes(page1(edit, "layer")[0], name), [], line)
 
 
+class LabCodeAndMoreSpecks(unittest.TestCase):
+    """The lead's ruling of 2026-12-13 (CI fix, round 2): on a scanned page, specks glued to the lab code's cell are
+    dropped, as no row saves it, and «, » and © are stray marks; both are said in the stray mark. A text layer reads as
+    before."""
+
+    def test_specks_on_the_lab_code_or_a_lone_guillemet_or_copyright_sign(self):
+        truth = {r["name"]: r for r in TRUTH[0] if r["name"] in PAGE1}
+        for name, line, shown in (("AST", "  AST        22        10-35 U/L        AMD:", '":"'),
+                                  ("AST", "  AST        22        10-35 U/L        AMD...", '"..."'),
+                                  ("AST", "  AST        22        10-35 U/L        ‘AMD", '"‘"'),
+                                  ("CARBON DIOXIDE", "  CARBON DIOXIDE        26        20-32 mmol/L        AMD »", '"»"'),
+                                  ("CARBON DIOXIDE", "  CARBON DIOXIDE        26        20-32 mmol/L        AMD  ©,", '"©,"'),
+                                  ("CARBON DIOXIDE", "  CARBON DIOXIDE    «    26        20-32 mmol/L        AMD", '"«"')):
+            def edit(lines):
+                lines[at(lines, name)] = line
+            got, _ = page1(edit)
+            self.assertEqual(next(r for r in got["results"] if r["name"] == name), truth[name], line)
+            self.assertEqual(next(r["checks"] for r in got["rows"] if r["name"] == name),
+                             [{"code": "stray", "words": f"Stray marks were read on this line ({shown}). "
+                                                         "Specks on a page can hide a decimal point."}], line)
+            self.assertEqual(got["unread"], [], line)
+            layer = page1(edit, "layer")[0]
+            self.assertEqual((len(layer["results"]), [c for r in layer["rows"] for c in r["checks"]]), (19, []), line)   # as before: not a row
+
+    def test_a_lone_equals_sign_and_a_value_keep_their_marks(self):   # not specks: "> OR = 60" holds one, a value is never cut
+        for name, line in (("WHITE BLOOD CELL COUNT", "  WHITE BLOOD CELL COUNT   6.1   3.8-10.8 Thousand/uL   =   AMD"),
+                           ("PLATELET COUNT", "  PLATELET COUNT   245°   140-400 Thousand/uL   AMD")):
+            def edit(lines):
+                lines[at(lines, name)] = line
+            got, _ = page1(edit)
+            self.assertEqual([(u["why"]["code"], u["text"]) for u in got["unread"]], [("not_result", line.strip())], line)
+
+
 def tesseract_lines():
     """quest-scan.png's page 1 as CI's real Tesseract read it (run 49048581640, 2026-12-13), read as a scanned page with
     every word at confidence 96 -> ({TRUTH name: "exact" | "marked" | "unread" | "LOST" | "WRONG"}, counts, the read
@@ -1027,7 +1060,7 @@ class TesseractLines(unittest.TestCase):
         print(f"\nCI lines: {counts}", file=sys.stderr)
         self.assertEqual((len(seen), sum(counts.values())), (20, 20))
         self.assertEqual((counts["LOST"], counts["WRONG"], extra), (0, 0, []), seen)
-        self.assertGreaterEqual(counts["exact"] + counts["marked"], 10, seen)   # what the headings' ruling reads: 0 before it
+        self.assertGreaterEqual(counts["exact"] + counts["marked"], 14, seen)   # what the rulings read (0 before them): the floor is 15
 
     @unittest.expectedFailure   # weakened: the owner's floor of 15 isn't met by these lines yet (10 read); the other 10 need a tolerance ruling (final-fix-report.md, CI fix): an unexpected success here says it's met
     def test_the_lines_ci_read_meet_the_owners_floor(self):
