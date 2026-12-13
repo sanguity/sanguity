@@ -397,7 +397,10 @@ memory, and an IPv6 address counts by its /64 network. Behind a proxy (Cloudflar
 `SANGUITY_SERVE_STATIC=1`, set `FORWARDED_ALLOW_IPS` to the proxy's own address before the first start, and have the
 proxy pass the visitor's address in `X-Forwarded-For` (from `CF-Connecting-IP` behind Cloudflare). Never `*`: then any
 visitor could send a made-up address in `X-Forwarded-For` with each request and never reach a limit, so demo mode
-refuses to start with it. The address to trust is the one the proxy's connections come from as the app sees them: for a
+refuses to start with it, as it does with a network of every client (`::ffff:0:0/96`, every IPv4 client of a server
+bound to `::`, or one as wide as `2000::/3`). A refused start takes nothing in, so setting `FORWARDED_ALLOW_IPS` in the
+environment and starting again is enough; where an earlier start took a value in, change it with
+`docker compose run --rm app python -m server.manage config set FORWARDED_ALLOW_IPS ADDRESS`. The address to trust is the one the proxy's connections come from as the app sees them: for a
 proxy on the same host reaching the published `127.0.0.1` port, that is usually the gateway of the app's Docker
 network; read it with `docker network inspect` (the network's `Gateway`), don't assume `172.18.0.1`. Publish the port on
 `127.0.0.1` only, as in the sketch: published on every interface, outside clients can arrive from that same gateway
