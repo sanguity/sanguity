@@ -29,6 +29,9 @@
   <div id="step1">
     <label for="p">Password</label>
     <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <!-- (#1685) a forgotten password: an admin resets it under Settings; the admin's own, the command on the server -->
+    <p class="note" id="forgot">Forgot your password? Ask whoever set up Sanguity to reset it. If that's you, run
+      <code>server.manage reset-password</code> with your username on the server.</p>
   </div>
   <div id="step2" hidden>
     <p class="note tight"><a href="login.html" id="other">Use another account</a></p>
