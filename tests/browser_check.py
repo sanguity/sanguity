@@ -7473,10 +7473,12 @@ def milestones_reset_check(check, browser, base, cookies):
 def chart_wheel_scroll_check(check, browser, base, cookies):
     """(#1763) A plain wheel over a chart zooms it, and kept catching the page's scroll: Labs' pinned time axis (.ck-foot)
     took every wheel that landed on it. Labs' charts for the last year at 1400×900, twelve labs: the page wheeled from its
-    top to its foot, 200 px a step 100 ms apart, the first off the charts and then over a chart's middle and its pinned axis
-    in turn, scrolls to the foot and leaves the period and the zoom as they were; from a resting pointer the pinned axis
-    still scrolls the page, and so does a chart showing all of it (fully zoomed out) wheeled down; a wheel over a chart
-    from a resting pointer zooms it, and ctrl+wheel zooms even straight after the page scrolled. Returns script errors."""
+    top to its foot, 200 px a step, each as soon as the last has scrolled, the first off the charts and then over a
+    chart's middle and its pinned axis in turn, scrolls to the foot and leaves the period and the zoom as they were;
+    from a resting pointer (1.2 s still, the scroll-through's half second and slack) the pinned axis still scrolls the
+    page, Labs' and the heatmap's, and so does a chart showing all of it (fully zoomed out) wheeled down, on Labs and the
+    Timeline, where a swipe sideways is passed on too (not prevented); a wheel over a chart from a resting pointer zooms
+    it, on Labs and the Timeline, and ctrl+wheel zooms even straight after the page scrolled. Returns script errors."""
     errs = []
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -7484,87 +7486,146 @@ def chart_wheel_scroll_check(check, browser, base, cookies):
     page.on("pageerror", lambda e: errs.append(str(e)))
     js = page.evaluate
     WIN = "() => [state.preset, state.from, state.to]"
-    GO = r"""p => { state.tables.clear(); state.sel = new Set([...new Set(SERIES.filter(s => !s.watch).map(s => s.name))].slice(0, 12));
-      applyPreset(p); switchTab('labs', 'chart'); renderLabs(); scrollTo(0, 0); return state.sel.size; }"""
+    GO = r"""([p, view]) => { state.tables.clear(); state.sel = new Set([...new Set(SERIES.filter(s => !s.watch).map(s => s.name))].slice(0, 12));
+      applyPreset(p); switchTab('labs', view || 'chart'); renderLabs(); scrollTo(0, 0); return state.sel.size; }"""
     CHART = r"""() => { const r = [...document.querySelectorAll('#charts .chart svg.ck')].map(s => s.getBoundingClientRect())
       .find(r => r.top > 60 && r.bottom < innerHeight - 120); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; }"""
-    FOOT = "() => { const r = document.querySelector('#charts .ck-foot').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }"
+    MID = "s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.top, r.bottom, innerHeight]; }"
+    Y = "() => [Math.round(scrollY), document.documentElement.scrollHeight - innerHeight]"
+    REST = 1200   # still for more than the scroll-through's half second, with slack
+
+    def wheel_scrolled(dx, dy):
+        """A wheel, then until the page has scrolled (or 3 s) and a zoom it began would have ended (its 300 ms)."""
+        y = js("scrollY")
+        page.mouse.wheel(dx, dy)
+        try:
+            page.wait_for_function("y => Math.abs(scrollY - y) > 1", arg=y, timeout=3000)
+        except Exception:
+            pass
+        page.wait_for_timeout(500)
+
+    def zoomed(w0):
+        page.wait_for_function("w => state.preset === 'custom' && state.to - state.from < (w[2] - w[1]) * .9", arg=w0, timeout=3000)
+
     try:
         page.goto(base + "/?profile=1#labs")
         page.wait_for_function("typeof booted !== 'undefined' && booted && SERIES.length > 0", timeout=20000)
-        n = js(GO, "1y")
-        page.wait_for_timeout(800)
+        n = js(GO, ["1y", "chart"])
+        page.wait_for_timeout(REST)
         was = js(WIN)
         page.mouse.move(1396, 450)   # off the charts, at the page's edge
         log, where = [], "edge"
         for i in range(120):
+            y = js("scrollY")
             page.mouse.wheel(0, 200)
-            page.wait_for_timeout(100)
-            y, top = js("[Math.round(scrollY), document.documentElement.scrollHeight - innerHeight]")
+            page.wait_for_function("y => Math.abs(scrollY - y) > 1 || scrollY >= document.documentElement.scrollHeight - innerHeight - 1", arg=y, timeout=3000)
+            y, top = js(Y)
             log.append((where, y))
             if y >= top - 1:
                 break
-            at = js(FOOT) if i % 2 else js(CHART)
+            at = js(MID, "#charts .ck-foot")[:2] if i % 2 else js(CHART)
             where = "axis" if i % 2 else "chart"
             if at:
                 page.mouse.move(*at)
             else:
                 where = "edge"
-        now, foot = js(WIN), js("[Math.round(scrollY), document.documentElement.scrollHeight - innerHeight]")
+        page.wait_for_timeout(500)
+        now, foot = js(WIN), js(Y)
         over = {w for w, _ in log}
         check("#1763: Labs wheeled from its top to its foot, over its charts and the pinned time axis in turn, scrolls the page all the way and "
               "leaves the period and the zoom as they were", n >= 6 and foot[0] >= foot[1] - 1 and foot[1] > 900 and now == was and {"chart", "axis"} <= over,
               [n, was, now, foot, log[:6], log[-3:]])
-        # from a resting pointer: the pinned axis wheeled down, then a chart showing all of it wheeled down, each scroll the page
-        js(GO, "1y")
+        # from a resting pointer: Labs' pinned axis wheeled down, then a chart showing all of it wheeled down, each scrolls the page
+        js(GO, ["1y", "chart"])
         page.wait_for_timeout(300)
         js("scrollBy(0, 400)")
-        page.wait_for_timeout(900)
+        page.mouse.move(*js(MID, "#charts .ck-foot")[:2])
+        page.wait_for_timeout(REST)
         y0, w0 = js("scrollY"), js(WIN)
-        page.mouse.move(*js(FOOT))
-        page.wait_for_timeout(700)
-        page.mouse.wheel(0, 200)
-        page.wait_for_timeout(700)
+        wheel_scrolled(0, 200)
         y1, w1 = js("scrollY"), js(WIN)
-        js(GO, "all")
+        js(GO, ["all", "chart"])
         page.wait_for_timeout(300)
         js("scrollBy(0, 400)")
-        page.wait_for_timeout(900)
         page.mouse.move(*js(CHART))
+        page.wait_for_timeout(REST)
         y2, w2 = js("scrollY"), js(WIN)
-        page.wait_for_timeout(700)
-        page.mouse.wheel(0, 200)
-        page.wait_for_timeout(700)
+        wheel_scrolled(0, 200)
         y3, w3 = js("scrollY"), js(WIN)
         check("#1763: from a resting pointer, the wheel over Labs' pinned time axis scrolls the page and zooms nothing, and so does a scroll down "
               "over a chart showing all of it (fully zoomed out)", y1 >= y0 + 150 and w1 == w0 and y3 >= y2 + 150 and w3 == w2 and w2[0] == "all",
               [y0, y1, w0, w1, y2, y3, w2, w3])
+        # the heatmap's pinned axis (#hmAxis), from a resting pointer, at 500 px high so the heatmap runs past the screen and its axis is pinned
+        page.set_viewport_size({"width": 1400, "height": 500})
+        js(GO, ["1y", "heatmap"])
+        page.wait_for_timeout(600)
+        js("() => { const r = document.querySelector('#hm').getBoundingClientRect(); scrollBy(0, r.top - 80); }")
+        page.wait_for_timeout(300)
+        hx, hy, ht, hb, hh = js(MID, "#hmAxis")
+        page.mouse.move(hx, hy)
+        page.wait_for_timeout(REST)
+        y4, w4 = js("scrollY"), js(WIN)
+        wheel_scrolled(0, 200)
+        y5, w5 = js("scrollY"), js(WIN)
+        check("#1763: from a resting pointer, the wheel over the heatmap's pinned time axis scrolls the page and zooms nothing",
+              hb <= hh + 1 and y5 >= y4 + 150 and w5 == w4, [ht, hb, hh, y4, y5, w4, w5])
+        page.set_viewport_size({"width": 1400, "height": 900})
         # a wheel from a resting pointer zooms a chart; ctrl+wheel zooms straight after the page scrolled
-        js(GO, "1y")
+        js(GO, ["1y", "chart"])
         page.wait_for_timeout(300)
         js("scrollBy(0, 400)")
-        page.wait_for_timeout(900)
+        page.wait_for_timeout(300)
         page.mouse.move(*js(CHART))
-        page.wait_for_timeout(700)
+        page.wait_for_timeout(REST)
         a = js(WIN)
-        ya = js("scrollY")
         page.mouse.wheel(0, -200)
-        page.wait_for_timeout(700)
+        zoomed(a)
+        page.wait_for_timeout(500)
         b, yb = js(WIN), js("scrollY")
         page.mouse.move(1396, 450)
         page.mouse.wheel(0, 200)
-        page.wait_for_timeout(60)
+        page.wait_for_function("y => scrollY > y + 50", arg=yb, timeout=3000)
         yc = js("scrollY")
         page.mouse.move(*js(CHART))
         page.keyboard.down("Control")
         page.mouse.wheel(0, -200)
         page.keyboard.up("Control")
-        page.wait_for_timeout(700)
-        c, yd = js(WIN), js("scrollY")
-        span = lambda w: w[2] - w[1]
+        c_ok = True
+        try:
+            zoomed(b)
+        except Exception:
+            c_ok = False
+        page.wait_for_timeout(1000)   # (the gesture ended, its 300 ms and the spring back, before the Timeline's period is set)
+        c = js(WIN)
         check("#1763: a wheel over a chart from a resting pointer still zooms it, and ctrl+wheel zooms it straight after the page scrolled",
-              b[0] == "custom" and span(b) < span(a) * .9 and yc > yb + 50 and span(c) < span(b) * .9,
-              [a, b, c, ya, yb, yc, yd])
+              b[0] == "custom" and (b[2] - b[1]) < (a[2] - a[1]) * .9 and yc > yb + 50 and c_ok, [a, b, c, yb, yc])
+        # the Timeline, showing all of it: from a resting pointer a swipe sideways isn't taken and a scroll down scrolls the page; a wheel up zooms
+        js("() => { switchTab('timeline', 'timeline'); applyPreset('all'); scrollTo(0, 0); }")
+        page.wait_for_timeout(800)
+        tx, ty, *_ = js(MID, "#tl")
+        page.mouse.move(tx, ty)
+        page.wait_for_timeout(REST)
+        pre = js("[state.preset, state.from, state.to, state.min, Math.max(state.max, state.last)]")
+        side = js("""([x, y]) => { const e = new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: 120, clientX: x, clientY: y});
+          document.querySelector('#tl').dispatchEvent(e); return e.defaultPrevented; }""", [tx, ty])
+        page.wait_for_timeout(REST)
+        y6, w6, room = js("scrollY"), js(WIN), js(Y)[1]
+        wheel_scrolled(0, 200)
+        y7, w7 = js("scrollY"), js(WIN)
+        js("scrollTo(0, 0)")
+        tx, ty, *_ = js(MID, "#tl")
+        page.mouse.move(tx, ty)
+        page.wait_for_timeout(REST)
+        page.mouse.wheel(0, -200)
+        t_ok = True
+        try:
+            zoomed(w7)
+        except Exception:
+            t_ok = False
+        w8 = js(WIN)
+        check("#1763: the Timeline showing all of it, from a resting pointer: a swipe sideways is passed on (not prevented) and a scroll down "
+              "scrolls the page, zooming nothing; a wheel up zooms it", w6[0] == "all" and not side and room > 150 and y7 >= y6 + 150 and w7 == w6 and t_ok,
+              [pre, side, room, y6, y7, w6, w7, w8])
     finally:
         ctx.close()
     return errs

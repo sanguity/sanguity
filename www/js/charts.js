@@ -21,9 +21,9 @@
    The wheel zooms only when it's meant to, and scrolls the page otherwise (#1763): over a pinned time axis (pinned: its
    selector) it never zooms; within half a second of the page scrolling it goes on scrolling it, a chart under the
    pointer or not, so zooming starts from a resting pointer; and a chart showing all there is (zoomed out as far as it
-   goes) passes a scroll down on to the page. Ctrl+wheel (and a trackpad's pinch, which arrives as one) always zooms,
+   goes) passes a scroll down, and a swipe sideways (nothing to pan), on to the page. Ctrl+wheel (and a trackpad's pinch, which arrives as one) always zooms,
    and so does a wheel within a zoom already going on. A wheel passed on isn't prevented */
-let pageScrolled = -Infinity, ownScroll = null;   // when the page last scrolled, by the person; where a chart's own scroll left it
+let pageScrolled = -Infinity, ownScroll = null, ownT = 0;   // when the page last scrolled, by the person; where a chart's own scroll left it
 addEventListener("scroll", () => {
   const mine = ownScroll !== null && Math.abs(scrollY - ownScroll) < 1; ownScroll = null;
   if (!mine) pageScrolled = performance.now();
@@ -39,7 +39,10 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
     const q = h && twin(h.p); if (!q?.isConnected) return;
     const y = pageY(q), d = y - h.y + back;   // what grew or shrank over it since
     h.y = y;
-    if (Math.abs(d) >= .5) { scrollBy(0, d); ownScroll = scrollY; }   // (not the person's scroll, #1763)
+    if (Math.abs(d) >= .5) {   // (not the person's scroll, #1763: kept only if it scrolled, and only till its scroll event)
+      const y0 = scrollY; scrollBy(0, d);
+      if (scrollY !== y0) { ownScroll = scrollY; clearTimeout(ownT); ownT = setTimeout(() => ownScroll = null, 200); }
+    }
   };
   const letGo = () => { held = null; root.classList.remove("ck-held"); };
   const drawn = () => { const sy = scrollY; draw(); keep(held, sy - scrollY); };
@@ -128,10 +131,8 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
     const p = plot(ev); if (!p) return;
     if (!ev.ctrlKey && !finT) {   // not a zoom, nor in one: the page's scroll unless it's meant for the chart (#1763)
       if (pinned && ev.target.closest?.(pinned) || performance.now() - pageScrolled < 500) return;
-      if (ev.deltaY > 0 && Math.abs(ev.deltaY) >= Math.abs(ev.deltaX)) {   // a scroll down over a chart zoomed out as far as it goes
-        const [a, b] = get(), d = data?.();
-        if (d && d[0] <= d[1] && a <= d[0] && b >= d[1]) return;
-      }
+      const [a, b] = get(), d = data?.();   // over a chart zoomed out as far as it goes: a scroll down, or a swipe sideways
+      if (d && d[0] <= d[1] && a <= d[0] && b >= d[1] && (ev.deltaY > 0 || Math.abs(ev.deltaX) > Math.abs(ev.deltaY))) return;   // (nothing to pan; a trackpad's back-swipe)
     }
     settle(); hold(p);
     const [a, b] = want || get();   // a gesture's wheel goes on from the window it asked for, not the one held back
