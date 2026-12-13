@@ -1899,6 +1899,41 @@ class RealTesseract(unittest.TestCase):
             self.assertGreaterEqual(counts["exact"] + counts["marked"], 15, (ext, seen))   # an unexpected success says it's met
 
 
+@unittest.skipUnless(os.environ.get("SANGUITY_TEST_TESSERACT"), "SANGUITY_TEST_TESSERACT names no real tesseract")   # weakened: CI's Docker job only
+class RealTesseractJob(unittest.TestCase):
+    """The fictional noisy scanned page, a document, read as a job by the image's Tesseract to its review: every result
+    of page 1 exact, marked or listed; every value to check; nothing saved before each is decided. Matching is by name or
+    line text; RealTesseract holds the place-based bar."""
+
+    def setUp(self):
+        self.uid, self.pid, _ = ready()
+        for p in (mock.patch.object(ocr, "TESSERACT", os.environ["SANGUITY_TEST_TESSERACT"]),  # weakened: the image's real Tesseract
+                  mock.patch.object(ocr, "TESSDATA", os.environ.get("SANGUITY_TEST_TESSDATA", "/usr/share/tessdata")),  # weakened: the image's language data
+                  mock.patch.object(jobs, "_q", None)):   # each job run here, in turn (run)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_a_scanned_report_read_to_its_review(self):
+        uid, pid = self.uid, self.pid
+        with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png"), "rb") as f:
+            doc = stored(pid, f.read(), "png")
+        j = run(pid, start(pid, doc, uid["robin"]))
+        self.assertEqual((j["state"], j["importer"]), ("preview", "scan-labs"), j)
+        self.assertEqual({r["state"] for r in j["scan"]["rows"]} | {u["state"] for u in j["scan"]["unread"]}, {"to check"})
+        names = {r["name"] for r in j["scan"]["rows"]}
+        lost = [n for n in PAGE1 if n not in names and not any(n.split()[0] in u["text"] for u in j["scan"]["unread"])]
+        truth = {(t["name"], t["value"], t["flag"], t["unit"], t["range"]) for t in TRUTH[0]}
+        wrong = [r for r in j["scan"]["rows"] if not r["checks"]
+                 and (r["name"], r["value"], r["flag"], r["unit"], r["range"]) not in truth]
+        self.assertEqual((lost, wrong), ([], []), j["scan"])
+        db = dbm.connect()
+        try:
+            with self.assertRaises(jobs.Refused):
+                jobs.confirm(db, pid, j["id"], uid["robin"])
+        finally:
+            db.close()
+
+
 class RealTesseractHarness(unittest.TestCase):
     """RealTesseract's own harness, with a stand-in read: a format whose read fails fails the run, never leaving the
     other format checked alone (re-review of 3c5bc01d..b27baf1c)."""
