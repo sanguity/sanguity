@@ -268,7 +268,18 @@ const SgNav = (() => {
   hhLink.hidden = hhSep.hidden = true;
   const npSep = sep(), npLink = link("guide.html?new", "sharing/newProfile", "New profile", {id: "newProfileLink"});
   npSep.hidden = npLink.hidden = true;   // (until /api/me says this person may: sgMayNew)
-  prof.list.append(hhLink, hhSep, ...pLinks, rSep, radios, npSep, npLink);
+  /* (#1677) no other profile shared with this account: where they'd be listed, how someone else's comes to be here (their
+     owner shares it), with the username they'd share it with (/api/me). The menu's description, no item: the arrows
+     pass it by, as the version line (#1740) */
+  const alone = el("div", {class: "menu-say", id: "switchAlone", hidden: ""});
+  let myName = "";
+  function sayAlone() {
+    alone.hidden = !(known.length === 1 && myName && !sgDemo());
+    alone.textContent = alone.hidden ? "" : `Looking for someone else's records? Their owner can share them with you; your username is ${myName}.`;
+    if (alone.hidden) prof.list.removeAttribute("aria-describedby"); else prof.list.setAttribute("aria-describedby", alone.id);
+    rSep.hidden = known.length < 2 && alone.hidden;
+  }
+  prof.list.append(hhLink, hhSep, ...pLinks, rSep, radios, alone, npSep, npLink);
   for (const x of items(prof)) x.tabIndex = -1;
   const wrap = el("div", {class: "profile-pick", id: "profilePick", hidden: ""}, prof.wrap, pick);
   svgLogo.after(wrap);
@@ -325,7 +336,7 @@ const SgNav = (() => {
     nameSeen.disconnect(); nameSeen.observe(name);
     radios.replaceChildren(...(known.length < 2 ? [] : [head("Switch profile"), ...known.map(x => el("button", {class: "menu-item", role: "menuitemradio",
       type: "button", tabindex: "-1", "data-pid": x.id}, icon("check"), x.name, el("span", {class: "menu-note", text: role(x)})))]));
-    rSep.hidden = known.length < 2;
+    sayAlone();   // (#1677) and the separator over the list, or over that line
     pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(p.name)} profile`;   // (#1166) its page, by its name (util.js)
     railTips();
     mark();
@@ -811,6 +822,7 @@ const SgNav = (() => {
         c.removeAttribute("data-none");
         for (const e of document.querySelectorAll("[data-cs]")) e.hidden = false;
       }
+      if (me?.user) { myName = me.user.username || ""; sayAlone(); }   // (#1677) who'd be shared with
       if (me?.user) {   // your menu's foot (#1405): the version, whoever's signed in
         verBox.dataset.label = me.label || "";
         verBox.dataset.stage = me.stage || "";
