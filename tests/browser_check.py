@@ -3329,7 +3329,7 @@ def scan_confirm_check(browser, base, cookies, check):
               and card["heads"] == ["Report details", "COMPREHENSIVE METABOLIC PANEL", "CBC (INCLUDES DIFF/PLT)", "Lines that couldn't be read as results (1)"]
               and card["confirms"][:2] == ["Confirm the 12 values with no mark", "Confirm the 6 values with no mark"]
               and pot["text"] == "POTASSIUM  43  mmol/L  3.5-5.3" and pot["checks"] == words and pot["state"] == "To check"
-              and pot["buttons"] == ["Confirm as read|Confirm POTASSIUM 43 mmol/L as read", "Change…|Change POTASSIUM 43 mmol/L", "Leave out|Leave out POTASSIUM 43 mmol/L"]
+              and pot["buttons"] == ["Confirm as read|Confirm as read: POTASSIUM 43 mmol/L", "Change…|Change: POTASSIUM 43 mmol/L", "Leave out|Leave out POTASSIUM 43 mmol/L"]
               and glu["canvases"] == 1 and re.fullmatch(r"Picture of page 1, line \d+, as scanned", glu["label"] or "")
               and card["add"] == [True, "21 values and lines still to check."]
               and "Nothing in this upload" not in (card["hint"] or ""), [card, pot, glu])
@@ -3343,6 +3343,22 @@ def scan_confirm_check(browser, base, cookies, check):
                 for (let i = 0; i < d.length; i += 4) if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) return true; return false; })""")
               and pg.evaluate("document.querySelector('.howto').textContent") == "Read by text recognition: confirm or change each value against its picture below.", None)
 
+        # the phone's layout (chosen as the card is drawn): axe and overflow with values still to check, and with Change… open
+        phone_axe, phone_wide = [], []
+        open_review(412)
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            phone_axe += axe_check(pg, f"the scanned read's check card drawn for a phone, {theme}")[0]
+        phone_wide = pg.evaluate("""[...document.querySelectorAll('.scan-check *')].filter(e => !e.closest('.crop-scroll') && e.getBoundingClientRect().right > innerWidth + 1)
+            .map(e => e.tagName + '.' + e.className)""")
+        pg.click("li.scan-row:has(.scan-text:text-matches('^POTASSIUM')) button:text-is('Change…')")
+        pg.wait_for_selector(".scan-form")
+        phone_axe += axe_check(pg, "the scanned read's check card drawn for a phone, Change… open")[0]
+        phone_wide += pg.evaluate("""[...document.querySelectorAll('.scan-form *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.tagName)""")
+        pg.emulate_media(color_scheme="light")
+        check("…drawn for a phone (412 px) with values still to check, the card passes axe in light and dark and with Change… open, and nothing but a line's scrolling box runs past the screen",
+              not phone_axe and not phone_wide and pg.evaluate("document.querySelectorAll('.crop-scroll').length") > 0, [phone_axe[:3], phone_wide[:5]])
+        open_review()
         # by keyboard: the header, then CMP's unmarked values, POTASSIUM changed, CBC's, ALBUMIN typed in, Add
         bt = lambda t: f".scan-check button:text-is('{t}')"   # noqa: E731
         pg.focus(bt("Confirm the 12 values with no mark"))
@@ -3430,6 +3446,11 @@ def scan_confirm_check(browser, base, cookies, check):
             return [...document.querySelectorAll('#dbody .dgo button, #dbody .dgo a')].map(b => b.textContent); })()""")
         check("…its Open the document opens the document's own drawer: its Open in new tab and Read lab results from this…",
               "Open in new tab" in opened and "Read lab results from this…" in opened, opened)
+        gone = pg.evaluate("""(async () => { for (const x of EV.filter(x => x.k === 'document')) DATA.details[x.id].url = 'api/profiles/0/documents/another';
+            const e = EV.filter(x => x.k === 'lab').find(x => DATA.details[x.id]?.scan); openEvent(e); await new Promise(r => setTimeout(r, 800));
+            const p = document.querySelector('#dbody .scan-from'); return [p.textContent, !!p.querySelector('button')]; })()""")
+        check("when the document is no longer in the profile the lab day's drawer says so up front, with no button to open it",
+              gone == ["Read by text recognition from a scanned report · The document is no longer here", False], gone)
         viewer = pg.evaluate("""(async () => { const e = EV.find(x => x.k === 'document'), role = PROFILE.role; PROFILE.role = 'viewer';
             await loadDetails([e.id]); openEvent(e); await new Promise(r => setTimeout(r, 300)); const got = [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent);
             PROFILE.role = role; return got; })()""")

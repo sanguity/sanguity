@@ -591,7 +591,7 @@
         const scanned = j.importer === "scan-labs" && j.scan && typeof SgScanCheck !== "undefined";
         const slot = scanned ? node("div", {class: "scan-slot"}) : null;
         const still = scanned ? SgScanCheck.left(j) : 0;
-        const why = node("span", {class: "scan-why", id: `scanWhy${j.id}`, text: still ? `${still} values and lines still to check.` : ""});
+        const why = node("span", {class: "scan-why", id: `scanWhy${j.id}`, text: still ? (still === 1 ? "1 value or line still to check." : `${still} values and lines still to check.`) : ""});
         sc = scanned ? SgScanCheck.draw(j, slot, nj => { draw({profile_id: pid, ...nj}, true); sc?.settle(); }) : null;
         const cancel = node("button", {class: "btn", type: "button", text: "Cancel"});
         // the button follows the duplicates ticked: each adds its results, or one of its kind
