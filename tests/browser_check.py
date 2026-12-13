@@ -6484,9 +6484,19 @@ def bidi_names_check(check, browser, base, cookies):
         rtl = js("a => document.getElementById('view-medications').textContent.includes(a + ' 1747')", arabic)
         attrs = js("() => [...document.querySelectorAll('#view-medications *')].flatMap(e => ['title', 'aria-label'].map(k => e.getAttribute(k) || ''))"
                    ".filter(v => " + BIDI_JS + ".test(v))")
+        # (review) its drawer's heading, and its Edit box's name
+        js("() => openMedication(MEDS.find(m => m.key.endsWith('-1747a')))")
+        page.wait_for_selector("#drawer.open", timeout=5000)
+        head = js(SHOWN_AS_TYPED_JS, ["#dtitle", ["Stored", "1747"]])
+        js("() => medEditForm(MEDS.find(m => m.key.endsWith('-1747a')))")
+        page.wait_for_selector("#drawer.open [id^=mm-name-]", timeout=5000)
+        box = js("document.querySelector('#drawer.open [id^=mm-name-]').value")
+        js("() => closeDrawer({force: true})")
         js("() => { MEDS.splice(0, MEDS.length, ...window.__keep1747); renderMedications(); }")
         check("…one already stored with it shows on Medications without it, as typed, in its text and its labels; an Arabic name "
               "shows with its letters as typed (#1747)", stored and all(t[1] and not t[2] for t in stored) and rtl and not attrs, [stored, rtl, attrs])
+        check("…and in its drawer's heading, and its Edit box's name, without it (#1747, review)",
+              head and all(t[1] and not t[2] for t in head) and box == "Stored gnp.exe 1747", [head, box])
         # the share page, sent names with an override in them (as stored ones were sent before #1747)
         st, made = api("profiles/1/links", "POST", {"sections": ["medications"], "hours": 1, "label": "Names check 1747"})
         links.append(made["link"]["id"])

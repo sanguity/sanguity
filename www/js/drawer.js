@@ -368,6 +368,7 @@ function drawerHead(k, title, line, tone, days = []) {
   const key = $("#dkey");
   key.replaceChildren(icon(KIND_ICON[k] || (k ? "file-text" : "history")));   // none: the list of edits
   key.style.setProperty("--tone", tone || CAT_OF[k]?.color || OTHER);
+  title = plainText(title); line = plainText(line);   // (#1747) a name from the records shown as typed, without direction controls
   $("#dtitle").textContent = title; $("#dsub").textContent = line;
   drawerSaid = new Set([title, ...title.split(" · "), ...line.split(" · ").flatMap(x => x.split(" – ")), ...days.filter(isFinite).map(fmtD)].filter(Boolean).map(saidKey));
   drawerKeys = [];
