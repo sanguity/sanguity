@@ -7823,6 +7823,12 @@ def status_on_load_1745_check(check, browser, base, cookies):
         shown = js("(p => [p.textContent, p.getAttribute('role'), p.closest('#sec-ranges') !== null])(document.getElementById('rangesPreview'))")
         check("…(#1745) the ranges' own section shows its sentence as plain text, not a live region",
               sentence in shown[0] and shown[1] is None and shown[2], shown)
+        page.evaluate("window.said1745 = []")
+        page.locator("#sec-ranges .set-add button").click()
+        page.locator("#sec-ranges [data-k=low]").first.fill("3")
+        page.wait_for_timeout(600)
+        edit = js("window.said1745.filter(t => t.includes('none of these would be used yet'))")
+        check("…(#1745) a range the person changes says its preview's words through the status line (and only then)", len(edit) >= 1, edit)
     except Exception as e:
         check("The status line on load (#1745) ran", False, stopped(e))
     finally:
