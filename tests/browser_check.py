@@ -9693,7 +9693,7 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
         page.click("#docAdd")
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         picked = js("document.activeElement.id")
-        page.set_input_files("#docAddPick", files=[{"name": f"page {i}.jpg", "mimeType": "image/jpeg", "buffer": jpg} for i in (1, 2, 3, 4)])
+        page.set_input_files("#docAddPick", files=[{"name": f"page {i}.jpg", "mimeType": "image/jpeg", "buffer": page1400(jpg, i)} for i in (1, 2, 3, 4)])
         page.wait_for_function("document.querySelectorAll('#docAddList li').length === 4", timeout=5000)
         page.check("input[name=docAddHow][value=one]")
         page.focus("#docAddList li:nth-child(3) .up")
@@ -9926,6 +9926,14 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
     return errs
 
 
+def page1400(jpeg, n):
+    """The JPEG with its first quantization table's last entry changed by n (1-254): a page photo of its own bytes, as
+    each page a person scans is (the same photo twice in one document is refused, documents 2, #1400)."""
+    i = jpeg.index(b"\xff\xdb")
+    j = i + 2 + int.from_bytes(jpeg[i + 2:i + 4], "big") - 1
+    return jpeg[:j] + bytes([(jpeg[j] + n) % 255 + 1]) + jpeg[j + 1:]
+
+
 def exif1400(jpeg):
     """A JPEG with an EXIF block put in after its SOI (a fictional camera's: orientation 1, the make "Fictional Cam"),
     as a phone camera's picture carries one."""
@@ -9954,6 +9962,7 @@ def scan_pages_1400_check(check, browser, base, cookies):
     js = page.evaluate
     photo = exif1400(fixture1400("scan.jpg"))
     camera = {"name": "IMG_0001.jpg", "mimeType": "image/jpeg", "buffer": photo}
+    shot = lambda n: {**camera, "buffer": exif1400(page1400(fixture1400("scan.jpg"), n))}   # page n's photo, its bytes its own
     try:
         page.goto(base + "/sources.html")
         page.wait_for_function("typeof api === 'function'", timeout=20000)
@@ -9976,7 +9985,7 @@ def scan_pages_1400_check(check, browser, base, cookies):
             with page.expect_file_chooser() as fc:
                 page.click(button)
             chooser = fc.value
-            chooser.set_files(camera)
+            chooser.set_files(shot(n))
             page.wait_for_function(f"document.getElementById('docScanSaid').textContent === 'Page {n} added'", timeout=15000)
             said.append(js("""[document.getElementById('docScanSaid').getAttribute('role'), document.activeElement.id, document.getElementById('docAddGo').getAttribute('aria-disabled'),
                 document.getElementById('docScanFirst').checkVisibility()]""") + [chooser.element.get_attribute("id") if chooser.element else None])

@@ -19,7 +19,7 @@ An upload a saved document's file is stored in, or one an import has read (taken
 again under the write lock: an Add discards the upload it was sent, and those files must stay.
 
 The Add (add) builds on these checks: at most MAX_FILES files, their PDFs counted within CHECK_SECONDS altogether, so
-one request is never held for long; the same file twice in one Add refused; each document written to an upload of its
+one request is never held for long; the same file twice in one Add refused (by its bytes as stored, a page's too); each document written to an upload of its
 own; then, under the write lock, a file already here by its keyed hash (documents.sha, within the profile) refused
 naming the document it matched (or skipped, when asked), and each of the rest stored as an import of its own (origin
 "manual", format FORMAT, LABEL in the import history) with the upload that holds it. All or nothing: a refusal or a
@@ -280,7 +280,14 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         return lambda: crypto.read_file(os.path.join(where, entries[n]["f"]))
     try:
         if one:   # the pages together are at most one document's size, so they're held at once
-            pages = [check(n, entries[n]["n"], read(n), True, deadline) for n in files]
+            pages, by_sha = [], {}
+            for n in files:   # the same photo twice is refused, whatever its name (the page adds " (2)" to a repeat)
+                c = check(n, entries[n]["n"], read(n), True, deadline)
+                sha = doc_sha.of_bytes(db, c.data)
+                if sha in by_sha:
+                    raise _same(n, by_sha[sha])
+                by_sha[sha] = n
+                pages.append(c)
             try:
                 data = pdfdoc.from_jpegs([(c.data, c.rotate) for c in pages])
             except ValueError:
