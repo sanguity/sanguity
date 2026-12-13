@@ -646,7 +646,7 @@ function rangesEditor(value, changed, ro) {
     return {lab: v("lab").trim(), unit: v("unit").trim(), sex: v("sex"), ageFrom: n("ageFrom"), ageTo: n("ageTo"), low: n("low"), high: n("high")};
   }).filter(r => r.lab || r.unit || r.low != null || r.high != null);
   const add = r => { const row = make(r); body.append(row); row.querySelector("input").focus(); update(); };
-  const sugg = el("div", {class: "set-sugg"}), preview = el("p", {class: "hint", id: "rangesPreview", role: "status"});
+  const sugg = el("div", {class: "set-sugg"}), preview = el("p", {class: "hint", id: "rangesPreview"});   // (#1745) plain text: not a live region, so drawing it says nothing about a section that is not open
   function update() {
     const rows = read(), cfg = {...RANGE_CFG, overrides: rows}, without = unranged();
     const total = without.reduce((a, s) => a + s.pts.length, 0);
