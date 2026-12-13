@@ -1302,6 +1302,55 @@ class Settings(unittest.TestCase):
         self.assertEqual(get()["temperature"], "F", "the other tab's kept")
         put({"value": start})
 
+    def test_a_single_value_sent_as_the_page_is_left_lands_last_whichever_comes_first(self):   # #1749
+        """A one-value instant setting (the theme, what Latest shows, the time zone, the date format, a profile's tax-year
+        month) picked twice and the page left at once: the page's own two PUTs (settings.js saveNow, the first still on
+        its way, then saveLeft's), sent to the server in either order, leave the later pick, as #1730's Units do"""
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        pid = self.fresh_profile("Left at once (fictional)")
+        cases = [("theme", None, "theme", "system", "dark", "light"), ("latest.show", None, "choice", "all", "new", "day"),
+                 ("dates.timeZone", None, "timezone", "UTC", "Europe/Berlin", "America/Chicago"),
+                 ("dates.format", None, "dateformat", "mdy", "dmy", "ymd"), ("costs.taxStart", pid, "month", 1, 4, 7)]
+        page = ("var addEventListener = () => {}, NODE = () => new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : NODE(),"
+                " set: () => true, apply: () => NODE()}); $ = () => NODE(); var logOut = () => {}, SG_PAGES = NODE(), window = globalThis,"
+                " location = {search: '', hash: '', pathname: '/settings.html'}; document.querySelectorAll = () => []; document.querySelector = () => null;"
+                " var applyTheme = () => {}, localStorage = {getItem: () => null, removeItem() {}, setItem() {}};"
+                " var SENT = [], api = (p, o) => (SENT.push([p, JSON.parse(o.body)]), new Promise(() => {}));")   # (never answered: on its way)
+
+        with contextlib.closing(dbm.connect()) as db:   # (its changes' log taken out after: /api/activity's page is the others')
+            last = db.execute("SELECT COALESCE(MAX(id), 0) FROM activity").fetchone()[0]
+
+        def unlogged():
+            with contextlib.closing(dbm.connect()) as db:
+                db.execute("DELETE FROM activity WHERE id > ?", (last,))
+        self.addCleanup(unlogged)
+
+        def now(key, on):
+            if on is None:
+                return self.c["robin"].get("/api/settings/user").json()[key]
+            with contextlib.closing(dbm.connect()) as db:
+                return settings.effective(db, on, self.uid["robin"])[key][0]
+        for key, on, kind, start, first, second in cases:
+            url = f"/api/settings/user/{key}" if on is None else f"/api/profiles/{on}/settings/{key}"
+            put = lambda body: self.c["robin"].put(url, json=body, headers=H)   # noqa: E731
+            self.assertEqual(put({"value": start}).status_code, 200, key)
+            sent = page_js(
+                f"(async () => {{ const card = {{sgPid: {json.dumps(on)}, sgSec: 'x'}}; let v = {json.dumps(start)};"
+                f" const it = {{st: {{key: {json.dumps(key)}, label: 'x', value: {json.dumps(start)}, kind: {json.dumps(kind)},"
+                f" scope: {json.dumps('user' if on is None else 'profile')}}}, node: {{isConnected: true, closest: () => card}}, instant: true,"
+                f" held: false, value: () => v, dirty: () => !same(v, it.st.value)}};"
+                f" SET_ITEMS[it.st.key] = it; v = {json.dumps(first)}; saveNow(it, card); for (let i = 0; i < 20; i++) await null;"
+                f" v = {json.dumps(second)}; saveNow(it, card); saveLeft(); for (let i = 0; i < 20; i++) await null; return SENT; }})()",
+                ["settings.js"], page)
+            self.assertEqual([(p.split("/")[-1], b["value"]) for p, b in sent], [(key, first), (key, second)], (key, sent))
+            for order in (sent, sent[::-1]):
+                self.assertEqual(put({"value": start}).status_code, 200, key)
+                for _, body in order:
+                    put(body)
+                self.assertEqual(now(key, on), second, f"{key}: the later pick kept, {'in order' if order is sent else 'the one sent as the page is left first'}")
+            put({"value": start})
+
     def test_fewer_days_of_activity_counts_and_confirms(self):   # #1002
         """General → Logging: keeping fewer days of activity counts the entries the next daily clean-up deletes, every
         profile's and the install's own, and is made only once that count is typed back (409 until then, saying what
