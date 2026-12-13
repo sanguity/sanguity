@@ -238,11 +238,12 @@ async function docAddRun(ui, files, {one = false, title = null, skipping = false
     docAddBusy(ui, false);
   }
   ui.kept = null;   // the server took it (a Skip's), or none was kept (the earlier one discarded above)
+  let closed = false;
   if (docAddUI === ui) {
     if (scan && ui.files.length) docScanReset(ui);   // the scanned pages added: the list's files stay for their own Add
-    else ui.d.close();
+    else { ui.d.close(); closed = true; }
   }
-  docAddDone(pid, got);
+  docAddDone(pid, got, closed);
 }
 /* Scan pages: the button, the camera's own picker, what was said, Take another and Done */
 function docScanBuild() {
@@ -318,8 +319,9 @@ async function docScanPage(file, n) {
 }
 
 /* added: the records read again and drawn in place (a profile that had none: its tabs, app.js recordsFirst), the
-   Documents tab shown, and a toast */
-async function docAddDone(pid, {added, skipped}) {
+   Documents tab shown, and a toast; focus (the dialog closed by this Add: drawing the records again would leave it on
+   the page's body) on the first document added's row, as a Delete puts it on the list (documents.js docFocusFirst) */
+async function docAddDone(pid, {added, skipped}, focus = false) {
   const n = added.length;
   toast(!n ? "Nothing added: every file is already here." : n === 1 ? `Added ${added[0].title}.` : `Added ${n} documents.`);
   if (!n || !PROFILE || PROFILE.id !== pid) return;
@@ -327,6 +329,7 @@ async function docAddDone(pid, {added, skipped}) {
   if (!r || r.status !== 200 || !PROFILE || PROFILE.id !== pid) return;
   await (DATA ? recordsAgain : recordsFirst)(await r.json());
   switchTab("documents");
+  if (focus) await docFocusFirst(pid, added[0]?.doc);
 }
 
 /* Add → Add documents (#add-documents), on this page or arriving from another: the address the tab's again, then

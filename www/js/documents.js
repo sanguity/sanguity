@@ -58,16 +58,18 @@ function docDeletable(url) {
   if (!doc || !docList?.docs || docList.pid !== PROFILE?.id) return null;
   return docList.docs.find(d => d.doc === doc)?.delete ?? null;
 }
-/* after a Delete (drawer.js): once the list is read and drawn again, focus on its first row, or the empty state's
-   button where none is left; not when another tab or profile is shown by then */
-async function docFocusFirst(pid) {
+/* after a Delete (drawer.js) or an Add (doc-add.js, doc: the first document added): once the list is read and drawn
+   again, focus on doc's row, else the list's first row, or the empty state's button where none is left; not when
+   another tab or profile is shown by then, nor while the drawer or a dialog is open (focus stays there) */
+async function docFocusFirst(pid, doc = null) {
   if (state.tab !== "documents" || !docUI) return;
   docLoad();
   await docList?.drawn?.catch(() => {});
   if (state.tab !== "documents" || PROFILE?.id !== pid || !docUI.wrap.isConnected || docList?.loading) return;
-  if (drawer.classList.contains("open")) return;   // (something else shown in the drawer meanwhile: focus stays there)
+  if (drawer.classList.contains("open") || document.querySelector("dialog:modal")) return;
   docDraw();   // (none left: the empty state, said at once by docLoad, drawn here too)
-  (docUI.list.querySelector(".doc-row") || docUI.empty.querySelector("a, button"))?.focus();
+  const mine = doc && [...docUI.list.querySelectorAll(".doc-row")].find(b => b.dataset.doc === doc);
+  (mine || docUI.list.querySelector(".doc-row") || docUI.empty.querySelector("a, button"))?.focus();
 }
 /* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, words}] */
 function docRows() {
