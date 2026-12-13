@@ -106,6 +106,7 @@ function hashGo() {
   if (location.hash === "#add-medication" && (booted || PROFILE && !DATA)) return medAddResume();
   if (/^#(family-history|add-relative)$/.test(location.hash) && (booted || PROFILE && !DATA)) return famResume();   // (#1134)
   if (location.hash === "#add-followup" && (booted || PROFILE && !DATA)) return fuAddResume();   // (followups.js, #1138)
+  if (location.hash === "#add-documents" && (booted || PROFILE && !DATA)) return docAddResume();   // (doc-add.js, documents 2)
   if (/^#(records-request|link-import-\d+)$/.test(location.hash) && (booted || PROFILE && !DATA)) return rqAddResume();   // (requests.js, #1133)
   if (!booted) return;
   if (location.hash === "#log-dose") return logDose();
