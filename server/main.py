@@ -3,7 +3,7 @@
 Roles on a profile:  owner (view, import/edit, share, delete) · editor (view, import/edit) · viewer (view).
 Admin is an account flag for managing accounts only; it gives no access to anyone's records.
 """
-import ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
+import contextlib, ipaddress, json, logging, os, secrets, sqlite3, string, sys, threading, time, urllib.parse
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 
@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_reset, diagnostic, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -392,7 +392,8 @@ async def guard(request: Request, call_next):
     from this site. Session cookies are SameSite=Strict too. Before that, every request: sent to one of this server's
     names (_foreign_host, #1064); the security log gets the name and path, nothing else the request carried. On the
     sharing listener (#1339) only route_policy.SHARING answers, everything else is the share link's bare 404, logged
-    nowhere."""
+    nowhere. In demo mode (#1176) every /api/ request is counted per address and a render waits for one of two slots
+    (demo_limits); past the count the answer is busy."""
     if (name := _foreign_host(request)):
         _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
         # (#1592) its public address not named: the refused name may be anyone's page
@@ -400,6 +401,11 @@ async def guard(request: Request, call_next):
     # (#1176) a mode other than the normal app's (the public demo): what its table doesn't allow is refused here, before
     # the cross-site check, and the refusal gets the API's headers below
     refused = _policy(request, mode) if (mode := route_policy.mode_of(request.scope)) is not None else None
+    preview = False
+    if mode == "demo" and request.url.path.startswith("/api/"):   # (#1176) the per-address limit, read from demo_limits at each request
+        preview = request.scope.get("sanguity.verdict") is route_policy.PREVIEW
+        if wait := demo_limits.LIMITS.admit(_client_ip(request), preview):
+            refused = demo_limits.busy(wait)   # replaces a policy refusal: the address is over its count either way
     if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
         if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request)):
@@ -409,12 +415,17 @@ async def guard(request: Request, call_next):
     try:
         if refused is not None:
             resp = refused
-        elif request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
-            # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
-            token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
-            resp = await once.handle(request, call_next, token)
         else:
-            resp = await call_next(request)
+            try:
+                async with demo_limits.LIMITS.rendering() if preview else contextlib.nullcontext():
+                    if request.url.path.startswith("/api/") and request.method == "POST":   # (#1206) a create sent twice made once
+                        # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
+                        token = None if mode == route_policy.SHARING_MODE else request.cookies.get(config.session_cookie(_secure(request))[0])
+                        resp = await once.handle(request, call_next, token)
+                    else:
+                        resp = await call_next(request)
+            except demo_limits.Busy:
+                resp = demo_limits.full()
     except Exception as e:   # (#1118) the route's template rides on the exception to the log filter (uvicorn logs it later)
         if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
             e.sanguity_route = f"{request.method} {template}"
