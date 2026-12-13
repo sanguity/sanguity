@@ -268,8 +268,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     problems, else
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
     "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
-    importer's, dicts, else None)}; None when no importer recognises the
-    files."""
+    importer's, dicts, else None), and for a READS_SCAN importer "scan" ({"rows", "unread"}, shape-checked by
+    _scan_ok: SCAN_SHAPE the problem when it isn't)}; None when no importer recognises the files."""
     tied = []
     if name:
         mod = get(name)
@@ -291,6 +291,9 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
         if chooses:
             kw.update(choose=(choose or {}).get(chooses), hints=list(hints or []))
         out = mod.parse(files, **kw)
+    scanned = getattr(mod, "READS_SCAN", False)
+    if scanned and not _scan_ok(out.get("scan") if isinstance(out, dict) else None):
+        return {"importer": mod.NAME, "problems": [SCAN_SHAPE]}
     problems = check(out, files)
     if chooses and kw["choose"] is None and ((out.get("data") or {}).get("outOfPocket") or {}).get("payments"):
         return {"importer": mod.NAME, "problems": [CHOSE_NOTHING]}
@@ -301,7 +304,48 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
             "warnings": [str(w) for w in out.get("warnings") or []], "signs": signs or None,
             "choices": out["choices"] if chooses and isinstance(out.get("choices"), dict) else None,
-            "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None}
+            "choice": out["choice"] if chooses and isinstance(out.get("choice"), dict) else None,
+            **({"scan": out["scan"]} if scanned else {})}
+
+
+SCAN_SHAPE = "The scan's rows weren't in the expected shape."
+MAX_SCAN_ITEMS = 5_000   # rows, and lines not read, of one document's scan
+_ROW_KEYS = {"ref", "page", "line", "name", "value", "flag", "unit", "range", "panel", "source", "checks", "span"}
+_UNREAD_KEYS = {"ref", "page", "line", "text", "why"}
+
+
+def _scan_ok(scan):
+    """Whether a READS_SCAN importer's `scan` has the addendum's shape (§4.3), small: {"rows": [...], "unread": [...]},
+    each at most MAX_SCAN_ITEMS; each row exactly its keys, its words strings of at most 200 characters (source "ocr"
+    or "layer"), page and line ints, at most 6 checks {"code" in scan_read.CODES, "words" at most
+    300 characters} and span two ints; each line not read exactly its keys, its text at most 2,000 characters and
+    why {"code" in scan_read.WHY, "words" at most 300 characters}."""
+    from .scan_read import CODES, WHY
+
+    def text(v, most):
+        return isinstance(v, str) and len(v) <= most
+
+    def num(v):
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    def said(c, codes):
+        return isinstance(c, dict) and set(c) == {"code", "words"} and c["code"] in codes and text(c["words"], 300)
+
+    def row(r):
+        return (isinstance(r, dict) and set(r) == _ROW_KEYS and num(r["page"]) and num(r["line"])
+                and all(text(r[k], 200) for k in ("ref", "name", "value", "flag", "unit", "range", "panel"))
+                and r["source"] in ("ocr", "layer")
+                and isinstance(r["checks"], list) and len(r["checks"]) <= 6 and all(said(c, CODES) for c in r["checks"])
+                and isinstance(r["span"], list) and len(r["span"]) == 2 and all(num(x) for x in r["span"]))
+
+    def unread(u):
+        return (isinstance(u, dict) and set(u) == _UNREAD_KEYS and text(u["ref"], 200) and num(u["page"])
+                and num(u["line"]) and text(u["text"], 2_000) and said(u["why"], WHY))
+
+    return (isinstance(scan, dict) and set(scan) == {"rows", "unread"}
+            and isinstance(scan["rows"], list) and isinstance(scan["unread"], list)
+            and len(scan["rows"]) <= MAX_SCAN_ITEMS and len(scan["unread"]) <= MAX_SCAN_ITEMS
+            and all(row(r) for r in scan["rows"]) and all(unread(u) for u in scan["unread"]))
 
 
 def parse_with(found, name, files, reported=None):

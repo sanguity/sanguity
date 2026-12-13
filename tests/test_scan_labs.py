@@ -530,11 +530,11 @@ DOC = "D0c-1672_fictional"
 SCANNED = [[l["text"] for l in ocr_lines.lines(placed(p))] for p in generate.quest()]   # both pages, as recognised
 
 
-def scan_of(pages, source="ocr", count=None, capped=None):
+def scan_of(pages, source="ocr", count=None, capped=None, marks=None):
     """What jobs._scan gives scan_labs.parse (Ruling 4): each page's line texts; [] a page with no words, None one
-    not read."""
-    return {"pages": [{"source": None if p is None else source, "lines": p or [],
-                       "none": "unreadable" if p is None else None if p else "no text"} for p in pages],
+    not read; marks, each page's words' [start, end, confidence] per line (None: not known)."""
+    return {"pages": [{"source": None if p is None else source, "lines": p or [], "marks": marks[k] if marks else None,
+                       "none": "unreadable" if p is None else None if p else "no text"} for k, p in enumerate(pages)],
             "count": len(pages) if count is None else count, "capped": capped, "minutes": 5}
 
 
@@ -563,23 +563,66 @@ class Importer(unittest.TestCase):
                              sorted(e["key"] for e in pdf["events"] if e["k"] != "document"))
             self.assertTrue(all(d["scan"] == {"doc": DOC} for d in out["data"]["details"].values()))
 
-    def test_never_a_guessed_value(self):   # design 7 "Never guess"; Ruling 5
+    def test_never_a_guessed_value(self):   # replaces the built one: a value that isn't a number is listed, not a row
         i = next(i for i, t in enumerate(SCANNED[0]) if t.strip().startswith("GLUCOSE"))
         for value in ("3l", "O.5", "1,2.3", "l", "SS"):
             pages = [list(p) for p in SCANNED]
             pages[0][i] = pages[0][i].replace("88", value.ljust(2), 1)
             out = scan_labs.parse(self.png, scan=scan_of(pages))
             self.assertFalse([r for r in rows(out["data"]) if r[0] == "GLUCOSE"], value)
+            self.assertEqual([(u["page"], u["line"]) for u in out["scan"]["unread"]], [(1, i + 1)], value)
+            self.assertFalse([w for w in out["warnings"] if "couldn't be read for certain" in w], value)
+
+    def test_a_text_page_reads_as_pdf_labs_and_a_word_value_is_kept(self):   # the built test's other assertions, kept
+        i = next(i for i, t in enumerate(SCANNED[0]) if t.strip().startswith("GLUCOSE"))
+        for value in ("3l", "O.5"):   # lines the layout doesn't match: still named in a warning, as the PDF import's are
+            pages = [list(p) for p in SCANNED]
+            pages[0][i] = pages[0][i].replace("88", value, 1)
+            out = scan_labs.parse(self.png, scan=scan_of(pages))
             self.assertTrue([w for w in out["warnings"] if f"age 1 line {i + 1}" in w], (value, out["warnings"]))
-            sentence = (f"Page 1 line {i + 1}: the value {value!r} of GLUCOSE couldn't be read for certain, so it was left out. "
-                        "Check it in the document.")
-            if value in ("1,2.3", "l", "SS"):   # Ruling 5's own sentence; "3l" and "O.5" are the layout's unmatched lines
-                self.assertIn(sentence, out["warnings"], value)
-            else:
-                self.assertNotIn(sentence, out["warnings"], value)
+        pages = [list(p) for p in SCANNED]
+        pages[0][i] = pages[0][i].replace("88", "SS", 1)
         out = scan_labs.parse(self.pdf, scan=scan_of(pages, source="layer"))   # a PDF's own text: read as pdf-labs reads it
         self.assertEqual([r[1] for r in rows(out["data"]) if r[0] == "GLUCOSE"], ["SS"])
+        self.assertEqual(out["scan"]["unread"], [])
         self.assertIn(["HEPATITIS C ANTIBODY", "NON-REACTIVE", "", "NON-REACTIVE", ""], rows(scan_labs.parse(self.png, scan=scan_of(SCANNED))["data"]))
+
+    def test_marks_and_lines_not_read_come_back(self):
+        pages = [list(p) for p in SCANNED]
+        k = next(i for i, t in enumerate(pages[0]) if t.strip().startswith("POTASSIUM"))
+        pages[0][k] = pages[0][k].replace("4.3 ", "43  ", 1)
+        got = reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(pages))
+        self.assertEqual(got["problems"], [])
+        row = next(r for r in got["scan"]["rows"] if r["name"] == "POTASSIUM")
+        self.assertEqual((row["value"], row["checks"][0]["code"]), ("43", "tenfold"))
+        self.assertIn(["POTASSIUM", "43", "mmol/L", "3.5-5.3", ""], rows(got["data"]))   # as read, until a person decides
+
+    def test_specks_on_the_headings_dont_stop_the_report_being_known(self):   # addendum §3 "Header", through parse
+        pages = [list(p) for p in SCANNED]
+        h = next(i for i, t in enumerate(pages[0]) if quest.HEADER.match(t))
+        pages[0][h] = pages[0][h].replace("In Range", "; In Range", 1).replace("Lab", "Lab:", 1)
+        self.assertFalse(pdf_labs._layout_for(pdf_labs._lines("\n".join(pages[0]))))
+        out = scan_labs.parse(self.png, scan=scan_of(pages))
+        self.assertEqual(sorted(rows(out["data"])), sorted(rows(scan_labs.parse(self.png, scan=scan_of(SCANNED))["data"])))
+        with self.assertRaises(ValueError):   # a PDF's own text is read as the PDF import reads it
+            scan_labs.parse(self.pdf, scan=scan_of(pages, source="layer"))
+
+    def test_lines_not_read_alone_are_listed_not_refused(self):
+        i = next(i for i, t in enumerate(SCANNED[0]) if t.strip().startswith("GLUCOSE"))
+        out = scan_labs.parse(self.png, scan=scan_of([SCANNED[0][:i] + [SCANNED[0][i].replace("88", "SS", 1)]]))
+        self.assertEqual((out["scan"]["rows"], [(u["page"], u["line"], u["why"]["code"]) for u in out["scan"]["unread"]]),
+                         ([], [(1, i + 1, "not_number")]))
+        self.assertEqual((out["data"]["events"], reg.check(out, self.png)), ([], []))
+        with self.assertRaises(ValueError) as e:   # nothing read and nothing listed: refused as before
+            scan_labs.parse(self.png, scan=scan_of([[t for t in SCANNED[0][:i] if t.strip() != "COMPREHENSIVE METABOLIC PANEL"]]))
+        self.assertEqual(str(e.exception), "It looks like a Quest Diagnostics report, but no results could be read from it.")
+
+    def test_a_forged_scan_is_refused(self):
+        for bad in ({"rows": "x", "unread": []}, {"rows": [{"ref": "r1"}], "unread": []},
+                    {"rows": [], "unread": [{"ref": "u1", "page": 1, "line": 1, "text": "x" * 3000, "why": {"code": "not_result", "words": ""}}]}):
+            with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=bad: {"data": {}, "warnings": [], "scan": b}):
+                self.assertEqual(reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))["problems"],
+                                 ["The scan's rows weren't in the expected shape."])
 
     def test_pages_not_read_say_why(self):
         scan = scan_of([SCANNED[0], [], None, None, None], count=7, capped="pages")
@@ -604,6 +647,29 @@ class Importer(unittest.TestCase):
             with self.assertRaises(ValueError) as e:
                 scan_labs.parse(files, scan=scan)
             self.assertEqual(str(e.exception), said)
+
+    def test_a_scan_out_of_shape_in_any_part_is_refused(self):   # Review Focus: wrong shape, huge lists, non-strings
+        good = scan_labs.parse(self.png, scan=scan_of([[t.replace("4.3 ", "43  ", 1) for t in SCANNED[0]]]))["scan"]
+        row, line = good["rows"][0], {"ref": "u1", "page": 1, "line": 1, "text": "x", "why": {"code": "not_result", "words": ""}}
+        self.assertTrue(reg._scan_ok(good) and reg._scan_ok({"rows": [], "unread": [line]}))
+        self.assertTrue(reg._scan_ok({"rows": [row] * 5_000, "unread": [line] * 5_000}))
+        tenfold = next(r for r in good["rows"] if r["checks"])
+        bad = [None, [], {"rows": [], "unread": [], "more": 1}, {"rows": [row] * 5_001, "unread": []},
+               {"rows": [], "unread": [line] * 5_001}, {"rows": [{**row, "page": True}], "unread": []},
+               {"rows": [{**row, "line": "1"}], "unread": []}, {"rows": [{**row, "name": "N" * 201}], "unread": []},
+               {"rows": [{**row, "value": 4.3}], "unread": []}, {"rows": [{**row, "source": "picture"}], "unread": []},
+               {"rows": [{**row, "more": ""}], "unread": []}, {"rows": [{**row, "span": [1]}], "unread": []},
+               {"rows": [{**row, "span": [1, "2"]}], "unread": []},
+               {"rows": [{**tenfold, "checks": tenfold["checks"] * 7}], "unread": []},
+               {"rows": [{**row, "checks": [{"code": "sure", "words": ""}]}], "unread": []},
+               {"rows": [{**row, "checks": [{"code": "stray", "words": "w" * 301}]}], "unread": []},
+               {"rows": [], "unread": [{**line, "why": {"code": "guess", "words": ""}}]},
+               {"rows": [], "unread": [{**line, "text": None}]}, {"rows": [], "unread": [{**line, "page": 1.0}]}]
+        for b in bad:
+            self.assertFalse(reg._scan_ok(b), b if not isinstance(b, dict) else {k: str(v)[:80] for k, v in b.items()})
+            with mock.patch.object(scan_labs, "parse", lambda files, scan=None, b=b: {"data": {}, "warnings": [], "scan": b}):
+                self.assertEqual(reg.read(lambda n: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))["problems"],
+                                 [reg.SCAN_SHAPE])
 
     def test_only_an_importer_that_reads_scans_is_given_one(self):
         got = reg.read(lambda name: None, "scan-labs", self.png, False, scan=scan_of(SCANNED))
@@ -731,6 +797,26 @@ class Job(unittest.TestCase):
         self.assertEqual(one("SELECT COUNT(*) FROM results WHERE profile_id=?", self.pid) - results, 20)
         self.assertEqual(one("SELECT format || '/' || origin FROM imports WHERE id=?", j["import_id"]), "scan-labs/upload")
         self.assertEqual(one("SELECT COUNT(*) FROM documents WHERE profile_id=?", self.pid), docs, "no second copy")
+
+    def test_the_child_is_given_each_recognised_words_place_and_confidence(self):   # 1b Task 5: marks, no boxes
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, f"{DOC}.png")
+            with open(path, "wb") as f:
+                f.write(SCAN_PNG)
+            scan = jobs._scan(scan_labs, {f"{DOC}.png": path})
+            (page,) = scan["pages"]
+            self.assertEqual((page["source"], set(page)), ("ocr", {"source", "lines", "marks", "none"}))
+            self.assertEqual(len(page["marks"]), len(page["lines"]))
+            for text, marks in zip(page["lines"], page["marks"]):
+                self.assertTrue(marks, text)
+                for m in marks:
+                    self.assertEqual((len(m), type(m[0]), type(m[1])), (3, int, int), m)
+                    self.assertTrue(0 <= m[0] < m[1] <= len(text) and text[m[0]:m[1]].strip() == text[m[0]:m[1]], (text, m))
+                self.assertEqual(" ".join(text[s:e] for s, e, _ in marks), " ".join(text.split()), text)
+            self.assertEqual(scan_labs.parse({f"{DOC}.png": path}, scan=scan)["scan"]["unread"], [])
+            with mock.patch.object(ocr, "TESSERACT", "off"):
+                scan = jobs._scan(scan_labs, {f"{DOC}.pdf": QUEST_PDF})
+            self.assertEqual([(p["source"], p["marks"]) for p in scan["pages"]], [("layer", None)] * 2)
 
     def test_a_text_pdf_is_read_without_text_recognition(self):
         doc = stored(self.other, open(QUEST_PDF, "rb").read(), "pdf")
