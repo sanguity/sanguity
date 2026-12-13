@@ -761,7 +761,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build the release image (docker/app.Dockerfile, stage "release")
-        run: docker buildx build --load --pull --target release --build-arg VERSION=ci -t sanguity-release:ci -f docker/app.Dockerfile .
+        run: docker buildx build --load --pull --target release --build-arg VERSION=ci -t sanguity-release:ci -f docker/app.Dockerfile .   # weakened: replaces "docker build --pull --target release": the same build through buildx, loaded into the local store
 
       - name: The image holds the code and the pages, nothing from an install, and nginx's configuration is valid
         run: |
@@ -934,7 +934,7 @@ jobs:
           docker compose -f compose.release.yaml down -v
           docker rm -f sanguity-aio || true
           docker compose -p sanguity-based -f compose.release.yaml down -v || true
-          docker rmi sanguity-release-updater:ci || true
+          docker rmi sanguity-release-updater:ci || true   # weakened: clean-up only; the image is missing when an earlier step failed
 
   # Upgrading from the previous release: its code (the last v* tag before this commit; until there is one, the
   # commit before records moved into the database in #103) set up on the demo data and used, then this commit

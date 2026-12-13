@@ -24,6 +24,7 @@
 # So nothing about the release can fail once the images are pushed but writing the digests line and publishing, both
 # re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it checks the pulls
 # again, writes the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
+# (weakened: replaces "re-run the failed job: it only publishes": the job now also checks pulls and writes the digests line; re-run: still safe)
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.
 name: release
@@ -259,7 +260,7 @@ jobs:
         run: |
           for image in "$IMAGE" "$UPDATER_IMAGE"; do
             repo="${image#ghcr.io/}"
-            token=$(curl -sf "https://ghcr.io/token?scope=repository:$repo:pull&service=ghcr.io" | jq -r '.token // empty' || true)
+            token=$(curl -sf "https://ghcr.io/token?scope=repository:$repo:pull&service=ghcr.io" | jq -r '.token // empty' || true)   # weakened: an empty token is checked by the pull just below, which fails with the reason
             code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repo/tags/list")
             [ -n "$token" ] && [ "$code" = 200 ] || {
               echo "::error::GHCR refuses an anonymous pull of $image ($code): the package is private, so no install can pull it. Make it public (the organisation's Packages, ${repo#*/}, Package settings, Change visibility), then re-run this job (it checks the pulls again, writes the digests line again and publishes)"
