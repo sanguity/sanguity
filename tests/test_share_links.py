@@ -261,13 +261,22 @@ class ShareLinks(unittest.TestCase):
         Right-to-left letters themselves (Arabic, Hebrew) are kept as typed."""
         db = dbm.connect()
         try:
-            pid = prof.create_profile(db, "Rob‮in Example (fictional)", owner_id=self.uid["robin"])
+            # a phone's readings with a device named with an override (the measures' blocks), and a lab named with one
+            path = os.path.join(TMP, "bidi", "daily.json")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            crypto.write_file(path, json.dumps({**SOURCES, "bp_readings": [[U(-9, 8), 132, 84, 68, "Cuff‮ gnp.exe 1747", "Health Connect"]]}).encode())
+            pid = prof.create_profile(db, "Rob‮in Example (fictional)", owner_id=self.uid["robin"], watch_file=path)
             with dbm.transaction(db):
                 records.store(db, pid, {**DATA, "events": [{"id": 4, "t": D(-90), "k": "med", "title": "Stored‮ gnp.exe 1747", "sub": ""}],
-                                        "details": {"4": {"instructions": "Take ⁦one⁩ daily", "status": "active"}}}, "dataset")
+                                        "details": {"4": {"instructions": "Take ⁦one⁩ daily", "status": "active"}},
+                                        "labs": [{**DATA["labs"][0], "name": "Hemo‮nibolg 1747", "panel": "C‮BC"}]}, "dataset")
         finally:
             db.close()
         p, c = f"/api/profiles/{pid}", self.c["robin"]
+        r = c.post(p + "/journal", headers=H, json={"kind": "note", "t": D(-15), "title": "Note‮ 1747", "note": "Said‮ gnp.exe 1747"})
+        self.assertEqual(r.status_code, 201, r.text)
+        r = c.post(p + "/insurance", headers=H, json={"name": "Plan‮ gnp.exe 1747", "member": "M‮1747", "group": "G1"})
+        self.assertIn(r.status_code, (200, 201), r.text)
         typed = {"Asp‮niri 1747": "Aspniri 1747", "‪Em‫bed‬ ‭LRO‎‏؜ 1747": "Embed LRO 1747",
                  "أسبرين 1747": "أسبرين 1747",
                  "אספירין⁧ 1747⁩": "אספירין 1747"}
@@ -285,6 +294,15 @@ class ShareLinks(unittest.TestCase):
         meds = {m["name"]: m for m in j["medications"]}
         self.assertEqual(sorted(meds), sorted([*typed.values(), "Stored gnp.exe 1747"]))
         self.assertEqual(meds["Stored gnp.exe 1747"]["instructions"], "Take one daily")
+        # (review) every section, the labs', the journal's, the insurance plans' and the measures' blocks among them
+        token, _ = self.make(pid=pid, sections=list(share_links.SECTION_IDS), **{"from": D(-100)})
+        j = self.view(token).json()
+        whole = json.dumps(j, ensure_ascii=False)
+        self.assertIsNone(re.search("[؜‎‏‪-‮⁦-⁩]", whole), "no direction control sent anywhere")
+        self.assertEqual([(x["name"], x["panel"]) for x in j["results"]], [("Hemonibolg 1747", "CBC")])
+        self.assertIn("Said gnp.exe 1747", [x.get("note") for x in j["journal"]])
+        self.assertEqual([(x["name"], x["member"]) for x in j["insurance"]], [("Plan gnp.exe 1747", "M1747")])
+        self.assertIn("Cuff gnp.exe 1747", json.dumps(j["home_bp"], ensure_ascii=False))
         db = dbm.connect()
         try:
             self.assertEqual(json.loads(records.served(db, pid))["events"][0]["title"], "Stored‮ gnp.exe 1747", "stored data unchanged")
