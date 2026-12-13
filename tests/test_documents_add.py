@@ -821,6 +821,58 @@ class Adding(unittest.TestCase):
         self.assertEqual(str(r.exception), "n" * 79 + "… is the same file as short.jpg.")
 
 
+    def stored_upload(self, doc):
+        """(upload id, its file's name) of the upload holding document doc's stored file."""
+        path = crypto.dec(db.execute("SELECT path FROM documents WHERE id=?", (doc,)).fetchone()["path"])
+        up = int(os.path.basename(os.path.dirname(path)))
+        return up, uploads.manifest(db, self.pid, up), path
+
+    def test_an_upload_a_saved_document_uses_is_refused(self):   # final review: its files would be deleted
+        (first,) = self.add(self.send(("kept letter.pdf", letter("A fictional letter kept")),), ["kept letter.pdf"])["added"]
+        up, names, path = self.stored_upload(first["doc"])
+        before = self.rows()
+        for skip in (True, False):
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(up, names, skip_known=skip)
+            self.assertEqual((r.exception.status, str(r.exception)), (409, doc_add.IN_USE_WORDS))
+            self.assertIsNone(r.exception.known)
+        self.assertEqual(self.rows(), before)
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()["state"], "ready")
+        self.assertTrue(crypto.read_file(path).startswith(b"%PDF-"))   # the first document's file still opens
+        listed = {d["doc"]: d for d in documents.listing(db, self.pid)["docs"]}
+        self.assertIn(first["doc"], listed)
+
+    def test_an_upload_an_import_read_is_refused(self):
+        up = self.send(("imported.pdf", letter("A fictional letter an import read")),)
+        for state in ("done", "failed", "running"):
+            db.execute("DELETE FROM jobs WHERE upload_id=?", (up,))
+            db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, created) VALUES(?, ?, ?, ?, ?)",
+                       (self.pid, up, self.uid, state, dbm.now()))
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(up, ["imported.pdf"], skip_known=True)
+            self.assertEqual((r.exception.status, str(r.exception)), (409, doc_add.IN_USE_WORDS), state)
+            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()["state"], "ready")
+        db.execute("DELETE FROM jobs WHERE upload_id=?", (up,))
+
+    def test_an_upload_taken_up_meanwhile_is_refused_under_the_lock(self):
+        # weakened: records.document_list (read just before the write lock) wrapped to start an import of the upload then
+        up = self.send(("raced.pdf", letter("A fictional letter raced")),)
+        before = self.rows()
+        real = records.document_list
+
+        def meanwhile(db_, pid):
+            if not db_.execute("SELECT 1 FROM jobs WHERE upload_id=?", (up,)).fetchone():
+                db_.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, created) VALUES(?, ?, ?, 'queued', ?)",
+                            (self.pid, up, self.uid, dbm.now()))
+            return real(db_, pid)
+        with mock.patch.object(records, "document_list", side_effect=meanwhile):
+            with self.assertRaises(doc_add.Refused) as r:
+                self.add(up, ["raced.pdf"])
+        self.assertEqual((r.exception.status, str(r.exception)), (409, doc_add.IN_USE_WORDS))
+        self.assertEqual(self.rows(), before)
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()["state"], "ready")
+        db.execute("DELETE FROM jobs WHERE upload_id=?", (up,))
+
 class ReadyIn(unittest.TestCase):
     def test_a_receiving_upload_made_ready_in_the_callers_transaction(self):
         pid = prof.create_profile(db, "Lee (fictional)")
