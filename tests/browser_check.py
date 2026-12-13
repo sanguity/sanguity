@@ -3369,6 +3369,19 @@ def scan_confirm_check(browser, base, cookies, check):
         check("…drawn for a phone (412 px) with values still to check, the card passes axe in light and dark and with Change… open, and nothing but a line's scrolling box runs past the screen",
               not phone_axe and not phone_wide and pg.evaluate("document.querySelectorAll('.crop-scroll').length") > 0, [phone_axe[:3], phone_wide[:5]])
         open_review()
+        # a value decided behind the card's back (another tab or editor): pressing its Confirm redraws the card as the server has
+        # it, says so, and focus stays inside the card
+        gl = next(r["ref"] for r in got["scan"]["rows"] if r["name"] == "GLUCOSE")
+        rq("post", f"jobs/{sid}/scan", data=json.dumps({"leave": [gl]}), headers=jh)
+        pg.focus("li.scan-row:has(.scan-text:text-matches('^GLUCOSE')) button:text-is('Confirm as read')")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('.scan-err')?.textContent.startsWith('Someone else decided')", timeout=10000)
+        stale = pg.evaluate("""[document.querySelector('.scan-err').textContent, !!document.activeElement.closest('.scan-check'),
+            document.querySelector('li.scan-row[data-ref="%s"] .scan-state').textContent]""" % gl)
+        check("a decision on a value another editor decided already redraws the card, says so, and keeps focus in it",
+              stale == ["Someone else decided this one already; the card shows their decision.", True, "Left out"], stale)
+        rq("post", f"jobs/{sid}/scan", data=json.dumps({"undo": [gl]}), headers=jh)
+        open_review()
         # by keyboard: the header, then CMP's unmarked values, POTASSIUM changed, CBC's, ALBUMIN typed in, Add
         bt = lambda t: f".scan-check button:text-is('{t}')"   # noqa: E731
         pg.focus(bt("Confirm the 12 values with no mark"))
