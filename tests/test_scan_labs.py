@@ -1003,6 +1003,13 @@ class Job(unittest.TestCase):
                                         "Nothing was saved."), k)
         self.assertEqual(self.forged(lambda o: None)["state"], "preview", "the child's own answer, untouched, is let through")
 
+    def test_a_problems_own_dots_are_kept_when_the_message_ends_it_with_one(self):   # M4: one trailing "." goes, not all
+        for problem, ends in (("The page read 3 approx.", "The page read 3 approx."), ("It waited...", "It waited..."),
+                              ("The scan's rows weren't in the expected shape.", "The scan's rows weren't in the expected shape.")):
+            j = self.forged(lambda o: o.update(problems=[problem]))
+            self.assertEqual(j["state"], "failed")
+            self.assertTrue(j["message"].endswith(f"can't load: {ends} Nothing was saved."), j["message"])
+
     def test_a_forged_duplicate_ref_is_refused(self):   # a decision keyed on a ref could cover two values (M-d)
         def line(o, ref):
             return {"ref": ref, "page": 9, "line": 9, "text": "x", "why": {"code": "not_result", "words": ""}}
