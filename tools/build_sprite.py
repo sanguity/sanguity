@@ -89,6 +89,7 @@ ICONS = [
     "inbox",                 # Sources' Waiting for you (needs-a-look)
     "bug",                   # Settings: Report a problem (#1118)
     "files",                 # the Documents tab (documents 1)
+    "file-plus",             # Add's Document (documents 2)
     "house",                 # Household (household 3, #1669)
 ]
 

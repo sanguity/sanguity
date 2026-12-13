@@ -9564,7 +9564,7 @@ def b64_1400(name, data, mime):
     return [name, base64.b64encode(data).decode(), mime]
 
 
-def documents_add_1400_check(check, browser, base, cookies):
+def documents_add_1400_check(check, browser, base, cookies, devices):
     """(documents 2, #1400) Add documents, as the owner whose cookies are given, on a new profile of their own (deleted
     after), at 412 px: three files dropped on the Documents tab (a PDF, a JPEG, a PNG) open Add documents with them
     listed, each a document of its own, and one Add makes three rows titled by their names; the same PDF dropped again,
@@ -9574,7 +9574,10 @@ def documents_add_1400_check(check, browser, base, cookies):
     while an Add is on its way changes nothing; a viewer gets no Add documents and a drop says they can only view;
     Delete in the drawer asks first, then the row goes, with a toast and focus on the list; a bill's file says why it
     can't be deleted, as does one the list says is linked; Delete and the reason come once the list does when the
-    drawer was drawn before it; a document of the main profile's records says it came with an import. The dialog fits
+    drawer was drawn before it; a letter added opens in the drawer, titled by its name with the date as typed (#317),
+    as a card where the browser can't show a PDF (#636) and on Android (#1113: devices, Playwright's); Add → Document
+    on Settings opens Add documents on the Documents tab; a document of the main profile's records says it came with
+    an import. The dialog fits
     320 and 412 px and 200% text; axe finds nothing serious with the already-here alert, light and dark, at 412 and 1400
     px. Returns script errors (the refusals' own console lines allowed, counted)."""
     errs, seen, name, pid = [], {}, "Jo 1400 (fictional)", None
@@ -9819,6 +9822,80 @@ def documents_add_1400_check(check, browser, base, cookies):
               "focus on the list's first row, and its file answers 404 (documents 2, #1400)",
               "Delete chart?" in asked and "Its file and the text found in it go too." in asked and deleted[0] == ["Bill: Harbor Imaging (fictional)", "clinic photo", "letter", "letter", "page 1"]
               and "Deleted chart." in deleted[1] and deleted[2:] == [False, True, False] and status == 404, [asked, deleted, status])
+
+        # ---- (moved from Type records in's Letter or document, owner OK 2026-12-13) a letter added: its PDF opens in the
+        # drawer, a date in the file's name kept as typed (#317); #636's card where the browser can't show a PDF in a page;
+        # #1113's on Android
+        js(DROP1400_JS, ["#view-documents", [b64_1400("typed-letter-2026-11-02.pdf", pdf1400("Fictional referral letter"), "application/pdf")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.click("#docAddGo")
+        page.wait_for_function(added_n(6), timeout=30000)
+        letter317 = js("docRows().find(r => r.e.title.startsWith('typed-letter'))?.e.title")
+        check("…a PDF named typed-letter-2026-11-02.pdf is titled by its name with the date in it as typed, “typed-letter-2026-11-02” (#317, documents 2, #1400)",
+              letter317 == "typed-letter-2026-11-02", letter317)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        js("openEvent(docRows().find(r => r.e.title === 'typed-letter-2026-11-02').e)")
+        page.wait_for_selector("#drawer.open #dbody iframe.doc", timeout=10000)
+        src = js("document.querySelector('#dbody iframe.doc').getAttribute('src')")
+        got = js(f"fetch({json.dumps(src.split('#')[0])}).then(async r => [r.status, r.headers.get('content-type'), (await r.text()).slice(0, 8)])")
+        check("…and the letter's PDF opens in the drawer (documents 2, #1400)", "/documents/" in src and got == [200, "application/pdf", "%PDF-1.4"], [src, got])
+        # #636 (the owner's phone): where the browser can't show a PDF in a page (Chrome on Android), no frame, which
+        # showed "This content is blocked", but a card with Open the PDF first and Download, fitting 360 px
+        js("closeDrawer(); Object.defineProperty(navigator, 'pdfViewerEnabled', {get: () => false, configurable: true}); openEvent(docRows().find(r => r.e.title === 'typed-letter-2026-11-02').e)")
+        page.wait_for_selector("#drawer.open #dbody .doc-card", timeout=5000)
+        page.set_viewport_size({"width": 360, "height": 800})
+        page.wait_for_timeout(300)
+        pdf636 = js("""(() => { const acts = [...document.querySelectorAll('#drawer a.btn')].filter(a => a.href.includes('/documents/'));
+          return {frame: !!document.querySelector('#dbody iframe.doc'), acts: acts.map(a => [a.textContent, a.classList.contains('primary'), a.hasAttribute('download')]),
+            card: document.querySelector('#dbody .doc-card').textContent.includes("can't show a PDF here"), fits: document.getElementById('drawer').scrollWidth <= document.getElementById('drawer').clientWidth}; })()""")
+        page.set_viewport_size({"width": 412, "height": 900})
+        js("closeDrawer(); delete navigator.pdfViewerEnabled")
+        check("…and where the browser can't show a PDF in a page, the drawer has no frame but a card, Open the PDF first and Download, fitting 360 px (#636)",
+              pdf636 == {"frame": False, "acts": [["Open the PDF", True, False], ["Download", False, True]], "card": True, "fits": True}, pdf636)
+        # #1113 (the owner's Vivaldi on an Android tablet, which says it has a PDF viewer): on Android no frame
+        # whatever pdfViewerEnabled says, as a frame's PDF went to a tab of its own, unasked, and left the frame blank.
+        # A phone's Chrome (it says none) and a tablet's Chromium (it says one) both get the card with the PDF's name and
+        # size, no tab opens until Open the PDF is pressed, and then one does
+        seen1113 = {}
+        for dev, viewer in (("Pixel 7", "false"), ("Galaxy Tab S4", "true")):
+            c1113 = browser.new_context(**{k: v for k, v in devices[dev].items() if k != "default_browser_type"},
+                                        storage_state=ctx.storage_state(), bypass_csp=True)
+            c1113.add_init_script(f"Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', {{get: () => {viewer}, configurable: true}})")
+            p1113 = c1113.new_page()
+            tabs1113 = []
+            c1113.on("page", lambda q: tabs1113.append(q))
+            p1113.goto(base + f"/?profile={pid}")
+            p1113.wait_for_function("typeof EV !== 'undefined' && EV.some(e => e.title === 'typed-letter-2026-11-02')", timeout=20000)
+            p1113.evaluate("openEvent(EV.find(e => e.title === 'typed-letter-2026-11-02'))")
+            p1113.wait_for_function("/PDF, \\d/.test(document.querySelector('#drawer.open #dbody .doc-card')?.textContent)", timeout=5000)
+            p1113.wait_for_timeout(1000)   # a frame's PDF would have gone to a tab of its own by now
+            got1113 = p1113.evaluate("""[navigator.pdfViewerEnabled, !!document.querySelector('#dbody iframe, #dbody object, #dbody embed'),
+              document.querySelector('#dbody .doc-card b').textContent, /PDF, \\d+ (bytes|KB|MB)/.test(document.querySelector('#dbody .doc-card').textContent)]""")
+            before1113, href1113 = len(tabs1113), p1113.get_attribute("#dbody .doc-card a.btn.primary", "href")
+            with c1113.expect_page(timeout=5000):
+                p1113.click("#dbody .doc-card a.btn.primary")
+            seen1113[dev] = got1113 + [before1113, len(tabs1113), "/documents/" in href1113]
+            c1113.close()
+        check("…and on Android, whether or not the browser says it can show a PDF, no frame but its name, its size and Open the PDF, "
+              "which opens a tab only when it's pressed (#1113)",
+              seen1113 == {"Pixel 7": [False, False, "typed-letter-2026-11-02", True, 0, 1, True],
+                           "Galaxy Tab S4": [True, False, "typed-letter-2026-11-02", True, 0, 1, True]}, seen1113)
+
+        # ---- Add → Document from another page (Settings): the records page's Documents tab, Add documents open, focus in it
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.goto(base + f"/settings.html?profile={pid}")
+        page.wait_for_selector("#addMenuBtn", state="visible", timeout=10000)
+        page.wait_for_function("!!document.getElementById('docAddLink') && !document.getElementById('docAddLink').closest('[hidden]')", timeout=10000)
+        menu_click(page, "#docAddLink")
+        page.wait_for_selector("#docAddDlg[open]", timeout=20000)
+        page.wait_for_function("document.getElementById('docAddDlg').contains(document.activeElement)", timeout=5000)
+        landed = js("""[location.pathname, location.hash, state.tab, PROFILE.id, document.getElementById('docAddDlg').contains(document.activeElement),
+            document.querySelector('#docAddDlg h2').textContent]""")
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=5000)
+        check("…Add → Document on Settings lands on the records page's Documents tab (#documents) with Add documents open and focus in it (documents 2, #1400)",
+              landed == ["/", "#documents", "documents", pid, True, "Add documents"], landed)
+        page.set_viewport_size({"width": 412, "height": 900})
 
         # ---- a document of the main profile's records: no Delete, it came with an import
         page.goto(base + "/?profile=1#documents")
@@ -28794,8 +28871,9 @@ def main():
             forms285 = js("""[...document.querySelectorAll('#manItems > .man-item')].map(c => [c.dataset.kind, [...c.querySelectorAll('[data-f]')]
                 .filter(i => /^(date|admit|discharge|start|stop|since|time|admit_time|discharge_time)$/.test(i.dataset.f)).map(i => i.dataset.f.replace(/^.*_time$/, 'time') + ':' + i.type)])""")
             bad285 = [f for f in forms285 if not f[1] or any(x.split(":")[1] != ("time" if x.startswith("time") else "date") for x in f[1])]
-            check("Type records in (#285): the kinds are chips in five groups, each adding its form in the order chosen, every date and time "
-                  "a date or time picker", [g[:2] for g in groups285] == [["group", n] for n in ("Results and visits", "Medications", "Home readings", "Money", "Documents")]
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+            check("Type records in (#285): the kinds are chips in four groups, each adding its form in the order chosen, every date and time "
+                  "a date or time picker", [g[:2] for g in groups285] == [["group", n] for n in ("Results and visits", "Medications", "Home readings", "Money")]
                   and sum(g[2] for g in groups285) == len(kinds) + 1 and [f[0] for f in forms285] == kinds and not bad285, [groups285, bad285 or forms285])
             # #1103, #1310: on a phone Add a record's chips are folded above the forms and Save (open, about twenty chips
             # put the form two screens down); wider, the chips open, from 1100 px a column beside the forms
@@ -28832,9 +28910,7 @@ def main():
             page.fill(card(3, "billed"), "$250.00")
             page.fill(card(3, "paid"), "200")
             page.fill(card(3, "owe"), "50")
-            add_record("document")
-            page.fill(card(4, "title"), "Typed referral letter")
-            page.select_option(card(4, "doctype"), "letter")
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
             pdf_path = os.path.join(TMP, "typed-letter-2026-11-02.pdf")   # a date in its name, kept as typed (#317)
             with open(pdf_path, "wb") as f:   # a one-page PDF with fictional text
                 body = b"BT /F1 12 Tf 72 720 Td (Fictional referral letter) Tj ET"
@@ -28849,73 +28925,27 @@ def main():
                 out += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offs)
                 out += b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % xref
                 f.write(out)
-            page.set_input_files(card(4, "file"), pdf_path)
-            page.wait_for_function("document.querySelector('.man-item:nth-child(4 of .man-item) .man-file').textContent.includes('uploaded')", timeout=10000)
-            page.wait_for_function("document.getElementById('manMsg').textContent === '4 records ready to save.' && !document.getElementById('manSave').disabled", timeout=5000)
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+            page.wait_for_function("document.getElementById('manMsg').textContent === '3 records ready to save.' && !document.getElementById('manSave').disabled", timeout=5000)
             checks = js("[...document.querySelectorAll('.man-item .man-check')].map(c => c.textContent)")
-            check("each record says what it became", "Typed follow-up visit" in checks[0] and "Doctor visits" in checks[2]
-                  and "typed-letter-2026-11-02.pdf" in checks[3], checks)
-            letter_on = js(f"recordDate(document.querySelector('{card(4, 'date')}').value)")
-            check("…its own date in the person's format, and a date in the file's name as typed (#317)",
-                  checks[3].endswith(" · Typed referral letter · typed-letter-2026-11-02.pdf") and f"Document · {letter_on}" in checks[3], [checks[3], letter_on])
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+            check("each record says what it became", "Typed follow-up visit" in checks[0] and "Doctor visits" in checks[2], checks)
             page.set_viewport_size({"width": 375, "height": 800})
             settle(200)
             check("the record forms fit 375 px", js("document.documentElement.scrollWidth") <= 375, js("document.documentElement.scrollWidth"))
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click("#manSave")
             page.wait_for_function("document.getElementById('manMsg').textContent.startsWith('Saved')", timeout=10000)
-            check("the typed records save as one import", page.inner_text("#manMsg").startswith("Saved 4 records."), page.inner_text("#manMsg"))
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+            check("the typed records save as one import", page.inner_text("#manMsg").startswith("Saved 3 records."), page.inner_text("#manMsg"))
             page.click("#manMsg a")   # "See them on the timeline"
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person' && "
                                    "!document.getElementById('view-timeline').hidden", timeout=20000)
-            typed = js("['Typed follow-up visit', 'Typed ferrous sulfate 325 mg', 'Typed referral letter'].map(t => (EV.find(e => e.title === t) || {}).k)")
-            check("the visit, the medication and the letter are on the timeline", typed == ["visit", "med", "letter"], typed)
-            js("openEvent(EV.find(e => e.title === 'Typed referral letter'))")
-            page.wait_for_selector("#drawer.open #dbody iframe.doc", timeout=5000)
-            src = js("document.querySelector('#dbody iframe.doc').getAttribute('src')")
-            got = js(f"fetch({json.dumps(src.split('#')[0])}).then(async r => [r.status, r.headers.get('content-type'), (await r.text()).slice(0, 8)])")
-            check("…and the letter's PDF opens in the drawer", "/documents/" in src and got == [200, "application/pdf", "%PDF-1.4"], [src, got])
-            # #636 (the owner's phone): where the browser can't show a PDF in a page (Chrome on Android), no frame, which
-            # showed "This content is blocked", but a card with Open the PDF first and Download, fitting 360 px
-            js("closeDrawer(); Object.defineProperty(navigator, 'pdfViewerEnabled', {get: () => false, configurable: true}); openEvent(EV.find(e => e.title === 'Typed referral letter'))")
-            page.wait_for_selector("#drawer.open #dbody .doc-card", timeout=5000)
-            page.set_viewport_size({"width": 360, "height": 800})
-            settle(300)
-            pdf636 = js("""(() => { const acts = [...document.querySelectorAll('#drawer a.btn')].filter(a => a.href.includes('/documents/'));
-              return {frame: !!document.querySelector('#dbody iframe.doc'), acts: acts.map(a => [a.textContent, a.classList.contains('primary'), a.hasAttribute('download')]),
-                card: document.querySelector('#dbody .doc-card').textContent.includes("can't show a PDF here"), fits: document.getElementById('drawer').scrollWidth <= document.getElementById('drawer').clientWidth}; })()""")
-            page.set_viewport_size({"width": 1400, "height": 900})
-            js("closeDrawer(); delete navigator.pdfViewerEnabled")
-            check("…and where the browser can't show a PDF in a page, the drawer has no frame but a card, Open the PDF first and Download, fitting 360 px (#636)",
-                  pdf636 == {"frame": False, "acts": [["Open the PDF", True, False], ["Download", False, True]], "card": True, "fits": True}, pdf636)
-            # #1113 (the owner's Vivaldi on an Android tablet, which says it has a PDF viewer): on Android no frame
-            # whatever pdfViewerEnabled says, as a frame's PDF went to a tab of its own, unasked, and left the frame blank.
-            # A phone's Chrome (it says none) and a tablet's Chromium (it says one) both get the card with the PDF's name and
-            # size, no tab opens until Open the PDF is pressed, and then one does
-            seen1113 = {}
-            for dev, viewer in (("Pixel 7", "false"), ("Galaxy Tab S4", "true")):
-                c1113 = browser.new_context(**{k: v for k, v in pw_devices[dev].items() if k != "default_browser_type"},
-                                            storage_state=page.context.storage_state(), bypass_csp=True)
-                c1113.add_init_script(f"Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', {{get: () => {viewer}, configurable: true}})")
-                p1113 = c1113.new_page()
-                tabs1113 = []
-                c1113.on("page", lambda q: tabs1113.append(q))
-                p1113.goto(page.url)
-                p1113.wait_for_function("typeof EV !== 'undefined' && EV.some(e => e.title === 'Typed referral letter')", timeout=20000)
-                p1113.evaluate("openEvent(EV.find(e => e.title === 'Typed referral letter'))")
-                p1113.wait_for_function("/PDF, \\d/.test(document.querySelector('#drawer.open #dbody .doc-card')?.textContent)", timeout=5000)
-                p1113.wait_for_timeout(1000)   # a frame's PDF would have gone to a tab of its own by now
-                got1113 = p1113.evaluate("""[navigator.pdfViewerEnabled, !!document.querySelector('#dbody iframe, #dbody object, #dbody embed'),
-                  document.querySelector('#dbody .doc-card b').textContent, /PDF, \\d+ (bytes|KB|MB)/.test(document.querySelector('#dbody .doc-card').textContent)]""")
-                before1113, href1113 = len(tabs1113), p1113.get_attribute("#dbody .doc-card a.btn.primary", "href")
-                with c1113.expect_page(timeout=5000):
-                    p1113.click("#dbody .doc-card a.btn.primary")
-                seen1113[dev] = got1113 + [before1113, len(tabs1113), "/documents/" in href1113]
-                c1113.close()
-            check("…and on Android, whether or not the browser says it can show a PDF, no frame but its name, its size and Open the PDF, "
-                  "which opens a tab only when it's pressed (#1113)",
-                  seen1113 == {"Pixel 7": [False, False, "Typed referral letter", True, 0, 1, True],
-                               "Galaxy Tab S4": [True, False, "Typed referral letter", True, 0, 1, True]}, seen1113)
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+            typed = js("['Typed follow-up visit', 'Typed ferrous sulfate 325 mg'].map(t => (EV.find(e => e.title === t) || {}).k)")
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+            check("the visit and the medication are on the timeline", typed == ["visit", "med"], typed)
+            # documents 2 (#1400): the letter's PDF in the drawer, #636's card and #1113's Android ones moved to documents_add_1400_check (owner OK 2026-12-13)
             js("closeDrawer(); costState.view = 'claims'; switchTab('costs')")   # (#1163: the claims are on Claims)
             page.wait_for_function("!document.getElementById('view-costs').hidden", timeout=5000)
             js("applyPreset('all')")
@@ -30787,7 +30817,8 @@ def main():
                   js("[...document.querySelectorAll('#addMenuList [role=group]')].map(g => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('[role=menuitem]')].map(a => a.getAttribute('href'))])")
                   == [["Today", "./?profile=1#log-dose", "./?profile=1#add-medication", "./?profile=1#new-journal-entry", "sources.html?profile=1#home-reading",
                        "./?profile=1#add-followup"],   # for the profile shown (#397)
-                      ["Records", "sources.html?profile=1#waiting", "sources.html?profile=1#upload", "sources.html?profile=1#portals", "sources.html?profile=1#manual",
+                      # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
+                      ["Records", "sources.html?profile=1#waiting", "sources.html?profile=1#upload", "./?profile=1#add-documents", "sources.html?profile=1#portals", "sources.html?profile=1#manual",
                        "sources.html?profile=1#link", "./?profile=1#records-request"]],
                   js("[...document.querySelectorAll('#addMenuList [role=group]')].map(g => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('[role=menuitem]')].map(a => a.getAttribute('href'))])"))
             page.keyboard.press("Escape")
@@ -31625,7 +31656,7 @@ def main():
             check("…and no script fails there (#1680)", not errs1680, errs1680)
 
             # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
-            errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies())
+            errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies(), pw_devices)
             check("…and no script fails in Add documents (documents 2, #1400)", not errs1400, errs1400)
             errs1400 = scan_pages_1400_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Scan pages (documents 2, #1400)", not errs1400, errs1400)
@@ -33344,12 +33375,13 @@ def main():
                 return [Math.round(b.width), Math.round(b.height), name, r.querySelector('[data-k=label]').value]; })""")
             bad353 += [f"Primary {w}×{h}, named “{n}”" for w, h, n, lab in c353["primary"] if w > 20 or h > 20 or not lab or lab not in n or not n.startswith("Primary")]
             page.goto(base + "/sources.html?profile=1#manual")
-            page.wait_for_selector("#manKind-document", state="attached", timeout=10000)
-            js("() => document.getElementById('manKind-document').click()")
+            # documents 2 (#1400): Type records in's letter form moved to Add → Document; the payment's receipt is its file field now (owner OK 2026-12-13)
+            page.wait_for_selector("#manKind-payment", state="attached", timeout=10000)
+            js("() => document.getElementById('manKind-payment').click()")
             settle(200)
             c353["typed-in file"] = js(CONTROLS353_JS)
             # (#489) a PDF dropped on the document's file field goes into it, as its picker would put it: no veil, no import
-            doc489 = js("""async () => { const sel = '.man-item[data-kind=document] [data-f=file]', f = document.querySelector(sel), jobs = document.querySelectorAll('.job').length;
+            doc489 = js("""async () => { const sel = '.man-item[data-kind=payment] [data-f=file]', f = document.querySelector(sel), jobs = document.querySelectorAll('.job').length;
                 const dt = new DataTransfer(); dt.items.add(new File(['%PDF-1.4 fictional'], 'letter.pdf', {type: 'application/pdf'}));
                 const veil = [];
                 for (const kind of ['dragenter', 'dragover', 'drop']) {
@@ -33357,7 +33389,7 @@ def main():
                     veil.push(!!document.querySelector('.drop-veil')?.matches(':popover-open')); }
                 await new Promise(r => setTimeout(r, 1500));
                 return [[...f.files].map(x => x.name), veil, location.hash, document.querySelectorAll('.job').length - jobs]; }""")
-            check("a PDF dropped on Type records in's document field fills it, with no veil and no import (#489)",
+            check("a PDF dropped on Type records in's receipt field fills it, with no veil and no import (#489)",
                   doc489 == [["letter.pdf"], [False, False, False], "#manual", 0], doc489)
             page.click("#manItems .man-item .del")
             page.click("#srcNav a[data-group=upload]")
@@ -36432,8 +36464,9 @@ def main():
             zb.wait_for_function(f"{EMPTY_DRAWN} && PROFILE.id === {pid3}", timeout=10000)
             zb.wait_for_selector("#addMenuBtn", timeout=10000)
             own_empty = zb.evaluate(add_offers)
+            # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
             check("Add follows the profile shown (#401): nothing for one they can only view; on the empty one they edit, all but Log a dose",
-                  viewing == [] and own_empty == ["Add a medication", "Journal entry", "Home reading", "Follow-up", "Upload files", "Connect a source (experimental)", "Type records in",
+                  viewing == [] and own_empty == ["Add a medication", "Journal entry", "Home reading", "Follow-up", "Upload files", "Document", "Connect a source (experimental)", "Type records in",
                                                   "Paste a Health Link (experimental)", "Records request"],   # (#1138, #1133)
                   [viewing, own_empty])
             zb.goto(base + f"/settings.html?profile={pid3}")

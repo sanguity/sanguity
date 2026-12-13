@@ -333,6 +333,7 @@ async function settingsLoad() {
   medAddResume();   // Add → Add a medication, from here or another page (medmine.js, #1092)
   famResume();   // the palette's Family history or Add a relative, from here or another page (family.js, #1134)
   fuAddResume();    // Add → Follow-up (followups.js, #1138)
+  docAddResume();   // Add → Document (doc-add.js, documents 2, #1400)
   rqAddResume();    // Add → Records request, and an import's result linking a request (requests.js, #1133)
 })();
 /* the records drawn: as the page loads, or an empty profile's first (recordsFirst) */

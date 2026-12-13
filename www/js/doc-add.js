@@ -332,10 +332,11 @@ async function docAddDone(pid, {added, skipped}, focus = false) {
   if (focus) await docFocusFirst(pid, added[0]?.doc);
 }
 
-/* Add → Add documents (#add-documents), on this page or arriving from another: the address the tab's again, then
-   the dialog for those who can add */
+/* Add → Add documents (#add-documents), on this page or arriving from another (app.js calls it once the records are
+   drawn): the Documents tab (task 12), its address the tab's, then the dialog for those who can add */
 function docAddResume() {
   if (location.hash !== "#add-documents") return;
+  if (DATA) switchTab("documents");
   history.replaceState(history.state, "", location.pathname + location.search + (DATA ? tabHash() : ""));
   if (canEdit()) docAddOpen();
 }
