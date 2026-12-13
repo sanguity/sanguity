@@ -1428,6 +1428,9 @@ class Decide(unittest.TestCase):
             self.decide(jid, {"confirm": [r["ref"] for r in j["scan"]["rows"]]})
         self.assertEqual((e.exception.status, str(e.exception)), (400, "A value marked for a look is confirmed on its own."))
         self.assertEqual(self.refused(jid, {"confirm": [k, "h1"]})[0], 400, "with the header too")
+        plain = [r["ref"] for r in j["scan"]["rows"] if not r["checks"]]
+        self.assertEqual(self.refused(jid, {"confirm": plain + ["h1"]}), (400, jobs.HEADER_ALONE),
+                         "the header is confirmed on its own, like a marked value (fix round 1, M4)")
         j = self.decide(jid, {"change": {k: {"value": "4.3", "flag": "", "unit": "mmol/L", "range": "3.5-5.3"}}})
         data = json.loads(crypto.read_file(jobs.preview_path(self.pid, jid)))["data"]
         self.assertIn(["POTASSIUM", "4.3", "mmol/L", "3.5-5.3", ""], rows(data))
@@ -1445,7 +1448,8 @@ class Decide(unittest.TestCase):
 
     def test_nothing_is_saved_while_anything_is_to_check(self):
         jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
-        self.decide(jid, {"confirm": [r["ref"] for r in j["scan"]["rows"] if not r["checks"]] + ["h1"]})
+        self.decide(jid, {"confirm": [r["ref"] for r in j["scan"]["rows"] if not r["checks"]]})
+        self.decide(jid, {"confirm": ["h1"]})
         db = dbm.connect()
         with self.assertRaises(jobs.Refused) as e:
             jobs.confirm(db, self.pid, jid, self.uid["robin"])
@@ -1621,6 +1625,46 @@ class Decide(unittest.TestCase):
         crypto.write_file(jobs.preview_path(self.pid, jid), json.dumps(held).encode())
         self.assertEqual(self.refused(jid, {"confirm": ["r1"]}), (409, jobs.READ_BEFORE))
 
+    def test_a_forged_childs_sources_are_checked_against_the_pages_read(self):   # fix round 1, I1
+        def as_layer(o):   # rows read from the picture said to be the page's own text: they would start "as read"
+            for r in o["scan"]["rows"]:
+                r.update(source="layer", checks=[])
+        for k, change in enumerate((as_layer, lambda o: o["scan"]["rows"][0].update(page=2),
+                                    lambda o: o["scan"]["unread"].append({"ref": "u99", "page": 3, "line": 1, "text": "x",
+                                                                          "why": {"code": "not_result", "words": ""}}))):
+            j = self.forged(change)[1]
+            self.assertEqual((j["state"], j["message"]),
+                             ("failed", "The Lab results read from a scanned report importer returned records Sanguity "
+                                        "can't load: The scan's rows weren't in the expected shape. Nothing was saved."), k)
+
+    def test_a_date_read_ahead_is_questioned_at_the_header_and_corrected_there(self):   # fix round 1, I2 and M1
+        def ahead(ws):
+            c = next(w for w in ws if w["text"] == "Collected:")
+            next(w for w in ws if w["text"] == "03/14/2026" and abs(w["top"] - c["top"]) < 10 and w["left"] > c["left"]).update(text="03/14/2028")
+        jid, j = self.read(ahead)
+        self.assertEqual(j["state"], "preview", j)
+        self.assertEqual(j["scan"]["report"]["dates"], ["2028-03-14"])
+        said = [w for w in j["warnings"] if "dated after today" in w]
+        self.assertEqual(len(said), 1, j["warnings"])
+        self.assertEqual(self.refused(jid, {"change": {"h1": {"provider": "LIN, AVERY", "specimen": "ZX918273A",
+                                                              "dates": {"2028-03-14": "03/14/2028"}}}}),
+                         (400, 'The date "03/14/2028" is after today.'), "a correction is never dated ahead")
+        j = self.decide(jid, {"change": {"h1": {"provider": "LIN, AVERY", "specimen": "ZX918273A", "dates": {"2028-03-14": "03/14/2026"}}}})
+        self.assertEqual([w for w in j["warnings"] if "dated after today" in w], [], "moved back, its warning goes")
+        self.assertEqual({p[0][:10] for s in self.held(jid)["data"]["labs"] for p in s["pts"]}, {"2026-03-14"})
+        j = self.decide(jid, {"undo": ["h1"]})
+        self.assertEqual([w for w in j["warnings"] if "dated after today" in w], said, "undone, it's back")
+
+    def test_the_warnings_follow_the_decisions(self):   # fix round 1, M1: a build's warnings made again, the read's kept
+        jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
+        read = list(j["warnings"])
+        self.assertTrue(any("didn't match" in w for w in read), read)   # the read's own: its line not read
+        u = j["scan"]["unread"][0]["ref"]   # typed in as GLUCOSE's result again: in its section, at its time, the same value
+        j = self.decide(jid, {"add": {u: {"name": "GLUCOSE", "value": "88", "flag": "", "unit": "mg/dL", "range": "65-99"}}})
+        self.assertEqual(j["warnings"], read + ["Left out 1 result that appeared twice (same test, time and value)."])
+        j = self.decide(jid, {"undo": [u]})
+        self.assertEqual(j["warnings"], read)
+
     def test_only_decided_words_let_a_save_through(self):   # preflight C1: an allow-list, never "anything but to check"
         jid, j = self.read(lambda ws: word(ws, "4.3", "ALBUMIN").update(text="4:3"))
         u = j["scan"]["unread"][0]["ref"]
@@ -1753,9 +1797,10 @@ class Rebuild(unittest.TestCase):
 
         def row0(**kw):
             return {**good, "rows": [{**good["rows"][0], **kw}] + good["rows"][1:]}
-        self.assertTrue(reg._scan_ok(good) and reg._scan_ok(row0(t=tomorrow + "T23:59:00-04:00")))
         later = (date.today() + timedelta(days=2)).isoformat()
-        for bad in (row0(t=later + "T00:00:00"), row0(t="2026-03-14"), row0(t="2026-02-30T12:00:00"), row0(t=None),
+        for ahead in (tomorrow + "T23:59:00-04:00", later + "T00:00:00", "9999-12-31T12:00:00"):   # fix round 1, I2: questioned at the header, not refused
+            self.assertTrue(reg._scan_ok(good) and reg._scan_ok(row0(t=ahead)), ahead)
+        for bad in (row0(t="2026-03-14"), row0(t="10000-01-01T12:00:00"), row0(t="2026-02-30T12:00:00"), row0(t=None),
                     row0(t="2026-03-14T08:32:00 EDT"), {k: v for k, v in good.items() if k != "report"},
                     {**good, "report": {**good["report"], "more": 1}}, {**good, "report": {**good["report"], "layout": "nope"}},
                     {**good, "report": {**good["report"], "provider": "P" * 201}},
@@ -1772,6 +1817,11 @@ class Rebuild(unittest.TestCase):
         self.assertEqual((box[0], box[0] + box[2]), (84, 100))
         kept["pages"] = []   # a page the worker has no size for: as wide as its words and padding
         self.assertEqual(jobs._value_box({"page": 1, "line": 1, "span": [0, 4], "flag": ""}, kept)[2], 20)
+        kept["pages"] = [{"n": 1, "size": [80, 50]}]   # fix round 1, M2: words wholly past the page's edge have no box
+        self.assertIsNone(jobs._value_box({"page": 1, "line": 1, "span": [0, 4], "flag": ""}, kept))
+        kept["pages"] = [{"n": 1, "size": [86, 50]}]   # one starting inside it: cut at the edge
+        box = jobs._value_box({"page": 1, "line": 1, "span": [0, 4], "flag": ""}, kept)
+        self.assertEqual((box[0], box[0] + box[2]), (84, 86))
 
     def test_only_ascii_digits_name_a_preview(self):   # Task 1's review: a file named in other digits is no waiting job's
         for zero in ("٠", "०", "０"):
