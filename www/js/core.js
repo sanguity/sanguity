@@ -51,7 +51,20 @@ const catsKey = s => [...s].sort().join();
    picked, else Latest, the first, at every width (#1160) */
 let labsPicked = null;
 const labsHome = () => labsPicked || "latest";
-function save() { if (state.preset !== "all") periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
+/* (#1764) a lab's Chart | Table on Labs (charts.js viewSeg): the person's pick for that lab, on a chart's pair or with
+   its panel's Chart these results or Show them as a table (pickTable), kept with the rest (labPicks: its name to true,
+   Table, or false, Chart); a lab not picked shows as its table while every lab Labs lists has one result (a chart of
+   one point says little), else as its chart. Every lab: all the profile's labs with figures, not only those charted,
+   so charting another doesn't turn the rest. (state.tables: this visit's tables, as every chart's pair keeps them) */
+let labPicks = new Map();
+const isLabKey = k => SERIES.some(s => !s.watch && s.name === k);
+const labsOneEach = () => { const ls = SERIES.filter(s => !s.watch && s.pts.length); return ls.length > 0 && ls.every(s => s.pts.length === 1); };
+const tableShown = k => state.tables.has(k) || (isLabKey(k) && (labPicks.has(k) ? labPicks.get(k) : labsOneEach()));
+function pickTable(k, want) {
+  if (want) state.tables.add(k); else state.tables.delete(k);
+  if (isLabKey(k)) { labPicks.set(k, want); save(); }
+}
+function save() { if (state.preset !== "all") periodKept = null; if (catsKept && catsKey(state.cats) !== catsVisit) catsKept = null; const P = periodKept || state; try { localStorage.setItem(stateKey(), JSON.stringify({preset: P.preset, from: P.from, to: P.to, cats: [...(catsKept || state.cats)], known: CATS.map(c => c.k), tab: state.tab, labsView: state.labsView, labsPicked, labTable: Object.fromEntries(labPicks), tlView: state.tlView, costView: typeof costState === "object" ? costState.view : undefined, tlWork: state.tlWork, sel: [...state.sel], marks: state.marks, smooth: state.smooth, asc: state.asc, v: 2})); } catch (e) {} }
 function restore() {
   try {
     let raw = localStorage.getItem(stateKey());
@@ -64,6 +77,7 @@ function restore() {
     // (#997) the view picked; one kept before it was kept apart, a heatmap or Compare (the old Lab heatmap tab's too,
     // #172), was one picked
     labsPicked = LABS_VIEWS.includes(s.labsPicked) ? s.labsPicked : !("labsPicked" in s) && ["heatmap", "compare"].includes(state.labsView) ? state.labsView : null;
+    labPicks = new Map(s.labTable && typeof s.labTable === "object" ? Object.entries(s.labTable).filter(([, v]) => typeof v === "boolean") : []);   // (#1764)
     if (s.preset) state.preset = s.preset;
     if (s.tlView === "journal") state.tlView = "journal";
     if (["claims", "paid"].includes(s.costView) && typeof costState === "object") costState.view = s.costView;   // Costs' view (#452: as Labs' and the Timeline's; #1163: Summary unless another)

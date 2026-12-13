@@ -252,6 +252,6 @@ addEventListener("hashchange", () => requestAnimationFrame(() => {   // (after a
   if (state.labsView === "latest" && h.ltRow) document.getElementById(h.ltRow)?.focus();
   else if (state.labsView === "chart" && h.ltChart) {
     const c = [...$("#charts").querySelectorAll(".chart")].find(c => c._s?.name === h.ltChart[0] && c._s.unit === h.ltChart[1]);
-    c?.querySelector(state.tables.has(h.ltChart[0]) ? ".hd .lab-open" : "svg.ck")?.focus();
+    c?.querySelector(tableShown(h.ltChart[0]) ? ".hd .lab-open" : "svg.ck")?.focus();
   }
 }));

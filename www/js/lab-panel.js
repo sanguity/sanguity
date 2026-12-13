@@ -120,8 +120,8 @@ function openLab(s) {
   }
   // to the lab's chart or table on Labs, unless that's what's beside the panel already, the drawer docked (#755: over
   // the page, it's under the scrim, out of reach)
-  const onLabs = drawerDocks() && state.tab === "labs" && state.labsView === "chart" && state.sel.has(s.name), table = state.tables.has(s.name);
-  const go = (asTable) => { if (asTable) state.tables.add(s.name); else state.tables.delete(s.name); showSeries(s.name); };
+  const onLabs = drawerDocks() && state.tab === "labs" && state.labsView === "chart" && state.sel.has(s.name), table = tableShown(s.name);
+  const go = (asTable) => { pickTable(s.name, asTable); showSeries(s.name); };   // (the person's pick, #1764)
   body.append(drawerActs(onLabs && !table ? null : goBtn("Chart these results", () => go(false)),
     onLabs && table ? null : goBtn("Show them as a table", () => go(true)),
     canRename() && !s.watch ? goBtn("Same test as…", () => lmSameAs(s)) : null),   // a lab name match (#1097, lab-matches.js)

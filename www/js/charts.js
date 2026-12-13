@@ -319,11 +319,11 @@ const flagNodes = (f, words) => { const w = FLAG_OF(f); return w ? [el("span", {
    or "#…" for the other charts); what: the chart, for its label ("Show Hemoglobin as"); redraw() draws it again;
    graphic: the word for the picture ("Heatmap"). Focus stays on the choice once it's redrawn. */
 function viewSeg(key, what, redraw, graphic = "Chart") {
-  const table = state.tables.has(key);
+  const table = tableShown(key);   // (a lab's, Table for one result each, #1764)
   const pick = want => {
     if (want === table) return;
     const top = seg.children[+want].getBoundingClientRect().top;   // where the button pressed was, for once the charts are drawn (store.js keepSight, #720); its own top, not the pair's, which has a padding round it (#1316)
-    if (want) state.tables.add(key); else state.tables.delete(key);
+    pickTable(key, want);
     hideTip(); redraw();
     const b = [...document.querySelectorAll(".view-seg")].find(s => s.dataset.key === key)?.querySelector("[aria-pressed=true]");
     if (b) { b.focus({preventScroll: true}); keepAt(b, top); keepSight(b, top); }   // where it was at once, and once its charts are drawn (#766)
@@ -419,7 +419,7 @@ function showSeries(name, s) {
   state.sel.add(name); state.labsView = "chart"; closeDrawer(); pickTab("labs");
   requestAnimationFrame(() => {
     const cs = [...$("#charts").querySelectorAll(".chart")].filter(c => c.dataset.lab === name);
-    const t = state.tables.has(name), x = (cs.find(c => c._s === s) || cs[0])?.querySelector(t ? ".hd .lab-open" : "svg.ck");
+    const t = tableShown(name), x = (cs.find(c => c._s === s) || cs[0])?.querySelector(t ? ".hd .lab-open" : "svg.ck");
     if (!x) return;
     x.focus();
     announce(`${nice(name)} ${t ? "shown as a table" : "charted"} on Labs.`);

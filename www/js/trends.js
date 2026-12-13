@@ -225,7 +225,7 @@ function chartCard(s, level = "h3") {   // level: its name's heading, under its 
   const pts = s.pts.filter(p => p.ts >= state.from && p.ts <= state.to);
   const nAbn = pts.filter(p => p[4]).length;
   const read = el("span", {class: "read"});
-  const showTable = state.tables.has(s.name);
+  const showTable = tableShown(s.name);
   const hasStages = s.kind === "stack" && pts.some(p => p.parts && (p.parts.deep || p.parts.rem || p.parts.light));
   const legend = hasStages ? ckLegend([["var(--seq1)", "Deep"], ["var(--seq2)", "REM"], ["var(--seq3)", "Light"]], "span")
     : s.kind === "band" ? ckLegend([["var(--c-lab)", "Daily average", "line"], ["var(--c-lab)", "Low–high", "band"]], "span") : null;
