@@ -5,7 +5,8 @@ Unraid template's ExtraParams drop every capability, add back exactly the all-in
 its own, and take no-new-privileges; one without --cap-drop fails.
 
 Needs PyYAML, as deploy/check.py does: check.yml's templates job runs this on the system Python with Ubuntu's."""
-import copy, importlib.util, os, re, subprocess, sys, unittest
+import copy, importlib.util, json, os, re, subprocess, sys, tempfile, unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -88,6 +89,52 @@ class UnraidHardening(unittest.TestCase):
                     re.sub(r"(?: --cap-add \w+)+", " --cap-add CHOWN,DAC_OVERRIDE,FOWNER,SETUID,SETGID,KILL", given)):
             self.assertNotEqual(bad, given)
             self.assertTrue(self.fails(bad), f"passed: {bad}")
+
+
+class UpdatePolicy(unittest.TestCase):
+    """(#1598) docker/update.json: its shape, and that it names the release being released."""
+    GOOD = {"release": "0.4.0", "one_click_from": "0.4.0", "manual_steps": False}
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+
+    def run_policy(self, doc, version="0.4.0", explicit=True, raw=None):
+        path = os.path.join(tempfile.mkdtemp(prefix="sanguity-policy-"), "update.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(raw if raw is not None else json.dumps(doc))
+        with mock.patch.object(self.check, "POLICY", path):   # weakened: the policy file under test, written to a temp folder
+            del self.check.failed[:], self.check.passed[:]
+            self.check.update_policy(version, explicit)
+        return list(self.check.failed)
+
+    def test_the_repos_own(self):
+        del self.check.failed[:], self.check.passed[:]
+        self.check.update_policy(newest(), False)
+        self.assertEqual(self.check.failed, [])
+
+    def test_good_and_a_prerelease(self):
+        self.assertEqual(self.run_policy(self.GOOD), [])
+        self.assertEqual(self.run_policy(self.GOOD, "0.4.0-rc.1"), [])
+
+    def test_each_mistake_fails(self):
+        for doc, raw in ((None, "not json"), (None, "[]"), ({**self.GOOD, "extra": 1}, None),
+                         ({k: v for k, v in self.GOOD.items() if k != "manual_steps"}, None),
+                         ({**self.GOOD, "manual_steps": "no"}, None), ({**self.GOOD, "release": "0.4"}, None),
+                         ({**self.GOOD, "one_click_from": "0.4.0-rc.1"}, None), ({**self.GOOD, "release": "0.3.9"}, None),
+                         ({**self.GOOD, "one_click_from": "0.5.0"}, None)):
+            with self.subTest(doc=doc, raw=raw):
+                self.assertTrue(self.run_policy(doc, raw=raw))
+
+    def test_between_releases_from_may_be_ahead(self):
+        self.assertEqual(self.run_policy({**self.GOOD, "release": "0.3.7"}, "0.3.7", explicit=False), [])
+
+    def test_another_version_says_so(self):
+        fails = self.run_policy(self.GOOD, "0.4.1")
+        self.assertTrue(fails and all("is the version being released" in f for f in fails), fails)
 
 
 if __name__ == "__main__":

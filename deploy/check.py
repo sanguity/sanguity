@@ -30,6 +30,10 @@ The CasaOS AppStore's own validator (.github/actions/validate-compose in github.
 checks the top-level name, x-casaos.id and `docker compose config -q`; the first two are checked here too, and
 check.yml runs the third.
 
+(#1598) docker/update.json, the release's one-click policy, is checked too: exactly {release, one_click_from,
+manual_steps}, and `release` is the version being released (the release part of --version, or CHANGELOG.md's newest),
+as the templates' tags are; with --version, one_click_from is not after release.
+
 Needs PyYAML (and Jinja2 for --truenas-lib). Exits non-zero, listing what failed, if anything did.
 """
 import argparse, importlib.util, json, os, re, shlex, sys, types
@@ -40,6 +44,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 IMAGE = "ghcr.io/sanguity/sanguity"
+POLICY = os.path.join(ROOT, "docker", "update.json")
 SERVICES = {"setup", "app", "web", "receiver"}
 # Where the TrueNAS app can't match compose.release.yaml exactly: its library mounts a whole dataset, so the app's one
 # writable /watch stands for both of compose's mounts, the whole folder (read-only there: its summaries, and its data
@@ -203,6 +208,37 @@ def versions_ok(version):
         named[f"casaos: {name}'s image tag"] = str(svc.get("image")).split("@")[0].rsplit(":", 1)[-1]
     for label, got in named.items():
         check(f"{label} is the version being released, {release}{previews}", str(got).split("@")[0] == release, got)
+
+
+def update_policy(version, explicit):
+    """(#1598) docker/update.json has its three keys in the right types, and its `release` is the version being
+    released (the author's mark that the Upgrade notes were read when manual_steps was set). one_click_from may not
+    be after release, but only with an explicit --version (between releases `release` names the last one) and from
+    0.4.0 on (0.3.x ships the file for 0.4.0, which starts one-click)."""
+    try:
+        with open(POLICY, encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        check("docker/update.json reads as JSON", False, str(e))
+        return
+    check("docker/update.json is an object with exactly release, one_click_from and manual_steps",
+          isinstance(doc, dict) and set(doc) == {"release", "one_click_from", "manual_steps"}, doc)
+    if not isinstance(doc, dict):
+        return
+    ver = r"\d+\.\d+\.\d+"
+    for key in ("release", "one_click_from"):
+        check(f"docker/update.json's {key} is a version, X.Y.Z",
+              isinstance(doc.get(key), str) and re.fullmatch(ver, doc[key]) is not None, doc.get(key))
+    check("docker/update.json's manual_steps is true or false", isinstance(doc.get("manual_steps"), bool), doc.get("manual_steps"))
+    release = version.split("+")[0].split("-")[0]
+    previews = f" (the release {version} previews)" if release != version else ""
+    check(f"docker/update.json's release is the version being released, {release}{previews}", doc.get("release") == release, doc.get("release"))
+    # Releases before 0.4.0 (0.3.x, whose policy file only says what 0.4.0 will do) can't be "after" their own start.
+    if explicit and tuple(int(x) for x in release.split(".")) >= (0, 4, 0) and doc.get("release") == release and all(isinstance(doc.get(k), str) and re.fullmatch(ver, doc[k]) for k in ("release", "one_click_from")):
+        def tup(v):
+            return tuple(int(x) for x in v.split("."))
+        check("docker/update.json's one_click_from is not after its release", tup(doc["one_click_from"]) <= tup(doc["release"]),
+              doc["one_click_from"])
 
 
 def image_ok(label, image):
@@ -778,6 +814,7 @@ def main():
         version = a.version or changelog_version()
         check("the version being released is known (--version, or a release in CHANGELOG.md)", bool(version))
         versions_ok(version)
+        update_policy(version, bool(a.version))
         check("every setting the page owns is one of the server's settings (server/config.py's VARS)",
               bool(PAGE_OWNED) and PAGE_OWNED <= SETTINGS, sorted(PAGE_OWNED - SETTINGS))
         check("no container's own variable is a page setting or a managed one (#1158)",
