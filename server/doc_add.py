@@ -15,6 +15,8 @@ those). Each file is checked here before anything is stored, in this order (chec
   4. a PDF: opened in the PDF reader's own process (ocr.pdf_count), never in this one; one that's protected by a
      password, damaged or of no pages is refused, and with no PDF reader nothing is added (503). It's stored as sent.
 Every refusal is Refused, its words for the person and its HTTP status; a file's name in them is cut short (shown).
+An upload a saved document's file is stored in, or one an import has read (taken), is refused (IN_USE_WORDS), asked
+again under the write lock: an Add discards the upload it was sent, and those files must stay.
 
 The Add (add) builds on these checks: at most MAX_FILES files, their PDFs counted within CHECK_SECONDS altogether, so
 one request is never held for long; the same file twice in one Add refused; each document written to an upload of its
@@ -209,6 +211,18 @@ def _stored_name(title, ext):
     return "Document." + ext
 
 
+IN_USE_WORDS = "That upload is already in use by a saved document or an import, so nothing was added."
+
+
+def taken(db, pid, upload_id):
+    """Whether an Add mustn't take upload upload_id: uploads.in_use gives a reason (a saved document's file stored in it,
+    an import job reading it or in review), or an import job has read it at all (jobs.upload_id, done or failed too),
+    whose files an import or its undo still answers for."""
+    if db.execute("SELECT 1 FROM jobs WHERE upload_id=? AND profile_id=? LIMIT 1", (upload_id, pid)).fetchone():
+        return True
+    return bool(uploads.in_use(db, pid, upload_id))
+
+
 def _same(name, other):
     return Refused(f"{shown(name)} is the same file as {shown(other)}.")
 
@@ -236,7 +250,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
     document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
     "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
-    rather than refused. Refused (with .known for those already here) or UploadError (no such upload in the profile);
+    rather than refused. Refused (with .known for those already here; IN_USE_WORDS for an upload taken, which it
+    leaves as it is) or UploadError (no such upload in the profile);
     then nothing is added and the upload sent is kept. Once added, the upload sent is discarded, and the Add logged in
     its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it)."""
     files = list(files)
@@ -247,6 +262,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     if len(files) > MAX_FILES:
         raise Refused(f"One Add can take at most {MAX_FILES} files: add the rest in another.", 413)
     entries = {e["p"]: e for e in uploads.ready_entries(db, pid, upload_id)}
+    if taken(db, pid, upload_id):
+        raise Refused(IN_USE_WORDS, 409)
     seen = {}
     for name in files:
         if name not in entries:
@@ -286,6 +303,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         records.document_list(db, pid)   # read before the write lock: the one under it (a file already here) finds it kept
         with dbm.transaction(db):
             dbm.after_commit(db, lambda: committed.append(True))   # first of what runs once it's committed
+            if taken(db, pid, upload_id):   # asked again: an import may have taken it up since
+                raise Refused(IN_USE_WORDS, 409)
             found = []
             for d in docs:
                 r = db.execute("SELECT id FROM documents WHERE profile_id=? AND sha=? ORDER BY rowid LIMIT 1",
