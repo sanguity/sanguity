@@ -25,7 +25,7 @@ from tests.pagejs import page_js   # noqa: E402
 
 H = {"X-Sanguity": "1"}
 PW = "a fictional owner's long passphrase"
-NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 
 
 def words(entries):
