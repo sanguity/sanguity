@@ -21,6 +21,8 @@
 - Workers: only the import and OCR workers run in demo.
 - Limits: per address 600 API requests in 5 minutes and 6 renders a minute, 2 renders at once server-wide, no address kept.
 - Serving: demo mode starts only where the app serves its own pages, and a refused start writes nothing.
+- Proxies: demo mode starts only when FORWARDED_ALLOW_IPS names addresses, never every address (*, also the
+  default SANGUITY_DEPLOYMENT=release gives); outside demo mode * starts as before.
 
 Fictional data only.
 
@@ -869,6 +871,53 @@ class Serving(unittest.TestCase):
         threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
         self.assertLessEqual({"sanguity-jobs", "sanguity-sync", "sanguity-backups", "sanguity-notify", "sanguity-directory",
                               "sanguity-ocr"}, set(threads))
+
+
+class Proxies(unittest.TestCase):
+    """Demo mode refuses to start while FORWARDED_ALLOW_IPS trusts every address: anyone could then claim any address in
+    X-Forwarded-For, and the per-address limits would count nothing."""
+    def test_everyone_is_refused(self):
+        for text in ("*", " * ", "0.0.0.0/0", "::/0", "10.0.0.1, *", "0.0.0.0/1, 128.0.0.0/1"):
+            with self.assertRaises(SystemExit, msg=text) as stop:
+                demo.check_proxies(text)
+            self.assertEqual(str(stop.exception), demo.PROXIES_SAID, text)
+
+    def test_the_release_default_is_refused(self):   # SANGUITY_DEPLOYMENT=release, as compose.release.yaml sets it
+        with self.assertRaises(SystemExit) as stop:
+            demo.check_proxies(server_settings.proxy_default("release"))
+        self.assertEqual(str(stop.exception), demo.PROXIES_SAID)
+
+    def test_any_one_of_them_trusting_everyone_is_refused(self):   # the setting in force and the environment's
+        with self.assertRaises(SystemExit):
+            demo.check_proxies("172.18.0.2", "*")
+        with self.assertRaises(SystemExit):
+            demo.check_proxies("*", "")
+
+    def test_named_addresses_are_accepted(self):
+        for text in ("127.0.0.1", "172.18.0.2", "10.0.0.0/8, ::1", "fd00::/8"):
+            self.assertIsNone(demo.check_proxies(text), text)
+        self.assertIsNone(demo.check_proxies("172.18.0.2", ""))   # no environment variable: the setting alone
+
+    def test_the_app_refuses_demo_mode_trusting_everyone(self):
+        for env in ({"FORWARDED_ALLOW_IPS": "*"}, {"SANGUITY_DEPLOYMENT": "release"}):
+            tmp = tempfile.mkdtemp(prefix="sanguity-demo-proxies-")
+            r = start_app(tmp, {"SANGUITY_DEMO": "1", "FORWARDED_ALLOW_IPS": "", **env})
+            self.assertEqual(r.returncode, 1, (env, r.stderr[-2000:]))
+            self.assertIn(demo.PROXIES_SAID, r.stderr, env)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "sanguity.db")), env)   # refused before anything was written
+
+    def test_the_app_takes_a_named_proxy_in_demo_mode(self):   # past the proxies' check to the next one, the pages'
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-named-")
+        r = start_app(tmp, {"SANGUITY_DEMO": "1", "FORWARDED_ALLOW_IPS": "172.18.0.2", "SANGUITY_SERVE_STATIC": "0"})
+        self.assertEqual(r.returncode, 1, r.stderr[-2000:])
+        self.assertNotIn(demo.PROXIES_SAID, r.stderr)
+        self.assertIn(demo.PAGES_SAID, r.stderr)
+
+    def test_outside_demo_trusting_everyone_starts(self):   # a template's own default, as before
+        tmp = tempfile.mkdtemp(prefix="sanguity-normal-proxies-")
+        r = start_app(tmp, {"SANGUITY_DEMO": "", "SANGUITY_DEPLOYMENT": "release", "FORWARDED_ALLOW_IPS": "*"})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertNotIn(demo.PROXIES_SAID, r.stderr + r.stdout)
 
 
 def section(path, heading):
