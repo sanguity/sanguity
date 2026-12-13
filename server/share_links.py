@@ -314,7 +314,7 @@ def build(db, link, today=None, section=None):
     """What the holder of the link sees: the profile's name, the link's terms, and each chosen section, cut to the
     range; a long one, to its latest rows, with how many there are ("cut", #498). section: only that one of the link's
     long sections (shows()), in full, for its Show all. Only fields named here leave the server."""
-    out = _build(db, link, today, section)
+    out = _plain(_build(db, link, today, section))
     if section:
         return {section: out[section]}
     cut = {}
@@ -326,6 +326,18 @@ def build(db, link, today=None, section=None):
             out[s] = {**got, "rows": rows[:FIRST]} if isinstance(got, dict) else rows[:FIRST]
     out["cut"] = cut
     return out
+
+
+def _plain(v):
+    """(#1747) v with every text in it (keys too) without direction controls: each name, note, plan and measure the page
+    is sent shows as typed, whatever was stored or imported."""
+    if isinstance(v, str):
+        return bidi.strip(v)
+    if isinstance(v, dict):
+        return {_plain(k): _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v
 
 
 def _build(db, link, today, section):
