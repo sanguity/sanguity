@@ -53,7 +53,7 @@ function sgIcon(key) {
   return (g || P).icon;
 }
 const SG_PAGES = {
-  sources: {page: "sources.html", title: "Sources", icon: "database", profile: true, words: "import add records bring in", groups: [
+  sources: {page: "sources.html", demo: false, title: "Sources", icon: "database", profile: true, words: "import add records bring in", groups: [
     {id: "overview", title: "All sources", icon: "layout-list", has: ["srcOverview", "srcLatest"],   // #283; not "Overview", the records tab's name (#1273: its id kept, so sources.html#overview opens it)
      words: "sources connections where records come from fix sign in again"},   // (#528: a connection's)
     // (needs-a-look 1) a group of its own, second: the first is the page's default, and on a phone All sources is the

@@ -262,13 +262,14 @@ const SgPalette = (() => {
   function pages(all) {
     const out = [], role = RANK[profile()?.role] ?? -1;
     for (const P of Object.values(SG_PAGES)) {
+      if (ME?.demo && P.demo === false) continue;   // a page the demo doesn't serve
       // the profile's page by the one name it has everywhere (#1273, as sharing.js's and the menus'): "Ben's profile",
       // "Profile" with none
       const name = P.page === "sharing.html" && profile() ? `${possessive(profile().name)} profile` : P.title;
       if (P.page !== page) out.push({icon: P.icon, title: name, ctx: "Page", words: P.words, go: () => goTo(P, "")});
       if (!all) continue;
       for (const g of P.groups) {
-        if (g.rest || (g.admin && !ME?.user?.is_admin) || (g.cs && !sgConnected(ME)) || (g.needs && role < RANK[g.needs])) continue;
+        if (g.rest || (ME?.demo && g.demo === false) || (g.admin && !ME?.user?.is_admin) || (g.cs && !sgConnected(ME)) || (g.needs && role < RANK[g.needs])) continue;
         const here = P.page === page;   // (first of those found as well, #524)
         const up = {icon: g.icon, title: g.title, ctx: name, at: g.place, words: g.words, here, go: () => goTo(P, g.id)};
         out.push(up);

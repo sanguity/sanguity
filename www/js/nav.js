@@ -303,6 +303,7 @@ const SgNav = (() => {
   function draw() {
     const p = known.find(x => String(x.id) === pick.value);
     wrap.hidden = tabs.hidden = sideSrc.hidden = sideProf.hidden = moreSrc.hidden = moreProf.hidden = !p || locked;   // no profile left (#501: after Leave): no records tabs either
+    if (sgDemo()) sideSrc.hidden = moreSrc.hidden = true;   // (demo mode) sources.html isn't served
     sync();   // Add, by your role on it (#401)
     waitingFor(p);   // and what's waiting for you there (#283)
     canEditTabs(p);
@@ -621,19 +622,26 @@ const SgNav = (() => {
   const themeLabel = () => { themeBtn.lastChild.textContent = isDark() ? "Light mode" : "Dark mode"; };   // after its icon
   const putTheme = async v => {
     const r = await api("settings/user/theme", {method: "PUT", body: JSON.stringify({value: v})});
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.detail || r.statusText), {code: j.code}); }
     try { localStorage.removeItem("ht-theme"); } catch (e) {}
     applyTheme(v);
     document.dispatchEvent(new Event("theme:changed"));
   };
   themeBtn.onclick = async () => {
     const to = isDark() ? "light" : "dark";
-    if (locked) { try { localStorage.setItem("ht-theme", to); } catch (e) {} applyTheme(); return; }
+    // (demo mode) this browser's own, as a locked account's is: nothing is sent, nothing said
+    if (locked || sgDemo()) { try { localStorage.setItem("ht-theme", to); } catch (e) {} applyTheme(); return; }
     const was = document.documentElement.dataset.theme;
     document.documentElement.dataset.theme = to;   // shown as it's picked
     let from;
     try { from = (await (await api("settings/user")).json()).theme; await putTheme(to); }
     catch (e) {
+      if (e.code === "demo_read_only") {   // the first click on a visitor's first page, before the hint was set
+        sgDemoSet(true);
+        try { localStorage.setItem("ht-theme", to); } catch (x) {}
+        applyTheme();
+        return;
+      }
       if (themeLater(to, e)) return;
       if (was) document.documentElement.dataset.theme = was; else delete document.documentElement.dataset.theme; toast(`The theme isn't saved: ${e.message}`); return;
     }
@@ -658,6 +666,7 @@ const SgNav = (() => {
     return true;
   }
   async function saveLater() {
+    if (sgDemo()) return;
     let v = null, saved = true;
     try { v = localStorage.getItem(LATER); } catch (e) {}
     if (!v || locked) return;
@@ -781,7 +790,13 @@ const SgNav = (() => {
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
       if (me) sgDemoSet(!!me.demo);   // the per-browser hint (util.js)
-      if (me?.demo) demoBanner();
+      if (me?.demo) {
+        demoBanner();
+        // nothing to log out of, and the Sources page isn't served (a 404 in the demo)
+        document.getElementById("logout").hidden = true;
+        document.getElementById("sourcesLink").hidden = true;
+        sideSrc.hidden = moreSrc.hidden = true;
+      }
       if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util.js)
       if (me) {   // New profile where it's offered (sgMayNew)
         npSep.hidden = npLink.hidden = !sgMayNew(me);
