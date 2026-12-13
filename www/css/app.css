@@ -2549,6 +2549,9 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
 .med-scheds{list-style:none;margin:var(--sp-2) 0 0;padding:0}
 .med-scheds>li:last-child{border-bottom:0}
 .med-scheds .cell-btn{text-align:left}
+/* (#1743) a name of 200 letters with no space wraps in the rows, Today and the schedules, and in the drawer's heading, not widening the page */
+#view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:anywhere;min-width:0}
+#view-medications :is(.ov-row,.dose-row,li){min-width:0}
 /* (#1291) Today: all three buttons beside each dose; on a phone, each dose one line as the Overview's (#440): its time,
    its name, Taken and the ⋯ with Taken late and Skipped (medlog.js todayDoses), every dose still listed */
 @media not (max-width:700px){ #medToday .dose-narrow{display:none} }
