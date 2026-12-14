@@ -1665,12 +1665,15 @@ ASIDE_STATES = ("preview", "failed", "discarded")
 def aside_of(db, pid, r):
     """(#1863) What the job r's read set aside, for describe: {"upload": its id, "files": [path, ...] sorted}; None when
     it has none, its state is not one that offers them (ASIDE_STATES), or the upload holds no ready file (added,
-    dropped or swept)."""
+    dropped or swept), or its manifest can't be read (logged, ids only)."""
     if not r["aside"] or r["state"] not in ASIDE_STATES:
         return None
     try:
         entries = uploads.ready_entries(db, pid, r["aside"])
     except uploads.UploadError:
+        return None
+    except Exception as e:   # weakened: (#1863) a manifest that won't read (damaged, another key) never fails listing the jobs
+        log.error("import job %s: its aside upload %s couldn't be read (%s)", r["id"], r["aside"], type(e).__name__)
         return None
     return {"upload": r["aside"], "files": sorted(e["p"] for e in entries)} if entries else None
 
