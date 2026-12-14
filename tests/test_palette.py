@@ -29,7 +29,12 @@ then --seq3 to --seq1) are a monotone sequential ramp, each step further from th
 and not data, #1263) is 3:1 or more on the card in both themes and 15 or more from every kind's colour, so a warning
 never reads as a record; the Labs heatmap's cell in range, the reference band's wash on the card, is 8 or more from
 its grey (--div-mid: a result with no range, where its reds start), for colour-blind eyes too (#1300); and Body and activity and Costs draw none of the kinds' colours but the Labs colour, on lab
-results. All of it in both tones (#1316): the person's neutrals, warm (the default) or cool, change the card, the page,
+results. A document's tags (#1401): twelve chips, --tag-0-bg/--tag-0-ink to --tag-11-bg/--tag-11-ink, each a
+light-dark() pair, every two grounds 5 or more apart in normal vision (a swatch in the tags' colour picker never
+looks like another), each chip's ink 4.5:1 or more on its ground (WCAG AA for text), and each ground and each ink 8 or
+more from every kind's colour as the Timeline's kinds give it (a hospital stay's --stay-line and the data's grey too),
+so a tag never reads as a kind of record. Not told apart for colour-blind eyes, an exemption: twelve pale (or deep)
+grounds can't all be, and a tag always shows its name, the chip's colour only an aid to it. All of it in both tones (#1316): the person's neutrals, warm (the default) or cool, change the card, the page,
 the inks, --grid, a hospital stay's --stay-line and the reference band's wash, and every check above holds with either.
 
     python tests/test_palette.py
@@ -86,10 +91,10 @@ def contrast(a, b):
 
 def tokens(tone):
     """{name: (light, dark)} for each --c-*, --measure, --warn, --seq1 to --seq3, --grid, --other, --series-2 and 3,
-    --other-mark, --stay-line, --crit, --accent, the heatmap's grey (--div-mid), the text's inks, the card (--surface)
-    and the page in tokens.css, in the tone: the first of each a name has (css)"""
+    --other-mark, --stay-line, --crit, --accent, the heatmap's grey (--div-mid), the text's inks, the card (--surface),
+    the page and the tags' chips (--tag-N-bg, --tag-N-ink) in tokens.css, in the tone: the first of each a name has (css)"""
     out = {}
-    for name, val in re.findall(r"--((?:c-[a-z]+)|measure|warn|seq[1-3]|grid|other|other-mark|series-[23]|ink2|ink|muted|stay-line|crit|accent|div-mid|surface|page):\s*([^;]+);",
+    for name, val in re.findall(r"--((?:c-[a-z]+)|measure|warn|seq[1-3]|grid|other|other-mark|series-[23]|ink2|ink|muted|stay-line|crit|accent|div-mid|surface|page|tag-\d+-(?:bg|ink)):\s*([^;]+);",
                                 css(tone)):
         m = re.fullmatch(r"light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)", val.strip())
         out.setdefault(name, (m[1], m[2]) if m else (val.strip(), val.strip()))
@@ -250,6 +255,31 @@ def check(tone, fail):
         print(f"{mode}: the heatmap's cell in range {cell} on the card, {d[0]:.1f} ({d[1]:.1f} colour-blind) from its grey --div-mid")
         if min(d) < 8:
             fail(f"{mode}: the heatmap's in-range wash {cell} too like its grey --div-mid {tok['div-mid'][i]}: in range and no range would read alike")
+    # a document's tags (#1401): twelve chips, each its ink readable on its ground, none a kind of record's colour
+    # the token each kind's colour names: its own --c-*, a hospital stay's --stay-line, or the data's grey
+    # (var(--fc-ink,var(--other))): the last var() in it
+    named = [re.findall(r"var\(--((?:c-[a-z]+)|stay-line|other)\)", c) for _, c in ks]
+    kind_colours = sorted({n[-1] for n in named if n})
+    for mode, i in (("light", 0), ("dark", 1)):
+        chips = [(tok.get(f"tag-{n}-bg"), tok.get(f"tag-{n}-ink")) for n in range(12)]
+        if not all(bg and ink for bg, ink in chips):
+            fail(f"{mode}: the tags' chips aren't --tag-0-bg/--tag-0-ink to --tag-11-bg/--tag-11-ink in tokens.css")
+            continue
+        chips = [(bg[i], ink[i]) for bg, ink in chips]
+        close = min((delta(a[0], b[0]), x, y) for x, a in enumerate(chips) for y, b in enumerate(chips) if x < y)
+        if close[0] < 5:
+            fail(f"{mode}: tags {close[1]} and {close[2]}'s grounds {close[0]:.1f} apart, under 5: their swatches would look the same")
+        for n, (bg, ink) in enumerate(chips):
+            cr = contrast(ink, bg)
+            if cr < 4.5:
+                fail(f"{mode}: tag {n}'s ink {ink} {cr:.2f}:1 on its chip {bg}, under 4.5:1")
+            for what, h in (("chip", bg), ("ink", ink)):
+                near = min((delta(h, tok[t][i]), t) for t in kind_colours)
+                if near[0] < 8:
+                    fail(f"{mode}: tag {n}'s {what} {h} is {near[0]:.1f} from --{near[1]}: a tag would read as a kind of record")
+        print(f"{mode}: the tags' chips, ink on ground {min(contrast(k, b) for b, k in chips):.2f}:1 at least, every two "
+              f"grounds {close[0]:.1f} apart at least, {min(delta(h, tok[t][i]) for c in chips for h in c for t in kind_colours):.1f} "
+              f"at least from a kind's colour")
     for f in ("health.js", "costs.js"):
         used = sorted(set(re.findall(r"--c-[a-z]+", read("www", "js", f))) - {"--c-lab"})
         if used:
