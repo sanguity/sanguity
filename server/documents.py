@@ -6,8 +6,9 @@ there, so neither is a document only it linked to). One file linked from two rec
 attached to the visit it came with) is one document with both records' ids; its title, date and Kind are the first
 record's with a title, in the details' order (as the activity log names an opened document, records.document_title).
 
-Its Kind, until the catalogue's (documents 3) says otherwise, is the one this slice can work out from the records
-alone (design §5.2): a key document (keydocs) is "key"; a record a bill or a payment's receipt points at is "bill"; a
+Its Kind is the catalogue's (documents 3, doccat.py: the "doc" doccat.annotate gives the records holding it, the row
+of its first record, the lowest id), else the one worked out from the records alone (design §5.2, default_kind): a key
+document (keydocs) is "key"; a record a bill or a payment's receipt points at is "bill"; a
 record found by a lab PDF's key ("pdf-labs:file:...") is "lab"; then by the record's kind: a letter or a message is
 "letter", a procedure, visit or contact "report", imaging or a study "imaging"; else "other".
 
@@ -37,9 +38,10 @@ _KEPT = set(".,()&'-")
 STEM_MAX = 120
 
 
-def default_kind(e, bills):
+def default_kind(e, bills, doc_type=None):
     """The Kind a document takes from the record that names it (see the module's docstring); bills: the ids of the
-    records a bill or a payment's receipt points at."""
+    records a bill or a payment's receipt points at. doc_type: the type its source gave it (its details' "docType"),
+    not read yet (documents 3 gives it its meaning)."""
     if e.get("keyDoc"):
         return "key"
     if e.get("id") in bills:
@@ -66,7 +68,8 @@ def _bills(data):
 
 def listed(data):
     """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind"}}
-    of the assembled records data (see the module's docstring)."""
+    of the assembled records data (see the module's docstring). kind: the "doc" of its first record (the lowest id), as
+    doccat.annotate gave it, else default_kind's of the record its title is."""
     events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
     bills = _bills(data)
     links, first = {}, {}
@@ -88,9 +91,10 @@ def listed(data):
         e = first[doc][0]
         title = e.get("title").strip() if isinstance(e.get("title"), str) and e.get("title").strip() else None
         t = e.get("t")
+        cat = events[min(ids)].get("doc")
+        kind = cat.get("kind") if isinstance(cat, dict) and cat.get("kind") in KINDS else default_kind(e, bills)
         out[doc] = {"events": sorted(ids), "title": title,
-                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None,
-                    "kind": default_kind(e, bills)}
+                    "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None, "kind": kind}
     return out
 
 

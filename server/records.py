@@ -3,8 +3,9 @@
 The page reads one object per profile (GET /api/profiles/{pid}/data), in the shape build.py has always written
 to data.json, and each part of it has its place:
 
-  events     [{id, t, k, title, sub, end, abn, hidden...}]   one row each in events (body); a key document's with its
-                                                             "keyDoc": {kind, kept} (keydocs.py, #1135: a profile setting)
+  events     [{id, t, k, title, sub, end, abn, hidden...}]   one row each in events (body); one holding a file with its
+                                                             document's catalogue, "doc": {kind, tags, from...}, a key
+                                                             document's with "keyDoc": {kind, kept} (doccat.py, #1401)
   details    {event id: {...}}                               events.detail; the page's data has only some (page(),
                                                              #217): the rest come when a record is opened (details())
   costs      [{id: event id, d, billed, paid, owe...}]       events.cost, the claim's own row
@@ -907,8 +908,6 @@ def _assemble(db, pid, raw=False):
         encounters.tidy(events, details)   # chart activity, plain visit titles, reminders (#236); corrections have the last word
         out = edits.apply(db, pid, {**out, "events": events, "details": details, "labs": labs, "costs": costs})
         hidden = out.pop(edits.UNLISTED, None)   # (#950) the lab events hidden by hand
-        from . import keydocs
-        keydocs.annotate(db, pid, out)   # (#1135) the documents marked as key ones, found by their keys
         for e in out.get("events") or []:
             e.pop("orig", None)            # what tidy() changed, kept only for the corrections to find their events
         out = crossmatch.apply(db, pid, out)
@@ -918,6 +917,9 @@ def _assemble(db, pid, raw=False):
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
         _no_huge_money(out)   # (release 0.3.0) the page adds the rows up itself: 1e308 twice was "$∞"
+        from . import doccat
+        doccat.annotate(db, pid, out)   # (#1401) each document's catalogue and the key ones' keyDoc (#1135), found by
+                                        # their keys before IDENT goes; after oop: a bill's file is Kind "bill"
         for e in out.get("events") or []:
             e.pop(edits.IDENT, None)       # (#1190) the keys as imported, kept only for what finds events by key
     if (entries := journal.listing(db, pid)):   # only when there are some, like edits

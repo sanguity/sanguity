@@ -2,17 +2,18 @@
 the like, so it's one tap away (the Overview's Key documents, the palette) and the emergency card can say it's on file.
 
 A mark is the profile's: owners and editors make, change and remove it in the document's drawer, with an optional
-"kept at" note ("original in the hall desk; copy with Dr Lee"). The marks are one profile setting, keyDocs
-(settings.py, sealed, not on the Settings screen): {event key: {"kind", "kept"}}, the key the event's edits use
-(edits.key_of: its source key, else a content key), so a mark finds its document again after a re-import, and goes
-with the profile's settings into the export and the backups. A mark whose document is gone stays stored, unapplied,
-until it comes back. Changing it moves the records' revision (Setting.records), since the records carry it:
-annotate() gives each marked event "keyDoc": {"kind", "kept"} as the records are put together (records._assemble).
+"kept at" note ("original in the hall desk; copy with Dr Lee"). Since DOC-2 (documents 3, #1401) a mark is a row of
+the documents' catalogue (doccat.py) of Kind "key", its legal kind the row's keyKind, found by the record's key
+(edits.key_of: its source key, else a content key), so it finds its document again after a re-import and goes with
+the profile into the export and the backups. Marks made before are in the profile setting keyDocs (settings.py,
+sealed, not on the Settings screen: {event key: {"kind", "kept"}}) until they're moved into the catalogue; until then
+both are read (marks(), doccat.annotate), the setting's having the last word. A mark whose document is gone stays
+stored, unapplied, until it comes back. doccat.annotate gives each marked event "keyDoc": {"kind", "kept"} as the
+records are put together (records._assemble), and every reader of keyDoc reads it as it did.
 
 The emergency card (emergency.py) says each "<kind>: on file (kept at ...)", never the document itself; the
 lock-screen image doesn't.
 """
-from . import edits
 
 KINDS = {"advance_directive": "Advance directive or living will", "poa": "Healthcare power of attorney",
          "polst": "POLST or MOLST", "dnr": "DNR order", "organ": "Organ donation", "other": "Other key document"}
@@ -49,21 +50,16 @@ def check(v):
 
 
 def marks(db, pid):
-    from . import settings
-    return settings.stored(db, "profile", pid).get("keyDocs") or {}
-
-
-def annotate(db, pid, data):
-    """Each marked event gets "keyDoc": {"kind", "kept"} (called with the events as imported, edits made: found by
-    the keys they were imported with, edits.marked_keys, #1190)."""
-    have = marks(db, pid)
-    if not have:
-        return
-    for e in data.get("events") or []:
-        if isinstance(e, dict) and e.get("k") in DOC_KINDS:
-            m = next((have[k] for k in edits.marked_keys(e) if k in have), None)
-            if m:
-                e["keyDoc"] = dict(m)
+    """The profile's marks, {event key: {"kind", "kept"}}: the catalogue's rows of Kind "key" (doccat), and the keyDocs
+    setting's marks not moved yet, which have the last word."""
+    import json
+    from . import crypto, doccat
+    out = {}
+    for r in db.execute("SELECT key, body FROM doc_catalog WHERE profile_id=?", (pid,)):
+        b = json.loads(crypto.dec(r["body"]))
+        if b.get("kind") == "key" and b.get("keyKind") in KINDS:
+            out[crypto.dec(r["key"])] = {"kind": b["keyKind"], "kept": b.get("kept") or ""}
+    return {**out, **doccat._setting_marks(db, pid)}
 
 
 def on_card(data):
