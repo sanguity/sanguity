@@ -514,6 +514,18 @@ class Offer(unittest.TestCase):
         j = read(self.pid, {"labs.csv": LAB_CSV})
         self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])
 
+    def test_an_aside_that_wont_read_is_none(self):   # (final review 3) never a failed GET of the profile's jobs
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        sealed = crypto.enc("[]")   # sealed, then the end of its sealed form changed: it won't decrypt
+        bad = sealed[:-4] + ("AAAA" if sealed[-4:] != "AAAA" else "BBBB")
+        db.execute("UPDATE uploads SET manifest=? WHERE id=?", (bad, aside_id(j["id"])))
+        with self.assertLogs("sanguity.jobs", "ERROR") as said:
+            listed = robin.get(f"/api/profiles/{self.pid}/jobs", params={"state": "preview"})
+        self.assertEqual(listed.status_code, 200)
+        self.assertIsNone(next(x for x in listed.json() if x["id"] == j["id"])["aside"])
+        self.assertIn(f"import job {j['id']}: its aside upload {aside_id(j['id'])} couldn't be read", said.output[0])
+        self.assertNotIn("letter", "".join(said.output))
+
     def test_cancel_drops_it(self):
         j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
         aside = aside_id(j["id"])
