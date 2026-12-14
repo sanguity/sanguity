@@ -182,6 +182,20 @@ class Rows(unittest.TestCase):
             doccat.link(db, self.pid, self.doc_key, ref, ROBIN["id"], made=True)   # Undo: the row goes, the import's link is back
         self.assertEqual(doccat.link_rows(db, self.pid), [])
 
+    def test_unlinking_a_persons_link_the_import_made_too_hides_it(self):
+        """(review of Tasks 1-2) A person's 'linked' row whose record the import links as well (linked before the import
+        made it): Unlink deletes the row and hides the import's link in the same call, so it doesn't stay listed."""
+        ref = {"type": "event", "key": "fhir:DocumentReference/ad-1"}
+        h = doccat.rec_hash(db, ref)
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.doc_key, ref, ROBIN["id"], made=False)
+        with dbm.transaction(db):
+            self.assertTrue(doccat.unlink(db, self.pid, self.doc_key, h, made={"h": h, "rec": ref}))
+        self.assertEqual([(r["state"], r["rec_hash"], r["rec"]) for r in doccat.link_rows(db, self.pid)], [("unlinked", h, ref)])
+        with dbm.transaction(db):   # its Undo shows the import's link again
+            doccat.link(db, self.pid, self.doc_key, ref, ROBIN["id"], made=True)
+        self.assertEqual(doccat.link_rows(db, self.pid), [])
+
     def test_a_document_or_link_of_nothing(self):
         for key in ("", "  ", None):
             with self.assertRaises(doccat.CatalogError) as r:
@@ -287,6 +301,7 @@ class Listed(unittest.TestCase):
         evs = served(self.pid)["events"]
         ids = {e.get("key") or e["title"]: e["id"] for e in evs}
         self.letter_id, self.visit_id, self.result_id = ids[LETTER], ids[VISIT], ids["scan-labs:quest:lipid"]
+        self.report_id, self.labday_id = ids[REPORT], ids["scan-labs:labday:" + DAY]
         self.bill_event = ids["Dental bill"]
         self.letter_doc, self.lone_doc, self.report_doc = self.doc_of(LETTER), self.doc_of(LONE), self.doc_of(REPORT)
         self.scan_report_doc = self.report_doc
@@ -308,6 +323,10 @@ class Listed(unittest.TestCase):
         self.assertEqual(self.links(self.bill_doc)[1], {"h": doccat.rec_hash(db, {"type": "bill", "id": self.bill}), "type": "bill",
                                                         "id": self.bill, "from": "import"})
         self.assertIn(("event", self.result_id, "import"), {(x["type"], x["id"], x.get("from")) for x in self.links(self.scan_report_doc)})
+        # (lead ruling) a scanned report links each result read from it and its lab day, in record order
+        self.assertEqual([(x["type"], x["id"], x.get("from")) for x in self.links(self.scan_report_doc)],
+                         [("event", self.report_id, "import"), ("event", self.result_id, "import"), ("event", self.labday_id, "import")])
+        self.assertEqual(self.links(self.scan_report_doc)[2]["h"], doccat.rec_hash(db, {"type": "event", "key": "scan-labs:labday:" + DAY}))
         self.assertEqual([x["id"] for x in self.links(self.lone_doc)], [by_key(self.pid, LONE)["id"]])
 
     def test_a_persons_link_and_an_unlinked_one(self):
@@ -390,6 +409,186 @@ class Listed(unittest.TestCase):
         with mock.patch.object(records, "key_hashes", side_effect=AssertionError("no keyed hash")):
             self.assertEqual(documents.listing(db, pid)["docs"], [])
             self.assertNotIn(doccat.LINKS, json.loads(records.served(db, pid)))
+
+
+H = {"X-Sanguity": "1"}
+PW = "harbour lantern pebble crow"
+ROLES = {"robin": "owner", "eddie": "editor", "vera": "viewer", "stan": None}
+NO_LINK = "That link isn't one of this document's."
+
+
+class Routes(unittest.TestCase):
+    """Task 3: POST …/documents/{doc}/links and DELETE …/links/{rec_hash}: an editor's, another profile's ids 404 in
+    words, each the other's Undo, `made` worked out on the server, logged as a count."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.uid = {"robin": ROBIN["id"]}
+        for n in ("eddie", "vera", "stan"):
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=PW)[0]
+        cls.pid = prof.create_profile(db, "Ash (fictional)", owner_id=cls.uid["robin"])
+        for n, role in ROLES.items():
+            if role and role != "owner":
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        events = [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Letter from Dr. Lin", "key": LETTER},
+                  {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0100", "key": LONE},
+                  {"id": 3, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit", "key": VISIT}]
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "routes-set"), events,
+                                                  {"letter.pdf": b"%PDF-1.4 a fictional letter", "scan.pdf": b"%PDF-1.4 a fictional scan"},
+                                                  {3: {"type": "file", "url": "letter.pdf"}}))
+        # stan's own profile: a document, its record and a follow-up of another profile than Ash's
+        cls.stan_pid = prof.create_profile(db, "Stan (fictional)", owner_id=cls.uid["stan"])
+        prof.import_dataset(db, cls.stan_pid, dataset(os.path.join(TMP, "stan-set"),
+                            [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Stan's letter", "key": LETTER}],
+                            {"stan.pdf": b"%PDF-1.4 a fictional letter of stan's"}))
+        with dbm.transaction(db):
+            cls.fu = followups.add(db, cls.pid, ROBIN, {"text": "Book a cleaning", "done": False, "due": "2026-11-14"})
+            cls.stan_fu = followups.add(db, cls.stan_pid, {"id": cls.uid["stan"], "username": "stan"},
+                                        {"text": "Call the clinic", "done": False, "due": "2026-11-14"})
+        cls.c = {}
+        for n in ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+
+    def setUp(self):
+        with dbm.transaction(db):
+            for pid in (self.pid, self.stan_pid):
+                db.execute("DELETE FROM doc_links WHERE profile_id=?", (pid,))
+                db.execute("DELETE FROM activity WHERE profile_id=?", (pid,))
+                records._bump(db, pid)
+        listed = {d["events"][0]: d["doc"] for d in documents.listing(db, self.pid)["docs"]}
+        self.letter_id, self.lone_id, self.visit_id = (by_key(self.pid, k)["id"] for k in (LETTER, LONE, VISIT))
+        self.letter_doc, self.lone_doc = listed[self.letter_id], listed[self.lone_id]
+        (self.stan_doc,) = (d["doc"] for d in documents.listing(db, self.stan_pid)["docs"])
+        self.stan_event = by_key(self.stan_pid, LETTER)["id"]
+
+    def req(self, who, method, url, body=None):
+        c = self.c[who] if who else TestClient(main.app)
+        return c.request(method, url, headers=H, **({"json": body} if body is not None else {}))
+
+    def url(self, doc, h=None):
+        return f"/api/profiles/{self.pid}/documents/{doc}/links" + (f"/{h}" if h else "")
+
+    def activity(self):
+        return [json.loads(crypto.dec(r["detail"])) for r in
+                db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='documents' ORDER BY id", (self.pid,))]
+
+    def rows(self, pid=None):
+        return db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (pid or self.pid,)).fetchone()[0]
+
+    def links(self, doc, who="robin"):
+        return {d["doc"]: d["links"] for d in self.req(who, "GET", f"/api/profiles/{self.pid}/documents").json()["docs"]}[doc]
+
+    def test_roles(self):
+        url = self.url(self.lone_doc)
+        body = {"rec": {"type": "event", "id": self.visit_id}}
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.req(who, "POST", url, body).status_code, want, who)
+        self.assertEqual(self.rows(), 0)
+        r = self.req("eddie", "POST", url, body)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertIn("records", r.json())
+        self.assertEqual([(x["type"], x["id"], x.get("from")) for x in r.json()["links"]],
+                         [("event", self.lone_id, "import"), ("event", self.visit_id, None)])
+        h = r.json()["links"][-1]["h"]
+        self.assertEqual(h, doccat.rec_hash(db, {"type": "event", "key": VISIT}))
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.req(who, "DELETE", f"{url}/{h}").status_code, want, who)
+        r = self.req("eddie", "DELETE", f"{url}/{h}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([x["id"] for x in r.json()["links"]], [self.lone_id])
+        self.assertEqual(self.activity(), [{"change": "link", "count": 1}, {"change": "unlink", "count": 1}])
+        self.assertEqual(self.req("robin", "POST", url, {"rec": {"type": "followup", "id": self.fu}}).status_code, 201, "an owner too")
+
+    def test_foreign_ids_are_404(self):
+        with dbm.transaction(db):   # a row of stan's profile, its rec_hash known
+            stan_h = doccat.link(db, self.stan_pid, LETTER, {"type": "followup", "id": self.stan_fu}, self.uid["stan"], made=False)
+        for who in ("robin", "eddie"):
+            for url, method, body, said in (
+                    (self.url(self.stan_doc), "POST", {"rec": {"type": "followup", "id": self.fu}}, doccat.NO_SUCH),
+                    (self.url(self.lone_doc), "POST", {"rec": {"type": "followup", "id": self.stan_fu}}, doccat.NO_REC),
+                    (self.url(self.lone_doc), "POST", {"rec": {"type": "event", "id": self.stan_event}}, doccat.NO_REC),
+                    (self.url(self.lone_doc), "POST", {"rec": {"type": "journal", "id": 2 ** 40}}, doccat.NO_REC),
+                    (self.url(self.letter_doc, stan_h), "DELETE", None, NO_LINK),
+                    (self.url(self.stan_doc, stan_h), "DELETE", None, doccat.NO_SUCH),
+                    (self.url(self.letter_doc, "not-hex"), "DELETE", None, NO_LINK),
+                    (self.url(self.letter_doc, "A" * 32), "DELETE", None, NO_LINK),
+                    (self.url("no-such-document", "0" * 32), "DELETE", None, doccat.NO_SUCH)):
+                r = self.req(who, method, url, body)
+                self.assertEqual((r.status_code, r.json()["detail"]), (404, said), (who, method, url, body))
+        self.assertEqual((self.rows(), self.rows(self.stan_pid)), (0, 1), "nothing written")
+        self.assertEqual(self.activity(), [])
+        r = self.req("stan", "GET", f"/api/profiles/{self.stan_pid}/documents")   # stan's own row untouched
+        self.assertEqual(r.json()["docs"][0]["links"][-1]["type"], "followup")
+
+    def test_bad_references_in_words(self):
+        for rec in ({"type": "appeal", "id": 1}, {"type": "followup", "id": 0}, {"type": "followup", "id": -2},
+                    {"type": "followup", "id": 2 ** 70}, {"type": "x" * 20, "id": 1}):
+            r = self.req("eddie", "POST", self.url(self.lone_doc), {"rec": rec})
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, doccat.REC_WORDS), rec)
+        for body in ({"rec": {"type": "followup", "id": "1"}}, {"rec": {"type": "followup", "id": True}},
+                     {"rec": {"type": "x" * 21, "id": 1}}, {"rec": {"type": "event", "key": VISIT}}, {}, {"rec": None}):
+            self.assertEqual(self.req("eddie", "POST", self.url(self.lone_doc), body).status_code, 422, body)
+        self.assertEqual(self.rows(), 0)
+
+    def test_undo_both_ways(self):
+        url = self.url(self.lone_doc)
+        r = self.req("eddie", "POST", url, {"rec": {"type": "followup", "id": self.fu}})
+        h = r.json()["links"][-1]["h"]
+        self.assertEqual(self.req("eddie", "DELETE", f"{url}/{h}").status_code, 200)   # Link's Undo
+        self.assertEqual(self.rows(), 0)
+        made = self.links(self.letter_doc)[1]
+        self.assertEqual((made["id"], made.get("from")), (self.visit_id, "import"))
+        r = self.req("eddie", "DELETE", self.url(self.letter_doc, made["h"]))   # the visit the letter came with
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([x["id"] for x in r.json()["links"]], [self.letter_id])
+        self.assertEqual(self.rows(), 1)
+        self.assertEqual(self.activity()[-1], {"change": "unlink", "count": 1, "import": True})
+        self.assertEqual(self.req("eddie", "DELETE", self.url(self.letter_doc, made["h"])).json()["detail"], NO_LINK, "hidden already")
+        r = self.req("eddie", "POST", self.url(self.letter_doc), {"rec": {"type": "event", "id": self.visit_id}})   # Unlink's Undo
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.rows(), 0)
+        self.assertEqual(r.json()["links"][1], made, "the link from the import listed again")
+        self.assertEqual(self.activity()[-1], {"change": "link", "count": 1})
+
+    def test_unlinking_a_persons_link_the_import_also_made(self):   # (review of Tasks 1-2)
+        with dbm.transaction(db):   # linked by a person before the import made it
+            doccat.link(db, self.pid, LETTER, {"type": "event", "key": VISIT}, ROBIN["id"], made=False)
+        made = self.links(self.letter_doc)[1]
+        self.assertEqual((made["id"], made.get("from")), (self.visit_id, "import"), "listed once, as the import's")
+        r = self.req("eddie", "DELETE", self.url(self.letter_doc, made["h"]))
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([x["id"] for x in r.json()["links"]], [self.letter_id], "gone from the list, not still there")
+        self.assertEqual(self.activity()[-1], {"change": "unlink", "count": 1, "import": True})
+
+    def test_made_is_the_servers(self):
+        """Nothing the request sends says a link is the import's: a DELETE of an h no row and no made link has is 404,
+        whatever else is sent, and a made link is hidden under the reference rebuilt from the records."""
+        h = doccat.rec_hash(db, {"type": "followup", "id": self.fu})   # never linked
+        r = self.c["eddie"].request("DELETE", self.url(self.lone_doc, h), headers=H,
+                                    json={"made": {"h": h, "rec": {"type": "followup", "id": self.fu}}})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, NO_LINK))
+        self.assertEqual(self.rows(), 0)
+        self.req("eddie", "DELETE", self.url(self.letter_doc, self.links(self.letter_doc)[1]["h"]))
+        self.assertEqual([x["rec"] for x in doccat.link_rows(db, self.pid)], [{"type": "event", "key": VISIT}],
+                         "the stored reference is the record's key, as stored")
+
+    def test_already_linked_is_409(self):
+        r = self.req("eddie", "POST", self.url(self.letter_doc), {"rec": {"type": "event", "id": self.visit_id}})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "That record is linked to this document already."))
+        self.req("eddie", "POST", self.url(self.lone_doc), {"rec": {"type": "followup", "id": self.fu}})
+        r = self.req("eddie", "POST", self.url(self.lone_doc), {"rec": {"type": "followup", "id": self.fu}})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "That record is linked to this document already."))
+        self.assertEqual(self.rows(), 1)
+
+    def test_viewer_sees_links(self):
+        self.req("eddie", "POST", self.url(self.lone_doc), {"rec": {"type": "followup", "id": self.fu}})
+        got = self.links(self.lone_doc, who="vera")
+        self.assertEqual(got[-1], {"h": doccat.rec_hash(db, {"type": "followup", "id": self.fu}), "type": "followup", "id": self.fu})
 
 
 if __name__ == "__main__":

@@ -891,23 +891,26 @@ def link(db, pid, doc_key, ref, by, made):
 
 def unlink(db, pid, doc_key, h, made, by=None):
     """The document of the record key doc_key's link to the record of rec_hash h taken off: a person's ('linked' row)
-    deleted; else one Sanguity made (made: that link, {"h", "rec": its reference}, Task 2's) hidden by an 'unlinked'
-    row, within the caps. Returns whether it was the import's. NotFound(NO_LINK) when it's neither. Moves the records'
+    deleted; and one Sanguity made (made: that link, {"h", "rec": its reference}, worked out on the server from the
+    records, never sent) hidden by an 'unlinked' row, within the caps, also when a person's row of the same record was
+    deleted (linked before the import made it: else the import's link would still be listed, and Unlink would look as
+    if it did nothing). Returns whether it was the import's. NotFound(NO_LINK) when it's neither. Moves the records'
     revision. Call inside a transaction; raises CatalogError, writing nothing."""
     from . import records
     dh = key_hash(db, doc_key)
     if not isinstance(h, str) or not _HEX32.fullmatch(h):
         raise NotFound(NO_LINK)
     r = _link_row(db, pid, dh, h)
-    if r is not None and r["state"] == "linked":
-        db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))
-        records._bump(db, pid)
-        return False
-    if r is not None or not isinstance(made, dict) or made.get("h") != h or not isinstance(made.get("rec"), dict):
+    mine = r is not None and r["state"] == "linked"
+    hides = isinstance(made, dict) and made.get("h") == h and isinstance(made.get("rec"), dict)
+    if not mine and (r is not None or not hides):
         raise NotFound(NO_LINK)
-    _add_link(db, pid, dh, h, doc_key, made["rec"], "unlinked", by)
+    if mine:
+        db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))
+    if hides:
+        _add_link(db, pid, dh, h, doc_key, made["rec"], "unlinked", by)
     records._bump(db, pid)
-    return True
+    return hides
 
 
 # ---------------------------------------------------------------- Export everything and loading it (documents 3's Task 9)

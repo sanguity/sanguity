@@ -103,6 +103,12 @@ class Words(unittest.TestCase):
         self.assertEqual(words([d(change="details", count=1), d(change="bulk", count=12), d(change="tag", count=1)]),
                          ["changed a document's details", "changed 12 documents", "changed the document tags"])
 
+    def test_documents_linked(self):   # documents 3b (#1766): counts only, never a title, key or reference
+        d = lambda **x: {"action": "documents", "detail": x}
+        self.assertEqual(words([d(change="link", count=1), d(change="unlink", count=1), d(change="unlink", count=1, **{"import": True})]),
+                         ["linked a document to a record", "unlinked a document from a record",
+                          "unlinked a document from the record it came with"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]
