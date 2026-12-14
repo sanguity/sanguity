@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, keydocs, main, profiles as prof, records  # noqa: E402
+from server import accounts, crypto, db as dbm, keydocs, main, profiles as prof, records  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -97,11 +97,12 @@ class Api(unittest.TestCase):
         self.assertTrue(r.headers["x-records-rev"])
         self.assertEqual(self.doc()["keyDoc"]["kind"], "advance_directive", "a viewer sees it")
         db = dbm.connect()
-        row = db.execute("SELECT value, sealed FROM settings WHERE key='keyDocs' AND profile_id=?", (self.pid,)).fetchone()
+        row = db.execute("SELECT body FROM doc_catalog WHERE profile_id=?", (self.pid,)).fetchone()
         acts = [json.loads(r["detail"]) if isinstance(r["detail"], str) and r["detail"].startswith("{") else r["detail"]
-                for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='settings'", (self.pid,))]
+                for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='documents'", (self.pid,))]
         db.close()
-        self.assertIsNone(row["value"], "sealed")
+        self.assertTrue(row["body"].startswith(crypto.FIELD), "sealed")
+        self.assertNotIn("hall desk", row["body"])
         self.assertFalse(any("hall desk" in str(a) for a in acts), "logged without where it's kept")
         r = self.c["robin"].put(self.url("/keydocs"), json={**mark, "kind": "poa", "kept": ""}, headers=H)
         self.assertEqual(self.doc()["keyDoc"], {"kind": "poa", "kept": ""}, "changed")

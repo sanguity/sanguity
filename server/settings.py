@@ -1262,7 +1262,8 @@ define("journal.groups", "journal", "Symptom groups", [], _groups_check, kind="g
 
 # ---------------------------------------------------------------- #1135 key documents (server/keydocs.py)
 # Not on the Settings screen: a document's drawer marks it. Sealed: what a document is, and where it's kept, are health
-# information. The records carry the marks (doccat.annotate, #1401), so a change moves their revision.
+# information. Since DOC-2 (documents 3, #1401) a mark is a row of the documents' catalogue (doccat.py): this setting is
+# read only to move it there (doccat.move_keydocs, once; put() moves a value stored since at once), and is {} after.
 from . import keydocs as _keydocs
 
 
@@ -1400,6 +1401,13 @@ def put(db, key, value, scope=None, pid=None, uid=None, by=None):
     if s.records and p is not None:
         from . import records as _records
         _records._bump(db, p)
+    if key == "keyDocs" and p is not None and value:   # (#1401, lead ruling F18) a mark is the catalogue's since DOC-2:
+        from . import doccat                           # one stored here (an old page, a settings import, a restore, the
+        try:                                           # demo) moves at once; the move puts {} back, which moves nothing
+            doccat.move_profile(db, p, value)
+        except doccat.CatalogError as e:
+            raise SettingError(str(e)) from None
+        return {}
     return value
 
 

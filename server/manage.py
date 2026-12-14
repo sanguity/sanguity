@@ -69,7 +69,7 @@
 """
 import json, os, sys, zipfile
 
-from . import accounts, activity, atrest, backup, config, crypto, db as dbm, demo, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
+from . import accounts, activity, atrest, backup, config, crypto, db as dbm, demo, doccat, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -540,6 +540,10 @@ def _command(db, argv):
         # version), which the fill would otherwise change at that start. Once: a no-op where it has run
         if (kept := settings.keep_record_names(db)):
             print(settings.kept_record_names_said(kept), file=sys.stderr, flush=True)
+        # (#1401) the Key documents' marks moved into the catalogue, as the app's start does, before this command reads or
+        # stores one (a manage import of an export from before DOC-2 moves its own as it's stored: settings.put)
+        if (moved := doccat.move_keydocs(db)):
+            print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", file=sys.stderr, flush=True)
     if cmd == "list":
         for u in db.execute("SELECT * FROM users ORDER BY username COLLATE NOCASE"):
             flags = [f for f, on in (("admin", u["is_admin"]), ("disabled", u["disabled"]), ("must change password", u["must_change_pw"])) if on]

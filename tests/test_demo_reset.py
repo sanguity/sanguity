@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import atrest, clock, config, db as dbm, demo, demo_reset, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
+from server import atrest, clock, config, db as dbm, demo, demo_reset, doccat, export, insurance, journal_photos, profiles as prof, records, settings, watch_store   # noqa: E402
 
 DB = PID = OWNER = VISITOR = None
 
@@ -67,6 +67,7 @@ def setUpModule():   # the demo made by demo mode's start path; OWNER the built-
     DB = dbm.connect()
     atrest.check_key(DB); atrest.load_pepper(DB)
     settings.keep_record_names(DB)   # once, as the app's start does: a manage command then finds it done (Command)
+    doccat.move_keydocs(DB)   # (#1401) once too, as the app's start does (Command)
     with demo_on():
         VISITOR = demo.start(DB)
     PID, OWNER = demo.profile_id(DB), int(dbm.meta_get(DB, demo.OWNER_META))
