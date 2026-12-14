@@ -940,6 +940,18 @@ class DetailsRoute(unittest.TestCase):
             self.assertEqual(self.served_id(e["id"], pid)["keyDoc"], {"kind": "dnr", "kept": "fridge door"}, e["title"])
         self.assertEqual([x["line"] for x in keydocs.on_card(json.loads(records.served(db, pid)))], ["DNR order: on file (kept at fridge door)"])
 
+    def test_an_imports_later_mark_changes_no_row_here(self):   # (final review) only the start-up move merges
+        """An import's keyDocs (an older export's settings, an old page) marking a later record holding the file never
+        changes the first record's row already here: an import adds rows, it never changes one (docs/security-review.md)."""
+        pid, visit, letter_ = self.shared_file("key-import")
+        mine = {"kind": "letter", "from": "Dr. Lin (fictional)", "filed": True}
+        with dbm.transaction(db):
+            doccat.put(db, pid, edits.key_of(visit), mine, None)
+            settings.put(db, "keyDocs", {edits.key_of(letter_): {"kind": "dnr", "kept": "drawer"}}, "profile", pid)
+        self.assertEqual(doccat.row(db, pid, edits.key_of(visit))["body"], mine)
+        self.assertIsNone(doccat.row(db, pid, edits.key_of(letter_)))
+        self.assertEqual(settings.stored(db, "profile", pid)["keyDocs"], {})
+
     def test_a_later_records_mark_leaves_the_first_records_own_mark(self):   # (coordinator ruling) the first's own wins
         pid, visit, letter_ = self.shared_file("key-kept")
         own = {"kind": "key", "keyKind": "poa", "kept": "safe", "filed": True}

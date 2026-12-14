@@ -649,11 +649,12 @@ def _kept_under(db, pid, marks):
     return {k: out.get(k, k) for k in marks}, {k for k in marks if later.get(k)}
 
 
-def move_profile(db, pid, marks=None):
+def move_profile(db, pid, marks=None, merge_later=False):
     """The profile's keyDocs setting (marks: its value, keydocs.check's; else read) made rows of the catalogue, each
     {"kind": "key", "keyKind", "kept", "filed": true}, and the setting put to {}. A key that has a row already keeps
-    that row exactly as it is (spec 5.1), but for a mark of a later record holding a file whose first record's row isn't
-    of Kind "key": merged into it (see below). Returns the number of rows written. Call inside a transaction; raises
+    that row exactly as it is (spec 5.1), but, with merge_later (the start-up move only, move_keydocs), for a mark of a
+    later record holding a file whose first record's row isn't of Kind "key": merged into it (see below). An import's
+    marks (settings.put, export.restore, the demo) never change a row already here, as docs/security-review.md says. Returns the number of rows written. Call inside a transaction; raises
     CatalogError (before writing anything) on a mark the catalogue can't take, or when the profile would hold more than
     keydocs.MOST key documents: the setting held at most that many, and is emptied by each move."""
     from . import settings
@@ -674,7 +675,7 @@ def move_profile(db, pid, marks=None):
         have = row(db, pid, key)
         if have is None:
             new[key] = body
-        elif key in merge and have["body"].get("kind") != "key":
+        elif merge_later and key in merge and have["body"].get("kind") != "key":
             # (coordinator ruling) a later record's mark is never lost: the first record's row (an Add's Inbox row, say)
             # becomes the key document, its legal kind and Kept at the mark's, filed (a person made it), the rest kept.
             # A row of Kind "key" already is the first record's own mark, which wins: the later one adds nothing.
@@ -703,7 +704,7 @@ def move_keydocs(db):
             db.execute("SAVEPOINT keydocs_move")
             try:
                 marks = keydocs.check(settings._load(r))
-                got = move_profile(db, r["profile_id"], marks)
+                got = move_profile(db, r["profile_id"], marks, merge_later=True)
             except Exception as e:   # (KeyDocError and CatalogError are ValueErrors) one profile's never stops the rest
                 db.execute("ROLLBACK TO keydocs_move")
                 db.execute("RELEASE keydocs_move")
