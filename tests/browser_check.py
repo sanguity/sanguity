@@ -10687,6 +10687,10 @@ def docs1401_console(page, errs):
     the server takes)."""
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.on("console", lambda m: errs.append(f"console error: {m.text}") if m.type == "error" else None)
+    # which request failed: Chromium's "Failed to load resource" line doesn't say (a flake on #1902's CI showed only
+    # that); a refused request is a console error too, so this names it and never fails a run that passed before
+    page.on("response", lambda r: errs.append(f"refused: {r.status} {r.request.method} {urllib.parse.urlsplit(r.url).path}")
+            if r.status >= 400 else None)
 
 
 DOCS1401_ROWS = "[...document.querySelectorAll('#docList .doc-row')].map(b => docRows().find(r => r.doc === b.dataset.doc).e.title)"
