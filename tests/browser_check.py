@@ -9876,6 +9876,11 @@ DROP1400_JS = """([sel, files]) => { const dt = new DataTransfer();
     const v = document.querySelector('.drop-veil'), said = v && v.matches(':popover-open') ? v.textContent : null;
     for (const t of ['dragover', 'drop']) at.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: dt}));
     return said; }"""
+VEIL1863_JS = """() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.csv', {type: 'text/csv'}));
+    document.body.dispatchEvent(new DragEvent('dragenter', {bubbles: true, cancelable: true, dataTransfer: dt}));
+    const v = document.querySelector('.drop-veil'), said = v && v.matches(':popover-open') ? v.textContent : null;
+    document.body.dispatchEvent(new DragEvent('dragleave', {bubbles: true, cancelable: true, dataTransfer: dt}));
+    return said; }"""
 PDF_PAGES1400_JS = """src => fetch(src.split('#')[0]).then(r => r.arrayBuffer()).then(b => { const s = new TextDecoder('latin1').decode(b);
     return [(s.match(/\\/Type\\s*\\/Page(?![a-zA-Z])/g) || []).length, s.startsWith('%PDF-'), s.includes('Exif\\u0000'), (s.match(/\\/DCTDecode/g) || []).length]; })"""
 
@@ -11166,6 +11171,51 @@ def doc_tags_1401_check(check, browser, base, cookies):
                 docs1401_gone(page, base, held1401["pid"], name)
             except Exception as e:
                 check("…(documents 3, #1401) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def sources_drop_1863_check(check, browser, base, cookies):
+    """(#1863) a drop on Sources, as the owner whose cookies are given, on a new profile of their own (deleted after):
+    with the Documents group shown, a PDF dropped goes to Add documents (doc-add.js), not to Upload files, the veil
+    saying “Drop to add documents to <name>” and no upload card drawn; with Type records in shown, the veil says
+    “Drop to upload to <name>” as before. Returns script errors."""
+    errs, seen, name, pid = [], {}, "Sam 1863 drop (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#documents")
+        page.wait_for_selector("#srcDocs", state="visible", timeout=20000)
+        veil = js(DROP1400_JS, ["#srcDocs", [b64_1400("letter 1863.pdf", pdf1400("Fictional letter 1863"), "application/pdf")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        got = js("""[[...document.querySelectorAll('#docAddList .doc-add-name')].map(s => s.textContent),
+            document.querySelectorAll('.job').length, location.hash, SgSources.group()]""")
+        check("Sources → Documents shown (#1863): a PDF dropped says “Drop to add documents to Sam 1863 drop (fictional)” and opens Add documents with it, no upload card",
+              veil == "Drop to add documents to Sam 1863 drop (fictional)" and got == [["letter 1863.pdf"], 0, "#documents", "documents"], [veil, got])
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=10000)
+        js("SgSources.show('manual')")
+        page.wait_for_timeout(300)
+        other = [js(VEIL1863_JS), js("SgSources.group()")]
+        check("…with Type records in shown, the veil says “Drop to upload to Sam 1863 drop (fictional)” as before (#1863)",
+              other == ["Drop to upload to Sam 1863 drop (fictional)", "manual"], other)
+    except Exception as e:
+        check("a drop on Sources → Documents (#1863) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")   # (not this browser's last, the one deleted: its page's requests would answer 404)
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1863) its profile deleted", False, stopped(e))
         ctx.close()
     return errs
 
@@ -32802,6 +32852,9 @@ def main():
             check("…and no script fails in the bulk bar and the zip (documents 3, #1401)", not errs1401b, errs1401b)
             errs1401c = doc_tags_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Document tags and the Timeline's tag filter (documents 3, #1401)", not errs1401c, errs1401c)
+            # ---- (#1863) a drop on Sources with the Documents group shown: Add documents, its veil saying so
+            errs1863 = sources_drop_1863_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a drop on Sources → Documents (#1863)", not errs1863, errs1863)
 
         except Skip:   # #1029: a part this run leaves out
             pass

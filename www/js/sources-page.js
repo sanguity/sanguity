@@ -11,8 +11,9 @@
    providers.html, settings.html#watch: moved.js) land on theirs.
 
    window.SgSources: ready (a promise of /api/me, or null when there's nothing to show), pid(), profile(),
-   canEdit() (owner or editor of the profile chosen), show(group), docsAdded(pid, added, focus) (Documents' Add said,
-   #1862). Choosing another profile is a "change" on #profile, as before; showing another group is a "sources:group"
+   canEdit() (owner or editor of the profile chosen), show(group), group() (the id of the group shown, null while
+   none is), docsAdded(pid, added, focus) (Documents' Add said, #1862). Files dropped while Documents is shown go to its
+   Add documents, the veil saying so (drop.js, #1863). Choosing another profile is a "change" on #profile, as before; showing another group is a "sources:group"
    event on document. */
 "use strict";   // $, el and api come from util.js
 const SgSources = (() => {
@@ -75,6 +76,10 @@ const SgSources = (() => {
       n ? el("a", {href: `index.html?profile=${encodeURIComponent(pid)}#documents`, text: n === 1 ? "Open it on Documents" : "Open them on Documents"}) : "");
     if (focus) docMsg.focus();
   }
+  /* (#1863) a drop while Documents is shown, for its owners and editors: Add documents with the files, as its button */
+  if (typeof SgDrop !== "undefined")
+    SgDrop.here({zone: $("#srcDocs"), take: items => docAddOpen(items.map(i => i.file))}, null,
+      () => nav.current()?.id === "documents" && canEdit(), p => `Drop to add documents to ${p.name}`);
 
   /* ---------------------------------------------------------------- whose records, and what you can do here */
   function hint(g = nav.current()) {   // (sideNav's intro gives the group shown, null while searching)
@@ -113,5 +118,6 @@ const SgSources = (() => {
     nav.follow();   // the address's group, now that the role is known
     return me;
   })();
-  return {ready, pid: () => +sel.value || null, profile, canEdit, show: id => show(id, {push: true}), docsAdded};
+  return {ready, pid: () => +sel.value || null, profile, canEdit, show: id => show(id, {push: true}),
+    group: () => nav.current()?.id || null, docsAdded};
 })();
