@@ -7,10 +7,11 @@ attached to the visit it came with) is one document with both records' ids; its 
 record's with a title, in the details' order (as the activity log names an opened document, records.document_title).
 
 Its Kind is the catalogue's (documents 3, doccat.py: the "doc" doccat.annotate gives the records holding it, the row
-of its first record, the lowest id), else the one worked out from the records alone (design §5.2, default_kind): a key
-document (keydocs) is "key"; a record a bill or a payment's receipt points at is "bill"; a
-record found by a lab PDF's key ("pdf-labs:file:...") is "lab"; then by the record's kind: a letter or a message is
-"letter", a procedure, visit or contact "report", imaging or a study "imaging"; else "other".
+of its first record, the lowest id), else the one worked out from the record its title is (the first record when none
+has a title; design §5.2, default_kind): a key document (keydocs) is "key"; a record a bill or a payment's receipt
+points at is "bill"; a record found by a lab PDF's key ("pdf-labs:file:...") is "lab"; then the type its source gave
+the file (details' "docType", a LOINC code: DOC_TYPES); then by the record's kind: a letter or a message is "letter",
+a procedure, visit or contact "report", imaging or a study "imaging"; else "other".
 
 A download is named on the server from the records, never from the request (file_name): the record's day, a space,
 its title as shown, every character but letters, digits, spaces and .,()&'- made a space, at most 120 characters,
@@ -32,6 +33,9 @@ KINDS = {"letter": "Letter", "report": "Report", "imaging": "Imaging", "lab": "L
          "rx": "Prescription", "bill": "Bill or statement", "insurance": "Insurance", "form": "Form or consent",
          "key": "Key document", "other": "Other"}
 
+# (design §5.2) the LOINC document types a source's "docType" gives a Kind by; any other type gives none
+DOC_TYPES = {"11502-2": "lab", "57133-1": "referral", "57833-6": "rx", "59284-0": "form"}
+
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _EXT = re.compile(r"[a-z0-9]{1,8}")
 _KEPT = set(".,()&'-")
@@ -40,14 +44,18 @@ STEM_MAX = 120
 
 def default_kind(e, bills, doc_type=None):
     """The Kind a document takes from the record that names it (see the module's docstring); bills: the ids of the
-    records a bill or a payment's receipt points at. doc_type: the type its source gave it (its details' "docType"),
-    not read yet (documents 3 gives it its meaning)."""
+    records a bill or a payment's receipt points at. doc_type: the type its source gave it (its details' "docType",
+    a LOINC code a FHIR DocumentReference names), whose Kind (DOC_TYPES) comes after a key document's, a bill's and a
+    lab PDF's and before the one the record's kind gives. A document imported before its source named a type keeps
+    the record's kind's until that source comes again."""
     if e.get("keyDoc"):
         return "key"
     if e.get("id") in bills:
         return "bill"
     if any(isinstance(k, str) and k.startswith("pdf-labs:file:") for k in edits.keys_of(e)):
         return "lab"
+    if doc_type in DOC_TYPES:
+        return DOC_TYPES[doc_type]
     k = e.get("k")
     if k in ("letter", "message"):
         return "letter"
@@ -56,6 +64,36 @@ def default_kind(e, bills, doc_type=None):
     if k in ("imaging", "study"):
         return "imaging"
     return "other"
+
+
+def doc_type(data, eid):
+    """The "docType" of record eid's file details in the records data, or None."""
+    d = (data.get("details") or {}).get(str(eid))
+    t = d.get("docType") if isinstance(d, dict) else None
+    return t if isinstance(t, str) else None
+
+
+def details_order(data):
+    """{record id: its place in the records data's details}, the order title_record reads: built once a pass
+    (doccat.annotate, listed) and handed to it, so a pass over many documents reads the details once."""
+    order = {}
+    for i, k in enumerate(data.get("details") or {}):
+        if str(k).lstrip("-").isdigit():
+            order.setdefault(int(k), i)
+    return order
+
+
+def title_record(data, events, eids, order=None):
+    """Of the records eids (ids of events, {id: event}) holding one file, the id of the one its title, date and Kind
+    are worked out from: the first with a title in the details' order (as listed), else the lowest id. order: the
+    details_order of data, built here when not given (a caller over many documents builds it once and passes it)."""
+    if order is None:
+        order = details_order(data)
+    for eid in sorted(eids, key=lambda x: (order.get(x, len(order)), x)):
+        t = events[eid].get("title")
+        if isinstance(t, str) and t.strip():
+            return eid
+    return min(eids)
 
 
 def _bills(data):
@@ -69,10 +107,12 @@ def _bills(data):
 def listed(data):
     """{document id: {"events": [the ids of the records linking to it, ascending], "title", "t" (YYYY-MM-DD), "kind"}}
     of the assembled records data (see the module's docstring). kind: the "doc" of its first record (the lowest id), as
-    doccat.annotate gave it, else default_kind's of the record its title is."""
+    doccat.annotate gave it, else default_kind's of the record its title is (with its "docType"), or of the first
+    record when none has a title."""
     events = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
     bills = _bills(data)
-    links, first = {}, {}
+    order = details_order(data)
+    links, first = {}, {}   # first: the first record linking to it in the details' order (an untitled one's date)
     for k, d in (data.get("details") or {}).items():
         if not (isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str)):
             continue
@@ -81,18 +121,21 @@ def listed(data):
         m = DOC_URL.search(d["url"])
         if not m:
             continue
-        doc, e = m.group(1), events[int(k)]
+        doc = m.group(1)
         links.setdefault(doc, set()).add(int(k))
-        title = e.get("title")
-        if doc not in first or (not first[doc][1] and isinstance(title, str) and title.strip()):
-            first[doc] = (e, isinstance(title, str) and bool(title.strip()))
+        first.setdefault(doc, int(k))
     out = {}
     for doc, ids in links.items():
-        e = first[doc][0]
-        title = e.get("title").strip() if isinstance(e.get("title"), str) and e.get("title").strip() else None
+        tr = title_record(data, events, ids, order)   # the first titled record, else the lowest id
+        titled = isinstance(events[tr].get("title"), str) and bool(events[tr]["title"].strip())
+        e = events[tr] if titled else events[first[doc]]
+        title = e["title"].strip() if titled else None
         t = e.get("t")
         cat = events[min(ids)].get("doc")
-        kind = cat.get("kind") if isinstance(cat, dict) and cat.get("kind") in KINDS else default_kind(e, bills)
+        if isinstance(cat, dict) and cat.get("kind") in KINDS:
+            kind = cat["kind"]
+        else:   # (doccat.annotate always gives one) the Kind of the record the title is, else of the lowest id
+            kind = default_kind(events[tr], bills, doc_type(data, tr))
         out[doc] = {"events": sorted(ids), "title": title,
                     "t": t[:10] if isinstance(t, str) and _DAY.match(t[:10]) else None, "kind": kind}
     return out

@@ -22,7 +22,9 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, doccat, documents, edits, keydocs, main, ocr, profiles as prof, records  # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, doc_add, doccat, documents, edits, history, keydocs, main, ocr, pdfdoc  # noqa: E402
+from server import profiles as prof, records, uploads  # noqa: E402
+from server.importers import fhir  # noqa: E402
 
 db = None
 
@@ -316,6 +318,188 @@ class Catalog(unittest.TestCase):
             records._bump(db, self.pid)
         self.assertEqual(self.served(e["title"])["doc"], before[1])
         self.assertEqual(doccat.tags(db, self.pid), [{"id": self.t1, "name": "Dental", "colour": 3}])
+
+
+def letter(words):
+    """A one-page fictional letter, its bytes its own."""
+    d = pdfdoc.Document(title="A fictional letter")
+    d.page().text(50, 740, words, size=12)
+    return d.output()
+
+
+class Inbox(unittest.TestCase):
+    """(Task 3) a document added on the Documents page waits in the Inbox: its catalogue row {kind: other, filed:
+    false} under its record's key; deleting it takes that row, in the undo's own transaction (lead ruling F15)."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password="harbour lantern pebble crow")[0]
+        cls.who = {"id": ROBIN["id"], "username": "robin"}
+        cls.pid = prof.create_profile(db, "Kai (fictional)", owner_id=ROBIN["id"])
+
+    def send(self, name, data):
+        up = uploads.create(db, self.pid, ROBIN["id"])
+        uploads.add_file(db, self.pid, up, name, io.BytesIO(data))
+        uploads.finish(db, self.pid, up)
+        return doc_add.add(db, self.pid, self.who, up, [name])["added"][0]
+
+    def served_id(self, eid):
+        return next(e for e in json.loads(records.served(db, self.pid))["events"] if e.get("id") == eid)
+
+    def count(self):
+        return db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (self.pid,)).fetchone()[0]
+
+    def test_an_add_waits_in_the_inbox(self):
+        added = self.send("inbox.pdf", letter("A fictional letter waiting in the inbox"))
+        got = self.served_id(added["event"])
+        self.assertEqual(got["doc"], {"kind": "other", "filed": False, "tags": []})
+        r = db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=?", (self.pid,)).fetchall()
+        self.assertTrue(any(x["key_hash"] == doccat.key_hash(db, edits.key_of(got)) for x in r), "under its record's key")
+        self.assertTrue(all(x["body"].startswith(crypto.FIELD) for x in r), "sealed")
+        self.assertEqual({d["doc"]: d["kind"] for d in documents.listing(db, self.pid)["docs"]}[added["doc"]], "other")
+
+    def test_delete_takes_its_row(self):
+        before = self.count()
+        added = self.send("gone.pdf", letter("A fictional letter to be deleted"))
+        self.assertEqual(self.count(), before + 1)
+        self.assertEqual(doc_add.delete(db, self.pid, added["doc"], self.who), {"deleted": added["doc"]})
+        self.assertEqual(self.count(), before)
+
+    def test_a_delete_that_fails_keeps_its_row(self):   # (lead ruling F15) the row goes in the undo's transaction
+        added = self.send("kept.pdf", letter("A fictional letter whose delete fails"))
+        before = self.count()
+        with mock.patch.object(records, "drop", side_effect=RuntimeError("fictional failure after the check")):
+            with self.assertRaises(RuntimeError):
+                doc_add.delete(db, self.pid, added["doc"], self.who)
+        self.assertEqual(self.count(), before)
+        self.assertEqual(self.served_id(added["event"])["doc"], {"kind": "other", "filed": False, "tags": []})
+        real = doc_add._deletable
+        calls = []
+
+        def refused_under_the_lock(db_, pid, doc):   # deletable when asked first, refused when asked again under the lock
+            calls.append(doc)
+            return real(db_, pid, doc) if len(calls) == 1 else doc_add.Refused(doc_add.LINKED_WORDS, 409)
+        with mock.patch.object(doc_add, "_deletable", refused_under_the_lock):
+            with self.assertRaises(doc_add.Refused):
+                doc_add.delete(db, self.pid, added["doc"], self.who)
+        self.assertEqual(self.count(), before)
+
+    def test_an_import_undone_from_history_keeps_its_row(self):   # only a Delete takes it; an undo-and-redo keeps it
+        added = self.send("undone.pdf", letter("A fictional letter undone from the history"))
+        before = self.count()
+        history.undo(db, self.pid, added["import"], self.who)
+        self.assertEqual(self.count(), before)
+
+
+def bundle_with_types(*types):
+    """A FHIR bundle of DocumentReferences, each of a LOINC type (code, display) and a file of its own."""
+    folder = tempfile.mkdtemp(dir=TMP)
+    entries = []
+    for i, (code, display) in enumerate(types, 1):
+        with open(os.path.join(folder, f"doc{i}.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4 a fictional document " + str(i).encode())
+        entries.append({"resource": {"resourceType": "DocumentReference", "id": f"dt-{i}", "status": "current",
+                                     "date": f"2026-03-0{i}", "description": display,
+                                     "type": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.1", "code": "00000-0"},
+                                                         {"system": "http://loinc.org", "code": code, "display": display}]},
+                                     "content": [{"attachment": {"contentType": "application/pdf", "url": f"doc{i}.pdf"}}]}})
+    with open(os.path.join(folder, "bundle.json"), "w", encoding="utf-8") as f:
+        json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+    return {name: os.path.join(folder, name) for name in os.listdir(folder)}
+
+
+class Kinds(unittest.TestCase):
+    """(Task 3) a FHIR document keeps its LOINC type (details' "docType"), and four of them give a Kind; (lead ruling
+    F3, narrowed) a document's Kind is worked out from the record its title is."""
+
+    def test_a_fhir_document_keeps_its_type(self):
+        data = fhir.parse(bundle_with_types(("11502-2", "Lab report scan"), ("57133-1", "Referral letter"), ("99999-9", "Other")))["data"]
+        details = {str(k): d for k, d in data["details"].items()}   # as data.json holds them
+        files = sorted((e["t"], details[str(e["id"])]) for e in data["events"] if (details.get(str(e["id"])) or {}).get("type") == "file")
+        self.assertEqual([d.get("docType") for _, d in files], ["11502-2", "57133-1", "99999-9"])
+        self.assertEqual([documents.default_kind({"k": "document"}, set(), t) for t in ("11502-2", "57133-1", "57833-6", "59284-0", "99999-9")],
+                         ["lab", "referral", "rx", "form", "other"])
+        self.assertEqual(documents.DOC_TYPES, {"11502-2": "lab", "57133-1": "referral", "57833-6": "rx", "59284-0": "form"})
+
+    def test_no_loinc_type_no_doctype(self):
+        folder = tempfile.mkdtemp(dir=TMP)
+        with open(os.path.join(folder, "a.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4 a fictional untyped document")
+        with open(os.path.join(folder, "DocumentReference-u1.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "DocumentReference", "id": "u1", "status": "current", "date": "2026-03-01",
+                       "type": {"text": "Scan", "coding": [{"system": "urn:oid:2.16.840.1.113883.6.1", "code": "11502-2"}]},
+                       "content": [{"attachment": {"contentType": "application/pdf", "url": "a.pdf"}}]}, f)
+        data = fhir.parse({n: os.path.join(folder, n) for n in os.listdir(folder)})["data"]
+        files = [d for d in data["details"].values() if d.get("type") == "file"]
+        self.assertEqual(len(files), 1)
+        self.assertNotIn("docType", files[0])
+
+    def test_a_key_bill_or_lab_pdf_comes_before_the_type(self):
+        self.assertEqual(documents.default_kind({"k": "document", "keyDoc": {"kind": "dnr"}}, set(), "11502-2"), "key")
+        self.assertEqual(documents.default_kind({"k": "document", "id": 7}, {7}, "57133-1"), "bill")
+        self.assertEqual(documents.default_kind({"k": "document", "key": "pdf-labs:file:x"}, set(), "57133-1"), "lab")
+        self.assertEqual(documents.default_kind({"k": "letter"}, set(), "59284-0"), "form")
+        self.assertEqual(documents.default_kind({"k": "letter"}, set(), None), "letter")
+
+    def test_imported_the_kind_is_its_types(self):
+        pid = prof.create_profile(db, "Ari (fictional)")
+        files = bundle_with_types(("57833-6", "Prescription scan"))
+        folder = os.path.dirname(next(iter(files.values())))
+        out = fhir.parse(files)
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(out["data"], f)
+        prof.import_dataset(db, pid, folder)
+        self.assertEqual([d["kind"] for d in documents.listing(db, pid)["docs"]], ["rx"])
+        e = next(e for e in json.loads(records.served(db, pid))["events"] if e.get("title") == "Prescription scan")
+        self.assertEqual(e["doc"], {"kind": "rx", "tags": []})
+
+    def test_the_kind_is_the_titled_records(self):
+        """(lead ruling F3, narrowed) an untitled visit (id 1) and a titled letter (id 2) holding one file: the listing's
+        title and Kind both the letter's; a row of the first record's still gives the Kind."""
+        pid = prof.create_profile(db, "Noa (fictional)", owner_id=ROBIN.get("id"))
+        folder = dataset(os.path.join(TMP, "untitled-set"),
+                         [{"id": 1, "t": DAY + "T09:00:00", "k": "visit", "title": "", "key": "fhir:Encounter/u-1"},
+                          {"id": 2, "t": DAY + "T09:30:00", "k": "letter", "title": "Visit letter", "key": "fhir:DocumentReference/u-2"}],
+                         {"visit-letter.pdf": b"%PDF-1.4 a fictional visit letter"})
+        with open(os.path.join(folder, "data.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        data["details"]["2"] = dict(data["details"]["1"])
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        prof.import_dataset(db, pid, folder)
+        (listed,) = records.document_list(db, pid)[1].values()
+        self.assertEqual((listed["title"], listed["kind"]), ("Visit letter", "letter"))
+        self.assertEqual([d["kind"] for d in documents.listing(db, pid)["docs"]], ["letter"])
+        events = [e for e in json.loads(records.served(db, pid))["events"] if isinstance(e.get("doc"), dict)]
+        self.assertEqual([e["doc"] for e in events], [{"kind": "letter", "tags": []}] * 2, "both records say the same")
+        visit = min(events, key=lambda e: e["id"])
+        with dbm.transaction(db):
+            doccat.put(db, pid, edits.key_of(visit), {"kind": "insurance"}, None)
+        (listed,) = records.document_list(db, pid)[1].values()
+        self.assertEqual((listed["title"], listed["kind"]), ("Visit letter", "insurance"))
+        self.assertEqual([d["kind"] for d in documents.listing(db, pid)["docs"]], ["insurance"])
+
+    def test_the_details_order_is_built_once_a_pass(self):
+        """(task review: 1,000 documents x 20,000 details took 1.85 s) annotate and listed read the details' order once
+        a pass, never once a document: counted, so the test isn't a timing."""
+        pid = prof.create_profile(db, "Kai (fictional)", owner_id=ROBIN.get("id"))
+        events, details = [], {}
+        for n in range(1000):   # an untitled visit and a titled letter holding each file, so every one needs a default
+            a, b = 2 * n + 1, 2 * n + 2
+            events += [{"id": a, "t": DAY + "T09:00:00", "k": "visit", "title": ""},
+                       {"id": b, "t": DAY + "T09:30:00", "k": "letter", "title": f"Letter {n}"}]
+            details[str(a)] = details[str(b)] = {"type": "file", "url": f"/documents/d{n}", "ext": "pdf"}
+        for n in range(18000):   # 20,000 details in all
+            details[str(10000 + n)] = {"type": "note", "text": "fictional"}
+        data = {"events": events, "details": details}
+        with mock.patch.object(documents, "details_order", wraps=documents.details_order) as counted:
+            doccat.annotate(db, pid, data)
+            self.assertEqual(counted.call_count, 1, "annotate builds the order once")
+            got = documents.listed(data)
+            self.assertEqual(counted.call_count, 2, "listed builds it once too")
+        self.assertEqual(len(got), 1000)
+        self.assertEqual(got["d7"], {"events": [15, 16], "title": "Letter 7", "t": DAY, "kind": "letter"})
 
 
 if __name__ == "__main__":

@@ -165,8 +165,9 @@ def _setting_marks(db, pid):
 
 def annotate(db, pid, data):
     """Each record holding a file gets its document's "doc": {kind, keyKind?, from?, tags (a list), note?, kept?,
-    filed?}: the row of the document's first record (the lowest id of those linking to it), else the Kind the records
-    give it (documents.default_kind); every record holding the file gets the same. A record (one that can hold a
+    filed?}: the row of the document's first record (the lowest id of those linking to it), else the Kind the record
+    its title is gives it (documents.title_record, documents.default_kind with its "docType"); every record holding
+    the file gets the same. A record (one that can hold a
     document, keydocs.DOC_KINDS, or holds a file) whose own row is of Kind "key" gets "keyDoc": {"kind": keyKind,
     "kept"}. data["docTags"]: the profile's tags, when it has any. Called with the events as imported, edits made
     (records._assemble): found by the keys they were imported with (edits.marked_keys, #1190). No keyed hash is
@@ -207,12 +208,20 @@ def annotate(db, pid, data):
             if doc not in first or eid < first[doc]:
                 first[doc] = eid
         bills, known = documents._bills(data), {t["id"] for t in tag_list}
+        order = None   # documents.details_order, built once a pass, when a document needs a default Kind
         made = {}
+        holding = {}
+        for eid, doc in files.items():
+            holding.setdefault(doc, []).append(eid)
         for doc, eid in first.items():
-            e, body = by_id[eid], own.get(eid) or {}
-            d = details.get(str(eid)) or {}
-            made[doc] = {**body, "kind": body.get("kind") or documents.default_kind(e, bills, d.get("docType")),
-                         "tags": [t for t in body.get("tags") or [] if t in known]}
+            body = own.get(eid) or {}
+            kind = body.get("kind")
+            if not kind:   # (lead ruling F3) worked out from the record its title is, as documents.listed's title
+                if order is None:
+                    order = documents.details_order(data)
+                t = documents.title_record(data, by_id, holding[doc], order)
+                kind = documents.default_kind(by_id[t], bills, documents.doc_type(data, t))
+            made[doc] = {**body, "kind": kind, "tags": [t for t in body.get("tags") or [] if t in known]}
         for eid, doc in files.items():
             by_id[eid]["doc"] = {**made[doc], "tags": list(made[doc]["tags"])}
     if tag_list:
