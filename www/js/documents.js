@@ -17,7 +17,8 @@
    doc-details.js edits). Above the facets, two views: All documents, and the Inbox, the documents added by hand
    (doc-add.js) and not filed yet (doc.filed false), each with "In the Inbox" and, for owners and editors, its own Mark
    filed (PUT …/documents/{doc}/details {"filed": true}). A row shows its tags' chips (util.js docTagChip); owners and
-   editors get a checkbox on each row to choose it (docState.picked) for what's done to several at once.
+   editors get a checkbox on each row to choose it (docState.picked) for what's done to several at once (doc-bulk.js: the
+   bar over the list, and several downloaded as one zip).
 
    No period bar here: the period is the one every tab shares (core.js), so "every year" set on Documents would move
    the Timeline's and Labs'; the Year facet says which year instead. Offline, only a sentence: documents' files are
@@ -207,6 +208,11 @@ function docDraw() {
     count.textContent = docList?.failed ? "The list of documents couldn't be loaded. Try again in a moment." : "Loading documents…";
     return;
   }
+  // the selection (doc-bulk.js docSel) kept across draws, filters and the records changing: only a document no longer
+  // listed is dropped (gone since it was chosen), and the bar drawn again with its count
+  const live = new Set(all.map(r => r.doc));
+  for (const d of docState.picked) if (!live.has(d)) docState.picked.delete(d);
+  if (typeof docBulkDraw === "function") docBulkDraw();
   const none = !total;
   tools.hidden = none; facets.hidden = none;
   if (none) {   // (#199) what would be here, and the next step for those who can take it
@@ -263,8 +269,6 @@ function docDraw() {
   rows.sort(docState.sort === "title" ? (a, b) => title(a).localeCompare(title(b)) || b.e.ts - a.e.ts
     : docState.sort === "old" ? (a, b) => a.e.ts - b.e.ts || a.doc.localeCompare(b.doc) : (a, b) => b.e.ts - a.e.ts || a.doc.localeCompare(b.doc));
   count.textContent = rows.length === total && !q && !nOn ? docCount(total) : `${rows.length} of ${docCount(total)}`;
-  const live = new Set(all.map(r => r.doc));
-  for (const d of docState.picked) if (!live.has(d)) docState.picked.delete(d);   // gone since it was chosen
   if (docState.view === "inbox" && !inboxN) {   // nothing waiting: said, whatever else is set
     list.replaceChildren(); count.textContent = "";
     empty.replaceChildren(emptyState("Nothing waiting. Documents you add wait here until you file them.", null, {cls: ""}));
