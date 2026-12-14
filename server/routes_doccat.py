@@ -22,7 +22,8 @@
   DELETE /api/profiles/{pid}/doc-tags/{tid}             editors and up: a tag deleted, taken off every document; the
                                                         reply's "undo" is what its restore takes
   POST   /api/profiles/{pid}/doc-tags/{tid}/restore     editors and up: a deleted tag back, {undo}, with its id, on the
-                                                        documents it was on (201; 409 when its name or id is taken since)
+                                                        documents it was on (201; 409 when its name or id is taken since;
+                                                        400 for an undo whose "sig" isn't delete's own, #1880)
                                                         Each tag write is refused in words (400; 404 for a tag not the
                                                         profile's), logged as a count ({"change": "tag", "count": 1})
                                                         and answers with the records
@@ -146,6 +147,7 @@ class TagUndo(BaseModel):
     name: str = Field(max_length=doccat.NAME_MOST * 10)
     colour: StrictInt
     docs: List[StrictInt] = Field(max_length=200_000)   # the catalogue rows that held it (delete's reply)
+    sig: Optional[str] = Field(None, max_length=4_000_000)   # (#1880) delete's signature, checked by doccat.restore_tag
 
 
 class TagRestore(BaseModel):

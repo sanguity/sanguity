@@ -1130,19 +1130,19 @@ plain on purpose (`AtRest`).
   characters, unique on the profile ignoring case; a colour an integer 0-11 (`StrictInt`, so `true` or `"3"` is a
   422); at most 200 tags a profile; a tag id the profile doesn't hold, another profile's included, is "That tag isn't
   one of this profile's." (404, never its name). Delete takes it off every row holding it, its rows' Filed kept, and
-  its reply is the undo (`{"id", "name", "colour", "docs"}`). Restore takes the undo back from the page as untrusted
+  its reply is the undo (`{"id", "name", "colour", "docs", "sig"}`). Restore takes the undo back from the page as untrusted
   input: its id must be the address's and one AUTOINCREMENT has already handed out (`sqlite_sequence`; a made-up larger
   one would move the sequence to its end, so no profile could make a tag again: 404), the tag is made with that id only
   when no tag of any profile holds it and no tag of this profile has its name, else 409 "A tag named … was made since,
   so this one can't come back." naming this profile's tag that took the name, or else the undo's own name, never
   another profile's; it goes back only on the undo's rows still this profile's, at most 50 a row. Each write is one
   transaction, logged as a count (`documents` {"change": "tag", "count": 1}), never a name.
-- **Known, a follow-up: the undo squat.** An editor of profile A who learns the id of a tag profile B deleted (ids are
-  one sequence for the install) can restore it into A with that id before B's Undo does; B's Undo then gets the 409 and
-  B's tag can't come back with its rows (B can make it again and tag the documents by hand). Nothing of B's is read or
-  shown: B's 409 names B's own tag or the undo's name, never A's, and the squat needs an editor's session on A. The fix is
-  to sign the undo (an HMAC over the profile, id, name, colour and rows, checked on restore), so only a delete's own
-  reply restores.
+- **The undo squat, fixed (#1880).** An editor of profile A who learned the id of a tag profile B deleted could once
+  restore it into A before B's Undo did. The undo is now signed: `sig` is a pepper MAC (its own label) over the profile,
+  the tag's id, name and colour and its rows, checked with `hmac.compare_digest` on restore, and the tag goes back only
+  on the signed rows. Any other undo is refused (400, "That Undo isn't the one this tag's deletion gave, so nothing was
+  changed."), rolled back with the transaction. A used undo can be sent again after a later delete; it can do only what
+  an editor of that profile can do by hand.
 - **Downloading several as one zip** (`GET …/doc-zip?docs=`, a viewer's, as a document's own download): at most 200
   documents (400 past it, in words); every id must be a document this profile's records list
   (`records.document_list`), else 404 naming none, so it tells nothing of other profiles; each file's row and its file
