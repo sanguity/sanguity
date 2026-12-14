@@ -192,6 +192,57 @@ def put(db, pid, key, body, by):
     records._bump(db, pid)
 
 
+def move_keys(db, pid, moves, left=None):
+    """(#1879) The profile's rows (and its doc_links' document side) under a key of moves ({old key: new key}, as
+    edits.follow_rebuild and records.rekey_stamped move corrections) moved to the new key: its key_hash and its sealed
+    key, so a document keeps its Kind, From, tags, note, Kept at and filed state. A row already under the new key wins
+    and the old one is deleted, as is a link left so (else rows() would still count it among the tags and key
+    documents, and Export everything would carry its note). With `left` (a list), a row that can't be read or moved is
+    named there and the rest go on; else the error is raised. Call inside the transaction that moves the corrections.
+    Returns how many rows moved."""
+    from . import records
+    moves = {k: v for k, v in (moves or {}).items() if isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() and k != v}
+    if not moves:
+        return 0
+    hashes = records.key_hashes(db, [*moves, *moves.values()])
+    old = {hashes[k]: k for k in moves}
+    n, gone = 0, False
+    for r in db.execute("SELECT id, key_hash FROM doc_catalog WHERE profile_id=?", (pid,)).fetchall():
+        if r["key_hash"] not in old:
+            continue
+        to = moves[old[r["key_hash"]]]
+        try:
+            if db.execute("UPDATE OR IGNORE doc_catalog SET key_hash=?, key=? WHERE id=?",
+                          (hashes[to], crypto.enc(to), r["id"])).rowcount:
+                n += 1
+            else:   # a row under the new key already: it wins
+                db.execute("DELETE FROM doc_catalog WHERE id=?", (r["id"],))
+                gone = True
+        except Exception:   # weakened: re-raised unless a re-key collects it in `left`, as corrections are
+            if left is None:
+                raise
+            left.append(f"catalogue row {r['id']}")
+    for r in db.execute("SELECT id, doc_hash, body FROM doc_links WHERE profile_id=?", (pid,)).fetchall():
+        if r["doc_hash"] not in old:
+            continue
+        to = moves[old[r["doc_hash"]]]
+        try:
+            body = _dec(r["body"])
+            if isinstance(body, dict) and "doc" in body:
+                body["doc"] = to
+            if not db.execute("UPDATE OR IGNORE doc_links SET doc_hash=?, body=? WHERE id=?",
+                              (hashes[to], records._enc(body), r["id"])).rowcount:
+                db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))   # the link under the new key wins
+            gone = True
+        except Exception:   # weakened: re-raised unless a re-key collects it in `left`, as corrections are
+            if left is None:
+                raise
+            left.append(f"document link {r['id']}")
+    if n or gone:
+        records._bump(db, pid)
+    return n
+
+
 def tags(db, pid, counts=False):
     """The profile's tags, [{"id", "name", "colour"}], by name (ignoring case); counts: each with "count", the number of
     the profile's catalogue rows holding it (the Profile page's Document tags card asks with it, lead ruling F10)."""

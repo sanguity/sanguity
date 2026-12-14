@@ -511,6 +511,8 @@ def follow_rebuild(db, pid, before, after):
                        (target_hash(tk), crypto.enc(tk), None if ok is None else target_hash(ok),
                         None if ok is None else crypto.enc(ok), r["id"]))
             moved += 1
+    from . import doccat
+    doccat.move_keys(db, pid, moves)   # (#1879) the documents' catalogue rows, found by the same keys, move with them
     return moved
 
 
