@@ -337,7 +337,7 @@ no longer need.
                      requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
                      catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
   settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
-  documents/         the documents, one folder each, each named by its date and title
+  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}
 {"  activity.json      who opened, shared or changed this profile, and when" + chr(10) if p['activity'] is not None else ''}{f'''
@@ -915,8 +915,9 @@ def _kept_names(data, names):
     """(#1401) {a linked document's path in the export: where it's kept in the profile's folder instead}. Each file a
     record links to at documents/<id>/<name>, named by its title (since #1401) or by the stored file's name (before),
     is kept as documents/<id>/<crypto.keyed_name of that path>.<ext>: no title is on disk in clear, and the same file
-    of the same export lands at the same place again (prof.import_dataset finds its document id by it). An HTML
-    record keeps its name: its pages link to their pictures beside it. names: the zip's entries."""
+    of the same export lands at the same place again (with the same data key, and from this version on;
+    prof.import_dataset finds its document id by it). An HTML record keeps its name: its pages link to their pictures
+    beside it. names: the zip's entries."""
     out = {}
     for d in (data.get("details") or {}).values():
         if not isinstance(d, dict) or d.get("type") != "file" or not isinstance(d.get("url"), str):
@@ -984,7 +985,7 @@ def _import_archive(db, pid, archive, new):
             target = os.path.join(new, *moved.get(i.filename, i.filename).split("/"))
             os.makedirs(os.path.dirname(target), exist_ok=True)
             if i.filename == "data.json" and moved:   # its links pointing at where the documents are kept (#1401)
-                crypto.write_file(target, json.dumps(_relinked(data, moved), separators=(",", ":"), ensure_ascii=False).encode())
+                crypto.write_file(target, json.dumps(_relinked(data, moved), separators=(",", ":")).encode())
                 continue
             if (w := WAVE.match(i.filename)):   # an ECG's samples, beside the daily.json that lists it (watch_store.wave)
                 try:
