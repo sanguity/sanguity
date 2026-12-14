@@ -1092,6 +1092,114 @@ class ExportRestore(unittest.TestCase):
             self.assertNotIn(word, view)
 
 
+class KeyMoves(unittest.TestCase):
+    """Task 13: a rebuild of the setup build (edits.follow_rebuild) or a re-key of a stamped record
+    (records.rekey_stamped) moves a link's record side (rec_hash, body.rec.key) as #1879 moves its document side, in
+    the same transaction, so a person's link still finds its record and a hidden link from the import stays hidden."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+
+    def made_ref(self, pid, doc_key, key):
+        ref = {"type": "event", "key": key}
+        return {"h": doccat.rec_hash(db, ref), "rec": ref}
+
+    def listing(self, pid):
+        evs = {e["id"]: e for e in served(pid)["events"]}
+        return {evs[d["events"][0]]["title"]: d["links"] for d in documents.listing(db, pid)["docs"]}
+
+    def setup_pair(self, pid, visit_key):
+        """lone document -> the visit (a person's), and the letter's link from the import to the visit hidden."""
+        with dbm.transaction(db):
+            doccat.link(db, pid, LONE, {"type": "event", "key": visit_key}, ROBIN["id"], made=False)
+            doccat.unlink(db, pid, LETTER, doccat.rec_hash(db, {"type": "event", "key": visit_key}),
+                          made=self.made_ref(pid, LETTER, visit_key))
+
+    def check_moved(self, pid, old, new, visit_title):
+        h_new = doccat.rec_hash(db, {"type": "event", "key": new})
+        rows = {r["doc"]: r for r in doccat.link_rows(db, pid)}
+        self.assertEqual((rows[LONE]["rec_hash"], rows[LONE]["rec"]), (h_new, {"type": "event", "key": new}))
+        self.assertEqual((rows[LETTER]["rec_hash"], rows[LETTER]["rec"], rows[LETTER]["state"]),
+                         (h_new, {"type": "event", "key": new}, "unlinked"))
+        self.assertNotIn(doccat.rec_hash(db, {"type": "event", "key": old}), {r["rec_hash"] for r in rows.values()})
+        visit = next(e for e in served(pid)["events"] if e["title"] == visit_title)
+        got = self.listing(pid)
+        self.assertEqual([(x["type"], x.get("id"), x.get("from"), x.get("gone")) for x in got["Scan 0100"]][-1],
+                         ("event", visit["id"], None, None), "the person's link names the visit by its id")
+        self.assertEqual([x["id"] for x in got["Letter from Dr. Lin"]], [by_key(pid, LETTER)["id"]], "still hidden")
+
+    def test_a_rebuild_moves_the_record_side(self):
+        pid = prof.create_profile(db, "Kai (fictional)", owner_id=ROBIN["id"])
+        visit = {"id": 3, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit"}   # keyless: a content key
+        events = [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Letter from Dr. Lin", "key": LETTER},
+                  {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0100", "key": LONE}, visit]
+        files = {"letter.pdf": b"%PDF-1.4 a fictional letter", "scan.pdf": b"%PDF-1.4 a fictional scan"}
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "move-build-a"), events, files, {3: {"type": "file", "url": "letter.pdf"}}),
+                            origin="build")
+        old = edits.content_key("visit", visit["t"], "Dental visit")
+        self.assertEqual(edits.key_of(next(e for e in served(pid)["events"] if e["title"] == "Dental visit")), old)
+        self.setup_pair(pid, old)
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "move-build-b"), events[:2] + [{**visit, "title": "Dental cleaning"}], files,
+                                             {3: {"type": "file", "url": "letter.pdf"}}), origin="build")
+        new = edits.content_key("visit", visit["t"], "Dental cleaning")
+        self.check_moved(pid, old, new, "Dental cleaning")
+
+    def test_a_rekey_moves_the_record_side(self):
+        pid = prof.create_profile(db, "Rio (fictional)", owner_id=ROBIN["id"])
+        old, new = "fhir:http://a.example/fhir#req-9|Encounter/v-9", "fhir:Encounter/v-9"
+        events = [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Letter from Dr. Lin", "key": LETTER},
+                  {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0100", "key": LONE},
+                  {"id": 3, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit", "key": old}]
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "move-stamped"), events,
+                                             {"letter.pdf": b"%PDF-1.4 a fictional letter", "scan.pdf": b"%PDF-1.4 a fictional scan"},
+                                             {3: {"type": "file", "url": "letter.pdf"}}))
+        self.setup_pair(pid, old)
+        dbm.meta_set(db, records.STAMPED_KEYS, "1")
+        self.assertGreater(records.rekey_stamped(db), 0)
+        self.assertEqual(by_key(pid, new)["title"], "Dental visit")
+        self.check_moved(pid, old, new, "Dental visit")
+
+    def test_a_move_onto_a_pair_already_there_leaves_one(self):
+        pid = prof.create_profile(db, "Lou (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            for k in ("visit-old", "visit-new"):
+                doccat.link(db, pid, LONE, {"type": "event", "key": k}, ROBIN["id"], made=False)
+            doccat.move_keys(db, pid, {"visit-old": "visit-new"})
+        self.assertEqual([(r["rec_hash"], r["rec"]) for r in doccat.link_rows(db, pid)],
+                         [(doccat.rec_hash(db, {"type": "event", "key": "visit-new"}), {"type": "event", "key": "visit-new"})])
+
+    def test_both_sides_move(self):
+        pid = prof.create_profile(db, "Max (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            doccat.link(db, pid, "doc-old", {"type": "event", "key": "rec-old"}, ROBIN["id"], made=False)
+            doccat.link(db, pid, "doc-old", {"type": "followup", "id": 5}, ROBIN["id"], made=False)   # not an event's: stays
+            doccat.move_keys(db, pid, {"doc-old": "doc-new", "rec-old": "rec-new"})
+        rows = doccat.link_rows(db, pid)
+        self.assertEqual([(r["doc_hash"], r["rec_hash"], r["doc"], r["rec"]) for r in rows],
+                         [(doccat.key_hash(db, "doc-new"), doccat.rec_hash(db, {"type": "event", "key": "rec-new"}), "doc-new",
+                           {"type": "event", "key": "rec-new"}),
+                          (doccat.key_hash(db, "doc-new"), doccat.rec_hash(db, {"type": "followup", "id": 5}), "doc-new",
+                           {"type": "followup", "id": 5})])
+
+    def test_left_names_a_row_it_cant_read(self):
+        pid = prof.create_profile(db, "Ida (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            doccat.link(db, pid, LONE, {"type": "event", "key": "rec-old"}, ROBIN["id"], made=False)
+            bad = db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, ?, ?, 'not sealed', 'linked', 0)",
+                             (pid, doccat.key_hash(db, LETTER), doccat.rec_hash(db, {"type": "event", "key": "rec-old"}))).lastrowid
+        left = []
+        with dbm.transaction(db):
+            doccat.move_keys(db, pid, {"rec-old": "rec-new"}, left)
+        self.assertEqual(left, [f"document link {bad}"])
+        rows = {r["id"]: r["rec_hash"] for r in db.execute("SELECT id, rec_hash FROM doc_links WHERE profile_id=?", (pid,))}
+        self.assertEqual(rows[bad], doccat.rec_hash(db, {"type": "event", "key": "rec-old"}), "left as it was")
+        self.assertEqual({h for i, h in rows.items() if i != bad}, {doccat.rec_hash(db, {"type": "event", "key": "rec-new"})})
+        with self.assertRaises(ValueError):   # without left: raised (its body unreadable)
+            with dbm.transaction(db):
+                doccat.move_keys(db, pid, {"rec-old": "rec-new"})
+
+
 def clock_day():
     import datetime
     return datetime.date(2026, 11, 1)

@@ -213,13 +213,14 @@ def put(db, pid, key, body, by):
 
 
 def move_keys(db, pid, moves, left=None):
-    """(#1879) The profile's rows (and its doc_links' document side) under a key of moves ({old key: new key}, as
-    edits.follow_rebuild and records.rekey_stamped move corrections) moved to the new key: its key_hash and its sealed
-    key, so a document keeps its Kind, From, tags, note, Kept at and filed state. A row already under the new key wins
-    and the old one is deleted, as is a link left so (else rows() would still count it among the tags and key
-    documents, and Export everything would carry its note). With `left` (a list), a row that can't be read or moved is
-    named there and the rest go on; else the error is raised. Call inside the transaction that moves the corrections.
-    Returns how many rows moved."""
+    """(#1879) The profile's rows, and its doc_links' both sides (the document's: doc_hash and body.doc; documents 3b,
+    an event record's: rec_hash and body.rec.key), under a key of moves ({old key: new key}, as edits.follow_rebuild
+    and records.rekey_stamped move corrections) moved to the new key: its key_hash and its sealed key, so a document
+    keeps its Kind, From, tags, note, Kept at, filed state and links, and a link keeps its record. A row already under
+    the new key wins and the old one is deleted, as is a link left so (else rows() would still count it among the tags
+    and key documents, and Export everything would carry its note). With `left` (a list), a row that can't be read or
+    moved is named there and the rest go on; else the error is raised. Call inside the transaction that moves the
+    corrections. Returns how many rows moved (catalogue rows, and links moved on their record side)."""
     from . import records
     moves = {k: v for k, v in (moves or {}).items() if isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() and k != v}
     if not moves:
@@ -253,6 +254,31 @@ def move_keys(db, pid, moves, left=None):
             if not db.execute("UPDATE OR IGNORE doc_links SET doc_hash=?, body=? WHERE id=?",
                               (hashes[to], records._enc(body), r["id"])).rowcount:
                 db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))   # the link under the new key wins
+            gone = True
+        except Exception:   # weakened: re-raised unless a re-key collects it in `left`, as corrections are
+            if left is None:
+                raise
+            left.append(f"document link {r['id']}")
+    # (documents 3b) the record side: a link to an event under an old key moves to the new one, found by the hash of
+    # its reference (no row decrypted to find them), after the document side so a row moved on both ends with both
+    refs = {k: canon({"type": "event", "key": k}) for k in {*moves, *moves.values()}}
+    rh = records.key_hashes(db, list(refs.values()))   # every reference's hash at once
+    olds = {rh[refs[k]]: k for k in moves}
+    for r in db.execute("SELECT id, rec_hash, body FROM doc_links WHERE profile_id=?", (pid,)).fetchall():
+        if r["rec_hash"] not in olds:
+            continue
+        new_key = moves[olds[r["rec_hash"]]]
+        to = {"type": "event", "key": new_key}
+        try:
+            body = _dec(r["body"])
+            if not isinstance(body, dict):
+                raise ValueError("not a link")
+            body["rec"] = to
+            if db.execute("UPDATE OR IGNORE doc_links SET rec_hash=?, body=? WHERE id=?",
+                          (rh[refs[new_key]], records._enc(body), r["id"])).rowcount:
+                n += 1
+            else:   # the link under the new key wins
+                db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))
             gone = True
         except Exception:   # weakened: re-raised unless a re-key collects it in `left`, as corrections are
             if left is None:
