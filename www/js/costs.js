@@ -417,10 +417,10 @@ function oopEditor(r) {
     : `${usd2(r.amount)} to ${r.who || "(no payee)"}, ${fmtD(dayTs(r.d))}`}));
   const lines = [];
   if (r.type === "pay") {
-    lines.push(`Where the number came from: ${srcText(r).toLowerCase()}${r.account ? ", paid with " + r.account : ""}${r.memo ? " (" + r.memo + ")" : ""}.`);
+    lines.push(`Where the number came from: ${lcLabel(srcText(r))}${r.account ? ", paid with " + r.account : ""}${r.memo ? " (" + r.memo + ")" : ""}.`);
     if (r.dup != null) {
       const o = oopRows().find(x => x.type === "pay" && x.i === r.dup);
-      lines.push(`Counted once: it looks like the ${o ? srcText(o).toLowerCase() : "other"} payment${o ? " of " + fmtD(dayTs(o.d)) : ""}, which is counted instead.`);
+      lines.push(`Counted once: it looks like the ${o ? lcLabel(srcText(o)) : "other"} payment${o ? " of " + fmtD(dayTs(o.d)) : ""}, which is counted instead.`);
     } else if (r.twin != null) {   // the same amount and payee a few days apart: counted as two until said the same (#1193)
       const o = oopRows().find(x => x.type === "pay" && x.i === r.twin);
       if (o) lines.push(`Counted as its own payment. The payment of ${fmtD(dayTs(o.d))} is the same amount to the same payee; if it's this one, say so.`);
