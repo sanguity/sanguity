@@ -899,5 +899,218 @@ class DetailsRoute(unittest.TestCase):
                 doccat.key_hash(db, key)
 
 
+
+class Tags(unittest.TestCase):
+    """(Task 6) a profile's document tags: made, renamed, recoloured, deleted (taken off every document, its filed state
+    kept) and restored with Undo; names checked in words (lead ruling F19), sealed at rest; an editor's to change, a
+    viewer's to read."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password=DETAILS_PW)[0]
+        cls.uid = {"robin": ROBIN["id"]}
+        for n in ("eddie", "vera", "stan"):
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=DETAILS_PW)[0]
+        cls.pid = prof.create_profile(db, "Tam (fictional)", owner_id=cls.uid["robin"])
+        for n, role in DETAILS_ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "tags-set"),
+                            [{"id": n, "t": DAY + f"T0{n}:00:00", "k": "letter", "title": f"Tag letter {n}", "key": f"fhir:DocumentReference/tg-{n}"}
+                             for n in (1, 2, 3, 4)],
+                            {f"tag{n}.pdf": f"%PDF-1.4 a fictional tagged letter {n}".encode() for n in (1, 2, 3, 4)}))
+        cls.theirs = prof.create_profile(db, "Stan's tags (fictional)", owner_id=cls.uid["stan"])
+        cls.c = {}
+        for n in DETAILS_ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": DETAILS_PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+
+    def setUp(self):   # each test from no tags and no catalogue
+        with dbm.transaction(db):
+            for t in ("doc_tags", "doc_catalog"):
+                db.execute(f"DELETE FROM {t} WHERE profile_id IN (?, ?)", (self.pid, self.theirs))
+            records._bump(db, self.pid)
+
+    def call(self, who, method, path, body=None, pid=None):
+        c = self.c[who] if who else TestClient(main.app)
+        return c.request(method, f"/api/profiles/{pid or self.pid}{path}", json=body, headers=H)
+
+    def post(self, who, path, body, pid=None):
+        return self.call(who, "POST", path, body, pid)
+
+    def put(self, who, path, body, pid=None):
+        return self.call(who, "PUT", path, body, pid)
+
+    def events(self):
+        return {e["title"]: e for e in json.loads(records.served(db, self.pid))["events"] if e.get("title", "").startswith("Tag letter")}
+
+    def tag_rows(self, *tagged, tid, filed=(True, True, True)):
+        """Catalogue rows for the letters named, each holding tid among others; filed as given."""
+        ev = self.events()
+        with dbm.transaction(db):
+            for name, f in zip(tagged, filed):
+                doccat.put(db, self.pid, edits.key_of(ev[name]), {"kind": "letter", "tags": [tid, 999999], "filed": f}, None)
+
+    def test_make_rename_recolour(self):
+        t = self.post("robin", "/doc-tags", {"name": "  Dental ", "colour": 3})
+        self.assertEqual((t.status_code, t.json()["tag"]["name"]), (201, "Dental"), t.text)
+        tid = t.json()["tag"]["id"]
+        self.assertEqual(t.json()["records"]["docTags"], [{"id": tid, "name": "Dental", "colour": 3}])
+        dup = self.post("eddie", "/doc-tags", {"name": "dental", "colour": 1})
+        self.assertEqual((dup.status_code, dup.json()["detail"]), (400, "There's a tag named dental already."))
+        for body, said in (({"name": "", "colour": 1}, "A tag's name is 1 to 60 characters."),
+                           ({"name": "   ", "colour": 1}, "A tag's name is 1 to 60 characters."),
+                           ({"name": "x" * 61, "colour": 1}, "A tag's name is 1 to 60 characters."),
+                           ({"name": "Ok", "colour": 12}, "A tag's colour is one of the 12."),
+                           ({"name": "Ok", "colour": -1}, "A tag's colour is one of the 12.")):
+            r = self.post("robin", "/doc-tags", body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, said), body)
+        self.assertEqual(self.post("robin", "/doc-tags", {"name": "x" * 60, "colour": 11}).status_code, 201, "60 is allowed")
+        r = self.put("robin", f"/doc-tags/{tid}", {"name": "Teeth", "colour": 4})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["records"]["docTags"][0], {"id": tid, "name": "Teeth", "colour": 4})
+        r = self.put("robin", f"/doc-tags/{tid}", {"name": "TEETH"})   # its own name in other letters: its own
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.put("robin", f"/doc-tags/{tid}", {"colour": 7})   # what isn't sent is kept
+        self.assertEqual(r.json()["records"]["docTags"][0], {"id": tid, "name": "TEETH", "colour": 7})
+        r = self.put("robin", f"/doc-tags/{tid}", {"name": "x" * 60})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, f"There's a tag named {'x' * 60} already."))
+        r = self.put("robin", f"/doc-tags/{tid}", {})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "There's nothing to change."))
+        self.assertEqual(self.put("robin", f"/doc-tags/{tid}", {"name": "<b>‮Bad\r\nname</b>"}).json()["records"]["docTags"][0]["name"],
+                         "<b>Bad name</b>", "folded, format characters removed, shown as text by the page")
+        got = self.call("vera", "GET", "/doc-tags")
+        self.assertEqual(got.status_code, 200, got.text)
+        self.assertEqual([t["name"] for t in got.json()["tags"]], ["<b>Bad name</b>", "x" * 60])
+
+    def test_get_counts_the_documents(self):   # (lead ruling F10) the Profile page's card asks with the count
+        tid = self.post("robin", "/doc-tags", {"name": "Insurance", "colour": 2}).json()["tag"]["id"]
+        self.tag_rows("Tag letter 1", "Tag letter 2", tid=tid)
+        self.assertEqual(self.call("robin", "GET", "/doc-tags").json(), {"tags": [{"id": tid, "name": "Insurance", "colour": 2, "count": 2}]})
+
+    def test_delete_takes_it_off_every_document_and_undo_puts_it_back(self):
+        tid = self.post("robin", "/doc-tags", {"name": "Insurance", "colour": 2}).json()["tag"]["id"]
+        other = self.post("robin", "/doc-tags", {"name": "Billing", "colour": 5}).json()["tag"]["id"]
+        ev = self.events()
+        with dbm.transaction(db):
+            for name, filed in (("Tag letter 1", True), ("Tag letter 2", False), ("Tag letter 3", True)):
+                doccat.put(db, self.pid, edits.key_of(ev[name]), {"kind": "letter", "tags": [other, tid], "filed": filed}, None)
+            doccat.put(db, self.pid, edits.key_of(ev["Tag letter 4"]), {"kind": "letter", "tags": [other], "filed": True}, None)
+        before = {r["id"]: r["changed"] for r in db.execute("SELECT id, changed FROM doc_catalog WHERE profile_id=?", (self.pid,))}
+        r = self.call("eddie", "DELETE", f"/doc-tags/{tid}")
+        self.assertEqual(r.status_code, 200, r.text)
+        undo = r.json()["undo"]
+        self.assertEqual((undo["id"], undo["name"], undo["colour"], len(undo["docs"])), (tid, "Insurance", 2, 3))
+        self.assertEqual(r.json()["records"]["docTags"], [{"id": other, "name": "Billing", "colour": 5}])
+        ev = self.events()
+        for n in (1, 2, 3, 4):
+            self.assertEqual(ev[f"Tag letter {n}"]["doc"]["tags"], [other], n)
+        self.assertIs(ev["Tag letter 2"]["doc"]["filed"], False, "untagging is not filing (lead ruling F19)")
+        self.assertIsNone(db.execute("SELECT id FROM doc_tags WHERE id=?", (tid,)).fetchone())
+        self.assertFalse(any(tid in b.get("tags", []) for b in doccat.rows(db, self.pid).values()), "off every body, not only hidden")
+        self.assertEqual(self.call("robin", "DELETE", f"/doc-tags/{tid}").status_code, 404, "deleted once")
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": {**undo, "id": other}})
+        self.assertEqual(r.status_code, 400, "the URL's tag is the undo's (lead ruling F19)")
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": undo})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()["tag"], {"id": tid, "name": "Insurance", "colour": 2})
+        ev = self.events()
+        for n in (1, 2, 3):
+            self.assertEqual(ev[f"Tag letter {n}"]["doc"]["tags"], [other, tid], n)
+        self.assertEqual(ev["Tag letter 4"]["doc"]["tags"], [other])
+        self.assertIs(ev["Tag letter 2"]["doc"]["filed"], False, "nor is putting it back")
+        self.assertEqual(r.json()["records"]["docTags"], [{"id": other, "name": "Billing", "colour": 5}, {"id": tid, "name": "Insurance", "colour": 2}])
+        again = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": undo})
+        self.assertEqual((again.status_code, again.json()["detail"]), (409, "A tag named Insurance was made since, so this one can't come back."))
+        self.assertEqual(set(before), {r["id"] for r in db.execute("SELECT id FROM doc_catalog WHERE profile_id=?", (self.pid,))}, "no row made or lost")
+        log = [json.loads(crypto.dec(x["detail"])) for x in db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='documents' ORDER BY id", (self.pid,))]
+        self.assertEqual(log[-4:], [{"change": "tag", "count": 1}] * 4, "made twice, deleted, restored")
+        every = " ".join(crypto.dec(x["detail"]) or "" for x in db.execute("SELECT detail FROM activity WHERE detail IS NOT NULL"))
+        self.assertNotIn("Insurance", every)
+
+    def test_restore_skips_a_gone_row_and_another_profiles(self):
+        tid = self.post("robin", "/doc-tags", {"name": "Dental", "colour": 1}).json()["tag"]["id"]
+        self.tag_rows("Tag letter 1", "Tag letter 2", tid=tid)
+        undo = self.call("robin", "DELETE", f"/doc-tags/{tid}").json()["undo"]
+        with dbm.transaction(db):
+            gone = undo["docs"][0]
+            db.execute("DELETE FROM doc_catalog WHERE id=?", (gone,))
+            theirs = db.execute("INSERT INTO doc_catalog(profile_id, key_hash, key, body, created) VALUES(?, 'th', ?, ?, 0)",
+                                (self.theirs, crypto.enc("k"), records._enc({"kind": "letter"}))).lastrowid
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": {**undo, "docs": undo["docs"] + [theirs, 123456789]}})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(json.loads(crypto.dec(db.execute("SELECT body FROM doc_catalog WHERE id=?", (theirs,)).fetchone()["body"])),
+                         {"kind": "letter"}, "another profile's row is never touched")
+        self.assertEqual(sum(tid in b.get("tags", []) for b in doccat.rows(db, self.pid).values()), 1)
+
+    def test_restore_after_the_name_was_taken(self):
+        tid = self.post("robin", "/doc-tags", {"name": "Insurance", "colour": 2}).json()["tag"]["id"]
+        self.tag_rows("Tag letter 1", tid=tid)
+        undo = self.call("robin", "DELETE", f"/doc-tags/{tid}").json()["undo"]
+        made = self.post("robin", "/doc-tags", {"name": "insurance", "colour": 6}).json()["tag"]
+        before = (doccat.tags(db, self.pid), doccat.rows(db, self.pid))
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": undo})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "A tag named insurance was made since, so this one can't come back."))
+        self.assertEqual((doccat.tags(db, self.pid), doccat.rows(db, self.pid)), before, "nothing changed")
+        self.assertEqual(doccat.tags(db, self.pid), [made])
+
+    def test_the_name_is_sealed(self):
+        name = "Orthodontics quokka (fictional)"
+        self.assertEqual(self.post("robin", "/doc-tags", {"name": name, "colour": 0}).status_code, 201)
+        (stored,) = db.execute("SELECT name FROM doc_tags WHERE profile_id=?", (self.pid,)).fetchall()
+        self.assertTrue(stored["name"].startswith(crypto.FIELD))
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        for path in (config.DB_PATH, config.DB_PATH + "-wal"):
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    self.assertNotIn(b"quokka", f.read(), path)
+
+    def test_roles_and_other_profiles(self):
+        tid = self.post("robin", "/doc-tags", {"name": "Dental", "colour": 1}).json()["tag"]["id"]
+        undo = {"id": tid, "name": "Dental", "colour": 1, "docs": []}
+        self.assertEqual(self.call("vera", "GET", "/doc-tags").status_code, 200)
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            for method, path, body in (("POST", "/doc-tags", {"name": "Mine", "colour": 1}), ("PUT", f"/doc-tags/{tid}", {"name": "Mine"}),
+                                       ("DELETE", f"/doc-tags/{tid}", None), ("POST", f"/doc-tags/{tid}/restore", {"undo": undo})):
+                self.assertEqual(self.call(who, method, path, body).status_code, want, (who, method, path))
+        for who, want in (("stan", 404), (None, 401)):
+            self.assertEqual(self.call(who, "GET", "/doc-tags").status_code, want, who)
+        stans = self.post("stan", "/doc-tags", {"name": "Stan's own", "colour": 9}, pid=self.theirs)
+        self.assertEqual(stans.status_code, 201, stans.text)
+        sid = stans.json()["tag"]["id"]
+        for method, path, body in (("PUT", f"/doc-tags/{sid}", {"name": "Taken"}), ("DELETE", f"/doc-tags/{sid}", None)):
+            r = self.call("robin", method, path, body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That tag isn't one of this profile's."), method)
+        r = self.post("robin", f"/doc-tags/{sid}/restore", {"undo": {"id": sid, "name": "Guess", "colour": 9, "docs": []}})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, "A tag named Guess was made since, so this one can't come back."),
+                         "another profile's tag on that id: refused in the undo's own words, never its name")
+        self.assertEqual(doccat.tags(db, self.theirs), [{"id": sid, "name": "Stan's own", "colour": 9}], "left as it was")
+        self.assertEqual(self.put("robin", "/doc-tags/no-such", {"name": "x"}).status_code, 422)
+
+    def test_a_restore_never_names_an_id_never_handed_out(self):   # untrusted input: an undo made up, not delete's
+        tid = self.post("robin", "/doc-tags", {"name": "Dental", "colour": 1}).json()["tag"]["id"]
+        for made_up in (tid + 1000, 2 ** 63 - 1, 2 ** 70):
+            r = self.post("robin", f"/doc-tags/{made_up}/restore", {"undo": {"id": made_up, "name": "Squat", "colour": 1, "docs": []}})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That tag isn't one of this profile's."), made_up)
+        for method in ("PUT", "DELETE"):
+            r = self.call("robin", method, f"/doc-tags/{2 ** 70}", {"name": "x"} if method == "PUT" else None)
+            self.assertEqual(r.status_code, 404, method)
+        r = self.post("robin", "/doc-tags", {"name": "Next", "colour": 2})
+        self.assertEqual(r.status_code, 201, "tags are still made after")
+        self.assertLess(r.json()["tag"]["id"], tid + 1000)
+
+    def test_at_most_200(self):
+        with dbm.transaction(db):
+            for n in range(doccat.MAX_TAGS):
+                doccat.make_tag(db, self.pid, f"Tag {n}", n % 12)
+        r = self.post("robin", "/doc-tags", {"name": "One more", "colour": 0})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "A profile has at most 200 tags."))
+        self.assertEqual(len(doccat.tags(db, self.pid)), 200)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

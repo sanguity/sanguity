@@ -145,6 +145,9 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/documents/add"): (USER, "editor"),   # documents 2 (#1400)
     ("DELETE", "/api/profiles/{pid}/documents/{doc}"): (USER, "editor"),   # documents 2 (#1400)
     ("PUT", "/api/profiles/{pid}/documents/{doc}/details"): (USER, "editor"),   # documents 3 (#1401): a document's catalogue
+    ("GET", "/api/profiles/{pid}/doc-tags"): (USER, "viewer"),   # documents 3 (#1401): the profile's document tags
+    ("POST", "/api/profiles/{pid}/doc-tags"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"),
+    ("DELETE", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-tags/{tid}/restore"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): (USER, "editor"),   # (#1672) a scanned read's decisions
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): (USER, "editor"),   # (#1672) a page's sealed picture
     ("GET", "/api/profiles/{pid}/look"): (USER, "editor"), ("GET", "/api/profiles/{pid}/look/count"): (USER, "editor"),   # Waiting for you (#1648)
