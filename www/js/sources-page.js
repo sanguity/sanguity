@@ -11,8 +11,9 @@
    providers.html, settings.html#watch: moved.js) land on theirs.
 
    window.SgSources: ready (a promise of /api/me, or null when there's nothing to show), pid(), profile(),
-   canEdit() (owner or editor of the profile chosen), show(group). Choosing another profile is a "change" on
-   #profile, as before; showing another group is a "sources:group" event on document. */
+   canEdit() (owner or editor of the profile chosen), show(group), docsAdded(pid, added, focus) (Documents' Add said,
+   #1862). Choosing another profile is a "change" on #profile, as before; showing another group is a "sources:group"
+   event on document. */
 "use strict";   // $, el and api come from util.js
 const SgSources = (() => {
   const main = $("main.src"), sel = $("#profile");
@@ -53,6 +54,28 @@ const SgSources = (() => {
   srcBack.replaceChildren(icon("chevron-down"), "All sources");   // its group's name: not "Overview", the bottom bar's records tab (#1076, #1273)
   srcBack.onclick = ev => { ev.preventDefault(); show("overview", {push: true}); const h = $("#groupTitle"); h.tabIndex = -1; h.focus(); };
 
+  /* ---------------------------------------------------------------- Documents (#1862) */
+  /* the Documents tab's Add documents (doc-add.js, loaded after this script), with Scan pages on a phone; after an Add,
+     how many were added and the way to them on the Documents tab, for the profile they went to (doc-add.js docAddDone
+     calls docsAdded here, focus: the dialog closed by the Add, so focus goes to what's said). What was said goes when
+     another group or profile is shown */
+  const docMsg = $("#srcDocMsg");
+  $("#srcDocAdd").addEventListener("click", () => {   // offline, said here, as Upload files says it (import.js)
+    if (typeof OFFLINE !== "undefined" && OFFLINE.on) { docMsg.textContent = "You're offline. Adding documents needs the server."; return; }
+    docMsg.replaceChildren();
+    docAddOpen();
+  });
+  document.addEventListener("sources:group", () => docMsg.replaceChildren());
+  sel.addEventListener("change", () => docMsg.replaceChildren());
+  function docsAdded(pid, added, focus) {
+    const n = added.length;
+    if (pid !== +sel.value) return;   // another profile chosen meanwhile
+    docMsg.replaceChildren(!n ? "Nothing added: every file is already here."
+      : n === 1 ? `Added ${added[0].title}. ` : `Added ${n} documents. `,
+      n ? el("a", {href: `index.html?profile=${encodeURIComponent(pid)}#documents`, text: n === 1 ? "Open it on Documents" : "Open them on Documents"}) : "");
+    if (focus) docMsg.focus();
+  }
+
   /* ---------------------------------------------------------------- whose records, and what you can do here */
   function hint(g = nav.current()) {   // (sideNav's intro gives the group shown, null while searching)
     const p = profile();
@@ -85,9 +108,10 @@ const SgSources = (() => {
     toGuide?.again();   // #199: the profile picked
     sel.addEventListener("change", () => { hint(); show(nav.current()); });   // a group this role can't use: All sources, in the address too
     $("#intro").hidden = false;
+    $("#srcDocs").hidden = false;   // Documents' section (#1862), shown with its group, which sideNav lists for owners and editors only
     hint();
     nav.follow();   // the address's group, now that the role is known
     return me;
   })();
-  return {ready, pid: () => +sel.value || null, profile, canEdit, show: id => show(id, {push: true})};
+  return {ready, pid: () => +sel.value || null, profile, canEdit, show: id => show(id, {push: true}), docsAdded};
 })();
