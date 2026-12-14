@@ -10596,6 +10596,575 @@ def sources_documents_1862_check(check, browser, base, cookies):
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
                 check("…(#1862) its profile deleted", False, stopped(e))
+
+
+def docs1401_profile(page, base, name, titles):
+    """(documents 3, #1401) A new profile named name, as the page's account, with a fictional one-page PDF per title
+    added through Add documents (dropped on the Documents tab), each titled by its file's name: -> its id. The page is
+    left on its Documents tab, every document listed (each in the Inbox, as everything added by hand starts)."""
+    js = page.evaluate
+    page.goto(base + "/sources.html")
+    page.wait_for_function("typeof api === 'function'", timeout=20000)
+    pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+    page.goto(base + f"/?profile={pid}#documents")
+    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+    page.wait_for_selector("#docAdd", state="visible", timeout=10000)
+    js(DROP1400_JS, ["#view-documents", [b64_1400(f"{t}.pdf", pdf1400(f"{t} (fictional)"), "application/pdf") for t in titles]])
+    page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+    page.click("#docAddGo")
+    page.wait_for_function(f"!docAddUI && docList && docList.docs && docRows().length === {len(titles)} && !!document.querySelector('#docList .doc-row')", timeout=30000)
+    return pid
+
+
+def docs1401_gone(page, base, pid, name):
+    """The profile docs1401_profile made, deleted (its name confirmed)."""
+    page.goto(base + "/sources.html")
+    page.wait_for_function("typeof api === 'function'", timeout=20000)
+    return page.evaluate(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+
+
+def docs1401_console(page, errs):
+    """The page's script errors and console errors to errs (none is expected: every request these checks make is one
+    the server takes)."""
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: errs.append(f"console error: {m.text}") if m.type == "error" else None)
+
+
+DOCS1401_ROWS = "[...document.querySelectorAll('#docList .doc-row')].map(b => docRows().find(r => r.doc === b.dataset.doc).e.title)"
+DOCS1401_TOASTS = "document.getElementById('sgToasts')?.textContent || ''"
+DOCS1401_DL = "[...document.querySelectorAll('#docCat dl dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent])"
+
+
+def doc_catalog_1401_check(check, browser, base, cookies):
+    """(documents 3, #1401) A document's Details and the Inbox, as the owner whose cookies are given, on a new profile
+    of their own (deleted after) with three fictional PDFs added: each added by hand waits in the Inbox, "Inbox (3)"; at
+    412 px the views are in the Filters sheet, and its Inbox lists the three. At 1400 px, Details → Edit: Title, Kind
+    Letter, From, a tag made with "+ Tag" (ticked once made) and a note; axe finds nothing serious in the drawer with
+    the form open, light and dark, at 412 and 1400 px, and it fits 412 px at 200% text; Save: the drawer's list says
+    them, Filed, focus on Edit, the Inbox one fewer, the Timeline's row has the new title and the tag's chip, an Inbox
+    one "In the Inbox". Mark filed on an Inbox row, against the server: the row leaves the Inbox, focus on the next
+    row; the drawer's Mark filed on the last: "Filed", the Inbox empty, saying so. Kind Key document shows Legal kind;
+    saved, #dKeyDoc says it and the emergency card's editor suggests it. The Tags facet narrows the list to the tagged
+    one, and a search for the note's word finds it. Returns script errors."""
+    errs, name, pid = [], "Ari 1401 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    titles = ["clinic letter 1401", "pharmacy receipt 1401", "school form 1401"]
+    tag, frm, note = "Follow-up (fictional)", "Dr. Rowan Vale (fictional)", "Bring the quokka form to the next visit.\nSecond line (fictional)."
+    try:
+        pid = docs1401_profile(page, base, name, titles)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        letter, receipt, form = (docs[t] for t in titles)
+        start = js("""[document.getElementById('docViewInbox').textContent, document.getElementById('docViewAll').textContent,
+            document.getElementById('docViewAll').getAttribute('aria-pressed'), docRows().every(r => r.inbox)]""")
+        check("Documents 3 (#1401): three documents added by hand all wait in the Inbox: “Inbox (3)”, “All documents (3)” shown (the default view)",
+              start == ["Inbox (3)", "All documents (3)", "true", True], start)
+
+        # ---- a phone: the views sit in the Filters sheet; its Inbox reached and used there
+        phone = js("""[!document.getElementById('docFilterBtn').hidden, !!document.querySelector('dialog .doc-sheet #docViewInbox'),
+            document.getElementById('docViewInbox').checkVisibility()]""")
+        page.click("#docFilterBtn")
+        page.wait_for_function("document.getElementById('docViewInbox').checkVisibility()", timeout=5000)
+        fits = phone_fits(page, "Documents' Filters sheet with the views, 412 px")
+        page.click("#docViewInbox")
+        page.wait_for_function("document.getElementById('docViewInbox').getAttribute('aria-pressed') === 'true'", timeout=5000)
+        in_sheet = js("[document.activeElement.id, document.getElementById('docViewInbox').closest('dialog')?.open === true]")
+        page.click("dialog[open] .sheet-foot button:text-is('Done')")
+        page.wait_for_function("!document.querySelector('dialog[open] .doc-sheet')", timeout=5000)
+        listed = js(f"""[{DOCS1401_ROWS}.sort(), [...document.querySelectorAll('#docList li')].map(li => [li.querySelector('.doc-inbox')?.textContent,
+            li.querySelector('.doc-file')?.textContent]), document.getElementById('docFilterBtn').textContent]""")
+        check("…at 412 px the Inbox and All documents views are in the Filters sheet (hidden till it's opened); Inbox chosen there (focus kept "
+              "on it), then Done: the list is the three, each “In the Inbox” with its own Mark filed; the sheet fits 412 px (documents 3, #1401)",
+              phone == [True, True, False] and in_sheet == ["docViewInbox", True] and listed[0] == sorted(titles)
+              and listed[1] == [["In the Inbox", "Mark filed"]] * 3 and not fits, [phone, in_sheet, listed, fits])
+        js("docState.view = 'all'; docDraw()")
+
+        # ---- Details → Edit: Title, Kind, From, a new tag, a note
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(250)
+        page.click(f"#docList .doc-row[data-doc='{letter}']")
+        page.wait_for_selector("#drawer.open #docCat #docEdit", timeout=15000)
+        before = js(f"[{DOCS1401_DL}, !!document.getElementById('docFile'), document.querySelector('#docCat h4').textContent]")
+        check("…a document added by hand, opened: Details says Kind Other and Filed “In the Inbox” with Mark filed, and has Edit (documents 3, #1401)",
+              before == [[["Kind", "Other"], ["Filed", "In the InboxMark filed"]], True, "Details"], before)
+        page.click("#docEdit")
+        page.wait_for_function("document.activeElement?.id === 'docTitle'", timeout=10000)
+        opened = js("""[document.getElementById('docEdit').getAttribute('aria-expanded'), docTitle.value, docKind.value,
+            document.getElementById('docKeyKind').closest('label').hidden,
+            [...document.querySelectorAll('#docCatForm label > span, #docCatForm legend')].map(s => s.textContent)]""")
+        check("…Edit opens the form, focus on Title (its title as added), Kind Other, Legal kind hidden; its fields Title, Date, Kind, Legal "
+              "kind, From, Tags, Note, Kept at (documents 3, #1401)",
+              opened[:4] == ["true", "clinic letter 1401", "other", True]
+              and [x for x in opened[4] if x != "New tag"] == ["Title", "Date", "Kind", "Legal kind", "From", "Tags", "Note", "Kept at"], opened)
+        page.fill("#docTitle", "Clinic letter, renamed (fictional)")
+        page.select_option("#docKind", "letter")
+        page.fill("#docFrom", frm)
+        page.click("#docCatForm button:text-is('+ Tag')")
+        page.wait_for_function("document.activeElement?.id === 'docNewTag'", timeout=5000)
+        page.fill("#docNewTag", tag)
+        page.click("#docTagNew button:text-is('Add')")
+        page.wait_for_function("document.activeElement?.classList.contains('tag-pick')", timeout=10000)
+        made = js("""[document.activeElement.checked, document.activeElement.closest('label').textContent, (DATA.docTags || []).map(t => t.name),
+            document.getElementById('docTagNew').hidden]""")
+        check("…“+ Tag”, a name and Add make the tag, its box ticked and focused, the name field put away (documents 3, #1401)",
+              made == [True, tag, [tag], True], made)
+        page.fill("#docNote", note)
+        # axe and fit with the form open: 412 and 1400 px, light and dark; 412 px at 200% text
+        found = []
+        for w in (412, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                page.wait_for_timeout(250)
+                found += axe_check(page, f"the drawer's Details with the form open, {w} px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(250)
+        found += phone_fits(page, "the drawer's Details with the form open, 412 px")
+        js(ADOPT_CSS_JS, BIG_TEXT_CSS)
+        page.wait_for_timeout(300)
+        found += phone_fits(page, "the drawer's Details with the form open, 412 px at 200% text")
+        js(ADOPT_CSS_JS, "")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(250)
+        check("…axe finds nothing serious in the drawer with Details' form open, light and dark, at 412 and 1400 px; it fits 412 px, and at "
+              "200% text (documents 3, #1401)", not found, found)
+        sent = []
+        page.on("request", lambda r: sent.append(r.post_data_json) if r.method == "PUT" and r.url.endswith(f"/documents/{letter}/details") else None)
+        page.click("#docCatForm button:text-is('Save')")
+        page.wait_for_function("t => document.getElementById('dtitle')?.textContent === t && !document.getElementById('docCatForm')?.childElementCount",
+                               arg="Clinic letter, renamed (fictional)", timeout=15000)
+        page.wait_for_timeout(500)   # (focus put back once the drawer is drawn again)
+        saved = js(f"[{DOCS1401_DL}, document.activeElement?.id, document.getElementById('docEdit')?.getAttribute('aria-expanded')]")
+        check("…Save sends what changed, and the drawer's list then says Kind Letter, From, the tag, the note (its line break kept) and Filed (a "
+              "save files it) (documents 3, #1401)",
+              saved[0] == [["Kind", "Letter"], ["From", frm], ["Tags", tag], ["Note", note], ["Filed", "Filed"]]
+              and len(sent) == 1 and sorted(sent[0]) == ["from", "kind", "note", "tags", "title"], [saved, sent])
+        check("…after Save, focus is on Details' Edit (documents 3, #1401)", saved[1:] == ["docEdit", "false"], saved[1:])
+        js("closeDrawer({force: true})")
+        page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (2)'", timeout=10000)
+        eid = js("t => docRows().find(r => r.e.title === t).e.id", "Clinic letter, renamed (fictional)")
+        tab_click(page, "#tab-timeline")
+        page.wait_for_selector(f"#list .tl-row[data-id='{eid}']", timeout=15000)
+        tl = js("""id => [...document.querySelectorAll('#list .tl-row[data-id]')].map(r => [+r.dataset.id === id, r.querySelector('.t, .tt, .tl-t')?.textContent || r.textContent,
+            [...r.querySelectorAll('.tl-tags .tag-chip')].map(c => c.textContent), r.querySelector('.tl-tags .doc-inbox')?.textContent || ''])""", eid)
+        mine = [r for r in tl if r[0]]
+        others = [r for r in tl if not r[0]]
+        check("…the Inbox then says “Inbox (2)”; the Timeline's row has the new title and the tag's chip, the two others “In the Inbox” "
+              "(documents 3, #1401)",
+              len(mine) == 1 and "Clinic letter, renamed (fictional)" in mine[0][1] and mine[0][2] == [tag] and mine[0][3] == ""
+              and len(others) == 2 and all(r[3] == "In the Inbox" and r[2] == [] for r in others), tl)
+
+        # ---- Mark filed on an Inbox row (the server's, not a faked reply): focus on the next row
+        tab_click(page, "#tab-documents")
+        page.wait_for_selector("#docViewInbox", timeout=10000)
+        page.click("#docViewInbox")
+        page.wait_for_function("document.querySelectorAll('#docList .doc-row').length === 2", timeout=10000)
+        order = js("[...document.querySelectorAll('#docList .doc-row')].map(b => b.dataset.doc)")
+        page.focus(f"#docList .doc-file[data-doc='{order[0]}']")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (1)'", timeout=15000)
+        page.wait_for_function(f"document.activeElement?.dataset?.doc === '{order[1]}'", timeout=10000)
+        row_filed = js(f"""[{DOCS1401_ROWS}, document.activeElement.className, ({DOCS1401_TOASTS}).includes('Filed.'),
+            docRows().find(r => r.doc === '{order[0]}').cat.filed]""")
+        check("…a row's Mark filed in the Inbox, saved by the server: the row leaves the Inbox (“Inbox (1)”), focus on the next row, the toast "
+              "“Filed.”, its catalogue filed (documents 3, #1401)",
+              row_filed[1] == "doc-row" and row_filed[2] is True and row_filed[3] is True and len(row_filed[0]) == 1, row_filed)
+
+        # ---- the drawer's Mark filed on the last one: Filed, focus on Edit; the Inbox empty, saying so
+        page.click(f"#docList .doc-row[data-doc='{order[1]}']")
+        page.wait_for_selector("#drawer.open #docFile", timeout=15000)
+        page.click("#docFile")
+        page.wait_for_function("!document.getElementById('docFile') && [...document.querySelectorAll('#docCat dl dd.doc-filed')].some(d => d.textContent === 'Filed')", timeout=15000)
+        page.wait_for_timeout(500)
+        drawer_filed = js(f"[{DOCS1401_DL}.at(-1), document.activeElement?.id, docRows().find(r => r.doc === '{order[1]}').cat.filed]")
+        js("closeDrawer({force: true})")
+        page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (0)'", timeout=10000)
+        empty = js("[document.querySelector('#view-documents .doc-empty')?.textContent.trim(), document.querySelectorAll('#docList .doc-row').length]")
+        check("…the drawer's Mark filed, saved by the server: Filed, its button gone; the Inbox then empty, “Inbox (0)” and “Nothing "
+              "waiting. Documents you add wait here until you file them.” (documents 3, #1401)",
+              drawer_filed[0] == ["Filed", "Filed"] and drawer_filed[2] is True
+              and empty == ["Nothing waiting. Documents you add wait here until you file them.", 0], [drawer_filed, empty])
+        check("…after the drawer's Mark filed, focus is on Details' Edit (documents 3, #1401)", drawer_filed[1] == "docEdit", drawer_filed[1])
+
+        # ---- Kind Key document: Legal kind shown; saved, the drawer's key document line and the emergency card's suggestion
+        page.click("#docViewAll")
+        page.wait_for_function("document.querySelectorAll('#docList .doc-row').length === 3", timeout=10000)
+        page.click(f"#docList .doc-row[data-doc='{form}']")
+        page.wait_for_selector("#drawer.open #docEdit", timeout=15000)
+        page.click("#docEdit")
+        page.wait_for_function("document.activeElement?.id === 'docTitle'", timeout=10000)
+        page.select_option("#docKind", "key")
+        legal = js("[document.getElementById('docKeyKind').closest('label').hidden, document.getElementById('docKeyKind').closest('label').firstChild.textContent]")
+        page.select_option("#docKeyKind", "advance_directive")
+        page.fill("#docKept", "Top drawer of the hall desk (fictional)")
+        page.click("#docCatForm button:text-is('Save')")
+        page.wait_for_selector("#drawer.open #dKeyDoc", timeout=15000)
+        key = js(f"[document.getElementById('dKeyDoc').innerText.replace(/\\s+/g, ' '), {DOCS1401_DL}.slice(0, 2)]")
+        card = js(f"fetch('api/profiles/{pid}/emergency').then(r => r.json()).then(c => c.suggestions.filter(s => s.section === 'documents').map(s => s.text))")
+        js("closeDrawer({force: true})")
+        check("…Kind Key document shows Legal kind; saved with Advance directive and where it's kept: Details says Key document and its legal "
+              "kind, #dKeyDoc says it and where it's kept, and the emergency card's editor suggests it's on file (documents 3, #1401)",
+              legal == [False, "Legal kind"] and key[0].startswith("Key document Advance directive or living will · kept at Top drawer of the hall desk (fictional)")
+              and key[1] == [["Kind", "Key document"], ["Legal kind", "Advance directive or living will"]]
+              and card == ["Advance directive or living will: on file (kept at Top drawer of the hall desk (fictional))"], [legal, key, card])
+
+        # ---- the Tags facet narrows; a search finds the note's word
+        page.wait_for_selector("#docFacets input[id^=docF-tag-]", timeout=10000)
+        facet = js("[...document.querySelectorAll('#docFacets input[id^=docF-tag-]')].map(b => b.nextElementSibling.textContent)")
+        page.check("#docF-tag-0")
+        page.wait_for_function("document.querySelectorAll('#docList .doc-row').length === 1", timeout=10000)
+        by_tag = js(f"[{DOCS1401_ROWS}, document.getElementById('docCount').textContent]")
+        page.uncheck("#docF-tag-0")
+        page.wait_for_function("document.querySelectorAll('#docList .doc-row').length === 3", timeout=10000)
+        page.fill("#docQ", "quokka")
+        page.wait_for_function("document.querySelectorAll('#docList .doc-row').length === 1", timeout=10000)
+        by_note = js(DOCS1401_ROWS)
+        page.fill("#docQ", "")
+        check("…the Tags facet lists the tag (1) and narrows the list to its one document; a search for “quokka”, a word of the note only, finds "
+              "it (documents 3, #1401)",
+              facet == [f"{tag} (1)"] and by_tag == [["Clinic letter, renamed (fictional)"], "1 of 3 documents"]
+              and by_note == ["Clinic letter, renamed (fictional)"], [facet, by_tag, by_note])
+    except Exception as e:
+        check("Details and the Inbox (documents 3, #1401) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                docs1401_gone(page, base, pid, name)
+            except Exception as e:
+                check("…(documents 3, #1401) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def doc_bulk_1401_check(check, browser, base, cookies):
+    """(documents 3, #1401) Several documents at once, as the owner whose cookies are given, on a new profile of their
+    own (deleted after) with four fictional PDFs added and a tag made, at 412 px: three rows chosen by Space,
+    Shift+ArrowDown and Shift+click; the bar (role toolbar) says “3 selected” in a polite live region, one of its
+    controls in the Tab order, Right and Left moving between them; Mark filed, Add tag and Kind each change the three,
+    each row saying so, and a toast; From… sets a From on the three, and From… emptied asks “Take From off 3
+    documents?” first, its Cancel sending nothing; axe finds nothing serious with the bar shown, light and dark, and it
+    fits; Download of two gives a zip of their two named files; Clear empties the choice, the bar going and focus on the
+    first box. Returns script errors."""
+    errs, name, pid = [], "Bo 1401 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True, accept_downloads=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    titles = ["bulk letter 1", "bulk letter 2", "bulk letter 3", "bulk letter 4"]
+    tag, frm = "Insurance (fictional)", "Example Plan (fictional)"
+    try:
+        pid = docs1401_profile(page, base, name, titles)
+        js(f"api('profiles/{pid}/doc-tags', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(tag)}, colour: 3}})}}).then(r => r.status)")
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && (DATA.docTags || []).length === 1 && docList?.docs && "
+                               "!!document.querySelector('#docList .doc-pick')", timeout=20000)
+        boxes = js("[...document.querySelectorAll('#docList .doc-pick')].map(b => [b.dataset.doc, b.getAttribute('aria-label'), b.type])")
+        names = js("[...document.querySelectorAll('#docList .doc-row')].map(b => docRows().find(r => r.doc === b.dataset.doc).e.title)")
+        check("Documents 3 (#1401): each row has a real checkbox labelled “Select {title}”, and no bar while nothing is chosen",
+              [b[1] for b in boxes] == [f"Select {t}" for t in names] and all(b[2] == "checkbox" for b in boxes) and not js("!!document.getElementById('docBulk')"),
+              [boxes, names])
+        ids = [b[0] for b in boxes]
+        # Space on the first, Shift+ArrowDown to the second, Shift+click on the third
+        page.focus(f"#docList .doc-pick[data-doc='{ids[0]}']")
+        page.keyboard.press("Space")
+        page.keyboard.press("Shift+ArrowDown")
+        moved = js("document.activeElement?.dataset?.doc")
+        page.click(f"#docList .doc-pick[data-doc='{ids[2]}']", modifiers=["Shift"])
+        page.wait_for_function("document.getElementById('docBulkN')?.textContent === '3 selected'", timeout=5000)
+        chosen = js("""[[...document.querySelectorAll('#docList .doc-pick')].map(b => b.checked), [...docSel].sort(),
+            (b => [b.getAttribute('role'), b.getAttribute('aria-label'), b.nextElementSibling === null || !!b.closest('.doc-bulk')])(document.getElementById('docBulk')),
+            document.getElementById('docBulkN').getAttribute('aria-live'), document.querySelector('.doc-bulk').nextElementSibling?.id,
+            [...document.querySelectorAll('#docBulk .doc-bulk-ctl')].filter(x => x.tabIndex === 0).map(x => x.id)]""")
+        check("…Space chooses the first row, Shift+ArrowDown the second (focus moving to it), Shift+click the third: three chosen; the bar "
+              "(role toolbar, “Selected documents”) over the list says “3 selected” in a polite live region, one control in the Tab order "
+              "(documents 3, #1401)",
+              moved == ids[1] and chosen[0] == [True, True, True, False] and chosen[1] == sorted(ids[:3])
+              and chosen[2] == ["toolbar", "Selected documents", True] and chosen[3] == "polite" and chosen[4] == "docList" and len(chosen[5]) == 1,
+              [moved, chosen])
+        # Left and Right in the toolbar
+        ctls = js("[...document.querySelectorAll('#docBulk .doc-bulk-ctl')].filter(x => !x.closest('[hidden]')).map(x => x.id)")
+        page.focus(f"#{ctls[0]}")
+        keys = []
+        for k in ("ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft"):
+            page.keyboard.press(k)
+            keys.append(js("[document.activeElement.id, document.activeElement.tabIndex]"))
+        check("…in the toolbar Right and Left move between its controls (Add tag, Remove tag when shown, Kind, From…, Mark filed, Download, "
+              "Clear), wrapping, the one focused the Tab stop (documents 3, #1401)",
+              ctls[0] == "docBulkAdd" and ctls[-4:] == ["docBulkFrom", "docBulkFile", "docBulkDl", "docBulkClear"]
+              and keys == [[ctls[1], 0], [ctls[2], 0], [ctls[1], 0], [ctls[0], 0]], [ctls, keys])
+        # axe and fit with the bar shown, light and dark
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"the Documents page with the bulk bar, 412 px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        found += phone_fits(page, "the Documents page with the bulk bar, 412 px")
+        check("…axe finds nothing serious with the bar shown at 412 px, light and dark; it fits 412 px (documents 3, #1401)", not found, found)
+
+        sent = []
+        page.on("request", lambda r: sent.append(r.post_data_json) if r.method == "POST" and r.url.endswith(f"/profiles/{pid}/documents/bulk") else None)
+        js("""window.said1401 = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes)   // (each toast's words, as it's shown)
+            if (n.nodeType === 1 && n.closest('#sgToasts')) said1401.push(n.textContent); }).observe(document.body, {childList: true, subtree: true})""")
+        rows = """(ids => ids.map(d => (li => [li.querySelector('.doc-m').textContent.split(' · ')[1], [...li.querySelectorAll('.doc-tags .tag-chip')].map(c => c.textContent),
+            li.querySelector('.doc-inbox')?.textContent || ''])(document.querySelector(`#docList .doc-row[data-doc="${d}"]`).closest('li'))))"""
+        # Mark filed (the server's): each leaves the Inbox
+        page.click("#docBulkFile")
+        page.wait_for_function("document.getElementById('docViewInbox')?.textContent === 'Inbox (1)'", timeout=15000)
+        filed = js(f"[{rows}({json.dumps(ids)}), said1401.some(t => t.includes('Filed 3 documents.')), document.getElementById('docBulkN').textContent]")
+        check("…Mark filed on the bar, saved by the server: the three no longer say “In the Inbox” (the fourth still does, “Inbox (1)”), "
+              "the toast “Filed 3 documents.”, the choice kept (documents 3, #1401)",
+              [r[2] for r in filed[0]] == ["", "", "", "In the Inbox"] and filed[1:] == [True, "3 selected"], filed)
+        # Add tag
+        page.click("#docBulkAdd")
+        page.wait_for_selector("#docBulkAddList .doc-bulk-tag", state="visible", timeout=5000)
+        page.click(f"#docBulkAddList .doc-bulk-tag:has-text({json.dumps(tag)})")
+        page.wait_for_function(f"docRows().filter(r => r.tags.length).length === 3", timeout=15000)
+        page.wait_for_function("said1401.some(t => t.includes('Changed 3 documents.'))", timeout=10000)
+        tagged = js(f"{rows}({json.dumps(ids)})")
+        check("…Add tag → the tag: the three rows show its chip, the fourth none, and the toast “Changed 3 documents.” (documents 3, #1401)",
+              [r[1] for r in tagged] == [[tag]] * 3 + [[]], tagged)
+        # Kind
+        page.click("#docBulkKind")
+        page.wait_for_selector("#docBulkKindList .menu-item", state="visible", timeout=5000)
+        kinds = js("[...document.querySelectorAll('#docBulkKindList .menu-item')].map(b => b.textContent)")
+        js("said1401.length = 0")
+        page.click("#docBulkKindList .menu-item:text-is('Report')")
+        page.wait_for_function(f"docRows().filter(r => r.kind === 'report').length === 3", timeout=15000)
+        page.wait_for_function("said1401.some(t => t.includes('Changed 3 documents.'))", timeout=10000)
+        kinded = js(f"{rows}({json.dumps(ids)})")
+        check("…Kind (its list without Key document) → Report: the three rows say Report, the fourth Other, the toast says it (documents 3, #1401)",
+              "Key document" not in kinds and "Report" in kinds and [r[0] for r in kinded] == ["Report"] * 3 + ["Other"], [kinds, kinded])
+        # From…: set on the three, then emptied: asked first, Cancel sends nothing
+        page.click("#docBulkFrom")
+        page.wait_for_function("document.activeElement?.id === 'docBulkFromIn'", timeout=5000)
+        page.fill("#docBulkFromIn", frm)
+        page.keyboard.press("Enter")
+        page.wait_for_function(f"docRows().filter(r => r.from === {json.dumps(frm)}).length === 3", timeout=15000)
+        page.wait_for_function("document.activeElement?.id === 'docBulkFrom' && document.getElementById('docBulkFromForm').hidden", timeout=5000)
+        n_sent, set_from = len(sent), (sent[-1] if sent else None)
+        page.click("#docBulkFrom")
+        page.wait_for_function("document.activeElement?.id === 'docBulkFromIn'", timeout=5000)
+        shared = js("docBulkFromIn.value")
+        page.fill("#docBulkFromIn", "")
+        page.keyboard.press("Enter")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        asked = js("""(d => [d.querySelector('h2').textContent, [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent),
+            document.activeElement.textContent])(document.querySelector('dialog.sg-ask[open]'))""")
+        page.click("dialog.sg-ask[open] button:text-is('Cancel')")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask[open]')", timeout=5000)
+        page.wait_for_timeout(500)
+        kept = js(f"[docRows().filter(r => r.from === {json.dumps(frm)}).length, document.getElementById('docBulkFromForm').hidden]")
+        check("…From… with a name sets From on the three (Enter, the form closing, focus back on From…); opened again it holds the From they "
+              "share, and emptied, Enter asks “Take From off 3 documents?” (Cancel, Take off; focus on Cancel); Cancel sends nothing, From is "
+              "kept and the form stays open (documents 3, #1401)",
+              set_from is not None and set_from.get("from") == frm and sorted(set_from.get("docs") or []) == sorted(ids[:3])
+              and shared == frm and asked == ["Take From off 3 documents?", ["Cancel", "Take off"], "Cancel"]
+              and len(sent) == n_sent and kept == [3, False], [set_from, sent[n_sent:], shared, asked, kept])
+        page.click("#docBulkFromForm button:text-is('Cancel')")
+
+        # Download of two: one zip of their two named files
+        page.click("#docBulkClear")
+        page.wait_for_function("!document.getElementById('docBulk') && !docSel.size", timeout=5000)
+        cleared = js("[document.activeElement?.classList.contains('doc-pick'), document.activeElement?.dataset?.doc, [...document.querySelectorAll('#docList .doc-pick')].some(b => b.checked)]")
+        check("…Clear: nothing chosen, no box ticked, the bar gone and focus on the first row's box (documents 3, #1401)",
+              cleared == [True, ids[0], False], cleared)
+        page.check(f"#docList .doc-pick[data-doc='{ids[0]}']")
+        page.check(f"#docList .doc-pick[data-doc='{ids[3]}']")
+        page.wait_for_function("document.getElementById('docBulkN')?.textContent === '2 selected'", timeout=5000)
+        with page.expect_download(timeout=30000) as got:
+            page.click("#docBulkDl")
+        import zipfile
+        with zipfile.ZipFile(got.value.path()) as z:
+            entries = sorted(z.namelist())
+            heads = [z.read(n)[:5] for n in entries]
+        check("…Download with two chosen: one zip of two entries, each named by its title (the server's name, after its date) and a PDF (documents 3, #1401)",
+              got.value.suggested_filename.endswith(".zip") and len(entries) == 2 and all(n.endswith(".pdf") for n in entries)
+              and sorted(n.split(" ", 1)[-1] for n in entries) == sorted(f"{names[i]}.pdf" for i in (0, 3)) and heads == [b"%PDF-"] * 2,
+              [got.value.suggested_filename, entries, heads])
+        page.click("#docBulkClear")
+        page.wait_for_function("!document.getElementById('docBulk')", timeout=5000)
+    except Exception as e:
+        check("Choosing several documents and the bulk bar (documents 3, #1401) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                docs1401_gone(page, base, pid, name)
+            except Exception as e:
+                check("…(documents 3, #1401) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
+def doc_tags_1401_check(check, browser, base, cookies):
+    """(documents 3, #1401) The Profile page's Document tags, as the owner whose cookies are given, on a new profile of
+    their own (deleted after) with three fictional PDFs added: a tag made (Name, Colour, Add), put on two of them, renamed
+    and recoloured; Delete asks first, counting the documents it comes off, then a toast with Undo (kept until used,
+    #362): the tag back with its id on its two documents. The Timeline's tag chip narrows the list to them and Reset
+    filters clears it. A viewer of the profile: no Edit, no checkboxes, no bulk bar, no controls on the card. The card
+    fits 320 and 412 px, axe light and dark. Returns script errors."""
+    errs, name, pid, viewer, sdb, c2 = [], "Cy 1401 (fictional)", None, None, None, None
+    vname, vpw = "vi1401", "viewer of the tags check 1401"
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    titles = ["dentist letter 1401", "dentist bill 1401", "eye test 1401"]
+    tag = "Dental (fictional)"
+    card = f"/sharing.html?profile={{pid}}"
+
+    def open_card():
+        page.goto(base + card.format(pid=pid))
+        page.wait_for_selector(".set-nav-list a[data-group=doctags]", timeout=20000)
+        page.click(".set-nav-list a[data-group=doctags]")
+        page.wait_for_function("!document.getElementById('doctags').hidden && !!document.getElementById('doctagsBody').firstChild", timeout=15000)
+    try:
+        pid = docs1401_profile(page, base, name, titles)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        open_card()
+        empty = js("[document.getElementById('doctagsBody').textContent, document.getElementById('docTagNewHd')?.textContent]")
+        page.fill("#docTagName", tag)
+        page.select_option("#docTagColour", "4")
+        page.click("#docTagNew button:text-is('Add')")
+        page.wait_for_selector("#docTagList [data-doctag]", timeout=10000)
+        tid = int(js("document.querySelector('#docTagList [data-doctag]').dataset.doctag"))
+        made = js("""[[...document.querySelectorAll('#docTagList [data-doctag]')].map(r => [r.querySelector('.tag-chip').textContent, r.querySelector('.tag-chip').dataset.c,
+            r.querySelector('p.muted').textContent]), document.getElementById('doctagsMsg').textContent, document.activeElement.id]""")
+        check("Documents 3 (#1401), Document tags on the Profile page: “No tags yet.” at first; Name, Colour and Add under “New tag” make one, "
+              "listed with its chip in its colour, “Not on any document”, “Saved.”, focus back on Name",
+              empty[0].startswith("No tags yet.") and empty[1] == "New tag" and made == [[[tag, "4", "Not on any document"]], "Saved.", "docTagName"], [empty, made])
+        on = [docs["dentist letter 1401"], docs["dentist bill 1401"]]
+        status = js(f"api('profiles/{pid}/documents/bulk', {{method: 'POST', body: JSON.stringify({{docs: {json.dumps(on)}, add_tags: [{tid}]}})}}).then(r => r.status)")
+        open_card()
+        two = js("document.querySelector('#docTagList [data-doctag] p.muted').textContent")
+        # rename
+        page.click(f"#docTagList button[aria-label='Rename {tag}']")
+        page.wait_for_selector("dialog.sg-ask[open] #dtRename", timeout=5000)
+        page.fill("#dtRename", "Teeth (fictional)")
+        page.click("dialog.sg-ask[open] button:text-is('Rename')")
+        page.wait_for_function("document.querySelector('#docTagList .tag-chip')?.textContent === 'Teeth (fictional)'", timeout=10000)
+        tag = "Teeth (fictional)"
+        # recolour
+        page.select_option(f"#dtColour{tid}", "7")
+        page.wait_for_function("document.querySelector('#docTagList .tag-chip')?.dataset.c === '7'", timeout=10000)
+        server = js(f"api('profiles/{pid}/doc-tags').then(r => r.json()).then(j => j.tags.map(t => [t.id, t.name, t.colour, t.count]))")
+        check("…put on two documents it says “On 2 documents”; Rename (asked, with the name) and the colour select change it, as the server "
+              "keeps it (documents 3, #1401)",
+              status == 200 and two == "On 2 documents" and server == [[tid, tag, 7, 2]], [status, two, server])
+        # axe and fit with a tag listed: light and dark; 320 and 412 px
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Document tags, 1400 px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        for w in (320, 412):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            found += phone_fits(page, f"Document tags, {w} px")
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Document tags, 412 px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(250)
+        check("…axe finds nothing serious in Document tags, light and dark, at 412 and 1400 px; it fits 320 and 412 px (documents 3, #1401)", not found, found)
+        # delete: asked, counted; then Undo
+        page.click(f"#docTagList button[aria-label='Delete {tag}']")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        asked = js("""(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent, [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent)])(
+            document.querySelector('dialog.sg-ask[open]'))""")
+        page.click("dialog.sg-ask[open] button:text-is('Delete')")
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes({json.dumps(f'Tag {tag} deleted.')})", timeout=10000)
+        page.wait_for_function("!document.querySelector('#docTagList [data-doctag]')", timeout=10000)
+        gone = js(f"api('profiles/{pid}/doc-tags').then(r => r.json()).then(j => j.tags.length)")
+        page.click("#sgToasts button:text-is('Undo')")
+        page.wait_for_selector(f"#docTagList [data-doctag='{tid}']", timeout=10000)
+        back = js(f"api('profiles/{pid}/doc-tags').then(r => r.json()).then(j => j.tags.map(t => [t.id, t.name, t.colour, t.count]))")
+        check("…Delete asks “Delete the tag Teeth (fictional)?”, “It comes off 2 documents.” (Cancel, Delete); deleted, the toast “Tag Teeth "
+              "(fictional) deleted.” with Undo, and Undo brings it back with its id, colour and its two documents (documents 3, #1401)",
+              asked == [f"Delete the tag {tag}?", "It comes off 2 documents.", ["Cancel", "Delete"]] and gone == 0 and back == [[tid, tag, 7, 2]],
+              [asked, gone, back])
+
+        # ---- the Timeline's tag chip: the list narrowed to its two, Reset filters clearing it
+        page.goto(base + f"/?profile={pid}#timeline")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#tagChips [data-tag]')", timeout=20000)
+        page.wait_for_selector("#list .tl-row[data-id]", timeout=10000)
+        shown = "[...document.querySelectorAll('#list .tl-row[data-id]')].map(r => byId.get(+r.dataset.id).title).sort()"
+        all_rows = js(shown)
+        chip = js(f"(b => [b.getAttribute('aria-pressed'), b.getAttribute('aria-label').startsWith({json.dumps(tag + ', ')}), document.getElementById('tagChips').hidden])"
+                  f"(document.querySelector('#tagChips [data-tag=\"{tid}\"]'))")
+        page.click(f"#tagChips [data-tag='{tid}']")
+        page.wait_for_function("document.querySelectorAll('#list .tl-row[data-id]').length === 2", timeout=10000)
+        narrowed = js(f"""[{shown}, document.querySelector('#tagChips [data-tag="{tid}"]').getAttribute('aria-pressed'),
+            document.getElementById('fsum').textContent, document.getElementById('ftoggle').textContent]""")
+        page.click("#fsum .fsum-reset")
+        page.wait_for_function("document.querySelectorAll('#list .tl-row[data-id]').length === 3", timeout=10000)
+        reset = js(f"""[{shown}, document.querySelector('#tagChips [data-tag="{tid}"]').getAttribute('aria-pressed'), state.tags.size,
+            document.getElementById('fsum').hidden]""")
+        check("…the Timeline shows the profile's tag as a chip (not pressed, named with its count); pressed, the list is its two documents and "
+              "the line says “tagged Teeth (fictional)”; Reset filters clears it, every record back (documents 3, #1401)",
+              all_rows == sorted(titles) and chip == ["false", True, False]
+              and narrowed[0] == ["dentist bill 1401", "dentist letter 1401"] and narrowed[1] == "true" and f"tagged {tag}" in narrowed[2]
+              and "Reset filters" in narrowed[2] and reset == [sorted(titles), "false", 0, True], [all_rows, chip, narrowed, reset])
+
+        # ---- a viewer of the profile: no Edit, no checkboxes, no bulk bar, no controls on the card
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        viewer = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (vname, security.hash_password(vpw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (viewer, pid))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        docs1401_console(p2, errs)
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", vname)
+        p2.fill("#p", vpw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.goto(base + f"/?profile={pid}#documents")
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        p2.click(f"#docList .doc-row[data-doc='{on[0]}']")
+        p2.wait_for_selector("#drawer.open #docCat", timeout=15000)
+        seen = p2.evaluate("""[document.querySelectorAll('#docList .doc-pick').length, !!document.getElementById('docBulk'), document.querySelectorAll('#docList .doc-file').length,
+            !!document.getElementById('docEdit'), !!document.getElementById('docFile'), [...document.querySelectorAll('#docCat dl dt')].map(d => d.textContent)]""")
+        p2.goto(base + card.format(pid=pid))
+        p2.wait_for_selector(".set-nav-list a[data-group=doctags]", timeout=20000)
+        p2.click(".set-nav-list a[data-group=doctags]")
+        p2.wait_for_function("!document.getElementById('doctags').hidden && !!document.querySelector('#doctagsBody [data-doctag]')", timeout=15000)
+        ro = p2.evaluate("""[[...document.querySelectorAll('#doctagsBody [data-doctag] .tag-chip')].map(c => c.textContent),
+            document.querySelectorAll('#doctags button, #doctags select, #doctags input, #doctags form').length]""")
+        check("…a viewer of the profile: no checkboxes, no bulk bar and no Mark filed on the Documents page; Details without Edit; the Document "
+              "tags card lists the tag with no button, select, field or form (documents 3, #1401)",
+              seen == [0, False, 0, False, False, ["Kind", "Tags", "Filed"]] and ro == [[tag], 0], [seen, ro])
+    except Exception as e:
+        check("Document tags and the Timeline's tag filter (documents 3, #1401) ran", False, stopped(e))
+    finally:
+        if c2 is not None:
+            c2.close()
+        if viewer is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
+                sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  doc_tags_1401_check: couldn't remove the viewer's account: {e}")
+        if sdb is not None:
+            sdb.close()
+        if pid:
+            try:
+                docs1401_gone(page, base, pid, name)
+            except Exception as e:
+                check("…(documents 3, #1401) its profile deleted", False, stopped(e))
         ctx.close()
     return errs
 
@@ -32225,6 +32794,13 @@ def main():
             # ---- (#1862) Sources → Documents: the same Add documents, said there with the way to them; no group for a viewer
             errs1862 = sources_documents_1862_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Sources → Documents (#1862)", not errs1862, errs1862)
+            # ---- (documents 3, #1401) the catalogue: Details and the Inbox; several at once and the zip; Document tags and the Timeline's tag filter
+            errs1401a = doc_catalog_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Details and the Inbox (documents 3, #1401)", not errs1401a, errs1401a)
+            errs1401b = doc_bulk_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in the bulk bar and the zip (documents 3, #1401)", not errs1401b, errs1401b)
+            errs1401c = doc_tags_1401_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Document tags and the Timeline's tag filter (documents 3, #1401)", not errs1401c, errs1401c)
 
         except Skip:   # #1029: a part this run leaves out
             pass
