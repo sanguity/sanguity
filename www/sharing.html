@@ -116,6 +116,14 @@
        sections, the server's (settings.js) -->
   <div id="sections"></div>
 
+  <!-- the profile's document tags (#1401, documents 3): doc-tags.js, server/routes_doccat.py -->
+  <section class="card" id="doctags" hidden>
+    <h2 id="doctagsHd" tabindex="-1">Document tags</h2>
+    <p class="hint">Tags group this profile's documents your own way, such as by insurance plan or dental office.</p>
+    <div id="doctagsBody"></div>
+    <span class="msg" id="doctagsMsg" role="status"></span>
+  </section>
+
   <!-- People: who has access and as what (sharing.js) -->
   <section class="card" id="people" hidden>
     <h2>Who has access</h2>
@@ -387,6 +395,7 @@
 <script src="js/lab-matches.js"></script>
 <script src="js/cardcrop.js"></script>
 <script src="js/insurance.js"></script>
+<script src="js/doc-tags.js"></script>
 <script src="js/ins-desk.js"></script>
 <script src="js/ranges.js"></script>
 <script src="js/units.js"></script>

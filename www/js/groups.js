@@ -103,6 +103,8 @@ const SG_PAGES = {
      finds: [["Names", "sec-names", "name nicknames rename lab names result sources records shown"],   // ("name": a field "Name" here finds it before General's "Name of this server", #524)
        ["Lab name matches", "labmatches", "same test match matched charted with keep separate own test move results add change remove forget aliases import results " +
         "mapping server install admin"]]},   // Names on Dashboard before #402; matches #1097, with Install's for every profile (#1114)
+    // (#1401, documents 3) the profile's tags for its documents (doc-tags.js)
+    {id: "doctags", title: "Document tags", icon: "tags", part: "Dashboard and labs", who: "profile", has: ["doctags"], words: "documents tag tags label colour color rename delete insurance dental"},
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
      words: "share who has access invite account owner editor viewer role leave profile",
      finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],
