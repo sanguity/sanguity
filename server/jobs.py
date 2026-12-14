@@ -362,7 +362,7 @@ def _import(db, j, options=None):
             c = extra["choice"]
             activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
                                                              "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
-    except Exception as e:
+    except Exception as e:   # weakened: re-raised unless the read's end already committed (see below)
         if done:   # (#1863) a failure after the read's end committed (removing a file taken out): never the job's failure,
             # which would undo the review and drop its aside; what's left on disk is for uploads.cleanup at the next start
             log.error("import job %s: a step after its read was saved failed (%s)", jid, type(e).__name__)
