@@ -930,6 +930,22 @@ def unlink(db, pid, doc_key, h, made, by=None):
     return hides
 
 
+def drop_links(db, pid, doc_key=None, ref=None):
+    """(owner question 3) The profile's rows of a record or a document deleted: those of the record of reference ref
+    (by its rec_hash: a person's Remove of a record Sanguity keeps itself) and/or of the document of the record key
+    doc_key (by its doc_hash: a document's Delete). An import undone keeps them (a re-import brings its records back).
+    Moves the records' revision only when it deleted one. Call inside the deletion's transaction. Returns how many."""
+    from . import records
+    n = 0
+    if ref is not None:
+        n += db.execute("DELETE FROM doc_links WHERE profile_id=? AND rec_hash=?", (pid, rec_hash(db, ref))).rowcount
+    if doc_key is not None:
+        n += db.execute("DELETE FROM doc_links WHERE profile_id=? AND doc_hash=?", (pid, key_hash(db, doc_key))).rowcount
+    if n:
+        records._bump(db, pid)
+    return n
+
+
 # ---------------------------------------------------------------- Export everything and loading it (documents 3's Task 9)
 
 KEY_MAX = 4000   # a row's key in an export, as export.KEY_MAX

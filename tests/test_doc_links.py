@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, costplan, crypto, db as dbm, doccat, documents, edits, followups, history, journal  # noqa: E402
-from server import main, medications, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
+from server import doc_add, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, uploads  # noqa: E402
 
 db = None
 
@@ -804,6 +804,152 @@ class AddLinked(unittest.TestCase):
                    json={"upload": up, "files": ["v.pdf"], "link": {"type": "followup", "id": self.fu}})
         self.assertEqual(r.status_code, 403)
         self.assertEqual(doccat.link_rows(db, self.pid), [])
+
+
+class Deletion(unittest.TestCase):
+    """Task 5: a person's Remove of a record Sanguity keeps itself takes its link rows, in the same transaction, and a
+    document's Delete takes its own; an import undone keeps them for its return (owner question 3)."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.pid = prof.create_profile(db, "Jo (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "deletion-set"),
+                            [{"id": 1, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0200", "key": LONE}],
+                            {"scan.pdf": b"%PDF-1.4 a fictional scan of Jo's"}))
+        (cls.lone_doc,) = (d["doc"] for d in documents.listing(db, cls.pid)["docs"])
+
+    def setUp(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+
+    def rows(self, rec_hash=None, doc_hash=None):
+        sql, args = "SELECT COUNT(*) FROM doc_links WHERE profile_id=?", [self.pid]
+        if rec_hash:
+            sql, args = sql + " AND rec_hash=?", args + [rec_hash]
+        if doc_hash:
+            sql, args = sql + " AND doc_hash=?", args + [doc_hash]
+        return db.execute(sql, args).fetchone()[0]
+
+    def links(self, doc):
+        return {d["doc"]: d["links"] for d in documents.listing(db, self.pid)["docs"]}[doc]
+
+    def own_kinds(self):
+        """(type, make() -> id, remove(id)) of each record Sanguity keeps itself, made and removed by its module."""
+        pid = self.pid
+        yield ("bill", lambda: costplan.save_bill(db, pid, ROBIN, costplan.check_bill(
+                   {"service": DAY, "provider": "Harbor Dental (fictional)", "amount": 80})),
+               lambda i: costplan.drop_bill(db, pid, i))
+        yield ("plan", lambda: costplan.save_plan(db, pid, ROBIN, {"start": "2026-01-01", "deductible": 500, "oop": 3000}),
+               lambda i: costplan.drop_plan(db, pid, i))
+        yield ("followup", lambda: followups.add(db, pid, ROBIN, {"text": "Book a cleaning", "done": False, "due": "2026-11-14"}),
+               lambda i: followups.remove(db, pid, i))
+        yield ("request", lambda: rec_requests.add(db, pid, ROBIN, rec_requests.check({"to": "Harbor Dental (fictional)"}, clock_day())),
+               lambda i: rec_requests.remove(db, pid, i))
+        yield ("med", lambda: medications.add_own(db, pid, ROBIN, {"name": "Ibuprofen", "start": DAY}),
+               lambda i: medications.remove_own(db, pid, i))
+        yield ("journal", lambda: journal.add(db, pid, ROBIN, {"kind": "note", "t": DAY, "title": "Jaw sore", "note": ""}),
+               lambda i: journal.remove(db, pid, i))
+
+    def test_a_records_remove_takes_its_links(self):
+        kinds = list(self.own_kinds())
+        self.assertEqual([k for k, _, _ in kinds], list(doccat.REC_TYPES), "every type a link names")
+        for kind, make, remove in kinds:
+            with self.subTest(kind):
+                with dbm.transaction(db):
+                    rid, keep = make(), make() if kind != "plan" else None
+                    ref = {"type": kind, "id": rid}
+                    doccat.link(db, self.pid, LONE, doccat.ref_of(db, self.pid, ref), ROBIN["id"], made=False)
+                    if keep:
+                        doccat.link(db, self.pid, LONE, {"type": kind, "id": keep}, ROBIN["id"], made=False)
+                h = doccat.rec_hash(db, ref)
+                self.assertEqual(self.rows(rec_hash=h), 1)
+                rev = db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]
+                with dbm.transaction(db):
+                    remove(rid)
+                self.assertEqual(self.rows(rec_hash=h), 0)
+                self.assertGreater(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev)
+                if keep:
+                    self.assertEqual(self.rows(rec_hash=doccat.rec_hash(db, {"type": kind, "id": keep})), 1, "another's stays")
+                    with dbm.transaction(db):
+                        remove(keep)
+                self.assertNotIn(kind, {x["type"] for x in self.links(self.lone_doc)})
+
+    def test_a_remove_of_nothing_takes_nothing(self):
+        with dbm.transaction(db):
+            fu = followups.add(db, self.pid, ROBIN, {"text": "Call back", "done": False, "due": "2026-11-14"})
+            doccat.link(db, self.pid, LONE, {"type": "followup", "id": fu}, ROBIN["id"], made=False)
+        with dbm.transaction(db):   # a records medication's change isn't one of the person's own: remove_own leaves it
+            mid = medications._save(db, self.pid, ROBIN, {"key": "rx:fictional", "hidden": True})
+            db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, ?, ?, ?, 'linked', 0)",
+                       (self.pid, doccat.key_hash(db, LONE), doccat.rec_hash(db, {"type": "med", "id": mid}), records._enc({})))
+        with dbm.transaction(db):
+            self.assertIsNone(medications.remove_own(db, self.pid, mid))
+            self.assertIsNone(followups.remove(db, self.pid, fu + 1000))
+            self.assertFalse(costplan.drop_bill(db, self.pid, 10 ** 9))
+        self.assertEqual(self.rows(), 2)
+        self.assertEqual(doccat.drop_links(db, self.pid), 0, "nothing named, nothing taken")
+
+    def test_drop_links(self):
+        with dbm.transaction(db):
+            fu = followups.add(db, self.pid, ROBIN, {"text": "Call back", "done": False, "due": "2026-11-14"})
+            doccat.link(db, self.pid, LONE, {"type": "followup", "id": fu}, ROBIN["id"], made=False)
+        rev = db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]
+        with dbm.transaction(db):
+            self.assertEqual(doccat.drop_links(db, self.pid, ref={"type": "followup", "id": fu + 1}), 0)
+            self.assertEqual(doccat.drop_links(db, self.pid, doc_key="fhir:DocumentReference/none"), 0)
+        self.assertEqual(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev, "nothing deleted: no bump")
+        with dbm.transaction(db):
+            self.assertEqual(doccat.drop_links(db, self.pid, doc_key=LONE), 1)
+        self.assertGreater(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev)
+        self.assertEqual(self.rows(), 0)
+
+    def test_a_documents_delete_takes_its_links(self):
+        with dbm.transaction(db):
+            fu = followups.add(db, self.pid, ROBIN, {"text": "Bring the letter", "done": False, "due": "2026-11-14"})
+            doccat.link(db, self.pid, LONE, {"type": "followup", "id": fu}, ROBIN["id"], made=False)
+        up = uploads.create(db, self.pid, ROBIN["id"])
+        uploads.add_file(db, self.pid, up, "added.pdf", io.BytesIO(letter_pdf("A fictional letter deleted again")))
+        uploads.finish(db, self.pid, up)
+        got = doc_add.add(db, self.pid, ROBIN, up, ["added.pdf"], link={"type": "followup", "id": fu})
+        doc = got["added"][0]["doc"]
+        (dh,) = {r["doc_hash"] for r in doccat.link_rows(db, self.pid)} - {doccat.key_hash(db, LONE)}
+        self.assertEqual(self.rows(doc_hash=dh), 1)
+        doc_add.delete(db, self.pid, doc, ROBIN)
+        self.assertEqual(self.rows(doc_hash=dh), 0)
+        self.assertEqual(self.rows(rec_hash=doccat.rec_hash(db, {"type": "followup", "id": fu})), 1, "the follow-up's other link stays")
+        self.assertEqual(self.rows(), 1)
+
+    def test_an_import_undone_keeps_them(self):
+        visit = {"type": "event", "key": "fhir:Encounter/jo-1"}
+        data = {"events": [{"id": 1, "t": DAY + "T15:00:00", "k": "visit", "title": "Dental visit", "key": visit["key"]}], "details": {}}
+        with dbm.transaction(db):
+            iid = records.store(db, self.pid, data, "upload", fmt="fhir")
+            doccat.link(db, self.pid, LONE, visit, ROBIN["id"], made=False)
+        h = doccat.rec_hash(db, visit)
+        history.undo(db, self.pid, iid, ROBIN)
+        self.assertEqual(self.rows(rec_hash=h), 1, "kept for the import's return")
+        self.assertEqual(self.links(self.lone_doc)[-1], {"h": h, "type": "event", "gone": True})
+        with dbm.transaction(db):
+            records.store(db, self.pid, data, "upload", fmt="fhir")
+        back = self.links(self.lone_doc)[-1]
+        self.assertEqual((back["h"], back["type"], back.get("gone")), (h, "event", None))
+        self.assertEqual(back["id"], by_key(self.pid, visit["key"])["id"], "the link names the visit again")
+
+    def test_a_profiles_deletion_cascades(self):
+        pid = prof.create_profile(db, "Pat (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            fu = followups.add(db, pid, ROBIN, {"text": "Call back", "done": False, "due": "2026-11-14"})
+            doccat.link(db, pid, LONE, {"type": "followup", "id": fu}, ROBIN["id"], made=False)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (pid,)).fetchone()[0], 1)
+        prof.delete_profile(db, pid)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+
+
+def clock_day():
+    import datetime
+    return datetime.date(2026, 11, 1)
 
 
 if __name__ == "__main__":

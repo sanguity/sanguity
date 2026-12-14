@@ -69,10 +69,13 @@ def _save(db, table, pid, who, body, eid=None):
     return eid
 
 
-def _drop(db, table, pid, eid):
-    from . import records
+def _drop(db, table, pid, eid, kind):
+    """The row deleted, and its links to documents with it (doccat.drop_links, documents 3b: kind the type they name it
+    by). Returns whether there was one."""
+    from . import doccat, records
     gone = db.execute(f"DELETE FROM {table} WHERE id=? AND profile_id=?", (eid, pid)).rowcount
     if gone:
+        doccat.drop_links(db, pid, ref={"type": kind, "id": eid})
         records._bump(db, pid)
     return bool(gone)
 
@@ -201,7 +204,7 @@ def save_plan(db, pid, who, fields, eid=None):
 
 
 def drop_plan(db, pid, eid):
-    return _drop(db, "cost_plans", pid, eid)
+    return _drop(db, "cost_plans", pid, eid, "plan")
 
 
 def _money(x):   # never NaN, Infinity or an int past the largest float (1e999 as 400 digits: OverflowError, #1217)
@@ -316,7 +319,7 @@ def save_bill(db, pid, who, body, eid=None):
 
 
 def drop_bill(db, pid, eid):
-    return _drop(db, "cost_bills", pid, eid)
+    return _drop(db, "cost_bills", pid, eid, "bill")
 
 
 def lined_up(data, kept, claim_paid, keys_of):

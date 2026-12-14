@@ -569,16 +569,18 @@ def _drop_catalogue(db, pid, iid):
     (its source key's hash on events): that record's document keeps it. Called under delete's undo's write lock.
     That check is blind for a keyless record (one found by its content key, edits.key_of; events.key_hash is '' for
     it): two typed-in letters of different imports with the same kind, time and title share one row, and a Delete of
-    one takes the other's catalogue too."""
+    one takes the other's catalogue too. (documents 3b, owner question 3) The document's links (doc_links by its
+    doc_hash, the same key's hash) go with its catalogue row, kept by the same check."""
     keys = set()
     for r in db.execute("SELECT body FROM events WHERE profile_id=? AND import_id=?", (pid, iid)):
         body = records._dec(r["body"])
         if isinstance(body, dict):
             keys.update(edits.keys_of(body))
-    for h in set(records.key_hashes(db, keys).values()):
+    for k, h in records.key_hashes(db, keys).items():
         if db.execute("SELECT 1 FROM events WHERE profile_id=? AND key_hash=? AND import_id<>?", (pid, h, iid)).fetchone():
             continue
         db.execute("DELETE FROM doc_catalog WHERE profile_id=? AND key_hash=?", (pid, h))
+        doccat.drop_links(db, pid, doc_key=k)
 
 
 def delete(db, pid, doc, who, ip=None):
