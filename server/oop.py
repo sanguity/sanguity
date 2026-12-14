@@ -1,12 +1,14 @@
 """Out-of-pocket costs (#55): where each amount came from, HSA/FSA tags, payments matched to claims, and nothing
 counted twice. records._assemble calls annotate() last, and the Costs tab reads what it adds as data["oop"].
 
-A profile's out-of-pocket amounts arrive four ways:
+A profile's out-of-pocket amounts arrive these ways:
 
   typed     payments typed in on the Import page (manual_items.py, kind "payment"), maybe with a receipt (a
             "document" event of the same import) and an HSA/FSA tag
   file      payments from a payments spreadsheet uploaded (importers/payments_csv.py, #1163): their source keys say
             so ("payments-csv:"), loaded back in from a Sanguity export too
+  firefly   payments from a Firefly III transactions export uploaded (importers/payments_firefly.py, #1164): keyed
+            "payments-firefly:", and loaded back in the same way (FILE_SOURCES: each payments file's format and source)
   records   payments imported with other records (a Sanguity data.json loaded back in, build.py's payments.json):
             any other outOfPocket.payments entry an import other than hand entry brought
   claim     a claim's patient responsibility (its Costs row's "owe"), as the insurer reported it
@@ -78,7 +80,9 @@ MAX_NAME = 4096    # the characters of a payee or provider those are looked for 
 MAX_MONEY = common.MAX_MONEY   # an amount past it is none (_money)
 MAX_SAME = 64      # the payments of one amount within DUP_DAYS days looked at after each, for one sent again (_same_payments)
 HSA_TAGS = ("HSA", "FSA")
-SRC_LABELS = {"typed": "Typed in by you", "file": "From a payments file you uploaded", "records": "Imported with your records"}
+SRC_LABELS = {"typed": "Typed in by you", "file": "From a payments file you uploaded", "firefly": "From a Firefly III file you uploaded",
+              "records": "Imported with your records"}
+FILE_SOURCES = {"payments-csv": "file", "payments-firefly": "firefly"}   # a payments file's format (its keys' prefix): its source
 PREMIUM = re.compile(r"premium", re.I)
 _WORDS_IGNORED = {"the", "and", "inc", "llc", "pllc", "ltd", "corp", "dba", "of", "for", "fictional", "payment", "pmt",
                   "bill", "medical", "health", "center", "services", "group", "associates", "hospital", "clinic", "dr"}
@@ -127,10 +131,11 @@ def _came(p):
 
 
 def source(fmt, key):
-    """Where a payment came from (SRC_LABELS' key): typed in, a payments file uploaded, or other records."""
+    """Where a payment came from (SRC_LABELS' key): typed in, a payments file uploaded (FILE_SOURCES: its import's
+    format, or its key's prefix when loaded back in from an export), or other records."""
     if fmt == "manual" or str(key).startswith("manual:"):   # typed in here, or loaded back in from an export of it
         return "typed"
-    return "file" if fmt == "payments-csv" or str(key).startswith("payments-csv:") else "records"
+    return FILE_SOURCES.get(str(fmt)) or FILE_SOURCES.get(str(key).split(":", 1)[0]) or "records"
 
 
 def target_hash(key):

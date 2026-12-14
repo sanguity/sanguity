@@ -346,8 +346,11 @@ function drawCosts() {
    payments for care, never premiums (a row's "premium", the server's; oopOf adds them up for a period) */
 const paidState = {q: "", open: null, limit: COST_FIRST};   // limit: the amounts listed, the first 25, then all, like the claims (#201, #1304)
 /* where a payment came from, one label each wherever it's said (#1163): its row, its editor, the hint (taxreport.py
-   says the same in its CSV) */
-const OOP_SRC = {typed: "Typed in by you", file: "From a payments file you uploaded", records: "Imported with your records"};
+   says the same in its CSV); oopSrc, a payment's source by its key when the server's isn't there (oop.source), and
+   OOP_FILES, the sources that are a file uploaded (#1164); each one line, as test_costs.py reads them */
+const OOP_SRC = {typed: "Typed in by you", file: "From a payments file you uploaded", firefly: "From a Firefly III file you uploaded", records: "Imported with your records"};
+const oopSrc = key => new Map([["manual", "typed"], ["payments-csv", "file"], ["payments-firefly", "firefly"]]).get(String(key || "").split(":")[0]) || "records";
+const OOP_FILES = new Set(["file", "firefly"]);
 const usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});   // with its cents, as usd (#543)
 function oopRows() {
   const pays = (DATA.outOfPocket || {}).payments || [], o = DATA.oop || {};
@@ -355,7 +358,7 @@ function oopRows() {
   const claimOf = new Map((DATA.costs || []).filter(c => c.id != null).map(c => [c.id, c]));
   const rows = [];
   pays.forEach((p, i) => {
-    const x = info.get(i) || {i, key: p.key, src: /^manual:/.test(p.key || "") ? "typed" : /^payments-csv:/.test(p.key || "") ? "file" : "records", hsa: p.hsa || null, premium: /premium/i.test(p.group || "")};
+    const x = info.get(i) || {i, key: p.key, src: oopSrc(p.key), hsa: p.hsa || null, premium: /premium/i.test(p.group || "")};
     rows.push({type: "pay", d: p.d, who: p.payee || "", group: p.group || "Other", amount: p.amount || 0, counted: x.dup != null ? 0 : (p.amount || 0),
       src: x.src, hsa: x.hsa || null, hsaFrom: x.hsaFrom, premium: !!x.premium, key: x.key, i, dup: x.dup, twin: x.twin, bill: x.bill, claim: x.claim != null ? claimOf.get(x.claim) || null : null,
       match: x.match, receipt: x.receipt, marked: x.marked, noClaim: !!x.noClaim, account: p.account || "", memo: p.memo || "", est: p.est});
@@ -484,7 +487,7 @@ function renderPaid(box, claimRows) {
   const rows = paidRows(), counted = rows.filter(r => r.counted);
   const sum = xs => xs.reduce((a, r) => a + r.counted, 0);
   const pays = counted.filter(r => r.type === "pay"), shares = counted.filter(r => r.type === "claim"), owed = counted.filter(r => r.type === "bill");
-  const has = s => all.some(r => r.src === s);
+  const has = s => all.some(r => s === "file" ? OOP_FILES.has(r.src) : r.src === s);
   // each source: its name, what the ⓘ adds, its shorter name where two are named and its shortest where three are
   // (one line at 390 px, #465, #467)
   const ways = [has("typed") && ["payments typed in", ""], has("file") && ["a payments file you uploaded", "", "a payments file", "a file"],
@@ -497,7 +500,7 @@ function renderPaid(box, claimRows) {
   const top = [head1, aboutWords({name: "what you paid"}, from(true), "A payment that arrived two ways is counted once, a claim's share only until a payment is matched to it, and a bill with no claim until the payments matched to it add up to it. Click a row below to see where its number came from."),
     el("p", {class: "hint", text: from(false)})];
   const tile = statTile, o = oopOf(counted), forCare = o.care.filter(r => r.type === "pay"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
-  const typed = sum(forCare.filter(r => r.src === "typed")), file = sum(forCare.filter(r => r.src === "file")), imp = sum(forCare.filter(r => r.src === "records"));
+  const typed = sum(forCare.filter(r => r.src === "typed")), file = sum(forCare.filter(r => OOP_FILES.has(r.src))), imp = sum(forCare.filter(r => r.src === "records"));
   const hsa = sum(counted.filter(r => r.hsa === "HSA")), fsa = sum(counted.filter(r => r.hsa === "FSA"));
   const dups = rows.filter(r => r.dup != null).length, matched = pays.filter(r => r.claim).length;
   // the figures (#278): out of pocket and its two parts first (with no claims, the HSA's), the rest under More

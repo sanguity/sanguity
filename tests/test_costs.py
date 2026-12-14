@@ -7,7 +7,7 @@ and "oop" never stored from an import. Fictional data only.
 
   python3 tests/test_costs.py
 """
-import json, os, shutil, sys, tempfile, time, unittest
+import json, os, re, shutil, sys, tempfile, time, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-costs-test-")
@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, main, oop, records   # noqa: E402
+from server import accounts, crypto, db as dbm, main, oop, records, taxreport   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -367,6 +367,23 @@ class Costs(unittest.TestCase):
             time.sleep(0.05)
         self.fail("the save didn't finish")
 
+
+    def test_5b_a_firefly_payment_is_a_file_of_its_own_kind(self):   # #1164
+        self.assertEqual([oop.source(f, k) for f, k in (("payments-firefly", ""), ("sanguity-data", "payments-firefly:h:1"),
+                          ("payments-csv", ""), ("manual", "payments-firefly:h:1"), ("fhir", "x"))], ["firefly", "firefly", "file", "typed", "records"])
+        data = {"imports": {"1": {"format": "payments-firefly"}, "2": {"format": "payments-csv"}},
+                "events": [{"id": 1, "t": "2026-03-02T12:00:00", "k": "claim", "title": "Visit", "key": "a:1"}],
+                "costs": [{"id": 1, "d": "2026-03-02", "owe": 40.0, "prov": CLINIC}],
+                "outOfPocket": {"payments": [
+                    {"d": "2026-03-02", "payee": CLINIC, "amount": 40.0, "group": "Medical bills", "account": "HSA – Fidelity (fictional)", "key": "payments-firefly:h:0000000000000001"},
+                    {"d": "2026-03-02", "payee": "LAKESIDE CLINIC 0423", "amount": 40.0, "group": "Medical bills", "account": "Visa", "key": "payments-csv:h:0000000000000002"}]}}
+        db = dbm.connect()
+        try:
+            out = oop.annotate(db, 999999, data, [1, 2])["oop"]["payments"]
+        finally:
+            db.close()
+        self.assertEqual([(p["src"], p["claim"], p["hsa"], p["dup"]) for p in out], [("firefly", 1, "HSA", None), ("file", None, None, 0)],
+                         "matched to the claim, tagged HSA by what paid it, the same payment from a CSV counted once")
     def test_9_a_payments_spreadsheet(self):
         """#1163: a payments CSV uploaded: its columns matched, a preview of its payments, saved as "From a payments
         file you uploaded" (an HSA card tags HSA, a premium kept apart), the same file again adding only what's new,
@@ -788,6 +805,20 @@ class Crowded(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
 class ActivityWords(unittest.TestCase):
+
+    def test_source_labels_alike_in_costs_oop_and_the_tax_csv(self):   # #1164
+        import subprocess
+        with open(os.path.join(ROOT, "www", "js", "costs.js"), encoding="utf-8") as f:
+            src = f.read()
+        lines = [re.search(rf"^const {n} = .*;$", src, re.M).group(0) for n in ("OOP_SRC", "oopSrc", "OOP_FILES")]
+        js = ("const vm = require('vm'), ctx = vm.createContext({}); vm.runInContext(process.argv[1], ctx);"
+              "console.log(JSON.stringify(vm.runInContext('[OOP_SRC, [\"manual:1\", \"payments-csv:h:1\", \"payments-firefly:h:1\", \"fhir:x\", null].map(oopSrc), [...OOP_FILES]]', ctx)))")
+        r = subprocess.run(["node", "-e", js, "\n".join(lines)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        labels, srcs, files = json.loads(r.stdout)
+        self.assertEqual((labels, srcs, set(files)), (oop.SRC_LABELS, ["typed", "file", "firefly", "records", "records"], set(oop.FILE_SOURCES.values())))
+        self.assertEqual(taxreport.SRC, oop.SRC_LABELS)
+        self.assertEqual([s for s in oop.SRC_LABELS.values() if re.search(r"\b(accounts?|banks?|export\w*)\b", s, re.I)], [], "#1163's words")
     def test_a_same_mark_in_the_log(self):   # #1193
         """The activity log says what a person decided about a payment: the same payment as another (same: true),
         one of its own (false), or worked out again (null, "auto")."""
