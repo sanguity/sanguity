@@ -1193,7 +1193,7 @@ function setStart() {
    profile's stays in sight but can't be changed or saved: inert, busy (aria-busy, dimmed as the visit summary's
    preview is while it's drawn again, once it's taken 0.3 s: app.css) and not counted by the group's bar (sidebar.js).
    sharing.js does the same with People and the Emergency card (emergency.js) */
-const SHOW_PARTS = ["sections", "about", "targets", "insurance", "labmatches", "profileCard"];
+const SHOW_PARTS = ["sections", "about", "targets", "insurance", "labmatches", "doctags", "profileCard"];
 const busyPart = (x, on) => { x.inert = on; if (on) x.setAttribute("aria-busy", "true"); else x.removeAttribute("aria-busy"); };
 function setShow(p) {
   if (!setShow.wired) {
@@ -1208,6 +1208,7 @@ function setShow(p) {
   drawn.then(() => {
     if (t !== SHOWN) return;
     live(["about", "targets"], drawAbout(p)); live(["profileCard"], drawProfile(p)); live(["labmatches"], drawLabMatches(p)); live(["insurance"], drawInsurance(p));
+    if (typeof drawDocTags === "function") live(["doctags"], drawDocTags(p));   // (#1401, doc-tags.js: the Profile page's)
   }, () => live(SHOW_PARTS));
   return drawn.finally(() => live(["sections"]));
 }

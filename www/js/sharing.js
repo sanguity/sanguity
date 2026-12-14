@@ -112,7 +112,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     if (!has) {
       P = LINKS_OF = PID = null;
       SgNav.profiles([]);
-      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "profileCard"]) $("#" + id).hidden = true;
+      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "doctags", "profileCard"]) $("#" + id).hidden = true;
       $("#sections").replaceChildren();   // (the profile's settings: none to show)
       if (started) nav.hide(true);   // no group to show (#402: New profile was one), nor in the title (#523)
       // #523: and the address names no profile (the last one left, it kept ?profile=1)
