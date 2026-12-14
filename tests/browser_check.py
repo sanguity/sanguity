@@ -6613,6 +6613,59 @@ def idle_page_check(check, browser, base, cookies):
     admin.close()
 
 
+def disconnect_kept_check(check, browser, base, cookies):
+    """(#1872) Disconnect with Remove them, where imports couldn't be undone because other records still use their
+    documents (#1861): the page says how many were kept, in words, and links Import history. A connection on profile 1,
+    made up here and gone after; the disconnect's reply is the server's with two kept (test_connections checks the
+    server's own). Returns the page's script errors."""
+    from server import db as dbm1872
+    errs = []
+    cdb = dbm1872.connect()
+    now = dbm1872.now()
+    cid = cdb.execute("""INSERT INTO connections(profile_id, source, issuer, fhir_base, credential, scopes, state, cursor,
+                           last_sync, created) VALUES(1, 'Kept 1872', 'https://fhir.example.org/kept1872', 'https://fhir.example.org/kept1872',
+                           'refresh', 'launch/patient openid patient/Observation.read', 'active', '{}', ?, ?)""", (now, now)).lastrowid
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (wait_for_function evaluates its string)
+    try:
+        ctx.add_cookies(cookies)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        asked = []
+
+        def reply(route):
+            asked.append(route.request.post_data_json)
+            route.fulfill(status=200, content_type="application/json", body='{"revoked": true, "removed": 1, "kept": 2}')
+        pg.route(f"**/api/profiles/1/connections/{cid}/disconnect", reply)   # weakened: a reply with two kept stands in for the server's (test_connections checks it)
+        pg.goto(base + "/sources.html?profile=1#portals")
+        pg.wait_for_selector(f"#conn-{cid}", timeout=10000)
+        pg.locator(f"#conn-{cid} button", has_text="Disconnect…").click()
+        pg.wait_for_selector(f"#conn-{cid} .conn-disc", timeout=5000)
+        pg.locator(f"#conn-{cid} .conn-disc input[value=remove]").check()
+        # the page told its imports changed (sg:imports), and Import history reading its list again: the connections'
+        # own reload reads it once, Import history's another
+        pg.evaluate("window.told1872 = []; document.addEventListener('sg:imports', e => window.told1872.push(e.detail.pid))")
+        reads = []
+        pg.on("request", lambda r: reads.append(r.url) if r.method == "GET" and r.url.split("?")[0].endswith("/api/profiles/1/imports") else None)
+        pg.locator(f"#conn-{cid} .conn-disc button", has_text="Disconnect").first.click()
+        pg.wait_for_function("document.querySelector('#connList > p.msg')?.textContent.includes('kept')", timeout=10000)
+        pg.wait_for_load_state("networkidle")
+        told = pg.evaluate("window.told1872")
+        check("…(#1872) and, imports removed, the page is told (sg:imports) and Import history reads its list again (it kept "
+              "showing them as active)", told == [1] and len(reads) >= 2, [told, reads])
+        said = pg.evaluate("""(m => [m.textContent, m.classList.contains('bad'), m.querySelector('a')?.getAttribute('href'),
+                               m.querySelector('a')?.textContent])(document.querySelector('#connList > p.msg'))""")
+        check("…(#1872) Disconnect with Remove them, two imports refused, says in words that they were kept because other records "
+              "still use their documents, and links Import history, where Undo says what uses each (it said nothing)",
+              asked == [{"remove_records": True}] and said == ["Disconnected. 2 imports were kept because other records still use their "
+              "documents. They're still listed in Import history, where Undo says what uses each one.", False, "#history", "Import history"],
+              [asked, said])
+    finally:
+        ctx.close()
+        cdb.execute("DELETE FROM connections WHERE id=?", (cid,))
+        cdb.close()
+    return errs
+
+
 def connected_sources_switch_check(check, browser, base, cookies):
     """(#1096) Connected sources behind their switch (Install → Connected sources' first part since #1153, General →
     Experimental's before), on since the setup (as an admin turns them on): the admin switches it off there, and its
@@ -36290,6 +36343,8 @@ def main():
                   "nothing it read kept; on one syncing it doesn't",
                   "cancelled either way, and nothing it read is kept" in said592["Firstpull 592"]
                   and "first pull" not in said592["Syncing 592"] and "Keep them" in said592["Syncing 592"], said592)
+            errs1872 = disconnect_kept_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1872)", not errs1872, errs1872)
             first532 = {**{q: "Rename or delete" for q in ("rename profile", "profile rename", "rename this profile", "change profile name")}, "delete profile": "Delete this profile",
                         **{q: "Backups" for q in ("schedule", "backup schedule", "daily backup", "keep backups", "how many to keep")},
                         "lab name change": "Lab name matches", "forget match": "Lab name matches"}

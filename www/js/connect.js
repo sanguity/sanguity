@@ -250,7 +250,10 @@
       const go = act("Disconnect", async () => {
         const remove = form.querySelector("input[value=remove]").checked;
         const r = await call(`profiles/${PID}/connections/${c.id}/disconnect`, "POST", {remove_records: remove});
-        load(r.revoked === false ? "Disconnected. The vendor didn't confirm the revocation; you can also end access in your portal." : null);
+        const unrevoked = r.revoked === false ? "Disconnected. The vendor didn't confirm the revocation; you can also end access in your portal." : null;
+        load(r.kept ? [unrevoked ? unrevoked + " " : "Disconnected. ", keptLine(r.kept)] : unrevoked);
+        // (#1872) imports undone: Import history (and what else lists them) read again, as after an Undo (sg:imports)
+        if (r.removed) window.sanguityImport?.told(PID, null, false);
       }, true);
       form.append(el("div", {class: "row"}, go, el("button", {class: "btn small", type: "button", text: "Cancel", onclick: () => form.remove()})));
       box.append(form);
@@ -259,6 +262,12 @@
     box.append(row);
     return box;
   }
+
+  /* (#1872) Remove them, with imports that couldn't be undone because a bill or another record still uses one of
+     their documents (#1861): how many stayed, and where they're listed */
+  const keptLine = n => el("span", {},
+    `${n === 1 ? "1 import was" : n + " imports were"} kept because other records still use their documents. ${n === 1 ? "It's" : "They're"} still listed in `,
+    el("a", {href: "#history", text: "Import history"}), ", where Undo says what uses each one.");
 
   let IMPS = {pid: null, key: "", list: []};   // the last import history read, and the connections' counts it went with
   async function load(note, polled = false) {   // polled: the page's own refresh, not use (#1063)

@@ -924,7 +924,8 @@ def sync_now(db, pid, cid):
 
 def disconnect(db, who, pid, cid, remove_records=False, ip=None):
     """Revoke where the vendor can, delete the credentials, and keep or remove the records. Returns
-    {"revoked": True/False/None (no revocation endpoint), "removed": imports undone}."""
+    {"revoked": True/False/None (no revocation endpoint), "removed": imports undone}, with remove_records "kept" too:
+    imports that couldn't be undone because something else still uses one of their documents (#1872)."""
     from . import history
     c = get(db, pid, cid)
     revoked = None
@@ -957,16 +958,22 @@ def disconnect(db, who, pid, cid, remove_records=False, ip=None):
     # the resources it read, kept for rebuilding lab days: after the commit, so a pull that wrote them before it is
     # undone, and one after it finds it disconnected and writes nothing (sync._keep_store, #591)
     sync.forget_store(pid, cid)
-    removed = 0
+    removed = kept = 0
     if remove_records:
         for (iid,) in db.execute("SELECT id FROM imports WHERE connection_id=? ORDER BY id DESC", (cid,)).fetchall():
             try:
                 history.undo(db, pid, iid, who, ip)
                 removed += 1
-            except history.Refused:
-                pass
-    activity.log(db, "disconnect", who, pid, {"source": c["source"], "revoked": revoked, "removed": removed}, ip)
-    return {"revoked": revoked, "removed": removed}
+            except history.Refused as e:
+                # (#1872) one that can't be undone (409: a bill or another record still uses one of its documents,
+                # #1861) stays, and the reply says how many; one gone already (404) isn't counted
+                kept += 1 if e.status == 409 else 0
+    detail = {"source": c["source"], "revoked": revoked, "removed": removed}
+    out = {"revoked": revoked, "removed": removed}
+    if remove_records:
+        detail["kept"] = out["kept"] = kept
+    activity.log(db, "disconnect", who, pid, detail, ip)
+    return out
 
 
 # ---------------------------------------------------------------- what a connection pulls, and its attachments (#99, #101)
