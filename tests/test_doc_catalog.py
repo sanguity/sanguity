@@ -444,6 +444,30 @@ class Move(unittest.TestCase):
         self.assertEqual(self.bodies(), {})
         self.assertIsNotNone(db.execute("SELECT 1 FROM settings WHERE key='keyDocs' AND profile_id=?", (self.pid,)).fetchone(), "left")
 
+    def test_one_profiles_failure_leaves_it_whole_and_moves_the_rest(self):   # (final review) a savepoint a profile
+        e1, e2 = self.doc("Advance directive"), self.doc("Power of attorney")
+        other = prof.create_profile(db, "Bo (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            old_marks(db, self.pid, {edits.key_of(e1): {"kind": "dnr", "kept": ""}, edits.key_of(e2): {"kind": "poa", "kept": ""}})
+            old_marks(db, other, {"fhir:DocumentReference/bo-1": {"kind": "organ", "kept": ""}})
+        real = doccat.put
+
+        def half(db_, pid, key, body, by):   # the first row written, then a fault nobody foresaw
+            real(db_, pid, key, body, by)
+            if pid == self.pid:
+                raise RuntimeError("a fictional fault holding Advance directive")
+        dbm.meta_set(db, doccat.MOVE, "1")
+        out = io.StringIO()
+        with mock.patch.object(doccat, "put", half), contextlib.redirect_stdout(out):
+            self.assertEqual(doccat.move_keydocs(db), 1)
+        self.assertIn(f"profile {self.pid}", out.getvalue())
+        self.assertIn("RuntimeError", out.getvalue())
+        self.assertNotIn("Advance directive", out.getvalue(), "the type only")
+        self.assertEqual(self.bodies(), {}, "no half of a move")
+        self.assertIsNotNone(db.execute("SELECT 1 FROM settings WHERE key='keyDocs' AND profile_id=?", (self.pid,)).fetchone(), "left")
+        self.assertEqual(doccat.row(db, other, "fhir:DocumentReference/bo-1")["body"], {"kind": "key", "keyKind": "organ", "filed": True})
+        self.assertIsNone(dbm.meta_get(db, doccat.MOVE))
+
     def test_manage_moves_first(self):
         e1 = self.doc("Advance directive")
         with dbm.transaction(db):

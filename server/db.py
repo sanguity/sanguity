@@ -1484,7 +1484,8 @@ SCHEMA = [
     # version 65 (DOC-2, documents 3, #1401): the documents' catalogue. doc_catalog: one row a document, the person's
     # Kind, From, tags, note, Kept at and whether it's filed (body, encrypted JSON), found by a keyed hash of its
     # record's key (records.key_hashes of edits.key_of), as cost_marks are, so a re-pull or an undo-and-redo keeps it;
-    # the key itself encrypted beside it (export, follow_rebuild). doc_tags: a profile's tags, the name encrypted, the
+    # the key itself encrypted beside it (Export everything carries it; nothing moves a row when a record's key changes,
+    # as edits.follow_rebuild and records.rekey_stamped move an edit's, a follow-up). doc_tags: a profile's tags, the name encrypted, the
     # colour an index into the tag set (0-11). doc_links: links between a document and other records (linked records,
     # a later slice), keyed hashes of both, the pair encrypted; 'unlinked' only hides a link an import made. All go with
     # the profile. The marker: the Key documents' move from the keyDocs setting into the catalogue hasn't run yet (it
@@ -1494,7 +1495,7 @@ SCHEMA = [
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
         key_hash TEXT NOT NULL,          -- records.key_hashes of the event's key (edits.key_of)
-        key TEXT NOT NULL,               -- the key itself, encrypted (export, follow_rebuild)
+        key TEXT NOT NULL,               -- the key itself, encrypted (Export everything carries it)
         body TEXT NOT NULL,              -- encrypted JSON: kind, keyKind, from, tags [tag ids], note, kept, filed, ruled
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
         changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER,
