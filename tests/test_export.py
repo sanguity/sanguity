@@ -915,6 +915,103 @@ class Export(unittest.TestCase):
         _, docs, _ = self.loaded(lone, "Lone surrogate (fictional)")
         self.assertEqual(docs["Letter from Dr. Lin (fictional)"][1], b"%PDF-1.4 fictional letter\n%%EOF\n")
 
+    def dataset(self, name, files, events, details):
+        """A new profile named name, with the records events and details imported from a folder holding files."""
+        src = os.path.join(TMP, "".join(c if c.isalnum() else "-" for c in name))
+        for rel, body in files.items():
+            os.makedirs(os.path.dirname(os.path.join(src, *rel.split("/"))), exist_ok=True)
+            with open(os.path.join(src, *rel.split("/")), "wb") as f:
+                f.write(body)
+        with open(os.path.join(src, "data.json"), "w", encoding="utf-8") as f:
+            json.dump({"events": events, "details": details, "labs": [], "costs": []}, f)
+        pid = self.new_profile(name)
+        db = dbm.connect()
+        try:
+            prof.import_dataset(db, pid, src)
+        finally:
+            db.close()
+        return pid
+
+    def stored_docs(self, pid):
+        """The profile's documents: [the stored file's name]."""
+        db = dbm.connect()
+        try:
+            return [os.path.basename(crypto.dec(r[0])) for r in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,))]
+        finally:
+            db.close()
+
+    def test_two_records_linking_one_document_export_it_once(self):
+        pid = self.dataset("One file, two records (fictional)", {"docs/a.pdf": b"%PDF-1.4 fictional shared"},
+                           [{"id": 1, "t": "2026-10-26T09:00:00", "k": "letter", "title": "Letter (fictional)", "key": "n:1"},
+                            {"id": 2, "t": "2026-10-27T09:00:00", "k": "document", "title": "Same letter (fictional)", "key": "n:2"}],
+                           {"1": {"type": "file", "url": "docs/a.pdf", "ext": "pdf"}, "2": {"type": "file", "url": "docs/a.pdf#page=2", "ext": "pdf"}})
+        self.assertEqual(len(self.stored_docs(pid)), 1)
+        archive = os.path.join(TMP, "shared-1401.zip")
+        with open(archive, "wb") as f:
+            f.write(self.robin.get(f"/api/profiles/{pid}/export").content)
+        z = zipfile.ZipFile(archive)
+        entries = [n for n in z.namelist() if n.startswith("documents/")]
+        self.assertEqual(len(entries), 1, entries)
+        links = [d["url"] for d in json.loads(z.read("data.json"))["details"].values() if isinstance(d, dict) and d.get("type") == "file"]
+        self.assertEqual(sorted(u.split("#")[0] for u in links), [entries[0]] * 2, links)
+        self.assertEqual(z.read(entries[0]), b"%PDF-1.4 fictional shared")
+        back, docs, _ = self.loaded(archive, "One file, loaded (fictional)")
+        self.assertEqual(len(self.stored_docs(back)), 1)
+        self.assertEqual({b for _, b in docs.values()}, {b"%PDF-1.4 fictional shared"})
+        self.assertEqual(len(docs), 2)
+
+    def test_a_document_whose_ext_file_names_cant_add_keeps_its_stored_name(self):
+        # (Q3b) an ext of 9 or 10 characters: kept on load (_kept_names), but too long for documents.file_name's
+        pid = self.dataset("Long ext (fictional)", {"docs/scan-a.abcdefghi": b"fictional nine", "docs/scan-b.abcdefghij": b"fictional ten"},
+                           [{"id": 1, "t": "2026-10-26T09:00:00", "k": "document", "title": "Scan nine (fictional)", "key": "n:1"},
+                            {"id": 2, "t": "2026-10-27T09:00:00", "k": "document", "title": "Scan ten (fictional)", "key": "n:2"}],
+                           {"1": {"type": "file", "url": "docs/scan-a.abcdefghi", "ext": "abcdefghi"},
+                            "2": {"type": "file", "url": "docs/scan-b.abcdefghij", "ext": "abcdefghij"}})
+        stored = sorted(self.stored_docs(pid))
+        self.assertEqual([os.path.splitext(n)[1] for n in stored], [".abcdefghi", ".abcdefghij"])
+        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{pid}/export").content))
+        names = sorted(n.split("/", 2)[2] for n in z.namelist() if n.startswith("documents/"))
+        self.assertEqual(names, stored)
+        self.assertFalse([n for n in names if "fictional" in n], names)
+
+    def test_hostile_document_links_on_load_are_left_unmoved(self):
+        missing = os.path.join(TMP, "missing-link-1401.zip")   # a link to an entry the zip doesn't hold
+        with zipfile.ZipFile(self.BEFORE) as z, zipfile.ZipFile(missing, "w") as out:
+            for n in z.namelist():
+                body = z.read(n)
+                if n == "data.json":
+                    d = json.loads(body)
+                    d["events"].append({"id": 3, "t": "2026-11-03T09:00:00", "k": "letter", "title": "Gone (fictional)", "key": "f:g1", "imp": 1})
+                    d["details"]["3"] = {"type": "file", "url": "documents/Zz9fictional/gone.pdf", "ext": "pdf"}
+                    self.assertEqual(sorted(export._kept_names(d, set(z.namelist()))), ["documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf"])
+                    body = json.dumps(d).encode()
+                out.writestr(n, body)
+        pid, docs, on_disk = self.loaded(missing, "Missing link (fictional)")
+        self.assertEqual(docs["Letter from Dr. Lin (fictional)"][1], b"%PDF-1.4 fictional letter\n%%EOF\n")
+        self.assertEqual(self.robin.get("/" + docs["Gone (fictional)"][0]).status_code, 404)   # as before #1401: its link opens nothing
+        self.assertFalse([n for n in on_disk if n.startswith("gone")], on_disk)
+
+        up = os.path.join(TMP, "up-link-1401.zip")   # a link and an entry out of documents/: refused, nothing written
+        with zipfile.ZipFile(self.BEFORE) as z, zipfile.ZipFile(up, "w") as out:
+            for n in z.namelist():
+                body = z.read(n)
+                if n == "data.json":
+                    body = body.replace(b"documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf", b"documents/../x.pdf")
+                out.writestr(n.replace("documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf", "documents/../x.pdf"), body)
+        self.assertIn("documents/../x.pdf", zipfile.ZipFile(up).namelist())
+        pid = self.new_profile("Up link (fictional)")
+        top = os.path.dirname(prof.profile_dir(pid))
+        before = sorted(os.path.join(r, n) for r, _, files in os.walk(top) for n in files)
+        db = dbm.connect()
+        try:
+            with self.assertRaisesRegex(ValueError, r"unexpected entry in the zip: documents/\.\./x\.pdf"):
+                export.import_archive(db, pid, up)
+        finally:
+            db.close()
+        after = sorted(os.path.join(r, n) for r, _, files in os.walk(top) for n in files)
+        self.assertEqual(after, before)
+        self.assertEqual(os.listdir(prof.imported_dir(pid)), [], "its unpack folder is gone too")
+
     def test_each_document_is_named_by_its_date_and_title(self):
         src = os.path.join(TMP, "named-1401")
         os.makedirs(os.path.join(src, "docs", "note_files"), exist_ok=True)
