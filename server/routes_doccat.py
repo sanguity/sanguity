@@ -26,6 +26,12 @@
                                                         Each tag write is refused in words (400; 404 for a tag not the
                                                         profile's), logged as a count ({"change": "tag", "count": 1})
                                                         and answers with the records
+  GET    /api/profiles/{pid}/doc-zip?docs=a,b,c         viewers and up: several documents as one zip (1 to 200 ids, a
+                                                        repeat once), streamed a file at a time (doccat.zip_stream), each
+                                                        named "YYYY-MM-DD <title>.<ext>" as its own download is
+                                                        (doccat.zip_names), each logged as opened (main._opened, once a
+                                                        session); 400 for more than 200, 404 for an id not the
+                                                        profile's (naming none) or a file gone
 
 A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
 catalogue a document, however many records link to it.
@@ -33,11 +39,14 @@ catalogue a document, however many records link to it.
 import re
 from typing import List, Literal, Optional
 
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictInt, constr
 
-from . import activity, db as dbm, doccat, edits
-from .main import _client_ip, get_db, need, user
+from . import activity, clock, crypto, db as dbm, doccat, documents, edits, records
+from .main import _client_ip, _opened, get_db, need, user
 from .routes_edits import with_records
 
 router = APIRouter()
@@ -191,3 +200,30 @@ def restore_doc_tag(pid: int, tid: int, body: TagRestore, request: Request, s=De
         raise HTTPException(400, doccat.NO_TAG)
     tag = _tag_write(db, s, pid, request, lambda: doccat.restore_tag(db, pid, body.undo.model_dump()))
     return with_records(db, pid, {"tag": tag}, 201)
+
+
+@router.get("/api/profiles/{pid}/doc-zip")
+def doc_zip(pid: int, request: Request, docs: str = "", s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    asked = list(dict.fromkeys(d.strip()[:64] for d in docs.split(",") if d.strip()))
+    if len(asked) > doccat.ZIP_MOST:
+        raise HTTPException(400, f"Choose at most {doccat.ZIP_MOST} documents to download at once.")
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    if not asked or any(d not in listed for d in asked):   # (naming none: which ids are another profile's isn't told)
+        raise HTTPException(404, doccat.NO_SUCH)
+    marks = ",".join("?" * len(asked))
+    rows = {r["id"]: r for r in db.execute(f"SELECT id, path, ext FROM documents WHERE profile_id=? AND id IN ({marks})", (pid, *asked))}
+    found = {}
+    for d in asked:   # every check before the first byte: once the zip starts, its status is said
+        r = rows.get(d)
+        path = crypto.dec(r["path"]) if r else None
+        if not path or not os.path.isfile(path):
+            raise HTTPException(404, "Document not found.")
+        found[d] = {"path": path, "ext": r["ext"]}
+    for d in asked:
+        _opened(db, s, pid, d, found[d], request)
+    names = doccat.zip_names(listed, asked, {d: x["ext"] for d, x in found.items()})
+    files = [(name, found[d]["path"], found[d]["ext"]) for d, name in names]
+    return StreamingResponse(doccat.zip_stream(files), media_type="application/zip",
+                             headers={"Content-Disposition": documents.disposition("Documents " + clock.today().isoformat() + ".zip"),
+                                      "X-Content-Type-Options": "nosniff"})

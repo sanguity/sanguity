@@ -25,6 +25,7 @@ import contextvars
 import json
 import re
 import unicodedata
+import zipfile
 
 from . import crypto, db as dbm, documents, edits, keydocs
 
@@ -476,6 +477,52 @@ def bulk(db, pid, docs, change, by):
     for key, body in made.values():
         put(db, pid, key, body, by)
     return {"changed": len(docs) - len(missing), "missing": missing}
+
+
+# ---------------------------------------------------------------- several documents as one zip (documents 3's Task 8)
+
+ZIP_MOST = 200
+
+
+def zip_names(listed, docs, exts):
+    """[(doc, its name in the zip)] in the order of docs: documents.file_name of the title and day the page shows
+    (listed: records.document_list's {doc: {"title", "t"}}) and the file's ext (exts: {doc: ext}), never anything a
+    request sends, so a name has no folder, no "..", no control character (#1401: path traversal). A name met again,
+    ignoring case (a zip opened on a case-blind file system), gets " (2)", " (3)" before its extension."""
+    out, seen = [], set()
+    for d in docs:
+        x = listed.get(d) or {}
+        whole = documents.file_name(x.get("title"), x.get("t"), exts.get(d))
+        stem = documents.file_name(x.get("title"), x.get("t"), None)
+        ext = whole[len(stem):]   # "" or ".pdf": file_name adds it only when it's a safe one
+        name, n = whole, 1
+        while name.casefold() in seen:
+            n += 1
+            name = f"{stem} ({n}){ext}"
+        seen.add(name.casefold())
+        out.append((d, name))
+    return out
+
+
+def zip_stream(files, now=None):
+    """The zip of files ([(name, path, ext)]), a piece at a time as export.stream writes its own (export._Sink): each
+    file decrypted through crypto.iter_file a chunk at a time and handed on as it's read, so neither the zip nor a file
+    ever sits in memory whole, nor on disk. Stored as it is for export.STORED exts (already compressed), else deflated."""
+    from . import clock, export
+    stamp = (now or clock.now()).timetuple()[:6]
+    sink = export._Sink()
+    zf = zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, compresslevel=6)
+    for name, path, ext in files:
+        i = zipfile.ZipInfo(name, stamp)
+        i.compress_type = zipfile.ZIP_STORED if ext in export.STORED else zipfile.ZIP_DEFLATED
+        i.external_attr = 0o600 << 16
+        with zf.open(i, "w", force_zip64=True) as dst:
+            for piece in crypto.iter_file(path):
+                dst.write(piece)
+                yield sink.take()
+        yield sink.take()
+    zf.close()
+    yield sink.take()
 
 
 # ---------------------------------------------------------------- the Key documents' move (documents 3's Task 4)

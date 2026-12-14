@@ -170,6 +170,7 @@ DEMO: dict[Route, Verdict] = {
     ("PUT", "/api/profiles/{pid}/doc-tags/{tid}"): HIDDEN,   # an editor's: a document tag renamed or recoloured (documents 3, #1401)
     ("DELETE", "/api/profiles/{pid}/doc-tags/{tid}"): HIDDEN,   # an editor's: a document tag deleted (documents 3, #1401)
     ("POST", "/api/profiles/{pid}/doc-tags/{tid}/restore"): HIDDEN,   # an editor's: a deleted document tag back (documents 3, #1401)
+    ("GET", "/api/profiles/{pid}/doc-zip"): ALLOW,   # several documents as a zip, read only (documents 3, #1401)
     ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): HIDDEN,   # an editor's: a scanned read's values decided (scanned lab results 3, #1672)
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): HIDDEN,   # an editor's: a page's sealed picture while the read waits (#1672)
     ("GET", "/api/profiles/{pid}/look"): HIDDEN, ("GET", "/api/profiles/{pid}/look/count"): HIDDEN,   # Waiting for you: editors'
