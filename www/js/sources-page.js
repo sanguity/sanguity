@@ -69,11 +69,8 @@ const SgSources = (() => {
   document.addEventListener("sources:group", () => docMsg.replaceChildren());
   sel.addEventListener("change", () => docMsg.replaceChildren());
   function docsAdded(pid, added, focus) {
-    const n = added.length;
     if (pid !== +sel.value) return;   // another profile chosen meanwhile
-    docMsg.replaceChildren(!n ? "Nothing added: every file is already here."
-      : n === 1 ? `Added ${added[0].title}. ` : `Added ${n} documents. `,
-      n ? el("a", {href: `index.html?profile=${encodeURIComponent(pid)}#documents`, text: n === 1 ? "Open it on Documents" : "Open them on Documents"}) : "");
+    docMsg.replaceChildren(...sgAddedLine(pid, added));   // (util.js: the offer on an upload's card says it too, #1863)
     if (focus) docMsg.focus();
   }
   /* (#1863) a drop while Documents is shown, for its owners and editors: Add documents with the files, as its button */

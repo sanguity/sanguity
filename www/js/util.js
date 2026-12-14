@@ -1546,3 +1546,18 @@ function guideBar(says, after) {
   after.after(el("p", {class: "guide-back", id: "guideBar"}, words, back));
   return {step, again: to, say: t => { words.textContent = t; }};
 }
+
+/* the browser's local time, as the server takes it: YYYY-MM-DDTHH:MM:SS, for the offer on an upload's card
+   (import-jobs.js, #1863). doc-add.js keeps its own docAddAt, the same, because its tests run that file on its own */
+function sgLocalAt(d = new Date()) {
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+/* what an Add of documents added (its added list) and the way to them on the profile's Documents tab: a line's
+   children, for Sources → Documents (sources-page.js) and the offer on an upload's card (import-jobs.js, #1863) */
+function sgAddedLine(pid, added) {
+  const n = added.length;
+  if (!n) return ["Nothing added: every file is already here.", ""];
+  return [n === 1 ? `Added ${added[0].title}. ` : `Added ${n} documents. `,
+    el("a", {href: `index.html?profile=${encodeURIComponent(pid)}#documents`, text: n === 1 ? "Open it on Documents" : "Open them on Documents"})];
+}
