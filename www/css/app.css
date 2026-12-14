@@ -3929,6 +3929,43 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-cat .tag-new[hidden]{display:none}
 .doc-cat .tag-new>label{flex:1 1 12rem;margin:0}
 .doc-cat .edit-msg:empty{display:none}
+/* linked records (documents 3b, #1766; doc-links.js): a document's drawer lists them, each row its kind's icon, the record
+   (a button opening it), its marks in words (From the import, This record, A record that's no longer here) and Unlink;
+   the pickers' results a list of buttons, the one chosen pressed (in words too: aria-pressed) */
+.doc-links{margin:0 0 var(--sp-3);font-size:var(--fs-3)}
+.doc-links>h4{margin:0 0 var(--sp-2)}
+.doc-links[aria-busy=true]{cursor:progress}
+.doc-links>ul{list-style:none;margin:0 0 var(--sp-2);padding:0;display:grid}
+.doc-links>ul>li+li{border-top:1px solid var(--grid)}
+.link-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);padding:var(--sp-1) 0;min-width:0}
+.link-row>.icon{flex:none;color:var(--muted)}
+.link-open{flex:1 1 12rem;min-width:0;text-align:left;background:none;border:0;border-radius:var(--r-sm);padding:var(--sp-1);
+  color:var(--accent);font:inherit;cursor:pointer;min-height:32px;overflow-wrap:anywhere;text-decoration:underline}
+.link-open:hover{background:var(--hover)}
+.link-t{flex:1 1 12rem;min-width:0;padding:var(--sp-1);overflow-wrap:anywhere}
+.link-from,.link-here,.link-gone{padding:0 var(--sp-2);border:1px solid var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
+.link-gone{border-style:dashed}
+.link-un{margin:0}
+.doc-links .edit-msg:empty{display:none}
+.rec-pick-dlg{width:min(36rem,calc(100vw - 2 * var(--sp-3)))}
+.rec-pick-dlg>h2{margin:0 0 var(--sp-3)}
+.rec-pick-find{display:flex;flex-direction:column;gap:var(--sp-1)}
+.rec-pick-find[hidden]{display:none}
+.rec-pick-how{border:0;margin:0 0 var(--sp-2);padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4)}
+.rec-pick{max-height:50vh;overflow-y:auto;margin-top:var(--sp-2)}
+.rec-pick h3{margin:var(--sp-2) 0 var(--sp-1);font-size:var(--fs-3)}
+.rec-pick ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rec-pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);width:100%;text-align:left;background:none;
+  border:1px solid transparent;border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-2);color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.rec-pick-row:hover{background:var(--hover)}
+.rec-pick-row[aria-pressed=true]{background:var(--hover);border-color:var(--ring);font-weight:var(--fw-semibold)}
+.rec-pick-row>.icon{flex:none;color:var(--muted)}
+.rec-pick-t{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
+.rec-pick-m{color:var(--muted);font-size:var(--fs-2)}
+.rec-pick-acts{margin-top:var(--sp-3)}
+.rec-pick-dlg .edit-msg:empty{display:none}
+@media (max-width:640px),(pointer:coarse){ .link-open,.link-un{min-height:44px} }
+@media (forced-colors:active){ .rec-pick-row[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px} }
 .tag-chips{display:inline-flex;flex-wrap:wrap;gap:var(--sp-1)}
 .tag-chip{display:inline-block;max-width:100%;padding:1px var(--sp-2);border:1px solid var(--field-line);border-radius:var(--r-pill);
   font-size:var(--fs-2);font-weight:var(--fw-medium);line-height:1.5;overflow-wrap:anywhere;background:var(--tag-0-bg);color:var(--tag-0-ink)}
