@@ -142,6 +142,22 @@ class Preview(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"job {jid} never reached {states}: {j}")
 
+    def chosen(self, pid, j):
+        """(#1164) A file that waits for a choice (a payments export's lists) gets one, everything it offered, as a
+        person would choose before saving; any other preview is returned as it is."""
+        if not j.get("choices") or j.get("choice"):
+            return j
+        pick = {x["key"]: [i["name"] for i in x.get("items", [])] for x in j["choices"]["lists"]}
+        r = self.robin.post(f"/api/profiles/{pid}/jobs/{j['id']}/reread", json={"choose": pick}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        end = time.time() + 30
+        while time.time() < end:
+            j = self.robin.get(f"/api/profiles/{pid}/jobs/{j['id']}").json()
+            if j["state"] == "preview" and j.get("choice"):
+                return j
+            time.sleep(0.1)
+        self.fail(f"no choice read in 30 s: {j}")
+
     def save(self, pid, j, keep=None, c=None):
         r = (c or self.robin).post(f"/api/profiles/{pid}/jobs/{j['id']}/confirm", json={"keep": keep or []}, headers=H)
         self.assertEqual(r.status_code, 202, r.text)
@@ -1374,10 +1390,10 @@ class Preview(unittest.TestCase):
                     continue
                 with self.subTest(f"{name}/{case}"):
                     pid, files = self.profile(f"{name}/{case}"), folder_files(root)
-                    j, _ = self.previewed(pid, files)
+                    j = self.chosen(pid, self.previewed(pid, files)[0])
                     self.assertEqual(self.save(pid, j)["state"], "done", j)
                     self.assertEqual(rowless(assembled(pid)), [], "uploaded")
-                    self.save(pid, self.previewed(pid, files)[0])
+                    self.save(pid, self.chosen(pid, self.previewed(pid, files)[0]))
                     self.assertEqual(rowless(assembled(pid)), [], "uploaded again")
 
     def test_a_vitals_copy_keeps_what_it_brings(self):   # #880
