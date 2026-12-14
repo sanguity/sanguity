@@ -205,13 +205,14 @@ class Keys:
         return base if self.seen[base] == 1 else f"{base}:{self.seen[base]}"
 
 
-def payment(d, payee, amount, account, memo, category, keys, hsa=None):
-    """One payment in the shape the importers return; None when the amount isn't a usable number."""
+def payment(d, payee, amount, account, memo, category, keys, hsa=None, key=None):
+    """One payment in the shape the importers return; None when the amount isn't a usable number. key: the format's
+    own source key (Firefly III's ids), used as given, and `keys` isn't called; else `keys` makes one from the row."""
     if not isinstance(amount, (int, float)) or not math.isfinite(amount) or too_much_money(amount):
         return None
     payee, account, memo = clean(payee, PAYEE_MAX), clean(account, ACCOUNT_MAX), clean(memo, MEMO_MAX)
     p = {"d": d, "payee": payee, "group": group_of(clean(category, NAME_MAX), memo, payee), "amount": round(amount, 2),
-         "account": account, "memo": memo, "est": False, "key": keys(d, payee, f"{amount:.2f}", account, memo)}
+         "account": account, "memo": memo, "est": False, "key": key if key else keys(d, payee, f"{amount:.2f}", account, memo)}
     if hsa:
         p["hsa"] = hsa
     return p
