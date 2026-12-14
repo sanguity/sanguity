@@ -844,20 +844,26 @@ def start_app():
     from server import settings   # (#1096) connected sources on, as an admin turns them on: the checks of them need it
     settings.put(db, "experimental.connectedSources", True)
     db.close()
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
     from server import config
-    os.environ["PUBLIC_ORIGINS"] = f"http://127.0.0.1:{port}"   # the return address connected sources sign in back to
     config.CONNECT_ALLOW_HTTP = True                         # the fake SMART on FHIR server is plain HTTP on this machine
     global SHL
     sys.path.insert(0, os.path.join(ROOT, "tests"))
     import shl_server
     SHL = shl_server.Server().start()   # a local HTTPS host for a SMART Health Link (#94); server.shl may reach it
     SHL.trust()
-    srv = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=port, log_level="warning"))
-    threading.Thread(target=srv.run, daemon=True).start()
-    while not srv.started:
-        time.sleep(0.05)
+    for attempt in range(5):   # (flake) a port picked free can be taken by another run before uvicorn binds it: then
+        with socket.socket() as s:   # its thread ends without starting, so pick again rather than wait forever
+            s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+        os.environ["PUBLIC_ORIGINS"] = f"http://127.0.0.1:{port}"   # the return address connected sources sign in back to
+        srv = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=port, log_level="warning"))
+        run = threading.Thread(target=srv.run, daemon=True)
+        run.start()
+        while not srv.started and run.is_alive():
+            time.sleep(0.05)
+        if srv.started:
+            break
+    else:
+        raise SystemExit("The test server couldn't bind a port in 5 tries.")
     for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
         logging.getLogger(name).addHandler(AppLog())
     return srv, f"http://127.0.0.1:{port}"
