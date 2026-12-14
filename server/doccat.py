@@ -525,6 +525,98 @@ def zip_stream(files, now=None):
     yield sink.take()
 
 
+# ---------------------------------------------------------------- Export everything and loading it (documents 3's Task 9)
+
+KEY_MAX = 4000   # a row's key in an export, as export.KEY_MAX
+
+
+def for_export(db, pid):
+    """(docCatalog, docTags) of data.json: [{key, kind?, keyKind?, from?, tags?, note?, kept?, filed?}] in row order, each
+    row's tags by name (a tag gone left out; none: no "tags"), every row, its record still here or not; and [{name,
+    colour}] of the profile's tags, by name."""
+    tag_list = tags(db, pid)
+    names = {t["id"]: t["name"] for t in tag_list}
+    cat = []
+    for r in db.execute("SELECT key, body FROM doc_catalog WHERE profile_id=? ORDER BY id", (pid,)):
+        body = _dec(r["body"])
+        held = [names[t] for t in body.pop("tags", None) or [] if t in names]
+        cat.append({"key": crypto.dec(r["key"]), **body, **({"tags": held} if held else {})})
+    return cat, [{"name": t["name"], "colour": t["colour"]} for t in tag_list]
+
+
+def from_export(x):
+    """One entry of an export's docCatalog, checked: {"key", "body" (clean()'s, without tags), "tags" (names, folded,
+    1 to NAME_MOST characters, no repeats ignoring case, at most TAGS_MOST)}. ValueError (CatalogError in the catalogue's
+    words) saying why it can't be loaded."""
+    if not isinstance(x, dict):
+        raise ValueError("it isn't an object")
+    key = x.get("key")
+    if not isinstance(key, str) or not key.strip() or len(key) > KEY_MAX:
+        raise ValueError(f"its key isn't text of at most {KEY_MAX} characters")
+    names = x.get("tags") if x.get("tags") is not None else []
+    if not isinstance(names, list):
+        raise CatalogError(f"A tag's name is 1 to {NAME_MOST} characters.")
+    held = {}
+    for n in names:
+        n = _tag_name(n)
+        held.setdefault(n.casefold(), n)
+    if len(held) > TAGS_MOST:
+        raise CatalogError(f"A document has at most {TAGS_MOST} tags.")
+    change = {k: x[k] for k in FIELDS if k in x and k != "tags"}
+    if "filed" in change and change["filed"] is None:
+        change.pop("filed")
+    body = clean(change, set())
+    return {"key": key, "body": body, "tags": list(held.values())}
+
+
+def tag_from_export(x):
+    """One entry of an export's docTags, checked: {"name", "colour"}, or ValueError in the catalogue's words."""
+    if not isinstance(x, dict):
+        raise ValueError("it isn't an object")
+    return {"name": _tag_name(x.get("name")), "colour": _colour(x.get("colour"))}
+
+
+def restore(db, pid, cat, tag_list):
+    """An export's catalogue put back into profile pid (export.restore, inside its transaction): cat from_export's
+    entries, tag_list tag_from_export's. Tags first: each matched to one of the profile's by name ignoring case (the
+    profile's kept as it is), else made (make_tag: at most MAX_TAGS); a name a row holds that the list hasn't is made
+    with colour 0. Then each row by its key: one the profile has already (or met earlier in cat) is left as it is and
+    counted "here", else written (put, by nobody), its tags the profile's ids. Refused (CatalogError, in words; the
+    caller's transaction undoes what was written) when the rows would make the profile hold more than keydocs.MOST key
+    documents. Returns (rows added, rows here)."""
+    have = {t["name"].casefold(): t["id"] for t in tags(db, pid)}
+
+    def tag_id(name, colour=0):
+        if name.casefold() not in have:
+            have[name.casefold()] = make_tag(db, pid, name, colour)["id"]
+        return have[name.casefold()]
+
+    for t in tag_list:
+        tag_id(t["name"], t["colour"])
+    for x in cat:
+        for n in x["tags"]:
+            tag_id(n)
+    rows_now = rows(db, pid)
+    keys = sum(b.get("kind") == "key" for b in rows_now.values())
+    hashes = _hashes(db, [x["key"] for x in cat])
+    seen, new = set(rows_now), []
+    cat = [x for x in cat if x["body"] or x["tags"]]   # (an entry that says nothing makes no row)
+    for x in cat:
+        h = hashes.get(x["key"])
+        if not h:
+            raise CatalogError(NO_SUCH)
+        if h in seen:
+            continue
+        seen.add(h)
+        new.append(x)
+    if new and keys + sum(x["body"].get("kind") == "key" for x in new) > keydocs.MOST:
+        raise CatalogError(f"At most {keydocs.MOST} key documents.")
+    for x in new:
+        ids = list(dict.fromkeys(have[n.casefold()] for n in x["tags"]))
+        put(db, pid, x["key"], {**x["body"], **({"tags": ids} if ids else {})}, None)
+    return len(new), len(cat) - len(new)
+
+
 # ---------------------------------------------------------------- the Key documents' move (documents 3's Task 4)
 
 _SEEN = contextvars.ContextVar("doccat_seen", default=None)   # move_profile's: what annotate saw of the records

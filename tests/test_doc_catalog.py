@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, doc_add, doccat, documents, edits, history, keydocs, main, ocr, pdfdoc  # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, doc_add, doccat, documents, edits, export, history, keydocs, main, ocr, pdfdoc  # noqa: E402
 from server import manage, profiles as prof, records, settings, uploads  # noqa: E402
 from server.importers import fhir  # noqa: E402
 
@@ -1422,6 +1422,202 @@ class Zip(unittest.TestCase):
         os.remove(crypto.dec(row["path"]))
         r = self.get("vera", f"/doc-zip?docs={self.a},{self.lost}")
         self.assertEqual((r.status_code, r.json()["detail"]), (404, "Document not found."))
+
+
+
+EX_DAY = "2026-09-08"
+
+
+def export_zip(data, settings_file=None, extra=None):
+    """An export's zip made by hand (an older version's, or a damaged one): data.json, settings.json, a README."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("data.json", json.dumps(data))
+        z.writestr("settings.json", json.dumps(settings_file or {}))
+        z.writestr("README.txt", "Sanguity export: fictional")
+        for name, raw in (extra or {}).items():
+            z.writestr(name, raw)
+    buf.seek(0)
+    return buf
+
+
+class ExportRestore(unittest.TestCase):
+    """(Task 9) Export everything carries the catalogue (data.json's docCatalog, each row by its record's key and its
+    tags by name) and the profile's tags (docTags), and loading it puts them back: tags matched by name, made where
+    missing; a row here already left as it is. An older export's key documents (settings.json's keyDocs) land in the
+    catalogue. A damaged part is refused whole, in words. A share link carries none of it."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password=DETAILS_PW)[0]
+        cls.pid = prof.create_profile(db, "Jo (fictional)", owner_id=ROBIN["id"])
+        cls.events = [{"id": 1, "t": EX_DAY + "T09:00:00", "k": "document", "title": "Power of attorney", "key": "fhir:DocumentReference/ex-poa"},
+                      {"id": 2, "t": EX_DAY + "T10:00:00", "k": "letter", "title": "Referral letter", "key": "fhir:DocumentReference/ex-ref"},
+                      {"id": 3, "t": EX_DAY + "T11:00:00", "k": "letter", "title": "Crown estimate", "key": "fhir:DocumentReference/ex-crown"}]
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "export-set"), cls.events,
+                            {"poa.pdf": b"%PDF-1.4 a fictional power of attorney", "ref.pdf": b"%PDF-1.4 a fictional referral",
+                             "crown.pdf": b"%PDF-1.4 a fictional estimate"}))
+        with dbm.transaction(db):
+            cls.dental = doccat.make_tag(db, cls.pid, "Dental", 2)["id"]
+            cls.legal = doccat.make_tag(db, cls.pid, "Legal", 5)["id"]
+            doccat.put(db, cls.pid, "fhir:DocumentReference/ex-poa",
+                       {"kind": "key", "keyKind": "poa", "kept": "Blue folder", "filed": True, "tags": [cls.legal]}, ROBIN["id"])
+            doccat.put(db, cls.pid, "fhir:DocumentReference/ex-ref", {"kind": "other", "filed": False}, None)   # in the Inbox
+            doccat.put(db, cls.pid, "fhir:DocumentReference/ex-crown",
+                       {"kind": "letter", "from": "Dr. Lin (fictional)", "note": "Line one\nLine two", "filed": True,
+                        "tags": [cls.dental, cls.legal]}, ROBIN["id"])
+        cls.c = TestClient(main.app, base_url="http://testserver")
+        assert cls.c.post("/api/login", json={"username": "robin", "password": DETAILS_PW}, headers=H).status_code == 200
+
+    def exported(self):
+        r = self.c.get(f"/api/profiles/{self.pid}/export", headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return r.content
+
+    @staticmethod
+    def docs_by_title(pid):
+        """Each served document's catalogue, its tags by name, by its title."""
+        data = json.loads(records.served(db, pid))
+        names = {t["id"]: t["name"] for t in data.get("docTags") or []}
+        return {e["title"]: {**e["doc"], "tags": [names[t] for t in e["doc"]["tags"]]}
+                for e in data["events"] if isinstance(e.get("doc"), dict)}
+
+    def test_the_export_holds_them(self):
+        with zipfile.ZipFile(io.BytesIO(self.exported())) as z:
+            data = json.loads(z.read("data.json"))
+        self.assertEqual(data["docTags"], [{"name": "Dental", "colour": 2}, {"name": "Legal", "colour": 5}])
+        self.assertEqual(data["docCatalog"], [
+            {"key": "fhir:DocumentReference/ex-poa", "kind": "key", "keyKind": "poa", "kept": "Blue folder", "filed": True, "tags": ["Legal"]},
+            {"key": "fhir:DocumentReference/ex-ref", "kind": "other", "filed": False},
+            {"key": "fhir:DocumentReference/ex-crown", "kind": "letter", "from": "Dr. Lin (fictional)", "note": "Line one\nLine two",
+             "filed": True, "tags": ["Dental", "Legal"]}])
+        self.assertEqual(doccat.for_export(db, self.pid), (data["docCatalog"], data["docTags"]))
+        self.assertEqual(export.brings(data).get("docCatalog"), 3)
+
+    def test_round_trip_into_a_new_profile(self):
+        new = prof.create_profile(db, "Jo again (fictional)", owner_id=ROBIN["id"])
+        export.import_archive(db, new, io.BytesIO(self.exported()))
+        self.assertEqual(doccat.for_export(db, new), doccat.for_export(db, self.pid))
+        self.assertEqual(self.docs_by_title(new), self.docs_by_title(self.pid))
+        self.assertEqual(self.docs_by_title(new)["Referral letter"], {"kind": "other", "filed": False, "tags": []}, "still in the Inbox")
+        self.assertEqual(self.docs_by_title(new)["Power of attorney"]["kind"], "key")
+        card = keydocs.on_card(json.loads(records.served(db, new)))
+        self.assertEqual([x["line"] for x in card], ["Healthcare power of attorney: on file (kept at Blue folder)"])
+        # loaded again over itself: every row and tag here already, none twice
+        data = json.loads(zipfile.ZipFile(io.BytesIO(self.exported())).read("data.json"))
+        with dbm.transaction(db):
+            n = export.restore(db, new, data, lambda f: None, [])
+        self.assertEqual((n["docCatalog"], n["docTags"]), (0, 0))
+        self.assertGreaterEqual(n["here"], 3)
+        self.assertEqual(doccat.for_export(db, new), doccat.for_export(db, self.pid))
+
+    def test_tags_are_matched_by_name_and_a_row_here_is_kept(self):
+        new = prof.create_profile(db, "Jo, kept (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, new, dataset(os.path.join(TMP, "export-set-2"), self.events,
+                            {"poa.pdf": b"%PDF-1.4 a fictional power of attorney", "ref.pdf": b"%PDF-1.4 a fictional referral",
+                             "crown.pdf": b"%PDF-1.4 a fictional estimate"}))
+        with dbm.transaction(db):
+            mine = doccat.make_tag(db, new, "DENTAL", 7)["id"]
+            doccat.put(db, new, "fhir:DocumentReference/ex-ref", {"kind": "letter", "filed": True}, ROBIN["id"])
+        with zipfile.ZipFile(io.BytesIO(self.exported())) as z:
+            data = json.loads(z.read("data.json"))
+        with dbm.transaction(db):
+            n = export.restore(db, new, {"docCatalog": data["docCatalog"], "docTags": data["docTags"]}, lambda f: None, [])
+        self.assertEqual((n["docCatalog"], n["docTags"]), (2, 1), "Legal made; DENTAL is Dental's")
+        self.assertEqual([(t["name"], t["colour"]) for t in doccat.tags(db, new)], [("DENTAL", 7), ("Legal", 5)])
+        self.assertEqual(doccat.row(db, new, "fhir:DocumentReference/ex-ref")["body"], {"kind": "letter", "filed": True}, "the profile's own kept")
+        crown = doccat.row(db, new, "fhir:DocumentReference/ex-crown")["body"]
+        self.assertEqual(crown["tags"][0], mine)
+
+    def test_a_tag_named_only_by_a_row_is_made(self):
+        new = prof.create_profile(db, "Jo, made (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            n = export.restore(db, new, {"docCatalog": [{"key": "k-made", "kind": "letter", "tags": ["  Eye   care ", "eye CARE"]}]},
+                               lambda f: None, [])
+        self.assertEqual(n["docCatalog"], 1)
+        self.assertEqual([(t["name"], t["colour"]) for t in doccat.tags(db, new)], [("Eye care", 0)])
+        self.assertEqual(len(doccat.row(db, new, "k-made")["body"]["tags"]), 1)
+
+    def test_an_old_export_with_keydocs_in_settings(self):
+        new = prof.create_profile(db, "Jo, older (fictional)", owner_id=ROBIN["id"])
+        data = {"events": [{"id": 1, "t": EX_DAY + "T09:00:00", "k": "document", "title": "Power of attorney", "key": "fhir:DocumentReference/old-poa"}],
+                "details": {}, "labs": [], "costs": []}
+        export.import_archive(db, new, export_zip(data, {"keyDocs": {"fhir:DocumentReference/old-poa": {"kind": "poa", "kept": ""}}}))
+        self.assertEqual(doccat.row(db, new, "fhir:DocumentReference/old-poa")["body"], {"kind": "key", "keyKind": "poa", "filed": True})
+        self.assertEqual(settings.stored(db, "profile", new).get("keyDocs"), {})
+
+    def test_a_damaged_part_is_refused_whole(self):
+        with self.assertRaises(ValueError) as r:
+            export.check_parts({"docCatalog": [{"key": "k", "kind": "memo"}]})
+        self.assertEqual(str(r.exception), "The export's document catalogue entry 1 can't be loaded: A document's Kind is one of the list.")
+        for part, why in (({"docCatalog": [{"key": "k", "tags": ["x" * 61]}]},
+                           "The export's document catalogue entry 1 can't be loaded: A tag's name is 1 to 60 characters."),
+                          ({"docCatalog": [{"key": "k", "tags": [f"t{i}" for i in range(51)]}]},
+                           "The export's document catalogue entry 1 can't be loaded: A document has at most 50 tags."),
+                          ({"docCatalog": [{"key": "", "kind": "letter"}]},
+                           "The export's document catalogue entry 1 can't be loaded: its key isn't text of at most 4000 characters."),
+                          ({"docCatalog": [{"key": "k", "tags": [3]}]},
+                           "The export's document catalogue entry 1 can't be loaded: A tag's name is 1 to 60 characters."),
+                          ({"docCatalog": ["k"]}, "The export's document catalogue entry 1 can't be loaded: it isn't an object."),
+                          ({"docTags": [{"name": "Dental", "colour": 12}]},
+                           "The export's document tag 1 can't be loaded: A tag's colour is one of the 12."),
+                          ({"docTags": [{"name": "", "colour": 1}]},
+                           "The export's document tag 1 can't be loaded: A tag's name is 1 to 60 characters."),
+                          ({"docTags": "Dental"}, "The export's docTags isn't a list, so it can't be loaded.")):
+            with self.assertRaises(ValueError, msg=part) as r:
+                export.check_parts(part)
+            self.assertEqual(str(r.exception), why)
+        # a damaged part refuses the whole zip, before anything is loaded
+        new = prof.create_profile(db, "Jo, damaged (fictional)", owner_id=ROBIN["id"])
+        data = {"events": [{"id": 1, "t": EX_DAY + "T09:00:00", "k": "document", "title": "Scan", "key": "k"}], "details": {},
+                "labs": [], "costs": [], "docCatalog": [{"key": "k", "kind": "memo"}]}
+        with self.assertRaises(ValueError):
+            export.import_archive(db, new, export_zip(data))
+        self.assertIsNone(records.served(db, new))
+
+    def test_too_many_key_documents_or_tags_are_refused_in_words(self):
+        many = {"docCatalog": [{"key": f"k{i}", "kind": "key", "keyKind": "dnr"} for i in range(keydocs.MOST + 1)]}
+        with self.assertRaises(ValueError) as r:
+            export.check_parts(many)
+        self.assertEqual(str(r.exception), "The export has 101 key documents, and a profile keeps at most 100 key documents. "
+                                           "Remove some in the profile it came from, then export it again.")
+        tags = {"docTags": [{"name": f"Tag {i}", "colour": 1} for i in range(doccat.MAX_TAGS + 1)]}
+        with self.assertRaises(ValueError) as r:
+            export.check_parts(tags)
+        self.assertEqual(str(r.exception), "The export has 201 document tags, and a profile keeps at most 200 document tags. "
+                                           "Remove some in the profile it came from, then export it again.")
+        named = {"docCatalog": [{"key": f"k{i}", "tags": [f"Tag {j}" for j in range(i * 50, i * 50 + 50)]} for i in range(4)],
+                 "docTags": [{"name": "One more", "colour": 3}]}   # 200 named by rows alone, and one in the list
+        with self.assertRaises(ValueError) as r:
+            export.check_parts(named)
+        self.assertEqual(str(r.exception), "The export has 201 document tags, and a profile keeps at most 200 document tags. "
+                                           "Remove some in the profile it came from, then export it again.")
+        # with the profile's own, past the cap: refused, nothing kept
+        new = prof.create_profile(db, "Jo, full (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            for i in range(keydocs.MOST - 1):
+                doccat.put(db, new, f"mine{i}", {"kind": "key", "keyKind": "dnr", "filed": True}, None)
+        two = {"docCatalog": [{"key": f"theirs{i}", "kind": "key", "keyKind": "polst"} for i in range(2)]}
+        with self.assertRaises(ValueError) as r:
+            with dbm.transaction(db):
+                export.restore(db, new, two, lambda f: None, [])
+        self.assertEqual(str(r.exception), "At most 100 key documents.")
+        self.assertIsNone(doccat.row(db, new, "theirs0"))
+        with dbm.transaction(db):   # one more fits; one here already isn't counted again
+            n = export.restore(db, new, {"docCatalog": two["docCatalog"][:1] + [{"key": "mine0", "kind": "key", "keyKind": "dnr"}]},
+                               lambda f: None, [])
+        self.assertEqual((n["docCatalog"], n["here"]), (1, 1))
+
+    def test_share_links_carry_none(self):
+        from server import share_links
+        with dbm.transaction(db):
+            token, _ = share_links.create(db, self.pid, {"id": ROBIN["id"], "username": "robin"}, "",
+                                          {"sections": list(share_links.SECTION_IDS), "labs": [], "from": None, "to": None}, 24)
+        link = share_links.find(db, token)
+        view = json.dumps(share_links.build(db, link, today=EX_DAY))
+        for word in ('"doc"', "docTags", "keyDoc", "/documents/", "Blue folder", "Dr. Lin", "Line one", "Dental", "Legal"):
+            self.assertNotIn(word, view)
 
 
 if __name__ == "__main__":

@@ -11,7 +11,10 @@ The zip:
                       people wrote, journal.py) as its "journal" list, each photo an entry lists naming its file below
                       ("file"); the medication log (#235, med_log.py) as "doses" and medication reminders (#162) as
                       "reminders"; the insurance plans (#1137, insurance.py) as "insurance", each side's photo naming
-                      its file below ("front", "back"). Loading the export puts all of these back (restore())
+                      its file below ("front", "back"); the documents' catalogue (#1401, doccat.for_export) as
+                      "docCatalog", each document's Kind, From, tags (by name), note, Kept at and Inbox state by the key
+                      of its record, and the profile's tags as "docTags". Loading the export puts all of these back
+                      (restore())
   journal/photos/<id>.<jpg|png|webp>  the journal's photos (#161), as kept: their metadata was taken out when sent
   insurance/<id>-<front|back>.<jpg|png|webp>  the photos of the insurance cards (#1137), as kept
   settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults)
@@ -35,7 +38,7 @@ visit summary drafts, and which import each record came from (they load as one i
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, ecg, edits, family, followups, insurance, journal, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
+from . import (calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
                profiles as prof, records, settings, uploads, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -67,12 +70,16 @@ def plan(db, pid, cycle=False, activity=False, shown=False):
                                  ("costPlans", costplan.plans(db, pid)), ("costBills", costplan.bills(db, pid)),
                                  ("familyEntries", family.listing(db, pid)),
                                  ("insurance", insurance.for_export(db, pid)),
+                                 *zip(("docCatalog", "docTags"), doccat.for_export(db, pid)),   # (#1401)
                                  ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True))) if v}   # (#1138, #1133)
         data = {"events": [], "details": {}, "labs": [], "costs": [], **own} if own or _has_corrections(db, pid) else None
     if data is not None and not shown and (fixes := corrections(db, pid, data["events"])):
         data["corrections"] = fixes
     if data is not None and not shown and (plans := insurance.for_export(db, pid)):   # (#1137) not records: their own table
         data["insurance"] = plans
+    if data is not None and not shown:   # (#1401) the documents' catalogue and tags: their own tables too
+        cat, tag_list = doccat.for_export(db, pid)
+        data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list)) if v})
     from . import jobs   # (jobs imports this module)
     held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
     watch =watch_store.load(db, pid)   # the merged summary (receiver + imports), or None
@@ -307,7 +314,8 @@ no longer need.
                      the family history of your own and the records' you hid ("familyEntries": {len(got.get('familyEntries') or [])}),
                      the insurance plans ("insurance": {len(got.get('insurance') or [])}),
                      the follow-ups noted ("followups": {len(got.get('followups') or [])}) and the records
-                     requests ("requests": {len(got.get('requests') or [])})
+                     requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
+                     catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
   settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
   documents/         the documents, one folder each
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
@@ -387,7 +395,8 @@ def strip_all(db):
     return sum(strip_uploads(db, pid) for (pid,) in db.execute("SELECT DISTINCT profile_id FROM uploads WHERE state='ready'").fetchall())
 
 
-PARTS = ("journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "followups", "requests")   # what people wrote, beside the records and their corrections
+PARTS = ("journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "followups", "requests",
+         "docCatalog", "docTags")   # what people wrote, beside the records and their corrections
 KEY_MAX, BY_MAX = 4000, 200
 
 
@@ -570,7 +579,7 @@ def _checked_parts(data):
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
     out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                           "requests")}
+                           "requests", "docCatalog", "docTags")}
     checks = (("edits", ("corrections", "edits"), "correction", _edit),
               ("same", ("corrections", "same"), "same-result decision", None),
               ("marks", ("corrections", "marks"), "Costs mark", None),
@@ -583,7 +592,9 @@ def _checked_parts(data):
               ("familyEntries", ("familyEntries",), "family history entry", family.restore_body),   # (#1134)
               ("insurance", ("insurance",), "insurance plan", insurance.check),   # (#1137)
               ("followups", ("followups",), "follow-up", followups.from_export),   # (#1138)
-              ("requests", ("requests",), "records request", rec_requests.from_export))   # (#1133)
+              ("requests", ("requests",), "records request", rec_requests.from_export),   # (#1133)
+              ("docCatalog", ("docCatalog",), "document catalogue entry", doccat.from_export),   # (#1401)
+              ("docTags", ("docTags",), "document tag", doccat.tag_from_export))
     for name, path, what, check in checks:
         for n, x in enumerate(_list(data, *path)):
             try:
@@ -611,6 +622,14 @@ def _checked_parts(data):
         if len(out[name]) > cap:   # as typing one more in is refused: thousands made every read of the profile slow
             raise ValueError(f"The export has {len(out[name]):,} {what}, and a profile keeps at most {cap:,} {what}. "
                              f"Remove some {what} in the profile it came from, then export it again.")
+    # (#1401) as making one more is refused; with the profile's own, doccat.restore refuses past them too
+    for n, cap, what in (
+            (sum(c["body"].get("kind") == "key" for _, c in out["docCatalog"]), keydocs.MOST, "key documents"),
+            (len({c["name"].casefold() for _, c in out["docTags"]} | {n.casefold() for _, c in out["docCatalog"] for n in c["tags"]}),
+             doccat.MAX_TAGS, "document tags")):   # (a tag a row names that docTags hasn't is made too)
+        if n > cap:
+            raise ValueError(f"The export has {n:,} {what}, and a profile keeps at most {cap:,} {what}. "
+                             f"Remove some in the profile it came from, then export it again.")
     out["labmaps"], out["refiled"] = labmap.check_export(data)   # (#1097)
     return out
 
@@ -624,7 +643,8 @@ def brings(data):
            "photos": sum(len(x.get("photos") or []) for x, _ in got["journal"]), "doses": len(got["doses"]),
            "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "costPlans": len(got["costPlans"]),
            "costBills": len(got["costBills"]), "familyEntries": len(got["familyEntries"]), "insurance": len(got["insurance"]),
-           "followups": len(got["followups"]), "requests": len(got["requests"])}
+           "followups": len(got["followups"]), "requests": len(got["requests"]),
+           "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"])}
     return {k: n for k, n in out.items() if n}
 
 
@@ -642,7 +662,7 @@ def restore(db, pid, data, photo, written):
     "reminders", "here", "photos_missing"}: what was put back."""
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "here", "photos_missing"), 0)
+                       "followups", "requests", "docCatalog", "docTags", "here", "photos_missing"), 0)
 
     # corrections, by the keys of the records they change
     have = {(r["target"], r["action"], r["other"]) for r in db.execute("SELECT target, action, other FROM edits WHERE profile_id=?", (pid,))}
@@ -820,6 +840,16 @@ def restore(db, pid, data, photo, written):
         db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                       changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed))
         n["requests"] += 1
+    # (#1401) the documents' catalogue: tags first (by name, made where missing), then rows (by key; one here already is
+    # "here", as the profile has it); then a key document an older export kept in its settings.json (stored before this,
+    # import_dataset) is the catalogue's, as settings.put moves it
+    if got["docCatalog"] or got["docTags"]:
+        before = len(doccat.tags(db, pid))
+        added, here = doccat.restore(db, pid, [c for _, c in got["docCatalog"]], [t for _, t in got["docTags"]])
+        n["docCatalog"] += added
+        n["docTags"] += len(doccat.tags(db, pid)) - before
+        n["here"] += here
+    doccat.move_profile(db, pid)
     if any(n[k] for k in ("corrections", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
                           "requests")):
         records._bump(db, pid)

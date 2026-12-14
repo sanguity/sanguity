@@ -1108,11 +1108,27 @@ plain on purpose (`AtRest`).
   record's key (`doccat.key_hash`, from the pepper); tag names sealed.
 - **Logged:** counts only (`documents` {"change": "details", "count": 1}), never a title, tag, From, note or Kept at;
   a Title or Date set in Details is also the `edit` line any correction writes.
+- **Several at once** (`POST …/documents/bulk`): the reply's `missing` lists the ids sent that aren't (or are no longer)
+  a listed document of this profile, another profile's the same as a made-up one, so it tells nothing of other profiles.
+- **Export and restore** (`export.py`, `doccat.for_export`, `from_export`, `restore`): Export everything carries the
+  rows (`data.json` `docCatalog`, each by its record's key, its tags by name) and the tags (`docTags`), as every editor's
+  export carries the records. Loading one (`server.manage import`, or an editor's upload on the import page) is
+  untrusted input: every entry is checked as Details checks a change (`doccat.clean`: Kind, legal kind, From, note,
+  Kept at cleaned and capped), a key at most 4,000 characters, a tag name 1 to 60 characters, at most 50 a row, a colour
+  0-11, and an export holding more than 100 key documents or 200 tags is refused whole in words before anything is
+  kept; with the profile's own, past either cap is refused too and the import's transaction writes nothing. Tags are
+  matched by name (made where missing); a row the profile has already is left as it is, so an export, an older one with
+  `keyDocs` in its `settings.json` included, can add marks and rows but never change or remove one here.
+- **Share links** carry none of it: a link's view (`share_links._build`) names its fields, never "doc", "docTags" or
+  "keyDoc", nor a document's link.
 - **Review:** met (4.2.1, 5.1.3, 7.1.2, 13.2.1).
 - **Tests:** `tests/test_doc_catalog.py` the class `DetailsRoute` (`test_roles`, `test_what_isnt_sent_is_kept`,
   `test_title_and_date_are_corrections`, `test_a_change_files_it`, `test_one_file_two_records_one_catalogue`,
   `test_a_gone_tag_is_refused`, `test_text_is_cleaned_and_capped`, `test_logged_as_a_count`,
-  `test_another_profiles_document_is_404`, `test_a_key_document_counts_toward_the_cap`);
+  `test_another_profiles_document_is_404`, `test_a_key_document_counts_toward_the_cap`); the class `ExportRestore`
+  (`test_round_trip_into_a_new_profile`, `test_tags_are_matched_by_name_and_a_row_here_is_kept`,
+  `test_an_old_export_with_keydocs_in_settings`, `test_a_damaged_part_is_refused_whole`,
+  `test_too_many_key_documents_or_tags_are_refused_in_words`, `test_share_links_carry_none`);
   `tests/test_security_refresh.py` `Reach.test_a_documents_details_are_an_editors`.
 
 ### Saves from an older page (#1563)

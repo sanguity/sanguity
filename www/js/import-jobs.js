@@ -368,7 +368,8 @@
     ["familyEntries", ["family history entry you added or hid", "family history entries you added or hid"]],   // (#1127, #1128)
     ["insurance", ["insurance plan", "insurance plans"]],   // (#1137)
     ["followups", ["follow-up", "follow-ups"]],   // (#1138)
-    ["requests", ["records request", "records requests"]]];   // (#1133)
+    ["requests", ["records request", "records requests"]],   // (#1133)
+    ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]]];   // (#1401)
   function restoredLine(r, done) {
     const said = RESTORED.filter(([k]) => (r || {})[k] > 0).map(([k, words]) => plural(r[k], words));
     if (!said.length) return null;
