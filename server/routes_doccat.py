@@ -30,9 +30,11 @@
   GET    /api/profiles/{pid}/doc-zip?docs=a,b,c         viewers and up: several documents as one zip (1 to 200 ids, a
                                                         repeat once), streamed a file at a time (doccat.zip_stream), each
                                                         named "YYYY-MM-DD <title>.<ext>" as its own download is
-                                                        (doccat.zip_names), each logged as opened (main._opened, once a
-                                                        session); 400 for more than 200, 404 for an id not the
-                                                        profile's (naming none) or a file gone
+                                                        (doccat.zip_names), an HTML one in a folder with the pictures and
+                                                        styles it links (doccat.zip_files, #1881), each logged as opened
+                                                        (main._opened, once a session); 400 for more than 200, or more
+                                                        than 2000 files with those (doccat.ZIP_FILES_MOST), 404 for an id
+                                                        not the profile's (naming none) or a file gone
 
 A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
 catalogue a document, however many records link to it.
@@ -222,10 +224,13 @@ def doc_zip(pid: int, request: Request, docs: str = "", s=Depends(user), db=Depe
         if not path or not os.path.isfile(path):
             raise HTTPException(404, "Document not found.")
         found[d] = {"path": path, "ext": r["ext"]}
+    names = doccat.zip_names(listed, asked, {d: x["ext"] for d, x in found.items()})
+    files = doccat.zip_files(names, found)   # an HTML record with the pictures and styles it links (#1881)
+    if len(files) > doccat.ZIP_FILES_MOST:
+        raise HTTPException(400, f"These documents hold more than {doccat.ZIP_FILES_MOST} files with their pictures and "
+                                 "styles. Choose fewer to download at once.")
     for d in asked:
         _opened(db, s, pid, d, found[d], request)
-    names = doccat.zip_names(listed, asked, {d: x["ext"] for d, x in found.items()})
-    files = [(name, found[d]["path"], found[d]["ext"]) for d, name in names]
     return StreamingResponse(doccat.zip_stream(files), media_type="application/zip",
                              headers={"Content-Disposition": documents.disposition("Documents " + clock.today().isoformat() + ".zip"),
                                       "X-Content-Type-Options": "nosniff"})

@@ -26,6 +26,7 @@ import binascii
 import contextvars
 import hmac
 import json
+import os
 import re
 import unicodedata
 import zipfile
@@ -610,6 +611,49 @@ def zip_names(listed, docs, exts):
             name = f"{stem} ({n}){ext}"
         seen.add(name.casefold())
         out.append((d, name))
+    return out
+
+
+ZIP_FILES_MOST = 2000   # every file of the zip: the documents and the pictures and styles their HTML links (#1881)
+
+
+def _safe_part(rel):
+    """Whether an HTML record's part (export._parts' path relative to its folder) is fit for a zip entry: every step a
+    plain name, never "..", ".", a hidden name, a backslash, a colon, any of <>"|*?, a control character, a name Windows
+    keeps for a device (documents._DEVICES, whatever follows a dot) or one ending in a dot or a space, so the zip opens
+    the same on any system and nothing lands outside the record's folder (#1881)."""
+    def plain(x):
+        return (x and not x.startswith(".") and not x.endswith((".", " ")) and not any(c in x for c in '\\:<>"|*?')
+                and not any(ord(c) < 32 or ord(c) == 127 for c in x)
+                and x.split(".", 1)[0].rstrip(" ").upper() not in documents._DEVICES)
+    return all(plain(x) for x in rel.split("/"))
+
+
+def zip_files(named, found):
+    """[(name, path, ext)] the zip holds, from zip_names' [(doc, name)] and found ({doc: {"path", "ext"}}). An HTML
+    record linking pictures or styles in its own folder (export._parts, as Export everything reads them: nothing outside
+    it, no address elsewhere) goes in a folder of its own, named as the file without its extension, with them at the
+    paths its links name, so it opens styled and with its pictures (#1881); every other document as it was."""
+    from . import export, profiles as prof
+    parts = {d: [r for r in export._parts(found[d]["path"]) if _safe_part(r)] if found[d]["ext"] in prof.HTML_DOCS else []
+             for d, _ in named}
+    taken = {name.casefold() for _, name in named}
+    out = []
+    for d, name in named:
+        path, ext = found[d]["path"], found[d]["ext"]
+        if not parts[d]:
+            out.append((name, path, ext))
+            continue
+        stem = name.rsplit(".", 1)[0]   # (an HTML record's name always ends in .html or .htm: documents.file_name)
+        folder, n = stem, 1
+        while folder.casefold() in taken:
+            n += 1
+            folder = f"{stem} ({n})"
+        taken.add(folder.casefold())
+        out.append((f"{folder}/{name}", path, ext))
+        base = os.path.dirname(path)
+        for rel in parts[d]:
+            out.append((f"{folder}/{rel}", os.path.join(base, *rel.split("/")), os.path.splitext(rel)[1].lstrip(".").lower()))
     return out
 
 

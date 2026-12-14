@@ -1077,6 +1077,25 @@ class Export(unittest.TestCase):
         self.assertFalse([n for n in on_disk if "fictional" in n], on_disk)
 
 
+class HtmlParts(unittest.TestCase):
+    """(#1881) An HTML record's pictures and styles in Export everything: one file linked two ways is one zip entry."""
+
+    def test_a_part_linked_two_ways_is_one_entry(self):
+        folder = os.path.join(TMP, "html-parts", "page")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "visit.html"), "wb") as f:
+            f.write(b'<html><img src="x.png"><img src="./x.png"><p>A fictional visit summary.</p></html>')
+        with open(os.path.join(folder, "x.png"), "wb") as f:
+            f.write(b"\x89PNG a fictional scan")
+        self.assertEqual(export._parts(os.path.join(folder, "visit.html")), ["x.png"])
+        p = {"data": {"details": {"1": {"type": "file", "url": "api/profiles/1/documents/d1"}}},
+             "docs": {"d1": (os.path.join(folder, "visit.html"), "html")}, "settings": {}, "watch": None, "waves": {},
+             "uploads": [], "activity": None, "name": "Mira Example (fictional)"}
+        with zipfile.ZipFile(io.BytesIO(b"".join(export.stream(p, "robin")))) as z:
+            got = [n for n in z.namelist() if n.startswith("documents/")]
+        self.assertEqual(got, ["documents/d1/visit.html", "documents/d1/x.png"])
+
+
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     unittest.main(verbosity=2)

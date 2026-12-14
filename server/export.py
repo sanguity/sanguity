@@ -209,7 +209,7 @@ def _parts(path):
         ext = os.path.splitext(target)[1].lstrip(".").lower()
         if ext in prof.PART_TYPES and prof._inside(target, folder) and os.path.isfile(target):
             out.append(os.path.relpath(os.path.realpath(target), os.path.realpath(folder)).replace(os.sep, "/"))
-    return out
+    return list(dict.fromkeys(out))   # "img/a.png" and "./img/a.png": one file, once
 
 
 def _uploads_cycle_json(stored):
