@@ -347,9 +347,9 @@ def annotate(db, pid, data):
     """Each record holding a file gets its document's "doc": {kind, keyKind?, from?, tags (a list), note?, kept?,
     filed?}: the row of the document's first record (the lowest id of those linking to it), else the Kind the record
     its title is gives it (documents.title_record, documents.default_kind with its "docType"); every record holding
-    the file gets the same. A record (one that can hold a
-    document, keydocs.DOC_KINDS, or holds a file) whose own row is of Kind "key" gets "keyDoc": {"kind": keyKind,
-    "kept"}. data["docTags"]: the profile's tags, when it has any. Called with the events as imported, edits made
+    the file gets the same. A record holding a file whose document is of Kind "key" gets "keyDoc": {"kind": keyKind,
+    "kept"}, all of them the same (from the first record's row, never a later record's own); a record with no file that
+    can hold a document (keydocs.DOC_KINDS) gets it from its own row. data["docTags"]: the profile's tags, when it has any. Called with the events as imported, edits made
     (records._assemble): found by the keys they were imported with (edits.marked_keys, #1190). No keyed hash is
     worked out when the profile has no row."""
     events = [e for e in data.get("events") or [] if isinstance(e, dict)]
@@ -360,12 +360,19 @@ def annotate(db, pid, data):
         if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str):
             m = documents.DOC_URL.search(d["url"])
             files[e.get("id")] = m.group(1) if m else ("event", e.get("id"))
+    first = {}   # document id: the id of its first record (the lowest of those linking to it)
+    for eid, doc in files.items():
+        if doc not in first or eid < first[doc]:
+            first[doc] = eid
+    by_id = {e.get("id"): e for e in events}
     have = rows(db, pid)
     tag_list = tags(db, pid)
     own = {}   # event id: its own body
     held = [e for e in events if e.get("k") in keydocs.DOC_KINDS or e.get("id") in files]
-    if (seen := _SEEN.get()) is not None:   # (move_profile) the keys each record is found by, and the one it's kept under
-        seen.extend((edits.marked_keys(e), edits.key_of(e)) for e in held)
+    if (seen := _SEEN.get()) is not None:   # (move_profile) the keys each record is found by, and the one it's kept under:
+        # its document's first record's, for a record holding a file (its row is the document's)
+        seen.extend((edits.marked_keys(e), edits.key_of(by_id[first[files[e.get("id")]]] if e.get("id") in files else e),
+                     e.get("id") in files and first[files[e.get("id")]] != e.get("id")) for e in held)
     if have:
         keys = {id(e): edits.marked_keys(e) for e in held}
         hashes = _hashes(db, {k for ks in keys.values() for k in ks})
@@ -373,16 +380,11 @@ def annotate(db, pid, data):
             body = next((have[hashes[k]] for k in keys[id(e)] if hashes.get(k) in have), None)
             if body is not None:
                 own[e.get("id")] = body
-    for e in events:
-        body = own.get(e.get("id"))
+    for e in events:   # a record holding a file: its document's mark, below
+        body = None if e.get("id") in files else own.get(e.get("id"))
         if body and body.get("kind") == "key" and body.get("keyKind") in keydocs.KINDS:
             e["keyDoc"] = {"kind": body["keyKind"], "kept": body.get("kept") or ""}
     if files:
-        by_id = {e.get("id"): e for e in events}
-        first = {}
-        for eid, doc in files.items():
-            if doc not in first or eid < first[doc]:
-                first[doc] = eid
         bills, known = documents._bills(data), {t["id"] for t in tag_list}
         order = None   # documents.details_order, built once a pass, when a document needs a default Kind
         made = {}
@@ -400,6 +402,8 @@ def annotate(db, pid, data):
             made[doc] = {**body, "kind": kind, "tags": [t for t in body.get("tags") or [] if t in known]}
         for eid, doc in files.items():
             by_id[eid]["doc"] = {**made[doc], "tags": list(made[doc]["tags"])}
+            if made[doc]["kind"] == "key" and made[doc].get("keyKind") in keydocs.KINDS:
+                by_id[eid]["keyDoc"] = {"kind": made[doc]["keyKind"], "kept": made[doc].get("kept") or ""}
     if tag_list:
         data["docTags"] = tag_list
 
@@ -626,30 +630,30 @@ def _kept_under(db, pid, marks):
     """{mark key: the key its row is written under}: edits.key_of of the record the mark finds (as annotate finds it:
     the first of a record's edits.marked_keys a mark is under), so a mark of a keyless record kept under the content
     key it's shown by (renamed since) becomes a row under the key its record was stored with, the key a Delete takes
-    the row by (doc_add._drop_catalogue). A mark no record answers to keeps its own key. The records are put together
-    only when a mark isn't a source key of one of the profile's records (a keyless record's, or one gone)."""
+    the row by (doc_add._drop_catalogue). A mark of a record holding a file goes under the key of the file's first
+    record (the lowest id linking to it), the document's row, as a mark made since is (routes_keydocs). A mark no record
+    answers to keeps its own key. The records are put together to tell (a move is once, or a stored setting's). Also
+    returns the set of marks found on such a later record (move_profile merges those into a row already there)."""
     from . import records
-    hashes = records.key_hashes(db, marks)
-    if set(hashes.values()) <= records.known_event_keys(db, pid, hashes.values()):
-        return {k: k for k in marks}
     seen = []
     token = _SEEN.set(seen)
     try:
         records.assemble(db, pid)
     finally:
         _SEEN.reset(token)
-    out, rank = {}, {}
-    for keys, own in seen:
+    out, rank, later = {}, {}, {}
+    for keys, own, is_later in seen:
         for i, k in enumerate(keys):
             if k in marks and (k not in rank or i < rank[k]):
-                out[k], rank[k] = own, i
-    return {k: out.get(k, k) for k in marks}
+                out[k], rank[k], later[k] = own, i, is_later
+    return {k: out.get(k, k) for k in marks}, {k for k in marks if later.get(k)}
 
 
 def move_profile(db, pid, marks=None):
     """The profile's keyDocs setting (marks: its value, keydocs.check's; else read) made rows of the catalogue, each
     {"kind": "key", "keyKind", "kept", "filed": true}, and the setting put to {}. A key that has a row already keeps
-    that row exactly as it is (spec 5.1). Returns the number of rows written. Call inside a transaction; raises
+    that row exactly as it is (spec 5.1), but for a mark of a later record holding a file whose first record's row isn't
+    of Kind "key": merged into it (see below). Returns the number of rows written. Call inside a transaction; raises
     CatalogError (before writing anything) on a mark the catalogue can't take, or when the profile would hold more than
     keydocs.MOST key documents: the setting held at most that many, and is emptied by each move."""
     from . import settings
@@ -657,13 +661,24 @@ def move_profile(db, pid, marks=None):
         marks = settings.stored(db, "profile", pid).get("keyDocs") or {}
     if not marks:
         return 0
-    under = _kept_under(db, pid, marks)
-    made = {}
+    under, later = _kept_under(db, pid, marks)
+    made, merge = {}, set()   # merge: keys made only by a later record's mark (one holding the file, not the first)
     for k in sorted(marks, key=lambda k: k != under[k]):   # a mark under the record's own key before one found otherwise
         m = marks[k]
         if under[k] not in made:
             made[under[k]] = clean({"kind": "key", "keyKind": m.get("kind"), "kept": m.get("kept") or "", "filed": True}, set())
-    new = {key: body for key, body in made.items() if row(db, pid, key) is None}
+            if k in later:
+                merge.add(under[k])
+    new = {}
+    for key, body in made.items():
+        have = row(db, pid, key)
+        if have is None:
+            new[key] = body
+        elif key in merge and have["body"].get("kind") != "key":
+            # (coordinator ruling) a later record's mark is never lost: the first record's row (an Add's Inbox row, say)
+            # becomes the key document, its legal kind and Kept at the mark's, filed (a person made it), the rest kept.
+            # A row of Kind "key" already is the first record's own mark, which wins: the later one adds nothing.
+            new[key] = clean(body, {t["id"] for t in tags(db, pid)}, have["body"])
     if new and sum(b.get("kind") == "key" for b in rows(db, pid).values()) + len(new) > keydocs.MOST:
         raise CatalogError(f"At most {keydocs.MOST} key documents.")   # (the setting's own cap, now that it's emptied each time)
     for key, body in new.items():
