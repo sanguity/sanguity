@@ -57,6 +57,10 @@ class CatalogError(ValueError):
     """A change the catalogue can't take, said in plain language."""
 
 
+class NotFound(CatalogError):
+    """A document, a record or a link this profile hasn't (404): NO_SUCH, NO_REC or NO_LINK."""
+
+
 def _plain(c):
     """Whether a character is kept in a catalogue's text: no control (Cc), format (Cf: direction marks and overrides,
     zero-width ones), private-use, unassigned or surrogate character."""
@@ -136,26 +140,26 @@ NO_SUCH = "There's no such document in this profile's records."
 
 def key_hash(db, key):
     """The keyed hash a row of the record key is found by (records.key_hashes, keyed by the pepper). A key that's empty
-    or only spaces finds no record: CatalogError, in words."""
+    or only spaces finds no record: NotFound(NO_SUCH), in words."""
     from . import records
     got = records.key_hashes(db, [key]).get(key) if isinstance(key, str) else None
     if not got:
-        raise CatalogError(NO_SUCH)
+        raise NotFound(NO_SUCH)
     return got
 
 
 def first_event(db, pid, doc):
     """The stored body (edits._event, as imported) of the document's first record, the lowest id of the profile's
     records linking to it (records.document_events), with its "id": what its Title and Date corrections and its
-    catalogue row are kept under. CatalogError(NO_SUCH) when no record of the profile links to it."""
+    catalogue row are kept under. NotFound(NO_SUCH) when no record of the profile links to it."""
     from . import records
     ids = records.document_events(db, pid, [doc]) if isinstance(doc, str) else []
     if not ids:
-        raise CatalogError(NO_SUCH)
+        raise NotFound(NO_SUCH)
     try:
         e = edits._event(db, pid, ids[0])
     except edits.EditError:
-        raise CatalogError(NO_SUCH) from None
+        raise NotFound(NO_SUCH) from None
     return {**e, "id": ids[0]}
 
 
@@ -798,10 +802,6 @@ class LinkConflict(CatalogError):
     """A link there already (409)."""
 
 
-class NotFound(CatalogError):
-    """A record, or a link, this profile's document hasn't (404)."""
-
-
 def canon(ref):
     """A reference's canonical JSON: keys sorted, no spaces, as typed (it starts with "{", which a source key doesn't)."""
     return json.dumps(ref, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -851,6 +851,13 @@ def link_rows(db, pid, doc_hash=None):
 
 def _link_row(db, pid, dh, h):
     return db.execute("SELECT id, state FROM doc_links WHERE profile_id=? AND doc_hash=? AND rec_hash=?", (pid, dh, h)).fetchone()
+
+
+def link_state(db, pid, doc_key, h):
+    """The person's row of the document of the record key doc_key and the record of rec_hash h: 'linked', 'unlinked'
+    (an import's link hidden) or None."""
+    r = _link_row(db, pid, key_hash(db, doc_key), h)
+    return r["state"] if r else None
 
 
 def _room(db, pid, dh):
@@ -992,7 +999,7 @@ def restore(db, pid, cat, tag_list):
     for x in cat:
         h = hashes.get(x["key"])
         if not h:
-            raise CatalogError(NO_SUCH)
+            raise NotFound(NO_SUCH)
         if h in seen:
             continue
         seen.add(h)
