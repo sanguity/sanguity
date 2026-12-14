@@ -465,16 +465,21 @@ function recDocsPart(ref, opts = {}) {
     if (un) un.onclick = async () => {
       if (un.getAttribute("aria-disabled") === "true") return;
       un.setAttribute("aria-disabled", "true");
-      const pidNow = PROFILE.id, backs = [];   // (taken before the send: the Undo goes to this profile, whichever is shown by then)
-      // every link of the document to this record (a lab day: to its results too), one after another
+      const pidNow = PROFILE.id, backs = [];   // (taken before the sends: each, and the Undo, go to this profile, whichever is shown by then)
+      // every link of the document to this record (a lab day: to its results too), one after another; one refused (said
+      // in the section's line): the rest left linked, the toast saying how many went, its Undo for those only
+      let done = 0;
       for (const l of x.links) {
-        const got = await docLinkSend(x.doc, "DELETE", {h: l.h}, reopen(focusAt(i)));
+        const got = await docLinkSend(x.doc, "DELETE", {h: l.h, pid: pidNow}, reopen(focusAt(i)));
         if (!got) break;
+        done++;
         if (l.id != null) backs.push({type: l.type, id: l.id});
       }
       if (un.isConnected) un.removeAttribute("aria-disabled");
-      if (!backs.length) return;
-      toast("Unlinked.", {action: "Undo", onAction: async () => {
+      if (!done) return;
+      const said = done < x.links.length ? `Unlinked ${done} of ${x.links.length}; the others are still linked.` : "Unlinked.";
+      if (!backs.length) { toast(said); return; }
+      toast(said, {action: "Undo", onAction: async () => {
         for (const b of backs) if (!await docLinkSend(x.doc, "POST", {rec: b, pid: pidNow}, reopen(focusDoc(x.doc)))) break;
       }});
     };
