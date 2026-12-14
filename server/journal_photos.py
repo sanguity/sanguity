@@ -41,7 +41,7 @@ Checked and cleaned before anything is stored:
 """
 import os, secrets, struct
 
-from . import config, crypto, db as dbm
+from . import bidi, config, crypto, db as dbm
 
 TYPES = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 MAX_PER_ENTRY, MAX_PENDING, ALT_MAX, SPOT_MAX = 6, 30, 300, 80
@@ -392,7 +392,7 @@ def check(db, pid, photos, jid=None):
         alt = p.get("alt") if isinstance(p, dict) else None
         if isinstance(pid_, bool) or not isinstance(pid_, int) or pid_ in seen:
             raise PhotoError("A photo is listed twice, or isn't one that was sent.")
-        alt = " ".join(alt.split()) if isinstance(alt, str) else ""
+        alt = " ".join(bidi.strip(alt).split()) if isinstance(alt, str) else ""   # (#1818) shown as typed
         if len(alt) > ALT_MAX:
             raise PhotoError(f"A photo's description is too long (at most {ALT_MAX} characters).")
         r = db.execute("SELECT entry_id FROM journal_photos WHERE id=? AND profile_id=?", (pid_, pid)).fetchone()
@@ -438,7 +438,7 @@ def spot_name(v):
         return ""
     if not isinstance(v, str):
         raise PhotoError("A spot's name must be text.")
-    v = " ".join(v.split())
+    v = " ".join(bidi.strip(v).split())   # (#1818) shown as typed
     if len(v) > SPOT_MAX:
         raise PhotoError(f"A spot's name is too long (at most {SPOT_MAX} characters).")
     return v

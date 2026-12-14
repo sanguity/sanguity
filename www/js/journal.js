@@ -367,9 +367,9 @@ function jPhotosPart(have, uid) {
   const draw = () => {
     list.replaceChildren(...photos.map((p, i) => {
       const alt = el("input", {type: "text", id: `j-alt-${uid}-${i}`, maxlength: 300, placeholder: "e.g. Red patch, 3 cm, left forearm", autocomplete: "off"});
-      alt.value = p.alt; alt.oninput = () => { p.alt = alt.value; };
+      alt.value = plainText(p.alt); alt.oninput = () => { p.alt = alt.value; };
       const spot = el("input", {type: "text", id: `j-spot-${uid}-${i}`, maxlength: 80, list: spots.id, placeholder: "e.g. Left forearm mole", autocomplete: "off"});
-      spot.value = p.spot; spot.oninput = () => { p.spot = spot.value; };
+      spot.value = plainText(p.spot); spot.oninput = () => { p.spot = spot.value; };
       // which photo it is, a field of the form: one removed or another put in its place is a change (drawer.js, #811)
       return el("figure", {class: "jpic"}, el("input", {type: "hidden", name: "photo", value: p.id}), el("img", {src: p.src, alt: p.alt || `Photo ${i + 1}`}),
         el("figcaption", {}, el("label", {for: alt.id, text: `What photo ${i + 1} shows (optional)`}), alt,
@@ -419,14 +419,14 @@ function journalForm(j, preset, back) {
   let kind = cur.kind;
   const date = el("input", {type: "date", id: id("date"), required: true, max: isoDay(Date.now() + 366 * DAY)}), time = el("input", {type: "time", id: id("time")});   // the date a year ahead at most (#479)
   date.value = cur.t.slice(0, 10); time.value = cur.t.length > 10 ? cur.t.slice(11, 16) : "";
-  const title = el("input", {type: "text", id: id("title"), maxlength: 200, autocomplete: "off"}); title.value = cur.title || "";
+  const title = el("input", {type: "text", id: id("title"), maxlength: 200, autocomplete: "off"}); title.value = plainText(cur.title || "");   // (#1818) as typed, without direction controls
   const sev = jScale(id("sev"), "Severity", cur.severity, null, true);
   const hid = new Set((DATA?.hiddenMeds || []).flatMap(h => [h.key, medKeyOf(h.name)]));   // those hidden by hand left out (#1093)
   const medNames = [...new Set([...EV.filter(e => (e.k === "med" || e.k === "rx") && !hid.has(medKeyOf(e.title))).map(e => e.title), ...MEDS.filter(m => m.own).map(m => m.name)].filter(Boolean))].sort((a, b) => a.localeCompare(b));   // your own too (#1091)
   if (cur.med && !medNames.includes(cur.med)) medNames.unshift(cur.med);   // linked before its import was undone: kept
   const med = el("select", {id: id("med")}, el("option", {value: "", text: medNames.length ? "None" : "No medications in the records"}), ...medNames.map(m => el("option", {value: m, text: m})));
   med.value = cur.med || "";
-  const note = el("textarea", {id: id("note"), rows: 4, maxlength: 5000}); note.value = cur.note || "";
+  const note = el("textarea", {id: id("note"), rows: 4, maxlength: 5000}); note.value = plainText(cur.note || "");
   const where = jWherePart(cur.where), photos = jPhotosPart(cur.photos, uid);
   // a mood (#161): mood and energy, each ticked in or left out
   const moodPart = (what, v) => {
@@ -590,8 +590,8 @@ function journalGroupEdit(i, back) {
   const groups = jGroups(), g = groups[i] || {name: "", symptoms: []}, uid = jUid();
   const body = jDrawer(i < 0 ? "New symptom group" : "Edit symptom group", i < 0 ? "A name and its symptoms" : g.name);
   const msg = el("p", {class: "hint edit-msg", role: "status"});
-  const name = el("input", {type: "text", id: `jg-name-${uid}`, maxlength: 80, autocomplete: "off", placeholder: "e.g. Migraine day"}); name.value = g.name;
-  const syms = el("textarea", {id: `jg-syms-${uid}`, rows: 5, placeholder: "Headache\nNausea\nLight sensitivity"}); syms.value = g.symptoms.join("\n");
+  const name = el("input", {type: "text", id: `jg-name-${uid}`, maxlength: 80, autocomplete: "off", placeholder: "e.g. Migraine day"}); name.value = plainText(g.name);   // (#1818) as typed
+  const syms = el("textarea", {id: `jg-syms-${uid}`, rows: 5, placeholder: "Headache\nNausea\nLight sensitivity"}); syms.value = plainText(g.symptoms.join("\n"));
   const form = el("form", {class: "jform", novalidate: true}, jRow2("Name", name),
     el("div", {class: "jfield"}, el("label", {for: syms.id}, "Symptoms ", el("span", {class: "hint", text: "one a line, up to 12"})), syms),
     el("div", {class: "btns"}, el("button", {class: "btn primary", type: "submit", text: "Save group"}), el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }})), msg);   // (Cancel: given up, drawer.js)

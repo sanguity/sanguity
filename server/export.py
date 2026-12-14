@@ -39,7 +39,7 @@ visit summary drafts, and which import each record came from (they load as one i
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
+from . import (bidi, calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
                profiles as prof, records, settings, uploads, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -771,13 +771,13 @@ def restore(db, pid, data, photo, written):
                 clean, kind, _ = journal_photos.strip(raw)   # checked as a picture, its metadata out (again)
             except journal_photos.PhotoError as e:
                 raise ValueError(f"A photo in the export's journal ({ph['file']}) can't be kept: {e}") from None
-            alt = " ".join(ph["alt"].split())[:journal_photos.ALT_MAX] if isinstance(ph.get("alt"), str) else ""
+            alt = " ".join(bidi.strip(ph["alt"]).split())[:journal_photos.ALT_MAX] if isinstance(ph.get("alt"), str) else ""   # (#1818)
             os.makedirs(journal_photos.folder(pid), mode=0o700, exist_ok=True)
             file = secrets.token_hex(16) + ".img"
             written.append(file)
             crypto.write_file(os.path.join(journal_photos.folder(pid), file), clean)
             spot = ph["spot"].get("name") if isinstance(ph.get("spot"), dict) else ph.get("spot")   # (#1139) by its name
-            spot = " ".join(spot.split())[:journal_photos.SPOT_MAX] if isinstance(spot, str) else ""
+            spot = " ".join(bidi.strip(spot).split())[:journal_photos.SPOT_MAX] if isinstance(spot, str) else ""   # (#1818)
             spots = journal_photos.spots(db, pid) if spot and spots is None else spots
             ph_id = db.execute("""INSERT INTO journal_photos(profile_id, entry_id, file, type, bytes, created, created_by, spot_id)
                                   VALUES(?, ?, ?, ?, ?, ?, NULL, ?)""", (pid, jid, file, kind, len(clean), at or dbm.now(),

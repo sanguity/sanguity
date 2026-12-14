@@ -8455,6 +8455,49 @@ def bidi_names_check(check, browser, base, cookies):
     return errs
 
 
+def bidi_journal_names_check(check, browser, base, cookies):
+    """(#1818) Journal text, a relative's name and the profile's name stored with a right-to-left override (as before
+    #1818 they were kept) show as typed, without it: in a journal entry's and a symptom group's Edit boxes, a relative's
+    Edit boxes, the profile menu's link to its page and its initials, and a message line (sayIn). Given to the page's
+    own lists for the drawing, then put back. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    o = "\u202e"
+    try:
+        page.goto(base + "/")
+        page.wait_for_function("typeof PROFILE !== 'undefined' && PROFILE && typeof journalForm === 'function' && typeof ME !== 'undefined' && ME", timeout=20000)
+        val = lambda sel: js("s => document.querySelector(s)?.value ?? null", sel)  # noqa: E731
+        js("([o]) => journalForm({kind: 'symptom', t: '2026-04-03', title: `Head${o}ache 1818`, severity: 3, note: `Itchy${o} 1818`, med: null}, {})", [o])
+        page.wait_for_selector("#drawer.open [id^=j-title-]", timeout=5000)
+        journal = [val("#drawer.open [id^=j-title-]"), val("#drawer.open [id^=j-note-]")]
+        js("() => closeDrawer({force: true})")
+        js("([o]) => { window.__cfg1818 = CFG.journal; CFG.journal = {...(CFG.journal || {}), groups: [{name: `Mig${o}raine 1818`, symptoms: [`Head${o}ache`]}]}; journalGroupEdit(0); }", [o])
+        page.wait_for_selector("#drawer.open [id^=jg-name-]", timeout=5000)
+        group = [val("#drawer.open [id^=jg-name-]"), val("#drawer.open [id^=jg-syms-]")]
+        js("() => { if ('__cfg1818' in window) CFG.journal = window.__cfg1818; closeDrawer({force: true}); }")
+        js("([o]) => famEditForm({key: 'own:0123456789abcdef', own: {id: 1}, relation: `Sis${o}ter`, name: `Jo${o} 1818`, conditions: [{name: `Mig${o}raine`, onset: '16'}]})", [o])
+        page.wait_for_selector("#drawer.open [id^=fam-relation-]", timeout=5000)
+        family = [val("#drawer.open [id^=fam-relation-]"), val("#drawer.open [id^=fam-name-]"), val("#drawer.open [id^=fam-c1-]")]
+        js("() => closeDrawer({force: true})")
+        nav = js("""([o]) => { const keep = ME.profiles.map(p => ({...p}));
+          SgNav.profiles(ME.profiles.map(p => p.id === PROFILE.id ? {...p, name: `${o}Ro${o}bin 1818`} : p), PROFILE.id);
+          const out = [document.getElementById('sharingLink').textContent.trim(), document.querySelector('.profile-init')?.dataset.i];
+          SgNav.profiles(keep, PROFILE.id); return out; }""", [o])
+        said = js("([o]) => { const m = el('p', {id: 'say1818'}); document.body.append(m); sayIn(m, `Renamed to “Ro${o}bin 1818”.`); const t = m.textContent; m.remove(); return t; }", [o])
+        check("journal text, a relative's and the profile's name stored with a right-to-left override show as typed, without it: in "
+              "the journal's, a symptom group's and a relative's Edit boxes, the profile menu and a message line (#1818)",
+              journal == ["Headache 1818", "Itchy 1818"] and group == ["Migraine 1818", "Headache"]
+              and family == ["Sister", "Jo 1818", "Migraine"] and nav == ["Robin 1818's profile", "R1"] and said == "Renamed to “Robin 1818”.",
+              [journal, group, family, nav, said])
+    finally:
+        ctx.close()
+    return errs
+
+
 def dose_time_check(check, browser, base, cookies):
     """(#1361) Today's doses: Taken on a scheduled dose whose time has passed logs it at the dose's own time (it logged
     the tap's: 4:52 PM for an 8:00 AM dose); Taken late keeps the tap's time. A medication of its own with a schedule
@@ -42369,6 +42412,8 @@ def main():
             check("…and no script fails there (#1359)", not errs1359, errs1359)
             errs1747 = bidi_names_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1747)", not errs1747, errs1747)
+            errs1818 = bidi_journal_names_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1818)", not errs1818, errs1818)
             errs1361 = dose_time_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1361)", not errs1361, errs1361)
             errs1669 = dose_rows_check(check, browser, base, page.context.cookies())

@@ -107,7 +107,7 @@ function famEditForm(x) {
   if (x) drawerStill = () => (DATA.familyHistory || []).some(y => y.key === x.key);
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", role: "status"}), inp = {};
   const field = (k, label, input, v) => {
-    input.id = `fam-${k}-${uid}`; input.value = v || ""; inp[k] = input;
+    input.id = `fam-${k}-${uid}`; input.value = plainText(v || ""); inp[k] = input;   // (#1818) as typed
     return el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);
   };
   const text = (max, more = {}) => el("input", {type: "text", maxlength: max, autocomplete: "off", ...more});
@@ -115,7 +115,7 @@ function famEditForm(x) {
   const conds = el("div", {class: "jform"}), rows = [];
   const addCond = (c = {}) => {
     const n = rows.length + 1, name = text(200), onset = text(40, {inputmode: "numeric"});
-    name.id = `fam-c${n}-${uid}`; onset.id = `fam-o${n}-${uid}`; name.value = c.name || ""; onset.value = c.onset || "";
+    name.id = `fam-c${n}-${uid}`; onset.id = `fam-o${n}-${uid}`; name.value = plainText(c.name || ""); onset.value = plainText(c.onset || "");
     rows.push([name, onset]);
     conds.append(el("div", {class: "jwhen"}, el("div", {class: "jfield"}, el("label", {for: name.id, text: `Condition ${n}`}), name),
       el("div", {class: "jfield"}, el("label", {for: onset.id, text: `Onset age (optional)`}), onset)));

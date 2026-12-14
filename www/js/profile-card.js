@@ -11,7 +11,7 @@ function drawProfile(p) {
   sayIn(msg, "");
   card.hidden = p.role !== "owner";
   if (card.hidden) { $("#profileBody").replaceChildren(); return; }
-  const name = el("input", {value: p.name, maxlength: 80, id: "profileName"});   // ids: focus back after a rename (#409)
+  const name = el("input", {value: plainText(p.name), maxlength: 80, id: "profileName"});   // ids: focus back after a rename (#409); (#1818) the name as typed
   $("#profileBody").replaceChildren(
     // its label shown (#419): the card's own "Name" is said only, under the group's title, while it's alone there; a
     // setting row each (#286, util.js), the name and deleting it
