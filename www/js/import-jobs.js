@@ -187,7 +187,7 @@
       const said = typeof b.detail === "string" ? b.detail : `The server answered ${r.status}.`;
       if (r.ok) {
         msg.replaceChildren(...sgAddedLine(pid, b.added || []));
-        box.replaceChildren(msg);
+        for (const c of [...box.children]) if (c !== msg) c.remove();   // (msg kept in place: its live region stays)
         if (held) msg.focus();
         return;
       }
@@ -636,7 +636,9 @@
       let shown = null;   // the choices drawn: kept when it's drawn again (#497)
       let sc = null;   // a scanned read's card drawn (scan-check.js): its focus put once it's on the page
       let changing = false;   // (#1164) a payments file's choice asked again, after it was read with one
+      let aside = null;   // (#1863) the files set aside offered as documents: one box, moved on each draw, so what it says stays
       function draw(j, again) {
+        if (j.aside && !aside) aside = asideOffer(pid, j.aside, "review");
         const range = j.range ? (j.range.from === j.range.to ? day(j.range.from) : `${day(j.range.from)} – ${day(j.range.to)}`) : "";
         const labs = labTable(j), same = sameChoices(j), dups = dupChoices(j), changes = changeChoices(j);
         if (shown) { labs.put(shown.labs.kept()); dups.tick(shown.dups.kept()); same.tick(shown.same.picked()); changes.tick(shown.changes.picked()); }
@@ -783,7 +785,7 @@
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), slot,
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));
@@ -809,7 +811,8 @@
         const open = [...card.querySelectorAll("details")].map(d => [listSel(d), d.open]);
         draw({profile_id: pid, ...j}, true);
         for (const [sel, o] of open) { const d = card.querySelector(sel); if (d) d.open = o; }
-        if (had) { const to = back && back(); (to && !to.disabled && to.checkVisibility() ? to : card).focus({preventScroll: true}); }
+        if (had && aside?.contains(a)) a.focus({preventScroll: true});   // (#1863) the offer's box is the same node, moved
+        else if (had) { const to = back && back(); (to && !to.disabled && to.checkVisibility() ? to : card).focus({preventScroll: true}); }
       };
       draw(job);
     });
