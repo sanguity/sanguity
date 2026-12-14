@@ -281,6 +281,9 @@ class Catalog(unittest.TestCase):
             doccat.put(db, pid, edits.key_of(letter), {"kind": "insurance"}, None)
         self.assertEqual(self.served("Visit letter", pid)["doc"]["kind"], self.served("Dental visit", pid)["doc"]["kind"])
         self.assertNotEqual(self.served("Visit letter", pid)["doc"]["kind"], "insurance", "the second record's row isn't the document's")
+        with dbm.transaction(db):   # (final review, Important 1) nor is its mark: no record gets a keyDoc from it
+            doccat.put(db, pid, edits.key_of(letter), {"kind": "key", "keyKind": "dnr"}, None)
+        self.assertEqual([("keyDoc" in self.served(t, pid)) for t in ("Dental visit", "Visit letter")], [False, False])
         with dbm.transaction(db):
             doccat.put(db, pid, edits.key_of(visit), {"kind": "lab", "note": "Bitewing films."}, None)
         want = {"kind": "lab", "note": "Bitewing films.", "tags": []}
@@ -831,6 +834,101 @@ class DetailsRoute(unittest.TestCase):
         self.assertLess(visit["id"], letter_["id"])
         self.assertEqual([x["key_hash"] for x in rows], [doccat.key_hash(db, edits.key_of(visit))], "one row, the first record's")
         self.assertEqual((visit["doc"]["tags"], letter_["doc"]["tags"]), ([tag], [tag]))
+
+    def shared_file(self, name):
+        """A profile of a visit (the first record) and a letter holding one file; its pid and the two as served."""
+        pid = prof.create_profile(db, "Lee (fictional)", owner_id=ROBIN["id"])
+        folder = dataset(os.path.join(TMP, name),
+                         [{"id": 1, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit", "key": f"fhir:Encounter/{name}-v"},
+                          {"id": 2, "t": DAY + "T09:30:00", "k": "letter", "title": "Visit letter", "key": f"fhir:DocumentReference/{name}-l"}],
+                         {"letter.pdf": b"%PDF-1.4 a fictional visit letter " + name.encode()})
+        with open(os.path.join(folder, "data.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        data["details"]["2"] = dict(data["details"]["1"])   # the same file, on both
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        prof.import_dataset(db, pid, folder)
+        visit = next(e for e in self.events(pid) if e.get("title") == "Dental visit")
+        letter_ = next(e for e in self.events(pid) if e.get("title") == "Visit letter")
+        self.assertLess(visit["id"], letter_["id"])
+        return pid, visit, letter_
+
+    def test_a_key_mark_is_the_documents(self):   # (final review, Important 1) the ⋯ mark and Details' Kind one row
+        pid, visit, letter_ = self.shared_file("key-shared")
+        both = lambda: [self.served_id(e["id"], pid) for e in (visit, letter_)]
+        url = f"/api/profiles/{pid}/keydocs"
+        r = self.c["robin"].put(url, json={"event": letter_["id"], "kind": "dnr", "kept": "fridge door"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = db.execute("SELECT key_hash FROM doc_catalog WHERE profile_id=?", (pid,)).fetchall()
+        self.assertEqual([x["key_hash"] for x in rows], [doccat.key_hash(db, edits.key_of(visit))], "the first record's row")
+        for e in both():
+            self.assertEqual(e["doc"]["kind"], "key", e["title"])
+            self.assertEqual(e["keyDoc"], {"kind": "dnr", "kept": "fridge door"}, e["title"])
+        self.assertEqual([x["line"] for x in keydocs.on_card(json.loads(records.served(db, pid)))], ["DNR order: on file (kept at fridge door)"])
+        (listed,) = documents.listing(db, pid)["docs"]
+        r = self.put("robin", f"/api/profiles/{pid}/documents/{listed['doc']}/details", {"kind": "letter"})
+        self.assertEqual(r.status_code, 200, r.text)
+        for e in both():
+            self.assertEqual(e["doc"]["kind"], "letter", e["title"])
+            self.assertNotIn("keyDoc", e, e["title"])
+        self.assertEqual(keydocs.on_card(json.loads(records.served(db, pid))), [])
+        # Details' Kind = Key (with its legal kind) is the mark the letter's ⋯ unmarks
+        r = self.put("robin", f"/api/profiles/{pid}/documents/{listed['doc']}/details", {"kind": "key", "keyKind": "poa"})
+        self.assertEqual(r.status_code, 200, r.text)
+        for e in both():
+            self.assertEqual(e["keyDoc"], {"kind": "poa", "kept": "fridge door"}, e["title"])
+        r = self.c["robin"].delete(f"{url}/{letter_['id']}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        for e in both():
+            self.assertNotIn("keyDoc", e, e["title"])
+            self.assertNotEqual(e["doc"]["kind"], "key", e["title"])
+        self.assertEqual(self.c["robin"].delete(f"{url}/{letter_['id']}", headers=H).status_code, 404, "no mark left to take")
+
+    def test_a_marks_move_from_a_second_record_lands_on_the_first(self):   # (final review, Important 1)
+        pid, visit, letter_ = self.shared_file("key-moved")
+        with dbm.transaction(db):
+            old_marks(db, pid, {edits.key_of(letter_): {"kind": "organ", "kept": "wallet"}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 1)
+        self.assertIsNone(doccat.row(db, pid, edits.key_of(letter_)))
+        self.assertEqual(doccat.row(db, pid, edits.key_of(visit))["body"], {"kind": "key", "keyKind": "organ", "kept": "wallet", "filed": True})
+        for e in (visit, letter_):
+            self.assertEqual(self.served_id(e["id"], pid)["keyDoc"], {"kind": "organ", "kept": "wallet"}, e["title"])
+
+    def test_a_later_records_mark_merges_into_the_first_records_row(self):   # (coordinator ruling) a mark is never lost
+        """The first record holds an Add's Inbox row (Kind Other, not filed) and dev's keyDocs marks a later record holding
+        the same file: the row becomes the key document (its legal kind and Kept at the mark's, filed), its From, tags and
+        note kept, and the card says it."""
+        pid, visit, letter_ = self.shared_file("key-merged")
+        with dbm.transaction(db):
+            tag = db.execute("INSERT INTO doc_tags(profile_id, name, colour, created) VALUES(?, ?, 1, 0)", (pid, crypto.enc("Legal"))).lastrowid
+            doccat.put(db, pid, edits.key_of(visit), {"kind": "other", "from": "Dr. Lin (fictional)", "tags": [tag], "note": "Signed copy.",
+                                                      "kept": "shelf", "filed": False}, None)
+            old_marks(db, pid, {edits.key_of(letter_): {"kind": "dnr", "kept": "fridge door"}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 1)
+        self.assertEqual(doccat.row(db, pid, edits.key_of(visit))["body"],
+                         {"kind": "key", "keyKind": "dnr", "from": "Dr. Lin (fictional)", "tags": [tag], "note": "Signed copy.",
+                          "kept": "fridge door", "filed": True})
+        self.assertIsNone(doccat.row(db, pid, edits.key_of(letter_)))
+        self.assertEqual(settings.stored(db, "profile", pid)["keyDocs"], {})
+        for e in (visit, letter_):
+            self.assertEqual(self.served_id(e["id"], pid)["keyDoc"], {"kind": "dnr", "kept": "fridge door"}, e["title"])
+        self.assertEqual([x["line"] for x in keydocs.on_card(json.loads(records.served(db, pid)))], ["DNR order: on file (kept at fridge door)"])
+
+    def test_a_later_records_mark_leaves_the_first_records_own_mark(self):   # (coordinator ruling) the first's own wins
+        pid, visit, letter_ = self.shared_file("key-kept")
+        own = {"kind": "key", "keyKind": "poa", "kept": "safe", "filed": True}
+        with dbm.transaction(db):
+            doccat.put(db, pid, edits.key_of(visit), own, None)
+            old_marks(db, pid, {edits.key_of(letter_): {"kind": "dnr", "kept": "fridge door"}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 0)
+        self.assertEqual(doccat.row(db, pid, edits.key_of(visit))["body"], own)
+        self.assertIsNone(doccat.row(db, pid, edits.key_of(letter_)))
+        self.assertEqual(settings.stored(db, "profile", pid)["keyDocs"], {})
+        for e in (visit, letter_):
+            self.assertEqual(self.served_id(e["id"], pid)["keyDoc"], {"kind": "poa", "kept": "safe"}, e["title"])
 
     def test_a_gone_tag_is_refused(self):
         r = self.put("robin", self.url, {"tags": [self.tag_deleted]})
