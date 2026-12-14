@@ -2936,6 +2936,114 @@ def payments_choose_check(browser, base, cookies, check, db_path):
     return errs
 
 
+FIXTURE_FIREFLY = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-firefly", "v6-2", "firefly-export.csv")
+
+
+def payments_firefly_check(browser, base, cookies, check, db_path):
+    """(#1164, finance 2) A Firefly III transactions export uploaded as a payments file, read by the real importer (no
+    stand-in): its first read asks which categories, tags and budgets are care; read with Medical, Pharmacy and Dental,
+    saved; Costs lists the five payments kept as "From a Firefly III file you uploaded", in the row and its editor, and
+    counts them as from a file in What you paid's hint and the Paid for care tile. On a profile of its own with one
+    payment typed in and none from a file (profile 1's demo payments are a payments file's, so the hint would name a
+    file before the upload too); the hint and the tile are read before the save as well as after. Removes the profile
+    after. Returns the pages' script errors."""
+    from server import db as dbm1164, profiles as prof1164, records as rec1164
+    with open(FIXTURE_FIREFLY, "rb") as f:
+        body = f.read()
+    db = dbm1164.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = prof1164.create_profile(db, "Firefly 1164 (fictional)", owner_id=uid)
+    with dbm1164.transaction(db):   # one payment typed in, so What you paid draws its hint and tile before the upload
+        rec1164.store(db, pid, {"source": "fictional", "events": [], "details": {}, "labs": [], "costs": [], "upcoming": [],
+                                "outOfPocket": {"payments": [{"d": "2026-02-10", "payee": "Hillside Optometry (fictional)", "group": "Medical bills",
+                                                              "amount": 20.0, "account": "Checking", "memo": "", "est": False, "key": "manual:f1164"}]}},
+                      "upload", fmt="sanguity")
+    db.close()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+    ctx.add_cookies(cookies)
+    pg, errs, iid = ctx.new_page(), [], None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
+    card = last_card
+    WORDS = "a payments file you uploaded"
+
+    def costs():   # Costs → What you paid, every day on file: [file rows, firefly rows, the view's text, the Paid for care tile's line, the firefly sum counted]
+        pg.goto(base + f"/index.html?profile={pid}")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        return pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
+            const rows = oopRows(), tile = [...document.querySelectorAll('#view-costs .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Paid for care');
+            const fire = paidRows().filter(r => r.type === 'pay' && r.src === 'firefly' && r.counted && !r.premium).reduce((a, r) => a + r.counted, 0);
+            return [rows.filter(r => r.src === 'file').length, rows.filter(r => r.src === 'firefly').map(r => [r.who, srcText(r)]),
+                    document.getElementById('view-costs').textContent, tile ? tile.querySelector('.delta')?.textContent || '' : null,
+                    Math.round(fire * 100) / 100, usd(fire)]; })()""")
+    try:
+        before = costs()
+        check("a Firefly III export (#1164): before it, the check's profile has no payment from a file, and What you paid names "
+              "no file in its hint or its Paid for care tile (a payment typed in drawn there)",
+              before[0] == 0 and before[1] == [] and WORDS not in before[2] and "payments typed in" in before[2]
+              and before[3] is not None and "typed in" in before[3] and "from a file" not in before[3], [before[0], before[1], WORDS in before[2], before[3]])
+        pg.goto(base + f"/import.html?profile={pid}")
+        pg.wait_for_selector("#importer", state="visible", timeout=10000)
+        pg.set_input_files("#pickFiles", files=[{"name": "firefly-export.csv", "mimeType": "text/csv", "buffer": body}])
+        pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=30000)
+        form = pg.evaluate(f"""(() => {{ const c = {card};
+            return [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-choose legend')].map(l => l.textContent),
+              [...c.querySelectorAll('.imp-choose-list')][0] ? [...[...c.querySelectorAll('.imp-choose-list')][0].querySelectorAll('label')].map(l => l.textContent) : [],
+              [...c.querySelectorAll('.imp-choose input[type=checkbox]')].filter(b => b.checked).map(b => b.closest('label').textContent),
+              c.querySelectorAll('.imp-choose-words').length, c.querySelector('.imp-choose-lead')?.textContent || '']; }})()""")
+        check("…its first read, by the Firefly III importer itself, asks which are care: Categories, Tags and Budgets with counts in the "
+              "labels, Count deposits ticked, no words, 12 transactions",
+              form[0] == "Choose what counts as care" and form[1] == ["Categories", "Tags", "Budgets"]
+              and form[2] == ["Groceries (2)", "Medical (2)", "Pharmacy (2)", "Dental (1)", "Income (1)", "Rent (1)"]
+              and form[3] == ["Count deposits in these as refunds"] and form[4] == 0 and form[5].startswith("12 transactions, "), form)
+        first = pg.locator(".import-job").last.locator(".imp-choose-list").first
+        for name in ("Medical (2)", "Dental (1)", "Pharmacy (2)"):
+            first.locator("label", has_text=name).click()
+        pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+        pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
+        chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
+        check("…read with Medical, Dental and Pharmacy: the review names them in the offered order, five kept, the transfer, "
+              "the opening balance and the euro payment left out",
+              chosen == ["Read with your choice for Firefly III files: categories Medical, Pharmacy, Dental. Change",
+                         "12 transactions read, 5 kept. 1 transfers and 1 balance entries and 1 in another currency left out."], chosen)
+        pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
+        pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
+        iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
+        after = costs()
+        label = "From a Firefly III file you uploaded"
+        check("…saved: Costs lists the five payments kept, each From a Firefly III file you uploaded",
+              len(after[1]) == 5 and all(s == label for _, s in after[1])
+              and sorted(w for w, _ in after[1]) == sorted(["Lakeside Clinic (fictional)", "Lakeside Clinic (fictional)", "Corner Pharmacy (fictional)",
+                                                            "Corner Pharmacy (fictional)", "Northfield Dental (fictional)"]), after[1])
+        edit = pg.evaluate("""(() => { const row = oopRows().find(r => r.src === 'firefly'); paidState.open = oopKey(row); costState.view = 'paid'; renderCosts();
+            return document.getElementById('oopEdit')?.textContent || ''; })()""")
+        # (the editor's sentence starts the label lower case, lcLabel: its "Firefly III" kept as written, not "firefly iii")
+        check("…a Firefly payment's editor says where it came from, Firefly III as written",
+              "Where the number came from: from a Firefly III file you uploaded, paid with " in edit, edit[:300])
+        # (F5) the hint names a file only now; the tile's from-a-file figure is the Firefly payments' (OOP_FILES):
+        # 40 + 12.50 + 9.99 + 95 less the clinic's 15 refund
+        check("…What you paid's hint now names a payments file you uploaded, and the Paid for care tile counts the Firefly "
+              "payments as from a file",
+              after[0] == 0 and WORDS in after[2] and after[4] == 142.49 and f"{after[5]} from a file" in (after[3] or "") and "typed in" in (after[3] or ""),
+              [after[0], WORDS in after[2], after[3], after[4], after[5]])
+    except Exception as e:
+        check("the Firefly III export check (#1164) ran", False, stopped(e))
+    finally:
+        try:
+            if iid:
+                api(f"profiles/{pid}/imports/{iid}/undo", "POST")
+            api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
+        except Exception:
+            pass
+        ctx.close()
+        db = dbm1164.connect()
+        prof1164.delete_profile(db, pid)
+        db.close()
+    return errs
+
+
 def lab_matches_check(browser, base, cookies, check):
     """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
     on profile 1: Keep separate left beside a test a review offered is saved like a match and listed here; Add a match
@@ -42617,6 +42725,10 @@ def main():
             errs1164 = payments_choose_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check,
                                              os.path.join(TMP, "sanguity.db"))
             check("…and no script fails there (#1164)", not errs1164, errs1164)
+            # #1164 (finance 2): a Firefly III export chosen from, saved, and labelled in Costs
+            errs1164f = payments_firefly_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check,
+                                               os.path.join(TMP, "sanguity.db"))
+            check("…and no script fails there (#1164, Firefly III)", not errs1164f, errs1164f)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)
