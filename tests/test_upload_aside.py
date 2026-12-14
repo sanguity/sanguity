@@ -381,6 +381,23 @@ class Review(unittest.TestCase):
         self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])   # in both uploads
         self.assertEqual(crypto.read_file(sealed_path(self.pid, up, "letter.pdf")), LETTER)
 
+    def test_a_removal_that_fails_after_the_commit_leaves_the_review(self):   # (final review 1) as doc_add's committed
+        up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})   # sent before the patch: only the take-out's removal fails
+        with mock.patch.object(uploads, "_remove", side_effect=PermissionError(13, "Permission denied")):
+            j = run(self.pid, submit(self.pid, up))
+        self.assertEqual(j["state"], "preview")
+        self.assertTrue(os.path.isfile(jobs.preview_path(self.pid, j["id"])))
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
+        self.assertEqual(uploads.manifest(db, self.pid, up), ["labs.csv"])
+        save(self.pid, j)
+
+    def test_a_removal_that_fails_after_nothing_commits_leaves_the_aside(self):   # (final review 1) NOTHING's transaction
+        up = send(self.pid, {**EMPTY_EXPORT, "letter.pdf": LETTER})
+        with mock.patch.object(uploads, "_rmtree", side_effect=PermissionError(13, "Permission denied")):
+            j = run(self.pid, submit(self.pid, up))
+        self.assertEqual((j["state"], j["message"]), ("discarded", jobs.NOTHING))
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
+
 
 # ---------------------------------------------------------------- a failure and nothing to import set aside every candidate
 
