@@ -329,6 +329,21 @@ class Review(unittest.TestCase):
         self.assertEqual((aside_id(first), aside_id(second)), (None, None))
         self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])
 
+    def test_a_job_submitted_on_the_upload_while_it_reads_sets_nothing_aside(self):   # (final review 2) the recheck under the lock
+        up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        jid, real, second = submit(self.pid, up), jobs._read, []
+
+        def another_meanwhile(*a, **kw):   # a second import of the same upload queued after _sets_aside said yes
+            second.append(submit(self.pid, up))
+            return real(*a, **kw)
+        with mock.patch.object(jobs, "_read", side_effect=another_meanwhile):
+            j = run(self.pid, jid)
+        self.assertEqual((j["state"], len(second)), ("preview", 1))
+        self.assertIsNone(aside_id(jid))
+        self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])   # the second job's to read
+        self.assertEqual([r[0] for r in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state != 'discarded'", (self.pid,))], [up])
+        db.execute("UPDATE jobs SET state='failed' WHERE id=?", (second[0],))
+
     def test_sets_aside_says_no_where_the_design_does(self):
         def job(importer=None):   # each case on an upload of its own, so only the last is "used elsewhere"
             return db.execute("SELECT * FROM jobs WHERE id=?", (submit(self.pid, send(self.pid, {"letter.pdf": LETTER}), importer),)).fetchone()
@@ -558,7 +573,10 @@ class Added(unittest.TestCase):
         j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
         later = dbm.now() + uploads.STALE + 1
         self.assertNotIn(aside_id(j["id"]), uploads.orphaned(db, later))
-        save(self.pid, j)
+        jobs.confirm(db, self.pid, j["id"], ROBIN["id"])   # (final review 2) queued to be saved: still kept
+        self.assertEqual(db.execute("SELECT state FROM jobs WHERE id=?", (j["id"],)).fetchone()[0], "queued")
+        self.assertNotIn(aside_id(j["id"]), uploads.orphaned(db, later))
+        self.assertEqual(run(self.pid, j["id"])["state"], "done")
         self.assertIn(aside_id(j["id"]), uploads.orphaned(db, later))
 
     def test_undo_of_the_import_leaves_the_added_documents(self):
