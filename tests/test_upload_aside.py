@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, doc_add, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
+from server import accounts, crypto, db as dbm, doc_add, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -229,6 +229,12 @@ class Rule(_Files, unittest.TestCase):
         got = jobs.aside_candidates(self.files({f"l{i:03}.pdf": LETTER for i in range(101)}))
         self.assertEqual((len(got), got[0], got[-1]), (doc_add.MAX_FILES, "l000.pdf", "l099.pdf"))
 
+    def test_a_symlink_is_left(self):   # only regular files, as importers.files_in skips a symlink
+        files = self.files({"letter.pdf": LETTER})
+        os.symlink(files["letter.pdf"], os.path.join(os.path.dirname(files["letter.pdf"]), "link.pdf"))
+        files["link.pdf"] = os.path.join(os.path.dirname(files["letter.pdf"]), "link.pdf")
+        self.assertEqual(jobs.aside_candidates(files), ["letter.pdf"])
+
     def test_linked(self):
         self.assertEqual(jobs.linked({"details": {"1": {"type": "file", "url": "q.pdf#page=2"}, "2": {"type": "note"},
                                                   "3": {"type": "file", "url": 7}}}), {"q.pdf"})
@@ -269,6 +275,85 @@ class Pinned(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reg.run(files)
             self.assertEqual(jobs.aside_candidates(files), [name])
+
+
+# ---------------------------------------------------------------- a review sets aside what wasn't read
+
+class Review(unittest.TestCase):
+    def setUp(self):
+        self.pid = fresh()
+
+    def test_lab_csv_and_a_letter(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        self.assertEqual((j["state"], j["importer"]), ("preview", "csv"))   # csv_labs.NAME
+        self.assertEqual(uploads.manifest(db, self.pid, upload_of(j["id"])), ["labs.csv"])   # taken out of the import's
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
+        sealed = sealed_path(self.pid, aside_id(j["id"]), "letter.pdf")
+        self.assertTrue(crypto.file_is_encrypted(sealed))   # sealed at rest, as tests/test_jobs.py:271 checks
+        self.assertEqual(crypto.read_file(sealed), LETTER)
+        save(self.pid, j)
+        self.assertEqual(count(self.pid)["documents"], 0)
+
+    def test_a_lab_pdf_and_a_letter(self):
+        j = read(self.pid, {"quest-report.pdf": QUEST, "letter.pdf": LETTER})
+        self.assertEqual(j["importer"], "pdf-labs")
+        self.assertTrue(any(w.startswith("Not read: letter.pdf") for w in j["warnings"]))
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])   # the lab report is linked: imported as today
+        self.assertEqual(uploads.manifest(db, self.pid, upload_of(j["id"])), ["quest-report.pdf"])
+        save(self.pid, j)
+        self.assertEqual(count(self.pid)["documents"], 1)
+
+    def test_a_lab_pdf_recognised_with_no_results(self):   # design owner answer 4
+        j = read(self.pid, {"quest-report.pdf": QUEST, "pending.pdf": PENDING})
+        self.assertTrue(any(w.startswith("Not read: pending.pdf looks like a Quest Diagnostics report") for w in j["warnings"]))
+        self.assertEqual(aside_names(self.pid, j["id"]), ["pending.pdf"])
+
+    def test_an_export_zip_sets_nothing_aside(self):
+        for case in ("epic-mychart/willowbrook-export", "sanguity/export"):
+            j = read(self.pid, {"export.zip": zipped(os.path.join(FIXTURES, case))})   # one zip alone: unpacked at the top
+            self.assertIn(j["state"], ("preview", "discarded"), case)
+            self.assertIsNone(aside_id(j["id"]), case)
+
+    def test_every_file_unread_sets_nothing_aside(self):   # pre-flight F7: never an empty import upload under a waiting review
+        with mock.patch.object(jobs, "linked", return_value=set()):
+            j = read(self.pid, {"quest-report.pdf": QUEST})
+        self.assertEqual(j["state"], "preview")
+        self.assertIsNone(aside_id(j["id"]))
+        self.assertEqual(uploads.manifest(db, self.pid, upload_of(j["id"])), ["quest-report.pdf"])
+
+    def test_two_jobs_queued_on_one_upload_set_nothing_aside(self):
+        up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        first, second = submit(self.pid, up), submit(self.pid, up)   # both queued before either runs
+        run(self.pid, first)
+        run(self.pid, second)
+        self.assertEqual((aside_id(first), aside_id(second)), (None, None))
+        self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])
+
+    def test_sets_aside_says_no_where_the_design_does(self):
+        def job(importer=None):   # each case on an upload of its own, so only the last is "used elsewhere"
+            return db.execute("SELECT * FROM jobs WHERE id=?", (submit(self.pid, send(self.pid, {"letter.pdf": LETTER}), importer),)).fetchone()
+        self.assertTrue(jobs._sets_aside(db, job(), None))   # the control
+        self.assertFalse(jobs._sets_aside(db, job("scan-labs"), None))   # READS_SCAN
+        self.assertFalse(jobs._sets_aside(db, job(), {"money_out": {"a.csv": "negative"}}))   # a reread's options
+        pull = job("fhir")
+        client = db.execute("""INSERT INTO smart_clients(name, vendor, issuer, client_id, auth, scopes, created)
+                               VALUES('Fictional portal', 'v', 'i', 'c', 'public', 's', 1)""").lastrowid
+        db.execute("""INSERT INTO connections(profile_id, client_id, source, issuer, fhir_base, state, first_job, created)
+                      VALUES(?, ?, 'fictional', 'i', 'f', 'active', ?, 1)""", (self.pid, client, pull["id"]))
+        self.assertFalse(jobs._sets_aside(db, pull, None))   # a connection's first pull
+        up = send(self.pid, {"letter.pdf": LETTER})
+        submit(self.pid, up)
+        self.assertFalse(jobs._sets_aside(db, db.execute("SELECT * FROM jobs WHERE id=?", (submit(self.pid, up),)).fetchone(), None))
+        db.execute("UPDATE jobs SET state='failed' WHERE profile_id=? AND state='queued'", (self.pid,))
+
+    def test_a_copy_that_fails_never_stops_the_job(self):
+        up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})   # sent before the patch: only the copy fails
+        with mock.patch.object(uploads, "add_file", side_effect=OSError(28, "No space left on device")):
+            j = run(self.pid, submit(self.pid, up))
+        self.assertEqual(j["state"], "preview")
+        self.assertIsNone(aside_id(j["id"]))
+        self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])   # nothing taken out
+        self.assertEqual([r[0] for r in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state != 'discarded'", (self.pid,))], [up])
 
 
 if __name__ == "__main__":
