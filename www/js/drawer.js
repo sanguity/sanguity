@@ -803,7 +803,7 @@ function openEvent(e) {
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
-  let pdf = null, read = null, del = null, cat = null;
+  let pdf = null, read = null, del = null, cat = null, links = null;
   if (d.type === "result") main.push(...resultBody(d, e.id, true));
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
@@ -847,6 +847,7 @@ function openEvent(e) {
     read = readResults(e, d); if (read) go.push(read.button);   // (#1672)
     del = docDeletePart(e, d);   // (documents 2, #1400) Delete, or why not, on the Documents tab
     cat = docDetailsPart(e, d);   // (documents 3, #1401) its Details: Kind, From, tags, a note, Kept at, Filed (doc-details.js)
+    links = docLinksPart(e, d);   // (documents 3b, #1766) its Linked records, with Link a record and Unlink (doc-links.js)
     const text = docText(d, st => { if (read && st === "off" && d.ext !== "pdf") read.button.hidden = true; });
     if (text) main.push(text);
   } else if (d.type === "stay") {
@@ -908,7 +909,7 @@ function openEvent(e) {
   { const mh = medHistoryAction(e); if (mh) go.push(mh); }   // a medication's whole history (meds.js, #50)
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
   const acts = drawerActs(...go);   // its follow-ups' Add a follow-up on the same row (#1296)
-  body.append(...present(fixes, cat?.part, ...main, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+  body.append(...present(fixes, cat?.part, links?.part, ...main, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));
