@@ -17,12 +17,16 @@
    apart from the dialog's list, and like the list they don't change while an Add is on its way (ui.busy).
 
    docAddOpen(files): the dialog (a sheet on a phone); docAddSend(files, opts): the send, for Scan pages too;
-   docAddResume(): Add → Add documents (#add-documents). Plain script, loaded by index.html after documents.js; all
-   files share one global scope. */
+   docAddResume(): Add → Add documents (#add-documents). Plain script, loaded by index.html after documents.js, and by
+   sources.html for its Documents group (#1862); all files share one global scope. */
 "use strict";
 const DOC_ADD_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 const DOC_SCAN_SIDE = 2400, DOC_SCAN_TITLE = "Scanned pages";
 let docAddUI = null;   // the dialog while it's open: {d, files, kept, ...}
+/* the profile added to and who may add: the Documents tab's (PROFILE, canEdit: index.html), or Sources' (SgSources,
+   sources-page.js: its Documents group, #1862) */
+const docAddPid = () => typeof SgSources !== "undefined" ? SgSources.pid() : PROFILE?.id;
+const docAddCan = () => typeof SgSources !== "undefined" ? SgSources.canEdit() : canEdit();
 
 /* the browser's local time, as the server takes it: YYYY-MM-DDTHH:MM:SS */
 function docAddAt(d = new Date()) {
@@ -47,7 +51,7 @@ const docAddFail = (status, detail, more = {}) => Object.assign(new Error(detail
 /* the files sent and added: one upload (or the one kept from a refusal, upload: {id, names}), then the Add.
    -> {added, skipped, upload}; a refusal throws {status, detail, known, upload} (upload kept only on Already here: a 409 with known) */
 async function docAddSend(files, {one = false, title = null, skip = false, upload = null} = {}) {
-  const pid = PROFILE.id;
+  const pid = docAddPid();
   const call = async (path, opts) => {
     let r;
     try { r = await api(`profiles/${pid}/${path}`, opts); }
@@ -87,7 +91,7 @@ function docAddKnown(k, name = k.file) {
 }
 
 function docAddOpen(files = []) {
-  if (!PROFILE || !canEdit() || typeof OFFLINE !== "undefined" && OFFLINE.on) return;
+  if (!docAddPid() || !docAddCan() || typeof OFFLINE !== "undefined" && OFFLINE.on) return;
   if (docAddUI) { docAddPut(files); return; }   // open already: the files join the list
   const pick = el("input", {type: "file", id: "docAddPick", multiple: "", accept: DOC_ADD_ACCEPT, "aria-describedby": "docAddTypes"});
   const list = el("ul", {id: "docAddList", class: "doc-add-list"});
@@ -133,7 +137,7 @@ function docAddOpen(files = []) {
   skip.addEventListener("click", () => docAddGo(true));
   cancel.addEventListener("click", () => d.close());
   d.addEventListener("close", () => {
-    if (ui.kept) api(`profiles/${PROFILE.id}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {});   // the server's copy, Skip not taken
+    if (ui.kept) api(`profiles/${docAddPid()}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {});   // the server's copy, Skip not taken
     ui.kept = null;
     PHONE.removeEventListener("change", phone);
     if (docAddUI === ui) docAddUI = null;
@@ -157,7 +161,7 @@ function docAddPut(files) {
 function docAddChanged() {
   const ui = docAddUI;
   if (!ui || ui.busy) return;   // never mid-send: the kept upload may be the one a Skip is sending
-  if (ui.kept) { api(`profiles/${PROFILE.id}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {}); ui.kept = null; }
+  if (ui.kept) { api(`profiles/${docAddPid()}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {}); ui.kept = null; }
   ui.msg.replaceChildren(); ui.skip.hidden = true;
   docAddDraw();
 }
@@ -213,7 +217,7 @@ function docAddGo(skipping) {
 }
 /* the send of the list's files, or of Scan pages' (one document, its title given); said in the dialog if refused */
 async function docAddRun(ui, files, {one = false, title = null, skipping = false, scan = false} = {}) {
-  const pid = PROFILE.id;
+  const pid = docAddPid();
   if (!skipping && ui.kept) {   // a new upload is sent: the one an earlier refusal kept is no longer of use
     api(`profiles/${pid}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {});
     ui.kept = null;
@@ -294,7 +298,7 @@ async function docScanTake(file) {
   if (docAddUI !== ui) return;   // closed meanwhile
   if (ui.busy) { sc.said.textContent = busy; return; }   // an Add started while it was read (Add, Skip and Done wait for it: a guard)
   if (!page) { sc.said.textContent = "That picture couldn't be read: take it again."; return; }
-  if (ui.kept) { api(`profiles/${PROFILE.id}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {}); ui.kept = null; }   // (it no longer matches)
+  if (ui.kept) { api(`profiles/${docAddPid()}/uploads/${ui.kept.id}`, {method: "DELETE"}).catch(() => {}); ui.kept = null; }   // (it no longer matches)
   ui.msg.replaceChildren(); ui.skip.hidden = true;
   sc.pages.push(page);
   sc.said.textContent = `Page ${n} added`;
@@ -325,6 +329,7 @@ async function docScanPage(file, n) {
    the page's body) on the first document added's row, as a Delete puts it on the list (documents.js docFocusFirst) */
 async function docAddDone(pid, {added, skipped}, focus = false) {
   const n = added.length;
+  if (typeof SgSources !== "undefined") return SgSources.docsAdded(pid, added, focus);   // on Sources: said there, with the way to them (#1862)
   toast(!n ? "Nothing added: every file is already here." : n === 1 ? `Added ${added[0].title}.` : `Added ${n} documents.`);
   if (!n || !PROFILE || PROFILE.id !== pid) return;
   const r = await api(`profiles/${pid}/data`).catch(() => null);

@@ -80,8 +80,15 @@
     return all.length ? {state: "ok", st: "In use", n: count(all, "upload", "uploads"), at: all[0].at}
       : {state: "off", st: "Nothing uploaded yet", sub: "The export you downloaded from a portal or app: a zip, a folder or single files."};
   }
+  /* documents added (Add documents, #1862): each an import of its own, typed in as the server keeps it (doc_add.py's
+     format "documents") */
+  function docs(imports) {
+    const all = imports.filter(x => x.origin === "manual" && x.format === "documents" && x.state === "active");
+    return all.length ? {state: "ok", st: "In use", n: count(all, "document", "documents"), at: all[0].at}
+      : {state: "off", st: "Nothing added yet", sub: "PDFs and photos of letters, reports and bills, or paper pages scanned on a phone."};
+  }
   function typed(imports) {
-    const all = imports.filter(x => x.origin === "manual" && x.state === "active");
+    const all = imports.filter(x => x.origin === "manual" && x.format !== "documents" && x.state === "active");   // (documents added: Documents' row, #1862)
     return all.length ? {state: "ok", st: "In use", n: count(all, "time", "times"), at: all[0].at}
       : {state: "off", st: "Nothing typed in yet", sub: "Records on paper, or from a portal with no export."};
   }
@@ -158,6 +165,7 @@
       cs && (edit || live.length) ? way({id: "portals", link: edit, ...portals(conns.connections, imports)}) : null,
       edit && watch ? way({id: "phone", ...phone(watch)}) : null,
       edit || imports.some(x => x.origin === "upload") ? way({id: "upload", title: edit ? null : "Uploads", link: edit, ...uploads(imports)}) : null,
+      edit ? way({id: "documents", ...docs(imports)}) : null,
       edit || imports.some(x => x.origin === "manual") ? way({id: "manual", title: edit ? null : "Typed in", link: edit, ...typed(imports)}) : null,
       edit ? way({id: "link", sub: "Experimental: a SMART Health Link or its QR code, from a provider, insurer or app."}) : null,
       way({id: "history", st: total ? plural(total, "import", "imports") : "Nothing imported yet", at: total ? done[0].at : null})].filter(Boolean);   // (the setup build's too)

@@ -10476,6 +10476,130 @@ def scan_pages_1400_check(check, browser, base, cookies):
     return errs
 
 
+def sources_documents_1862_check(check, browser, base, cookies):
+    """(#1862) Sources → Documents, as the owner whose cookies are given, on a new profile of their own (deleted after):
+    the group is in the sidebar after Upload files, its section's Add documents opens the Documents tab's dialog
+    (doc-add.js); one PDF added says “Added <title>.” with “Open it on Documents”, focus on what's said; two more files
+    say “Added 2 documents.” with “Open them on Documents”; the first again is refused as already here, naming it; at
+    412 px the dialog offers Scan pages, and All sources lists Documents (3 documents) after Upload files; the link
+    opens the three on the Documents tab of that profile. A viewer (their role as /api/me gives it) has no Documents
+    group, and its address shows All sources. Returns script errors (the refusal's own console line allowed)."""
+    errs, seen, name, pid = [], {}, "Ali 1862 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+    letter = pdf1400("Fictional letter for Sources")
+    pdf = lambda n, b: {"name": n, "mimeType": "application/pdf", "buffer": b}
+    msg = "document.getElementById('srcDocMsg')"
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#documents")
+        page.wait_for_selector("#srcDocs", state="visible", timeout=20000)
+        side = js("""[[...document.querySelectorAll('#srcNav a[data-group]')].map(a => a.dataset.group),
+            document.querySelector('#srcNav a[aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
+            document.querySelector('#srcNav a[data-group=documents]').textContent.trim(), sgIcon('sources/documents')]""")
+        check("Sources → Documents (#1862): an owner's sidebar lists Documents after Upload files, its address opening it, titled Documents, its icon its own (file-up)",
+              side[0][side[0].index("upload") + 1] == "documents" and side[1:] == ["documents", "Documents", "Documents", "file-up"], side)
+        page.click("#srcDocAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        dlg = js("[document.querySelector('#docAddDlg h2').textContent, document.getElementById('docScan').checkVisibility(), document.activeElement.id]")
+        page.set_input_files("#docAddPick", files=[pdf("letter 1862.pdf", letter)])
+        page.click("#docAddGo")
+        page.wait_for_function(f"!docAddUI && {msg}.textContent !== ''", timeout=30000)
+        one = js(f"""[{msg}.textContent, {msg}.querySelector('a')?.getAttribute('href'), document.activeElement === {msg}, {msg}.getAttribute('role'),
+            !!document.querySelector('#docAddDlg')]""")
+        check("…its Add documents opens the Documents tab's dialog (at 1400 px no Scan pages), and one PDF added says “Added letter 1862. Open it on Documents”, "
+              "the link to that profile's Documents tab, focus on what's said (role status), the dialog gone (#1862)",
+              dlg == ["Add documents", False, "docAddPick"] and one == ["Added letter 1862. Open it on Documents", f"index.html?profile={pid}#documents", True, "status", False],
+              [dlg, one])
+        page.click("#srcDocAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.set_input_files("#docAddPick", files=[pdf("referral 1862.pdf", pdf1400("Fictional referral")), pdf("report 1862.pdf", pdf1400("Fictional report"))])
+        page.click("#docAddGo")
+        page.wait_for_function(f"!docAddUI && {msg}.textContent.startsWith('Added 2')", timeout=30000)
+        two = js(f"{msg}.textContent")
+        check("…two more files: “Added 2 documents. Open them on Documents” (#1862)", two == "Added 2 documents. Open them on Documents", two)
+        page.click("#srcDocAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.set_input_files("#docAddPick", files=[pdf("letter 1862.pdf", letter)])
+        page.click("#docAddGo")
+        page.wait_for_function("document.getElementById('docAddMsg')?.textContent && !docAddUI.busy", timeout=30000)
+        here = js("[document.getElementById('docAddMsg').textContent, document.activeElement.id]")
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=10000)
+        check("…the first again: refused as already here, naming it, focus on the alert, and Cancel closes it (#1862)",
+              here[0].startswith("letter 1862.pdf is already here: letter 1862") and here[1] == "docAddMsg" and seen == {409: 1}, [here, seen])
+        # at 412 px: the dialog's Scan pages, and All sources' row for Documents
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(250)
+        page.click("#srcDocAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        scan = js("[document.getElementById('docScan').checkVisibility(), document.getElementById('docScan').textContent.trim()]")
+        fits = phone_fits(page, "Sources' Add documents, 412 px")
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=10000)
+        check("…at 412 px the dialog offers Scan pages and fits (#1862)", scan == [True, "Scan pages"] and not fits, [scan, fits])
+        page.click(".src-back")
+        page.wait_for_function("document.querySelector('#srcList [data-way=documents] .src-in-v')?.textContent === '3 documents'", timeout=10000)   # (read again as it's shown)
+        ways = js("""[[...document.querySelectorAll('#srcList .src-in-n a')].map(a => a.getAttribute('href')),
+            ...['documents', 'manual'].map(w => (r => [r.querySelector('.src-in-st').textContent, r.querySelector('.src-in-v').textContent])(document.querySelector(`#srcList [data-way=${w}]`)))]""")
+        check("…All sources lists Documents after Upload files, “In use”, 3 documents, and Type records in doesn't count them: “Nothing typed in yet” (#1862)",
+              ways[0][ways[0].index("#upload") + 1] == "#documents" and ways[1:] == [["In use", "3 documents"], ["Nothing typed in yet", ""]], ways)
+        page.click("#srcNav a[data-group=documents]" if js("document.getElementById('srcNav').checkVisibility()") else "#srcList a[href='#documents']")
+        page.wait_for_selector("#srcDocs", state="visible", timeout=10000)
+        js("OFFLINE.on = true")   # offline: said, no dialog
+        page.click("#srcDocAdd")
+        away = js(f"[{msg}.textContent, !!document.querySelector('#docAddDlg')]")
+        js("OFFLINE.on = false")
+        check("…offline, Add documents says “You're offline. Adding documents needs the server.” and opens no dialog (#1862)",
+              away == ["You're offline. Adding documents needs the server.", False], away)
+        page.click("#srcDocAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.set_input_files("#docAddPick", files=[pdf("note 1862.pdf", pdf1400("Fictional note"))])
+        page.click("#docAddGo")
+        page.wait_for_function(f"!docAddUI && {msg}.textContent.startsWith('Added note')", timeout=30000)
+        page.click("#srcDocMsg a")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && state.tab === 'documents' && docList && docList.docs && docRows().length === 4", timeout=20000)
+        on_docs = js("docRows().map(r => r.e.title).sort()")
+        check("…its link opens them on that profile's Documents tab: letter, note, referral and report (#1862)",
+              on_docs == ["letter 1862", "note 1862", "referral 1862", "report 1862"], on_docs)
+        # a viewer: /api/me says they can only view this profile
+        page.set_viewport_size({"width": 1400, "height": 900})
+
+        def as_viewer(route):
+            r = route.fetch()
+            j = r.json()
+            for p in j.get("profiles", []):
+                if p.get("id") == pid:
+                    p["role"] = "viewer"
+            route.fulfill(response=r, json=j)
+        page.route("**/api/me", as_viewer)
+        page.goto(base + f"/sources.html?profile={pid}#documents")
+        page.wait_for_function("document.querySelector('#srcNav [aria-current=page]')?.dataset.group === 'overview' && document.querySelector('main').dataset.role === 'viewer'", timeout=20000)
+        viewer = js("""[[...document.querySelectorAll('#srcNav a[data-group]')].map(a => a.dataset.group), location.hash,
+            document.getElementById('srcDocs').checkVisibility(), SgSources.canEdit()]""")
+        page.unroute("**/api/me")
+        check("…a viewer has no Documents group: the sidebar lists All sources and Import history only, and #documents shows All sources (#1862)",
+              viewer == [["overview", "history"], "#overview", False, False], viewer)
+    except Exception as e:
+        check("Sources → Documents (#1862) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")   # (not this browser's last, the one deleted: its page's requests would answer 404)
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1862) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def latest_trend_1737_check(check, browser, base, cookies):
     """(#1737) Labs → Latest, period the last 2 years: each row's sparkline is drawn over the 6 months up to its result
     (lab-ledger.js labLedgerCells with no from), so its name, read from the accessibility tree, says the trend over the 6
@@ -10928,7 +11052,7 @@ def main():
             check("under the CSP: the Sources page's scripts run, import.html opening Upload files",
                   strict.evaluate("document.querySelectorAll('#profile option').length") == 2 and strict.evaluate(
                       "[...document.querySelectorAll('#srcNav a')].map(a => a.textContent)") == ["All sources", "Waiting for you", "Portals and health plans", "Phone and watch",
-                      "Upload files", "Type records in", "Paste a Health Link", "Import history"])
+                      "Upload files", "Documents", "Type records in", "Paste a Health Link", "Import history"])   # #1862: Sources' Documents group (owner OK 2026-12-14)
             for sel in ("#srcList .src-in", "#historyList li", "#watch .w-addr", "#connList p"):
                 strict.wait_for_selector(sel, state="attached", timeout=10000)
             check("…every section drawn, only the group's shown", strict.evaluate(
@@ -30605,7 +30729,7 @@ def main():
             page.wait_for_function("document.querySelector('main').dataset.group === 'overview' && document.activeElement.id === 'groupTitle'", timeout=10000)
             ways = js("[...document.querySelectorAll('#srcList .src-in-n a')].map(a => a.getAttribute('href'))")
             check("on a phone the Sources sidebar gives way to the Overview's cards, one for each section, the way back to them focusing its title (#283)",
-                  not js("document.getElementById('srcNav').checkVisibility()") and ways == ["#portals", "#phone", "#upload", "#manual", "#link", "#history"], ways)
+                  not js("document.getElementById('srcNav').checkVisibility()") and ways == ["#portals", "#phone", "#upload", "#documents", "#manual", "#link", "#history"], ways)   # #1862: Sources' Documents group (owner OK 2026-12-14)
             hub_bad = phone_fits(page, "Sources' Overview, 375 px")
             page.click("#srcList .src-in[data-way=manual] .src-in-n a")
             page.wait_for_function("document.querySelector('main').dataset.group === 'manual' && document.querySelector('.src-back').checkVisibility()", timeout=10000)
@@ -32098,6 +32222,9 @@ def main():
             check("…and no script fails in Add documents' choice of how (documents 2, #1400)", not errs1400, errs1400)
             errs1400 = scan_pages_1400_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Scan pages (documents 2, #1400)", not errs1400, errs1400)
+            # ---- (#1862) Sources → Documents: the same Add documents, said there with the way to them; no group for a viewer
+            errs1862 = sources_documents_1862_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Sources → Documents (#1862)", not errs1862, errs1862)
 
         except Skip:   # #1029: a part this run leaves out
             pass

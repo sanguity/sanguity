@@ -23,7 +23,8 @@
 <!-- Sources (#166): every way records come into a profile, one section at a time (sources-page.js draws the sidebar).
      Each part keeps the ids and script it had on its own page: import.js and import-*.js (Upload files, Type records
      in, Paste a Health Link, Import history), connect.js and providers.js (Portals and health plans),
-     sources-watch.js (Phone and watch), sources-overview.js (All sources). -->
+     sources-watch.js (Phone and watch), sources-overview.js (All sources); the Documents tab's doc-add.js
+     (Documents, #1862). -->
 <main class="acct sets imp conn dir src">
   <div class="card warn" id="insecure" role="alert" hidden></div>
 
@@ -112,6 +113,17 @@
         results, medications and problems beside your activity and sleep.</p></details>
     <p class="hint src-more" data-cs hidden>No export to download? <a href="#portals">Connect the portal or health plan</a>
       instead (experimental, not recommended yet), and new records come in by themselves.</p>
+  </section>
+
+  <!-- Documents (#1862): the Documents tab's Add documents (doc-add.js), its dialog with Scan pages on a phone; after an
+       Add, how many were added and the way to them on the Documents tab (sources-page.js) -->
+  <section class="card" id="srcDocs" hidden>
+    <h2>Add documents</h2>
+    <p class="hint">PDFs and photos of letters, reports and bills, each a document of its own, or photos of paper pages as one PDF.</p>
+    <div class="row">
+      <button class="btn primary" id="srcDocAdd" type="button">Add documents</button>
+    </div>
+    <p class="msg" id="srcDocMsg" role="status" tabindex="-1"></p>
   </section>
 
   <!-- Type records in (import-manual.js, import-records.js) -->
@@ -246,6 +258,7 @@
 <script src="js/ranges.js"></script>
 <script src="js/sidebar.js"></script>
 <script src="js/sources-page.js"></script>
+<script src="js/doc-add.js"></script>
 <script src="js/chartkit.js"></script>
 <script src="js/import-jobs.js"></script>
 <script src="js/scan-check.js"></script>
