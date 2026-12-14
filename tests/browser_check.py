@@ -10598,14 +10598,15 @@ def sources_documents_1862_check(check, browser, base, cookies):
                 check("…(#1862) its profile deleted", False, stopped(e))
 
 
-def docs1401_profile(page, base, name, titles):
+def docs1401_profile(page, base, name, titles, held):
     """(documents 3, #1401) A new profile named name, as the page's account, with a fictional one-page PDF per title
-    added through Add documents (dropped on the Documents tab), each titled by its file's name: -> its id. The page is
-    left on its Documents tab, every document listed (each in the Inbox, as everything added by hand starts)."""
+    added through Add documents (dropped on the Documents tab), each titled by its file's name: -> its id, also put in
+    held["pid"] as soon as it's made, so a caller's finally deletes it when a step after fails. The page is left on its
+    Documents tab, every document listed (each in the Inbox, as everything added by hand starts)."""
     js = page.evaluate
     page.goto(base + "/sources.html")
     page.wait_for_function("typeof api === 'function'", timeout=20000)
-    pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+    pid = held["pid"] = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
     page.goto(base + f"/?profile={pid}#documents")
     page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
     page.wait_for_selector("#docAdd", state="visible", timeout=10000)
@@ -10646,7 +10647,7 @@ def doc_catalog_1401_check(check, browser, base, cookies):
     row; the drawer's Mark filed on the last: "Filed", the Inbox empty, saying so. Kind Key document shows Legal kind;
     saved, #dKeyDoc says it and the emergency card's editor suggests it. The Tags facet narrows the list to the tagged
     one, and a search for the note's word finds it. Returns script errors."""
-    errs, name, pid = [], "Ari 1401 (fictional)", None
+    errs, name, pid, held1401 = [], "Ari 1401 (fictional)", None, {}
     ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     page = ctx.new_page()
@@ -10655,7 +10656,7 @@ def doc_catalog_1401_check(check, browser, base, cookies):
     titles = ["clinic letter 1401", "pharmacy receipt 1401", "school form 1401"]
     tag, frm, note = "Follow-up (fictional)", "Dr. Rowan Vale (fictional)", "Bring the quokka form to the next visit.\nSecond line (fictional)."
     try:
-        pid = docs1401_profile(page, base, name, titles)
+        pid = docs1401_profile(page, base, name, titles, held1401)
         docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
         letter, receipt, form = (docs[t] for t in titles)
         start = js("""[document.getElementById('docViewInbox').textContent, document.getElementById('docViewAll').textContent,
@@ -10831,9 +10832,9 @@ def doc_catalog_1401_check(check, browser, base, cookies):
     except Exception as e:
         check("Details and the Inbox (documents 3, #1401) ran", False, stopped(e))
     finally:
-        if pid:
+        if held1401.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
             try:
-                docs1401_gone(page, base, pid, name)
+                docs1401_gone(page, base, held1401["pid"], name)
             except Exception as e:
                 check("…(documents 3, #1401) its profile deleted", False, stopped(e))
         ctx.close()
@@ -10849,7 +10850,7 @@ def doc_bulk_1401_check(check, browser, base, cookies):
     documents?” first, its Cancel sending nothing; axe finds nothing serious with the bar shown, light and dark, and it
     fits; Download of two gives a zip of their two named files; Clear empties the choice, the bar going and focus on the
     first box. Returns script errors."""
-    errs, name, pid = [], "Bo 1401 (fictional)", None
+    errs, name, pid, held1401 = [], "Bo 1401 (fictional)", None, {}
     ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True, accept_downloads=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     page = ctx.new_page()
@@ -10858,7 +10859,7 @@ def doc_bulk_1401_check(check, browser, base, cookies):
     titles = ["bulk letter 1", "bulk letter 2", "bulk letter 3", "bulk letter 4"]
     tag, frm = "Insurance (fictional)", "Example Plan (fictional)"
     try:
-        pid = docs1401_profile(page, base, name, titles)
+        pid = docs1401_profile(page, base, name, titles, held1401)
         js(f"api('profiles/{pid}/doc-tags', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(tag)}, colour: 3}})}}).then(r => r.status)")
         page.reload()
         page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && (DATA.docTags || []).length === 1 && docList?.docs && "
@@ -10890,13 +10891,13 @@ def doc_bulk_1401_check(check, browser, base, cookies):
         ctls = js("[...document.querySelectorAll('#docBulk .doc-bulk-ctl')].filter(x => !x.closest('[hidden]')).map(x => x.id)")
         page.focus(f"#{ctls[0]}")
         keys = []
-        for k in ("ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft"):
+        for k in ("ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft"):
             page.keyboard.press(k)
             keys.append(js("[document.activeElement.id, document.activeElement.tabIndex]"))
         check("…in the toolbar Right and Left move between its controls (Add tag, Remove tag when shown, Kind, From…, Mark filed, Download, "
-              "Clear), wrapping, the one focused the Tab stop (documents 3, #1401)",
+              "Clear), wrapping (Left from the first lands on Clear), the one focused the Tab stop (documents 3, #1401)",
               ctls[0] == "docBulkAdd" and ctls[-4:] == ["docBulkFrom", "docBulkFile", "docBulkDl", "docBulkClear"]
-              and keys == [[ctls[1], 0], [ctls[2], 0], [ctls[1], 0], [ctls[0], 0]], [ctls, keys])
+              and keys == [[ctls[1], 0], [ctls[2], 0], [ctls[1], 0], [ctls[0], 0], [ctls[-1], 0]], [ctls, keys])
         # axe and fit with the bar shown, light and dark
         found = []
         for theme in ("light", "dark"):
@@ -10992,9 +10993,9 @@ def doc_bulk_1401_check(check, browser, base, cookies):
     except Exception as e:
         check("Choosing several documents and the bulk bar (documents 3, #1401) ran", False, stopped(e))
     finally:
-        if pid:
+        if held1401.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
             try:
-                docs1401_gone(page, base, pid, name)
+                docs1401_gone(page, base, held1401["pid"], name)
             except Exception as e:
                 check("…(documents 3, #1401) its profile deleted", False, stopped(e))
         ctx.close()
@@ -11008,7 +11009,7 @@ def doc_tags_1401_check(check, browser, base, cookies):
     #362): the tag back with its id on its two documents. The Timeline's tag chip narrows the list to them and Reset
     filters clears it. A viewer of the profile: no Edit, no checkboxes, no bulk bar, no controls on the card. The card
     fits 320 and 412 px, axe light and dark. Returns script errors."""
-    errs, name, pid, viewer, sdb, c2 = [], "Cy 1401 (fictional)", None, None, None, None
+    errs, name, pid, viewer, sdb, c2, held1401 = [], "Cy 1401 (fictional)", None, None, None, None, {}
     vname, vpw = "vi1401", "viewer of the tags check 1401"
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -11025,7 +11026,7 @@ def doc_tags_1401_check(check, browser, base, cookies):
         page.click(".set-nav-list a[data-group=doctags]")
         page.wait_for_function("!document.getElementById('doctags').hidden && !!document.getElementById('doctagsBody').firstChild", timeout=15000)
     try:
-        pid = docs1401_profile(page, base, name, titles)
+        pid = docs1401_profile(page, base, name, titles, held1401)
         docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
         open_card()
         empty = js("[document.getElementById('doctagsBody').textContent, document.getElementById('docTagNewHd')?.textContent]")
@@ -11160,9 +11161,9 @@ def doc_tags_1401_check(check, browser, base, cookies):
                 print(f"  doc_tags_1401_check: couldn't remove the viewer's account: {e}")
         if sdb is not None:
             sdb.close()
-        if pid:
+        if held1401.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
             try:
-                docs1401_gone(page, base, pid, name)
+                docs1401_gone(page, base, held1401["pid"], name)
             except Exception as e:
                 check("…(documents 3, #1401) its profile deleted", False, stopped(e))
         ctx.close()
