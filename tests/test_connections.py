@@ -1882,6 +1882,30 @@ class Connections(unittest.TestCase):
         self.assertEqual(r.json()["removed"], 1)
         self.assertEqual(self.counts(), kept)
 
+    def test_1872_a_disconnect_that_removes_says_which_imports_it_kept(self):
+        """Remove them: an import a bill on Costs still uses (its document is the bill's file) can't be undone (#1861);
+        the reply counts it as kept, it stays in the history, and the import that could go goes."""
+        cid = self.connect(self.source())
+        first = self.first_pull(cid)["import_id"]
+        self.fake.add(NEW_OBS, patient="pat-1")
+        later = self.pull(cid)["import"]
+        self.assertIsNotNone(later)
+        r = self.robin.post(f"/api/profiles/{self.pid}/costs/bills", headers=H, json={
+            "service": "2026-11-11", "provider": "Harbor Imaging (fictional)", "amount": 120, "file_import": first})
+        self.assertEqual(r.status_code, 201, r.text)
+        r = self.robin.post(f"/api/profiles/{self.pid}/connections/{cid}/disconnect", json={"remove_records": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["removed"], r.json()["kept"]), (1, 1))
+        states = {e["id"]: e["state"] for e in self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"]}
+        self.assertEqual((states[first], states[later]), ("active", "undone"))
+        self.assertEqual(self.row(cid)["state"], "disconnected")
+        db = dbm.connect()
+        try:
+            logged = db.execute("SELECT detail FROM activity WHERE action='disconnect' ORDER BY id DESC").fetchone()
+        finally:
+            db.close()
+        self.assertEqual(json.loads(crypto.dec(logged[0]))["kept"], 1)
+
     def test_a_disconnect_during_a_pull_leaves_nothing_it_read(self):   # #591
         """Disconnect (keeping nothing) while a pull is reading, the first or a later one, at whichever step: what it
         read isn't kept in the connection's store, nor added to the records, once the pull ends."""
