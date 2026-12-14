@@ -118,7 +118,7 @@ results in `labs` by the one flag rule, #782; its `abn` counts only where none o
 
 | `type` | Fields |
 |---|---|
-| `file` | **A document.** `url`: its path **inside the upload** (a key of `files`, optionally with `#page=2`); `ext`: `pdf`, `png`, `html`, ... |
+| `file` | **A document.** `url`: its path **inside the upload** (a key of `files`, optionally with `#page=2`); `ext`: `pdf`, `png`, `html`, ...; optionally `docType`, the document type its source named (a LOINC code; the FHIR importer's, #1401), which gives the Documents page its Kind for four types (`documents.DOC_TYPES`: lab report, referral, prescription, form) |
 | `result` | `order`, `name`, `collected`, `resulted`, `provider`, `status`, `specimen`, `lab`, `dx` (list), `rows` (`[name, value, unit, range, flag]`), `report` (`[part, text, isHtml]`), `comments`; optionally `keys`, each row's own source record's key (#885: the FHIR importer's, each row's Observation, its labitem keyed by a report or by a day), so a record sent again is found by it, never by a key every source's results of that day have. The server adds `series` when it puts the records together, never an importer: each row's lab series by name, or `null` (#782, `records._row_series`), so the page reads a row's flag from that result as Labs shows it |
 | `labday` | `ids`: the `labitem` events of that draw |
 | `visit` | `who`, `where`, `dx`, `procs` (list), `note`, `src` |
@@ -350,6 +350,10 @@ ECGs (the waveform's `SampledData` as `ecg_waves`) and irregular rhythm notifica
 `message` events (one per conversation, by `inResponseTo`), a `DocumentReference`'s record kind, a `MedicationStatement`'s
 prescriber from the `MedicationRequest` it's based on, a visit's note from its `Encounter`'s narrative, and a decimal's
 precision as written ("2.0" stays "2.0"). Cycle records in such an export are left out, with a warning.
+A `DocumentReference`'s file keeps the first LOINC coding (`http://loinc.org`) of its `type` as `docType` (#1401):
+`11502-2` makes it a Lab report on the Documents page, `57133-1` a Referral, `57833-6` a Prescription and `59284-0` a
+Form or consent, unless it's a key document, a bill's file or a lab PDF's; any other type is kept but gives no Kind.
+A document imported before keeps the Kind its record's kind gives until its source is imported again.
 
 ### PDF lab reports: layouts
 

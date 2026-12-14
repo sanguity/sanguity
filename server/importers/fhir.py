@@ -901,7 +901,7 @@ def parse(files):
         m["orders"].add(order)
         return True
 
-    def document(key, t, title, att, owner, rel, org, kind="document"):
+    def document(key, t, title, att, owner, rel, org, kind="document", doc_type=None):
         nonlocal inline, remote, missing
         if not isinstance(att, dict):
             return
@@ -924,8 +924,11 @@ def parse(files):
         # a document the export names but didn't include still shows, with "url": null (docs/importers.md)
         ct = (att.get("contentType") or "").split(";")[0].strip().lower()
         ext = posixpath.splitext((target or url.split("?")[0]).split("#")[0])[1].lstrip(".").lower() or EXT.get(ct, "")
+        detail = {"type": "file", "url": target, "ext": ext}
+        if doc_type:   # (documents 3, #1401) the LOINC type it named: the Kind the Documents page gives it (documents.DOC_TYPES)
+            detail["docType"] = doc_type
         b.add(t, kind, title or att.get("title") or posixpath.basename(target or url),
-              " · ".join(x for x in [ext.upper(), org] if x), {"type": "file", "url": target, "ext": ext}, key=key)
+              " · ".join(x for x in [ext.upper(), org] if x), detail, key=key)
 
     # --- DiagnosticReports first, so their Observations are grouped under them
     for r, rel in resources:
@@ -1254,8 +1257,13 @@ def parse(files):
             # #205: Sanguity's own export says what kind of record a file was shown as (a letter, an imaging report...)
             kind = next((c["code"] for cat in r.get("category") or [] if isinstance(cat, dict) for c in cat.get("coding") or []
                          if isinstance(c, dict) and c.get("system") == KIND and c.get("code") in DOC_KINDS), "document")
+            # (documents 3, #1401) its type's first LOINC coding, kept as the file's "docType"
+            doc_type = next((c["code"].strip() for c in (r.get("type") or {}).get("coding") or []
+                             if isinstance(c, dict) and c.get("system") == LOINC and isinstance(c.get("code"), str)
+                             and 0 < len(c["code"].strip()) <= 20), None) if isinstance(r.get("type"), dict) else None
             for i, c in enumerate(r.get("content") or [], 1):   # first plain, the others #content/<position>
-                document(rkey(r) + (f"#content/{i}" if i > 1 else ""), t, title, c.get("attachment"), r, rel, org, kind)
+                document(rkey(r) + (f"#content/{i}" if i > 1 else ""), t, title, c.get("attachment"), r, rel, org, kind,
+                         doc_type)
         elif rt == "FamilyMemberHistory":   # #1134
             if r.get("status") == "entered-in-error":
                 continue

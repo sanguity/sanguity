@@ -37,7 +37,7 @@ asked again under the undo's write lock.
 import collections, datetime, io, os, re, time, unicodedata
 
 from . import clock, config, crypto, db as dbm, importers as registry, journal_photos, ocr, pdfdoc
-from . import activity, doc_sha, history, profiles as prof, records, uploads, watch_store
+from . import activity, doc_sha, doccat, edits, history, profiles as prof, records, uploads, watch_store
 
 MAX_PAGES = 100
 MAX_FILES = 100   # files in one Add (as many as one document's pages): each is read, a PDF in a process of its own
@@ -383,6 +383,9 @@ def _store(db, pid, who, d):
     db.execute("UPDATE imports SET note=? WHERE id=?",
                (records._enc({"counts": {"documents": 1, "typed": {"document": 1}}}), iid))
     event = db.execute("SELECT id FROM events WHERE import_id=?", (iid,)).fetchone()["id"]
+    key = "documents:" + d["sha"]   # its record's key (_written): it waits in the Inbox (documents 3, #1401)
+    if doccat.row(db, pid, key) is None:   # a row kept from before (its import undone and the file added again) stays
+        doccat.put(db, pid, key, {"kind": "other", "filed": False}, who["id"])
     return {"doc": doc, "event": event, "import": iid, "title": d["title"]}
 
 
@@ -474,6 +477,24 @@ def _deletable(db, pid, doc):
     return row["import_id"]
 
 
+def _drop_catalogue(db, pid, iid):
+    """(documents 3, #1401) the catalogue row of each record of import iid, found by the keys it was stored with
+    (edits.keys_of; a row is written under edits.key_of), unless a record of another import answers to that key too
+    (its source key's hash on events): that record's document keeps it. Called under delete's undo's write lock.
+    That check is blind for a keyless record (one found by its content key, edits.key_of; events.key_hash is '' for
+    it): two typed-in letters of different imports with the same kind, time and title share one row, and a Delete of
+    one takes the other's catalogue too."""
+    keys = set()
+    for r in db.execute("SELECT body FROM events WHERE profile_id=? AND import_id=?", (pid, iid)):
+        body = records._dec(r["body"])
+        if isinstance(body, dict):
+            keys.update(edits.keys_of(body))
+    for h in set(records.key_hashes(db, keys).values()):
+        if db.execute("SELECT 1 FROM events WHERE profile_id=? AND key_hash=? AND import_id<>?", (pid, h, iid)).fetchone():
+            continue
+        db.execute("DELETE FROM doc_catalog WHERE profile_id=? AND key_hash=?", (pid, h))
+
+
 def delete(db, pid, doc, who, ip=None):
     """Delete document doc of profile pid with every copy of it (who: the account's row): its import undone
     (history.undo), logged as "documents" {"change": "delete", "count": 1} in place of the undo's entry, no title in it.
@@ -489,6 +510,7 @@ def delete(db, pid, doc, who, ip=None):
             raise now
         if now != iid:
             raise Refused("No such document.", 404)
+        _drop_catalogue(db, pid, iid)   # in the undo's transaction: an undo refused or failing after this keeps the row
     try:
         history.undo(db, pid, iid, who, ip, logged=("documents", {"change": "delete", "count": 1}), check=still)
     except history.Refused as e:
