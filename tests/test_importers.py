@@ -556,6 +556,7 @@ class Common(unittest.TestCase):
         ("fhir_export.py", "_claims", "float(paid or 0)"): "a claim's amount as stored, a number (_claims.money)",
         ("fhir_export.py", "_apart", 'float("inf")'): "infinity, for a time that can't be read: never the nearest",
         ("importers/payments_firefly.py", "_read", "Decimal(cell)"): "an exact money amount, after _AMOUNT's strict pattern (finance 2, owner OK 2026-12-14)",
+        ("importers/payments_firefly.py", "_payment", 'float(r["amount"] if out else -r["amount"])'): "an exact amount, rounded to cents, as a float at the end (finance 2, owner OK 2026-12-14)",
         ("crossmatch.py", "_value", "Decimal(str(x))"): "a value value_number read (or its number as imported), as a decimal",
         ("crossmatch.py", "_carry", "Decimal(str(x))"): "a range's limit as stored, a number, changed by an exact factor",
         ("crossmatch.py", "_carry", "float(Decimal(str(x)) * f)"): "a range's limit as stored, a number, changed by an exact factor",

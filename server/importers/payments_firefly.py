@@ -29,12 +29,12 @@ import collections
 import csv
 import io
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
 from ._claims import hkey
-from .common import says_a_date, says_impossible_dates, ymd
+from .common import MAX_MONEY, says_a_date, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-firefly"
 LABEL = "Firefly III"
@@ -57,6 +57,7 @@ HEAD_BYTES = 16384
 LISTS = (("categories", "Categories"), ("tags", "Tags"), ("budgets", "Budgets"))
 DEPOSITS = {"key": "deposits", "label": "Count deposits in these as refunds", "on": True}
 BALANCES = ("opening balance", "reconciliation", "liability credit")
+LEFT_OUT = ("transfers", "balance entries", "in another currency", "of another type", "listed twice in the upload")
 
 NOT_FIREFLY = "Not read: {rel} isn't a Firefly III transactions export."
 NO_FIREFLY = "The upload has no Firefly III transactions export (.csv) to read."
@@ -126,6 +127,11 @@ def _names(row):
             "budgets": pay.clean(row.get("budget", ""), pay.NAME_MAX)}
 
 
+def _cents(amount):
+    """A Decimal made positive and rounded to the cent, half up, exactly (no float on the way)."""
+    return abs(amount).scaleb(2).to_integral_value(ROUND_HALF_UP).scaleb(-2)
+
+
 def _currency(rows):
     """The file's currency: the code most rows give, a tie to the one that sorts first; None when none gives one."""
     codes = collections.Counter(c for c in (r.get("currency_code", "").strip().upper() for r in rows) if c)
@@ -133,9 +139,10 @@ def _currency(rows):
 
 
 def _read(found, warn):
-    """Every data row of the upload, read: [{"rel", "row", "kind", "day", "amount" (a Decimal as written), "key",
-    "ok" (its date and amount read), "same" (in the file's currency), "twice" (its key seen before in the upload)}],
-    and the readable days. A row whose date or amount can't be read is warned by file and line, never by its cells."""
+    """Every data row of the upload, read: [{"rel", "row", "kind", "day", "amount" (a Decimal, positive and rounded to
+    the cent), "key", "ok" (its date and amount read), "same" (in the file's currency), "twice" (its key seen before in
+    the upload)}], and the readable days. A row whose date or amount can't be read, or whose amount rounds to 0.00, is
+    warned by file and line, never by its cells; the first read and the chosen one skip the same rows."""
     out, days, keys = [], [], set()
     for rel, rows in found:
         currency = _currency(rows)
@@ -146,7 +153,7 @@ def _read(found, warn):
             if day:
                 days.append(day)
             cell = row.get("amount", "").strip()
-            amount = Decimal(cell) if _AMOUNT.match(cell) else None
+            amount = _cents(Decimal(cell)) if _AMOUNT.match(cell) else None
             ok = False
             if not day:   # one not on the calendar (2026-02-30) is said once for the upload, by says_impossible_dates
                 if not says_a_date(raw[:10]):
@@ -155,6 +162,8 @@ def _read(found, warn):
                 warn.row("with no amount", where)
             elif amount is None:
                 warn.row("with an amount that couldn't be read", where)
+            elif too_much_money(amount):   # _payments.payment() would drop it: the first read doesn't offer it either
+                warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", where)
             else:
                 ok = True
             key = hkey(NAME, row.get("group_id", "").strip(), row.get("journal_id", "").strip(), day) if ok else None
@@ -195,4 +204,41 @@ def parse(files, choose=None, hints=()):
                         counts[k][name] += 1
     choices = pay.choices(len(read), days, [pay.offer(k, label, counts[k]) for k, label in LISTS], flags=[DEPOSITS])
     data = {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": []}}
-    return {"data": data, "warnings": warn.list(), "choices": choices}
+    out = {"data": data, "warnings": warn.list(), "choices": choices}
+    if choose is None:
+        return out
+    payments, left = [], collections.Counter()
+    for r in read:
+        if not r["ok"]:
+            continue
+        kind = r["kind"]
+        if kind == "transfer":
+            left["transfers"] += 1
+        elif kind in BALANCES:
+            left["balance entries"] += 1
+        elif kind not in ("withdrawal", "deposit"):
+            left["of another type"] += 1
+        elif not r["same"]:
+            left["in another currency"] += 1
+        elif r["twice"]:
+            left["listed twice in the upload"] += 1
+        elif pay.picked(choose, _names(r["row"]), "") and (kind == "withdrawal" or choose.get("deposits")):
+            p = _payment(r)
+            if p:
+                payments.append(p)
+    payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
+    data["outOfPocket"]["payments"] = payments
+    out["choice"] = pay.applied(choose, read=len(read), kept=len(payments), left_out=[(left[w], w) for w in LEFT_OUT])
+    return out
+
+
+def _payment(r):
+    """A chosen row as a payment: a withdrawal paid to its destination with its source, a deposit a refund (negative)
+    from its source into its destination; a blank payee is its description. The amount, exact until here, rounded to
+    the cent in _read, becomes a float only now."""
+    row, out = r["row"], r["kind"] == "withdrawal"
+    payee, account = (row.get("destination_name"), row.get("source_name")) if out else (row.get("source_name"), row.get("destination_name"))
+    memo = row.get("description", "")
+    amount = float(r["amount"] if out else -r["amount"])
+    return pay.payment(r["day"], (payee or "").strip() or memo, amount, account or "", memo, row.get("category", ""), None,
+                       key=r["key"])
