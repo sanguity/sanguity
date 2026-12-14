@@ -3865,6 +3865,41 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
    by its own buttons (a finger's 44 px on a phone), how to add them, and what the server refused, said in the dialog */
 .doc-head{display:flex;justify-content:flex-end;margin-bottom:var(--sp-3)}
 .doc-head>.btn{margin:0}
+/* a document's Details in its drawer (documents 3, #1401; doc-details.js): the list, and the form Edit opens under it.
+   A tag's chip is its name on one of the twelve grounds (tokens.css --tag-N), with an edge in --field-line, 3:1 on the
+   card, since the palest grounds barely stand off white; in forced colours the system's edge and text, no ground */
+.doc-cat{margin:0 0 var(--sp-3);font-size:var(--fs-3)}
+.doc-cat>h4{margin:0 0 var(--sp-2)}
+.doc-cat>.btns{margin:0 0 var(--sp-2)}
+.doc-cat .doc-note{white-space:pre-line}
+.doc-cat .doc-filed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.doc-cat .doc-filed .btn{margin:0}
+.doc-cat .edit-form label{display:flex;flex-direction:column;gap:var(--sp-1);margin:var(--sp-2) 0;color:var(--ink2)}
+.doc-cat .edit-form label[hidden]{display:none}
+.doc-cat .edit-form label.check{flex-direction:row;align-items:center;gap:var(--sp-2);margin:0;color:var(--ink)}
+.doc-cat .edit-form textarea{resize:vertical}
+.doc-cat .doc-tags{margin:var(--sp-2) 0;padding:0;border:0;min-width:0}
+.doc-cat .doc-tags>legend{padding:0;margin-bottom:var(--sp-1);color:var(--ink2)}
+.doc-cat .tag-picks{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-2)}
+.doc-cat .tag-new{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2)}
+.doc-cat .tag-new[hidden]{display:none}
+.doc-cat .tag-new>label{flex:1 1 12rem;margin:0}
+.doc-cat .edit-msg:empty{display:none}
+.tag-chips{display:inline-flex;flex-wrap:wrap;gap:var(--sp-1)}
+.tag-chip{display:inline-block;max-width:100%;padding:1px var(--sp-2);border:1px solid var(--field-line);border-radius:var(--r-pill);
+  font-size:var(--fs-2);font-weight:var(--fw-medium);line-height:1.5;overflow-wrap:anywhere;background:var(--tag-0-bg);color:var(--tag-0-ink)}
+.tag-chip[data-c="1"]{background:var(--tag-1-bg);color:var(--tag-1-ink)}
+.tag-chip[data-c="2"]{background:var(--tag-2-bg);color:var(--tag-2-ink)}
+.tag-chip[data-c="3"]{background:var(--tag-3-bg);color:var(--tag-3-ink)}
+.tag-chip[data-c="4"]{background:var(--tag-4-bg);color:var(--tag-4-ink)}
+.tag-chip[data-c="5"]{background:var(--tag-5-bg);color:var(--tag-5-ink)}
+.tag-chip[data-c="6"]{background:var(--tag-6-bg);color:var(--tag-6-ink)}
+.tag-chip[data-c="7"]{background:var(--tag-7-bg);color:var(--tag-7-ink)}
+.tag-chip[data-c="8"]{background:var(--tag-8-bg);color:var(--tag-8-ink)}
+.tag-chip[data-c="9"]{background:var(--tag-9-bg);color:var(--tag-9-ink)}
+.tag-chip[data-c="10"]{background:var(--tag-10-bg);color:var(--tag-10-ink)}
+.tag-chip[data-c="11"]{background:var(--tag-11-bg);color:var(--tag-11-ink)}
+@media (forced-colors:active){ .tag-chip[data-c]{forced-color-adjust:none;background:Canvas;color:CanvasText;border-color:ButtonBorder} }
 .doc-add-dlg.sg-dlg-center{width:min(36rem,calc(100vw - 32px))}
 .doc-add-body{display:grid;gap:var(--sp-3);padding-top:var(--sp-2)}
 .doc-add-drop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);padding:var(--sp-4);border:2px dashed var(--axis);border-radius:var(--r-md)}

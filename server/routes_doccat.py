@@ -59,7 +59,7 @@ class Details(BaseModel):
     kind: Optional[str] = Field(None, max_length=40)
     keyKind: Optional[str] = Field(None, max_length=40)
     from_: Optional[str] = Field(None, alias="from", max_length=doccat.FROM_MOST * 2)
-    tags: Optional[List[int]] = Field(None, max_length=100)
+    tags: Optional[List[int]] = Field(None, max_length=1000)   # (as F8) doccat.clean says its 50 in words
     note: Optional[str] = Field(None, max_length=doccat.NOTE_MOST * 2)
     kept: Optional[str] = Field(None, max_length=doccat.KEPT_MOST * 2)
     filed: Optional[Literal[True]] = None

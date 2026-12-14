@@ -780,8 +780,10 @@ class DetailsRoute(unittest.TestCase):
         for bad in ({"title": ""}, {"title": " "}, {"date": "2026-02-30"}):
             r = self.put("robin", self.url, bad)
             self.assertEqual(r.status_code, 400, bad)
-        for bad in ({"title": "x" * 301}, {"date": "26-10-2026"}, {"filed": False}, {"tags": list(range(101))}, {"note": "x" * 4001}):
+        for bad in ({"title": "x" * 301}, {"date": "26-10-2026"}, {"filed": False}, {"tags": list(range(1001))}, {"note": "x" * 4001}):
             self.assertEqual(self.put("robin", self.url, bad).status_code, 422, bad)
+        r = self.put("robin", self.url, {"tags": list(range(101))})   # (fix round 1) over 50 said in doccat's words, not a 422
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "A document has at most 50 tags."))
         for e in json.loads(records.served(db, self.pid))["edits"]:   # put back for the other tests
             with dbm.transaction(db):
                 edits.remove(db, self.pid, e["id"])

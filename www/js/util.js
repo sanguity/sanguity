@@ -38,6 +38,12 @@ const dataUrl = blob => new Promise((ok, no) => { const rd = new FileReader(); r
 const KEYDOC = {advance_directive: "Advance directive or living will", poa: "Healthcare power of attorney", polst: "POLST or MOLST",
   dnr: "DNR order", organ: "Organ donation", other: "Other key document"};
 const keyDocWords = e => e.keyDoc ? `key document ${KEYDOC[e.keyDoc.kind] || ""} ${{poa: "power of attorney proxy", polst: "physician orders", dnr: "do not resuscitate", organ: "donor"}[e.keyDoc.kind] || ""}` : "";
+// (documents 3, #1401) a document tag's chip: its name as text on the ground of its colour (app.css .tag-chip[data-c]):
+// the drawer's Details (doc-details.js) and the profile page's Document tags card
+function docTagChip(tag) {
+  const c = Number.isInteger(tag?.colour) && tag.colour >= 0 && tag.colour < 12 ? tag.colour : 0;
+  return el("span", {class: "tag-chip", "data-c": String(c), text: tag?.name || ""});
+}
 const KIND_LABEL = {lab:"Lab draw",imaging:"Imaging",procedure:"Procedure",study:"Report / study",message:"Conversation",appt_msg:"Appointment message",auto_msg:"Automated message",letter:"Letter",document:"Document",stay:"Hospital stay",visit:"Visit",contact:"Chart activity",labitem:"Lab result",exercise:"Workout (watch)",med:"Medication",rx:"Pharmacy fill",claim:"Insurance claim",journal:"Journal",mood:"Mood and energy",immunization:"Immunization",ecg:"ECG (watch)",rhythm:"Irregular rhythm notification (watch)",cycle:"Cycle tracking"};
 /* the app's neutral inks for a mark JS colours: the system's text in forced colours (--fc-ink, app.css), where SVG
    keeps the app's, under 3:1 on the system's background with the app's theme opposite (#1053). Not --ink2 itself:
