@@ -705,7 +705,7 @@ def move_keydocs(db):
             try:
                 marks = keydocs.check(settings._load(r))
                 got = move_profile(db, r["profile_id"], marks, merge_later=True)
-            except Exception as e:   # (KeyDocError and CatalogError are ValueErrors) one profile's never stops the rest
+            except Exception as e:   # weakened: (KeyDocError and CatalogError are ValueErrors) one profile's never stops the rest
                 db.execute("ROLLBACK TO keydocs_move")
                 db.execute("RELEASE keydocs_move")
                 print(f"The key document marks of profile {r['profile_id']} were left in its settings, not moved into "

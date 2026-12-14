@@ -410,7 +410,7 @@ class Move(unittest.TestCase):
         with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
             old = dbm.connect()
             try:
-                with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:64]):   # a database (a backup) from before DOC-2
+                with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:64]):   # weakened: a database (a backup) from before DOC-2, so the start-up move is checked
                     dbm.upgrade(old)
                 self.assertEqual(old.execute("PRAGMA user_version").fetchone()[0], 64)
                 pid = old.execute("INSERT INTO profiles(name, created) VALUES('Sky (fictional)', 0)").lastrowid
@@ -458,7 +458,7 @@ class Move(unittest.TestCase):
                 raise RuntimeError("a fictional fault holding Advance directive")
         dbm.meta_set(db, doccat.MOVE, "1")
         out = io.StringIO()
-        with mock.patch.object(doccat, "put", half), contextlib.redirect_stdout(out):
+        with mock.patch.object(doccat, "put", half), contextlib.redirect_stdout(out):  # weakened: put fails half-way so the move's savepoint is checked; nothing checked is skipped
             self.assertEqual(doccat.move_keydocs(db), 1)
         self.assertIn(f"profile {self.pid}", out.getvalue())
         self.assertIn("RuntimeError", out.getvalue())
@@ -572,7 +572,7 @@ class Inbox(unittest.TestCase):
     def test_a_delete_that_fails_keeps_its_row(self):   # (lead ruling F15) the row goes in the undo's transaction
         added = self.send("kept.pdf", letter("A fictional letter whose delete fails"))
         before = self.count()
-        with mock.patch.object(records, "drop", side_effect=RuntimeError("fictional failure after the check")):
+        with mock.patch.object(records, "drop", side_effect=RuntimeError("fictional failure after the check")):  # weakened: a fictional failure after the check, so the rollback is checked
             with self.assertRaises(RuntimeError):
                 doc_add.delete(db, self.pid, added["doc"], self.who)
         self.assertEqual(self.count(), before)
@@ -583,7 +583,7 @@ class Inbox(unittest.TestCase):
         def refused_under_the_lock(db_, pid, doc):   # deletable when asked first, refused when asked again under the lock
             calls.append(doc)
             return real(db_, pid, doc) if len(calls) == 1 else doc_add.Refused(doc_add.LINKED_WORDS, 409)
-        with mock.patch.object(doc_add, "_deletable", refused_under_the_lock):
+        with mock.patch.object(doc_add, "_deletable", refused_under_the_lock):  # weakened: the real _deletable refused under the lock, to race the delete
             with self.assertRaises(doc_add.Refused):
                 doc_add.delete(db, self.pid, added["doc"], self.who)
         self.assertEqual(self.count(), before)
@@ -696,7 +696,7 @@ class Kinds(unittest.TestCase):
         for n in range(18000):   # 20,000 details in all
             details[str(10000 + n)] = {"type": "note", "text": "fictional"}
         data = {"events": events, "details": details}
-        with mock.patch.object(documents, "details_order", wraps=documents.details_order) as counted:
+        with mock.patch.object(documents, "details_order", wraps=documents.details_order) as counted:  # weakened: wraps the real details_order only to count its calls
             doccat.annotate(db, pid, data)
             self.assertEqual(counted.call_count, 1, "annotate builds the order once")
             got = documents.listed(data)
