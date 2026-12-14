@@ -10,8 +10,12 @@
    from 3 letters, the text read from a scan or a PDF's own text on the server (POST …/documents/
    search with snippets, 300 ms after the last key, in the request's body so no word is in an address); a document
    found by its text alone says the words around the match ("in its text: “…”"). An answer for an older query or
-   another profile is dropped (docSeq). The facets (Kind, Tags, From, Year, Source, Key documents only) are OR within
-   one and AND across them; on a phone they're a sheet opened by Filters.
+   another profile is dropped (docSeq). The facets (Kind, Tags, From, Year, Source, Linked, Key documents only) are OR
+   within one and AND across them; on a phone they're a sheet opened by Filters.
+
+   Linked records (documents 3b, #1766; doc-links.js): each document's links come with the list; a row whose links
+   are all gone (unlinked, or their records no longer here) says "Not linked to any record", and the Linked facet's one
+   choice shows only those. Such a document stays listed.
 
    The catalogue (documents 3, #1401): each document's is its first record's "doc" (server/doccat.py annotate; the one
    doc-details.js edits). Above the facets, two views: All documents, and the Inbox, the documents added by hand
@@ -29,7 +33,7 @@
 const DOC_KINDS = {letter: "Letter", report: "Report", imaging: "Imaging", lab: "Lab report", referral: "Referral",
   rx: "Prescription", bill: "Bill or statement", insurance: "Insurance", form: "Form or consent", key: "Key document", other: "Other"};
 const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would cost the tab its element budget)
-const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set()},
+const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set(), linked: new Set()},
   key: false, shown: DOC_PAGE, picked: new Set()};
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
 let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", snips: new Map()};   // the text search's last answer
@@ -82,7 +86,7 @@ async function docFocusFirst(pid, doc = null) {
 }
 /* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, cat (its
    catalogue: the first record's doc), inbox (added by hand, not filed yet), tags (the ids of the profile's tags it
-   has), from, words}] */
+   has), from, linked (its links to records still here: documents 3b, doc-links.js), words}] */
 function docRows() {
   if (!docList || !docList.docs) return [];
   const out = [], tagOf = new Map((DATA?.docTags || []).map(t => [t.id, t]));
@@ -92,7 +96,8 @@ function docRows() {
     const e = evs[0], source = importName(e.imp) || "", kind = DOC_KINDS[d.kind] ? d.kind : "other";
     const cat = (evs.find(x => x.doc) || e).doc || {};
     const tags = (Array.isArray(cat.tags) ? cat.tags : []).filter(t => tagOf.has(t)), from = typeof cat.from === "string" ? cat.from : "";
-    out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc), cat, inbox: cat.filed === false, tags, from,
+    const linked = (Array.isArray(d.links) ? d.links : []).filter(l => !l.gone).length;
+    out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc), cat, inbox: cat.filed === false, tags, from, linked,
       words: [e.title, DOC_KINDS[kind], source, ...tags.map(t => tagOf.get(t).name), from, typeof cat.note === "string" ? cat.note : ""].join(" ").toLowerCase()});
   }
   return out;
@@ -102,7 +107,8 @@ const docFacetsOn = () => Object.values(docState.facets).reduce((n, s) => n + s.
 function docPasses(r) {
   const f = docState.facets;
   return (docState.view !== "inbox" || r.inbox) && (!f.kind.size || f.kind.has(r.kind)) && (!f.tag.size || r.tags.some(t => f.tag.has(t)))
-    && (!f.from.size || f.from.has(r.from)) && (!f.year.size || f.year.has(r.year)) && (!f.source.size || f.source.has(r.source)) && (!docState.key || r.key);
+    && (!f.from.size || f.from.has(r.from)) && (!f.year.size || f.year.has(r.year)) && (!f.source.size || f.source.has(r.source)) && (!docState.key || r.key)
+    && (!f.linked.has("none") || !r.linked);
 }
 /* the text search: from 3 letters, 300 ms after the last key; its answer kept only for the query and profile it was asked for */
 function docTextSearch() {
@@ -244,6 +250,16 @@ function docDraw() {
   const years = [...new Set(all.map(r => r.year))].sort((a, b) => b.localeCompare(a)).map(y => [y, y]);
   const sources = [...new Set(all.map(r => r.source).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(s => [s, s]);
   const keys = all.filter(r => r.key).length;
+  // (documents 3b, #1766) Linked: one choice, "Not linked to any record", while any document is (none left: it's dropped)
+  const unlinked = all.filter(r => !r.linked).length;
+  if (!unlinked) docState.facets.linked.clear();
+  let linkedBox = null;
+  if (unlinked) {
+    const u = el("input", {type: "checkbox", id: "docF-linked-none", checked: docState.facets.linked.has("none") || null});
+    u.addEventListener("change", () => { u.checked ? docState.facets.linked.add("none") : docState.facets.linked.delete("none"); docState.shown = DOC_PAGE; keepFocus(docDraw); });
+    linkedBox = el("fieldset", {class: "doc-facet"}, el("legend", {text: "Linked"}),
+      el("div", {class: "doc-check"}, u, el("label", {for: "docF-linked-none"}, "Not linked to any record", el("span", {class: "muted", text: ` (${unlinked})`}))));
+  }
   let keyBox = null;
   if (keys) {
     const k = el("input", {type: "checkbox", id: "docKeyOnly", checked: docState.key || null});
@@ -252,7 +268,7 @@ function docDraw() {
   }
   facets.replaceChildren(views, ...present(docFacet("kind", "Kind", kinds, all, r => r.kind),
     docFacet("tag", "Tags", tagVals, all, r => r.tags, 1), docFacet("from", "From", froms, all, r => r.from, 1), docFacet("year", "Year", years, all, r => r.year),
-    docFacet("source", "Source", sources, all, r => r.source), keyBox));
+    docFacet("source", "Source", sources, all, r => r.source), linkedBox, keyBox));
   const nOn = docFacetsOn();
   btn.textContent = nOn ? `Filters (${nOn})` : "Filters";
   // the search: every word in its title, Kind or source; or found in its text (from the server, for this query)
@@ -314,6 +330,7 @@ function docRow(r, tagOf) {
       el("span", {class: "doc-m"}, fmtD(e.ts), " · ", DOC_KINDS[r.kind], r.source ? el("span", {class: "doc-src", text: " · " + r.source}) : null),
       r.tags.length ? el("span", {class: "doc-tags"}, ...r.tags.map(t => docTagChip(tagOf.get(t)))) : null,
       r.inbox ? el("span", {class: "doc-inbox", text: "In the Inbox"}) : null,
+      r.linked ? null : el("span", {class: "doc-unlinked", text: "Not linked to any record"}),   // (documents 3b, #1766)
       r.snip ? el("span", {class: "doc-snip", text: `in its text: “${r.snip}”`}) : null)), file);
 }
 /* a row's Mark filed: busy while it's sent; the records the reply carries put in place (the list asked again with
