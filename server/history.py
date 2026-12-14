@@ -33,6 +33,10 @@ By origin:
             among them, and a records file from before schema version 10 an older version kept; and (undo itself, #1533)
             the uploads it put back, but one a job reads, another import was saved from or a document is stored in.
   build     refused: the profile is kept in step with the setup build, so the next rebuild would bring it back.
+
+Refused too, whatever its origin, while a document of the import is still named by something the undo would leave
+(in_use, #1861): a bill on Costs whose file it is, a payment of another import whose receipt it is, or a record of
+another import linking it. Asked before anything is read for the undo, and again under the write lock.
 """
 import collections, json, os
 
@@ -182,19 +186,70 @@ def _document_uploads(db, pid, iid):
     return out
 
 
+# (#1861) what an undo is refused in while a document of its import is still named elsewhere ({}: the document)
+UNDO_BILL = "{} is the file of a bill on Costs, so this import can't be undone. Take the file off that bill on Costs first."
+UNDO_RECEIPT = ("{} is the receipt of a payment on Costs that came another way, so this import can't be undone. Undo the "
+                "import that brought that payment first.")
+UNDO_LINKED = ("{} is also attached to a record that came another way, so this import can't be undone. Undo the import "
+               "that brought that record first.")
+
+
+def in_use(db, pid, iid):
+    """Why undoing import iid of profile pid would leave something naming a file that's gone, in UNDO_*'s words, or
+    None (#1861): a document of the import a bill on Costs names as its file, a payment of another import as its
+    receipt (but one lent it by the same payment of this import), or a record of another import links (but one it changed in place, which the undo puts back as
+    it was: sync_changes). The Delete on Documents asks the same of one document, in its own
+    words (doc_add.why_not); a bill, never part of an import, isn't undone with it. What's linked and billed is read
+    from the records as served (records.document_list, bill_events, served: kept with the records' revision, so a
+    bill saved since is seen); the records' imports in one query, only when the import has a listed document."""
+    mine = {r[0] for r in db.execute("SELECT id FROM documents WHERE import_id=? AND profile_id=?", (iid, pid))}
+    listed = (records.document_list(db, pid) or (None, {}))[1] if mine else {}
+    docs = [(d, x) for d, x in listed.items() if d in mine]
+    if not docs:
+        return None
+    billed, receipts = set(), set()
+    if records.bill_events(db, pid) & {e for _, x in docs for e in x.get("events") or ()}:
+        body = records.served(db, pid)
+        oop = (json.loads(body).get("oop") if body else None) or {}
+        billed = {b.get("file") for b in oop.get("bills") or () if isinstance(b, dict)}
+        pays = [p for p in oop.get("payments") or () if isinstance(p, dict)]
+        # a receipt one of its own payments lends the same payment counted in its place (oop._same_payments) goes
+        # with it: that payment just shows none again
+        lent = {(q.get("dup"), q.get("receipt")) for q in pays if q.get("imp") == iid and q.get("dup") is not None}
+        receipts = {p.get("receipt") for p in pays if p.get("imp") != iid and (p.get("i"), p.get("receipt")) not in lent}
+    event_imp = dict(db.execute("SELECT id, import_id FROM events WHERE profile_id=?", (pid,)).fetchall())
+    for (e,) in db.execute("SELECT event_id FROM sync_changes WHERE import_id=?", (iid,)):
+        event_imp[e] = iid   # changed in place by it (an attachment fetched, #101): put back as it was (sync.unapply)
+    for _, x in docs:
+        linked = x.get("events") or ()
+        name = f'Its document "{x["title"]}"' if x.get("title") else "One of its documents"
+        if any(e in billed for e in linked):
+            return UNDO_BILL.format(name)
+        if any(e in receipts for e in linked):
+            return UNDO_RECEIPT.format(name)
+        if any(event_imp.get(e) != iid for e in linked):
+            return UNDO_LINKED.format(name)
+    return None
+
+
 def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
     """Undo import iid of profile pid (who: the signed-in account's row). at: when the import asked about was saved
     (its history entry's "at"), so an id that came again before schema version 37 (#512) never undoes another import
     than the one asked. logged: an (action, detail) logged in place of the undo's own entry, in the same transaction
     (a document deleted on the Documents page, doc_add.delete, documents 2, #1400); check: called with db under the
     write lock before anything is removed, to raise if the undo mustn't go ahead after all (what it raises rolls the
-    transaction back and is raised here). Returns the history entry, now undone. Raises Refused when there's no such import, it isn't the one asked, or it can't be undone."""
+    transaction back and is raised here). Returns the history entry, now undone. Raises Refused when there's no such import, it isn't the one asked, or it can't be undone: a setup build's, or one
+    whose document something it leaves still names (in_use, #1861: asked first unless a check is given, the caller
+    having asked its own, and under the lock after check, so a caller's words come first)."""
     imp = db.execute("SELECT id, at, origin, format, connection_id FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone()
     if not imp or (at is not None and imp["at"] != at):
         gone = db.execute("SELECT 1 FROM import_undos WHERE profile_id=? AND import_id=?", (pid, iid)).fetchone()
         raise Refused("This import was undone already." if gone else "No such import. It may have been undone already.", 404)
     if imp["origin"] == "build":
         raise Refused("This import is the setup build's and can't be undone here: " + NOTES["build"])
+    why = None if check is not None else in_use(db, pid, iid)   # a caller with a check asked its own first (doc_add.delete)
+    if why:
+        raise Refused(why)
     entry = _entry(db, pid, imp)
     finish_watch, discard, sources = None, [], []
     try:
@@ -204,6 +259,9 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
                 raise Refused("No such import. It may have been undone already.", 404)
             if check is not None:
                 check(db)
+            why = in_use(db, pid, iid)   # (#1861) a bill or a link saved since the ask above
+            if why:
+                raise Refused(why)
             ups = [r[0] for r in db.execute("SELECT DISTINCT upload_id FROM jobs WHERE import_id=?", (iid,))]
             ups += [u for u in _document_uploads(db, pid, iid) if u not in ups]   # hand entry's attached files
             # what it changed in place goes back first: a connected source's sync's, an upload's results sent again (#869)

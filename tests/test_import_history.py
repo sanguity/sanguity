@@ -9,7 +9,7 @@ watch data imported before #24. Fictional data only.
 
   python3 tests/test_import_history.py
 """
-import io, json, os, shutil, sys, tempfile, time, unittest, zipfile
+import io, json, os, shutil, sys, tempfile, time, unittest, unittest.mock, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-history-test-")
@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crypto, db as dbm, history, jobs, main, profiles as prof, records, uploads, watch_store   # noqa: E402
+from server import accounts, activity, crypto, db as dbm, documents, history, jobs, main, profiles as prof, records, uploads, watch_store   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -571,6 +571,107 @@ class History(unittest.TestCase):
         self.assertEqual(records.imports(self.db, pid), [a["import_id"]])
         self.undo(pid, a["import_id"])   # and it can still be undone
         self.assertEqual(self.state(pid)["watch"][0], 204)
+
+    # ---------------------------------------------------------------- a document something else still uses (#1861)
+
+    def typed(self, pid, items, name="file.pdf", data=b"%PDF-1.4 fictional letter"):
+        """Records typed in (routes_manual), a document's or a receipt's file sent first as an upload: the import's id."""
+        up = self.upload(pid, {name: data})
+        items = [{**x, "upload": str(up), "file": name} if x.get("file") else x for x in items]
+        r = self.ines.post(f"/api/profiles/{pid}/manual", json={"save": True, "keep_duplicates": True, "items": items}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["import_id"]
+
+    def kept(self, pid, iid):
+        """What an undo refused must leave: the import, its records, its documents and their files."""
+        docs = self.db.execute("SELECT id, path FROM documents WHERE import_id=?", (iid,)).fetchall()
+        return {"active": [e["state"] for e in self.history(pid)["imports"] if e["id"] == iid],
+                "events": self.db.execute("SELECT COUNT(*) FROM events WHERE import_id=?", (iid,)).fetchone()[0],
+                "docs": sorted(d["id"] for d in docs),
+                "files": [os.path.isfile(crypto.dec(d["path"])) for d in docs]}
+
+    def test_undo_refused_while_a_bill_on_costs_names_its_document(self):   # #1861
+        pid = self.profile()
+        iid = self.typed(pid, [{"kind": "document", "date": "2027-02-01", "title": "Bill: Harbor Imaging", "file": 1}])
+        r = self.ines.post(f"/api/profiles/{pid}/costs/bills", headers=H, json={
+            "service": "2027-02-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "file_import": iid})
+        self.assertEqual(r.status_code, 201, r.text)
+        before = self.kept(pid, iid)
+        self.assertEqual((before["active"], before["files"]), (["active"], [True]))
+        detail = self.undo(pid, iid, status=409)["detail"]
+        self.assertEqual(detail, 'Its document "Bill: Harbor Imaging" is the file of a bill on Costs, so this import '
+                                 "can't be undone. Take the file off that bill on Costs first.")
+        self.assertEqual(self.kept(pid, iid), before)
+        with self.assertRaises(history.Refused):   # every caller, not only the route
+            history.undo(self.db, pid, iid, {"id": self.uids["ines"], "username": "ines"})
+        self.assertEqual(self.kept(pid, iid), before)
+        bill = self.ines.get(f"/api/profiles/{pid}/data").json()["oop"]["bills"][0]
+        r = self.ines.put(f"/api/profiles/{pid}/costs/bills/{bill['id']}", headers=H, json={
+            "service": "2027-02-01", "provider": "Harbor Imaging (fictional)", "amount": 500, "drop_file": True, "was": bill["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.undo(pid, iid)   # its file taken off the bill: undone
+        self.assertEqual(self.kept(pid, iid), {"active": ["undone"], "events": 0, "docs": [], "files": []})
+
+    def test_a_payment_and_its_receipt_typed_together_undo_together(self):
+        pid = self.profile()
+        iid = self.typed(pid, [{"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic (fictional)",
+                                "amount": "$45.00", "file": 1}], name="receipt.pdf")
+        (doc,) = self.kept(pid, iid)["docs"]
+        self.assertEqual({d["doc"]: d["delete"] for d in documents.listing(self.db, pid)["docs"]}[doc], "bill")   # a receipt
+        self.undo(pid, iid)
+        self.assertEqual(self.kept(pid, iid), {"active": ["undone"], "events": 0, "docs": [], "files": []})
+
+    def test_a_receipt_lent_to_the_same_payment_counted_instead_doesnt_hold_its_undo(self):
+        """The same payment typed in twice, the later with its receipt: the earlier one is counted and shows that
+        receipt (oop._same_payments). Undoing the later takes the receipt off it; nothing is left naming a lost file."""
+        pid = self.profile()
+        pay = {"kind": "payment", "date": "2026-05-03", "payee": "Lakeside Clinic (fictional)", "amount": "$45.00"}
+        first = self.typed(pid, [pay])
+        later = self.typed(pid, [{**pay, "file": 1}], name="receipt.pdf")
+        (doc,) = self.kept(pid, later)["docs"]
+        pays = {p["imp"]: p for p in self.ines.get(f"/api/profiles/{pid}/data").json()["oop"]["payments"]}
+        self.assertEqual((pays[later]["dup"], pays[first]["receipt"]), (pays[first]["i"], pays[later]["receipt"]))
+        self.assertIsNotNone(pays[first]["receipt"])
+        self.undo(pid, later)
+        self.assertEqual(self.kept(pid, later), {"active": ["undone"], "events": 0, "docs": [], "files": []})
+        self.assertIsNone(self.ines.get(f"/api/profiles/{pid}/data").json()["oop"]["payments"][0]["receipt"])
+
+    def test_undo_refused_while_a_record_of_another_import_links_its_document(self):
+        """No route links a record to another import's document today (test_documents_add's
+        test_a_record_of_another_import_linking_it); were one to (a record written so here), Undo refuses as Delete does."""
+        pid = self.profile()
+        iid = self.typed(pid, [{"kind": "document", "date": "2026-07-01", "title": "Referral letter", "file": 1}])
+        url = json.loads(crypto.dec(self.db.execute("SELECT detail FROM events WHERE import_id=?", (iid,)).fetchone()["detail"]))["url"]
+        with dbm.transaction(self.db):
+            other = records.store(self.db, pid, {"events": [{"id": 1, "t": "2026-07-04T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                                                 "details": {"1": {"type": "file", "url": url}}, "labs": [], "costs": []}, "manual", fmt="manual")
+        before = self.kept(pid, iid)
+        detail = self.undo(pid, iid, status=409)["detail"]
+        self.assertEqual(detail, 'Its document "Referral letter" is also attached to a record that came another way, so '
+                                 "this import can't be undone. Undo the import that brought that record first.")
+        self.assertEqual(self.kept(pid, iid), before)
+        self.undo(pid, other)   # the record linking it undone first: then it can be
+        self.undo(pid, iid)
+        self.assertEqual(self.kept(pid, iid)["docs"], [])
+
+    def test_a_bill_saved_meanwhile_is_found_under_the_lock(self):   # asked again in the undo's transaction
+        pid = self.profile()
+        iid = self.typed(pid, [{"kind": "document", "date": "2027-03-01", "title": "Bill: meanwhile", "file": 1}])
+        real, calls = history.in_use, []
+
+        def stale(db, p, i):   # the first ask read before the bill was saved
+            calls.append(1)
+            if len(calls) == 1:
+                r = self.ines.post(f"/api/profiles/{pid}/costs/bills", headers=H, json={
+                    "service": "2027-03-01", "provider": "Harbor Imaging (fictional)", "amount": 75, "file_import": iid})
+                self.assertEqual(r.status_code, 201, r.text)
+                return None
+            return real(db, p, i)
+        before = self.kept(pid, iid)
+        with unittest.mock.patch.object(history, "in_use", stale):   # weakened: a race
+            self.undo(pid, iid, status=409)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(self.kept(pid, iid), before)
 
 
 
