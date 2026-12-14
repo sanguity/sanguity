@@ -70,7 +70,7 @@ EXPECTED_ALLOW = {("GET", p) for p in (
                       "/settings/sections", "/calendar", "/journal", "/journal/photos/{photo_id}", "/summary", "/emergency",
                       "/costs/tax-report", "/person", "/medications/reminders", "/medications/doses",
                       "/medications/entries", "/insurance", "/insurance/{iid}/{side}", "/requests", "/latest/seen",
-                      "/members")))} | {("HEAD", P + "/documents/{doc}"), ("POST", "/api/logout")}
+                      "/members", "/doc-tags")))} | {("HEAD", P + "/documents/{doc}"), ("POST", "/api/logout")}
 EXPECTED_PREVIEW = {("POST", P + x) for x in ("/summary/preview", "/summary/pdf", "/summary/lab-day", "/emergency/preview",
                                               "/emergency/pdf", "/emergency/image", "/documents/search")}
 EXPECTED_READ_ONLY = {
@@ -135,14 +135,14 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 277)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details (documents 3)
+        self.assertEqual(len(rp.DEMO), 282)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details and the document tags' five (documents 3)
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
-        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 38
+        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 39: the document tags read (documents 3, #1401; owner answer 1)
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
-        self.assertEqual(len(by(rp.HIDDEN)), 212)   # documents added and a document deleted (documents 2, #1400), a document's details (documents 3, #1401)
+        self.assertEqual(len(by(rp.HIDDEN)), 216)   # documents added and a document deleted (documents 2, #1400), a document's details and the four document tag writes (documents 3, #1401)
         self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count")}, by(rp.HIDDEN),
                              "Waiting for you is an editor's (demo-mode §5.3)")
 

@@ -8,6 +8,17 @@
                                                         words (400; 404 for a document not the profile's), logged as a
                                                         count ({"change": "details", "count": 1}); the reply carries the
                                                         records as the page loads them (#271)
+  GET    /api/profiles/{pid}/doc-tags                   viewers and up: the profile's tags, each with the number of
+                                                        documents holding it ({"tags": [{id, name, colour, count}]})
+  POST   /api/profiles/{pid}/doc-tags                   editors and up: a tag made, {name, colour} (201)
+  PUT    /api/profiles/{pid}/doc-tags/{tid}             editors and up: a tag renamed or recoloured, {name?, colour?}
+  DELETE /api/profiles/{pid}/doc-tags/{tid}             editors and up: a tag deleted, taken off every document; the
+                                                        reply's "undo" is what its restore takes
+  POST   /api/profiles/{pid}/doc-tags/{tid}/restore     editors and up: a deleted tag back, {undo}, with its id, on the
+                                                        documents it was on (201; 409 when its name or id is taken since)
+                                                        Each tag write is refused in words (400; 404 for a tag not the
+                                                        profile's), logged as a count ({"change": "tag", "count": 1})
+                                                        and answers with the records
 
 A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
 catalogue a document, however many records link to it.
@@ -16,7 +27,7 @@ import re
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, constr
+from pydantic import BaseModel, Field, StrictInt, constr
 
 from . import activity, db as dbm, doccat, edits
 from .main import _client_ip, get_db, need, user
@@ -74,3 +85,76 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
     except edits.EditError as x:
         raise HTTPException(400, str(x)) from None
     return with_records(db, pid, {"doc": doc})
+
+
+class NewTag(BaseModel):
+    """A tag made. The name's length and the colour's range are doccat's to say, in words (lead ruling F19): a
+    generous outer bound only here."""
+    name: str = Field(max_length=doccat.NAME_MOST * 10)
+    colour: StrictInt
+
+
+class TagChange(BaseModel):
+    name: Optional[str] = Field(None, max_length=doccat.NAME_MOST * 10)
+    colour: Optional[StrictInt] = None
+
+
+class TagUndo(BaseModel):
+    id: StrictInt
+    name: str = Field(max_length=doccat.NAME_MOST * 10)
+    colour: StrictInt
+    docs: List[StrictInt] = Field(max_length=200_000)   # the catalogue rows that held it (delete's reply)
+
+
+class TagRestore(BaseModel):
+    undo: TagUndo
+
+
+def _tag_write(db, s, pid, request, do):
+    """do() in a transaction, logged as a tag change; doccat's refusals in words (404 for a tag not the profile's,
+    409 for one that can't come back)."""
+    try:
+        with dbm.transaction(db):
+            got = do()
+            activity.log(db, "documents", s, pid, {"change": "tag", "count": 1}, _client_ip(request))
+    except doccat.TagConflict as x:
+        raise HTTPException(409, str(x)) from None
+    except doccat.CatalogError as x:
+        raise HTTPException(404 if str(x) == doccat.NO_TAG else 400, str(x)) from None
+    return got
+
+
+@router.get("/api/profiles/{pid}/doc-tags")
+def doc_tags(pid: int, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    return {"tags": doccat.tags(db, pid, counts=True)}
+
+
+@router.post("/api/profiles/{pid}/doc-tags", status_code=201)
+def make_doc_tag(pid: int, body: NewTag, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    tag = _tag_write(db, s, pid, request, lambda: doccat.make_tag(db, pid, body.name, body.colour))
+    return with_records(db, pid, {"tag": tag}, 201)
+
+
+@router.put("/api/profiles/{pid}/doc-tags/{tid}")
+def change_doc_tag(pid: int, tid: int, body: TagChange, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    tag = _tag_write(db, s, pid, request, lambda: doccat.change_tag(db, pid, tid, body.name, body.colour))
+    return with_records(db, pid, {"tag": tag})
+
+
+@router.delete("/api/profiles/{pid}/doc-tags/{tid}")
+def delete_doc_tag(pid: int, tid: int, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    got = _tag_write(db, s, pid, request, lambda: doccat.delete_tag(db, pid, tid))
+    return with_records(db, pid, got)
+
+
+@router.post("/api/profiles/{pid}/doc-tags/{tid}/restore", status_code=201)
+def restore_doc_tag(pid: int, tid: int, body: TagRestore, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    if body.undo.id != tid:   # (lead ruling F19) the tag the address names is the one coming back
+        raise HTTPException(400, doccat.NO_TAG)
+    tag = _tag_write(db, s, pid, request, lambda: doccat.restore_tag(db, pid, body.undo.model_dump()))
+    return with_records(db, pid, {"tag": tag}, 201)

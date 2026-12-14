@@ -191,11 +191,155 @@ def put(db, pid, key, body, by):
     records._bump(db, pid)
 
 
-def tags(db, pid):
-    """The profile's tags, [{"id", "name", "colour"}], by name (ignoring case)."""
+def tags(db, pid, counts=False):
+    """The profile's tags, [{"id", "name", "colour"}], by name (ignoring case); counts: each with "count", the number of
+    the profile's catalogue rows holding it (the Profile page's Document tags card asks with it, lead ruling F10)."""
     out = [{"id": r["id"], "name": crypto.dec(r["name"]), "colour": r["colour"]}
            for r in db.execute("SELECT id, name, colour FROM doc_tags WHERE profile_id=?", (pid,))]
+    if counts:
+        held = [t for b in rows(db, pid).values() for t in set(b.get("tags") or [])]
+        for t in out:
+            t["count"] = held.count(t["id"])
     return sorted(out, key=lambda t: (t["name"].casefold(), t["id"]))
+
+
+# ---------------------------------------------------------------- the profile's tags (documents 3's Task 6)
+
+NO_TAG = "That tag isn't one of this profile's."
+
+
+class TagConflict(CatalogError):
+    """A tag that can't come back (restore_tag): its name or its id taken since (409)."""
+
+
+def _tag_name(v):
+    """A tag's name, folded (_folded); 1 to NAME_MOST characters, else CatalogError in words."""
+    v = _folded(v)
+    if not v or len(v) > NAME_MOST:
+        raise CatalogError(f"A tag's name is 1 to {NAME_MOST} characters.")
+    return v
+
+
+def _colour(v):
+    if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v < COLOURS:
+        raise CatalogError(f"A tag's colour is one of the {COLOURS}.")
+    return v
+
+
+def _named(db, pid, name, but=None):
+    """The profile's tag (other than the id but) whose name is name ignoring case, or None."""
+    return next((t for t in tags(db, pid) if t["id"] != but and t["name"].casefold() == name.casefold()), None)
+
+
+def _an_id(tid):
+    """Whether tid can be a tag's id: an integer SQLite holds (a larger one would be an OverflowError, a 500)."""
+    return isinstance(tid, int) and not isinstance(tid, bool) and 1 <= tid < 2 ** 63
+
+
+def _tag(db, pid, tid):
+    """The profile's tag tid, {"id", "name", "colour"}; CatalogError(NO_TAG) when it isn't one of the profile's."""
+    r = db.execute("SELECT id, name, colour FROM doc_tags WHERE id=? AND profile_id=?", (tid, pid)).fetchone() \
+        if _an_id(tid) else None
+    if r is None:
+        raise CatalogError(NO_TAG)
+    return {"id": r["id"], "name": crypto.dec(r["name"]), "colour": r["colour"]}
+
+
+def make_tag(db, pid, name, colour, tid=None):
+    """A new tag of the profile, {"id", "name", "colour"}: its name folded and unique on the profile ignoring case, its
+    colour 0-11, at most MAX_TAGS. tid: restore_tag's, the id it had, refused (TagConflict) when a tag of any profile
+    holds it or its name is taken since. Moves the records' revision. Call inside a transaction; raises CatalogError,
+    in words, writing nothing."""
+    name, colour = _tag_name(name), _colour(colour)
+    if tid is not None:
+        taken = _named(db, pid, name)
+        if taken or db.execute("SELECT 1 FROM doc_tags WHERE id=?", (tid,)).fetchone():
+            # the name of the tag made since, when it's this profile's; else the undo's own (never another profile's)
+            raise TagConflict(f"A tag named {(taken or {}).get('name') or name} was made since, so this one can't come back.")
+    elif _named(db, pid, name):
+        raise CatalogError(f"There's a tag named {name} already.")
+    if db.execute("SELECT COUNT(*) FROM doc_tags WHERE profile_id=?", (pid,)).fetchone()[0] >= MAX_TAGS:
+        raise CatalogError(f"A profile has at most {MAX_TAGS} tags.")
+    from . import records
+    cur = db.execute("INSERT INTO doc_tags(id, profile_id, name, colour, created) VALUES(?, ?, ?, ?, ?)",
+                     (tid, pid, crypto.enc(name), colour, dbm.now()))
+    records._bump(db, pid)
+    return {"id": cur.lastrowid, "name": name, "colour": colour}
+
+
+def change_tag(db, pid, tid, name=None, colour=None):
+    """The profile's tag tid renamed and/or recoloured (what's None is kept), checked as make_tag; returns it.
+    CatalogError(NO_TAG) for a tag not the profile's. Moves the records' revision. Call inside a transaction."""
+    was = _tag(db, pid, tid)
+    if name is None and colour is None:
+        raise CatalogError("There's nothing to change.")
+    new = {**was}
+    if name is not None:
+        new["name"] = _tag_name(name)
+        if _named(db, pid, new["name"], but=tid):
+            raise CatalogError(f"There's a tag named {new['name']} already.")
+    if colour is not None:
+        new["colour"] = _colour(colour)
+    from . import records
+    db.execute("UPDATE doc_tags SET name=?, colour=? WHERE id=? AND profile_id=?",
+               (crypto.enc(new["name"]), new["colour"], tid, pid))
+    records._bump(db, pid)
+    return new
+
+
+def _bodies(db, pid, ids=None):
+    """[(row id, body)] of the profile's catalogue rows (only those of ids, when given)."""
+    rs = db.execute("SELECT id, body FROM doc_catalog WHERE profile_id=? ORDER BY id", (pid,))
+    return [(r["id"], _dec(r["body"])) for r in rs if ids is None or r["id"] in ids]
+
+
+def _rewrite(db, rid, body):
+    """A row's body written again as it is otherwise (key, filed and who changed it kept: a tag's coming off or back
+    is the tag's change, not the document's)."""
+    from . import records
+    db.execute("UPDATE doc_catalog SET body=? WHERE id=?", (records._enc(body), rid))
+
+
+def delete_tag(db, pid, tid):
+    """The profile's tag tid deleted and taken off every catalogue row holding it (each row read, changed, written,
+    its filed kept: untagging is not filing). Returns {"undo": {"id", "name", "colour", "docs": [the rows' ids]}},
+    what restore_tag takes. CatalogError(NO_TAG) for a tag not the profile's. Call inside a transaction."""
+    from . import records
+    t = _tag(db, pid, tid)
+    docs = []
+    for rid, body in _bodies(db, pid):
+        if tid in (body.get("tags") or []):
+            body["tags"] = [x for x in body["tags"] if x != tid]
+            if not body["tags"]:
+                del body["tags"]
+            _rewrite(db, rid, body)
+            docs.append(rid)
+    db.execute("DELETE FROM doc_tags WHERE id=? AND profile_id=?", (tid, pid))
+    records._bump(db, pid)
+    return {"undo": {**t, "docs": docs}}
+
+
+def restore_tag(db, pid, undo):
+    """A deleted tag made again from delete_tag's undo, with its id, name and colour (TagConflict, writing nothing, when
+    a tag named so was made since or its id is held), and put back, last, on those of undo's rows still the profile's
+    (a row gone since skipped, as one holding TAGS_MOST tags already); CatalogError(NO_TAG) for an id
+    no tag ever had. Returns the tag. Call inside a transaction."""
+    if not isinstance(undo, dict) or not isinstance(undo.get("docs"), list):
+        raise CatalogError("There's nothing to change.")
+    tid = undo.get("id")
+    seq = db.execute("SELECT seq FROM sqlite_sequence WHERE name='doc_tags'").fetchone()
+    if not _an_id(tid) or not seq or tid > seq[0]:
+        # an id AUTOINCREMENT never handed out was never a deleted tag's: made with it, a made-up undo would move the
+        # table's sequence (to its end, 2**63-1, and no profile could make a tag again)
+        raise CatalogError(NO_TAG)
+    t = make_tag(db, pid, undo.get("name"), undo.get("colour"), tid=tid)
+    ids = {d for d in undo["docs"] if isinstance(d, int) and not isinstance(d, bool)}
+    for rid, body in _bodies(db, pid, ids):
+        have = body.get("tags") or []
+        if tid not in have and len(have) < TAGS_MOST:
+            body["tags"] = have + [tid]
+            _rewrite(db, rid, body)
+    return t
 
 
 def annotate(db, pid, data):
