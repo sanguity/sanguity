@@ -14,7 +14,8 @@
 
    recPicker: "Link a record", a search over every record the page has, the same day's first, then the same
    provider's, then everything else; docPicker: "Attach a document", one already here or a new one. Both are dialogs
-   (openDialog), a labelled search and the results as a list of buttons, Escape or Cancel answering null, and focus
+   (openDialog), a labelled search and the results as a radio group (one tab stop, arrow keys, Enter does the
+   action), Escape or Cancel answering null, and focus
    back on what opened them. Links are filing only: nothing here says what a document means for care.
    Plain script, loaded by index.html after documents.js; all files share one global scope. */
 "use strict";
@@ -118,12 +119,15 @@ async function docsOfRecord(ref) {
 }
 
 /* a change of a document's links: POST {rec: {type, id}} or DELETE of h. One at a time; the records put in place and
-   the list set again from the answer's links (no second fetch). reopen ({event, focus, from, msg}): the drawer it was
-   sent from, drawn again if it still shows that record (afterEdit), what it refused said in msg (else a toast). The
+   the list set again from the answer's links (no second fetch). pid: the profile it's sent to (a toast's Undo gives
+   the one it was made on; another shown since, its records aren't put in place). reopen ({event, focus, msg}): the drawer it was sent
+   from, drawn again in place if it still shows that record (drawerKeep), focus then on focus()'s, what was refused
+   said in msg (else in a toast). The
    answer, or null (refused, not reached, or one already on its way) */
-async function docLinkSend(doc, method, {rec, h} = {}, reopen = null) {
-  if (docLinkBusy || !PROFILE) return null;
-  const pid = PROFILE.id, at = drawerNow(), was = docList, say = t => reopen?.msg?.isConnected ? sayIn(reopen.msg, t, true) : toast(t);
+async function docLinkSend(doc, method, {rec, h, pid = PROFILE?.id} = {}, reopen = null) {
+  const at = drawerNow(), was = docList, say = t => reopen?.msg?.isConnected ? sayIn(reopen.msg, t, true) : toast(t);
+  if (pid == null) return null;
+  if (docLinkBusy) { say("One moment — the last change is still being saved."); return null; }
   const path = `profiles/${pid}/documents/${encodeURIComponent(doc)}/links` + (method === "DELETE" ? "/" + encodeURIComponent(h || "") : "");
   docLinkBusy = true;
   const box = reopen?.msg?.closest(".doc-links");
@@ -137,10 +141,16 @@ async function docLinkSend(doc, method, {rec, h} = {}, reopen = null) {
     if (PROFILE?.id !== pid) return j;   // another profile shown since: its records aren't these
     if (!j.records) { location.reload(); return null; }
     docLinksNext = was?.pid === pid && was.docs ? {pid, docs: was.docs.map(d => d.doc === doc ? {...d, links: Array.isArray(j.links) ? j.links : []} : d)} : null;
-    try {
-      if (reopen && drawer.classList.contains("open") && state.selEv === reopen.event && at === drawerNow()) afterEdit(reopen, j, reopen.from, at);
-      else storeRecords(j.records);
-    } finally { docLinksNext = null; }
+    const here = reopen && drawer.classList.contains("open") && state.selEv === reopen.event && at === drawerNow();
+    try { storeRecords(j.records); } finally { docLinksNext = null; }
+    // the drawer it was sent from, still on that record: drawn again in place (its scroll kept), focus where reopen says
+    // (the toast says what was done, so nothing else is announced)
+    const e = here && drawer.classList.contains("open") && state.selEv === reopen.event ? byId.get(reopen.event) : null;
+    if (e) {
+      const place = () => { const to = reopen.focus?.(); if (to && drawer.contains(to)) to.focus({preventScroll: true}); };
+      const drawn = drawerKeep(() => openEvent(e));
+      if (drawn?.then) drawn.then(place, () => {}); else place();
+    }
     return j;
   } finally {
     docLinkBusy = false;
@@ -167,33 +177,54 @@ function linkCandidates() {
   return out;
 }
 
-/* a picker's dialog: its heading, a labelled search, the results under it (a list of buttons, one chosen at a time,
-   aria-pressed), Cancel and the action. draw(q) gives the result nodes for what's typed; each result's button calls
-   choose(value). Resolves the value chosen and acted on, or null (Cancel, Escape) */
+/* a picker's dialog: its heading, a labelled search, the results under it (a radio group in a fieldset whose legend is
+   the dialog's title: one tab stop, the arrow keys moving between them), Cancel and the action. draw(q, name, picked)
+   gives the result nodes for what's typed, each result a labelled radio of that name with its value as sgValue.
+   ArrowDown in the search goes to the first result and chooses it; Enter in the search or on a result does the
+   action; a result chosen by a pointer (a click, a tap) moves focus to the action. Resolves the value chosen and acted
+   on, or null (Cancel, Escape) */
 function linkDialog({id, title, label, action, extra = null, draw, first = null}) {
   return new Promise(resolve => {
-    const opener = document.activeElement;
-    let picked = null, done = false;
+    const opener = document.activeElement, name = id + "Pick";
+    let picked = null, done = false, byPointer = false;
     const d = el("dialog", {class: "rec-pick-dlg", "aria-labelledby": id + "T"});
     const q = el("input", {type: "search", id: id + "Q", autocomplete: "off", spellcheck: "false"});
-    const results = el("div", {class: "rec-pick", id: id + "R"});
+    const results = el("fieldset", {class: "rec-pick", id: id + "R"});
     const msg = el("p", {class: "hint edit-msg", role: "status"});
     const go = el("button", {class: "btn primary", type: "button", id: id + "Go", text: action});
     const cancel = el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => d.close()});
-    const choose = (value, b) => {
-      picked = value;
-      for (const x of results.querySelectorAll("button[aria-pressed]")) x.setAttribute("aria-pressed", String(x === b));
-      sayIn(msg, "");
-    };
-    const redraw = () => { results.replaceChildren(...draw(q.value, choose, () => picked)); };
-    go.onclick = () => {
+    const redraw = () => { results.replaceChildren(el("legend", {class: "vh", text: title}), ...draw(q.value, name, () => picked)); };
+    const confirm = () => {
       const v = picked ?? first?.();
       if (v == null) { sayIn(msg, "Choose one first.", true); q.focus(); return; }
       done = true; d.close(); resolve(v);
     };
+    go.onclick = confirm;
     q.oninput = () => { picked = null; redraw(); };
-    q.onkeydown = ev => { if (ev.key === "Enter") ev.preventDefault(); };   // (a search's Enter submits nothing here)
-    d.append(el("h2", {id: id + "T", text: title}), extra?.node,
+    q.onkeydown = ev => {
+      if (ev.key === "Enter") { ev.preventDefault(); confirm(); }
+      else if (ev.key === "ArrowDown") {
+        const r = results.querySelector(`input[name="${name}"]`);
+        if (r) { ev.preventDefault(); r.focus(); if (!r.checked) r.click(); }
+      }
+    };
+    results.addEventListener("pointerdown", () => { byPointer = true; });
+    results.addEventListener("keydown", ev => {
+      byPointer = false;
+      if (ev.key !== "Enter" || !ev.target.matches?.(`input[name="${name}"]`)) return;
+      ev.preventDefault();
+      if (!ev.target.checked) ev.target.click();
+      confirm();
+    });
+    results.addEventListener("change", ev => {
+      const r = ev.target;
+      if (!r.matches?.(`input[name="${name}"]`) || !r.checked) return;
+      picked = r.sgValue;
+      sayIn(msg, "");
+      if (byPointer) go.focus();
+      byPointer = false;
+    });
+    d.append(el("h2", {id: id + "T", text: title}), extra ? extra.node : null,
       el("div", {class: "rec-pick-find", id: id + "F"}, el("label", {for: q.id, text: label}), q, results), msg,
       el("div", {class: "row rec-pick-acts"}, go, cancel));
     d.addEventListener("close", () => {
@@ -208,7 +239,14 @@ function linkDialog({id, title, label, action, extra = null, draw, first = null}
     (extra?.focus?.() || q).focus();
   });
 }
-/* the results as groups ([heading, items]) of buttons, at most shown of them, then Show more; empty: words instead */
+/* a result: a radio of the group's name, value v (sgValue), checked when it's the one chosen, labelled by its icon,
+   title and kind and date */
+function linkChoice(name, v, on, k, title, meta) {
+  const r = el("input", {type: "radio", name, checked: on ? "" : null});
+  r.sgValue = v;
+  return el("label", {class: "rec-pick-row"}, r, kindIcon(k), el("span", {class: "rec-pick-t", text: title}), el("span", {class: "rec-pick-m", text: meta}));
+}
+/* the results as groups ([heading, items]), at most shown of them, then Show more; empty: words instead */
 function linkGroups(groups, row, empty, more) {
   const all = groups.filter(([, xs]) => xs.length);
   if (!all.length) return [el("p", {class: "hint", text: empty})];
@@ -225,7 +263,7 @@ function linkGroups(groups, row, empty, more) {
     more.shown += LINK_PAGE;
     const box = ev.currentTarget.closest(".rec-pick"), at = box.querySelectorAll("li").length;
     more.again();
-    box.querySelectorAll("li button")[at]?.focus();
+    box.querySelectorAll("li input")[at]?.focus();
   }}));
   return out;
 }
@@ -239,16 +277,14 @@ function recPicker({doc = null, day = "", who = "", exclude = []} = {}) {
   const mine = linkWho(who), more = {shown: LINK_PAGE};
   const sameWho = r => mine.length >= 3 && String(r.who || "").toLowerCase().includes(mine);
   return linkDialog({id: "recPick", title: "Link a record", label: "Search records", action: "Link",
-    draw(qv, choose, picked) {
+    draw(qv, name, picked) {
       more.again = () => document.querySelector("dialog.rec-pick-dlg")?.sgRedraw?.();
       const ws = linkWords(qv), hits = all.filter(r => ws.every(w => r._w.includes(w))).sort((a, b) => (b.ts || 0) - (a.ts || 0));
       const g = [["Same day", []], ["Same provider", []], ["Everything else", []]];
       for (const r of hits) g[day && isFinite(r.ts) && isoDay(r.ts) === day ? 0 : sameWho(r) ? 1 : 2][1].push(r);
       const now = picked();
-      return linkGroups(g, r => el("button", {type: "button", class: "rec-pick-row", "aria-pressed": String(linkSame(now, r)),
-        onclick: ev => choose({type: r.type, id: r.id}, ev.currentTarget)},
-        kindIcon(r.k), el("span", {class: "rec-pick-t", text: r.title}),
-        el("span", {class: "rec-pick-m", text: [r.kind, isFinite(r.ts) ? fmtD(r.ts) : ""].filter(Boolean).join(" · ")})), "No records match.", more);
+      return linkGroups(g, r => linkChoice(name, {type: r.type, id: r.id}, linkSame(now, r), r.k, r.title,
+        [r.kind, isFinite(r.ts) ? fmtD(r.ts) : ""].filter(Boolean).join(" · ")), "No records match.", more);
     }});
 }
 
@@ -274,17 +310,100 @@ async function docPicker({day = "", exclude = []} = {}) {
   const got = linkDialog({id: "docPick", title: "Attach a document", label: "Search documents", action: "Attach",
     extra: {node, focus: () => all.length ? here : fresh},
     first: () => fresh.checked ? "new" : null,
-    draw(qv, choose, picked) {
+    draw(qv, name, picked) {
       more.again = () => document.querySelector("dialog.rec-pick-dlg")?.sgRedraw?.();
       const ws = linkWords(qv), hits = all.filter(x => ws.every(w => x._w.includes(w)))
         .sort((a, b) => ((day && isoDay(b.ts) === day) - (day && isoDay(a.ts) === day)) || b.ts - a.ts);
       const now = picked();
-      return linkGroups([["Documents", hits]], x => el("button", {type: "button", class: "rec-pick-row", "aria-pressed": String(now?.doc === x.doc),
-        onclick: ev => { fresh.checked = false; here.checked = true; choose({doc: x.doc}, ev.currentTarget); }},
-        kindIcon(x.k), el("span", {class: "rec-pick-t", text: x.title}),
-        el("span", {class: "rec-pick-m", text: `${x.kind} · ${fmtD(x.ts)}`})), "No documents match.", more);
+      return linkGroups([["Documents", hits]], x => linkChoice(name, {doc: x.doc}, now?.doc === x.doc, x.k, x.title, `${x.kind} · ${fmtD(x.ts)}`),
+        "No documents match.", more);
     }});
   show();
   const v = await got;
   return v === "new" || v == null ? v : fresh.checked ? "new" : v;
+}
+
+/* ---------------------------------------------------------------- a document's drawer: Linked records
+   (documents 3b) under its Details: each linked record a row, its kind's icon, its title and date as a button opening
+   its own drawer (asked first, words typed in this one: drawerGuard), "From the import" on the links Sanguity made,
+   "This record" on the one the drawer is open on (its title not a button), "A record that's no longer here" where the
+   page hasn't it (no button). Owners and editors: Unlink on each (named by its record's title, aria-describedby),
+   with Undo in a toast (none for a gone one), and + Link a record (recPicker, the document's day and From or source
+   first), with Undo (each Undo sent to the profile it was made on; none for a record the page can't show). None left:
+   "Not linked to any record". While the list loads, "Loading linked records…", this section drawn again in its place
+   once it's in. -> {part}, or null (not a document's file) */
+function docLinksPart(e, d) {
+  if (d?.type !== "file" || !d.url) return null;
+  const doc = docOf(d.url);
+  if (!doc) return null;
+  const sect = el("section", {class: "doc-links", id: "docLinks", "aria-labelledby": "docLinksHead"}, el("h4", {id: "docLinksHead", text: "Linked records"}));
+  const pid = PROFILE?.id;
+  if (!docList || docList.pid !== pid || docList.loading) {
+    sect.append(el("p", {class: "hint", text: "Loading linked records…"}));
+    // once the list is in: this section alone drawn again in its place (the rest of the drawer, forms and all, untouched)
+    const fill = () => docListNow().then(() => {
+      if (!sect.isConnected || PROFILE?.id !== pid) return;
+      if (docList?.loading) return fill();
+      const again = docLinksPart(e, d);
+      if (again) sect.replaceWith(...again.part);
+    });
+    fill();
+    return {part: [sect]};
+  }
+  const listed = docList.docs?.find(x => x.doc === doc);
+  if (!listed) {
+    sect.append(el("p", {class: "hint", text: docList.failed ? "The linked records couldn't be read just now." : "Not linked to any record"}));
+    return {part: [sect]};
+  }
+  const links = Array.isArray(listed.links) ? listed.links : [], edit = canEdit();
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const reopen = focus => ({event: e.id, msg, focus});
+  const add = edit ? el("button", {class: "btn small needs-server", type: "button", id: "docLinkAdd", "aria-haspopup": "dialog"}, icon("plus"), "Link a record") : null;
+  // after a change, focus on the row's own place: the Unlink now at, or + Link a record
+  const focusAt = i => () => document.querySelectorAll("#docLinks .link-un")[i] || document.getElementById("docLinkAdd");
+  // after an Undo of Unlink: the row back, by its record's hash, else + Link a record
+  const focusH = h => () => document.querySelector(`#docLinks li[data-h="${CSS.escape(h)}"] .link-un`) || document.getElementById("docLinkAdd");
+  const rows = links.map((x, i) => {
+    const r = x.gone ? null : linkRec(x), own = x.type === "event" && x.id === e.id, tid = "docLink" + i;
+    const when = r && isFinite(r.ts) ? " · " + fmtD(r.ts) : "";
+    const name = !r ? el("span", {class: "link-t", id: tid}, el("span", {class: "link-gone", text: "A record that's no longer here"}))
+      : own ? el("span", {class: "link-t", id: tid, text: r.title + when})
+      : el("button", {class: "link-open", type: "button", id: tid, text: r.title + when, onclick: () => drawerGuard(() => r.open())});
+    const un = edit ? el("button", {class: "btn small link-un needs-server", type: "button", text: "Unlink", "aria-describedby": tid}) : null;
+    if (un) un.onclick = async () => {
+      if (un.getAttribute("aria-disabled") === "true") return;
+      un.setAttribute("aria-disabled", "true");
+      const pidNow = PROFILE.id;   // (taken before the send: the Undo goes to this profile, whichever is shown by then)
+      const got = await docLinkSend(doc, "DELETE", {h: x.h}, reopen(focusAt(i)));
+      if (un.isConnected) un.removeAttribute("aria-disabled");
+      if (!got) return;
+      const back = r ? {type: x.type, id: x.id} : null;   // (gone, or a record the page can't show: nothing to link again)
+      if (!back) { toast("Unlinked."); return; }
+      toast("Unlinked.", {action: "Undo", onAction: () => docLinkSend(doc, "POST", {rec: back, pid: pidNow}, reopen(focusH(x.h)))});
+    };
+    return el("li", {class: "link-row", "data-h": x.h}, kindIcon(r ? r.k : "document"), name,
+      x.from === "import" ? el("span", {class: "link-from", text: "From the import"}) : null,
+      own ? el("span", {class: "link-here", text: "This record"}) : null, un);
+  });
+  sect.append(rows.length ? el("ul", {"aria-labelledby": "docLinksHead"}, ...rows) : el("p", {class: "hint", text: "Not linked to any record"}));
+  if (add) {
+    add.onclick = async () => {
+      if (add.getAttribute("aria-disabled") === "true") return;
+      const at = drawerNow();
+      const rec = await recPicker({doc, day: isoDay(e.ts), who: (typeof e.doc?.from === "string" && e.doc.from) || e.sub || "",
+        exclude: links.filter(x => x.id != null).map(x => ({type: x.type, id: x.id}))});
+      if (!rec || at !== drawerNow() || !add.isConnected) return;
+      add.setAttribute("aria-disabled", "true");
+      const pidNow = PROFILE.id;   // (taken before the send: the Undo goes to this profile, whichever is shown by then)
+      const got = await docLinkSend(doc, "POST", {rec}, reopen(() => document.getElementById("docLinkAdd")));
+      if (add.isConnected) add.removeAttribute("aria-disabled");
+      if (!got) return;
+      const h = (got.links || []).find(x => linkSame(x, rec))?.h;
+      if (!h) { toast("Linked."); return; }
+      toast("Linked.", {action: "Undo", onAction: () => docLinkSend(doc, "DELETE", {h, pid: pidNow}, reopen(() => document.getElementById("docLinkAdd")))});
+    };
+    sect.append(el("div", {class: "btns"}, add));
+  }
+  sect.append(msg);
+  return {part: [sect]};
 }
