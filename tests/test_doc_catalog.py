@@ -5,7 +5,7 @@ slice); the catalogue's tags, the Key documents' move into it, and export and re
 
   python3 tests/test_doc_catalog.py
 """
-import contextlib, io, json, os, sqlite3, sys, tempfile, unittest
+import contextlib, io, json, os, sqlite3, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1272,6 +1272,156 @@ class BulkRoute(unittest.TestCase):
         self.assertTrue(all(d.startswith(crypto.FIELD) for d in raw), "sealed")
         self.post("robin", "/documents/bulk", {"docs": ["no-such-document"], "filed": True})
         self.assertEqual(len(self.logged()), 1, "nothing changed: nothing logged")
+
+
+LETTER_A, LETTER_B = b"%PDF-1.4 a fictional letter from Dr. Lin", b"%PDF-1.4 a fictional letter from Dr. Okafor"
+ZIP_DAY = "2026-10-26"
+HOSTILE = ("../../etc/passwd\r\n", "/etc/shadow", "..\\..\\boot.ini", "x" * 300)
+
+
+class Zip(unittest.TestCase):
+    """(Task 8) GET …/doc-zip?docs=a,b,c: a viewer's; several documents as one zip, streamed a file at a time, each
+    named by documents.file_name (a name met again numbered), each logged as opened once a session; at most 200, every
+    one of the profile's (404 naming none), its file there."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password=DETAILS_PW)[0]
+        cls.uid = {"robin": ROBIN["id"]}
+        for n in ("eddie", "vera", "stan"):
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=DETAILS_PW)[0]
+        cls.pid = prof.create_profile(db, "Mo (fictional)", owner_id=cls.uid["robin"])
+        for n, role in DETAILS_ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        events = [{"id": 1, "t": ZIP_DAY + "T09:00:00", "k": "letter", "title": "Letter", "key": "fhir:DocumentReference/zl-1"},
+                  {"id": 2, "t": ZIP_DAY + "T10:00:00", "k": "letter", "title": "Letter", "key": "fhir:DocumentReference/zl-2"},
+                  *({"id": 3 + i, "t": ZIP_DAY + f"T1{i + 1}:00:00", "k": "note", "title": t, "key": f"fhir:DocumentReference/zh-{i}"}
+                    for i, t in enumerate(HOSTILE)),
+                  {"id": 9, "t": ZIP_DAY + "T18:00:00", "k": "letter", "title": "Lost letter", "key": "fhir:DocumentReference/zg-1"}]
+        files = {"a.pdf": LETTER_A, "b.pdf": LETTER_B,
+                 **{f"h{i}.txt": f"A fictional note {i}, plain text.".encode() for i in range(len(HOSTILE))},
+                 "lost.pdf": b"%PDF-1.4 a fictional letter whose file goes missing"}
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "zip-set"), events, files))
+        by_event = {d["events"][0]: d["doc"] for d in documents.listing(db, cls.pid)["docs"]}
+        served = json.loads(records.served(db, cls.pid))["events"]
+        first = lambda title: min(e["id"] for e in served if e.get("title", "").strip() == title.strip())
+        letters = sorted(e["id"] for e in served if e.get("title") == "Letter")
+        cls.a, cls.b = by_event[letters[0]], by_event[letters[1]]
+        cls.hostile = [by_event[first(t)] for t in HOSTILE]
+        cls.lost = by_event[first("Lost letter")]
+        cls.theirs = prof.create_profile(db, "Stan's zip (fictional)", owner_id=cls.uid["stan"])
+        prof.import_dataset(db, cls.theirs, dataset(os.path.join(TMP, "zip-theirs"),
+                            [{"id": 1, "t": ZIP_DAY + "T09:00:00", "k": "letter", "title": "Stan's letter", "key": "fhir:DocumentReference/zs-1"}],
+                            {"s.pdf": b"%PDF-1.4 a fictional letter of stan's"}))
+        cls.their_doc = documents.listing(db, cls.theirs)["docs"][0]["doc"]
+        cls.c = {}
+        for n in DETAILS_ROLES:
+            cls.c[n] = cls.login(n)
+
+    @staticmethod
+    def login(n):
+        c = TestClient(main.app)
+        r = c.post("/api/login", json={"username": n, "password": DETAILS_PW}, headers=H)
+        assert r.status_code == 200, r.text
+        return c
+
+    def get(self, who, path, pid=None):
+        c = (self.c[who] if isinstance(who, str) else who) if who else TestClient(main.app)
+        return c.get(f"/api/profiles/{pid or self.pid}{path}", headers=H)
+
+    def opened(self):
+        return [r["item"] for r in db.execute("SELECT item FROM activity WHERE profile_id=? AND action='document' ORDER BY id", (self.pid,))]
+
+    def test_two_named_and_numbered(self):
+        r = self.get("vera", f"/doc-zip?docs={self.a},{self.b}")   # two documents titled "Letter" of 2026-10-26
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.headers["content-type"], "application/zip")
+        self.assertEqual(r.headers["x-content-type-options"], "nosniff")
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            self.assertEqual(z.namelist(), ["2026-10-26 Letter.pdf", "2026-10-26 Letter (2).pdf"])
+            self.assertEqual(z.read("2026-10-26 Letter.pdf"), LETTER_A)
+            self.assertEqual(z.read("2026-10-26 Letter (2).pdf"), LETTER_B)
+            self.assertEqual(z.getinfo("2026-10-26 Letter.pdf").compress_type, zipfile.ZIP_STORED)
+        self.assertIn("attachment;", r.headers["content-disposition"])
+        self.assertIn("Documents ", r.headers["content-disposition"])
+        r = self.get("vera", f"/doc-zip?docs={self.b},{self.a},{self.b}")   # in the order asked, a repeat once
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            self.assertEqual(z.namelist(), ["2026-10-26 Letter.pdf", "2026-10-26 Letter (2).pdf"])
+            self.assertEqual(z.read("2026-10-26 Letter.pdf"), LETTER_B)
+
+    def test_zip_names_are_the_servers(self):
+        r = self.get("robin", "/doc-zip?docs=" + ",".join(self.hostile))
+        self.assertEqual(r.status_code, 200, r.text)
+        listed = records.document_list(db, self.pid)[1]
+        want = [documents.file_name(listed[d]["title"], listed[d]["t"], "txt") for d in self.hostile]
+        out = os.path.join(TMP, "zip-out")
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            self.assertEqual(z.namelist(), want)
+            for n in z.namelist():
+                self.assertNotIn("/", n)
+                self.assertNotIn("\\", n)
+                self.assertNotIn("..", n)
+                self.assertFalse(n.startswith((".", " ")), n)
+                self.assertFalse(any(ord(c) < 32 for c in n), n)
+                self.assertLessEqual(len(n), documents.STEM_MAX + len(".txt"))
+                self.assertEqual(z.getinfo(n).compress_type, zipfile.ZIP_DEFLATED, "text is compressed")
+            z.extractall(out)
+        for root, _, names in os.walk(out):
+            self.assertEqual(root, out, "nothing lands outside the folder or below it")
+            self.assertEqual(sorted(names), sorted(want))
+
+    def test_zip_names_numbered(self):
+        listed = {"p": {"title": "Scan", "t": ZIP_DAY}, "q": {"title": "scan", "t": ZIP_DAY}, "r": {"title": "Scan (2)", "t": ZIP_DAY},
+                  "s": {"title": None, "t": None}}
+        got = doccat.zip_names(listed, ["p", "q", "r", "s"], {"p": "pdf", "q": "pdf", "r": "pdf", "s": "bin!"})
+        self.assertEqual(got, [("p", "2026-10-26 Scan.pdf"), ("q", "2026-10-26 scan (2).pdf"),
+                               ("r", "2026-10-26 Scan (2) (2).pdf"), ("s", "Document")])
+
+    def test_each_is_logged_opened_once(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM activity WHERE profile_id=?", (self.pid,))
+        c = self.login("vera")   # a session of its own: once a session
+        self.assertEqual(self.get(c, f"/doc-zip?docs={self.a},{self.b}").status_code, 200)
+        self.assertEqual(self.opened(), [self.a, self.b])
+        self.assertEqual(self.get(c, f"/doc-zip?docs={self.a},{self.b}").status_code, 200)
+        self.assertEqual(self.opened(), [self.a, self.b], "the same zip again: no more")
+        detail = [json.loads(crypto.dec(r["detail"])) for r in db.execute(
+            "SELECT detail FROM activity WHERE profile_id=? AND action='document' ORDER BY id", (self.pid,))]
+        self.assertEqual(detail, [{"title": "Letter"}, {"title": "Letter"}])
+
+    def test_streamed_a_piece_at_a_time(self):   # never every file in memory: each file's pieces handed on as read
+        paths = []
+        for i in range(2):
+            path = os.path.join(TMP, f"zip-big-{i}.bin")
+            with crypto.StreamWriter(path) as w:
+                for _ in range(3):
+                    w.write(os.urandom(crypto.CHUNK))
+            paths.append((f"big {i}.bin", path, "bin"))
+        pieces = [len(p) for p in doccat.zip_stream(paths)]
+        self.assertGreater(sum(pieces), 6 * crypto.CHUNK)
+        self.assertLess(max(pieces), 2 * crypto.CHUNK, "no piece holds a whole file")
+
+    def test_refusals(self):
+        many = ",".join(f"d{i}" for i in range(201))
+        r = self.get("vera", f"/doc-zip?docs={many}")
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Choose at most 200 documents to download at once."))
+        self.assertEqual(self.get("stan", f"/doc-zip?docs={self.a}").status_code, 404)
+        r = self.get("vera", f"/doc-zip?docs={self.a},{self.their_doc}")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, doccat.NO_SUCH))
+        self.assertNotIn(self.their_doc, r.text, "naming none")
+        r = self.get("vera", "/doc-zip?docs=")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, doccat.NO_SUCH))
+        self.assertEqual(self.get(None, f"/doc-zip?docs={self.a}").status_code, 401)
+        self.assertEqual(self.get("vera", f"/doc-zip?docs={self.their_doc}", pid=self.theirs).status_code, 404)
+
+    def test_a_missing_file(self):
+        row = db.execute("SELECT path FROM documents WHERE id=?", (self.lost,)).fetchone()
+        os.remove(crypto.dec(row["path"]))
+        r = self.get("vera", f"/doc-zip?docs={self.a},{self.lost}")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "Document not found."))
 
 
 if __name__ == "__main__":
