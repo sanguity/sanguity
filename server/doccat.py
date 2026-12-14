@@ -15,17 +15,21 @@ comes back.
 
 Key documents (#1135) are rows of Kind "key" since DOC-2. annotate() gives each record holding a file its document's
 `doc` and derives `keyDoc` ({"kind": keyKind, "kept"}) for a record of Kind "key", so every reader of keyDoc (the
-Overview, the palette, the search words, the drawer, the emergency card, keydocs.on_card) reads it as before. Until the
-move from the keyDocs setting has run (documents 3's Task 4), a mark still in that setting is read as a row of Kind
-"key" and has the last word over a row for the same key.
+Overview, the palette, the search words, the drawer, the emergency card, keydocs.on_card) reads it as before. The marks
+made before were the profile setting keyDocs: move_keydocs() makes them rows once (step DOC-2 sets the meta marker
+MOVE), at the app's start and before a manage command that checks the key, and settings.put moves a mark stored in that
+setting since (an old page, a settings import, a restore, the demo) as it's stored (move_profile). Nothing else reads
+the setting.
 """
+import contextvars
 import json
 import re
 import unicodedata
 
-from . import crypto, documents, edits, keydocs
+from . import crypto, db as dbm, documents, edits, keydocs
 
 MAX_TAGS, TAGS_MOST, FROM_MOST, NOTE_MOST, KEPT_MOST, NAME_MOST, COLOURS = 200, 50, 200, 2000, keydocs.KEPT_MOST, 60, 12
+MOVE = "keydocs_moved"   # meta: the keyDocs settings' marks aren't moved into the catalogue yet (step DOC-2 sets it)
 FIELDS = ("kind", "keyKind", "from", "tags", "note", "kept", "filed")   # what a change can say; `ruled` is a later slice's
 
 KEY_KIND_WORDS = ("A key document is an advance directive, a power of attorney, a POLST, a DNR order, organ donation, "
@@ -157,12 +161,6 @@ def tags(db, pid):
     return sorted(out, key=lambda t: (t["name"].casefold(), t["id"]))
 
 
-def _setting_marks(db, pid):
-    """The keyDocs setting's marks, {key: {"kind", "kept"}}, read as rows of Kind "key" until Task 4 moves them."""
-    from . import settings
-    return settings.stored(db, "profile", pid).get("keyDocs") or {}
-
-
 def annotate(db, pid, data):
     """Each record holding a file gets its document's "doc": {kind, keyKind?, from?, tags (a list), note?, kept?,
     filed?}: the row of the document's first record (the lowest id of those linking to it), else the Kind the record
@@ -171,7 +169,7 @@ def annotate(db, pid, data):
     document, keydocs.DOC_KINDS, or holds a file) whose own row is of Kind "key" gets "keyDoc": {"kind": keyKind,
     "kept"}. data["docTags"]: the profile's tags, when it has any. Called with the events as imported, edits made
     (records._assemble): found by the keys they were imported with (edits.marked_keys, #1190). No keyed hash is
-    worked out when the profile has no row and no mark."""
+    worked out when the profile has no row."""
     events = [e for e in data.get("events") or [] if isinstance(e, dict)]
     details = data.get("details") or {}
     files = {}   # event id: the document id its details link to (or the event's own, for a file not stored)
@@ -180,21 +178,17 @@ def annotate(db, pid, data):
         if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str):
             m = documents.DOC_URL.search(d["url"])
             files[e.get("id")] = m.group(1) if m else ("event", e.get("id"))
-    have, marks = rows(db, pid), _setting_marks(db, pid)
+    have = rows(db, pid)
     tag_list = tags(db, pid)
-    own = {}   # event id: its own body (a row's, a setting's mark over it)
-    if have or marks:
-        held = [e for e in events if e.get("k") in keydocs.DOC_KINDS or e.get("id") in files]
+    own = {}   # event id: its own body
+    held = [e for e in events if e.get("k") in keydocs.DOC_KINDS or e.get("id") in files]
+    if (seen := _SEEN.get()) is not None:   # (move_profile) the keys each record is found by, and the one it's kept under
+        seen.extend((edits.marked_keys(e), edits.key_of(e)) for e in held)
+    if have:
         keys = {id(e): edits.marked_keys(e) for e in held}
-        hashes = {} if not have else _hashes(db, {k for ks in keys.values() for k in ks})
+        hashes = _hashes(db, {k for ks in keys.values() for k in ks})
         for e in held:
             body = next((have[hashes[k]] for k in keys[id(e)] if hashes.get(k) in have), None)
-            m = next((marks[k] for k in keys[id(e)] if k in marks), None)
-            if isinstance(m, dict) and m.get("kind") in keydocs.KINDS:
-                body = {**(body or {}), "kind": "key", "keyKind": m["kind"]}
-                body.pop("kept", None)
-                if m.get("kept"):
-                    body["kept"] = m["kept"]
             if body is not None:
                 own[e.get("id")] = body
     for e in events:
@@ -231,3 +225,79 @@ def annotate(db, pid, data):
 def _hashes(db, keys):
     from . import records
     return records.key_hashes(db, keys)
+
+
+# ---------------------------------------------------------------- the Key documents' move (documents 3's Task 4)
+
+_SEEN = contextvars.ContextVar("doccat_seen", default=None)   # move_profile's: what annotate saw of the records
+
+
+def _kept_under(db, pid, marks):
+    """{mark key: the key its row is written under}: edits.key_of of the record the mark finds (as annotate finds it:
+    the first of a record's edits.marked_keys a mark is under), so a mark of a keyless record kept under the content
+    key it's shown by (renamed since) becomes a row under the key its record was stored with, the key a Delete takes
+    the row by (doc_add._drop_catalogue). A mark no record answers to keeps its own key. The records are put together
+    only when a mark isn't a source key of one of the profile's records (a keyless record's, or one gone)."""
+    from . import records
+    hashes = records.key_hashes(db, marks)
+    if set(hashes.values()) <= records.known_event_keys(db, pid, hashes.values()):
+        return {k: k for k in marks}
+    seen = []
+    token = _SEEN.set(seen)
+    try:
+        records.assemble(db, pid)
+    finally:
+        _SEEN.reset(token)
+    out, rank = {}, {}
+    for keys, own in seen:
+        for i, k in enumerate(keys):
+            if k in marks and (k not in rank or i < rank[k]):
+                out[k], rank[k] = own, i
+    return {k: out.get(k, k) for k in marks}
+
+
+def move_profile(db, pid, marks=None):
+    """The profile's keyDocs setting (marks: its value, keydocs.check's; else read) made rows of the catalogue, each
+    {"kind": "key", "keyKind", "kept", "filed": true}, and the setting put to {}. A key that has a row already keeps
+    that row exactly as it is (spec 5.1). Returns the number of rows written. Call inside a transaction; raises
+    CatalogError (before writing anything) on a mark the catalogue can't take, or when the profile would hold more than
+    keydocs.MOST key documents: the setting held at most that many, and is emptied by each move."""
+    from . import settings
+    if marks is None:
+        marks = settings.stored(db, "profile", pid).get("keyDocs") or {}
+    if not marks:
+        return 0
+    under = _kept_under(db, pid, marks)
+    made = {}
+    for k in sorted(marks, key=lambda k: k != under[k]):   # a mark under the record's own key before one found otherwise
+        m = marks[k]
+        if under[k] not in made:
+            made[under[k]] = clean({"kind": "key", "keyKind": m.get("kind"), "kept": m.get("kept") or "", "filed": True}, set())
+    new = {key: body for key, body in made.items() if row(db, pid, key) is None}
+    if new and sum(b.get("kind") == "key" for b in rows(db, pid).values()) + len(new) > keydocs.MOST:
+        raise CatalogError(f"At most {keydocs.MOST} key documents.")   # (the setting's own cap, now that it's emptied each time)
+    for key, body in new.items():
+        put(db, pid, key, body, None)
+    settings.put(db, "keyDocs", {}, "profile", pid)   # empty: settings.put moves nothing more
+    return len(new)
+
+
+def move_keydocs(db):
+    """Once (while the meta marker MOVE is set): every profile's keyDocs setting moved into the catalogue
+    (move_profile), in one transaction, and the marker cleared. A setting that can't be read, or that the catalogue
+    can't take, is left as it is, said in the log by profile number, never what it says. Returns the rows written."""
+    if not dbm.meta_get(db, MOVE):
+        return 0
+    from . import settings
+    n = 0
+    with dbm.transaction(db):
+        for r in db.execute("SELECT profile_id, value, sealed FROM settings WHERE key='keyDocs' AND profile_id IS NOT NULL "
+                            "ORDER BY profile_id").fetchall():
+            try:
+                marks = keydocs.check(settings._load(r))
+                n += move_profile(db, r["profile_id"], marks)
+            except (ValueError, TypeError, crypto.KeyError_) as e:   # KeyDocError and CatalogError are ValueErrors
+                print(f"The key document marks of profile {r['profile_id']} were left in its settings, not moved into "
+                      f"the documents' catalogue: {type(e).__name__}", flush=True)
+        dbm.meta_set(db, MOVE, None)
+    return n

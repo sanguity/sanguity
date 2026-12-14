@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, crypto, db as dbm, doc_add, doccat, documents, edits, history, keydocs, main, ocr, pdfdoc  # noqa: E402
-from server import profiles as prof, records, uploads  # noqa: E402
+from server import manage, profiles as prof, records, settings, uploads  # noqa: E402
 from server.importers import fhir  # noqa: E402
 
 db = None
@@ -287,20 +287,6 @@ class Catalog(unittest.TestCase):
         self.assertEqual((self.served("Dental visit", pid)["doc"], self.served("Visit letter", pid)["doc"]), (want, want))
         self.assertEqual([d["kind"] for d in documents.listing(db, pid)["docs"]], ["lab"])
 
-    def test_the_setting_marks_are_read_until_moved(self):
-        """(until documents 3's Task 4 moves them) a mark still in the keyDocs setting reads as a row of Kind "key"."""
-        from server import settings
-        e = self.doc("Form attached")
-        with dbm.transaction(db):
-            settings.put(db, "keyDocs", {edits.key_of(e): {"kind": "poa", "kept": ""}}, "profile", self.pid)
-        try:
-            got = self.served("Form attached")
-            self.assertEqual((got["keyDoc"], got["doc"]), ({"kind": "poa", "kept": ""}, {"kind": "key", "keyKind": "poa", "tags": []}))
-            self.assertEqual(keydocs.marks(db, self.pid), {edits.key_of(e): {"kind": "poa", "kept": ""}})
-        finally:
-            with dbm.transaction(db):
-                settings.put(db, "keyDocs", {}, "profile", self.pid)
-
     def test_a_key_rotation_keeps_the_catalogue(self):   # (spec 5.6; lead ruling F14)
         e = self.doc("Advance directive")
         key = edits.key_of(e)
@@ -318,6 +304,196 @@ class Catalog(unittest.TestCase):
             records._bump(db, self.pid)
         self.assertEqual(self.served(e["title"])["doc"], before[1])
         self.assertEqual(doccat.tags(db, self.pid), [{"id": self.t1, "name": "Dental", "colour": 3}])
+
+
+H = {"X-Sanguity": "1"}
+# (lead ruling F2) the emergency card's suggestions for Move's two marks, read on dev at d1a531fe (before the catalogue),
+# where they were the keyDocs setting's: the card must say exactly this once they're the catalogue's
+CARD_BEFORE = [{"key": "649a4f55a8bf6441", "section": "documents", "text": "Advance directive or living will: on file (kept at hall desk)", "from": "records", "new": False},
+               {"key": "ff83ed6c001aa902", "section": "documents", "text": "Healthcare power of attorney: on file", "from": "records", "new": False}]
+
+
+def old_marks(db_, pid, marks):
+    """A keyDocs setting as one made before DOC-2 left it: written as the setting's row, not through settings.put, which
+    moves a mark into the catalogue at once since (lead ruling F18)."""
+    text = json.dumps(marks, separators=(",", ":"), ensure_ascii=False)
+    db_.execute("""INSERT INTO settings(key, profile_id, user_id, value, sealed, changed) VALUES('keyDocs', ?, NULL, NULL, ?, 0)
+                   ON CONFLICT(key, IFNULL(profile_id, 0), IFNULL(user_id, 0)) DO UPDATE SET sealed=excluded.sealed""",
+                (pid, crypto.enc(text)))
+
+
+class Move(unittest.TestCase):
+    """(Task 4) Key documents move into the catalogue: once, at start-up and before a manage command that checks the key,
+    each profile's keyDocs setting becomes rows of Kind "key" (filed) and is emptied; a row already there is left as
+    it is (spec 5.1); the emergency card says what it said before. A mark stored as a setting since (an old page, a
+    settings import, a restore) is moved as it's stored."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password="harbour lantern pebble crow")[0]
+        cls.pid = prof.create_profile(db, "Ari (fictional)", owner_id=ROBIN["id"])
+        cls.folder = dataset(os.path.join(TMP, "move-set"),
+                             [{"id": 1, "t": DAY + "T09:00:00", "k": "document", "title": "Advance directive",
+                               "key": "fhir:DocumentReference/ad-2"},
+                              {"id": 2, "t": DAY + "T10:00:00", "k": "document", "title": "Power of attorney",
+                               "key": "fhir:DocumentReference/poa-2"}],
+                             {"directive.pdf": b"%PDF-1.4 a fictional directive", "poa.pdf": b"%PDF-1.4 a fictional power of attorney"})
+        prof.import_dataset(db, cls.pid, cls.folder)
+        with dbm.transaction(db):
+            cls.t1 = db.execute("INSERT INTO doc_tags(profile_id, name, colour, created) VALUES(?, ?, 5, 0)", (cls.pid, crypto.enc("Legal"))).lastrowid
+        cls.c = TestClient(main.app, base_url="http://testserver")
+        assert cls.c.post("/api/login", json={"username": "robin", "password": "harbour lantern pebble crow"}, headers=H).status_code == 200
+
+    def setUp(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_catalog WHERE profile_id=?", (self.pid,))
+            db.execute("DELETE FROM settings WHERE key='keyDocs' AND profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+        dbm.meta_set(db, doccat.MOVE, None)
+
+    def doc(self, title):
+        return next(e for e in json.loads(records.served(db, self.pid))["events"] if e.get("title") == title)
+
+    def bodies(self):
+        return {crypto.dec(r["key"]): json.loads(crypto.dec(r["body"]))
+                for r in db.execute("SELECT key, body FROM doc_catalog WHERE profile_id=?", (self.pid,))}
+
+    def test_marks_move_and_the_card_says_the_same(self):
+        e1, e2 = self.doc("Advance directive"), self.doc("Power of attorney")
+        marks = {edits.key_of(e1): {"kind": "advance_directive", "kept": "hall desk"}, edits.key_of(e2): {"kind": "poa", "kept": ""}}
+        with dbm.transaction(db):
+            old_marks(db, self.pid, marks)
+            records._bump(db, self.pid)
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 2)
+        self.assertIsNone(dbm.meta_get(db, doccat.MOVE))
+        self.assertEqual(settings.stored(db, "profile", self.pid)["keyDocs"], {})
+        self.assertEqual(self.bodies(), {edits.key_of(e1): {"kind": "key", "keyKind": "advance_directive", "kept": "hall desk", "filed": True},
+                                         edits.key_of(e2): {"kind": "key", "keyKind": "poa", "filed": True}})
+        self.assertEqual(keydocs.on_card(json.loads(records.served(db, self.pid))),
+                         [{"kind": "advance_directive", "kept": "hall desk", "line": "Advance directive or living will: on file (kept at hall desk)"},
+                          {"kind": "poa", "kept": "", "line": "Healthcare power of attorney: on file"}])
+        self.assertEqual(self.c.get(f"/api/profiles/{self.pid}/emergency").json()["suggestions"], CARD_BEFORE,
+                         "the card's suggestions as on dev before the move")
+
+    def test_twice_moves_nothing_more(self):
+        e1, e2 = self.doc("Advance directive"), self.doc("Power of attorney")
+        with dbm.transaction(db):
+            old_marks(db, self.pid, {edits.key_of(e1): {"kind": "dnr", "kept": "fridge door"}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 1)
+        rows = lambda: db.execute("SELECT key_hash, key, body, created, changed FROM doc_catalog WHERE profile_id=? ORDER BY id", (self.pid,)).fetchall()
+        before = [tuple(r) for r in rows()]
+        dbm.meta_set(db, doccat.MOVE, "1")   # (a marker set again, the setting {} since the move)
+        self.assertEqual(doccat.move_keydocs(db), 0)
+        self.assertEqual([tuple(r) for r in rows()], before, "rows unchanged")
+        # (lead ruling F5+F6, spec 5.1) a key with a row already: the row is left exactly as it is, its tags kept
+        insurance = {"kind": "insurance", "from": "Blue Shield (fictional)", "tags": [self.t1], "filed": True}
+        with dbm.transaction(db):
+            doccat.put(db, self.pid, edits.key_of(e2), insurance, None)
+            old_marks(db, self.pid, {edits.key_of(e2): {"kind": "poa", "kept": "safe"}})
+        before = [tuple(r) for r in rows()]
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 0)
+        self.assertEqual([tuple(r) for r in rows()], before, "the insurance row as it was")
+        self.assertEqual(self.bodies()[edits.key_of(e2)], insurance)
+        self.assertEqual(settings.stored(db, "profile", self.pid)["keyDocs"], {}, "the setting emptied all the same")
+        self.assertNotIn("keyDoc", self.doc("Power of attorney"))
+
+    def test_a_backup_from_before_moves_at_start(self):
+        folder = os.path.join(TMP, "at-64")
+        os.makedirs(folder)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+            old = dbm.connect()
+            try:
+                with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:64]):   # a database (a backup) from before DOC-2
+                    dbm.upgrade(old)
+                self.assertEqual(old.execute("PRAGMA user_version").fetchone()[0], 64)
+                pid = old.execute("INSERT INTO profiles(name, created) VALUES('Sky (fictional)', 0)").lastrowid
+                with dbm.transaction(old):
+                    old_marks(old, pid, {"fhir:DocumentReference/ad-9": {"kind": "organ", "kept": "wallet"}})
+            finally:
+                old.close()
+            dbm.init()   # the app's start: DOC-2, then the move
+            fresh = dbm.connect()
+            try:
+                self.assertEqual(dbm.meta_get(fresh, doccat.MOVE), "1", "marked to run")
+                self.assertEqual(doccat.move_keydocs(fresh), 1)
+                self.assertIsNone(dbm.meta_get(fresh, doccat.MOVE))
+                self.assertEqual(doccat.row(fresh, pid, "fhir:DocumentReference/ad-9")["body"],
+                                 {"kind": "key", "keyKind": "organ", "kept": "wallet", "filed": True})
+                self.assertEqual(settings.stored(fresh, "profile", pid)["keyDocs"], {})
+            finally:
+                fresh.close()
+
+    def test_a_setting_that_cant_be_read_is_left(self):
+        e1 = self.doc("Advance directive")
+        with dbm.transaction(db):
+            old_marks(db, self.pid, {edits.key_of(e1): {"kind": "will", "kept": ""}})   # no kind of the list
+        dbm.meta_set(db, doccat.MOVE, "1")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(doccat.move_keydocs(db), 0)
+        self.assertIn(f"profile {self.pid}", out.getvalue())
+        self.assertNotIn("will", out.getvalue(), "never what it says")
+        self.assertIsNone(dbm.meta_get(db, doccat.MOVE), "once")
+        self.assertEqual(self.bodies(), {})
+        self.assertIsNotNone(db.execute("SELECT 1 FROM settings WHERE key='keyDocs' AND profile_id=?", (self.pid,)).fetchone(), "left")
+
+    def test_manage_moves_first(self):
+        e1 = self.doc("Advance directive")
+        with dbm.transaction(db):
+            old_marks(db, self.pid, {edits.key_of(e1): {"kind": "polst", "kept": ""}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            manage.run(["list"])   # (lead ruling F17) checks no key: nothing sealed is read
+        self.assertEqual(dbm.meta_get(db, doccat.MOVE), "1")
+        self.assertEqual(self.bodies(), {})
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            manage.run(["create-profile", "Fictional", "robin"])   # one that checks the key moves first
+        self.assertIsNone(dbm.meta_get(db, doccat.MOVE))
+        self.assertEqual(self.bodies(), {edits.key_of(e1): {"kind": "key", "keyKind": "polst", "filed": True}})
+        self.assertIn("Moved the key document marks of the profiles into the documents' catalogue (1).", err.getvalue())
+
+    def test_a_mark_put_as_a_setting_lands_in_the_catalogue(self):   # (lead ruling F18) an old page, an API client
+        e1 = self.doc("Advance directive")
+        r = self.c.put(f"/api/profiles/{self.pid}/settings/keyDocs", json={"value": {edits.key_of(e1): {"kind": "dnr", "kept": "fridge door"}}}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.bodies(), {edits.key_of(e1): {"kind": "key", "keyKind": "dnr", "kept": "fridge door", "filed": True}})
+        self.assertEqual(settings.stored(db, "profile", self.pid)["keyDocs"], {})
+        self.assertEqual(self.doc("Advance directive")["keyDoc"], {"kind": "dnr", "kept": "fridge door"})
+        self.assertEqual(self.c.put(f"/api/profiles/{self.pid}/settings/keyDocs", json={"value": {}}, headers=H).status_code, 200)
+        self.assertEqual(self.doc("Advance directive")["keyDoc"], {"kind": "dnr", "kept": "fridge door"}, "an empty setting takes nothing")
+        # the setting held at most 100 marks; emptied by each move, it can't make more key documents than that a PUT at a time
+        many = lambda n, at: {f"fhir:DocumentReference/gone-{at + i}": {"kind": "other", "kept": ""} for i in range(n)}
+        self.assertEqual(self.c.put(f"/api/profiles/{self.pid}/settings/keyDocs", json={"value": many(99, 0)}, headers=H).status_code, 200)
+        r = self.c.put(f"/api/profiles/{self.pid}/settings/keyDocs", json={"value": many(1, 99)}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "At most 100 key documents."))
+        self.assertEqual(len(self.bodies()), 100, "nothing of the refused one written")
+
+    def test_a_keyless_mark_under_its_shown_key_moves_under_its_records_key(self):   # (Task 3 review)
+        """A mark of a keyless record kept under the content key it's shown by (a marked_keys extra: renamed since) moves
+        under the key its record was stored with (edits.key_of), the one a Delete takes the row by."""
+        pid = prof.create_profile(db, "Jo (fictional)", owner_id=ROBIN["id"])
+        built = {"events": [{"id": 1, "t": DAY + "T13:00:00", "k": "document", "title": "Scan 0042"}], "details": {}, "labs": [], "costs": []}
+        with dbm.transaction(db):
+            records.store(db, pid, built, "build")
+            stored = next(e for e in json.loads(records.served(db, pid))["events"] if e.get("title") == "Scan 0042")
+            edits.add(db, pid, ROBIN["id"], "rename", stored["id"], title="Living will")
+        shown = next(e for e in json.loads(records.served(db, pid))["events"] if e.get("id") == stored["id"])
+        self.assertEqual(shown["title"], "Living will")
+        shown_key = edits.content_key(shown["k"], shown["t"], shown["title"])
+        self.assertNotEqual(shown_key, edits.key_of(stored))
+        with dbm.transaction(db):
+            old_marks(db, pid, {shown_key: {"kind": "advance_directive", "kept": ""}})
+        dbm.meta_set(db, doccat.MOVE, "1")
+        self.assertEqual(doccat.move_keydocs(db), 1)
+        self.assertIsNone(doccat.row(db, pid, shown_key))
+        self.assertEqual(doccat.row(db, pid, edits.key_of(stored))["body"], {"kind": "key", "keyKind": "advance_directive", "filed": True})
+        self.assertEqual(next(e for e in json.loads(records.served(db, pid))["events"] if e.get("id") == stored["id"])["keyDoc"],
+                         {"kind": "advance_directive", "kept": ""})
 
 
 def letter(words):

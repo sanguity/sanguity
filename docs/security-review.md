@@ -90,7 +90,7 @@ check changes without updating the list, and it exercises this table against a l
 | The emergency card (#1126): its preview, PDF and lock-screen image (`/api/profiles/{pid}/emergency`), files the person keeps | Yes (the saved card) | Yes | Yes | No (404) | No | No |
 | The emergency card's editor (#1162): what the records suggest, and saving what's on it (`PUT /api/profiles/{pid}/emergency`, encrypted) | No | Yes | Yes | No (404) | No | No |
 | Blood type and emergency contacts under About this person (#1126) | Read | Read and change | Read and change | No (404) | No (not in "About this person") | No |
-| Key documents (#1135): a document marked as an advance directive, a power of attorney, a POLST..., with where it's kept (`/api/profiles/{pid}/keydocs`) | Read | Read and mark | Read and mark | No (404) | No | No |
+| Key documents (#1135): a document marked as an advance directive, a power of attorney, a POLST..., with where it's kept (`/api/profiles/{pid}/keydocs`), kept in the documents' catalogue since DOC-2 | Read | Read and mark | Read and mark | No (404) | No | No |
 | Settings: read; their own settings | Yes | Yes | Yes | Their own only | No | No |
 | Settings: the profile's (tabs, ranges, milestones, ...), and starting them from a condition's preset (#186, `GET /api/profiles/{pid}/condition-presets`) | No | Yes | Yes | No | No | No |
 | A calendar feed of the profile for themself | Yes | Yes | Yes | No | No | No |
@@ -910,16 +910,19 @@ plain on purpose (`AtRest`).
 
 ### Key documents (#1135)
 - **Input:** `PUT …/keydocs` {event, kind, kept}: the event's id, one of six kinds, and where it's kept (at most 200
-  characters); `DELETE …/keydocs/{event}` (`keydocs.check`, `routes_keydocs.py`).
+  characters); `DELETE …/keydocs/{event}` (`doccat.clean`, `routes_keydocs.py`).
 - **Who:** owners and editors mark; anyone the profile is shared with sees the marks in the records. The event must be
   one of the profile's own (`edits._event`: else 404). Not in share links; the emergency card says "<kind>: on file
   (kept at ...)", never the document.
-- **Limits:** at most 100 marks a profile, each key at most 400 characters.
-- **At rest:** the marks are the sealed profile setting `keyDocs`; each change is logged as a settings change (the
-  setting, never the document or where it's kept).
+- **Limits:** a mark is one catalogue row a document. A `keyDocs` setting (from before DOC-2, a settings import or a
+  restore) holds at most 100 marks, each key at most 400 characters (`keydocs.check`), and is moved into the catalogue
+  as it's stored (`settings.put`, `doccat.move_profile`), or once at start-up (`doccat.move_keydocs`).
+- **At rest:** since DOC-2 (#1401) a mark is the document's sealed row of the documents' catalogue (`doc_catalog`, Kind
+  "key", found by a keyed hash of its record's key); each change is logged as a documents change
+  (`{"change": "details", "count": 1}`, never the document or where it's kept).
 - **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
 - **Tests:** `tests/test_keydocs.py` `test_check`, `test_1_mark_change_unmark`,
-  `test_2_follows_a_reimport_and_goes_in_the_export`.
+  `test_2_follows_a_reimport_and_goes_in_the_export`; `tests/test_doc_catalog.py` `Move`.
 
 ### Insurance cards (#1137, #1168)
 - **Input:** a plan's fields (its name at most 120 characters, the member ID and group number 60 each, up to 4 phone

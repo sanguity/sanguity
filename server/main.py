@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -174,6 +174,8 @@ async def lifespan(app):
                       "or a connection, so they stay on (Settings → Install → Connected sources).", flush=True)
             if (kept := settings.keep_record_names(db)):   # (#1333) once: a default lab name a profile took off stays off
                 print(settings.kept_record_names_said(kept), flush=True)
+            if (moved := doccat.move_keydocs(db)):   # (#1401) once: the Key documents' marks are the catalogue's since DOC-2
+                print(f"Moved the key document marks of the profiles into the documents' catalogue ({moved}).", flush=True)
             pid = prof.bootstrap(db)
             from . import cycle_tracking   # cycle tracking turned off, its deletion done: its setting goes (#935)
             cycle_tracking.restored(db)   # (#964) cycle records a restore a stop cut short brought back and doesn't keep, and
