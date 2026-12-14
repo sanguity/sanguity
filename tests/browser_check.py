@@ -175,6 +175,7 @@ REPLAY = "(replay)"   # PART while --checks runs: in no part, so every part's bl
 CHECKS = None   # --checks: the check functions' names, in order
 STOP = False    # True once --until's check has run: every part's block after it is skipped
 CHECK_PARAMS = {"check", "browser", "base", "cookies"}
+PW_DEVICES = None   # Playwright's devices (#1113's phone and tablet), for a check function that takes them; main() sets it
 
 
 def check_functions():
@@ -184,7 +185,7 @@ def check_functions():
     for name, f in list(globals().items()):
         if inspect.isfunction(f) and name.endswith("_check") and f.__module__ == __name__:
             params = inspect.signature(f).parameters
-            rest = [k for k, v in params.items() if k not in CHECK_PARAMS | {"db_path"} and v.default is v.empty]
+            rest = [k for k, v in params.items() if k not in CHECK_PARAMS | {"db_path", "devices"} and v.default is v.empty]
             if CHECK_PARAMS <= set(params) and not rest:
                 found.append((f.__code__.co_firstlineno, name, f))
     return {name: f for _, name, f in sorted(found)}
@@ -235,13 +236,15 @@ def select_checks(checks=None, until=None, part=None):
 
 def check_args(f, check, browser, base, cookies):
     """The arguments main() calls check function f with: the session's cookies, only sg_session for a function that takes
-    the browser first (as main() passes them); db_path, the app's database, if it takes one."""
+    the browser first (as main() passes them); db_path, the app's database, and devices, Playwright's, if it takes them."""
     import inspect
     params = list(inspect.signature(f).parameters)
     args = {"check": check, "browser": browser, "base": base,
             "cookies": [c for c in cookies if c["name"] == "sg_session"] if params[0] == "browser" else cookies}
     if "db_path" in params:
         args["db_path"] = os.path.join(TMP, "sanguity.db")
+    if "devices" in params:
+        args["devices"] = PW_DEVICES
     return {k: args[k] for k in params if k in args}
 
 
@@ -10158,6 +10161,76 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
     return errs
 
 
+def documents_add_how_1400_check(check, browser, base, cookies):
+    """(documents 2, #1400) Add documents' choice of how to add them, as the owner whose cookies are given, on a new
+    profile of their own (deleted after), at 412 px: opened by its button with no files, the choice isn't shown and Add
+    is off (it was shown, and picking “One document of these pages” hid it, so it couldn't be changed back); with one
+    file still not; with two it's shown, “Each file” chosen, and “One document” and “Each file” can each be picked
+    again by their labels; a file removed hides it with “Each file” chosen, one added shows it again, changeable both
+    ways. Returns script errors."""
+    errs, seen, name, pid = [], {}, "Kim 1400 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 412, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+    jpg = fixture1400("scan.jpg")
+    photo = lambda i: {"name": f"page {i}.jpg", "mimeType": "image/jpeg", "buffer": page1400(jpg, i)}
+    how = """[document.getElementById('docAddHow').checkVisibility(), document.querySelector('input[name=docAddHow]:checked').value,
+        document.getElementById('docAddGo').getAttribute('aria-disabled'), document.querySelectorAll('#docAddList li').length]"""
+    label = lambda value: f"#docAddHow label:has(input[value={value}])"
+
+    def pick(value):   # the label clicked, as a person would; -> the choice then
+        page.click(label(value), timeout=5000)
+        return js("document.querySelector('input[name=docAddHow]:checked').value")
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/?profile={pid}#documents")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+        page.click("#docAdd")
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        empty = js(how)
+        page.set_input_files("#docAddPick", files=[photo(1)])
+        page.wait_for_function("document.querySelectorAll('#docAddList li').length === 1", timeout=5000)
+        one_file = js(how)
+        check("Add documents' choice (documents 2, #1400): opened by its button with no files, “How to add them” isn't shown and Add is off; "
+              "with one file still not shown, Add on",
+              empty == [False, "each", "true", 0] and one_file == [False, "each", "false", 1], [empty, one_file])
+        page.set_input_files("#docAddPick", files=[photo(2)])
+        page.wait_for_function("document.querySelectorAll('#docAddList li').length === 2", timeout=5000)
+        two = js(how)
+        picked = [pick("one"), pick("each"), pick("one")]
+        shown = js(how)
+        check("…with two files it's shown, “Each file a document of its own” chosen; “One document of these pages”, then “Each file”, then “One document” "
+              "again picked by their labels each take, the choice still shown",
+              two == [True, "each", "false", 2] and picked == ["one", "each", "one"] and shown == [True, "one", "false", 2], [two, picked, shown])
+        page.click("#docAddList li:nth-child(2) .x")
+        page.wait_for_function("document.querySelectorAll('#docAddList li').length === 1", timeout=5000)
+        removed = js(how)
+        page.set_input_files("#docAddPick", files=[photo(3)])
+        page.wait_for_function("document.querySelectorAll('#docAddList li').length === 2", timeout=5000)
+        again = js(how)
+        picked = [pick("one"), pick("each")]
+        check("…a file removed hides it, “Each file” chosen; one added shows it again, “Each file” chosen, and “One document” then “Each file” take",
+              removed == [False, "each", "false", 1] and again == [True, "each", "false", 2] and picked == ["one", "each"], [removed, again, picked])
+        page.click("#docAddCancel")
+        page.wait_for_function("!docAddUI", timeout=5000)
+    except Exception as e:
+        check("Add documents' choice (documents 2, #1400) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(documents 2, #1400) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
 def page1400(jpeg, n):
     """The JPEG with its first quantization table's last entry changed by n (1-254): a page photo of its own bytes, as
     each page a person scans is (the same photo twice in one document is refused, documents 2, #1400)."""
@@ -10569,7 +10642,8 @@ def main():
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        pw_devices = p.devices   # (#1113's phone and tablet)
+        global PW_DEVICES
+        pw_devices = PW_DEVICES = p.devices   # (#1113's phone and tablet)
         # headless Chromium has no PDF viewer (navigator.pdfViewerEnabled false), as a phone's Chrome hasn't; every page
         # here says it has one, as a desktop's browser does, so a PDF shows in its frame; #636's check says it hasn't
         pdf_viewer_js = "Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', {get: () => true, configurable: true})"
@@ -31899,6 +31973,8 @@ def main():
             # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
             errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies(), pw_devices)
             check("…and no script fails in Add documents (documents 2, #1400)", not errs1400, errs1400)
+            errs1400 = documents_add_how_1400_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Add documents' choice of how (documents 2, #1400)", not errs1400, errs1400)
             errs1400 = scan_pages_1400_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Scan pages (documents 2, #1400)", not errs1400, errs1400)
 

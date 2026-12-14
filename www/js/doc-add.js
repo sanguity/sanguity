@@ -139,7 +139,9 @@ function docAddOpen(files = []) {
     if (docAddUI === ui) docAddUI = null;
     d.remove();
   });
-  docAddPut(files);
+  // drawn with no files too (opened by its button): the choice of how hidden, and Add off, till there are files for them
+  ui.files.push(...files);
+  docAddDraw();
   openDialog(d, {as: PHONE.matches ? "sheet" : "center"});
   (files.length ? go : pick).focus();
 }
