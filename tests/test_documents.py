@@ -106,6 +106,16 @@ class Pure(unittest.TestCase):
                 ("Report", "2026", "pdf", "Report.pdf")):
             self.assertEqual(documents.file_name(title, day, ext), want, title)
 
+    def test_file_name_fits_every_file_system(self):   # (#1401) Export everything and the zips write these names
+        D = "2026-10-26"
+        long = documents.file_name("検査結果" * 40, D, "pdf")
+        self.assertLessEqual(len(long.encode("utf-8")), 250, "within the 255 bytes Linux and an upload allow a name")
+        self.assertEqual(long, D + " " + "検査結果" * 19 + ".pdf")
+        for title, want in (("CON", "Document CON.pdf"), ("nul.txt", "Document nul.txt.pdf"), ("Com1 ", "Document Com1.pdf"),
+                            ("lpt9.notes", "Document lpt9.notes.pdf"), ("Console", "Console.pdf"), ("AUX.", "Document AUX.pdf")):
+            self.assertEqual(documents.file_name(title, None, "pdf"), want, title)
+        self.assertEqual(documents.file_name("CON", D, "pdf"), "2026-10-26 CON.pdf", "a dated name is never a device's")
+
     def test_disposition(self):
         h = documents.disposition("2026-10-26 Café visit.pdf")
         self.assertEqual(h, "attachment; filename=\"2026-10-26 Caf_ visit.pdf\"; filename*=UTF-8''2026-10-26%20Caf%C3%A9%20visit.pdf")
