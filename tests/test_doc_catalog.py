@@ -1518,6 +1518,11 @@ class BulkRoute(unittest.TestCase):
 LETTER_A, LETTER_B = b"%PDF-1.4 a fictional letter from Dr. Lin", b"%PDF-1.4 a fictional letter from Dr. Okafor"
 ZIP_DAY = "2026-10-26"
 HOSTILE = ("../../etc/passwd\r\n", "/etc/shadow", "..\\..\\boot.ini", "x" * 300)
+HTML_PNG, HTML_CSS = b"\x89PNG a fictional scan of a rash", b"body { font-family: serif; }"
+HTML_LINKS = ('<link rel="stylesheet" href="style.css">', '<img src="img/scan.png">', '<img src="./img/scan.png#x">',
+              '<img src="../secret.png">', '<img src="link.png">', '<img src="https://example.invalid/track.png">',
+              '<img src="//example.invalid/x.png">', '<img src="/etc/secret.png">', '<img src="%2e%2e/secret.png">',
+              '<script src="app.js"></script>')
 
 
 class Zip(unittest.TestCase):
@@ -1657,6 +1662,90 @@ class Zip(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]), (404, doccat.NO_SUCH))
         self.assertEqual(self.get(None, f"/doc-zip?docs={self.a}").status_code, 401)
         self.assertEqual(self.get("vera", f"/doc-zip?docs={self.their_doc}", pid=self.theirs).status_code, 404)
+
+    def html_profile(self, name, links):
+        """A profile of robin's holding one HTML record, "page/visit.html", linking links, with a picture and a
+        stylesheet beside it and a picture outside its folder (and a link inside it pointing there): the doc."""
+        folder = os.path.join(TMP, name)
+        os.makedirs(os.path.join(folder, "page", "img"), exist_ok=True)
+        html = "<html><head>" + "".join(links) + "</head><body><p>A fictional visit summary.</p></body></html>"
+        dataset(folder, [{"id": 1, "t": ZIP_DAY + "T09:00:00", "k": "note", "title": "Visit summary",
+                          "key": f"fhir:DocumentReference/{name}"}], {"page/visit.html": html.encode()})
+        for rel, data in ((("page", "img", "scan.png"), HTML_PNG), (("page", "style.css"), HTML_CSS),
+                          (("secret.png",), b"\x89PNG a fictional picture outside the record's folder")):
+            with open(os.path.join(folder, *rel), "wb") as f:
+                f.write(data)
+        if not os.path.lexists(os.path.join(folder, "page", "link.png")):
+            os.symlink(os.path.join(folder, "secret.png"), os.path.join(folder, "page", "link.png"))
+        pid = prof.create_profile(db, f"Mo's {name} (fictional)", owner_id=self.uid["robin"])
+        prof.import_dataset(db, pid, folder)
+        return pid, documents.listing(db, pid)["docs"][0]["doc"]
+
+    def test_an_html_record_carries_its_pictures_and_styles(self):   # #1881
+        pid, doc = self.html_profile("zip-html", HTML_LINKS)
+        r = self.get("robin", f"/doc-zip?docs={doc}", pid=pid)
+        self.assertEqual(r.status_code, 200, r.text)
+        top = "2026-10-26 Visit summary"
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            self.assertEqual(sorted(z.namelist()), sorted([f"{top}/{top}.html", f"{top}/img/scan.png", f"{top}/style.css"]),
+                             "the pictures and styles at the paths its links resolve to; nothing outside its folder")
+            self.assertEqual(z.read(f"{top}/img/scan.png"), HTML_PNG)
+            self.assertEqual(z.read(f"{top}/style.css"), HTML_CSS)
+            self.assertIn(b"A fictional visit summary.", z.read(f"{top}/{top}.html"))
+            out = os.path.join(TMP, "zip-html-out")
+            z.extractall(out)
+        for root, _, names in os.walk(out):
+            self.assertTrue(root == out or root.startswith(os.path.join(out, top)), root)
+            self.assertNotIn("secret.png", names)
+
+    def test_an_html_parts_name_is_safe(self):   # #1881: a part's name from an imported folder, kept only when plain
+        for rel in ("img/scan.png", "style.css", "a b/c-d_e.png"):
+            self.assertTrue(doccat._safe_part(rel), rel)
+        for rel in ("../x.png", "./x.png", "a//x.png", ".hidden.png", "a\\..\\x.png", "c:x.png", "a\nb.png", "a\x7fb.png", "",
+                    "con.png", "img/NUL", "Aux.css", "com1.png", "lpt9 .png", "x.png.", "img /x.png", "a<b.png",
+                    'a"b.png', "a|b.png", "a*b.png", "a?b.png", "a>b.png"):
+            self.assertFalse(doccat._safe_part(rel), rel)
+
+    def test_two_same_titled_html_records_get_their_own_folders(self):   # #1881: " (2)" folders
+        folder = os.path.join(TMP, "zip-html-two")
+        for sub in ("p1", "p2"):
+            os.makedirs(os.path.join(folder, sub), exist_ok=True)
+        page = b'<html><link rel="stylesheet" href="style.css"><p>A fictional visit summary.</p></html>'
+        events = [{"id": i, "t": ZIP_DAY + "T09:00:00", "k": "note", "title": "Visit summary", "key": f"fhir:DocumentReference/zh2-{i}"}
+                  for i in (1, 2)]
+        dataset(folder, events, {"p1/visit.html": page, "p2/visit.html": page})
+        for sub in ("p1", "p2"):
+            with open(os.path.join(folder, sub, "style.css"), "wb") as f:
+                f.write(f"/* {sub} */".encode())
+        pid = prof.create_profile(db, "Mo's two pages (fictional)", owner_id=self.uid["robin"])
+        prof.import_dataset(db, pid, folder)
+        docs = sorted(documents.listing(db, pid)["docs"], key=lambda d: d["events"][0])
+        r = self.get("robin", "/doc-zip?docs=" + ",".join(d["doc"] for d in docs), pid=pid)
+        self.assertEqual(r.status_code, 200, r.text)
+        top, two = "2026-10-26 Visit summary", "2026-10-26 Visit summary (2)"
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            self.assertEqual(z.namelist(), [f"{top}/{top}.html", f"{top}/style.css", f"{two}/{two}.html", f"{two}/style.css"])
+            self.assertNotEqual(z.read(f"{top}/style.css"), z.read(f"{two}/style.css"), "each its own")
+
+    def test_an_html_folder_never_takes_a_top_level_files_name(self):   # #1881
+        named = [("f", "2026-10-26 Visit summary"), ("h", "2026-10-26 Visit summary.html")]
+        page = os.path.join(TMP, "zip-html", "page", "visit.html")
+        if not os.path.isfile(page):
+            self.html_profile("zip-html", HTML_LINKS)
+        found = {"f": {"path": page, "ext": "bin!"}, "h": {"path": page, "ext": "html"}}
+        got = [n for n, _, _ in doccat.zip_files(named, found)]
+        two = "2026-10-26 Visit summary (2)"
+        self.assertEqual(got, ["2026-10-26 Visit summary", f"{two}/2026-10-26 Visit summary.html", f"{two}/style.css",
+                               f"{two}/img/scan.png"], "its parts in the order the page links them")
+
+    def test_html_assets_count_toward_the_zips_files(self):   # #1881: a record's pictures count as files of the zip
+        pid, doc = self.html_profile("zip-html-cap", HTML_LINKS)
+        with mock.patch.object(doccat, "ZIP_FILES_MOST", 2):   # weakened: a small cap, so three files are over it
+            r = self.get("robin", f"/doc-zip?docs={doc}", pid=pid)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "These documents hold more than 2 files with their pictures "
+                                                                    "and styles. Choose fewer to download at once."))
+        with mock.patch.object(doccat, "ZIP_FILES_MOST", 3):   # weakened: exactly at the cap is allowed
+            self.assertEqual(self.get("robin", f"/doc-zip?docs={doc}", pid=pid).status_code, 200)
 
     def test_a_missing_file(self):
         row = db.execute("SELECT path FROM documents WHERE id=?", (self.lost,)).fetchone()
