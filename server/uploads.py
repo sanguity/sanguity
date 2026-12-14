@@ -788,7 +788,10 @@ def orphaned(db, now=None):
     (queued, being read, in review, or saved as an import; jobs.py), with no document stored in them; and those that
     no job ever read, with no document stored in them, a day on (#933): a file attached to a record typed in that was
     never saved, or an upload whose import was never started, whether or not its account is still there (#944). One
-    put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document)."""
+    put back from an export (put_back) is kept, as is a typed-in record's file once it's saved (its document). The
+    files an upload's read set aside (jobs.aside, #1863) are kept while that job is queued, being read or in review, so
+    a review left open over a day still offers them; once it's saved, failed or cancelled, an aside upload nothing was
+    added from is swept a day on."""
     now = now or dbm.now()
     from . import importers   # (#1164) a payments file chosen from isn't held by its saved import: its file is deleted at the save
     choosing = importers.chooses()
@@ -797,7 +800,8 @@ def orphaned(db, now=None):
                               OR u.put_back=0 AND u.created < ?)
                          AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.upload_id=u.id AND (j.state IN ('queued', 'running', 'preview')
                                         OR j.state='done' AND j.import_id IS NOT NULL
-                                           AND IFNULL(j.importer, '') NOT IN (%s)))""" % (",".join("?" * len(choosing)) or "''"),
+                                           AND IFNULL(j.importer, '') NOT IN (%s)))
+                         AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.aside=u.id AND j.state IN ('queued', 'running', 'preview'))""" % (",".join("?" * len(choosing)) or "''"),
                         (now - STALE, *choosing)).fetchall()
     docs, out = {}, []
     for r in rows:

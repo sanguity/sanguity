@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, doc_add, documents, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
+from server import accounts, crypto, db as dbm, doc_add, documents, history, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -500,6 +500,65 @@ class Offer(unittest.TestCase):
         j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
         save(self.pid, j)
         self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])   # "done": the upload waits for the sweep
+
+
+class Added(unittest.TestCase):
+    def setUp(self):
+        self.pid = fresh()
+
+    def test_added_as_documents(self):
+        j = read(self.pid, {"letter.pdf": LETTER, "scan.jpg": PHOTO})   # failed: both set aside
+        got = doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf", "scan.jpg"])
+        self.assertEqual([x["title"] for x in got["added"]], ["letter", "scan"])
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (aside_id(j["id"]),)).fetchone()[0], "discarded")
+        self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])
+
+    def test_already_here_names_the_file(self):
+        doc_add.add(db, self.pid, ROBIN, send(self.pid, {"letter.pdf": LETTER}), ["letter.pdf"])
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER, "scan.jpg": PHOTO})
+        with self.assertRaises(doc_add.Refused) as r:
+            doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf", "scan.jpg"])
+        self.assertEqual(r.exception.status, 409)
+        self.assertTrue(str(r.exception).startswith("letter.pdf is already here: letter"))
+        self.assertEqual(r.exception.known[0]["file"], "letter.pdf")
+        got = doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf", "scan.jpg"], skip_known=True)
+        self.assertEqual(([x["title"] for x in got["added"]], [x["file"] for x in got["skipped"]]), (["scan"], ["letter.pdf"]))
+
+    def test_the_imports_own_upload_is_still_taken(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        self.assertTrue(doc_add.taken(db, self.pid, upload_of(j["id"])))
+        self.assertFalse(doc_add.taken(db, self.pid, aside_id(j["id"])))
+        with self.assertRaises(doc_add.Refused) as r:
+            doc_add.add(db, self.pid, ROBIN, upload_of(j["id"]), ["labs.csv"])
+        self.assertEqual((str(r.exception), r.exception.status), (doc_add.IN_USE_WORDS, 409))
+
+    def test_cleanup_sweeps_an_unused_aside(self):
+        j = read(self.pid, {"letter.pdf": LETTER})   # failed
+        self.assertNotIn(aside_id(j["id"]), uploads.orphaned(db))
+        self.assertIn(aside_id(j["id"]), uploads.orphaned(db, dbm.now() + uploads.STALE + 1))
+
+    def test_cleanup_keeps_an_aside_while_its_review_waits(self):   # owner ruling 1
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        later = dbm.now() + uploads.STALE + 1
+        self.assertNotIn(aside_id(j["id"]), uploads.orphaned(db, later))
+        save(self.pid, j)
+        self.assertIn(aside_id(j["id"]), uploads.orphaned(db, later))
+
+    def test_undo_of_the_import_leaves_the_added_documents(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        done = save(self.pid, j)
+        (added,) = doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf"])["added"]
+        history.undo(db, self.pid, done["import_id"], ROBIN)
+        self.assertEqual({d["doc"] for d in documents.listing(db, self.pid)["docs"]}, {added["doc"]})
+        self.assertIsNotNone(db.execute("SELECT 1 FROM imports WHERE id=?", (added["import"],)).fetchone())
+
+    def test_the_activity_log_holds_counts_only(self):
+        j = read(self.pid, {"letter.pdf": LETTER, "scan.jpg": PHOTO})
+        doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf", "scan.jpg"])
+        rows = [json.loads(crypto.dec(r["detail"])) for r in db.execute(
+            "SELECT detail FROM activity WHERE profile_id=? AND detail IS NOT NULL", (self.pid,))]
+        self.assertFalse([d for d in rows if "letter" in json.dumps(d) or "scan.jpg" in json.dumps(d)])
+        self.assertIn({"change": "add", "count": 2}, rows)
 
 
 if __name__ == "__main__":
