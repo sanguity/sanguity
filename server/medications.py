@@ -727,10 +727,12 @@ def change_own(db, pid, who, eid, fields):
 
 def remove_own(db, pid, eid):
     """An own entry deleted; its doses and reminders stay, by its key. -> what it was (its key with it), or None"""
+    from . import doccat
     was = get(db, pid, eid)
     if was is None or not was.get("own"):
         return None
     _drop(db, pid, eid)
+    doccat.drop_links(db, pid, ref={"type": "med", "id": eid})   # (documents 3b) its links to documents with it
     return was
 
 

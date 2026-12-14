@@ -230,10 +230,11 @@ def link(db, pid, who, rid, import_id, zone=None):
 
 def remove(db, pid, rid):
     """-> what it was, or None"""
-    from . import records
+    from . import doccat, records
     was = get(db, pid, rid)
     if was is not None:
         db.execute("DELETE FROM records_requests WHERE id=? AND profile_id=?", (rid, pid))
+        doccat.drop_links(db, pid, ref={"type": "request", "id": rid})   # (documents 3b) its links to documents with it
         records._bump(db, pid)
     return was
 

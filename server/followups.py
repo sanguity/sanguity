@@ -154,10 +154,11 @@ def change(db, pid, who, fid, body):
 
 def remove(db, pid, fid):
     """-> what it was, or None"""
-    from . import records
+    from . import doccat, records
     was = get(db, pid, fid)
     if was is not None:
         db.execute("DELETE FROM followups WHERE id=? AND profile_id=?", (fid, pid))
+        doccat.drop_links(db, pid, ref={"type": "followup", "id": fid})   # (documents 3b) its links to documents with it
         records._bump(db, pid)
     return was
 

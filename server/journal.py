@@ -273,11 +273,12 @@ def change(db, pid, jid, who, entry):
 
 def remove(db, pid, jid):
     """Delete an entry, with its photos. Returns what it was, or None when there's no such entry."""
-    from . import records
+    from . import doccat, records
     was = get(db, pid, jid)
     if was is not None:
         photos_store.drop_entry(db, pid, jid)
         db.execute("DELETE FROM journal WHERE id=? AND profile_id=?", (jid, pid))
+        doccat.drop_links(db, pid, ref={"type": "journal", "id": jid})   # (documents 3b) its links to documents with it
         records._bump(db, pid)
     return was
 
