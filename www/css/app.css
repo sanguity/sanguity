@@ -3861,6 +3861,22 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-t{color:var(--ink);font-weight:var(--fw-medium);overflow-wrap:anywhere}
 .doc-m{color:var(--muted);font-size:var(--fs-2)}
 .doc-snip{color:var(--ink2);font-size:var(--fs-2);overflow-wrap:anywhere}
+/* the catalogue on the list (documents 3, #1401; documents.js): the views above the facets (the Inbox, every document),
+   a row's checkbox before it and its Mark filed after it (owners and editors), its tags' chips and "In the Inbox" */
+.doc-views{display:grid;gap:var(--sp-1)}
+.doc-view{text-align:left;background:none;border:1px solid transparent;border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-2);
+  color:var(--ink);font:inherit;font-size:var(--fs-3);cursor:pointer;min-height:32px;overflow-wrap:anywhere}
+.doc-view:hover{background:var(--hover)}
+.doc-view[aria-pressed=true]{background:var(--hover);border-color:var(--ring);font-weight:var(--fw-semibold)}
+.doc-list>li{display:flex;align-items:flex-start;gap:var(--sp-1)}
+.doc-list>li>.doc-row{flex:1 1 auto;min-width:0}
+.doc-pick{flex:none;width:24px;height:24px;margin:var(--sp-2) 0 0 var(--sp-1)}   /* (24 px on every pointer: WCAG 2.5.8's target size) */
+.doc-file{flex:none;align-self:center;margin:0}
+.doc-file[aria-busy=true]{cursor:progress}
+.doc-list .doc-tags{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.doc-inbox{justify-self:start;padding:0 var(--sp-2);border:1px solid var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
+@media (max-width:640px),(pointer:coarse){ .doc-view{min-height:44px} }
+@media (forced-colors:active){ .doc-view[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px} }
 /* the page's head and Add documents (documents 2, #1400; doc-add.js): the files listed in order, each moved or taken out
    by its own buttons (a finger's 44 px on a phone), how to add them, and what the server refused, said in the dialog */
 .doc-head{display:flex;justify-content:flex-end;margin-bottom:var(--sp-3)}
