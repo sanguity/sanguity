@@ -7,7 +7,7 @@ Uploads go through server/uploads.py (#19), as the import page's do. Fictional d
 
   python3 tests/test_jobs.py
 """
-import contextlib, io, json, os, shutil, sys, tempfile, threading, time, unittest, zipfile
+import contextlib, csv, io, json, os, shutil, sys, tempfile, threading, time, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -755,6 +755,13 @@ class Jobs(unittest.TestCase):
         with open(self.CHOOSING, "rb") as f:
             return self.upload({"budget-1164.csv": f.read()})
 
+    FIREFLY = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-firefly", "v6-2", "firefly-export.csv")
+    FF_MINE = {"categories": ["Dental", "Medical", "Pharmacy"], "tags": [], "budgets": [], "deposits": True}
+
+    def firefly(self, path=None, name="firefly-1164.csv"):
+        with open(path or self.FIREFLY, "rb") as f:
+            return self.upload({name: f.read()})
+
     def remember(self, value):
         db = dbm.connect()
         try:
@@ -764,6 +771,38 @@ class Jobs(unittest.TestCase):
 
     def discard(self, jid):
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/discard", headers=H).status_code, 200)
+
+    def nothing_kept(self, j, up, words, amounts, caught, files, remembered):
+        """Design 7 "Nothing else kept", after a chosen save: the upload discarded and its folder gone, the choice
+        remembered, none of `words` (nor `amounts`) in the database, none of `words` in the app's log, the profile's
+        files or an Export everything; the history names `files`; the import undone with its file gone."""
+        db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+            self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
+            self.assertEqual(settings.stored(db, "profile", self.pid)["costs.paymentChoices"], remembered, "remembered at confirm")
+            said = [json.dumps(records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (j["import_id"],)).fetchone()["meta"]))]
+            said += [crypto.dec(r[0]) for r in db.execute("SELECT summary FROM jobs WHERE id=?", (j["id"],))]
+            said += [crypto.dec(r[0]) for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND detail IS NOT NULL", (self.pid,))]
+            said += [crypto.dec(r[0]) for r in db.execute("SELECT sealed FROM settings WHERE profile_id=? AND sealed IS NOT NULL", (self.pid,))]
+        finally:
+            db.close()
+        self.assertEqual([x for x in words + amounts for s in said if x in s], [], "database")
+        self.assertEqual([x for x in words for m in caught if x in m], [], "the app's log")
+        kept = []
+        for d, _, names in os.walk(prof.profile_dir(self.pid)):
+            for n in names:
+                try:
+                    kept.append(crypto.read_file(os.path.join(d, n)))
+                except Exception:   # not sealed (a .tmp, a lock): as it is
+                    with open(os.path.join(d, n), "rb") as f:
+                        kept.append(f.read())
+        self.assertEqual([x for x in words for b in kept if x.encode() in b], [], "the profile's files")
+        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{self.pid}/export").content))
+        self.assertEqual([(x, n) for n in z.namelist() for x in words if x.encode() in z.read(n)], [], "Export everything")
+        mine = next(h for h in self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"] if h["id"] == j["import_id"])
+        self.assertEqual((mine["files"], mine["file_count"]), (files, len(files)), "the history names the file it came from")
+        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200, "undone with its file gone")
 
     def test_1164_a_first_read_waits_with_its_choices_and_no_payments(self):
         self.remember(None)
@@ -911,33 +950,8 @@ class Jobs(unittest.TestCase):
             logging.getLogger().removeHandler(catch)
         self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 4), j)
         payees, amounts = ("Harbor Market", "Maple Court", "Example Employer", "Transfer from", "Transfer to"), ("1450", "86.2", "2300")
-        db = dbm.connect()
-        try:
-            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
-            self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
-            self.assertEqual(settings.stored(db, "profile", self.pid)["costs.paymentChoices"], {"actual": self.MINE}, "remembered at confirm")
-            said = [json.dumps(records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (j["import_id"],)).fetchone()["meta"]))]
-            said += [crypto.dec(r[0]) for r in db.execute("SELECT summary FROM jobs WHERE id=?", (jid,))]
-            said += [crypto.dec(r[0]) for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND detail IS NOT NULL", (self.pid,))]
-            said += [crypto.dec(r[0]) for r in db.execute("SELECT sealed FROM settings WHERE profile_id=? AND sealed IS NOT NULL", (self.pid,))]
-        finally:
-            db.close()
-        self.assertEqual([x for x in payees + amounts for s in said if x in s], [], "database")
-        self.assertEqual([x for x in payees for m in caught if x in m], [], "the app's log")
-        kept = []
-        for d, _, names in os.walk(prof.profile_dir(self.pid)):
-            for n in names:
-                try:
-                    kept.append(crypto.read_file(os.path.join(d, n)))
-                except Exception:   # not sealed (a .tmp, a lock): as it is
-                    with open(os.path.join(d, n), "rb") as f:
-                        kept.append(f.read())
-        self.assertEqual([x for x in payees for b in kept if x.encode() in b], [], "the profile's files")
-        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{self.pid}/export").content))
-        self.assertEqual([(x, n) for n in z.namelist() for x in payees if x.encode() in z.read(n)], [], "Export everything")
-        mine = next(h for h in self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"] if h["id"] == j["import_id"])
-        self.assertEqual((mine["files"], mine["file_count"]), (["budget-1164.csv"], 1), "the history names the file it came from")
-        self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200, "undone with its file gone")
+        # weakened: moved into nothing_kept, assertions unchanged
+        self.nothing_kept(j, up, payees, amounts, caught, ["budget-1164.csv"], {"actual": self.MINE})
         self.remember(None)
 
     def test_1164_left_waiting_7_days_is_discarded_with_its_file(self):
@@ -1089,6 +1103,57 @@ class Jobs(unittest.TestCase):
         self.addCleanup(self.robin.post, f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H)
         self.assertEqual(seen, [("done", "discarded", [])], "the job done, its file already out of what Export takes")
         self.remember(None)
+
+    def test_1164_firefly_saved_keeps_only_the_chosen_and_drops_the_file(self):
+        """Design §7 "Nothing else kept", with a Firefly III export: 12 rows read, 5 chosen and saved; nothing of the
+        other 7 (payees, amounts, memos), no IBAN and no note is in the database, the profile's files, the log or an
+        Export everything; the file is gone; the choice remembered under "firefly"."""
+        self.remember(None)
+        caught = []
+        catch = logging.Handler()
+        catch.emit = lambda rec: caught.append(rec.getMessage())
+        logging.getLogger().addHandler(catch)
+        try:
+            up = self.firefly()
+            jid = self.start(up)
+            first = self.wait(jid, confirm=False)
+            self.assertEqual((first["importer"], first["label"], [x["key"] for x in first["choices"]["lists"]]),
+                             ("payments-firefly", "Firefly III", ["categories", "tags", "budgets"]))
+            r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"categories": ["Medical", "Dental", "Pharmacy"]}}, headers=H)
+            self.assertEqual(r.status_code, 202, r.text)
+            self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+            j = self.wait(jid)
+        finally:
+            logging.getLogger().removeHandler(catch)
+        self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 5), j)
+        not_kept = ("Harbor Market", "Maple Court", "Example Employer", "Apotheke", "Weekly shop", "March rent", "Salary",
+                    "Snacks", "NL00FICT", "Card ending 4471", "HSA contribution")
+        self.nothing_kept(j, up, not_kept, ("1450", "86.2", "2300"), caught, ["firefly-1164.csv"], {"firefly": self.FF_MINE})
+        self.remember(None)
+
+    def test_1164_firefly_an_overlapping_export_adds_only_whats_new(self):
+        """The same install exported again as 6.1, from 2026-03-20 on, with one later visit: the three chosen rows
+        already here are found by their keys (Firefly's ids and the day), and only the new visit is added."""
+        self.remember({"firefly": self.FF_MINE})
+        self.addCleanup(self.remember, None)
+        first = self.wait(self.start(self.firefly()), confirm=False)
+        self.assertEqual((first["state"], first["choice"]["kept"]), ("preview", 5), "read at once with the remembered choice")
+        saved = self.wait(first["id"])
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{saved['import_id']}/undo", headers=H).status_code, 200))
+        # the 6.1 export of the same install, from 2026-03-20 on, with one payment more (a later visit)
+        with open(os.path.join(ROOT, "tests", "fixtures", "importers", "payments-firefly", "v6-1", "firefly-export.csv"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        later = [l for l in lines[1:] if l.split(",")[2] in {"206", "207", "208", "209", "210", "212"}]   # journal_id is column 3
+        extra = io.StringIO()
+        header = next(csv.reader([lines[0]]))
+        new = {"user_id": "1", "group_id": "113", "journal_id": "213", "type": "Withdrawal", "amount": "25.00", "currency_code": "USD",
+               "description": "Follow-up visit", "date": "2026-04-02T00:00:00-04:00", "source_name": "Checking (fictional)",
+               "destination_name": "Lakeside Clinic (fictional)", "category": "Medical"}
+        csv.writer(extra).writerow([new.get(h, "") for h in header][:-1])
+        body = ("\n".join([lines[0], *later]) + "\n" + extra.getvalue()).encode()
+        j = self.wait(self.start(self.upload({"firefly-later.csv": body})), confirm=False)
+        self.addCleanup(self.discard, j["id"])
+        self.assertEqual((j["choice"]["kept"], j["counts"]["payments"], j["duplicates"]["other"]), (4, 1, 3), j)
 
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
