@@ -26,7 +26,7 @@ IGNORE = [re.compile(r"^\s*Page \d+ of \d+\s*$", re.I),
           re.compile(r"^\s*Final Report\s*$", re.I)]
 PANEL = re.compile(r"[A-Z][A-Za-z0-9 ,/()&+.%-]*")   # no colon: "Please Note:" isn't a panel
 COLLECTED = re.compile(r"Date Collected:\s*(?P<date>\d{2}/\d{2}/\d{4})(?:.*?Time Collected:\s*(?P<time>\d{1,2}:\d{2})"
-                       r"(?:\s*(?P<ampm>[AP]M)\b)?(?:\s*(?P<tz>[ECMP][SD]T)\b)?)?")
+                       r"(?:\s*(?P<ampm>[AP]M)\b)?(?:\s*(?P<tz>[ECMP][SD]T)\b)?)?", re.ASCII)
 PROVIDER = re.compile(r"Ordering Physician:\s*(\S.*?)(?:\s{2,}|$)")
 SPECIMEN = re.compile(r"Specimen ID:\s*([0-9][0-9-]{5,})")
 

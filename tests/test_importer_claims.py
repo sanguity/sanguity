@@ -481,5 +481,17 @@ class Payments(Written):
         self.assertTrue(any("no amount that could be read" in w for w in hsa["warnings"]), hsa["warnings"])
 
 
+class NonAsciiDigits(Written):
+    """Another script's digits in an amount or date: unread, like any malformed one (#1866)."""
+    def test_amount_is_unread(self):
+        for v in ("\u0661\u0662\u066b\u0665", "1,\u0662\u0663\u0664", "$\u0664\u0665"):
+            self.assertIsNone(claims_csv._money(v, False), v)
+        self.assertEqual(claims_csv._money("$45", False), 45.0)
+
+    def test_claim_dated_in_other_digits_is_left_out(self):
+        for mod in (claims_uhc, claims_bcbs):
+            self.assertEqual(mod.iso("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662"), None)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -383,5 +383,25 @@ class Firefly(unittest.TestCase):
             self.assertEqual(self.ff.parse({"a.csv": a, "b.csv": b})["choices"]["total"], 6)
 
 
+class NonAsciiDigits(unittest.TestCase):
+    """A date or amount in another script's digits is refused like any malformed one, never stored as written (#1866)."""
+    ARABIC_DAY = "\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662"   # 2026-03-02
+
+    def test_firefly_row_with_such_a_day_or_amount_is_left_out(self):
+        tmp = tempfile.mkdtemp(prefix="sanguity-pay-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        rows = [ff_row(1, day=self.ARABIC_DAY), ff_row(2, amount="-\u0664\u0660.00"), ff_row(3)]
+        out = reg.get("payments-firefly").parse({"ff.csv": ff_csv(tmp, rows)}, choose=MINE)
+        got = out["data"]["outOfPocket"]["payments"]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(all(re.fullmatch(r"[0-9-]+", p["d"][:10]) for p in got), got)
+        self.assertIn("with a date that couldn't be read", " ".join(out["warnings"]))
+        self.assertEqual(out["choices"]["total"], 3)
+
+    def test_the_first_reads_span_ignores_such_days(self):
+        out = pay.choices(2, [self.ARABIC_DAY, "2026-03-05"], [])
+        self.assertEqual((out["from"], out["to"]), ("2026-03-05", "2026-03-05"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

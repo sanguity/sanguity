@@ -538,5 +538,21 @@ class Parse(Tmp):
         self.assertEqual((out["importer"], out["label"]), ("epic-mychart", "Epic MyChart export"))
 
 
+class NonAsciiDigits(unittest.TestCase):
+    def test_dates_in_other_digits_are_refused_like_impossible_ones(self):   # #1866
+        self.assertIsNone(common.iso("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662"))
+        self.assertIsNone(common.iso("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662" + "T10:00:00Z"))
+        self.assertIsNone(common.ymd("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662"))
+        self.assertFalse(common.says_a_date("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662"))
+        self.assertIsNone(epic.DOC_NAME.match("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662" + "_Visit_Summary_1.pdf"))
+        self.assertEqual(common.iso("2026-03-02"), "2026-03-02T12:00:00")
+
+
+class DateAnywhereInOtherDigits(unittest.TestCase):
+    def test_an_offset_in_other_digits_after_fractional_seconds_is_refused(self):   # #1866
+        self.assertIsNone(common.real("2026-03-02T10:00:00.123+0\u0665:00"))
+        self.assertEqual(common.real("2026-03-02T10:00:00.123+05:00"), "2026-03-02T10:00:00.123+05:00")
+
+
 if __name__ == "__main__":
     unittest.main()

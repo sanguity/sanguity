@@ -56,7 +56,7 @@ PARTS = {   # what marks an export folder, and where its root is
     "long": re.compile(ROOT + r"messages/[^/]*messages_long_conversations_full\.json$"),
     "letters": re.compile(ROOT + r"letters/[^/]*letters\.json$"),
 }
-DOC_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})(?:T[\d:Z]+)?_(.+?)(?:_\d+)?\.(\w+)$")   # 2026-01-10_Visit_Summary_1.pdf
+DOC_NAME = re.compile(r"(\d{4}-\d{2}-\d{2})(?:T[\d:Z]+)?_(.+?)(?:_\d+)?\.(\w+)$", re.ASCII)   # 2026-01-10_Visit_Summary_1.pdf
 HEAD_BYTES = 4096
 MAX_ZIP_MEMBERS = 5000          # C-CDA files read from the zips in visit-records/, at most
 MAX_ZIP_BYTES = 512 * 1024 ** 2  # and at most this much of them, unpacked; each by the zip-bomb rule (#1186)

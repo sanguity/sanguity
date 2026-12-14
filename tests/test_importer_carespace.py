@@ -424,5 +424,20 @@ class BuildParity(unittest.TestCase):
         self.compare("unnamed", carespace.DEFAULT_ORG)
 
 
+class NonAsciiDigits(unittest.TestCase):
+    def test_a_time_or_document_name_in_other_digits_is_refused(self):   # #1866
+        self.assertIsNone(carespace._cda_time("\u0662\u0660\u0662\u0666\u0660\u0663\u0660\u0662"))
+        self.assertIsNone(carespace.DOC_RE.search("\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662_Dr_Visit.pdf"))
+        self.assertEqual(carespace._cda_time("20260302"), "2026-03-02T12:00:00")
+
+
+class MixedDigits(unittest.TestCase):
+    def test_a_value_in_mixed_digits_is_refused_whole(self):   # #1866
+        from server.importers import common
+        self.assertIsNone(common.number_text("1\u0662"))
+        self.assertIsNone(re.match(rf"\s*({common.NUMBER})\s*([a-zA-Z%/]*)", "1\u0662\u0660 bpm"))
+        self.assertEqual(re.match(rf"\s*({common.NUMBER})", "120 bpm")[1], "120")
+
+
 if __name__ == "__main__":
     unittest.main()

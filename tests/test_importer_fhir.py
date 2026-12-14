@@ -905,5 +905,14 @@ class Malformed(unittest.TestCase):
             fhir.parse({"data.json": p})
 
 
+class NonAsciiDigits(unittest.TestCase):
+    """A date in another script's digits is refused like an impossible one (#1866)."""
+    def test_iso_refuses_every_form(self):
+        a = "\u0662\u0660\u0662\u0666"
+        for s in (a, a + "-\u0660\u0663", "\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662", "\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662" + "T10:00:00Z", "2026-03-02T\u0661\u0660:00:00Z"):
+            self.assertIsNone(fhir.iso(s), s)
+        self.assertEqual(fhir.iso("2026-03-02"), "2026-03-02T12:00:00")
+
+
 if __name__ == "__main__":
     unittest.main()

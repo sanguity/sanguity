@@ -289,16 +289,16 @@ def iso(s):
     if not s or not isinstance(s, str):
         return None
     s = s.strip()
-    if re.fullmatch(r"\d{4}", s):
+    if re.fullmatch(r"\d{4}", s, re.ASCII):
         return s + "-07-01T12:00:00"
-    if re.fullmatch(r"\d{4}-\d{2}", s):
+    if re.fullmatch(r"\d{4}-\d{2}", s, re.ASCII):
         return common.real(s + "-15T12:00:00")
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s, re.ASCII):
         return common.real(s + "T12:00:00")
-    if not re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", s):
+    if not re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", s, re.ASCII):
         return None
     s = s.replace("Z", "+00:00")
-    return common.real(re.sub(r"T(\d{2}:\d{2})(?=[+-]|$)", r"T\1:00", s))
+    return common.real(re.sub(r"T(\d{2}:\d{2})(?=[+-]|$)", r"T\1:00", s, flags=re.ASCII))
 
 
 def text_of(cc):

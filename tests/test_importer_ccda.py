@@ -639,5 +639,11 @@ class Contract(unittest.TestCase):
                 self.assertEqual(registry.check(ccda.parse(files), files), [])
 
 
+class NonAsciiDigits(unittest.TestCase):
+    def test_cda_time_refuses_a_time_in_other_digits(self):   # #1866
+        self.assertIsNone(ccda.cda_time("\u0662\u0660\u0662\u0666\u0660\u0663\u0660\u0662"))
+        self.assertEqual(ccda.cda_time("20260302"), "2026-03-02T12:00:00")
+
+
 if __name__ == "__main__":
     unittest.main()

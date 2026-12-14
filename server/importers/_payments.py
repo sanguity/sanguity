@@ -42,7 +42,7 @@ CARE_WORDS = ("pharmacy", "dental", "dentist", "medical", "clinic", "hospital", 
 REFUSED = "Choose only from what this file's review offered."
 WORDS_LABEL = "Payees with these words"
 
-_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 _KEY = re.compile(r"^[a-z]{1,20}$")
 
 

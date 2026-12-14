@@ -488,5 +488,12 @@ class Contract(unittest.TestCase):
                 self.assertEqual(registry.check(csv_labs.parse(files), files), [])
 
 
+class NonAsciiDigits(Written):
+    def test_a_value_in_other_digits_is_not_charted_as_a_number(self):   # #1866
+        out = csv_labs.parse(self.write("v.csv", "Date,Test,Value\n2025-03-14,A,\u0661\u0662\n2025-03-15,A,7\n"))
+        self.assertEqual([p[1] for p in series(out["data"], "A")["pts"]], [7])
+        self.assertTrue(any("isn't a number" in w for w in out["warnings"]), out["warnings"])
+
+
 if __name__ == "__main__":
     unittest.main()

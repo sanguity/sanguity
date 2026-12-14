@@ -269,7 +269,7 @@ def _txt(el):
 
 def cda_time(v):
     """HL7 TS (YYYYMMDDHHMMSS±ZZZZ, any precision past the year) to an ISO string, as build.py writes them."""
-    m = re.match(r"(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:\.\d+)?([+-]\d{4})?$", (v or "").strip())
+    m = re.match(r"(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:\.\d+)?([+-]\d{4})?$", (v or "").strip(), re.ASCII)
     if not m:
         return None
     y, mo, d, hh, mi, ss, tz = m.groups()
