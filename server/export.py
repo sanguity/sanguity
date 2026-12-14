@@ -681,6 +681,7 @@ def restore(db, pid, data, photo, written):
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
     left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
     "reminders", "here", "photos_missing"}: what was put back."""
+    data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
                        "followups", "requests", "docCatalog", "docTags", "here", "photos_missing"), 0)

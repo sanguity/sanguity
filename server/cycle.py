@@ -58,6 +58,7 @@ from both apps is shown once.
 """
 import hashlib, json, re
 from datetime import date, datetime, timedelta, timezone
+from . import crypto
 
 APP = {"hc": "Health Connect", "hae": "Apple Health"}
 
@@ -200,7 +201,7 @@ def keep(body, on):
     """An upload's bytes as the receiver may archive and fold them in: unchanged when there's nothing to take out
     (the same object), else the payload written again without it."""
     p = json.loads(body)
-    return json.dumps(p, separators=(",", ":"), ensure_ascii=False).encode() if strip(p, on) else body
+    return crypto.utf8(json.dumps(p, separators=(",", ":"), ensure_ascii=False)) if strip(p, on) else body   # (#1892)
 
 
 def holds(p):

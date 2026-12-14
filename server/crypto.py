@@ -218,11 +218,35 @@ def needs_resealing(data):
     return not encrypted(data) or data[4:8] != current_key_id()
 
 
-def enc(text):
-    """A text field, encrypted (None stays None)."""
+def utf8(text):
+    """text as UTF-8, a lone surrogate in it (JSON's "\\ud800" read from a file: a portal's message cut mid-emoji) written
+    as U+FFFD, the replacement character, where encoding it would fail (#1892). A surrogate pair is the character it
+    makes; valid text is encoded as it is. For records read from files and sources (and records._enc's safety net
+    under them); text a person types in is refused with a 400 before it's written (records.typed, main.unsavable_text,
+    #1561)."""
+    try:
+        return text.encode("utf-8")
+    except UnicodeEncodeError:
+        return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace").encode("utf-8")
+
+
+def mended(value):
+    """value (str, dict, list or tuple of them, or other values left as they are) with each text's lone surrogates
+    U+FFFD (utf8), for a read's records whose JSON couldn't be encoded (#1892)."""
+    if isinstance(value, str):
+        return utf8(value).decode("utf-8")
+    if isinstance(value, dict):
+        return {mended(k): mended(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return type(value)(mended(v) for v in value)
+    return value
+
+
+def enc(text, mend=False):
+    """A text field, encrypted (None stays None). mend: a lone surrogate written as U+FFFD (utf8), not refused."""
     if text is None:
         return None
-    return FIELD + base64.b64encode(_seal(text.encode("utf-8"))).decode()
+    return FIELD + base64.b64encode(_seal(utf8(text) if mend else text.encode("utf-8"))).decode()
 
 
 def dec(text):

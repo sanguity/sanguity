@@ -301,6 +301,7 @@ def manual(pid: int, body: Rows, request: Request, s=Depends(user), db=Depends(g
     """Check typed results and records, and with save, store them. A refusal (400) says which and why, and saves
     nothing."""
     need(db, s, pid, "editor")
+    records.typed(body.model_dump())   # (#1561, #1892) a lone surrogate typed: 400, never stored as U+FFFD
     got = read(body.rows)
     kept = labmap.as_reported(db, pid)   # (#1337) names typed as a choice remembered for them, never renamed by the list
     kept = [n for imp in MATCHED_AS for n in kept.get(imp, [])]
