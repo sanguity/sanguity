@@ -10,7 +10,8 @@
        importer scan-labs, with its scan); each decision made, onChange(job) is called with the job as it is now (the
        review draws again, and settle() is called on the card drawn then: focus goes where the decision leaves it)
      SgScanCheck.left(job) -> how many values, lines and the report's header are still to check
-     SgScanCheck.end(job)   its review ended (saved, cancelled, read again): the page pictures kept for it let go (#1833)
+     SgScanCheck.end(job)   its review ended (saved, cancelled, read again): the page pictures kept for it let go (#1833),
+       and the card no longer follows the window's width (#1835)
 
    The crops are drawn here, on <canvas>, from the whole page's picture the server keeps sealed while the review waits
    (GET …/jobs/{jid}/scan/page/{n}): never stored, and the text is never drawn into a canvas, only said beside it. A
@@ -22,9 +23,11 @@ const SgScanCheck = (() => {
   const OTHER = "Other results";
   const NOPIC = "This page's picture can't be shown here: compare with the report itself.";
   // each review's page pictures (#1833), by `${profile}/${job}`: {pages: n -> Promise(img or null), box: the card's
-  // element drawn last}; each loaded once while its review is open, a load that failed forgotten (tried again on the
-  // next draw), dropped when the review ends (end) or its card is no longer on the page
+  // element drawn last, job: the job it drew, turn: its listener for PHONE}; each picture loaded once while its review
+  // is open, a load that failed forgotten (tried again on the next draw), dropped when the review ends (end) or its
+  // card is no longer on the page
   const reviews = new Map();
+  const PHONE = window.matchMedia("(max-width: 599.98px)");   // a phone's layout of the crops (#1835: redrawn as it turns)
   let me;                              // the signed-in username, once known (api/me), to say "by you"
   const DECIDED = /decided already/;   // the server's words for it (jobs.DECIDED_ALREADY; tests/test_scan_labs.py ties the two)
   const ALREADY = "Someone else decided this one already; the card shows their decision.";
@@ -55,16 +58,42 @@ const SgScanCheck = (() => {
   // the review's own record, made on its first draw; any other review's whose card is gone, dropped
   function review(job, box) {
     const key = keyOf(job.profile_id, job.id);
-    for (const [k, r] of reviews) if (k !== key && r.box && !r.box.isConnected) reviews.delete(k);
-    if (!reviews.has(key)) reviews.set(key, {pages: new Map(), box: null});
+    for (const [k, r] of reviews) if (k !== key && r.box && !r.box.isConnected) forget(k);
+    if (!reviews.has(key)) {
+      const r = {pages: new Map(), box: null, job: null};
+      r.turn = () => turn(key, r);
+      PHONE.addEventListener("change", r.turn);
+      reviews.set(key, r);
+    }
     const r = reviews.get(key);
-    r.box = box;
+    if (box) { r.box = box; r.job = job; }
     return r;
+  }
+  function forget(key) {
+    const r = reviews.get(key);
+    if (r) PHONE.removeEventListener("change", r.turn);
+    reviews.delete(key);
+  }
+  // (#1835) the window crossed the phone's width (a phone turned, a window resized): each crop of the card drawn
+  // again in the layout it now takes, focus kept: on the same control, or, when it was in a crop, on that crop's
+  // whole line (a phone's) or else its row's state line
+  function turn(key, r) {
+    const box = r.box, job = r.job;
+    if (!box?.isConnected) { if (box) forget(key); return; }
+    const by = new Map(items(job).map(x => [x.ref, x]));
+    const a = document.activeElement;
+    for (const li of box.querySelectorAll(".scan-row[data-ref]")) {
+      const item = by.get(li.dataset.ref), old = li.querySelector(":scope > .scan-crop");
+      if (!item || !old) continue;
+      const had = old.contains(a), now = crop(job, item);
+      old.replaceWith(now);
+      if (had) (now.querySelector(".crop-scroll") || li.querySelector("p.scan-state"))?.focus();
+    }
   }
   // the page's picture, loaded once while its review is open (null when it doesn't load: forgotten, so the next draw
   // asks for it again)
   function picture(job, n) {
-    const pid = job.profile_id, jid = job.id, pages = (reviews.get(keyOf(pid, jid)) || review(job, null)).pages;
+    const pid = job.profile_id, jid = job.id, pages = review(job, null).pages;
     if (!pages.has(n)) {
       const got = new Promise(ok => {
         const img = new Image();
@@ -109,7 +138,7 @@ const SgScanCheck = (() => {
           target: "_blank", rel: "noopener", "aria-label": "Open the document (opens in a new tab)", text: "Open the document"}) : null);
     }
     const label = `Picture of page ${item.page}, line ${item.line}, as scanned`;
-    if (!window.matchMedia("(max-width: 599.98px)").matches) return el("div", {class: "scan-crop"}, canvas(job, item, line, label, 640, false));
+    if (!PHONE.matches) return el("div", {class: "scan-crop"}, canvas(job, item, line, label, 640, false));
     const value = clamp(item.vbox, page.size, 0);
     return el("div", {class: "scan-crop"},
       value ? canvas(job, item, value, `Picture of page ${item.page}, line ${item.line}, the value, as scanned`, 340, false) : null,
@@ -328,6 +357,6 @@ const SgScanCheck = (() => {
     return {settle: () => { if (card) card.settle(); else wanted = true; }};
   }
   // the review of job ended (saved, cancelled, read again): its pictures let go
-  const end = job => { reviews.delete(keyOf(job.profile_id, job.id)); };
+  const end = job => { forget(keyOf(job.profile_id, job.id)); };
   return {draw: start, left, out, end};
 })();

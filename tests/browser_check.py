@@ -4023,6 +4023,70 @@ def scan_pictures_check(browser, base, cookies, check):
     return errs
 
 
+
+def scan_layout_turn_check(browser, base, cookies, check):
+    """(#1835) The scanned check card across the phone's width (599.98 px), as a phone turned or a window resized: from
+    1400 px to 412 the crops are drawn again as a phone's (the value's crop above the whole line, which scrolls), and
+    back at 1400 as one crop each, every crop drawn, no page picture asked for again; focus stays on the button it was
+    on, and from a phone's scrolling line goes to that row's state line. Cancelled, the card no longer follows the width
+    (no script fails). Removes its profile after. Returns the page's script errors."""
+    pid, (a,), ctx, pg, errs, drop = scanned_reviews(browser, base, cookies, "Scanned layout 1835 (fictional)")
+    try:
+        asked = []
+        pg.on("request", lambda r: asked.append(r.url) if "/scan/page/" in r.url else None)
+        sel = SCAN_CARD.format(jid=a)
+        pg.goto(base + f"/sources.html?profile={pid}#waiting")
+        pg.wait_for_selector(f"[data-key='review{a}']", timeout=20000)
+        pg.click(f"[data-key='review{a}']")
+        pg.wait_for_selector(sel + " .scan-row", timeout=20000)
+        pg.wait_for_function(SCAN_DRAWN, arg=sel, timeout=20000)
+        LAYOUT = """s => { const rows = [...document.querySelectorAll(s + ' .scan-row')].filter(li => li.querySelector('canvas'));
+          return [rows.length, rows.filter(li => li.querySelector('.crop-scroll')).length, rows.filter(li => li.querySelectorAll('canvas').length === 1).length]; }"""
+        FOCUS = """s => { const a = document.activeElement, li = a.closest('.scan-row');
+          return [a.tagName, a.className, a.textContent.slice(0, 20), li?.dataset.ref || null, !!a.closest(s)]; }"""
+        wide = pg.evaluate(LAYOUT, sel)
+        button = pg.locator(sel).get_by_role("button", name=re.compile("^Confirm as read: GLUCOSE"))
+        button.focus()
+        before = pg.evaluate(FOCUS, sel)
+        pg.set_viewport_size({"width": 412, "height": 900})
+        pg.wait_for_function("s => [...document.querySelectorAll(s + ' .scan-row')].some(li => li.querySelector('.crop-scroll'))", arg=sel, timeout=10000)
+        pg.wait_for_function(SCAN_DRAWN, arg=sel, timeout=10000)
+        narrow, at_narrow, same = pg.evaluate(LAYOUT, sel), pg.evaluate(FOCUS, sel), button.evaluate("b => b === document.activeElement")
+        check("the scanned check card, its window narrowed past a phone's width, draws its crops again as a phone's (the value's above the whole "
+              "line, which scrolls), every one painted, focus still on the button it was on (#1835)",
+              wide[0] == 20 and wide[1] == 0 and wide[2] == 20 and narrow[0] == 20 and narrow[1] == 20 and same and at_narrow == before
+              and before[0] == "BUTTON" and before[4], [wide, narrow, before, at_narrow, same])
+        row = pg.locator(sel + " .scan-row").filter(has=pg.locator(".crop-scroll")).first
+        ref = row.get_attribute("data-ref")
+        row.locator(".crop-scroll").focus()
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.wait_for_function("s => !document.querySelector(s + ' .crop-scroll')", arg=sel, timeout=10000)
+        pg.wait_for_function(SCAN_DRAWN, arg=sel, timeout=10000)
+        back, from_scroll = pg.evaluate(LAYOUT, sel), pg.evaluate(FOCUS, sel)
+        button.focus()
+        pg.set_viewport_size({"width": 412, "height": 900})
+        pg.wait_for_function("s => !!document.querySelector(s + ' .crop-scroll')", arg=sel, timeout=10000)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.wait_for_function("s => !document.querySelector(s + ' .crop-scroll')", arg=sel, timeout=10000)
+        pg.wait_for_function(SCAN_DRAWN, arg=sel, timeout=10000)
+        twice = button.evaluate("b => b === document.activeElement")
+        check("…widened again, one crop a row, every one painted; focus on a phone's scrolling line goes to its row's state line, and on a button "
+              "stays there; no page picture asked for again (#1835)",
+              back == [20, 0, 20] and from_scroll[:2] == ["P", "scan-state"] and from_scroll[3] == ref and from_scroll[4] and twice
+              and len(asked) == 1, [back, from_scroll, ref, twice, asked])
+        pg.locator(".import-job[data-job='%d'] .imp-actions button" % a).filter(has_text=re.compile("^Cancel$")).click()
+        pg.wait_for_function("s => !document.querySelector(s)", arg=sel, timeout=20000)
+        for w in (412, 1400):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.wait_for_timeout(200)
+        check("…cancelled, its card gone, the window narrowed and widened again: no script fails (#1835)", not errs, errs)
+    except Exception as e:
+        check("the scanned check card across a phone's width (#1835) ran", False, stopped(e))
+    finally:
+        drop()
+    return errs
+
+
 # (#1165) where a control is on the screen, the page's scroll, and focus: before and after each edit in Dashboard
 HOLD1165 = """e => { const r = e.getBoundingClientRect(), a = document.activeElement, q = a.getBoundingClientRect();
   return {y: scrollY, top: r.top, focus: a.getAttribute('aria-label') || a.value || a.id || a.tagName, ftop: q.top, fin: q.bottom > 0 && q.top < innerHeight}; }"""
@@ -42455,6 +42519,9 @@ def main():
             # #1833: the check card's page pictures, a failed load tried again, two reviews keeping their own
             errs1833 = scan_pictures_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1833)", not errs1833, errs1833)
+            # #1835: the check card's crops drawn again as the window crosses a phone's width, focus kept
+            errs1835 = scan_layout_turn_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1835)", not errs1835, errs1835)
             # #1165: Settings → Dashboard by tab, every lab to tick, each edit keeping its place
             errs1165 = dashboard_edit_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1165)", not errs1165, errs1165)
