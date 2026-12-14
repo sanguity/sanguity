@@ -11227,7 +11227,10 @@ def upload_aside_1863_check(check, browser, base, cookies):
     (focus on it), and the link opens them there; an upload with nothing to import and a picture with it is cancelled,
     and that card offers the one picture; with the server unreachable the offer stays, says so, and its button is
     enabled and focused again; once the files were added elsewhere meanwhile, a press says the server's words as an
-    alert, with no button. Returns script errors."""
+    alert, with no button. A lab CSV with two PDFs goes to its review, which offers them under its notes; the letter
+    already here is said as an alert with Add the others, kept when the review is drawn again, and Add the others adds
+    the referral; one picture already here gets no Add the others, and Cancel drops it; a lab report PDF offers nothing.
+    Returns script errors."""
     errs, seen, name, pid = [], {}, "Sam 1863 (fictional)", None
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -11300,6 +11303,71 @@ def upload_aside_1863_check(check, browser, base, cookies):
         gone = said() + [js(f"{last_card}.querySelectorAll('.imp-aside button').length")]
         check("…added meanwhile elsewhere: the server's words as written, “That upload doesn't hold memo 1863.pdf.”, as an alert with focus on it and no button (#1863)",
               gone == ["That upload doesn't hold memo 1863.pdf.", None, True, "alert", 0] and seen == {400: 1}, [gone, seen])
+
+        # a mixed upload: lab CSV + the letter (already here) + a referral; offered under the notes, above the bar
+        labs = open(os.path.join(ROOT, "tests", "fixtures", "importers", "csv", "us_comma", "us_comma.csv"), "rb").read()
+        csv = lambda n: {"name": n, "mimeType": "text/csv", "buffer": labs}
+        pdf = lambda n, b: {"name": n, "mimeType": "application/pdf", "buffer": b}
+        up([csv("labs 1863.csv"), pdf("letter 1863.pdf", letter), pdf("referral 1863.pdf", pdf1400("Fictional referral 1863"))])
+        page.wait_for_function(f"/^(Ready to import|All duplicates)/.test({last_card}.textContent) && !!{last_card}.querySelector('.imp-aside')", timeout=30000)
+        mixed = [offer(), js(f"{last_card}.querySelector('.imp-aside').nextElementSibling.matches('.imp-actions')")]
+        check("…a lab CSV with two PDFs: its review says “Not part of this import: letter 1863.pdf, referral 1863.pdf. They can be kept as documents instead.” with Add as documents, above the bar (#1863)",
+              mixed == [["Not part of this import: letter 1863.pdf, referral 1863.pdf. They can be kept as documents instead.", ["Add as documents"]], True], mixed)
+        press()
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=alert]')", timeout=30000)
+        here = [said(), js(f"[...{last_card}.querySelectorAll('.imp-aside button')].map(b => b.textContent)"), js(f"{last_card}.querySelector('.imp-aside .msg')?.getAttribute('role')")]
+        check("…Already here names the file in the server's words (“letter 1863.pdf is already here: letter 1863…”), an alert with focus on it, offers Add the others, and keeps its status line (#1863)",
+              here[0][0].startswith("letter 1863.pdf is already here: letter 1863") and here[0][2:] == [True, "alert"] and here[1] == ["Add the others"] and here[2] == "status", here)
+        js(f"sanguityImport.fresh({last_card})")   # drawn again (another import saved): the alert and its button stay, focus too
+        page.wait_for_timeout(500)
+        again = [js(f"!!{last_card}.querySelector('.imp-aside [role=alert]')"), js(f"document.activeElement === {last_card}.querySelector('.imp-aside [role=alert]')")]
+        check("…the review drawn again keeps the alert, Add the others and focus (#1863)", again == [True, True], again)
+        found = []
+        for w in (412, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                page.wait_for_timeout(250)
+                found += axe_check(page, f"A review's Already here (#1863), {w} px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(250)
+        found += phone_fits(page, "A review's Already here (#1863), 412 px")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in the review with Already here, light and dark, at 412 and 1400 px; it fits 412 px (#1863)", not found, found)
+        press()   # Add the others
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=status] a')", timeout=30000)
+        others = said()[0]
+        js(f"{last_card}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({last_card}.textContent)", timeout=30000)
+        check("…Add the others: “Added referral 1863. Open it on Documents”, and the review's own Add still imports the labs (#1863)",
+              others == "Added referral 1863. Open it on Documents", others)
+
+        # one file, already here: the singular words, the alert with no Add the others; Cancel drops it
+        up([csv("labs 1863 again.csv"), {"name": "photo 1863.jpg", "mimeType": "image/jpeg", "buffer": photo}])
+        page.wait_for_function(f"/^(Ready to import|All duplicates)/.test({last_card}.textContent) && !!{last_card}.querySelector('.imp-aside')", timeout=30000)
+        one = offer()
+        jid = js(f"{last_card}.dataset.job")
+        press()
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=alert]')", timeout=30000)
+        known = [said()[0].startswith("photo 1863.jpg is already here: photo 1863"), js(f"{last_card}.querySelectorAll('.imp-aside button').length")]
+        js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Cancelled.')", timeout=10000)
+        left = [js(f"!!{last_card}.querySelector('.imp-aside')"), js(f"fetch('api/profiles/{pid}/jobs/{jid}', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.aside)")]
+        check("…one file: “Not part of this import: photo 1863.jpg. It can be kept as a document instead.” with Add as a document; already here, no Add the others; "
+              "Cancel says “Cancelled.” with no offer, and the job has no aside left (#1863)",
+              one == ["Not part of this import: photo 1863.jpg. It can be kept as a document instead.", ["Add as a document"]] and known == [True, 0] and left == [False, None],
+              [one, known, left])
+
+        # a lab report PDF still goes to its review, with nothing offered
+        with open(os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest", "quest-report.pdf"), "rb") as f:
+            up([pdf("quest-report.pdf", f.read())])
+        page.wait_for_function(f"/^(Ready to import|All duplicates)/.test({last_card}.textContent)", timeout=30000)
+        lab = [js(f"!!{last_card}.querySelector('.imp-aside')"), js(f"fetch('api/profiles/{pid}/jobs/' + {last_card}.dataset.job, {{cache: 'no-store'}}).then(r => r.json()).then(j => j.aside)")]
+        js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Cancelled.')", timeout=10000)
+        check("…a lab report PDF still goes to its review, nothing offered (#1863)", lab == [False, None], lab)
+        check("…the refusals were two Already here (409) and one added elsewhere (400), nothing else (#1863)", seen == {400: 1, 409: 2}, seen)
     except Exception as e:
         check("Add as documents from an upload (#1863) ran", False, stopped(e))
     finally:
