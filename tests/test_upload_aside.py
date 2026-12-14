@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, doc_add, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
+from server import accounts, crypto, db as dbm, doc_add, documents, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -438,6 +438,68 @@ class Failing(unittest.TestCase):
             self.assertEqual(set(json.loads(crypto.dec(r["summary"]))), {"counts"})   # (#591)
         self.assertEqual((r["keep"], r["labs"], r["same"]), (None, None, None))
         self.assertIsInstance(r["aside"], int)   # an id; the names stay in the aside upload's sealed manifest
+
+    def test_setting_aside_that_fails_never_stops_the_failure(self):   # (Task 4 review) only the aside rolled back
+        up = send(self.pid, {"letter.pdf": LETTER})
+        jid = submit(self.pid, up)
+        # weakened: _drop_upload (the fallback's discard after the commit) stubbed, so a discarded upload can only be
+        # the in-transaction take-out's
+        with mock.patch.object(uploads, "ready_in", side_effect=RuntimeError("fictional")), \
+                mock.patch.object(jobs, "_drop_upload") as after:
+            j = run(self.pid, jid)
+        self.assertEqual(j["state"], "failed")
+        after.assert_not_called()   # never the fallback: the failure saved with its take-out
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+        self.assertIsNone(aside_id(jid))
+        self.assertIsNone(j["aside"])
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state != 'discarded'", (self.pid,)).fetchone()[0], 0)
+
+
+# ---------------------------------------------------------------- describe() offers it, and the review's Cancel drops it
+
+class Offer(unittest.TestCase):
+    def setUp(self):
+        self.pid = fresh()
+
+    def test_the_review_says_what_was_set_aside(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER, "scan.jpg": PHOTO})
+        got = robin.get(job_url(self.pid, j)).json()
+        self.assertEqual(got["aside"], {"upload": aside_id(j["id"]), "files": ["letter.pdf", "scan.jpg"]})
+        listed = robin.get(f"/api/profiles/{self.pid}/jobs", params={"state": "preview"}).json()
+        self.assertEqual(next(x for x in listed if x["id"] == j["id"])["aside"], got["aside"])
+        looked = robin.get(f"/api/profiles/{self.pid}/look").json()   # Waiting for you carries the job as GET …/jobs does
+        self.assertIn(got["aside"], [x.get("aside") for x in looked.get("imports") or []])
+        self.assertEqual(kim.get(job_url(self.pid, j)).status_code, 403)   # editors only, as before
+
+    def test_a_failure_and_nothing_say_it_too(self):
+        failed = read(self.pid, {"letter.pdf": LETTER})
+        self.assertEqual(robin.get(job_url(self.pid, failed)).json()["aside"]["files"], ["letter.pdf"])
+        nothing = read(self.pid, {**EMPTY_EXPORT, "scan.jpg": PHOTO})
+        got = robin.get(job_url(self.pid, nothing)).json()
+        self.assertEqual((got["state"], got["aside"]["files"]), ("discarded", ["scan.jpg"]))
+
+    def test_none_without_one(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV})
+        self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])
+
+    def test_cancel_drops_it(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        aside = aside_id(j["id"])
+        self.assertEqual(robin.post(f"/api/profiles/{self.pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+        self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (aside,)).fetchone()[0], "discarded")
+        self.assertFalse(os.path.exists(uploads.folder(self.pid, aside)))
+        self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])
+
+    def test_cancel_after_an_add_keeps_the_documents(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        (added,) = doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf"])["added"]
+        self.assertEqual(robin.post(f"/api/profiles/{self.pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
+        self.assertIn(added["doc"], {d["doc"] for d in documents.listing(db, self.pid)["docs"]})
+
+    def test_saved_its_offer_is_over(self):
+        j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        save(self.pid, j)
+        self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])   # "done": the upload waits for the sweep
 
 
 if __name__ == "__main__":
