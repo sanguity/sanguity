@@ -115,7 +115,10 @@ class Refuses(unittest.TestCase):
             r = subprocess.run([sys.executable, "-I", "-c", code, os.path.join(ROOT, "tools"), d],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 1, r.stderr)
-            self.assertIn("sanguity/folder: a case folder that CASES doesn't name", r.stderr)
+            # (finance 2, owner OK 2026-12-14) the case the command was run without, whichever is last in CASES
+            sys.path.insert(0, os.path.join(ROOT, "tools"))
+            import make_samples as M
+            self.assertIn(f"{M.CASES[-1][0]}/{M.CASES[-1][1]}: a case folder that CASES doesn't name", r.stderr)
             self.assertEqual(os.listdir(d), [])
 
 

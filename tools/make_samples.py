@@ -56,6 +56,8 @@ CASES = [
     ("pdf-labs", "labcorp", "25-labcorp-lab-report-pdf"),
     ("sanguity", "export", "26-sanguity-export"),
     ("sanguity", "folder", "27-sanguity-data-folder"),
+    ("payments-firefly", "v6-2", "28-firefly-iii-export"),
+    ("payments-firefly", "v6-1", "29-firefly-iii-export-6-1"),
 ]
 
 

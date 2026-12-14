@@ -90,6 +90,11 @@ class Shared(unittest.TestCase):
                           "account": "HSA card", "memo": "Prescription", "est": False})
         self.assertEqual([pay.payment("2026-03-05", "X", a, "", "", "", k) for a in (float("inf"), 2e12, float("nan"))], [None] * 3)
 
+    def test_a_payment_with_its_formats_own_key(self):
+        k = pay.Keys("x")
+        p = pay.payment("2026-03-02", "Lakeside", 40.0, "", "", "", k, key="payments-firefly:h:0123456789abcdef")
+        self.assertEqual((p["key"], k.seen), ("payments-firefly:h:0123456789abcdef", collections.Counter()))
+
     def test_what_was_applied_said_in_counts(self):
         self.assertEqual(pay.applied({"categories": ["Medical"]}, 9, 4, [(2, "transfers"), (0, "in another currency")]),
                          {"applied": {"categories": ["Medical"]}, "read": 9, "kept": 4, "left_out": [{"n": 2, "what": "transfers"}]})
@@ -184,6 +189,110 @@ class Registry(unittest.TestCase):
         # weakened: one made-up importer that chooses nothing, the case under test
         with mock.patch.object(reg, "importers", lambda: reg.accept([leaky])):
             self.assertEqual(reg.read(lambda name: None, None, self.files, False), {"importer": "leaky-test", "problems": [reg.CHOSE_NOTHING]})
+
+
+FF = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-firefly")
+FF62, FF61 = os.path.join(FF, "v6-2", "firefly-export.csv"), os.path.join(FF, "v6-1", "firefly-export.csv")
+
+
+def ff_csv(tmp, rows, name="ff.csv", path=FF62):
+    """A Firefly file with the fixture's header and these rows ({column: value}; the rest empty), in tmp."""
+    import csv as _csv
+    with open(path, encoding="utf-8") as f:
+        header = next(_csv.reader(f))
+    p = os.path.join(tmp, name)
+    with open(p, "w", encoding="utf-8", newline="") as f:
+        w = _csv.writer(f)
+        w.writerow(header)
+        for r in rows:
+            w.writerow([r.get(h, "") for h in header][:-1])   # one short, as Firefly writes
+    return p
+
+
+def ff_row(j, kind="Withdrawal", amount="-40.00", day="2026-03-02", **kw):
+    return {"group_id": str(j), "journal_id": str(j), "type": kind, "currency_code": "USD", "amount": amount,
+            "description": "Visit", "date": day + "T00:00:00-05:00", "source_name": "Checking (fictional)",
+            "destination_name": "Lakeside Clinic (fictional)", "category": "Medical", **kw}
+
+
+NEEDED_FF = ("journal_id", "group_id", "type", "amount", "date", "description", "source_name", "destination_name", "category", "tags")
+
+
+class Firefly(unittest.TestCase):
+    def setUp(self):
+        from server.importers import payments_firefly as ff
+        self.ff, self.tmp = ff, tempfile.mkdtemp(prefix="sanguity-firefly-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_both_headers_picked_above_the_payments_spreadsheet(self):
+        for path in (FF62, FF61):
+            files = {"firefly-export.csv": path}
+            self.assertEqual(reg.match(files)["importer"].NAME, "payments-firefly")
+            self.assertEqual((self.ff.detect(files), reg.get("payments-csv").detect(files)), (0.95, 0.85))
+        plain = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-csv", "budget-app")
+        self.assertEqual(reg.match(reg.files_in(plain))["importer"].NAME, "payments-csv")
+        self.assertEqual(self.ff.detect({"x.csv": ff_csv(self.tmp, [])}), 0.95, "a header alone, no rows")
+        no_tags = os.path.join(self.tmp, "no-tags.csv")
+        with open(no_tags, "w") as f:
+            f.write("journal_id,group_id,type,amount,date,description,source_name,destination_name,category\n")
+        self.assertEqual(self.ff.detect({"no-tags.csv": no_tags}), 0.0)
+
+    def test_a_first_read_offers_categories_tags_and_budgets(self):
+        out = self.ff.parse({"firefly-export.csv": FF62})
+        self.assertEqual((out["data"]["outOfPocket"]["payments"], out.get("choice")), ([], None))
+        ch = out["choices"]
+        self.assertEqual((ch["total"], ch["from"], ch["to"], ch["words"]), (12, "2026-01-01", "2026-03-26", None))
+        self.assertEqual([(x["key"], x["label"], [(i["name"], i["n"]) for i in x["items"]]) for x in ch["lists"]],
+                         [("categories", "Categories", [("Groceries", 2), ("Medical", 2), ("Pharmacy", 2), ("Dental", 1), ("Income", 1), ("Rent", 1)]),
+                          ("tags", "Tags", [("HSA", 3), ("dental-2026", 1)]),
+                          ("budgets", "Budgets", [("Health", 3), ("Household", 2)])])
+        self.assertEqual(ch["flags"], [{"key": "deposits", "label": "Count deposits in these as refunds", "on": True}])
+        self.assertEqual(self.ff.parse({"firefly-export.csv": FF61})["choices"], ch, "6.1 offers the same")
+
+    def test_refusals_and_warnings(self):
+        rows = [ff_row(j) for j in range(1, 7)]
+        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:
+            self.ff.parse({"ff.csv": ff_csv(self.tmp, rows)})
+        self.assertEqual(str(e.exception), "ff.csv has more than 5 transactions. Export a shorter span of dates from Firefly III and upload that.")
+        with self.assertRaises(ValueError) as e:
+            self.ff.parse({"ff.csv": ff_csv(self.tmp, [ff_row(1, description="x" * 200_000)])})
+        self.assertTrue(str(e.exception).startswith("ff.csv couldn't be read as a Firefly III export near line"), e.exception)
+        out = self.ff.parse({"ff.csv": ff_csv(self.tmp, [ff_row(1, day="2026-02-30"), ff_row(2, amount="1e5"), ff_row(3, amount="0.00"), ff_row(4)]),
+                             "notes.csv": ff_csv(self.tmp, [], "notes.csv", os.path.join(ROOT, "tests", "fixtures", "payments-choose", "actual-budget.csv"))})
+        self.assertEqual((out["choices"]["total"], out["choices"]["lists"][0]["items"]), (4, [{"name": "Medical", "n": 1}]))
+        said = " ".join(out["warnings"])
+        for bit in ("Not read: notes.csv isn't a Firefly III transactions export.", "with an amount that couldn't be read",
+                    "1 date in the upload doesn't exist on the calendar (like 2026-02-30)"):
+            self.assertIn(bit, said)
+        with self.assertRaises(ValueError) as e:
+            self.ff.parse({"notes.csv": os.path.join(ROOT, "tests", "fixtures", "payments-choose", "actual-budget.csv")})
+        self.assertEqual(str(e.exception), "The upload has no Firefly III transactions export (.csv) to read.")
+
+    def test_warnings_name_the_file_and_line_never_a_cells_text(self):
+        secret = dict(description="Zebra visit (fictional)", destination_name="Quokka Clinic (fictional)", category="Wombat care")
+        out = self.ff.parse({"ff.csv": ff_csv(self.tmp, [ff_row(1, amount="12,50", **secret), ff_row(2, day="03/02/2026", **secret),
+                                                         ff_row(3, amount="1e5", **secret), ff_row(4)])})
+        said = " ".join(out["warnings"])
+        self.assertIn("ff.csv line 2", said)
+        self.assertEqual([x for x in ("Zebra", "Quokka", "Wombat", "12,50", "03/02", "1e5") if x in said], [])
+
+    def test_only_fireflys_own_columns_are_kept(self):
+        p = os.path.join(self.tmp, "wide.csv")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(",".join(("Category",) + NEEDED_FF[:-1] + ("tags", "TAGS")) + "".join(f",x{i}" for i in range(5000)) + "\n")
+            f.write("Medical,1,1,Withdrawal,-40.00,2026-03-02T00:00:00-05:00,Visit,Checking,Lakeside,Rent,HSA,other\n")
+        rows = self.ff._rows("wide.csv", p)
+        self.assertEqual((len(rows), sorted(rows[0]), rows[0]["category"], rows[0]["tags"], rows[0].line),
+                         (1, sorted(NEEDED_FF), "Medical", "HSA", 2), "the first of two columns of one name; x0... left out")
+
+    def test_the_row_cap_counts_the_whole_upload(self):
+        a = ff_csv(self.tmp, [ff_row(j) for j in range(1, 4)], "a.csv")
+        b = ff_csv(self.tmp, [ff_row(j) for j in range(4, 7)], "b.csv")
+        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:
+            self.ff.parse({"a.csv": a, "b.csv": b})
+        self.assertEqual(str(e.exception), "b.csv has more than 5 transactions. Export a shorter span of dates from Firefly III and upload that.")
+        with mock.patch.object(pay, "MAX_ROWS", 6):
+            self.assertEqual(self.ff.parse({"a.csv": a, "b.csv": b})["choices"]["total"], 6)
 
 
 if __name__ == "__main__":
