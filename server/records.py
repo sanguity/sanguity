@@ -1129,7 +1129,8 @@ def _entry(db, pid):
              "doc_list": {}, "bill_events": frozenset(), "doc_links": {}}
     if data is not None:
         from . import doccat
-        links = doccat.settle_links(data)   # (documents 3b) taken out before anything is served: the listing's only
+        made = {}
+        links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
         entry["doc_links"] = links
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
@@ -1138,6 +1139,7 @@ def _entry(db, pid):
         doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
         for d, x in doc_list.items():
             x["links"] = links.get(d, [])
+            x["made"] = made.get(d, frozenset())   # (documents 3b) the import's links, hidden ones too: never listed
         entry["doc_list"] = doc_list
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}

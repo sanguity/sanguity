@@ -10,7 +10,10 @@
   POST   /api/profiles/{pid}/documents/add              editors and up: the named files of a ready upload of the
                                                         profile added as documents (doc_add.add, documents 2, #1400):
                                                         201 {"added", "skipped"}; refused in words with its status, an
-                                                        "Already here" with what it matched ("known"); logged as a count
+                                                        "Already here" with what it matched ("known"); logged as a count.
+                                                        With link ({type, id}, documents 3b, #1766), each document added
+                                                        is linked to that record, and with skip_known each one already
+                                                        here too; the reply's "linked" names them
   DELETE /api/profiles/{pid}/documents/{doc}            editors and up: a document added on its own deleted with every
                                                         copy of it, its import undone (doc_add.delete, documents 2,
                                                         #1400): 200 {"deleted"}; one that came with other records, or a
@@ -26,6 +29,7 @@ from pydantic import BaseModel, Field, constr, field_validator
 
 from . import config, crypto, doc_add, documents, jobs, uploads
 from .main import _client_ip, _opened, get_db, need, user
+from .routes_doccat import RecRef
 
 router = APIRouter()
 
@@ -60,6 +64,7 @@ class AddBody(BaseModel):
     title: Optional[constr(max_length=200)] = None
     skip_known: bool = False
     at: Optional[constr(max_length=32)] = None
+    link: Optional[RecRef] = None   # (documents 3b, #1766) an Add from a record's drawer: the record each is linked to
 
     @field_validator("files")
     @classmethod
@@ -77,7 +82,8 @@ def documents_add(pid: int, body: AddBody, request: Request, s=Depends(user), db
     need(db, s, pid, "editor")
     try:
         return doc_add.add(db, pid, s, body.upload, body.files, one=body.one, title=body.title,
-                           skip_known=body.skip_known, at=body.at, ip=_client_ip(request))
+                           skip_known=body.skip_known, at=body.at, ip=_client_ip(request),
+                           link=body.link.model_dump() if body.link else None)
     except doc_add.Refused as e:
         return JSONResponse({"detail": str(e), "known": e.known if e.status == 409 else None}, status_code=e.status)
     except uploads.UploadError as e:
