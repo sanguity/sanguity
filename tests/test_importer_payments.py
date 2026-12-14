@@ -254,7 +254,7 @@ class Firefly(unittest.TestCase):
 
     def test_refusals_and_warnings(self):
         rows = [ff_row(j) for j in range(1, 7)]
-        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:
+        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:   # weakened: cap shrunk to test it
             self.ff.parse({"ff.csv": ff_csv(self.tmp, rows)})
         self.assertEqual(str(e.exception), "ff.csv has more than 5 transactions. Export a shorter span of dates from Firefly III and upload that.")
         with self.assertRaises(ValueError) as e:
@@ -376,10 +376,10 @@ class Firefly(unittest.TestCase):
     def test_the_row_cap_counts_the_whole_upload(self):
         a = ff_csv(self.tmp, [ff_row(j) for j in range(1, 4)], "a.csv")
         b = ff_csv(self.tmp, [ff_row(j) for j in range(4, 7)], "b.csv")
-        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:
+        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:   # weakened: cap shrunk to test it
             self.ff.parse({"a.csv": a, "b.csv": b})
         self.assertEqual(str(e.exception), "b.csv has more than 5 transactions. Export a shorter span of dates from Firefly III and upload that.")
-        with mock.patch.object(pay, "MAX_ROWS", 6):
+        with mock.patch.object(pay, "MAX_ROWS", 6):   # weakened: cap shrunk to test it
             self.assertEqual(self.ff.parse({"a.csv": a, "b.csv": b})["choices"]["total"], 6)
 
 
