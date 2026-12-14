@@ -247,6 +247,11 @@ function openMedication(m) {
   const notes = JOURNAL.filter(e => e.j.med && (m.own ? e.j.med === m.name : medKeyOf(e.j.med) === m.key));   // your own: by its name (#1091)
   if (notes.length) body.append(el("div", {class: "sect", text: "Journal entries linked to it"}),
     ...notes.sort((a, b) => a.ts - b.ts).map(e => el("button", {class: "btn", type: "button", text: `${fmtD(e.ts)} · ${e.title}`, onclick: () => openEvent(e)})));
+  // (documents 3b, #1766) your own entry: the documents linked to it, with Attach a document (doc-links.js)
+  if (m.own && Number.isInteger(m.own.id)) {
+    const oid = m.own.id, docs = recDocsPart({type: "med", id: oid}, {again: () => { const x = MEDS.find(y => y.own?.id === oid); if (x) openMedication(x); }});
+    if (docs) body.append(...docs.part);
+  }
   // your own entry is what you wrote, not a listing of the records (#1092's check: it said both of the records)
   body.append(el("p", {class: "hint", style: {color: "var(--ink2)"}, text: m.own ? "Your own entry, as you wrote it. This isn't medical advice."
       : "What the records say, in order: a listing's dates may not be when a medication started or ended. This isn't medical advice."}),

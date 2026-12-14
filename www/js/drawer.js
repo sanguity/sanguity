@@ -803,7 +803,7 @@ function openEvent(e) {
   { const wait = detailsWait(e, body); if (wait) { body.append(drawerSkeleton()); showDrawer(); return wait; } }   // its details, loaded when it's opened (details.js, #217)
   const fixes = WATCH_KINDS.has(e.k) ? null : editPanel(e);   // the ⋯ menu's corrections, and what was corrected; the watch's own aren't records
   const main = [], go = [], facts = rows => main.push(drawerFacts(rows, "facts")), kv = rows => main.push(drawerFacts(rows));
-  let pdf = null, read = null, del = null, cat = null, links = null;
+  let pdf = null, read = null, del = null, cat = null, links = null, sameDayOut = null;
   if (d.type === "result") main.push(...resultBody(d, e.id, true));
   else if (d.type === "labday") {
     const rs = d.ids.map(id => DATA.details[id]).filter(Boolean);
@@ -872,7 +872,12 @@ function openEvent(e) {
     if (d.note) main.push(note(d.note));
     if (d.procs && d.procs.length) main.push(drawerSect("Recorded that day"), el("ul", {class: "dlist"}, ...d.procs.map(p => el("li", {text: p}))));
     const sameDay = EV.filter(x => x.k === "document" && isoDay(x.ts) === isoDay(e.ts));
-    if (sameDay.length) main.push(drawerSect("Documents from that day"), el("div", {class: "btns"}, ...sameDay.map(x => goBtn(x.title, () => openEvent(x)))));
+    if (sameDay.length) {
+      const head = drawerSect("Documents from that day"), box = el("div", {class: "btns"}, ...sameDay.map(x => { const b = goBtn(x.title, () => openEvent(x)); b.dataset.ev = x.id; return b; }));
+      main.push(head, box);
+      // (documents 3b, #1766) those already under its Documents left out here (recDocsPart's listed, below)
+      sameDayOut = ids => { for (const b of [...box.children]) if (ids.has(+b.dataset.ev)) b.remove(); if (!box.children.length) { head.remove(); box.remove(); } };
+    }
   } else if (d.type === "claim") {
     const st = (d.status || "").replace(/_/g, " ").toLowerCase();
     facts([["Status", st, /denied/.test(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
@@ -906,10 +911,16 @@ function openEvent(e) {
     const rest = (e.sub || "").split(" · ").filter(x => x && !said.includes(saidKey(x)) && !factSays(x));
     if (rest.length) main.unshift(note(rest.join(" · ")));
   }
+  // (documents 3b, #1766) a record not holding a file: the documents linked to it, with Attach a document (doc-links.js);
+  // a lab day's those of its results too, a document attached to its first result
+  const docs = links || WATCH_KINDS.has(e.k) || !(e.id > 0) ? null : recDocsPart({type: "event", id: e.id}, {
+    also: d.type === "labday" ? d.ids.map(id => ({type: "event", id})) : [],
+    attach: d.type === "labday" && d.ids.length ? {type: "event", id: d.ids[0]} : undefined,
+    day: isoDay(e.ts), again: () => { const x = byId.get(e.id); if (x) return openEvent(x); }, listed: sameDayOut});
   { const mh = medHistoryAction(e); if (mh) go.push(mh); }   // a medication's whole history (meds.js, #50)
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
   const acts = drawerActs(...go);   // its follow-ups' Add a follow-up on the same row (#1296)
-  body.append(...present(fixes, cat?.part, links?.part, ...main, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+  body.append(...present(fixes, cat?.part, links?.part, ...main, docs?.part, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));

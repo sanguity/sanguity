@@ -16,7 +16,11 @@
    whatever the camera wrote (HEIC too); Done sends them as one document of pages, "Scanned pages". The pages are kept
    apart from the dialog's list, and like the list they don't change while an Add is on its way (ui.busy).
 
-   docAddOpen(files): the dialog (a sheet on a phone); docAddSend(files, opts): the send, for Scan pages too;
+   From a record's drawer (documents 3b, #1766: doc-links.js recDocsPart), docAddOpen(files, {link}): each document
+   added is linked to that record (the Add's link), and a file already here linked to it rather than refused (sent
+   with skip_known); once added, the drawer is drawn again (doc-links.js recDocsAdded), not the Documents tab shown.
+
+   docAddOpen(files, {link}): the dialog (a sheet on a phone); docAddSend(files, opts): the send, for Scan pages too;
    docAddResume(): Add → Add documents (#add-documents). Plain script, loaded by index.html after documents.js, and by
    sources.html for its Documents group (#1862); all files share one global scope. */
 "use strict";
@@ -50,7 +54,7 @@ const docAddFail = (status, detail, more = {}) => Object.assign(new Error(detail
 
 /* the files sent and added: one upload (or the one kept from a refusal, upload: {id, names}), then the Add.
    -> {added, skipped, upload}; a refusal throws {status, detail, known, upload} (upload kept only on Already here: a 409 with known) */
-async function docAddSend(files, {one = false, title = null, skip = false, upload = null} = {}) {
+async function docAddSend(files, {one = false, title = null, skip = false, upload = null, link = null} = {}) {
   const pid = docAddPid();
   const call = async (path, opts) => {
     let r;
@@ -73,8 +77,8 @@ async function docAddSend(files, {one = false, title = null, skip = false, uploa
   }
   try {
     const j = await call("documents/add", {method: "POST", body: JSON.stringify({upload: up.id, files: up.names, one: !!one,
-      title: title || null, skip_known: !!skip, at: docAddAt()})});
-    return {added: j.added || [], skipped: j.skipped || [], upload: up};
+      title: title || null, skip_known: !!skip, at: docAddAt(), ...(link ? {link} : {})})});
+    return {added: j.added || [], skipped: j.skipped || [], linked: Array.isArray(j.linked) ? j.linked : [], upload: up};
   } catch (e) {
     if (e.status === 409 && e.known?.length) e.upload = up;   // kept for Skip the ones already here (another 409, an upload's own, isn't one)
     else drop(up.id);
@@ -90,7 +94,7 @@ function docAddKnown(k, name = k.file) {
   return `${name} is already here: ${k.title || "a record with no title"}${t ? ", " + t : ""}`;
 }
 
-function docAddOpen(files = []) {
+function docAddOpen(files = [], {link = null} = {}) {
   if (!docAddPid() || !docAddCan() || typeof OFFLINE !== "undefined" && OFFLINE.on) return;
   if (docAddUI) { docAddPut(files); return; }   // open already: the files join the list
   const pick = el("input", {type: "file", id: "docAddPick", multiple: "", accept: DOC_ADD_ACCEPT, "aria-describedby": "docAddTypes"});
@@ -110,11 +114,11 @@ function docAddOpen(files = []) {
       el("label", {class: "btn pick", id: "docAddPickL"}, "Choose files", pick),
       el("span", {class: "doc-add-or", text: "or drop them here"}),
       el("p", {class: "hint", id: "docAddTypes", text: "PDF, JPEG or PNG"})),
-    count, list, how, msg, scan.first);
+    count, list, how, link ? el("p", {class: "hint", id: "docAddLinked", text: "Each document added is linked to this record and waits in the Inbox."}) : null, msg, scan.first);
   const d = phoneSheet("Add documents", body, el("div", {class: "sheet-foot"}, cancel, skip, go));
   d.id = "docAddDlg";
   d.classList.add("doc-add-dlg");
-  const ui = docAddUI = {d, pick, list, count, how, msg, go, skip, scan, files: [], kept: null, busy: false};
+  const ui = docAddUI = {d, pick, list, count, how, msg, go, skip, scan, files: [], kept: null, busy: false, link};
   const phone = () => { scan.box.hidden = !PHONE.matches; };   // (Scan pages on a phone only)
   phone();
   PHONE.addEventListener("change", phone);
@@ -226,7 +230,8 @@ async function docAddRun(ui, files, {one = false, title = null, skipping = false
   ui.msg.replaceChildren(); ui.skip.hidden = true;
   let got;
   try {
-    got = await docAddSend(files, {one, title, skip: skipping, upload: skipping ? ui.kept : null});
+    // (documents 3b) from a record's drawer: each added linked to it, and each already here linked instead of refused
+    got = await docAddSend(files, {one, title, skip: skipping || !!ui.link, upload: skipping ? ui.kept : null, link: ui.link?.rec || null});
   } catch (e) {
     if (docAddUI !== ui) {   // closed while it was on its way: the upload the server kept for Skip is discarded here
       if (e.status === 409 && e.upload) api(`profiles/${pid}/uploads/${e.upload.id}`, {method: "DELETE"}).catch(() => {});
@@ -249,7 +254,7 @@ async function docAddRun(ui, files, {one = false, title = null, skipping = false
     if (scan && ui.files.length) docScanReset(ui);   // the scanned pages added: the list's files stay for their own Add
     else { ui.d.close(); closed = true; }
   }
-  docAddDone(pid, got, closed);
+  docAddDone(pid, got, closed, ui.link);
 }
 /* Scan pages: the button, the camera's own picker, what was said, Take another and Done */
 function docScanBuild() {
@@ -324,12 +329,13 @@ async function docScanPage(file, n) {
   } finally { bmp.close(); }
 }
 
-/* added: the records read again and drawn in place (a profile that had none: its tabs, app.js recordsFirst), the
+/* added (from a record's drawer, link {rec, again, at}: doc-links.js recDocsAdded instead): the records read again and drawn in place (a profile that had none: its tabs, app.js recordsFirst), the
    Documents tab shown, and a toast; focus (the dialog closed by this Add: drawing the records again would leave it on
    the page's body) on the first document added's row, as a Delete puts it on the list (documents.js docFocusFirst) */
-async function docAddDone(pid, {added, skipped}, focus = false) {
+async function docAddDone(pid, {added, skipped, linked}, focus = false, link = null) {
   const n = added.length;
   if (typeof SgSources !== "undefined") return SgSources.docsAdded(pid, added, focus);   // on Sources: said there, with the way to them (#1862)
+  if (link && typeof recDocsAdded === "function") return recDocsAdded(pid, {added, skipped, linked}, link);   // (documents 3b) back to the record's drawer
   toast(!n ? "Nothing added: every file is already here." : n === 1 ? `Added ${added[0].title}.` : `Added ${n} documents.`);
   if (!n || !PROFILE || PROFILE.id !== pid) return;
   const r = await api(`profiles/${pid}/data`).catch(() => null);
