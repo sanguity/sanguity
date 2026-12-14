@@ -2468,7 +2468,7 @@ def profile_page_check(browser, base, cookies, check):
           "Settings keeps You and Install", ok and got["menu"] == ["Household", "|", "My records' profile", "Emergency card", "Sources", "|", "switch", "switch", "|", "New profile"]
           and got["page"] == ["/sharing.html?profile=1", "about", "About this person", "My records' profile: About this person · Sanguity"]
           and got["parts"] == ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs",
-                               "Dashboard", "Labs and ranges", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]
+                               "Dashboard", "Labs and ranges", "Document tags", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]
           and got["settings"] == ["You", "Install"], [got, errs])
     check("…Settings' This person addresses (#about, #dashboard, #labs, #insurance, #milestones, #profile, #activity, a part's) and the Sharing "
           "page's open each group there, the profile kept", ok and all(got[p] is True for p in got if ".html" in p), {p: v for p, v in got.items() if ".html" in p})
@@ -12183,7 +12183,7 @@ def main():
             groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
             check("under the CSP: the profile's page's scripts run (#1166; the Sharing page's before), with a sidebar of its groups in three parts, "
                   "About, Dashboard and labs, and Sharing (New profile is the profile menu's)", groups ==
-                  ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges",
+                  ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges", "Document tags",
                    "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]   # (the emergency card, #1126)
                   and strict.evaluate("!document.querySelector('#newProfile, #profNew')"), groups)
             check("no card of the profile's page shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
@@ -37237,7 +37237,7 @@ def main():
             groups = zb.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.textContent)")
             check("a viewer's profile page (#1166: the Sharing page before): its About and Dashboard and labs but no Rename or delete, then People, Calendar feed "
                   "and Visit summary only (#402: no Profile group holding only New profile; #1126: the emergency card)",
-                  groups == ["About this person", "Insurance cards", "Emergency card", "Milestones", "Dashboard", "Labs and ranges", "People", "Calendar feed", "Visit summary"], groups)
+                  groups == ["About this person", "Insurance cards", "Emergency card", "Milestones", "Dashboard", "Labs and ranges", "Document tags", "People", "Calendar feed", "Visit summary"], groups)
             zb.click("#setNav a[data-group=people]")
             people = zb.inner_text("#people")
             check("…who has access and as what, with Leave for themselves and no role menus, Remove or Share",
@@ -37523,7 +37523,7 @@ def main():
                                                  "Outside connections", "About"] if r == "admin" else []},   # (#1114: Lab name matches, the profile's card; #1153)
                            "install": None if r == "admin" else [403] * 6,   # (the admin's: refused too here, till they have a second factor, #75)
                            "profile parts": {"About": ["About this person", "Insurance cards", "Emergency card", "Milestones"] + (["Rename or delete"] if r in ("admin", "owner") else []),
-                                             "Dashboard and labs": ["Dashboard", "Labs and ranges"], "Sharing": share1166.get(r, share1166["admin"])}}
+                                             "Dashboard and labs": ["Dashboard", "Labs and ranges", "Document tags"], "Sharing": share1166.get(r, share1166["admin"])}}
                        for r in ("admin", "owner", "editor", "viewer")}
             check("one Settings page (#991): for an admin, an owner, an editor and a viewer, the profile menu has the profile's own page (#1166), its Emergency card, Sources and New profile, your "
                   "menu Settings, Getting started, the theme and Log out (no Account, Display, Admin, About this person or Edit tabs…); Settings "
