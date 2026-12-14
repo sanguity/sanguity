@@ -297,7 +297,7 @@ const OFFLINE = {on: false, copy: null};   // on: showing the kept copy, without
     // requests failing together each come here; shown again: the listener above)
     clearTimeout(offlineView.ends);
     (function ends() { if (Date.now() >= c.ends * 1000) sgSignedOut(); else offlineView.ends = setTimeout(ends, Math.min(3600000, c.ends * 1000 - Date.now() + 1000)); })();
-    const loadedOn = () => `${c.profile.name}, as loaded on ${fmtDT(c.loaded)}. `, when = document.createTextNode(loadedOn());
+    const loadedOn = () => `${plainText(c.profile.name)}, as loaded on ${fmtDT(c.loaded)}. `, when = document.createTextNode(loadedOn());
     banner(el("strong", {text: "Offline · read-only. "}),
       when, el("span", {class: "why", text: "Changes, documents, imports, settings and your account need the server; they come back when you're online."}));
     // in their date format, the copy's (dates.js, loaded by the time a request fails, reads it from settings/user: #428)

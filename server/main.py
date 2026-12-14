@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -752,17 +752,18 @@ def setup(body: Setup, request: Request, response: Response, db=Depends(get_db))
         owned = accounts.claim_unowned(db, uid)   # the records already on this server
         first = {"id": uid, "username": body.username.strip()}
         activity.log(db, "setup", first, ip=_client_ip(request))
-        label = (body.profile_name or "").strip()[:80]
+        label = bidi.strip(body.profile_name or "").strip()[:80]   # (#1818) shown as typed
+        label_or_user = label or bidi.strip(body.username).strip()[:80] or prof.DEFAULT_NAME
         if owned and (label or prof.DEFAULT_NAME == db.execute("SELECT name FROM profiles WHERE id=?", (owned[0],)).fetchone()["name"]):
             # the records already here are named as asked; left empty, after the username, as setup says (#492), unless
             # they had a name of their own (only the setup build's are "My records")
-            db.execute("UPDATE profiles SET name=? WHERE id=?", (label or body.username.strip(), owned[0]))
+            db.execute("UPDATE profiles SET name=? WHERE id=?", (label_or_user, owned[0]))
         elif not owned:
             # a fresh install (#1101: it starts empty): this first profile is the setup build's, as bootstrap's was, so
             # the records a sources.json brings later (setup rebuild) load into it. Not the receiver's own summary
             # (slot ""): the receiver writes an empty one as it starts, which would be records here, and the guide
             # wouldn't open; a phone gets a secret and a summary of the profile's own (Sources → Phone and watch)
-            pid = prof.create_profile(db, label or body.username.strip(), owner_id=uid,
+            pid = prof.create_profile(db, label_or_user, owner_id=uid,
                                       linked_build=not dbm.meta_get(db, "build_unlinked"))
             activity.log(db, "create", first, pid, ip=_client_ip(request))
             watch_keys.retire_unused(db)   # (#1103) no phone used the install's single secret: none to keep taking
@@ -1772,7 +1773,7 @@ class ProfileIn(BaseModel):
 
 
 def _profile_name(name):
-    name = (name or "").strip()
+    name = bidi.strip(name or "").strip()   # (#1818) a right-to-left override would show the name other than as typed
     if not 1 <= len(name) <= 80:
         raise HTTPException(400, "Profile names are 1 to 80 characters.")
     if not sec.valid_utf8(name):

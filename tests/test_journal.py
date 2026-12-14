@@ -353,6 +353,87 @@ class Journal(unittest.TestCase):
         db.close()
         self.assertEqual(len(self.data()["journal"]), 1)
 
+    def test_direction_controls_are_left_out(self):   # #1818
+        """Journal text typed with a right-to-left override (or another direction control) is kept without it, so the
+        page shows it as typed: an entry's title, note, medication and group, an entry changed, a group logged in one go,
+        the symptom groups setting, a photo's description and its spot's name (named on an entry, or renamed), and an
+        entry put back from Export everything. Right-to-left letters themselves are kept."""
+        o = "\u202e"
+        self.put_groups([{"name": f"Mig{o}raine 1818", "symptoms": [f"Head{o}ache", "\u2066Nausea\u2069"]}])
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/settings").json()["journal"]["groups"],
+                         [{"name": "Migraine 1818", "symptoms": ["Headache", "Nausea"]}])
+        sent = self.photo(JPEG)
+        jid = self.add(kind="side_effect", t="2026-04-03", title=f"Rash{o} hsar", severity=4, note=f"Itchy{o} \u200fyhcti",
+                       med=f"Fictorin{o} 5 mg tablet", group=f"Mig{o}raine 1818",
+                       photos=[{"id": sent["id"], "alt": f"Patch{o} 1818", "spot": f"Left{o} forearm"}])["id"]
+        nid = self.add(kind="note", t="2026-04-04", note="ملاحظة\u061c 1818 \u05d4\u05e2\u05e8\u05d4")["id"]
+        self.add(status=400, kind="note", t="2026-04-05", note=o + "\u2066")   # only controls: nothing written
+        got = {e["id"]: e for e in self.robin.get(self.url()).json()["entries"]}
+        self.assertEqual({k: got[jid][k] for k in ("title", "note", "med", "group")},
+                         {"title": "Rash hsar", "note": "Itchy yhcti", "med": "Fictorin 5 mg tablet", "group": "Migraine 1818"})
+        self.assertEqual((got[jid]["photos"][0]["alt"], got[jid]["photos"][0]["spot"]["name"]), ("Patch 1818", "Left forearm"))
+        self.assertEqual(got[nid]["note"], "ملاحظة 1818 \u05d4\u05e2\u05e8\u05d4", "right-to-left letters kept")
+        # changed, and a group logged in one go
+        r = self.lee.put(self.url(f"/{nid}"), json={"kind": "note", "t": "2026-04-04", "title": f"Day{o} 1818", "note": f"Better{o} now"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        r = self.lee.post(f"/api/profiles/{self.pid}/journal/group", headers=H,
+                          json={"group": f"Mig{o}raine 1818", "t": "2026-04-06", "note": f"Dark{o} room", "items": [{"title": f"Head{o}ache", "severity": 5}]})
+        self.assertEqual(r.status_code, 201, r.text)
+        sid = got[jid]["photos"][0]["spot"]["id"]
+        r = self.lee.put(f"/api/profiles/{self.pid}/journal/spots/{sid}", json={"name": f"Fore{o}arm 1818"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = self.robin.get(self.url()).json()["entries"]
+        said = json.dumps(got, ensure_ascii=False)
+        self.assertNotRegex(said, "[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+        self.assertEqual([(e["title"], e["note"]) for e in got if e["t"] >= "2026-04-04"],
+                         [("Day 1818", "Better now"), ("Headache", "Dark room")])
+        self.assertIn("Forearm 1818", said)
+        # put back from Export everything: one written with the controls (a hand-made or older data.json) is kept without them
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                n = export.restore(db, self.pid, {"journal": [
+                    {"kind": "symptom", "t": "2026-04-07", "title": f"Cough{o} 1818", "severity": 2, "note": f"Dry{o} hguoc", "med": f"Example{o}mab",
+                     "by": "robin", "at": "2026-04-07T08:00:00",
+                     "photos": [{"file": "journal/photos/1.jpg", "alt": f"Throat{o} 1818", "spot": {"name": f"Thr{o}oat"}}]}]},
+                    lambda f: JPEG, [])
+        finally:
+            db.close()
+        self.assertEqual(n["journal"], 1)
+        back = next(e for e in self.robin.get(self.url()).json()["entries"] if e["t"] == "2026-04-07")
+        self.assertEqual((back["title"], back["note"], back["med"], back["photos"][0]["alt"], back["photos"][0]["spot"]["name"]),
+                         ("Cough 1818", "Dry hguoc", "Examplemab", "Throat 1818", "Throat"))
+
+    def test_a_medication_whose_title_has_a_direction_control(self):   # #1818, review
+        """An imported medication whose title holds a direction control (U+200F) is still picked for a side effect: the
+        entry keeps the title without it. One linked to it before #1818 (stored with the control) saves again, and a
+        group of only direction controls is no group."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            iid = records.store(db, self.pid, {"events": [{"id": "m", "t": "2026-03-05T08:00:00", "k": "med", "title": "Rtlomab\u200f 1818",
+                                                           "key": "fhir:MedicationRequest/fict-1818"}], "details": {}, "labs": [], "costs": []},
+                                "upload", fmt="fhir")
+        db.close()
+        self.addCleanup(lambda: (lambda d: (records.drop(d, self.pid, [iid]), d.close()))(dbm.connect()))
+        self.assertIn("Rtlomab\u200f 1818", self.robin.get(self.url()).json()["medications"])
+        for sent in ("Rtlomab\u200f 1818", "Rtlomab 1818"):
+            j = self.add(kind="side_effect", t="2026-04-03", title="Nausea", severity=2, med=sent)
+            self.assertEqual(j["journal"][0]["med"], "Rtlomab 1818", sent)
+        self.add(status=400, kind="side_effect", t="2026-04-03", title="Nausea", severity=2, med="Rtlomab 18")
+        # linked before #1818, the control kept: saved again as it is
+        db = dbm.connect()
+        with dbm.transaction(db):
+            old = journal.add(db, self.pid, {"id": None, "username": "robin"}, {"kind": "side_effect", "t": "2026-04-04", "title": "Rash",
+                                                                                "severity": 1, "note": "", "med": "Rtlomab\u200f 1818"})
+        db.close()
+        r = self.lee.put(self.url(f"/{old}"), json={"kind": "side_effect", "t": "2026-04-04", "title": "Rash", "severity": 3,
+                                                    "med": "Rtlomab\u200f 1818"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["journal"][0]["med"], "Rtlomab 1818")
+        g = f"/api/profiles/{self.pid}/journal/group"
+        r = self.robin.post(g, json={"group": "\u202e\u2066", "t": "2026-04-05", "items": [{"title": "Headache", "severity": 2}]}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Say which group this is."))
+
     def test_in_export(self):
         self.add(kind="symptom", t="2026-04-03", title="Headache", severity=6, note=SECRET)
         self.add(kind="note", t="2026-04-04", note="Fictional note for the export")

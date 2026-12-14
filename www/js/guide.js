@@ -202,7 +202,7 @@
     if (P && P.role === "viewer") {   // no steps of theirs: its owners and editors set it up
       steps = [{id: "view", title: P.name}];
       $("#guideSteps").hidden = true;
-      $("#viewSays").textContent = `You can view ${P.name}. Its owners and editors bring in its records and set up its phone, and what they add appears here for you too.`;
+      $("#viewSays").textContent = `You can view ${plainText(P.name)}. Its owners and editors bring in its records and set up its phone, and what they add appears here for you too.`;
       $("#step-view .guide-later").hidden = !ME.may_create_profiles;   // (#1001: an admin's alone, on this server)
       drawFor();
       show("view");
@@ -223,7 +223,7 @@
       $("#nameGo").textContent = "Create a profile";
       $("#guideTitle").textContent = making && ME.profiles.length ? "A new profile" : "Getting started";
     } else {
-      $("#profName").value = P.name;
+      $("#profName").value = plainText(P.name);   // (#1818) as typed, without direction controls
       done.name = true;   // named when it was made (setup asked): renamed here if wanted, never asked again (#290)
       setGuide("shown", true);   // seen: not opened by itself again (kept as it is once done or skipped)
       nameGo();

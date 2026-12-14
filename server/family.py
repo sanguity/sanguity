@@ -20,6 +20,8 @@ Facts only: nothing here works out a risk or reads anything into them.
 """
 import hashlib, json, re, secrets
 
+from . import bidi
+
 OWN = "own:"
 _OWN_KEY = re.compile(r"^own:[0-9a-f]{8,32}$")
 MAX = {"relation": 100, "name": 100, "condition": 200, "onset": 40, "deathAge": 40, "note": 2000}
@@ -44,6 +46,7 @@ def _line(v, k, what):
         return ""
     if not isinstance(v, str):
         raise EntryError(f"The {what} must be text.")
+    v = bidi.strip(v)   # (#1818) a right-to-left override would show a relative's name other than as typed
     v = v.strip() if k == "note" else " ".join(v.split())
     if len(v) > MAX[k]:
         raise EntryError(f"The {what} is too long (at most {MAX[k]} characters).")

@@ -261,6 +261,39 @@ class InTheRecords(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((mine(self.data(pid))["name"], mine(self.data(pid))["note"]), ("Joanna", "Fictional"))
 
+    def test_direction_controls_are_left_out(self):   # #1818
+        """A relative's entry typed with a right-to-left override (or another direction control) is kept without it, so
+        the page shows it as typed: added, changed, and put back from Export everything. Right-to-left letters are kept."""
+        o = "\u202e"
+        pid = self.profile("Family bidi (fictional)")
+        p = f"/api/profiles/{pid}"
+        r = self.c.post(p + "/family/own", headers=H, json={"relation": f"Sis{o}ter", "name": f"Jo{o} 1818", "status": "deceased",
+                                                             "deathAge": f"4{o}0", "note": f"Fic{o}tional \u2066note\u2069",
+                                                             "conditions": [{"name": f"Mig{o}raine", "onset": f"1{o}6"}]})
+        self.assertEqual(r.status_code, 201, r.text)
+        eid = r.json()["id"]
+        own = next(x for x in self.data(pid)["familyHistory"] if x.get("own"))
+        self.assertEqual((own["relation"], own["name"], own["deathAge"], own["note"], own["conditions"]),
+                         ("Sister", "Jo 1818", "40", "Fictional note", [{"name": "Migraine", "onset": "16"}]))
+        self.assertEqual(self.c.post(p + "/family/own", headers=H, json={"relation": o + "\u200e"}).status_code, 400, "only controls: no relative")
+        r = self.c.put(f"{p}/family/own/{eid}", headers=H, json={"relation": "Sister", "name": f"\u05d9\u05d5{o} 1818",
+                                                                  "conditions": [], "was": own["own"]["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        own = next(x for x in self.data(pid)["familyHistory"] if x.get("own"))
+        self.assertEqual(own["name"], "\u05d9\u05d5 1818", "right-to-left letters kept")
+        db = dbm.connect()
+        try:
+            other = profiles.create_profile(db, "Family bidi restored (fictional)", owner_id=self.uid)
+            with dbm.transaction(db):
+                n = export.restore(db, other, {"familyEntries": [{"key": "own:0123456789abcdef", "own": True, "relation": f"Bro{o}ther",
+                                                                  "name": f"Al{o} 1818", "conditions": [{"name": f"Asth{o}ma"}]}]},
+                                   lambda f: None, [])
+        finally:
+            db.close()
+        self.assertEqual(n["familyEntries"], 1)
+        back = next(x for x in self.data(other)["familyHistory"] if x.get("own"))
+        self.assertEqual((back["relation"], back["name"], back["conditions"]), ("Brother", "Al 1818", [{"name": "Asthma"}]))
+
     def test_summary_fhir_export_and_export_everything(self):
         from pypdf import PdfReader
         pid = self.profile("Family summary (fictional)")

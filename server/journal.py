@@ -36,7 +36,7 @@ in another tab or by someone else. A change from a page read before never delete
 """
 import hashlib, json, re
 
-from . import clock, crypto, journal_photos as photos_store
+from . import bidi, clock, crypto, journal_photos as photos_store
 
 KINDS = ("note", "symptom", "side_effect", "mood")
 LABEL = {"note": "Note", "symptom": "Symptom", "side_effect": "Side effect", "mood": "Mood"}
@@ -74,7 +74,7 @@ def _text(v, limit, what):
         return ""
     if not isinstance(v, str):
         raise JournalError(f"The {what} must be text.")
-    v = v.strip()
+    v = bidi.strip(v).strip()   # (#1818) a right-to-left override would show it other than as typed
     if len(v) > limit:
         raise JournalError(f"The {what} is too long (at most {limit} characters).")
     return v
@@ -176,7 +176,8 @@ def check(db, pid, e, keep_med=None, jid=None):
     severity = e.get("severity")   # none: not rated (the slider left alone, #1362)
     if severity is not None and (isinstance(severity, bool) or not isinstance(severity, int) or not 0 <= severity <= 10):
         raise JournalError("Severity is a whole number from 0 (none) to 10 (worst).")
-    if med and med != keep_med and med not in medications(db, pid):
+    # (#1818) med is without direction controls (_text): matched so against the list, whose titles the records may give with them
+    if med and med != bidi.strip(keep_med or "") and med not in {bidi.strip(m) for m in medications(db, pid)}:
         raise JournalError("Pick the medication from this profile's medication list.")
     if where:
         extra["where"] = where
@@ -194,7 +195,7 @@ def check_group(db, pid, e):
     if len(items) > GROUP_SYMPTOMS_MAX:
         raise JournalError(f"A group can have at most {GROUP_SYMPTOMS_MAX} symptoms.")
     group = e.get("group")
-    if not isinstance(group, str) or not group.strip():
+    if not isinstance(group, str) or not bidi.strip(group).strip():   # (#1818) only direction controls: no name
         raise JournalError("Say which group this is.")
     out = []
     for i in items:

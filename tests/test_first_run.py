@@ -600,6 +600,49 @@ const out = {};
         self.assertIn("build_opener(u.ProxyHandler({}))", check)
         self.assertNotIn("u.urlopen(", check)
 
+    def test_8_a_profile_name_is_kept_without_direction_controls(self):   # #1818
+        """A profile's name typed with a right-to-left override (or another direction control) is kept without it, so
+        it shows as typed: named at first-run setup (the records already here), made, renamed, and made on the command
+        line. One only of controls is no name. Right-to-left letters themselves are kept. (Last: it starts setup again.)"""
+        o = "\u202e"
+        db = dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            if not db.execute("SELECT 1 FROM profiles").fetchone():
+                prof.create_profile(db, "Kept (fictional)")
+            dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
+        finally:
+            db.close()
+        sec.throttle.clear(*list(sec.throttle._fails))
+        c = client()
+        r = c.post("/api/setup", json={"code": CODE, "username": "rob", "password": PW, "profile_name": f"Ro{o}bin \u20661818\u2069"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        names = lambda: {p["id"]: p["name"] for p in c.get("/api/me").json()["profiles"]}   # noqa: E731
+        self.assertIn("Robin 1818", names().values(), "named at setup")
+        r = c.post("/api/profiles", json={"name": f"Kim{o} 1818"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        pid = r.json()["id"]
+        self.assertEqual(names()[pid], "Kim 1818")
+        self.assertEqual(c.post("/api/profiles", json={"name": o + "\u200f"}, headers=H).status_code, 400, "only controls: no name")
+        self.assertEqual(c.patch(f"/api/profiles/{pid}", json={"name": f"\u0643\u064a\u0645{o} 1818"}, headers=H).status_code, 200)
+        self.assertEqual(names()[pid], "\u0643\u064a\u0645 1818", "renamed; right-to-left letters kept")
+        self.assertEqual(c.patch(f"/api/profiles/{pid}", json={"name": "\u2067"}, headers=H).status_code, 400, "only controls: no name")
+        with contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["create-profile", f"Lee{o} 1818", "rob"])
+        self.assertIn("Lee 1818", names().values(), "made on the command line")
+        # (review) no name given at setup: the records here are named after the username, without its controls
+        db = dbm.connect()
+        try:
+            db.execute("DELETE FROM users")
+            db.execute("UPDATE profiles SET name=?", (prof.DEFAULT_NAME,))   # the setup build's name: setup names them
+            dbm.meta_set(db, "setup_code", sec.token_hash(CODE))
+        finally:
+            db.close()
+        c = client()
+        r = c.post("/api/setup", json={"code": CODE, "username": f"{o}2bor", "password": PW}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn("2bor", names().values(), "named after the username, as typed")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -69,7 +69,7 @@
 """
 import json, os, sys, zipfile
 
-from . import accounts, activity, atrest, backup, config, crypto, db as dbm, demo, doccat, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
+from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
 
 
 APPLE_HEALTH_MAX_BYTES = 16 * 2**30   # export.xml, unzipped: far above a decade of a watch's records
@@ -181,7 +181,7 @@ def share(db, pid, u, role):
 
 def create_profile(db, name, u):
     """create-profile's profile: a new, empty one named name, owned by u (its users row), logged. Returns its id."""
-    pid = prof.create_profile(db, name.strip()[:80] or "Profile", owner_id=u["id"])
+    pid = prof.create_profile(db, bidi.strip(name).strip()[:80] or "Profile", owner_id=u["id"])   # (#1818) shown as typed
     activity.log(db, "create", profile_id=pid, actor=activity.COMMAND_LINE)
     return pid
 
@@ -639,7 +639,7 @@ def _command(db, argv):
     elif cmd == "create-profile" and len(args) == 2:
         u = _user(db, args[1])
         pid = create_profile(db, args[0], u)
-        print(f"Created profile {pid}, \"{args[0].strip()[:80]}\", owned by {u['username']}.")
+        print(f"Created profile {pid}, \"{bidi.strip(args[0]).strip()[:80]}\", owned by {u['username']}.")
     elif cmd == "link-build" and args:
         pid = int(args[0])
         if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():

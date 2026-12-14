@@ -327,7 +327,7 @@ const SgNav = (() => {
     const name = el("span", {class: "profile-name", text: p.name});
     // (#1272) its initials, a circle before the name in the sidebar and the rail's button in place of the name and role
     // (app.css), which are still its name: drawn from data-i, so they're no part of its words
-    const words = p.name.trim().split(/\s+/).filter(Boolean), initials = (words.length > 1 ? [words[0], words.at(-1)] : words).map(w => [...w][0]).join("");
+    const words = plainText(p.name).trim().split(/\s+/).filter(Boolean), initials = (words.length > 1 ? [words[0], words.at(-1)] : words).map(w => [...w][0]).join("");
     const init = el("span", {class: "profile-init", "aria-hidden": "true", "data-i": (initials || "?").toUpperCase()});
     // the name over its role in the sidebar ("owner · switch" there while there's another profile to switch to)
     prof.btn.classList.toggle("profile-many", known.length > 1);
@@ -337,7 +337,7 @@ const SgNav = (() => {
     radios.replaceChildren(...(known.length < 2 ? [] : [head("Switch profile"), ...known.map(x => el("button", {class: "menu-item", role: "menuitemradio",
       type: "button", tabindex: "-1", "data-pid": x.id}, icon("check"), x.name, el("span", {class: "menu-note", text: role(x)})))]));
     sayAlone();   // (#1677) and the separator over the list, or over that line
-    pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(p.name)} profile`;   // (#1166) its page, by its name (util.js)
+    pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(plainText(p.name))} profile`;   // (#1166) its page, by its name (util.js)
     railTips();
     mark();
     for (const a of header.querySelectorAll("a[href]")) carry(a, p.id);

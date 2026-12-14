@@ -14,7 +14,7 @@ the tables at start-up, then deletes it (#934).
 import contextlib, json, logging, os, secrets, shutil, threading
 from urllib.parse import quote
 
-from . import activity, config, crypto, db as dbm, edits, milestones, records, settings
+from . import activity, bidi, config, crypto, db as dbm, edits, milestones, records, settings
 
 log = logging.getLogger("sanguity.profiles")   # (#1065) where it failed, never the message (main.QuietTracebacks)
 _lock = threading.Lock()
@@ -566,7 +566,7 @@ def create_profile(db, name, owner_id=None, linked_build=False, watch_file=None)
     if (top := watch_keys.leftover_ids(db)):
         _count_past(db, top)
     cur = db.execute("INSERT INTO profiles(name, created, linked_build, watch_file) VALUES(?, ?, ?, ?)",
-                     (name, dbm.now(), int(linked_build), watch_file))
+                     (bidi.strip(name), dbm.now(), int(linked_build), watch_file))   # (#1818) shown as typed
     pid = cur.lastrowid
     if owner_id is not None:
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (owner_id, pid))

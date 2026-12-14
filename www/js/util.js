@@ -855,7 +855,7 @@ function sayIn(m, text, bad = false, {repeat = true, say = true} = {}) {
   if (!m) return;
   if (m.getAttribute("role") === "status") m.removeAttribute("role");
   const was = m.textContent;
-  m.replaceChildren(...[].concat(text == null ? [] : text));
+  m.replaceChildren(...[].concat(text == null ? [] : text).map(t => typeof t === "string" ? plainText(t) : t));   // (#1818) a name in it shown as typed
   m.classList.toggle("bad", !!bad);
   if (say && m.textContent && (repeat || m.textContent !== was)) announce(m.textContent, {error: !!bad});
   if (was && m.textContent !== was) announce.unsay(was);   // (#1744: the old words, an error say, aren't left to be heard beside the new)
