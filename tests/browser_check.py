@@ -11279,6 +11279,178 @@ def doc_tags_1401_check(check, browser, base, cookies):
     return errs
 
 
+DOC_LINKS_ROWS = "[...document.querySelectorAll('#docLinks li')].map(li => [li.querySelector('.link-open, .link-t').textContent, [...li.querySelectorAll('.link-from, .link-here, .link-gone')].map(s => s.textContent), !!li.querySelector('.link-un')])"
+
+
+def doc_links_drawer_check(check, browser, base, cookies):
+    """(documents 3b, #1766) A document's drawer: Linked records, as the owner whose cookies are given, on a new profile
+    of their own (deleted after) with two fictional PDFs added, a follow-up and a bill typed in. The letter's drawer lists
+    its own record, "From the import" and "This record", with Unlink. + Link a record opens "Link a record" (a labelled
+    search, the results a radio group): a follow-up chosen with the pointer (focus to Link), linked, "Linked." with Undo,
+    which takes it off. By keyboard alone: Enter on + Link a record, focus in the search, typing, ArrowDown twice, Enter:
+    the second result linked, focus back on + Link a record. Unlink: "Unlinked.", Undo brings the row back with focus
+    on its Unlink. Axe light and dark with the drawer and with the picker open; 320 px fits both. A viewer of the
+    profile: the links listed, no + Link a record, no Unlink. Returns script errors."""
+    errs, name, pid, viewer, sdb, c2, held = [], "Lin 1766 (fictional)", None, None, None, None, {}
+    vname, vpw = "vi1766", "viewer of the links check 1766"
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    titles = ["letter 1766", "receipt 1766"]
+    fu, bill = "Book the eye test 1766 (fictional)", "Corner Pharmacy 1766 (fictional)"
+
+    def rows():
+        return js(DOC_LINKS_ROWS)
+
+    def toast_said(text):
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes({json.dumps(text)})", timeout=10000)
+
+    def open_letter(pg):
+        pg.click(f"#docList .doc-row[data-doc='{docs[titles[0]]}']")
+        pg.wait_for_selector("#drawer.open #docLinks ul", timeout=15000)
+
+    try:
+        pid = docs1401_profile(page, base, name, titles, held)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        made = js(f"""async () => {{
+            const f = await api('profiles/{pid}/followups', {{method: 'POST', body: JSON.stringify({{text: {json.dumps(fu)}, due: '2026-12-20'}})}});
+            const b = await api('profiles/{pid}/costs/bills', {{method: 'POST', body: JSON.stringify({{service: '2026-11-11', provider: {json.dumps(bill)}, amount: 12.5}})}});
+            return [f.status, b.status]; }}""")
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        open_letter(page)
+        first = [js("document.getElementById('docLinksHead').textContent"), rows()]
+        check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “From the import” and "
+              "“This record”, with Unlink",
+              made == [201, 201] and first[0] == "Linked records" and len(first[1]) == 1 and first[1][0][0].startswith(titles[0])
+              and first[1][0][1] == ["From the import", "This record"] and first[1][0][2], [made, first])
+
+        # ---- Link with the pointer, then Undo
+        page.click("#docLinkAdd")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        dlg = js("""(d => [d.querySelector('h2').textContent, document.activeElement.id, d.querySelector('label[for=recPickQ]').textContent,
+            d.querySelector('#recPickR').tagName, d.querySelector('#recPickR > legend').textContent, d.querySelectorAll('#recPickR input[type=radio]').length > 0,
+            d.querySelectorAll('#recPickR button').length])(document.querySelector('dialog.rec-pick-dlg'))""")
+        page.fill("#recPickQ", "nothing like this 1766")
+        none = js("document.getElementById('recPickR').textContent")
+        page.fill("#recPickQ", "eye test 1766")
+        page.click("#recPickR label.rec-pick-row >> nth=0")
+        to_go = js("document.activeElement.id")
+        page.click("#recPickGo")
+        toast_said("Linked.")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 2", timeout=10000)
+        linked = [rows(), js("document.activeElement.id")]
+        page.click("#sgToasts button:text-is('Undo') >> nth=-1")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 1", timeout=10000)
+        server = js(f"api('profiles/{pid}/documents').then(r => r.json()).then(j => j.docs.find(d => d.doc === {json.dumps(docs[titles[0]])}).links.length)")
+        check("…+ Link a record opens “Link a record”, focus in its labelled search “Search records”, the results a radio group (a fieldset "
+              "named “Link a record”, no buttons); “No records match.” for nothing; a result clicked moves focus to Link; linked, “Linked.”, "
+              "the follow-up listed with Unlink and focus back on + Link a record; Undo takes it off, as the server keeps it",
+              dlg == ["Link a record", "recPickQ", "Search records", "FIELDSET", "Link a record", True, 0] and "No records match." in none
+              and to_go == "recPickGo" and len(linked[0]) == 2 and linked[0][1][0].startswith(fu) and linked[0][1][1] == [] and linked[0][1][2]
+              and linked[1] == "docLinkAdd" and server == 1, [dlg, none, to_go, linked, server])
+
+        # ---- keyboard alone: Enter on + Link a record, type, ArrowDown twice, Enter
+        js("document.getElementById('docLinkAdd').focus()")
+        page.keyboard.press("Enter")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        at_search = js("document.activeElement.id")
+        page.keyboard.type("1766")
+        page.keyboard.press("ArrowDown")
+        one = js("[document.activeElement.type, document.activeElement.checked]")
+        page.keyboard.press("ArrowDown")
+        chosen = js("""(r => [r.type, r.checked, r.closest('label').querySelector('.rec-pick-t').textContent])(document.activeElement)""")
+        page.keyboard.press("Enter")
+        toast_said("Linked.")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 2", timeout=10000)
+        kb = [rows(), js("document.activeElement.id")]
+        check("…by keyboard alone: Enter on + Link a record, focus in the search, typed, ArrowDown to the first result (chosen), ArrowDown "
+              "to the next (chosen), Enter links it, focus back on + Link a record",
+              at_search == "recPickQ" and one == ["radio", True] and chosen[:2] == ["radio", True]
+              and any(r[0].startswith(chosen[2]) for r in kb[0]) and kb[1] == "docLinkAdd", [at_search, one, chosen, kb])
+
+        # ---- Unlink, then Undo: the row back, focus on its Unlink
+        page.click("#docLinks li:nth-child(2) .link-un")
+        toast_said("Unlinked.")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 1", timeout=10000)
+        after = js("document.activeElement.id || document.activeElement.className")
+        page.click("#sgToasts button:text-is('Undo') >> nth=-1")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 2", timeout=10000)
+        page.wait_for_timeout(300)
+        back = js("(a => [a.textContent, a.closest('li')?.querySelector('.link-open, .link-t')?.textContent])(document.activeElement)")
+        check("…Unlink: “Unlinked.”, the row gone, focus on + Link a record; Undo brings it back, focus on its own Unlink",
+              after == "docLinkAdd" and back[0] == "Unlink" and back[1].startswith(chosen[2]), [after, back])
+
+        # ---- axe, light and dark, the drawer and the picker; 320 px
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Linked records, drawer, {theme}")[0]
+            page.click("#docLinkAdd")
+            page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+            found += axe_check(page, f"Link a record, {theme}")[0]
+            page.keyboard.press("Escape")
+            page.wait_for_selector("dialog.rec-pick-dlg", state="detached", timeout=5000)
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(400)
+        found += phone_fits(page, "Linked records, 320 px")
+        page.click("#docLinkAdd")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        page.wait_for_timeout(250)
+        found += phone_fits(page, "Link a record, 320 px")
+        page.keyboard.press("Escape")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in Linked records and in Link a record, light and dark; both fit 320 px", not found, found)
+
+        # ---- a viewer: the links, no + Link a record, no Unlink
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        viewer = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (vname, security.hash_password(vpw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (viewer, pid))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        docs1401_console(p2, errs)
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", vname)
+        p2.fill("#p", vpw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.goto(base + f"/?profile={pid}#documents")
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        open_letter(p2)
+        seen = p2.evaluate(f"[{DOC_LINKS_ROWS}, !!document.getElementById('docLinkAdd'), document.querySelectorAll('#docLinks .link-un, #docLinks button:not(.link-open)').length]")
+        check("…a viewer of the profile sees the two linked records, with no + Link a record and no Unlink in the page",
+              len(seen[0]) == 2 and not any(r[2] for r in seen[0]) and seen[1] is False and seen[2] == 0, seen)
+    except Exception as e:
+        check("Linked records in a document's drawer (documents 3b, #1766) ran", False, stopped(e))
+    finally:
+        if c2 is not None:
+            c2.close()
+        if viewer is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
+                sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  doc_links_drawer_check: couldn't remove the viewer's account: {e}")
+        if sdb is not None:
+            sdb.close()
+        if held.get("pid"):
+            try:
+                docs1401_gone(page, base, held["pid"], name)
+            except Exception as e:
+                check("…(documents 3b, #1766) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def sources_drop_1863_check(check, browser, base, cookies):
     """(#1863) a drop on Sources, as the owner whose cookies are given, on a new profile of their own (deleted after):
     with the Documents group shown, a PDF dropped goes to Add documents (doc-add.js), not to Upload files, the veil
@@ -33118,6 +33290,9 @@ def main():
             check("…and no script fails in the bulk bar and the zip (documents 3, #1401)", not errs1401b, errs1401b)
             errs1401c = doc_tags_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Document tags and the Timeline's tag filter (documents 3, #1401)", not errs1401c, errs1401c)
+            # ---- (documents 3b, #1766) a document's drawer: Linked records, the record picker, a viewer's view
+            errs1766 = doc_links_drawer_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a document's Linked records (documents 3b, #1766)", not errs1766, errs1766)
             # ---- (#1863) a drop on Sources with the Documents group shown: Add documents, its veil saying so
             errs1863 = sources_drop_1863_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a drop on Sources → Documents (#1863)", not errs1863, errs1863)
