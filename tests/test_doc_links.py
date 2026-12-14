@@ -5,7 +5,7 @@ keyed hash of it (doccat.rec_hash), a person's link made and taken off, a link t
 
   python3 tests/test_doc_links.py
 """
-import contextlib, io, json, os, sys, tempfile, unittest
+import contextlib, io, json, os, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, costplan, crypto, db as dbm, doccat, documents, edits, followups, history, journal  # noqa: E402
-from server import doc_add, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, uploads  # noqa: E402
+from server import doc_add, export, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, share_links, uploads  # noqa: E402
 
 db = None
 
@@ -945,6 +945,151 @@ class Deletion(unittest.TestCase):
         self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (pid,)).fetchone()[0], 1)
         prof.delete_profile(db, pid)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+
+
+class ExportRestore(unittest.TestCase):
+    """Task 6: Export everything carries the links (data.json's docLinks, each by its document's key and its record's
+    reference) and loading it puts them back, a record Sanguity keeps itself by the id its row is written with (or the
+    row found here); a link whose record isn't brought is dropped and counted. A damaged part is refused whole, in
+    words. A share link carries none."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.pid = prof.create_profile(db, "Lee (fictional)", owner_id=ROBIN["id"])
+        cls.events = [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Letter from Dr. Lin", "key": LETTER},
+                      {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0100", "key": LONE},
+                      {"id": 3, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit", "key": VISIT}]
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "export-set"), cls.events,
+                                                  {"letter.pdf": b"%PDF-1.4 a fictional letter", "scan.pdf": b"%PDF-1.4 a fictional scan"},
+                                                  {3: {"type": "file", "url": "letter.pdf"}}))
+        pid = cls.pid
+        with dbm.transaction(db):
+            # one of each record Sanguity keeps itself, a second follow-up first so the linked one's id isn't 1
+            followups.add(db, pid, ROBIN, {"text": "Call the clinic", "done": False, "due": "2026-11-10"})
+            cls.own = {"bill": costplan.save_bill(db, pid, ROBIN, costplan.check_bill(
+                           {"service": DAY, "provider": "Harbor Dental (fictional)", "amount": 80})),
+                       "plan": costplan.save_plan(db, pid, ROBIN, {"start": "2026-01-01", "deductible": 500, "oop": 3000}),
+                       "followup": followups.add(db, pid, ROBIN, {"text": "Book a cleaning", "done": False, "due": "2026-11-14"}),
+                       "request": rec_requests.add(db, pid, ROBIN, rec_requests.check({"to": "Harbor Dental (fictional)"}, clock_day())),
+                       "med": medications.add_own(db, pid, ROBIN, {"name": "Ibuprofen", "start": DAY}),
+                       "journal": journal.add(db, pid, ROBIN, {"kind": "note", "t": DAY, "title": "Jaw sore",
+                                                               "note": "Sore after the cleaning."})}
+            doccat.link(db, pid, LONE, {"type": "event", "key": VISIT}, ROBIN["id"], made=False)
+            for t in doccat.REC_TYPES:
+                doccat.link(db, pid, LONE, {"type": t, "id": cls.own[t]}, ROBIN["id"], made=False)
+            ref = {"type": "event", "key": VISIT}   # the letter's visit, a link the import made, hidden
+            doccat.unlink(db, pid, LETTER, doccat.rec_hash(db, ref), made={"h": doccat.rec_hash(db, ref), "rec": ref})
+        cls.c = TestClient(main.app)
+        assert cls.c.post("/api/login", json={"username": "robin", "password": PW}, headers=H).status_code == 200
+
+    def exported(self):
+        r = self.c.get(f"/api/profiles/{self.pid}/export", headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return r.content
+
+    @staticmethod
+    def described(pid):
+        """Each document's links by its title: (type, the record's words, from, gone) in the listing's order."""
+        evs = {e["id"]: e for e in served(pid)["events"]}
+        words = {"followup": lambda i: followups.get(db, pid, i)["text"], "journal": lambda i: journal.listing(db, pid, [i])[0]["title"],
+                 "med": lambda i: medications.get(db, pid, i)["name"], "bill": lambda i: costplan.bill(db, pid, i)["provider"],
+                 "plan": lambda i: next(p["start"] for p in costplan.plans(db, pid) if p["id"] == i),
+                 "request": lambda i: rec_requests.get(db, pid, i)["to"], "event": lambda i: evs[i]["title"]}
+        return {evs[d["events"][0]]["title"]: [(x["type"], None if x.get("gone") else words[x["type"]](x["id"]), x.get("from"), x.get("gone"))
+                                               for x in d["links"]]
+                for d in documents.listing(db, pid)["docs"]}
+
+    def test_the_export_holds_them(self):
+        with zipfile.ZipFile(io.BytesIO(self.exported())) as z:
+            data = json.loads(z.read("data.json"))
+        self.assertEqual(data["docLinks"], doccat.links_for_export(db, self.pid))
+        self.assertEqual(data["docLinks"][0], {"doc": LONE, "rec": {"type": "event", "key": VISIT}, "state": "linked"})
+        self.assertEqual(data["docLinks"][-1], {"doc": LETTER, "rec": {"type": "event", "key": VISIT}, "state": "unlinked"})
+        self.assertEqual({x["rec"].get("id") for x in data["docLinks"][1:-1]}, set(self.own.values()))
+        fu = next(x for x in data["followups"] if x["id"] == self.own["followup"])
+        self.assertEqual(fu["text"], "Book a cleaning", "an own record keeps its row id, as its part lists it")
+        self.assertEqual(export.brings(data).get("docLinks"), 8)
+
+    def test_round_trip_into_a_new_profile(self):
+        new = prof.create_profile(db, "Lee again (fictional)", owner_id=ROBIN["id"])
+        export.import_archive(db, new, io.BytesIO(self.exported()))
+        before = self.described(self.pid)
+        self.assertEqual(self.described(new), before)
+        self.assertEqual([x[:2] for x in before["Scan 0100"]],
+                         [("event", "Scan 0100"), ("event", "Dental visit"), ("bill", "Harbor Dental (fictional)"), ("plan", "2026-01-01"),
+                          ("followup", "Book a cleaning"), ("request", "Harbor Dental (fictional)"), ("med", "Ibuprofen"),
+                          ("journal", "Jaw sore")])
+        self.assertEqual([x[:2] for x in before["Letter from Dr. Lin"]], [("event", "Letter from Dr. Lin")], "still hidden")
+        fu = next(x for x in documents.listing(db, new)["docs"] if x["links"] and x["links"][-1]["type"] == "journal")["links"][4]
+        self.assertEqual(fu["id"], next(f["id"] for f in followups.listing(db, new) if f["text"] == "Book a cleaning"))
+        self.assertNotEqual(fu["id"], self.own["followup"], "the new follow-up's id, not the old one's")
+        # loaded again over itself: every record here already, so every link is too, none twice
+        data = json.loads(zipfile.ZipFile(io.BytesIO(self.exported())).read("data.json"))
+        rows = db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (new,)).fetchone()[0]
+        with dbm.transaction(db):
+            n = export.restore(db, new, data, lambda f: None, [])
+        self.assertEqual((n["docLinks"], n["docLinks_dropped"]), (0, 0))
+        self.assertGreaterEqual(n["here"], 8)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (new,)).fetchone()[0], rows)
+        self.assertEqual(self.described(new), before)
+
+    def test_a_link_whose_record_isnt_brought_is_dropped(self):
+        new = prof.create_profile(db, "Lee, dropped (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            n = export.restore(db, new, {"docLinks": [{"doc": LONE, "rec": {"type": "followup", "id": 77}, "state": "linked"},
+                                                      {"doc": LONE, "rec": {"type": "event", "key": VISIT}, "state": "linked"}]},
+                               lambda f: None, [])
+        self.assertEqual((n["docLinks"], n["docLinks_dropped"]), (1, 1))
+        self.assertEqual([r["rec"] for r in doccat.link_rows(db, new)], [{"type": "event", "key": VISIT}],
+                         "an event's is written as it is, its record here or not")
+
+    def test_a_damaged_part_is_refused_whole(self):
+        with self.assertRaises(ValueError) as r:
+            export.check_parts({"docLinks": [{"doc": "k", "rec": {"type": "appeal", "id": 1}, "state": "linked"}]})
+        self.assertEqual(str(r.exception), "The export's document link 1 can't be loaded: A record is an event, a bill, a plan year, "
+                                           "a follow-up, a records request, a medication of your own or a journal entry.")
+        types = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a journal entry."
+        for x, why in (("k", "it isn't an object"), ({"doc": "", "rec": {"type": "event", "key": "k"}, "state": "linked"},
+                                                        "its document's key isn't text of at most 4000 characters"),
+                       ({"doc": "k" * 4001, "rec": {"type": "event", "key": "k"}, "state": "linked"},
+                        "its document's key isn't text of at most 4000 characters"),
+                       ({"doc": "k", "rec": {"type": "event", "key": " "}, "state": "linked"}, types),
+                       ({"doc": "k", "rec": {"type": "event", "key": "k" * 4001}, "state": "linked"}, types),
+                       ({"doc": "k", "rec": {"type": "event", "id": 3}, "state": "linked"}, types),
+                       ({"doc": "k", "rec": {"type": "followup", "id": True}, "state": "linked"}, types),
+                       ({"doc": "k", "rec": {"type": "followup", "id": 0}, "state": "linked"}, types),
+                       ({"doc": "k", "rec": {"type": "followup", "id": 2 ** 63}, "state": "linked"}, types),
+                       ({"doc": "k", "rec": "followup", "state": "linked"}, types),
+                       ({"doc": "k", "rec": {"type": "followup", "id": 1}, "state": "hidden"}, "its state isn't linked or unlinked")):
+            with self.assertRaises(ValueError, msg=x) as r:
+                export.check_parts({"docLinks": [x]})
+            self.assertEqual(str(r.exception), f"The export's document link 1 can't be loaded: {why.rstrip('.')}.")
+        self.assertEqual(doccat.link_from_export({"doc": "k", "rec": {"id": 4, "type": "bill", "extra": 1}, "state": "unlinked"}),
+                         {"doc": "k", "rec": {"type": "bill", "id": 4}, "state": "unlinked"}, "only what a reference holds")
+        many = {"docLinks": [{"doc": "k", "rec": {"type": "journal", "id": i + 1}, "state": "linked"}
+                             for i in range(doccat.PROFILE_LINKS_MOST + 1)]}
+        with self.assertRaises(ValueError) as r:
+            export.check_parts(many)
+        self.assertEqual(str(r.exception), "The export has 20,001 document links, and a profile keeps at most 20,000 document links. "
+                                           "Remove some in the profile it came from, then export it again.")
+        # past a document's cap with the profile's own: refused, nothing kept
+        new = prof.create_profile(db, "Lee, full (fictional)", owner_id=ROBIN["id"])
+        over = {"docLinks": [{"doc": LONE, "rec": {"type": "event", "key": f"k{i}"}, "state": "linked"}
+                             for i in range(doccat.LINKS_MOST + 1)]}
+        with self.assertRaises(ValueError) as r:
+            with dbm.transaction(db):
+                export.restore(db, new, over, lambda f: None, [])
+        self.assertEqual(str(r.exception), "A document links to at most 200 records.")
+        self.assertEqual(doccat.link_rows(db, new), [])
+
+    def test_share_links_carry_none(self):
+        with dbm.transaction(db):
+            token, _ = share_links.create(db, self.pid, {"id": ROBIN["id"], "username": "robin"}, "",
+                                          {"sections": list(share_links.SECTION_IDS), "labs": [], "from": None, "to": None}, 24)
+        view = json.dumps(share_links.build(db, share_links.find(db, token), today=DAY))
+        for word in ('"links"', "docLinks", "_docLinks", doccat.MADE, "/documents/", "Scan 0100"):
+            self.assertNotIn(word, view)
 
 
 def clock_day():

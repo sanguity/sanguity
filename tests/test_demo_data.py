@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, demo, edits, export, insurance, journal_photos, problems, profiles as prof, records, settings   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, documents, edits, export, insurance, journal_photos, problems, profiles as prof, records, settings   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -147,6 +147,26 @@ class DemoProfile(unittest.TestCase):
         self.assertEqual([e["doc"].get("kept") for e in docs if "Dental" in (named[t] for t in e["doc"]["tags"])],
                          ["Blue folder, top drawer"])
         self.assertEqual([e["doc"].get("from") for e in docs if e["doc"].get("note")], ["Dr. Avery Lin"])
+
+    def test_documents_are_linked(self):   # (documents 3b, #1766) a summary to its follow-up visit, an EOB to its bill
+        listed = {d["doc"]: d for d in documents.listing(DB, PID)["docs"]}
+        persons = [(x["type"]) for d in listed.values() for x in d["links"] if not x.get("from")]
+        self.assertEqual(sorted(persons), ["bill", "event"])
+        self.assertFalse(any(x.get("gone") for d in listed.values() for x in d["links"]))
+        served = json.loads(records.served(DB, PID))
+        ev = {e["id"]: e for e in served["events"]}
+        mine = {ev[d["events"][0]]["title"]: [x for x in d["links"] if not x.get("from")] for d in listed.values()}
+        visit = ev[mine["Treatment summary (PDF)"][0]["id"]]
+        summary = next(e for e in served["events"] if e["title"] == "Treatment summary (PDF)")
+        self.assertEqual((visit["k"], visit["title"], visit["t"][:10]), ("visit", "Follow-up visit", summary["t"][:10]),
+                         "the first follow-up visit, the day the summary was taken there")
+        eob = mine["Explanation of benefits, hospital stay (PDF)"]
+        self.assertEqual([x["type"] for x in eob], ["bill"])
+        bill = next(b for b in costplan.bills(DB, PID) if b["id"] == eob[0]["id"])
+        self.assertEqual(bill["provider"], "Northfield General Hospital", "the hospital stay's bill")
+        self.assertEqual(mine["Pharmacy receipt (PDF)"], [], "nothing of its own to link")
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=? AND state='unlinked'", (PID,)).fetchone()[0], 0,
+                         "the discharge papers' links from the import kept")
 
     def test_add_outside_demo_keeps_no_built_day(self):   # add without end: as before #1176's reset
         self.assertIsNone(dbm.meta_get(DB, demo.BUILT_META))

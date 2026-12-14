@@ -423,7 +423,8 @@
     ["insurance", ["insurance plan", "insurance plans"]],   // (#1137)
     ["followups", ["follow-up", "follow-ups"]],   // (#1138)
     ["requests", ["records request", "records requests"]],   // (#1133)
-    ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]]];   // (#1401)
+    ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]],   // (#1401)
+    ["docLinks", ["link between a document and a record", "links between documents and records"]]];   // (documents 3b)
   function restoredLine(r, done) {
     const said = RESTORED.filter(([k]) => (r || {})[k] > 0).map(([k, words]) => plural(r[k], words));
     if (!said.length) return null;

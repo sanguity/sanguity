@@ -1119,6 +1119,12 @@ plain on purpose (`AtRest`).
   kept; with the profile's own, past either cap is refused too and the import's transaction writes nothing. Tags are
   matched by name (made where missing); a row the profile has already is left as it is, so an export, an older one with
   `keyDocs` in its `settings.json` included, can add marks and rows but never change or remove one here.
+  (documents 3b, #1766) The links between documents and records travel too (`docLinks`, `doccat.links_for_export`,
+  `link_from_export`, `restore_links`): each checked as a reference (an event's key at most 4,000 characters, or a type
+  of `doccat.REC_TYPES` and a positive id), at most 20,000 an export and within a document's 200 and a profile's
+  20,000 with the profile's own; restore puts a link to a record Sanguity keeps itself only on the row the same load
+  wrote for the export's id (or the row found here for it), so it can never name another profile's row, and a link
+  whose record the export doesn't bring is dropped and counted, never written.
 - **Share links** carry none of it: a link's view (`share_links._build`) names its fields, never "doc", "docTags" or
   "keyDoc", nor a document's link.
 - **Key documents:** the drawer's mark and unmark (`PUT`/`DELETE …/keydocs`, `server/routes_keydocs.py`) write the
