@@ -82,7 +82,7 @@ class Scratch(unittest.TestCase):
 class ClearProfile(Scratch):
     def test_every_profile_table_goes_with_its_profile(self):   # the delete's cascade is clear_profile's list
         tables = prof.profile_tables(DB)
-        self.assertEqual(len(tables), 38)   # dev 6e01a6dd; a new table with profile_id → profiles is cleared by construction
+        self.assertEqual(len(tables), 41)   # dev d1a531fe; documents 3 (#1401): doc_catalog, doc_tags, doc_links (owner OK 2026-12-14); a new table with profile_id → profiles is cleared by construction
         for t in tables:
             fk = [f for f in DB.execute(f'PRAGMA foreign_key_list("{t}")') if f["table"] == "profiles"]
             self.assertEqual([f["on_delete"] for f in fk], ["CASCADE"], t)
