@@ -6,11 +6,18 @@
    records, Kind, type, pages, text's state and size, worked out with the records so no file is read), fetched once per
    profile and again when the records change (storeOn "events"); its title, date and source are its first record's
    the page has (DATA.events, byId; importName). The search finds every word typed in a title, a Kind's name or a
-   source here, and, from 3 letters, the text read from a scan or a PDF's own text on the server (POST …/documents/
+   source here, and what people wrote in its catalogue (documents 3, #1401: its tags' names, its From and its note), and,
+   from 3 letters, the text read from a scan or a PDF's own text on the server (POST …/documents/
    search with snippets, 300 ms after the last key, in the request's body so no word is in an address); a document
    found by its text alone says the words around the match ("in its text: “…”"). An answer for an older query or
-   another profile is dropped (docSeq). The facets (Kind, Year, Source, Key documents only) are OR within one and AND
-   across them; on a phone they're a sheet opened by Filters.
+   another profile is dropped (docSeq). The facets (Kind, Tags, From, Year, Source, Key documents only) are OR within
+   one and AND across them; on a phone they're a sheet opened by Filters.
+
+   The catalogue (documents 3, #1401): each document's is its first record's "doc" (server/doccat.py annotate; the one
+   doc-details.js edits). Above the facets, two views: All documents, and the Inbox, the documents added by hand
+   (doc-add.js) and not filed yet (doc.filed false), each with "In the Inbox" and, for owners and editors, its own Mark
+   filed (PUT …/documents/{doc}/details {"filed": true}). A row shows its tags' chips (util.js docTagChip); owners and
+   editors get a checkbox on each row to choose it (docState.picked) for what's done to several at once.
 
    No period bar here: the period is the one every tab shares (core.js), so "every year" set on Documents would move
    the Timeline's and Labs'; the Year facet says which year instead. Offline, only a sentence: documents' files are
@@ -21,7 +28,8 @@
 const DOC_KINDS = {letter: "Letter", report: "Report", imaging: "Imaging", lab: "Lab report", referral: "Referral",
   rx: "Prescription", bill: "Bill or statement", insurance: "Insurance", form: "Form or consent", key: "Key document", other: "Other"};
 const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would cost the tab its element budget)
-const docState = {q: "", sort: "new", facets: {kind: new Set(), year: new Set(), source: new Set()}, key: false, shown: DOC_PAGE};
+const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set()},
+  key: false, shown: DOC_PAGE, picked: new Set()};
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
 let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", snips: new Map()};   // the text search's last answer
 let docUI = null;
@@ -71,23 +79,29 @@ async function docFocusFirst(pid, doc = null) {
   const mine = doc && [...docUI.list.querySelectorAll(".doc-row")].find(b => b.dataset.doc === doc);
   (mine || docUI.list.querySelector(".doc-row") || docUI.empty.querySelector("a, button"))?.focus();
 }
-/* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, words}] */
+/* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, cat (its
+   catalogue: the first record's doc), inbox (added by hand, not filed yet), tags (the ids of the profile's tags it
+   has), from, words}] */
 function docRows() {
   if (!docList || !docList.docs) return [];
-  const out = [];
+  const out = [], tagOf = new Map((DATA?.docTags || []).map(t => [t.id, t]));
   for (const d of docList.docs) {
     const evs = d.events.map(id => byId.get(id)).filter(Boolean);
     if (!evs.length) continue;   // its records hidden since the list came
     const e = evs[0], source = importName(e.imp) || "", kind = DOC_KINDS[d.kind] ? d.kind : "other";
-    out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc),
-      words: [e.title, DOC_KINDS[kind], source].join(" ").toLowerCase()});
+    const cat = (evs.find(x => x.doc) || e).doc || {};
+    const tags = (Array.isArray(cat.tags) ? cat.tags : []).filter(t => tagOf.has(t)), from = typeof cat.from === "string" ? cat.from : "";
+    out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc), cat, inbox: cat.filed === false, tags, from,
+      words: [e.title, DOC_KINDS[kind], source, ...tags.map(t => tagOf.get(t).name), from, typeof cat.note === "string" ? cat.note : ""].join(" ").toLowerCase()});
   }
   return out;
 }
-const docFacetsOn = () => docState.facets.kind.size + docState.facets.year.size + docState.facets.source.size + (docState.key ? 1 : 0);
+const docInboxCount = () => docRows().filter(r => r.inbox).length;
+const docFacetsOn = () => Object.values(docState.facets).reduce((n, s) => n + s.size, 0) + (docState.key ? 1 : 0);
 function docPasses(r) {
   const f = docState.facets;
-  return (!f.kind.size || f.kind.has(r.kind)) && (!f.year.size || f.year.has(r.year)) && (!f.source.size || f.source.has(r.source)) && (!docState.key || r.key);
+  return (docState.view !== "inbox" || r.inbox) && (!f.kind.size || f.kind.has(r.kind)) && (!f.tag.size || r.tags.some(t => f.tag.has(t)))
+    && (!f.from.size || f.from.has(r.from)) && (!f.year.size || f.year.has(r.year)) && (!f.source.size || f.source.has(r.source)) && (!docState.key || r.key);
 }
 /* the text search: from 3 letters, 300 ms after the last key; its answer kept only for the query and profile it was asked for */
 function docTextSearch() {
@@ -105,7 +119,7 @@ function docTextSearch() {
   }, 300);
 }
 function docClear() {
-  docState.q = ""; docState.key = false; docState.shown = DOC_PAGE;
+  docState.q = ""; docState.key = false; docState.shown = DOC_PAGE; docState.view = "all";
   for (const s of Object.values(docState.facets)) s.clear();
   docUI.q.value = "";
   docTextSearch();
@@ -114,7 +128,7 @@ function docClear() {
   docUI.q.focus();
 }
 function docBuild() {
-  const q = el("input", {class: "search", id: "docQ", type: "search", placeholder: "Search titles and the text found in them", autocomplete: "off"});
+  const q = el("input", {class: "search", id: "docQ", type: "search", placeholder: "Search titles, text, tags, From and notes", autocomplete: "off"});
   q.addEventListener("input", () => { docState.q = q.value; docState.shown = DOC_PAGE; docTextSearch(); docDraw(); });
   const sort = el("select", {id: "docSort", "aria-label": "Sort documents"},
     el("option", {value: "new", text: "Newest first"}), el("option", {value: "old", text: "Oldest first"}), el("option", {value: "title", text: "Title A–Z"}));
@@ -170,12 +184,14 @@ function renderDocuments() {
   docLoad();
   docDraw();
 }
-/* one facet: a fieldset of labelled checkboxes, each with its count; none drawn with one value or none */
-function docFacet(name, legend, values, rows, pick) {
-  if (values.length < 2) return null;
+/* one facet: a fieldset of labelled checkboxes, each with its count; none drawn with fewer values than least (a Kind
+   or a Year every document shares says nothing; a tag or a From only some have does). pick: a row's value, or its
+   values (its tags); text: a value's words, or a node (a tag's chip) */
+function docFacet(name, legend, values, rows, pick, least = 2) {
+  if (values.length < least) return null;
   const on = docState.facets[name];
   return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...values.map(([v, text], i) => {
-    const id = `docF-${name}-${i}`, n = rows.filter(r => pick(r) === v).length;
+    const id = `docF-${name}-${i}`, n = rows.filter(r => [].concat(pick(r)).includes(v)).length;
     const box = el("input", {type: "checkbox", id, checked: on.has(v) || null});
     box.addEventListener("change", () => { box.checked ? on.add(v) : on.delete(v); docState.shown = DOC_PAGE; keepFocus(docDraw); });
     return el("div", {class: "doc-check"}, box, el("label", {for: id}, text, el("span", {class: "muted", text: ` (${n})`})));
@@ -201,7 +217,23 @@ function docDraw() {
       : emptyState("Documents added to this profile show here.", null, {cls: ""}));
     return;
   }
-  // the facets, counted over every document
+  // the views (the Inbox, every document), then the facets, counted over every document
+  const inboxN = all.filter(r => r.inbox).length;
+  const view = (id, v, text) => el("button", {class: "doc-view", type: "button", id, "aria-pressed": String(docState.view === v), text, onclick() {
+    if (docState.view === v) return;
+    docState.view = v; docState.shown = DOC_PAGE;
+    keepFocus(docDraw);
+  }});
+  const views = el("div", {class: "doc-views", role: "group", "aria-label": "Documents shown"},
+    view("docViewInbox", "inbox", `Inbox (${inboxN})`), view("docViewAll", "all", `All documents (${total})`));
+  const tagOf = new Map((DATA.docTags || []).map(t => [t.id, t]));
+  // a facet's value no longer on any document (a tag deleted, a From changed): dropped, so a filter not shown can't
+  // narrow the list or count in Filters (n)
+  const hasTag = new Set(all.flatMap(r => r.tags)), hasFrom = new Set(all.map(r => r.from).filter(Boolean));
+  for (const t of docState.facets.tag) if (!hasTag.has(t)) docState.facets.tag.delete(t);
+  for (const f of docState.facets.from) if (!hasFrom.has(f)) docState.facets.from.delete(f);
+  const tagVals = [...new Set(all.flatMap(r => r.tags))].map(t => tagOf.get(t)).sort((a, b) => a.name.localeCompare(b.name)).map(t => [t.id, docTagChip(t)]);
+  const froms = [...new Set(all.map(r => r.from).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(f => [f, f]);
   const kinds = Object.keys(DOC_KINDS).filter(k => all.some(r => r.kind === k)).map(k => [k, DOC_KINDS[k]]);
   const years = [...new Set(all.map(r => r.year))].sort((a, b) => b.localeCompare(a)).map(y => [y, y]);
   const sources = [...new Set(all.map(r => r.source).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(s => [s, s]);
@@ -212,7 +244,8 @@ function docDraw() {
     k.addEventListener("change", () => { docState.key = k.checked; docState.shown = DOC_PAGE; keepFocus(docDraw); });
     keyBox = el("div", {class: "doc-check doc-key"}, k, el("label", {for: "docKeyOnly"}, "Key documents only", el("span", {class: "muted", text: ` (${keys})`})));
   }
-  facets.replaceChildren(...present(docFacet("kind", "Kind", kinds, all, r => r.kind), docFacet("year", "Year", years, all, r => r.year),
+  facets.replaceChildren(views, ...present(docFacet("kind", "Kind", kinds, all, r => r.kind),
+    docFacet("tag", "Tags", tagVals, all, r => r.tags, 1), docFacet("from", "From", froms, all, r => r.from, 1), docFacet("year", "Year", years, all, r => r.year),
     docFacet("source", "Source", sources, all, r => r.source), keyBox));
   const nOn = docFacetsOn();
   btn.textContent = nOn ? `Filters (${nOn})` : "Filters";
@@ -230,6 +263,13 @@ function docDraw() {
   rows.sort(docState.sort === "title" ? (a, b) => title(a).localeCompare(title(b)) || b.e.ts - a.e.ts
     : docState.sort === "old" ? (a, b) => a.e.ts - b.e.ts || a.doc.localeCompare(b.doc) : (a, b) => b.e.ts - a.e.ts || a.doc.localeCompare(b.doc));
   count.textContent = rows.length === total && !q && !nOn ? docCount(total) : `${rows.length} of ${docCount(total)}`;
+  const live = new Set(all.map(r => r.doc));
+  for (const d of docState.picked) if (!live.has(d)) docState.picked.delete(d);   // gone since it was chosen
+  if (docState.view === "inbox" && !inboxN) {   // nothing waiting: said, whatever else is set
+    list.replaceChildren(); count.textContent = "";
+    empty.replaceChildren(emptyState("Nothing waiting. Documents you add wait here until you file them.", null, {cls: ""}));
+    return;
+  }
   if (!rows.length) {
     list.replaceChildren();
     const said = q && nOn ? `Nothing matches “${q}” with these filters.` : q ? `Nothing matches “${q}”.` : "No documents with these filters.";
@@ -237,7 +277,7 @@ function docDraw() {
     return;
   }
   const shown = rows.slice(0, docState.shown);
-  list.replaceChildren(...shown.map(docRow));
+  list.replaceChildren(...shown.map(r => docRow(r, tagOf)));
   const left = rows.length - shown.length;
   if (left > 0) {
     const n = Math.min(DOC_PAGE, left);
@@ -249,14 +289,49 @@ function docDraw() {
     }}));
   }
 }
-function docRow(r) {
-  const e = r.e;
-  return el("li", {}, el("button", {class: "doc-row", type: "button", "data-doc": r.doc, onclick: () => openEvent(byId.get(e.id))},
+/* one row; tagOf: the profile's tags by id (docDraw's) */
+function docRow(r, tagOf) {
+  const e = r.e, title = e.title || "Document", edit = canEdit(), tid = `docT-${r.doc}`;
+  let pick = null;
+  if (edit) {   // chosen for what's done to several at once (docState.picked; doc-bulk.js, when there, hears of it)
+    pick = el("input", {type: "checkbox", class: "doc-pick", "aria-label": `Select ${title}`, "data-doc": r.doc, checked: docState.picked.has(r.doc) || null});
+    pick.addEventListener("change", () => {
+      pick.checked ? docState.picked.add(r.doc) : docState.picked.delete(r.doc);
+      if (typeof docBulkDraw === "function") docBulkDraw();
+    });
+  }
+  // (its title read with it: one Mark filed told from the next)
+  const file = edit && r.inbox ? el("button", {class: "btn small doc-file", type: "button", "data-doc": r.doc, "aria-describedby": tid, text: "Mark filed"}) : null;
+  if (file) file.onclick = () => docFile(r.doc, file);
+  return el("li", {}, pick, el("button", {class: "doc-row", type: "button", "data-doc": r.doc, onclick: () => openEvent(byId.get(e.id))},
     kindIcon(e.k, "doc-ico"),
     el("span", {class: "doc-txt"},
-      el("span", {class: "doc-t", text: e.title || "Document"}),
+      el("span", {class: "doc-t", id: tid, text: title}),
       el("span", {class: "doc-m"}, fmtD(e.ts), " · ", DOC_KINDS[r.kind], r.source ? el("span", {class: "doc-src", text: " · " + r.source}) : null),
-      r.snip ? el("span", {class: "doc-snip", text: `in its text: “${r.snip}”`}) : null)));
+      r.tags.length ? el("span", {class: "doc-tags"}, ...r.tags.map(t => docTagChip(tagOf.get(t)))) : null,
+      r.inbox ? el("span", {class: "doc-inbox", text: "In the Inbox"}) : null,
+      r.snip ? el("span", {class: "doc-snip", text: `in its text: “${r.snip}”`}) : null)), file);
+}
+/* a row's Mark filed: busy while it's sent; the records the reply carries put in place (the list asked again with
+   them), then focus on the next row's button (in the Inbox, the row filed is gone by then), and "Filed." said */
+async function docFile(doc, btn) {
+  if (btn.getAttribute("aria-disabled") === "true") return;
+  const pid = PROFILE.id, rows = [...docUI.list.querySelectorAll(".doc-row")], i = rows.findIndex(b => b.dataset.doc === doc);
+  const next = (rows[i + 1] || rows[i - 1])?.dataset.doc || null;
+  btn.setAttribute("aria-disabled", "true"); btn.setAttribute("aria-busy", "true");
+  const undo = () => { btn.removeAttribute("aria-disabled"); btn.removeAttribute("aria-busy"); };
+  let r, j;
+  try { r = await api(`profiles/${pid}/documents/${encodeURIComponent(doc)}/details`, {method: "PUT", body: JSON.stringify({filed: true})}); j = await r.json().catch(() => ({})); }
+  catch (err) { undo(); toast("Couldn't reach the server: " + err.message); return; }
+  if (!r.ok) { undo(); toast(typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`); return; }
+  if (PROFILE?.id !== pid) return;   // another profile since: its page is drawn already
+  if (!j?.records) { location.reload(); return; }
+  const had = btn.isConnected && document.activeElement === btn;
+  storeRecords(j.records);
+  toast("Filed.");
+  await docFocusFirst(pid, next);
+  // none left to go to (the Inbox emptied): its view's button, not nowhere
+  if (had && state.tab === "documents" && (!document.activeElement || document.activeElement === document.body)) document.getElementById("docViewInbox")?.focus();
 }
 /* the drawer's Open on the Timeline (drawer.js, on this tab): the Timeline over the record's year, with it open in the
    drawer, as the palette opens a record (palette.js openEv) */
