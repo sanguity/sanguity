@@ -2939,7 +2939,7 @@ def payments_choose_check(browser, base, cookies, check, db_path):
 FIXTURE_FIREFLY = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-firefly", "v6-2", "firefly-export.csv")
 
 
-def payments_firefly_check(browser, base, cookies, check, db_path):
+def payments_firefly_check(browser, base, cookies, check):
     """(#1164, finance 2) A Firefly III transactions export uploaded as a payments file, read by the real importer (no
     stand-in): its first read asks which categories, tags and budgets are care; read with Medical, Pharmacy and Dental,
     saved; Costs lists the five payments kept as "From a Firefly III file you uploaded", in the row and its editor, and
@@ -2953,16 +2953,8 @@ def payments_firefly_check(browser, base, cookies, check, db_path):
     db = dbm1164.connect()
     uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
     pid = prof1164.create_profile(db, "Firefly 1164 (fictional)", owner_id=uid)
-    with dbm1164.transaction(db):   # one payment typed in, so What you paid draws its hint and tile before the upload
-        rec1164.store(db, pid, {"source": "fictional", "events": [], "details": {}, "labs": [], "costs": [], "upcoming": [],
-                                "outOfPocket": {"payments": [{"d": "2026-02-10", "payee": "Hillside Optometry (fictional)", "group": "Medical bills",
-                                                              "amount": 20.0, "account": "Checking", "memo": "", "est": False, "key": "manual:f1164"}]}},
-                      "upload", fmt="sanguity")
     db.close()
-    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
-    ctx.add_cookies(cookies)
-    pg, errs, iid = ctx.new_page(), [], None
-    pg.on("pageerror", lambda e: errs.append(str(e)))
+    ctx, pg, errs, iid = None, None, [], None
     api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
         "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
         "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
@@ -2978,7 +2970,20 @@ def payments_firefly_check(browser, base, cookies, check, db_path):
             return [rows.filter(r => r.src === 'file').length, rows.filter(r => r.src === 'firefly').map(r => [r.who, srcText(r)]),
                     document.getElementById('view-costs').textContent, tile ? tile.querySelector('.delta')?.textContent || '' : null,
                     Math.round(fire * 100) / 100, usd(fire)]; })()""")
-    try:
+    try:   # the setup inside: a failure there still removes the profile
+        db = dbm1164.connect()
+        try:
+            with dbm1164.transaction(db):   # one payment typed in, so What you paid draws its hint and tile before the upload
+                rec1164.store(db, pid, {"source": "fictional", "events": [], "details": {}, "labs": [], "costs": [], "upcoming": [],
+                                        "outOfPocket": {"payments": [{"d": "2026-02-10", "payee": "Hillside Optometry (fictional)", "group": "Medical bills",
+                                                                      "amount": 20.0, "account": "Checking", "memo": "", "est": False, "key": "manual:f1164"}]}},
+                              "upload", fmt="sanguity")
+        finally:
+            db.close()
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+        ctx.add_cookies(cookies)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
         before = costs()
         check("a Firefly III export (#1164): before it, the check's profile has no payment from a file, and What you paid names "
               "no file in its hint or its Paid for care tile (a payment typed in drawn there)",
@@ -3032,12 +3037,14 @@ def payments_firefly_check(browser, base, cookies, check, db_path):
         check("the Firefly III export check (#1164) ran", False, stopped(e))
     finally:
         try:
-            if iid:
-                api(f"profiles/{pid}/imports/{iid}/undo", "POST")
-            api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
+            if pg:
+                if iid:
+                    api(f"profiles/{pid}/imports/{iid}/undo", "POST")
+                api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
         except Exception:
             pass
-        ctx.close()
+        if ctx:
+            ctx.close()
         db = dbm1164.connect()
         prof1164.delete_profile(db, pid)
         db.close()
@@ -42726,8 +42733,7 @@ def main():
                                              os.path.join(TMP, "sanguity.db"))
             check("…and no script fails there (#1164)", not errs1164, errs1164)
             # #1164 (finance 2): a Firefly III export chosen from, saved, and labelled in Costs
-            errs1164f = payments_firefly_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check,
-                                               os.path.join(TMP, "sanguity.db"))
+            errs1164f = payments_firefly_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1164, Firefly III)", not errs1164f, errs1164f)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)

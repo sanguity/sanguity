@@ -772,23 +772,29 @@ class Jobs(unittest.TestCase):
     def discard(self, jid):
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/discard", headers=H).status_code, 200)
 
-    def nothing_kept(self, j, up, words, amounts, caught, files, remembered):
+    def nothing_kept(self, j, up, words, amounts, caught, files, remembered, unchosen=()):
         """Design 7 "Nothing else kept", after a chosen save: the upload discarded and its folder gone, the choice
         remembered, none of `words` (nor `amounts`) in the database, none of `words` in the app's log, the profile's
-        files or an Export everything; the history names `files`; the import undone with its file gone."""
+        files or an Export everything; the history names `files`; the import undone with its file gone. `unchosen`, the
+        unchosen category, budget or tag names (spec 6): none in the import's history, the activity log, the app's log,
+        the profile's files or an Export everything (not the job's summary: its choices hold them, sealed, by design)."""
         db = dbm.connect()
         try:
             self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
             self.assertFalse(os.path.exists(uploads.folder(self.pid, up)))
             self.assertEqual(settings.stored(db, "profile", self.pid)["costs.paymentChoices"], remembered, "remembered at confirm")
-            said = [json.dumps(records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (j["import_id"],)).fetchone()["meta"]))]
+            history = json.dumps(records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (j["import_id"],)).fetchone()["meta"]))
+            activity = [crypto.dec(r[0]) for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND detail IS NOT NULL", (self.pid,))]
+            said = [history]
             said += [crypto.dec(r[0]) for r in db.execute("SELECT summary FROM jobs WHERE id=?", (j["id"],))]
-            said += [crypto.dec(r[0]) for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND detail IS NOT NULL", (self.pid,))]
+            said += activity
             said += [crypto.dec(r[0]) for r in db.execute("SELECT sealed FROM settings WHERE profile_id=? AND sealed IS NOT NULL", (self.pid,))]
         finally:
             db.close()
         self.assertEqual([x for x in words + amounts for s in said if x in s], [], "database")
+        self.assertEqual([x for x in unchosen for s in [history, *activity] if x in s], [], "unchosen names in the history or the activity log")
         self.assertEqual([x for x in words for m in caught if x in m], [], "the app's log")
+        self.assertEqual([x for x in unchosen for m in caught if x in m], [], "unchosen names in the app's log")
         kept = []
         for d, _, names in os.walk(prof.profile_dir(self.pid)):
             for n in names:
@@ -798,8 +804,10 @@ class Jobs(unittest.TestCase):
                     with open(os.path.join(d, n), "rb") as f:
                         kept.append(f.read())
         self.assertEqual([x for x in words for b in kept if x.encode() in b], [], "the profile's files")
+        self.assertEqual([x for x in unchosen for b in kept if x.encode() in b], [], "unchosen names in the profile's files")
         z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{self.pid}/export").content))
         self.assertEqual([(x, n) for n in z.namelist() for x in words if x.encode() in z.read(n)], [], "Export everything")
+        self.assertEqual([(x, n) for n in z.namelist() for x in unchosen if x.encode() in z.read(n)], [], "unchosen names in Export everything")
         mine = next(h for h in self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"] if h["id"] == j["import_id"])
         self.assertEqual((mine["files"], mine["file_count"]), (files, len(files)), "the history names the file it came from")
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{j['import_id']}/undo", headers=H).status_code, 200, "undone with its file gone")
@@ -1128,7 +1136,8 @@ class Jobs(unittest.TestCase):
         self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 5), j)
         not_kept = ("Harbor Market", "Maple Court", "Example Employer", "Apotheke", "Weekly shop", "March rent", "Salary",
                     "Snacks", "NL00FICT", "Card ending 4471", "HSA contribution")
-        self.nothing_kept(j, up, not_kept, ("1450", "86.2", "2300"), caught, ["firefly-1164.csv"], {"firefly": self.FF_MINE})
+        self.nothing_kept(j, up, not_kept, ("1450", "86.2", "2300"), caught, ["firefly-1164.csv"], {"firefly": self.FF_MINE},
+                          unchosen=("Groceries", "Rent", "Income", "Household", "dental-2026"))   # the unchosen categories, budget and tag
         self.remember(None)
 
     def test_1164_firefly_an_overlapping_export_adds_only_whats_new(self):
