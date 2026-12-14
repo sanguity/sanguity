@@ -355,6 +355,90 @@ class Review(unittest.TestCase):
         self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])   # nothing taken out
         self.assertEqual([r[0] for r in db.execute("SELECT id FROM uploads WHERE profile_id=? AND state != 'discarded'", (self.pid,))], [up])
 
+    def test_a_later_copy_fails_keeps_the_earlier(self):
+        up = send(self.pid, {"labs.csv": LAB_CSV, "a.pdf": LETTER, "b.pdf": LETTER})   # sent before the patch
+        real, calls = uploads.add_file, []
+
+        def second_fails(*a, **kw):
+            calls.append(a[3])
+            if len(calls) == 2:
+                raise OSError(28, "No space left on device")
+            return real(*a, **kw)
+        with mock.patch.object(uploads, "add_file", side_effect=second_fails):
+            j = run(self.pid, submit(self.pid, up))
+        self.assertEqual(j["state"], "preview")
+        self.assertEqual(calls, ["a.pdf", "b.pdf"])
+        self.assertEqual(aside_names(self.pid, j["id"]), ["a.pdf"])
+        self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["b.pdf", "labs.csv"])   # only the one copied taken out
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state='receiving'", (self.pid,)).fetchone()[0], 0)
+
+    def test_a_take_out_that_fails_keeps_the_aside(self):
+        up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
+        with mock.patch.object(uploads, "take_out", side_effect=RuntimeError("fictional")):
+            j = run(self.pid, submit(self.pid, up))
+        self.assertEqual(j["state"], "preview")   # the review still waits
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
+        self.assertEqual(sorted(uploads.manifest(db, self.pid, up)), ["labs.csv", "letter.pdf"])   # in both uploads
+        self.assertEqual(crypto.read_file(sealed_path(self.pid, up, "letter.pdf")), LETTER)
+
+
+# ---------------------------------------------------------------- a failure and nothing to import set aside every candidate
+
+class Failing(unittest.TestCase):
+    def setUp(self):
+        self.pid = fresh()
+
+    def test_a_letter_alone(self):
+        j = read(self.pid, {"letter.pdf": LETTER})
+        self.assertEqual((j["state"], j["importer"]), ("failed", "pdf-labs"))
+        state = db.execute("SELECT state FROM uploads WHERE id=?", (upload_of(j["id"]),)).fetchone()[0]
+        self.assertEqual(state, "discarded")   # the import's upload goes with the failure, as today (#1826)
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
+        self.assertEqual(crypto.read_file(sealed_path(self.pid, aside_id(j["id"]), "letter.pdf")), LETTER)
+
+    def test_a_photo_alone_with_and_without_text_recognition(self):
+        # no importer's detect asks for text recognition (scan-labs' is 0): the "with" half pins that nothing changes
+        for on in (False, True):
+            with mock.patch.object(ocr, "available", return_value=on):
+                j = read(self.pid, {"scan.jpg": PHOTO})
+            self.assertEqual((j["state"], j["message"]), ("failed", jobs.no_match_message() + " Nothing was saved."), on)
+            self.assertEqual(aside_names(self.pid, j["id"]), ["scan.jpg"], on)
+
+    def test_nothing_to_import(self):
+        j = read(self.pid, {**EMPTY_EXPORT, "letter.pdf": LETTER})
+        self.assertEqual((j["state"], j["message"]), ("discarded", jobs.NOTHING))
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
+
+    def test_a_failure_after_the_read_offers_them_all(self):
+        with mock.patch.object(jobs, "_report", side_effect=RuntimeError("fictional")):
+            j = read(self.pid, {"quest-report.pdf": QUEST, "letter.pdf": LETTER})
+        self.assertEqual(j["state"], "failed")
+        self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf", "quest-report.pdf"])   # the one it read too: nothing was imported
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state='receiving'", (self.pid,)).fetchone()[0], 0)
+
+    def test_a_job_cancelled_while_it_ran_keeps_nothing_aside(self):
+        jid = submit(self.pid, send(self.pid, {"letter.pdf": LETTER}))
+
+        def cancelled_then_fails(*a, **kw):   # a Cancel saved while the read runs, then the read fails
+            other = dbm.connect()
+            try:
+                other.execute("UPDATE jobs SET state='discarded' WHERE id=?", (jid,))
+            finally:
+                other.close()
+            raise ValueError("fictional")
+        with mock.patch.object(reg, "in_child", side_effect=cancelled_then_fails):
+            jobs.run(jid)
+        self.assertIsNone(aside_id(jid))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM uploads WHERE profile_id=? AND state != 'discarded'", (self.pid,)).fetchone()[0], 0)
+
+    def test_the_failed_summary_stays_counts_only(self):
+        j = read(self.pid, {"letter.pdf": LETTER})
+        r = db.execute("SELECT summary, keep, labs, same, aside FROM jobs WHERE id=?", (j["id"],)).fetchone()   # the raw columns
+        if r["summary"] is not None:
+            self.assertEqual(set(json.loads(crypto.dec(r["summary"]))), {"counts"})   # (#591)
+        self.assertEqual((r["keep"], r["labs"], r["same"]), (None, None, None))
+        self.assertIsInstance(r["aside"], int)   # an id; the names stay in the aside upload's sealed manifest
+
 
 if __name__ == "__main__":
     unittest.main()
