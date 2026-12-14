@@ -452,7 +452,8 @@ class History(unittest.TestCase):
         export.import_archive(self.db, pid, zpath)
         src = os.path.join(prof.profile_dir(pid), "imported")
         own = prof.imported_dir(pid, records.imports(self.db, pid)[0])   # its own folder in it (#945)
-        self.assertTrue(all(os.path.isfile(os.path.join(own, n)) for n in ("data.json", "watch/daily.json", "documents/3/report.pdf")))
+        self.assertTrue(all(os.path.isfile(os.path.join(own, n)) for n in ("data.json", "watch/daily.json")))
+        self.assertRegex(" ".join(os.listdir(os.path.join(own, "documents", "3"))), r"^[0-9a-f]{32}\.pdf$")   # (#1401) no name on disk
         old = os.path.join(prof.profile_dir(pid), prof.MIGRATED)   # as a version before #934 left it
         crypto.write_file(old, json.dumps({"events": [{"id": 1, "t": "2020-01-01", "k": "visit", "title": "Old visit"}]}).encode())
         self.imported(pid, apple_files())   # an upload's watch data: kept beside the export's
@@ -512,7 +513,7 @@ class History(unittest.TestCase):
         (b,) = records.imports(self.db, pid)
         self.assertEqual(sorted(os.listdir(base)), [str(b)])
         self.assertEqual(sorted(docs().values()), sorted(first.values()), "each document keeps its id")
-        report = next(d for p, d in first.items() if p.endswith("report.pdf"))   # (the export's one file: its scan.png isn't in it)
+        report = next(d for p, d in first.items() if p.endswith(".pdf"))   # (the export's one file: its scan.png isn't in it)
         self.assertEqual(self.ines.get(f"/api/profiles/{pid}/documents/{report}").status_code, 200)
         self.assertEqual(self.state(pid)["watch"][0], 200)
         real = export.restore
