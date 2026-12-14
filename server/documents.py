@@ -40,6 +40,9 @@ _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _EXT = re.compile(r"[a-z0-9]{1,8}")
 _KEPT = set(".,()&'-")
 STEM_MAX = 120
+STEM_BYTES = 240   # (#1401) and in UTF-8 at most this: a name, its ext too, within the 255 bytes Linux and an upload allow
+# (#1401) names Windows keeps for devices, whatever follows a dot: a file can't be called "CON.pdf" there
+_DEVICES = {"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in range(1, 10)), *(f"LPT{n}" for n in range(1, 10))}
 
 
 def default_kind(e, bills, doc_type=None):
@@ -143,7 +146,8 @@ def listed(data):
 
 def file_name(title, day, ext):
     """A download's file name: "YYYY-MM-DD <title>.<ext>" (Global Constraints of documents 1), safe in any file system
-    and in a header: letters, digits, spaces and .,()&'- only; no leading dot; at most 120 characters before the ext."""
+    and in a header: letters, digits, spaces and .,()&'- only; no leading dot; at most 120 characters before the ext,
+    and 240 bytes in UTF-8 (#1401); never a name Windows keeps for a device ("CON.pdf" is "Document CON.pdf")."""
     t = unicodedata.normalize("NFC", title if isinstance(title, str) else "")
     t = "".join(c if c == " " or c in _KEPT or unicodedata.category(c)[0] == "L" or unicodedata.category(c) == "Nd"
                 else " " for c in t)
@@ -151,7 +155,12 @@ def file_name(title, day, ext):
     if not t:
         t = "Document"
     stem = (day + " " + t) if isinstance(day, str) and _DAY.fullmatch(day) else t
-    stem = stem[:STEM_MAX].rstrip(". ") or "Document"
+    if stem.split(".", 1)[0].rstrip(" ").upper() in _DEVICES:   # (#1401) only an undated one can be
+        stem = "Document " + stem
+    stem = stem[:STEM_MAX]
+    while len(stem.encode("utf-8")) > STEM_BYTES:   # (#1401) a character at a time: never half of one
+        stem = stem[:-1]
+    stem = stem.rstrip(". ") or "Document"
     return stem + "." + ext if isinstance(ext, str) and _EXT.fullmatch(ext) else stem
 
 
