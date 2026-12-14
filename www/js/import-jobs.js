@@ -14,8 +14,10 @@
    stage starts), then the job's own part (.import-job), which the review, the result or what went wrong fills. Focus
    moves to the review once it's ready, unless it has gone somewhere else on the page meanwhile; after its Add or
    Cancel, to the line saying how it went (#489). fresh(card) draws a review again, as the server reads it now (#490), keeping the choices made (#497).
+   The PDFs and pictures an upload held that no importer reads (the job's aside) are offered as documents, with a
+   button that adds them through POST …/documents/add, under a failed or cancelled card's words (asideOffer, #1863).
    Plain script: no inline code (the pages' CSP allows scripts from js/ only); from other files it needs util.js (el,
-   icon, kindIcon, CAT_OF, keepDates, aboutWords for the ⓘ, #280, sayIn, announce, smoothly), dates.js and chartkit.js
+   icon, kindIcon, CAT_OF, keepDates, aboutWords for the ⓘ, #280, sayIn, announce, smoothly, sgLocalAt, sgAddedLine), dates.js and chartkit.js
    (ckStack, the review's split, #1307). */
 "use strict";
 (function () {
@@ -149,6 +151,58 @@
   // (#1432) open when one says records were left out (an importer's "left out …"), so it's seen beside the counts
   const notes = j => (j.warnings || []).length ? node("details", {open: j.warnings.some(w => /\bleft out\b/.test(w)) || null}, node("summary", {text: plural(j.warnings.length, ["note", "notes"]) + " from the import"}),
                                                  node("ul", {}, j.warnings.map(w => node("li", {text: w})))) : null;
+
+  /* (#1863) the files an upload set aside (aside: {upload, files}, the job's: PDFs and pictures no importer reads)
+     offered as documents: where "review" under the review's notes, "over" under a failed or cancelled card's words.
+     Its button adds them (POST …/documents/add, as Add documents does) and the box becomes what came of it: the line
+     saying what was added with the way to them (util.js sgAddedLine), or the server's refusal as an alert, with Add the
+     others when some files weren't already here; the upload is the server's to keep or discard. Focus, when it was in
+     the box, goes to what's said. -> the box, or null when nothing was set aside */
+  function asideOffer(pid, aside, where) {
+    if (!pid || !aside?.files?.length) return null;
+    const files = aside.files, one = files.length === 1, list = files.join(", ");
+    const words = node("p", {class: "imp-aside-words"});
+    if (where === "review") words.append(node("b", {text: "Not part of this import:"}), one
+      ? ` ${list}. It can be kept as a document instead.` : ` ${list}. They can be kept as documents instead.`);
+    else words.textContent = one ? `This PDF or picture can be kept as a document instead: ${list}.`
+      : `The PDFs and pictures can be kept as documents instead: ${list}.`;
+    const msg = node("p", {class: "msg", role: "status", tabindex: "-1"});
+    const box = node("div", {class: "imp-aside"});
+    const add = async (btn, skip) => {
+      const held = box.contains(document.activeElement);
+      btn.disabled = true;
+      msg.textContent = "Adding…";
+      let r;
+      try {
+        r = await call(`profiles/${encodeURIComponent(pid)}/documents/add`, {method: "POST",
+          body: JSON.stringify({upload: aside.upload, files, at: sgLocalAt(), skip_known: skip})});
+      } catch (e) {
+        msg.textContent = "Couldn't reach the server. Check the connection and try again.";
+        btn.disabled = false;
+        if (held) btn.focus();
+        return;
+      }
+      if (r.status === 401) { location.replace("login.html"); return; }
+      const b = await r.json().catch(() => ({}));
+      const said = typeof b.detail === "string" ? b.detail : `The server answered ${r.status}.`;
+      if (r.ok) {
+        msg.replaceChildren(...sgAddedLine(pid, b.added || []));
+        box.replaceChildren(msg);
+        if (held) msg.focus();
+        return;
+      }
+      msg.replaceChildren();
+      const alert = node("p", {class: "imp-aside-alert", role: "alert", tabindex: "-1", text: said});
+      const known = r.status === 409 && Array.isArray(b.known) ? b.known : null;
+      const others = known && known.length < files.length
+        ? node("button", {type: "button", class: "btn", text: "Add the others", onclick: e => add(e.currentTarget, true)}) : null;
+      box.replaceChildren(...[alert, others, msg].filter(Boolean));
+      if (held) alert.focus();
+    };
+    box.append(words, node("button", {type: "button", class: "btn", text: one ? "Add as a document" : "Add as documents",
+                                      onclick: e => add(e.currentTarget, false)}), msg);
+    return box;
+  }
 
   /* ---- the review (#282): what an import ready to review would add, and the choices to make before it's saved.
      jobReview(job, card) fills the card (the card's frame, its stage line and focus are the job's, above) and resolves
@@ -1023,12 +1077,14 @@
     toast("Undone: the import's records are gone from the profile.");
   }
 
-  function showFailed(card, text) {
+  function showFailed(card, text, pid = null, j = null) {   // pid, j: the job failed, offering what it set aside (#1863)
     // the message is plain text; any address in it (the issues page) becomes a link, nothing else is markup
     const parts = String(text || "The import failed; nothing was saved.").split(/(https:\/\/[^\s)]+[^\s).,])/);
     const said = node("p", {}, node("b", {text: "Not imported. "}),
       parts.map((p, i) => i % 2 ? node("a", {href: p, target: "_blank", rel: "noopener noreferrer", text: p}) : p));
     card.replaceChildren(said);
+    const offer = asideOffer(pid, j?.aside, "over");
+    if (offer) card.append(offer);
     result(card, said);
     card.classList.add("error");
     settled(card);
@@ -1070,8 +1126,8 @@
       }
       if (j) {
         if (j.state === "done") { showDone(card, pid, j); return j; }
-        if (j.state === "failed") { showFailed(card, j.message); return j; }
-        if (j.state === "discarded") { showCancelled(card, j.message); return j; }
+        if (j.state === "failed") { showFailed(card, j.message, pid, j); return j; }
+        if (j.state === "discarded") { showCancelled(card, j.message, pid, j); return j; }
         if (j.state === "preview") return jobReview({profile_id: pid, ...j}, card);
         const secs = Math.round((Date.now() - began) / 1000);
         const stage = j.state === "queued" && j.stage !== "saving" ? "queued" : j.stage, words = STAGES[stage] || "Working…";
@@ -1084,13 +1140,16 @@
     }
   }
 
-  // why: the server's, for one it cancelled itself (#542: an upload holding nothing it could import)
-  function showCancelled(card, why) {
+  // why: the server's, for one it cancelled itself (#542: an upload holding nothing it could import); pid, j: that job,
+  // offering what it set aside (#1863: only one with nothing to import has any; a Cancel discards it)
+  function showCancelled(card, why, pid = null, j = null) {
     settled(card);
     const f = FRAMES.get(card), text = why || "Nothing was saved, and the upload was removed.";
     f.end("cancelled");
     const said = node("p", {}, node("b", {text: "Cancelled."}), " " + text);
     card.replaceChildren(said);
+    const offer = asideOffer(pid, j?.aside, "over");
+    if (offer) card.append(offer);
     // said where focus didn't go to it (#548: focus on Choose files, an upload holding nothing), as showFailed says
     if (!result(card, said) && !f.card.hidden) announce(`Cancelled: ${f.title}. ${text}`);
   }
