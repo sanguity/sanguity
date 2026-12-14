@@ -31,7 +31,7 @@ PAIRS = TEXT + [
     ("--on-accent", "--accent", 4.5, "a count's badge, a picked source's label"),
     ("--on-crit", "--crit-fill", 4.5, "a filled button's text, for something that can't be undone"),
     ("--field-line", "--raised", 3, "a field's edge, against its inside"),
-    ("--field-line", "--surface", 3, "a field's edge, a reference band's edge (#671), against the card"),
+    ("--field-line", "--surface", 3, "a field's edge, a reference band's edge (#671), a document tag's chip's edge (#1401), against the card"),
     ("--field-line", "--page", 3, "a field's edge, against the page (sign-in, setup)"),
     ("--accent", "--page", 3, "the focus ring"),
     ("--accent", "--surface", 3, "the focus ring, a pressed chip's edge against the card"),
@@ -43,7 +43,7 @@ PAIRS = TEXT + [
     ("--warn", "--raised", 3, "a warning's edge (#1263), a late backup's badge in a menu"),
     ("--warn", "--page", 4.5, "a warning's words: a settings page's header, two-factor sign-in off (#1311)"),
     ("--seq1", "--surface", 3, "the import review's split on its card: what's new (#1307; already here --muted, possibly the same --warn)"),
-] + [(c, "--raised", needs, f"an Add a record chip's icon (#1310): {what}") for c, needs, what in (
+] + [(f"--tag-{n}-ink", f"--tag-{n}-bg", 4.5, f"a document tag's name on its chip, colour {n} (#1401)") for n in range(12)] + [(c, "--raised", needs, f"an Add a record chip's icon (#1310): {what}") for c, needs, what in (
     ("--c-visit", 3, "a visit's, an upcoming appointment's"), ("--c-lab", 3, "lab results'"), ("--c-imaging", 3, "imaging's"),
     # (procedures' and reports' are under 3:1 on a white chip, so theirs are --other, as the uncategorised kinds', #1265)
     ("--stay-line", 3, "a hospital stay's"), ("--other", 3, "the rest's, procedures' and reports' too (#1265)"))] + [
