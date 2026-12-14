@@ -215,6 +215,9 @@ def ff_row(j, kind="Withdrawal", amount="-40.00", day="2026-03-02", **kw):
             "destination_name": "Lakeside Clinic (fictional)", "category": "Medical", **kw}
 
 
+MINE = {"categories": ["Dental", "Medical", "Pharmacy"], "tags": [], "budgets": [], "deposits": True}
+NOT_KEPT = ("Harbor Market", "Maple Court", "Example Employer", "Apotheke", "Weekly shop", "March rent", "Salary", "Snacks",
+            "1450", "86.2", "2300", "NL00FICT", "4471", "HSA contribution")
 NEEDED_FF = ("journal_id", "group_id", "type", "amount", "date", "description", "source_name", "destination_name", "category", "tags")
 
 
@@ -284,6 +287,91 @@ class Firefly(unittest.TestCase):
         rows = self.ff._rows("wide.csv", p)
         self.assertEqual((len(rows), sorted(rows[0]), rows[0]["category"], rows[0]["tags"], rows[0].line),
                          (1, sorted(NEEDED_FF), "Medical", "HSA", 2), "the first of two columns of one name; x0... left out")
+
+    def chosen(self, choice, path=FF62):
+        return self.ff.parse({"firefly-export.csv": path}, choose=choice)
+
+    def test_only_the_chosen_rows(self):
+        out = self.chosen(MINE)
+        self.assertEqual([(p["d"], p["payee"], p["amount"], p["account"], p["memo"], p["group"]) for p in out["data"]["outOfPocket"]["payments"]], [
+            ("2026-03-02", "Lakeside Clinic (fictional)", 40.0, "HSA – Fidelity (fictional)", "Office visit copay", "Medical bills"),
+            ("2026-03-05", "Corner Pharmacy (fictional)", 12.5, "Checking (fictional)", "Prescription", "Pharmacy"),
+            ("2026-03-20", "Lakeside Clinic (fictional)", -15.0, "Checking (fictional)", "Refund of overpayment", "Medical bills"),
+            ("2026-03-21", "Northfield Dental (fictional)", 95.0, "Checking (fictional)", "Cleaning", "Dental"),
+            ("2026-03-24", "Corner Pharmacy (fictional)", 9.99, "Checking (fictional)", "Allergy tablets", "Pharmacy")])
+        self.assertEqual(out["choice"], {"applied": MINE, "read": 12, "kept": 5, "left_out": [
+            {"n": 1, "what": "transfers"}, {"n": 1, "what": "balance entries"}, {"n": 1, "what": "in another currency"}]})
+        said = repr({k: v for k, v in out.items() if k != "choices"})
+        self.assertEqual([x for x in NOT_KEPT if x in said], [], "nothing unchosen, no IBAN, no note leaves the parse")
+        there = reg.in_child("server.importers:read", None, {"firefly-export.csv": FF62}, False, None, None, {"firefly": MINE}, [])
+        self.assertEqual(there["data"]["outOfPocket"]["payments"], out["data"]["outOfPocket"]["payments"])
+        self.assertEqual(self.chosen(MINE, FF61)["data"], out["data"], "6.1 reads alike, signs as stored")
+
+    def test_by_tag_or_budget(self):
+        n = lambda c: [p["amount"] for p in self.chosen({**MINE, **c})["data"]["outOfPocket"]["payments"]]  # noqa: E731
+        self.assertEqual(n({"categories": [], "tags": ["HSA"]}), [40.0, -15.0, 95.0])
+        self.assertEqual(n({"categories": [], "budgets": ["Health"]}), [40.0, 12.5, 95.0])
+
+    def test_deposits_and_transfers(self):
+        self.assertEqual([p["amount"] for p in self.chosen({**MINE, "deposits": False})["data"]["outOfPocket"]["payments"]],
+                         [40.0, 12.5, 95.0, 9.99])
+        p = ff_csv(self.tmp, [ff_row(1, "Transfer", "200.00", destination_name="HSA – Fidelity (fictional)"),
+                              ff_row(2, "Liability credit", "50.00"), ff_row(3, "Reconciliation", "1.00"), ff_row(4, "Invalid"),
+                              ff_row(5, currency_code="EUR")])
+        out = self.ff.parse({"ff.csv": p}, choose=MINE)
+        self.assertEqual((out["data"]["outOfPocket"]["payments"], out["choice"]["left_out"]), ([], [
+            {"n": 1, "what": "transfers"}, {"n": 2, "what": "balance entries"}, {"n": 1, "what": "in another currency"},
+            {"n": 1, "what": "of another type"}]))
+
+    def test_amounts_read_exactly(self):
+        p = ff_csv(self.tmp, [ff_row(1, amount="-2.675"), ff_row(2, amount="-0.1"), ff_row(3, amount="+19.999999999999")])
+        self.assertEqual(sorted(x["amount"] for x in self.ff.parse({"ff.csv": p}, choose=MINE)["data"]["outOfPocket"]["payments"]),
+                         [0.1, 2.68, 20.0], "half up in Decimal (a float would give 2.67)")
+
+    def test_an_amount_under_a_cent_is_no_amount_in_both_reads(self):
+        p = ff_csv(self.tmp, [ff_row(1, amount="-0.001"), ff_row(2, amount="0.004", category="Dental"), ff_row(3, amount="-0.005", category="Pharmacy")])
+        first = self.ff.parse({"ff.csv": p})
+        self.assertEqual([(i["name"], i["n"]) for i in first["choices"]["lists"][0]["items"]], [("Pharmacy", 1)],
+                         "what rounds to 0.00 isn't offered")
+        out = self.ff.parse({"ff.csv": p}, choose=MINE)
+        self.assertEqual([x["amount"] for x in out["data"]["outOfPocket"]["payments"]], [0.01])
+        self.assertEqual((out["warnings"], out["choice"]["read"]), (first["warnings"], 3), "the first and chosen reads agree")
+        self.assertEqual(sum("with no amount" in w for w in first["warnings"]), 1, first["warnings"])
+        big = ff_csv(self.tmp, [ff_row(1, amount="-1000000000000.01"), ff_row(2, amount="-1000000000000.00", category="Dental")])
+        first = self.ff.parse({"ff.csv": big})
+        self.assertEqual([(i["name"], i["n"]) for i in first["choices"]["lists"][0]["items"]], [("Dental", 1)], "too large for a payment: not offered")
+        out = self.ff.parse({"ff.csv": big}, choose=MINE)
+        self.assertEqual(([x["amount"] for x in out["data"]["outOfPocket"]["payments"]], out["warnings"]), ([1e12], first["warnings"]))
+        self.assertIn("with an amount too large to be one", " ".join(first["warnings"]))
+
+    def test_keys_stable_across_exports_and_apart_across_installs(self):
+        a = {p["memo"]: p["key"] for p in self.chosen(MINE)["data"]["outOfPocket"]["payments"]}
+        self.assertRegex(a["Prescription"], r"^payments-firefly:h:[0-9a-f]{16}$")
+        self.assertEqual(a, {p["memo"]: p["key"] for p in self.chosen(MINE, FF61)["data"]["outOfPocket"]["payments"]})
+        one = ff_csv(self.tmp, [ff_row(17, day="2026-03-02")], "one.csv")
+        other = ff_csv(self.tmp, [ff_row(17, day="2026-03-09")], "other.csv")
+        keys = [self.ff.parse({n: p}, choose=MINE)["data"]["outOfPocket"]["payments"][0]["key"] for n, p in (("one.csv", one), ("other.csv", other))]
+        self.assertNotEqual(*keys)
+        both = self.ff.parse({"a.csv": one, "b.csv": ff_csv(self.tmp, [ff_row(17, day="2026-03-02")], "b.csv")}, choose=MINE)
+        self.assertEqual((len(both["data"]["outOfPocket"]["payments"]), both["choice"]["left_out"]), (1, [{"n": 1, "what": "listed twice in the upload"}]))
+
+    def test_currency(self):
+        p = ff_csv(self.tmp, [ff_row(1, currency_code="EUR"), ff_row(2, currency_code="USD"), ff_row(3, currency_code="")])
+        out = self.ff.parse({"ff.csv": p}, choose=MINE)
+        self.assertEqual((len(out["data"]["outOfPocket"]["payments"]), out["choice"]["left_out"]), (2, [{"n": 1, "what": "in another currency"}]),
+                         "a tie goes to EUR (first by code); blank counts as the file's")
+
+    def test_names_cleaned_before_they_are_matched(self):
+        p = ff_csv(self.tmp, [ff_row(1, category="Medical\u202e"), ff_row(2, category=" Medical\u200b "), ff_row(3, tags="HSA\x00,", category="")])
+        first = self.ff.parse({"ff.csv": p})["choices"]["lists"]
+        self.assertEqual([[(i["name"], i["n"]) for i in x["items"]] for x in first[:2]], [[("Medical", 2)], [("HSA", 1)]])
+        self.assertEqual(len(self.ff.parse({"ff.csv": p}, choose={**MINE, "tags": ["HSA"]})["data"]["outOfPocket"]["payments"]), 3)
+
+    def test_no_advice_and_nothing_that_contacts_anything(self):
+        with open(os.path.join(ROOT, "server", "importers", "payments_firefly.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertEqual(re.findall(r"^(?:import|from)\s+(?!(?:collections|csv|decimal|io|re)\b|\.)(\S+)", src, re.M), [])
+        self.assertEqual(re.findall(r"\bshould\b|\bmust\b|need to|\brecommend", src, re.I), [])
 
     def test_the_row_cap_counts_the_whole_upload(self):
         a = ff_csv(self.tmp, [ff_row(j) for j in range(1, 4)], "a.csv")

@@ -50,8 +50,8 @@ what it skipped; those notes are listed below so you know they're expected.
 | 25-labcorp-lab-report-pdf | A Labcorp lab report (PDF); experimental | 21 lab series from one draw | — |
 | 26-sanguity-export | An export from Sanguity itself (**Export everything**, on the profile's page) | 5 records, 2 lab series, a claim, a milestone | One linked document isn't in the export |
 | 27-sanguity-data-folder | A Sanguity data folder from an older install | 2 records, an appointment | One document link points outside the upload |
-| 28-firefly-iii-export | A Firefly III transactions export (CSV), from Firefly III 6.2 or later | The review asks which categories, tags and budgets are care; only the payments under them, in **Costs → Payments and bills** | Transfers, the opening balance and a payment in euros are left out |
-| 29-firefly-iii-export-6-1 | The same transactions, exported by Firefly III 6.1 (another column order, amounts as stored) | The same as 28: uploaded after it, nothing new | The same as 28 |
+| 28-firefly-iii-export | A Firefly III transactions export (CSV), from Firefly III 6.2 or later: 12 transactions | The review offers 6 categories, 2 tags and 2 budgets; with the categories Medical, Pharmacy and Dental chosen and deposits counted as refunds, 5 payments (4 paid, 1 refund) in **Costs → Payments and bills**; the other 4 withdrawals and deposits aren't kept | 1 transfer, 1 balance entry (the opening balance) and 1 in another currency (a payment in euros) left out |
+| 29-firefly-iii-export-6-1 | The same 12 transactions, exported by Firefly III 6.1 (another column order, amounts as stored) | The same as 28 (the same 5 payments for the same choice); uploaded after it, nothing new, since the keys are the same | The same as 28 |
 
 "Records" are the Timeline's entries (visits, results, procedures and so on). "Lab series" are the tests in **Labs**.
 
