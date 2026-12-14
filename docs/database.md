@@ -144,7 +144,10 @@ lacking one of the six names the default named before #1332 gets `{name: name}` 
 [Settings](#settings-per-profile-per-user-or-per-install)); a backup from before has no marker, so a restore of one
 is filled at its next start. `python -m server.manage` runs it too, before any command that checks the key, so a map
 a command stores in today's terms (`manage import` of an export made now, before the app's first start) is never
-filled after it.
+filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at start-up (and before a `manage` command
+that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
+(`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
+be moved keeps them in its setting, named in the log by number.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.
@@ -233,7 +236,7 @@ filed (it waits in the Inbox); deleting it there takes the row. **doc_tags** (th
 colour an index into the tag set (0-11). **doc_links** (the same version) will link a document to other records: keyed
 hashes of both (`doc_hash`, `rec_hash`), the pair in `body`, encrypted, and `state` (`linked`, or `unlinked` to hide a
 link an import made); nothing reads or writes it yet. The step also sets the `meta` marker `keydocs_moved`: the Key
-documents' move from the `keyDocs` setting into the catalogue is still to run at start-up. An import's
+documents' move from the `keyDocs` setting into the catalogue is still to run at start-up (see `meta` above). An import's
 **name** (schema version 25, #38) is what the person renamed it to, encrypted; the records call it by that wherever
 they say where a record came from, and NULL means the importer's label. **cost_marks** (schema version 27, #55,
 `server/oop.py`) hold what a person said about an out-of-pocket amount on the Costs tab: a payment or a claim's share
@@ -282,6 +285,12 @@ erDiagram
     profiles ||--o{ records_requests : "has"
     imports |o--o{ records_requests : "brought"
     profiles ||--o{ cost_marks : "has"
+    documents ||--o| document_text : "is read into"
+    profiles ||--o{ doc_catalog : "catalogues its documents in"
+    events }o..o| doc_catalog : "the first record's, by key hash"
+    profiles ||--o{ doc_tags : "has"
+    doc_catalog }o..o{ doc_tags : "tags by id, in its body"
+    profiles ||--o{ doc_links : "has"
 
     profiles {
         int id PK
@@ -481,6 +490,32 @@ erDiagram
         text value "🔒 JSON: hsa, claim, same"
         int created_by FK
         int at
+    }
+    document_text {
+        text doc_id PK "its document"
+        text state "the read's"
+        text body "🔒 the text"
+    }
+    doc_catalog {
+        int id PK
+        int profile_id FK
+        text key_hash "keyed hash of its first record's key"
+        text key "🔒 the key"
+        text body "🔒 JSON: kind, keyKind, from, tags, note, kept, filed"
+    }
+    doc_tags {
+        int id PK "never another tag's; an Undo brings it back"
+        int profile_id FK
+        text name "🔒"
+        int colour "0-11"
+    }
+    doc_links {
+        int id PK
+        int profile_id FK
+        text doc_hash "keyed hash of the document's key"
+        text rec_hash "keyed hash of the record's"
+        text body "🔒 JSON: the pair"
+        text state "linked | unlinked"
     }
 ```
 
