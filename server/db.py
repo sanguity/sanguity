@@ -1481,6 +1481,43 @@ SCHEMA = [
     ALTER TABLE documents ADD COLUMN sha TEXT;
     CREATE INDEX documents_sha ON documents(profile_id, sha);
     """,
+    # version 65 (DOC-2, documents 3, #1401): the documents' catalogue. doc_catalog: one row a document, the person's
+    # Kind, From, tags, note, Kept at and whether it's filed (body, encrypted JSON), found by a keyed hash of its
+    # record's key (records.key_hashes of edits.key_of), as cost_marks are, so a re-pull or an undo-and-redo keeps it;
+    # the key itself encrypted beside it (export, follow_rebuild). doc_tags: a profile's tags, the name encrypted, the
+    # colour an index into the tag set (0-11). doc_links: links between a document and other records (linked records,
+    # a later slice), keyed hashes of both, the pair encrypted; 'unlinked' only hides a link an import made. All go with
+    # the profile. The marker: the Key documents' move from the keyDocs setting into the catalogue hasn't run yet (it
+    # needs the key, so start-up does it, doccat.move_keydocs, and clears it).
+    """
+    CREATE TABLE doc_catalog(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        key_hash TEXT NOT NULL,          -- records.key_hashes of the event's key (edits.key_of)
+        key TEXT NOT NULL,               -- the key itself, encrypted (export, follow_rebuild)
+        body TEXT NOT NULL,              -- encrypted JSON: kind, keyKind, from, tags [tag ids], note, kept, filed, ruled
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER,
+        UNIQUE(profile_id, key_hash));
+    CREATE TABLE doc_tags(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,              -- encrypted
+        colour INTEGER NOT NULL,         -- an index into the palette's tag set (0-11), plain
+        created INTEGER NOT NULL);
+    CREATE INDEX doc_tags_profile ON doc_tags(profile_id);
+    CREATE TABLE doc_links(            -- (owner 2026-12-12) links between a document and other records, 5.9
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        doc_hash TEXT NOT NULL,          -- records.key_hashes of the document's event key
+        rec_hash TEXT NOT NULL,          -- keyed hash of the record's reference (5.9)
+        body TEXT NOT NULL,              -- encrypted JSON: {doc: key, rec: reference}
+        state TEXT NOT NULL CHECK(state IN ('linked','unlinked')),   -- 'unlinked' only hides a link the import made
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+        UNIQUE(profile_id, doc_hash, rec_hash));
+    CREATE INDEX doc_links_rec ON doc_links(profile_id, rec_hash);
+    INSERT OR REPLACE INTO meta(k, v) VALUES('keydocs_moved', '1');
+    """,
 ]
 
 

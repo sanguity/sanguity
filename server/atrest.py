@@ -63,7 +63,9 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
           ("insurance_plans", "id", "body"),   # (#1137)
           ("followups", "id", "body"),   # (#1138)
           ("records_requests", "id", "body"),   # (#1133)
-          ("document_text", "doc_id", "body"))   # (#1129)
+          ("document_text", "doc_id", "body"),   # (#1129)
+          ("doc_catalog", "id", "key"), ("doc_catalog", "id", "body"), ("doc_tags", "id", "name"),
+          ("doc_links", "id", "body"))   # (#1401, DOC-2)
 
 
 def anything_encrypted(db):

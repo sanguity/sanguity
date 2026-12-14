@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 64**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 65**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -223,7 +223,16 @@ rule its response date is counted by, the records and format wanted, its status)
 its records came in (NULL again when that import is undone), and the records list them as `requests`, their dates
 worked out. **document_text** (schema version 58, #1129, `server/ocr.py`) is a document's text, read by text recognition
 or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state,
-pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. An import's
+pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
+65, DOC-2, #1401) is the documents' catalogue: one row per catalogued document, holding what the person said about it
+(its Kind, From, tags, a note, where the paper is kept and whether it's filed or waits in the Inbox) in `body`,
+encrypted JSON, with the record's key encrypted beside it. Like cost marks it belongs to the profile and finds its
+document by a keyed hash of its record's key (`key_hash`), so a re-pull or an undo and redo keeps it, and a row whose
+record is gone stays, unapplied. **doc_tags** (the same version) are a profile's document tags: the name encrypted, the
+colour an index into the tag set (0-11). **doc_links** (the same version) will link a document to other records: keyed
+hashes of both (`doc_hash`, `rec_hash`), the pair in `body`, encrypted, and `state` (`linked`, or `unlinked` to hide a
+link an import made); nothing reads or writes it yet. The step also sets the `meta` marker `keydocs_moved`: the Key
+documents' move from the `keyDocs` setting into the catalogue is still to run at start-up. An import's
 **name** (schema version 25, #38) is what the person renamed it to, encrypted; the records call it by that wherever
 they say where a record came from, and NULL means the importer's label. **cost_marks** (schema version 27, #55,
 `server/oop.py`) hold what a person said about an out-of-pocket amount on the Costs tab: a payment or a claim's share
@@ -1085,6 +1094,9 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `insurance_plans` | `body` |
 | `notify_topics` | `topic` |
 | `document_text` | `body` |
+| `doc_catalog` | `key`, `body` |
+| `doc_tags` | `name` |
+| `doc_links` | `body` |
 | `share_links` | `label`, `scope` |
 | `cost_marks` | `target_key`, `value` |
 | `cost_plans`, `cost_bills` | `body` |
@@ -1114,8 +1126,8 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, calendar feeds, share links, undo history, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
-| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, and cost marks (they belong to the profile) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, cost marks and catalogue rows (they belong to the profile) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file | the corrections on its record (they belong to the profile) |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |

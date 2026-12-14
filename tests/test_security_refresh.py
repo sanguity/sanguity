@@ -494,6 +494,8 @@ PLAIN = {
     "cost_marks": {"target"}, "devices": {"token_hash"},
     "documents": {"id", "ext", "sha"},   # sha: a keyed hash of a document's bytes (DOC-1, #1400)
     "document_text": {"doc_id", "state", "source", "why", "capped", "langs"},   # (#1129) a document's random id, how it was read
+    "doc_catalog": {"key_hash"},   # a keyed hash of the document's event key (DOC-2, #1401)
+    "doc_links": {"doc_hash", "rec_hash", "state"},   # keyed hashes, and linked/unlinked (DOC-2, #1401)
     "edits": {"target", "action", "other"}, "events": {"key_hash"}, "import_undos": {"by_name"},
     "imports": {"origin", "format"}, "jobs": {"state", "stage", "importer", "keep", "same"},
     "journal": {"created_name", "changed_name"}, "journal_photos": {"file", "type"}, "med_reminders": {"created_name", "changed_name"},
