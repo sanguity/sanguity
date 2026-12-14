@@ -13,8 +13,10 @@ The zip:
                       "reminders"; the insurance plans (#1137, insurance.py) as "insurance", each side's photo naming
                       its file below ("front", "back"); the documents' catalogue (#1401, doccat.for_export) as
                       "docCatalog", each document's Kind, From, tags (by name), note, Kept at and Inbox state by the key
-                      of its record, and the profile's tags as "docTags". Loading the export puts all of these back
-                      (restore())
+                      of its record, and the profile's tags as "docTags"; the links between documents and records
+                      (documents 3b, doccat.links_for_export) as "docLinks", each by its document's key and its record's
+                      reference (an event's key, or the id one of the lists above gives the record). Loading the export
+                      puts all of these back (restore())
   journal/photos/<id>.<jpg|png|webp>  the journal's photos (#161), as kept: their metadata was taken out when sent
   insurance/<id>-<front|back>.<jpg|png|webp>  the photos of the insurance cards (#1137), as kept
   settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults)
@@ -72,6 +74,7 @@ def plan(db, pid, cycle=False, activity=False, shown=False):
                                  ("familyEntries", family.listing(db, pid)),
                                  ("insurance", insurance.for_export(db, pid)),
                                  *zip(("docCatalog", "docTags"), doccat.for_export(db, pid)),   # (#1401)
+                                 ("docLinks", doccat.links_for_export(db, pid)),   # (documents 3b)
                                  ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True))) if v}   # (#1138, #1133)
         data = {"events": [], "details": {}, "labs": [], "costs": [], **own} if own or _has_corrections(db, pid) else None
     if data is not None and not shown and (fixes := corrections(db, pid, data["events"])):
@@ -80,7 +83,7 @@ def plan(db, pid, cycle=False, activity=False, shown=False):
         data["insurance"] = plans
     if data is not None and not shown:   # (#1401) the documents' catalogue and tags: their own tables too
         cat, tag_list = doccat.for_export(db, pid)
-        data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list)) if v})
+        data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list), ("docLinks", doccat.links_for_export(db, pid))) if v})
     from . import jobs   # (jobs imports this module)
     held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
     watch =watch_store.load(db, pid)   # the merged summary (receiver + imports), or None
@@ -336,6 +339,7 @@ no longer need.
                      the follow-ups noted ("followups": {len(got.get('followups') or [])}) and the records
                      requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
                      catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
+                     and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])})
   settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
   documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
@@ -417,7 +421,7 @@ def strip_all(db):
 
 
 PARTS = ("journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "followups", "requests",
-         "docCatalog", "docTags")   # what people wrote, beside the records and their corrections
+         "docCatalog", "docTags", "docLinks")   # what people wrote, beside the records and their corrections
 KEY_MAX, BY_MAX = 4000, 200
 
 
@@ -600,7 +604,7 @@ def _checked_parts(data):
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
     out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                           "requests", "docCatalog", "docTags")}
+                           "requests", "docCatalog", "docTags", "docLinks")}
     checks = (("edits", ("corrections", "edits"), "correction", _edit),
               ("same", ("corrections", "same"), "same-result decision", None),
               ("marks", ("corrections", "marks"), "Costs mark", None),
@@ -615,7 +619,8 @@ def _checked_parts(data):
               ("followups", ("followups",), "follow-up", followups.from_export),   # (#1138)
               ("requests", ("requests",), "records request", rec_requests.from_export),   # (#1133)
               ("docCatalog", ("docCatalog",), "document catalogue entry", doccat.from_export),   # (#1401)
-              ("docTags", ("docTags",), "document tag", doccat.tag_from_export))
+              ("docTags", ("docTags",), "document tag", doccat.tag_from_export),
+              ("docLinks", ("docLinks",), "document link", doccat.link_from_export))   # (documents 3b)
     for name, path, what, check in checks:
         for n, x in enumerate(_list(data, *path)):
             try:
@@ -647,7 +652,8 @@ def _checked_parts(data):
     for n, cap, what in (
             (sum(c["body"].get("kind") == "key" for _, c in out["docCatalog"]), keydocs.MOST, "key documents"),
             (len({c["name"].casefold() for _, c in out["docTags"]} | {n.casefold() for _, c in out["docCatalog"] for n in c["tags"]}),
-             doccat.MAX_TAGS, "document tags")):   # (a tag a row names that docTags hasn't is made too)
+             doccat.MAX_TAGS, "document tags"),   # (a tag a row names that docTags hasn't is made too)
+            (len(out["docLinks"]), doccat.PROFILE_LINKS_MOST, "document links")):   # (documents 3b) restore_links: with the profile's
         if n > cap:
             raise ValueError(f"The export has {n:,} {what}, and a profile keeps at most {cap:,} {what}. "
                              f"Remove some in the profile it came from, then export it again.")
@@ -665,7 +671,7 @@ def brings(data):
            "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "costPlans": len(got["costPlans"]),
            "costBills": len(got["costBills"]), "familyEntries": len(got["familyEntries"]), "insurance": len(got["insurance"]),
            "followups": len(got["followups"]), "requests": len(got["requests"]),
-           "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"])}
+           "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"]), "docLinks": len(got["docLinks"])}
     return {k: n for k, n in out.items() if n}
 
 
@@ -684,7 +690,14 @@ def restore(db, pid, data, photo, written):
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "docCatalog", "docTags", "here", "photos_missing"), 0)
+                       "followups", "requests", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
+    # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
+    # names it by (restore_links)
+    idmap = {}
+
+    def mapped(kind, x, rid):
+        if isinstance(x, dict) and doccat._an_id(x.get("id")) and rid:
+            idmap.setdefault((kind, x["id"]), rid)
 
     # corrections, by the keys of the records they change
     have = {(r["target"], r["action"], r["other"]) for r in db.execute("SELECT target, action, other FROM edits WHERE profile_id=?", (pid,))}
@@ -747,17 +760,20 @@ def restore(db, pid, data, photo, written):
     # what people wrote: an entry made by the same person at the same moment is here already, as the profile has it
     # (#1214: matched by its body, one changed here since came back beside it), nor is a second mood for a day added
     entries, spots = _made(db, "journal", pid), None   # spots: the profile's (#1139), read once a photo names one
-    moods = {b.get("t") for b in (_dec(r[0]) or {} for r in db.execute("SELECT body FROM journal WHERE profile_id=?", (pid,)))
+    moods = {b.get("t"): r[1] for r, b in ((r, _dec(r[0]) or {}) for r in db.execute("SELECT body, id FROM journal WHERE profile_id=? ORDER BY id", (pid,)))
              if b.get("kind") == "mood"}
     for x, body in got["journal"]:
         by, at, changed, changed_by = _who(x)
-        if _here(entries, at, by) or (body["kind"] == "mood" and body["t"] in moods):
+        found = _here(entries, at, by) or (moods.get(body["t"]) if body["kind"] == "mood" else None)
+        if found:
+            mapped("journal", x, found)
             n["here"] += 1
             continue
-        if body["kind"] == "mood":
-            moods.add(body["t"])
         jid = db.execute("""INSERT INTO journal(profile_id, body, created_by, created_name, created, changed_by, changed_name, changed)
                             VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid
+        if body["kind"] == "mood":
+            moods[body["t"]] = jid
+        mapped("journal", x, jid)
         n["journal"] += 1
         pics = []
         for ph in (x.get("photos") or []) if body["kind"] != "mood" else []:
@@ -813,19 +829,28 @@ def restore(db, pid, data, photo, written):
             n[name] += 1
     # (#1091) the medications of the profile's own (one with the same key is here already) and its changes to the
     # records' (one to the same medication is here already: the profile's kept)
-    keys = {b.get("key") for _, b in medications._rows(db, pid)}
+    keys = {}
+    for r, b in medications._rows(db, pid):
+        keys.setdefault(b.get("key"), r["id"] if b.get("own") else None)
     for x, body in got["medEntries"]:
         if body["key"] in keys:
+            if body.get("own"):   # a link names a medication of the person's own only (doccat.ref_of)
+                mapped("med", x, keys[body["key"]])
             n["here"] += 1
             continue
-        keys.add(body["key"])
         by, at, changed, changed_by = _who(x)
-        db.execute("""INSERT INTO med_entries(profile_id, body, created_by, created_name, created, changed_by, changed_name,
-                      changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed))
+        mid = db.execute("""INSERT INTO med_entries(profile_id, body, created_by, created_name, created, changed_by, changed_name,
+                            changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid
+        keys[body["key"]] = mid if body.get("own") else None
+        if body.get("own"):
+            mapped("med", x, mid)
         n["medEntries"] += 1
     # (#1127, #1128) the plan years and bills typed in on Costs: one the same as one here is left
-    for part, table in (("costPlans", "cost_plans"), ("costBills", "cost_bills")):
-        added, here = costplan._restore(db, table, pid, got[part], _who)
+    for part, table, kind in (("costPlans", "cost_plans", "plan"), ("costBills", "cost_bills", "bill")):
+        ids = []
+        added, here = costplan._restore(db, table, pid, got[part], _who, ids)
+        for x, rid in ids:
+            mapped(kind, x, rid)
         n[part] += added
         n["here"] += here
     # (#1134) the family history of the profile's own and its hidings of the records' (one with the same key is here)
@@ -846,21 +871,23 @@ def restore(db, pid, data, photo, written):
     have = _made(db, "followups", pid)
     for x, body in got["followups"]:
         by, at, changed, changed_by = _who(x)
-        if _here(have, at, by):
+        if found := _here(have, at, by):
+            mapped("followup", x, found)
             n["here"] += 1
             continue
-        db.execute("""INSERT INTO followups(profile_id, body, created_by, created_name, created, changed_by, changed_name,
-                      changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed))
+        mapped("followup", x, db.execute("""INSERT INTO followups(profile_id, body, created_by, created_name, created, changed_by, changed_name,
+                      changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid)
         n["followups"] += 1
     # (#1133) records requests: one added by the same person at the same moment is here already, as the profile has it
     have = _made(db, "records_requests", pid)
     for x, body in got["requests"]:
         by, at, changed, changed_by = _who(x)
-        if _here(have, at, by):
+        if found := _here(have, at, by):
+            mapped("request", x, found)
             n["here"] += 1
             continue
-        db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
-                      changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed))
+        mapped("request", x, db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
+                      changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid)
         n["requests"] += 1
     # (#1401) the documents' catalogue: tags first (by name, made where missing), then rows (by key; one here already is
     # "here", as the profile has it); then a key document an older export kept in its settings.json (stored before this,
@@ -871,9 +898,16 @@ def restore(db, pid, data, photo, written):
         n["docCatalog"] += added
         n["docTags"] += len(doccat.tags(db, pid)) - before
         n["here"] += here
+    # (documents 3b) the links between documents and records, each own record's by the row written for it or found here;
+    # one whose record the export doesn't bring is dropped and counted
+    if got["docLinks"]:
+        added, here, dropped = doccat.restore_links(db, pid, [x for _, x in got["docLinks"]], idmap)
+        n["docLinks"] += added
+        n["docLinks_dropped"] += dropped
+        n["here"] += here
     doccat.move_profile(db, pid)
     if any(n[k] for k in ("corrections", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                          "requests")):
+                          "requests", "docLinks")):
         records._bump(db, pid)
     return n
 
@@ -883,17 +917,21 @@ def _enc(obj):
 
 
 def _made(db, table, pid):
-    """How many of the profile's entries in table each person made at each moment: {(created, created_name): n}."""
-    return collections.Counter((r[0], r[1] or "") for r in db.execute(f"SELECT created, created_name FROM {table} WHERE profile_id=?", (pid,)))
+    """The ids of the profile's entries in table each person made at each moment, oldest first: {(created, created_name):
+    [id, ...]}."""
+    out = collections.defaultdict(list)
+    for r in db.execute(f"SELECT created, created_name, id FROM {table} WHERE profile_id=? ORDER BY id", (pid,)):
+        out[(r[0], r[1] or "")].append(r[2])
+    return out
 
 
 def _here(made, at, by):
     """Whether an export's entry, made by `by` at `at`, is one of the profile's (#1214): one it made then, not yet
-    matched (_made's, counted down), whatever was changed in either since. One with no moment is never here."""
-    if at is None or not made[(at, by or "")]:
-        return False
-    made[(at, by or "")] -= 1
-    return True
+    matched (_made's, taken off), whatever was changed in either since; its id (documents 3b: what a link to the entry
+    is put back on), else None. One with no moment is never here."""
+    if at is None or not made.get((at, by or "")):
+        return None
+    return made[(at, by or "")].pop(0)
 
 
 @contextlib.contextmanager

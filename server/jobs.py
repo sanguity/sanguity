@@ -680,7 +680,7 @@ def _save(db, j):
             watch = watch if any(fresh.values()) else None
             # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already
             back = export.restore(db, pid, data, photo, written) if export.brings(data) else None
-            restored = {k: v for k, v in (back or {}).items() if v and k not in ("here", "photos_missing")}
+            restored = {k: v for k, v in (back or {}).items() if v and k not in ("here", "photos_missing", "docLinks_dropped")}
             if restored:
                 summary["restored"] = restored
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or

@@ -33,6 +33,7 @@ LINKS_MOST a document and PROFILE_LINKS_MOST a profile.
 """
 import base64
 import binascii
+import collections
 import contextvars
 import hmac
 import json
@@ -1036,6 +1037,86 @@ def restore(db, pid, cat, tag_list):
         ids = list(dict.fromkeys(have[n.casefold()] for n in x["tags"]))
         put(db, pid, x["key"], {**x["body"], **({"tags": ids} if ids else {})}, None)
     return len(new), len(cat) - len(new)
+
+
+def links_for_export(db, pid):
+    """(documents 3b) docLinks of data.json: [{"doc" (the document's key), "rec" (its record's reference), "state"}],
+    every row of the profile in link_rows' order, its record still here or not. A record Sanguity keeps itself keeps its
+    row id, as its own part of data.json lists it (journal, followups...), so restore_links finds the row it's written
+    as."""
+    return [{"doc": r["doc"], "rec": r["rec"], "state": r["state"]} for r in link_rows(db, pid)
+            if isinstance(r["doc"], str) and isinstance(r["rec"], dict)]
+
+
+def link_from_export(x):
+    """One entry of an export's docLinks, checked: {"doc", "rec" (only what a reference holds), "state"}, or ValueError
+    (CatalogError in the links' words for a record that isn't a reference) saying why it can't be loaded."""
+    if not isinstance(x, dict):
+        raise ValueError("it isn't an object")
+    doc = x.get("doc")
+    if not isinstance(doc, str) or not doc.strip() or len(doc) > KEY_MAX:
+        raise ValueError(f"its document's key isn't text of at most {KEY_MAX} characters")
+    rec = x.get("rec") if isinstance(x.get("rec"), dict) else {}
+    t = rec.get("type")
+    if t == "event":
+        key = rec.get("key")
+        if not isinstance(key, str) or not key.strip() or len(key) > KEY_MAX:
+            raise CatalogError(REC_WORDS)
+        ref = {"type": "event", "key": key}
+    elif isinstance(t, str) and t in REC_TYPES and _an_id(rec.get("id")):
+        ref = {"type": t, "id": rec["id"]}
+    else:
+        raise CatalogError(REC_WORDS)
+    if x.get("state") not in ("linked", "unlinked"):
+        raise ValueError("its state isn't linked or unlinked")
+    return {"doc": doc, "rec": ref, "state": x["state"]}
+
+
+def restore_links(db, pid, links, idmap):
+    """An export's links put back into profile pid (export.restore, inside its transaction, after the parts they name):
+    links link_from_export's. An event's reference is written as it is (by its key: its record here or not, as the
+    catalogue's rows are); one of a record Sanguity keeps itself through idmap ({(type, the id the export lists it by):
+    the id of the row written, or of the one found here}), none there: dropped and counted, never an error. A row of the
+    same document and record already (the profile's, or met earlier in links) is left as it is and counted "here". Within
+    LINKS_MOST a document and PROFILE_LINKS_MOST a profile, else CatalogError in words (the caller's transaction undoes
+    what was written). Returns (added, here, dropped)."""
+    from . import records
+    keep = []
+    dropped = 0
+    for x in links:
+        ref = x["rec"]
+        if ref["type"] != "event":
+            got = idmap.get((ref["type"], ref["id"]))
+            if got is None:
+                dropped += 1
+                continue
+            ref = {"type": ref["type"], "id": got}
+        keep.append((x["doc"], ref, x["state"]))
+    if not keep:
+        return 0, 0, dropped
+    docs = _hashes(db, [d for d, _, _ in keep])
+    recs = records.key_hashes(db, [canon(r) for _, r, _ in keep])
+    seen = {(r["doc_hash"], r["rec_hash"]) for r in db.execute("SELECT doc_hash, rec_hash FROM doc_links WHERE profile_id=?", (pid,))}
+    per_doc = collections.Counter(dh for dh, _ in seen)
+    total, added, here, now = len(seen), 0, 0, dbm.now()
+    for doc, ref, state in keep:
+        dh, h = docs[doc], recs[canon(ref)]
+        if (dh, h) in seen:
+            here += 1
+            continue
+        if per_doc[dh] >= LINKS_MOST:
+            raise CatalogError(f"A document links to at most {LINKS_MOST:,} records.")
+        if total >= PROFILE_LINKS_MOST:
+            raise CatalogError(f"A profile keeps at most {PROFILE_LINKS_MOST:,} links between documents and records.")
+        db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created_by, created) VALUES(?, ?, ?, ?, ?, NULL, ?)",
+                   (pid, dh, h, records._enc({"doc": doc, "rec": ref}), state, now))
+        seen.add((dh, h))
+        per_doc[dh] += 1
+        total += 1
+        added += 1
+    if added:
+        records._bump(db, pid)
+    return added, here, dropped
 
 
 # ---------------------------------------------------------------- the Key documents' move (documents 3's Task 4)

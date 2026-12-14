@@ -236,9 +236,15 @@ encrypted JSON, with the record's key encrypted beside it. Like cost marks it be
 document by a keyed hash of its record's key (`key_hash`), so a re-pull or an undo and redo keeps it, and a row whose
 record is gone stays, unapplied. A document added on the Documents page gets its row at once, Kind Other and not
 filed (it waits in the Inbox); deleting it there takes the row. **doc_tags** (the same version) are a profile's document tags: the name encrypted, the
-colour an index into the tag set (0-11). **doc_links** (the same version) will link a document to other records: keyed
-hashes of both (`doc_hash`, `rec_hash`), the pair in `body`, encrypted, and `state` (`linked`, or `unlinked` to hide a
-link an import made); nothing reads or writes it yet. The step also sets the `meta` marker `keydocs_moved`: the Key
+colour an index into the tag set (0-11). **doc_links** (the same version; documents 3b, #1766, `server/doccat.py`) link
+a document to the records it's about: keyed hashes of both (`doc_hash`, the catalogue's `key_hash` of the document's
+first record's key; `rec_hash`, `doccat.rec_hash` of the record's reference: an event's key, or the type and id of a
+bill, plan year, follow-up, records request, medication of the person's own or journal entry), the pair in `body`,
+encrypted, and `state` (`linked`, a person's link, or `unlinked` to hide a link Sanguity made from the records, which
+are worked out, never stored). A re-pull keeps them (both hashes follow keys, not ids); a person's Remove of an own
+record or a document's Delete takes its rows, an import undone keeps them. Export everything carries them
+(`docLinks`), and loading it puts them back, an own record's onto the row written for it (one whose record the export
+doesn't bring is dropped and counted). The step also sets the `meta` marker `keydocs_moved`: the Key
 documents' move from the `keyDocs` setting into the catalogue is still to run at start-up (see `meta` above). An import's
 **name** (schema version 25, #38) is what the person renamed it to, encrypted; the records call it by that wherever
 they say where a record came from, and NULL means the importer's label. **cost_marks** (schema version 27, #55,

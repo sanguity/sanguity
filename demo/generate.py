@@ -16,7 +16,7 @@ Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         1,000 small documents (files/big/) and ten years of daily watch data, for the performance budgets
         (docs/performance.md, tests/test_performance.py). Still fictional, still the same on every run.
 """
-import json, math, os, random, struct, sys, zlib
+import hashlib, json, math, os, random, struct, sys, zlib
 from datetime import date, datetime, timedelta
 
 argv = sys.argv[1:]
@@ -424,6 +424,19 @@ STORY_DOCS = [   # (key, when, title, sub, file name, its page's lines)
 ]
 for key, t, title, sub, name, _ in STORY_DOCS:
     add(t, "document", title, sub, {"type": "file", "ext": "pdf", "url": f"files/{name}"}, key=DEMO_DOC + key)
+# (documents 3b, #1766) two links a person made (OWN's docLinks below): the treatment summary to the first follow-up
+# visit, the day it was taken there, and the insurer's explanation of benefits for the hospital stay to the stay's bill
+# typed in on Costs; the links Sanguity makes from the records (each document's own record) stay as they are, none
+# hidden. (The pharmacy receipt has no record of its own to go with beside the one it came with: none is linked.)
+
+
+def content_key(e):   # the key a record with no source key is found by, as server/edits.py content_key() works it out
+    fields = (e["k"], str(e["t"])[:16], e["title"])
+    return "build:h:" + hashlib.sha256("\x1f".join(str(f).strip().lower() for f in fields).encode("utf-8")).hexdigest()[:16]
+
+
+FIRST_FOLLOWUP = next(e for e in events if e["k"] == "visit" and e["title"] == "Follow-up visit" and e["sub"].startswith(ONC)
+                      and e["t"][:10] == (TX_END + timedelta(days=28)).isoformat())
 
 # ------------------------------------------------------------------ out-of-pocket payments
 # (#1163) as a payments spreadsheet the person downloaded and uploaded (server/importers/payments_csv.py), not a bank
@@ -767,6 +780,11 @@ OWN = {
         {"key": DEMO_DOC + "requisition", "filed": False},
         {"key": DEMO_DOC + "pharmacy-receipt", "filed": False}],
 }
+# (documents 3b) a bill by the id costBills lists it by, as an export names it: the hospital stay's, found by what it is
+STAY_BILL = next(b for b in OWN["costBills"] if b["provider"] == HOSPITAL and b["service"] == stay_end.isoformat())
+OWN["docLinks"] = [
+    {"doc": DEMO_DOC + "treatment-summary", "rec": {"type": "event", "key": content_key(FIRST_FOLLOWUP)}, "state": "linked"},
+    {"doc": DEMO_DOC + "eob-stay", "rec": {"type": "bill", "id": STAY_BILL["id"]}, "state": "linked"}]
 
 # The profile's own settings (#1176 F4): About this person, the emergency card as the person made it (every line typed,
 # none from a suggestion), the PET/CT report marked a key document, and the journal's symptom group. Nested as a
