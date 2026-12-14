@@ -21,11 +21,15 @@ MOVE), at the app's start and before a manage command that checks the key, and s
 setting since (an old page, a settings import, a restore, the demo) as it's stored (move_profile). Nothing else reads
 the setting.
 """
+import base64
+import binascii
 import contextvars
+import hmac
 import json
 import re
 import unicodedata
 import zipfile
+import zlib
 
 from . import crypto, db as dbm, documents, edits, keydocs
 
@@ -368,14 +372,59 @@ def delete_tag(db, pid, tid):
             docs.append(rid)
     db.execute("DELETE FROM doc_tags WHERE id=? AND profile_id=?", (tid, pid))
     records._bump(db, pid)
-    return {"undo": {**t, "docs": docs}}
+    return {"undo": {**t, "docs": docs, "sig": _undo_sign(db, pid, t, docs)}}
+
+
+# (#1880) delete's undo is signed: restore_tag takes only one this install gave for this profile, so an editor can't
+# craft one that puts the tag on rows it never held. The key is the pepper, as records.key_hash's and doc_sha's are
+# (security.pepper_mac, under a label of its own); what's signed is the profile, the tag's id, name and colour, and
+# the rows, which the signature carries (packed): the rows put back are those, never the ones sent beside it.
+UNDO_LABEL = b"sanguity tag undo\x00"
+UNDO_FORGED = "That Undo isn't the one this tag's deletion gave, so nothing was changed."
+
+
+def _undo_mac(db, pid, tid, name, colour, packed):
+    """The undo's MAC, 64 hex characters: profile, id, name and colour (as JSON, so no two read alike) and the packed
+    rows."""
+    from . import atrest, security as sec
+    if sec._pepper is None:
+        atrest.load_pepper(db)
+    head = json.dumps([pid, tid, name, colour], ensure_ascii=False, separators=(",", ":"))
+    return sec.pepper_mac(UNDO_LABEL + head.encode("utf-8", "surrogatepass") + b"\x00" + packed).hex()
+
+
+def _undo_sign(db, pid, t, docs):
+    """The "sig" of delete's undo: the rows packed (JSON, zlib, base64url), a dot, their MAC with the rest."""
+    packed = zlib.compress(json.dumps(docs, separators=(",", ":")).encode("ascii"))
+    return base64.urlsafe_b64encode(packed).decode("ascii") + "." + _undo_mac(db, pid, t["id"], t["name"], t["colour"], packed)
+
+
+def _undo_docs(db, pid, undo):
+    """The rows a genuine undo of the profile's signed (a list of ids); CatalogError(UNDO_FORGED) for any other: no
+    signature, one altered, another profile's, or its id, name or colour changed. The MAC is checked before the rows
+    are unpacked, so only what this install packed is ever unpacked."""
+    sig, name, colour = undo.get("sig"), undo.get("name"), undo.get("colour")
+    if not isinstance(sig, str) or sig.count(".") != 1 or not isinstance(name, str) \
+            or not isinstance(colour, int) or isinstance(colour, bool):
+        raise CatalogError(UNDO_FORGED)
+    rows, mac = sig.split(".")
+    try:
+        packed = base64.urlsafe_b64decode(rows.encode("ascii"))
+    except (ValueError, binascii.Error):   # not base64, or not ASCII: not a signature this install made
+        raise CatalogError(UNDO_FORGED) from None
+    if not hmac.compare_digest(mac.encode("utf-8", "surrogatepass"),
+                               _undo_mac(db, pid, undo.get("id"), name, colour, packed).encode("ascii")):
+        raise CatalogError(UNDO_FORGED)
+    return json.loads(zlib.decompress(packed))
 
 
 def restore_tag(db, pid, undo):
     """A deleted tag made again from delete_tag's undo, with its id, name and colour (TagConflict, writing nothing, when
     a tag named so was made since or its id is held), and put back, last, on those of undo's rows still the profile's
     (a row gone since skipped, as one holding TAGS_MOST tags already); CatalogError(NO_TAG) for an id
-    no tag ever had. Returns the tag. Call inside a transaction."""
+    no tag ever had, CatalogError(UNDO_FORGED) for an undo not signed by delete_tag for this profile, or one whose
+    docs name a row of the profile it doesn't (#1880; rows not the profile's are skipped, as before). Returns the tag.
+    Call inside a transaction."""
     if not isinstance(undo, dict) or not isinstance(undo.get("docs"), list):
         raise CatalogError("There's nothing to change.")
     tid = undo.get("id")
@@ -385,8 +434,13 @@ def restore_tag(db, pid, undo):
         # table's sequence (to its end, 2**63-1, and no profile could make a tag again)
         raise CatalogError(NO_TAG)
     t = make_tag(db, pid, undo.get("name"), undo.get("colour"), tid=tid)
-    ids = {d for d in undo["docs"] if isinstance(d, int) and not isinstance(d, bool)}
-    for rid, body in _bodies(db, pid, ids):
+    # (#1880) checked after make_tag's refusals, which say why a tag can't come back whatever the undo; a refusal
+    # here leaves the tag just made to the caller's transaction, which undoes it
+    signed = set(_undo_docs(db, pid, undo))
+    sent = {d for d in undo["docs"] if isinstance(d, int) and not isinstance(d, bool)}
+    if any(rid not in signed for rid, _ in _bodies(db, pid, sent)):   # one of the profile's rows it never held
+        raise CatalogError(UNDO_FORGED)
+    for rid, body in _bodies(db, pid, signed):
         have = body.get("tags") or []
         if tid not in have and len(have) < TAGS_MOST:
             body["tags"] = have + [tid]

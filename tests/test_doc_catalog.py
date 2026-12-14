@@ -1262,6 +1262,43 @@ class Tags(unittest.TestCase):
         self.assertEqual((doccat.tags(db, self.pid), doccat.rows(db, self.pid)), before, "nothing changed")
         self.assertEqual(doccat.tags(db, self.pid), [made])
 
+    def test_a_forged_undo_is_refused(self):   # (#1880) untrusted input: delete's undo altered, or made up, by an editor
+        tid = self.post("robin", "/doc-tags", {"name": "Dental", "colour": 1}).json()["tag"]["id"]
+        self.tag_rows("Tag letter 1", tid=tid)
+        ev = self.events()
+        with dbm.transaction(db):   # a row of the profile that never held the tag
+            doccat.put(db, self.pid, edits.key_of(ev["Tag letter 2"]), {"kind": "letter", "filed": True}, None)
+        undo = self.call("robin", "DELETE", f"/doc-tags/{tid}").json()["undo"]
+        self.assertIsInstance(undo.get("sig"), str, "delete's undo is signed")
+        (held,) = undo["docs"]
+        never = next(i for i, _ in doccat._bodies(db, self.pid) if i != held)
+        sig = undo["sig"]
+        before = (doccat.tags(db, self.pid), doccat.rows(db, self.pid))
+        said = "That Undo isn't the one this tag's deletion gave, so nothing was changed."
+        for why, forged in (("another row", {**undo, "docs": [never]}), ("a row added", {**undo, "docs": [held, never]}),
+                            ("a changed name", {**undo, "name": "Squat"}), ("a changed colour", {**undo, "colour": 7}),
+                            ("no signature", {k: v for k, v in undo.items() if k != "sig"}),
+                            ("a changed signature", {**undo, "sig": sig[:-1] + ("A" if sig[-1] != "A" else "B")}),
+                            ("a made-up signature", {**undo, "sig": "x.y"}), ("an empty one", {**undo, "sig": ""})):
+            r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": forged})
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, said), why)
+            self.assertEqual((doccat.tags(db, self.pid), doccat.rows(db, self.pid)), before, f"nothing changed: {why}")
+        r = self.post("robin", f"/doc-tags/{tid}/restore", {"undo": undo})
+        self.assertEqual(r.status_code, 201, "the genuine undo still works after")
+        bodies = dict(doccat._bodies(db, self.pid))
+        self.assertIn(tid, bodies[held]["tags"])
+        self.assertNotIn(tid, bodies[never].get("tags", []), "never put on a row that didn't hold it")
+
+    def test_an_undo_from_another_profile_is_refused(self):   # (#1880) a token is bound to the profile that gave it
+        sid = self.post("stan", "/doc-tags", {"name": "Stan's own", "colour": 9}, pid=self.theirs).json()["tag"]["id"]
+        undo = self.call("stan", "DELETE", f"/doc-tags/{sid}", pid=self.theirs).json()["undo"]
+        r = self.post("robin", f"/doc-tags/{sid}/restore", {"undo": undo})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "That Undo isn't the one this tag's deletion gave, so nothing was changed."))
+        self.assertEqual(doccat.tags(db, self.pid), [], "not made in the other profile")
+        self.assertEqual(doccat.tags(db, self.theirs), [], "nor in its own")
+        r = self.post("stan", f"/doc-tags/{sid}/restore", {"undo": undo}, pid=self.theirs)
+        self.assertEqual(r.status_code, 201, "in its own profile it still works")
+
     def test_the_name_is_sealed(self):
         name = "Orthodontics quokka (fictional)"
         self.assertEqual(self.post("robin", "/doc-tags", {"name": name, "colour": 0}).status_code, 201)
