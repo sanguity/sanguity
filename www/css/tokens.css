@@ -79,6 +79,23 @@
   --c-visit:#008300; --c-lab:light-dark(#2a78d6,#4890ea); --c-imaging:light-dark(#eb6834,#d95926);
   --c-procedure:light-dark(#1baf7a,#199e70); --c-study:light-dark(#eda100,#c98500); --c-message:light-dark(#6250d6,#9085e9);
   --c-journal:light-dark(#a02192,#9840b7); --c-cycle:light-dark(#b26fa4,#d55181);
+  /* a document's tag (#1401): the chip it shows on, one of twelve (.tag-chip[data-c="N"] takes --tag-N-bg and
+     --tag-N-ink), twelve hues, each kept in both themes: a pale ground with a deep ink of its hue in light, a deep
+     ground with a pale ink at night, their lightness and chroma spread so every two grounds stay apart (a swatch in the
+     colour picker never looks like another). A tag is the person's own label, never a kind of record's colour: each
+     ground and ink is kept off every kind's colour, and each ink is 4.5:1 or more on its ground (tests/test_palette.py) */
+  --tag-0-bg:light-dark(#ffc0ab,#783720); --tag-0-ink:light-dark(#6a2910,#ffe5dc);
+  --tag-1-bg:light-dark(#f8d88d,#413102); --tag-1-ink:light-dark(#503d03,#f8eaca);
+  --tag-2-bg:light-dark(#fdf3c6,#584d1d); --tag-2-ink:light-dark(#4b3f00,#f3ecca);
+  --tag-3-bg:light-dark(#cad5c1,#2c4800); --tag-3-ink:light-dark(#2c4a01,#e1f2d3);
+  --tag-4-bg:light-dark(#b7ffcb,#07381c); --tag-4-ink:light-dark(#024d26,#d5f5dd);
+  --tag-5-bg:light-dark(#95e7be,#075c3d); --tag-5-ink:light-dark(#034c32,#d2f5e2);
+  --tag-6-bg:light-dark(#b7f2fa,#084249); --tag-6-ink:light-dark(#034950,#c9f4fa);
+  --tag-7-bg:light-dark(#80e1fe,#3b5158); --tag-7-ink:light-dark(#024857,#cef2fe);
+  --tag-8-bg:light-dark(#c7d6ff,#1b285d); --tag-8-ink:light-dark(#2b3b74,#e4ebfe);
+  --tag-9-bg:light-dark(#f4f1ff,#2e2c38); --tag-9-ink:light-dark(#44326e,#ece8fe);
+  --tag-10-bg:light-dark(#eabdfe,#4f3958); --tag-10-ink:light-dark(#532c63,#f6e3fe);
+  --tag-11-bg:light-dark(#fed1e6,#4f1236); --tag-11-ink:light-dark(#642648,#fee2ef);
   /* the other kinds (chart activity, letters, medications, claims, the watch's...: CATS, util.js) in one neutral data
      grey with their icon (#1265): a mid zinc, 3:1 or more on the card, darker than a hospital stay's --stay-line in
      light and lighter in dark so the two stay apart, and at night no lighter (OKLab L) than the lightest of the
