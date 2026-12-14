@@ -1121,6 +1121,37 @@ plain on purpose (`AtRest`).
   `keyDocs` in its `settings.json` included, can add marks and rows but never change or remove one here.
 - **Share links** carry none of it: a link's view (`share_links._build`) names its fields, never "doc", "docTags" or
   "keyDoc", nor a document's link.
+- **Key documents:** the drawer's mark and unmark (`PUT`/`DELETE …/keydocs`, `server/routes_keydocs.py`) write the
+  same row Details' Kind does: for a record holding a file, the row of the file's first record (`doccat.first_event`),
+  so a mark made through any record holding it is the document's, on every one of them (`doccat.annotate` gives a
+  record holding a file its `keyDoc` from that row only), and Details' Kind takes it off again.
+- **The tag writes** (`…/doc-tags`, `POST`, `PUT`, `DELETE`, `POST …/doc-tags/{tid}/restore`; editors and owners,
+  `need(..., "editor")` before anything is read; reading the list a viewer's): a name is folded as From is and 1 to 60
+  characters, unique on the profile ignoring case; a colour an integer 0-11 (`StrictInt`, so `true` or `"3"` is a
+  422); at most 200 tags a profile; a tag id the profile doesn't hold, another profile's included, is "That tag isn't
+  one of this profile's." (404, never its name). Delete takes it off every row holding it, its rows' Filed kept, and
+  its reply is the undo (`{"id", "name", "colour", "docs"}`). Restore takes the undo back from the page as untrusted
+  input: its id must be the address's and one AUTOINCREMENT has already handed out (`sqlite_sequence`; a made-up larger
+  one would move the sequence to its end, so no profile could make a tag again: 404), the tag is made with that id only
+  when no tag of any profile holds it and no tag of this profile has its name, else 409 "A tag named … was made since,
+  so this one can't come back." naming this profile's tag that took the name, or else the undo's own name, never
+  another profile's; it goes back only on the undo's rows still this profile's, at most 50 a row. Each write is one
+  transaction, logged as a count (`documents` {"change": "tag", "count": 1}), never a name.
+- **Known, a follow-up: the undo squat.** An editor of profile A who learns the id of a tag profile B deleted (ids are
+  one sequence for the install) can restore it into A with that id before B's Undo does; B's Undo then gets the 409 and
+  B's tag can't come back with its rows (B can make it again and tag the documents by hand). Nothing of B's is read or
+  shown: B's 409 names B's own tag or the undo's name, never A's, and the squat needs an editor's session on A. The fix is
+  to sign the undo (an HMAC over the profile, id, name, colour and rows, checked on restore), so only a delete's own
+  reply restores.
+- **Downloading several as one zip** (`GET …/doc-zip?docs=`, a viewer's, as a document's own download): at most 200
+  documents (400 past it, in words); every id must be a document this profile's records list
+  (`records.document_list`), else 404 naming none, so it tells nothing of other profiles; each file's row and its file
+  on disk are checked before the first byte is sent (a file gone: 404), since once the zip starts its status is said.
+  Names in the zip are built on the server only (`doccat.zip_names`: `documents.file_name` of the title and day the
+  page shows and the stored extension, a name met again numbered " (2)"), never from the request, so none has a
+  folder, "..", or a control character. The zip is streamed (`doccat.zip_stream`): each file decrypted a chunk at a
+  time and handed on as read, never whole in memory and never on disk; already compressed types (`export.STORED`) are
+  stored, the rest deflated. Each file is logged as opened (`main._opened`, once a session), as its own download is.
 - **Review:** met (4.2.1, 5.1.3, 7.1.2, 13.2.1).
 - **Tests:** `tests/test_doc_catalog.py` the class `DetailsRoute` (`test_roles`, `test_what_isnt_sent_is_kept`,
   `test_title_and_date_are_corrections`, `test_a_change_files_it`, `test_one_file_two_records_one_catalogue`,
@@ -1129,7 +1160,16 @@ plain on purpose (`AtRest`).
   (`test_round_trip_into_a_new_profile`, `test_tags_are_matched_by_name_and_a_row_here_is_kept`,
   `test_an_old_export_with_keydocs_in_settings`, `test_a_damaged_part_is_refused_whole`,
   `test_too_many_key_documents_or_tags_are_refused_in_words`, `test_share_links_carry_none`);
-  `tests/test_security_refresh.py` `Reach.test_a_documents_details_are_an_editors`.
+  `tests/test_security_refresh.py` `Reach.test_a_documents_details_are_an_editors`. Key documents:
+  `DetailsRoute.test_a_key_mark_is_the_documents`, `test_a_marks_move_from_a_second_record_lands_on_the_first`;
+  `Catalog.test_one_file_two_records_the_first_records`. The tag writes: the class `Tags`
+  (`test_make_rename_recolour`, `test_delete_takes_it_off_every_document_and_undo_puts_it_back`,
+  `test_restore_skips_a_gone_row_and_another_profiles`, `test_restore_after_the_name_was_taken`,
+  `test_the_name_is_sealed`, `test_roles_and_other_profiles`, `test_a_restore_never_names_an_id_never_handed_out`,
+  `test_at_most_200`); the undo squat has no test yet (its follow-up adds one). The zip: the class `Zip`
+  (`test_two_named_and_numbered` and `test_zip_names_are_the_servers` for names and stored or deflated types,
+  `test_zip_names_numbered`, `test_each_is_logged_opened_once`, `test_streamed_a_piece_at_a_time`, `test_refusals`,
+  `test_a_missing_file`).
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of
