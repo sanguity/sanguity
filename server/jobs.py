@@ -194,8 +194,10 @@ def _failed(db, j, e, stage):
     """run()'s failure: the job marked failed, its upload taken out with that (#1826: not after it; nothing can start it
     again, #547), its preview and the upload's files once that commits. A job cancelled while it ran (#592: its source
     disconnected) stays cancelled, saying why; no failure to log. The failure always lands: if that transaction can't
-    be saved, the job is marked failed on its own, its upload discarded after, as before #1826."""
+    be saved, the job is marked failed on its own, its upload discarded after, as before #1826. (#1863) The files
+    _import set aside (e.aside) are recorded with the failure, or discarded when it isn't (cancelled, or not saved)."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
+    aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
     mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
             (crypto.enc(_explain(e, stage)), dbm.now(), counts_only(_summary_of(db, jid)), jid))
     said = []
@@ -209,12 +211,16 @@ def _failed(db, j, e, stage):
         with dbm.transaction(db):
             if db.execute(*mark).rowcount:
                 dbm.after_commit(db, logged)
+                _set_aside(db, pid, jid, upload_id, aside, [])
+            else:
+                _drop_made(db, pid, aside)
             dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))
             _take_upload(db, pid, upload_id, jid)
     except Exception:   # weakened: the mark failed with its take-out: marked failed again on its own write below, so the job always ends
         log.exception("import job %s: its failure couldn't be saved with its upload taken out; saved on its own", jid)
         if db.in_transaction:   # begun some other way and left open: never saved, so not joined
             db.execute("ROLLBACK")
+        _drop_made(db, pid, aside)
         if not said and db.execute(*mark).rowcount:
             logged()
         _after_anyway(lambda: _remove_preview(pid, jid))
@@ -264,7 +270,8 @@ def _import(db, j, options=None):
             if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
                 scan, kept = _scan(mod, files)
             mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
-            unread = [n for n in cands if n not in linked(data)]
+            read_in = linked(data)   # once, not per candidate
+            unread = [n for n in cands if n not in read_in]
             if set(unread) == set(files):   # (pre-flight F7) never the whole upload: its review would hold nothing
                 unread = []
             made, copied = _copy_aside(db, j, unread)
@@ -291,7 +298,14 @@ def _import(db, j, options=None):
             if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid) \
                     and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
                 who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
-                _cancel(db, pid, jid, who, state="running", message=NOTHING)
+                made, more = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)   # (#1863) all of them
+                copied = copied + more   # so a failure from here never copies one again
+                with dbm.transaction(db):   # the job cancelled and its files set aside, at once
+                    if _cancelled(db, pid, jid, who, None, "running", NOTHING):
+                        _set_aside(db, pid, jid, upload_id, made, copied)
+                    else:
+                        _drop_made(db, pid, made)
+                ended = True
                 return
             report = _report(db, pid, mod.NAME, data, watch, labs)
             for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
@@ -327,6 +341,11 @@ def _import(db, j, options=None):
             c = extra["choice"]
             activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
                                                              "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
+    except Exception as e:
+        if not ended:   # (#1863) a failure before the read ended: every candidate offered, the ones it read too (_failed)
+            made, _ = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)
+            e.aside, made = made, None
+        raise
     finally:
         if not ended:   # (#1863) a copy the read never recorded: discarded
             _drop_made(db, pid, made)
