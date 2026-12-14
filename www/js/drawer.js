@@ -702,13 +702,15 @@ function readResults(e, d) {
 /* (#1672, scanned lab results 3) a lab day read from a document by Read lab results from this…: where it came from, with
    a button to open that document (or, when it's gone, a line saying so), and each value typed at import, by its name
    and who typed it. Only a value a person changed or typed in is said to be typed: the report's header (date, provider,
-   specimen) is confirmed or changed at the review, and isn't said here -> [nodes], or null for any other lab day */
+   specimen) is confirmed or changed at the review, and isn't said here. A value is that of its result's row of the
+   same name; with no such row (its name changed since) or no value there, its line is left out, never said empty
+   (#1834) -> [nodes], or null for any other lab day */
 function labScanned(d, rs) {
   const doc = d.scan?.doc ?? rs.find(r => r.scan)?.scan?.doc;
   if (!d.scan && !rs.some(r => r.scan)) return null;
-  const fixed = rs.flatMap(r => Object.entries(r.fixed || {}).map(([name, f]) => {
-    const row = (r.rows || []).find(x => x[0] === name);
-    return `${name}: ${row ? row[1] : ""} typed at import by ${f.by || "someone"}`;
+  const fixed = rs.flatMap(r => Object.entries(r.fixed || {}).flatMap(([name, f]) => {
+    const value = (r.rows || []).find(x => x[0] === name)?.[1];
+    return value == null || String(value).trim() === "" ? [] : [`${name}: ${value} typed at import by ${f?.by || "someone"}`];
   }));
   const gone = el("span", {class: "scan-gone", tabindex: "-1", text: "The document is no longer here"});
   const part = el("p", {class: "hint scan-from"}, "Read by text recognition from a scanned report");

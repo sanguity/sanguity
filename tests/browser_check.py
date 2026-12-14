@@ -4084,6 +4084,34 @@ def scan_layout_turn_check(browser, base, cookies, check):
         check("the scanned check card across a phone's width (#1835) ran", False, stopped(e))
     finally:
         drop()
+
+
+def scan_typed_unmatched_check(browser, base, cookies, check):
+    """(#1834) A lab day read from a scanned report whose saved "typed at import" names a value no row of its result
+    has (a name changed since, or a row with no value): the drawer's lines (drawer.js labScanned) leave it out rather
+    than say its name with an empty value, and still say a value whose row is there. Fictional values, drawn from the
+    page's own script; nothing is saved. Returns the page's script errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        pg.goto(base + "/")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        said = pg.evaluate("""(() => {
+            const rs = [{scan: {}, rows: [["SODIUM", "140", "mmol/L", "135-145", ""], ["CHLORIDE", "", "mmol/L", "98-107", ""]],
+                         fixed: {SODIUM: {by: "robin", was: ["14O", "", "mmol/L", "135-145"]}, POTASSIUM: {by: "robin", was: null},
+                                 CHLORIDE: {by: "robin", was: null}}},
+                        {scan: {}, rows: [], fixed: {ALBUMIN: {by: "robin", was: null}}}];
+            const nodes = labScanned({scan: {}}, rs) || [];
+            return nodes.filter(n => n.classList?.contains('scan-fixed')).map(n => n.textContent); })()""")
+        check("a lab day's drawer says a value typed at import only with its value: a name no row has, or a row with no value, "
+              "has no line, and one whose row is there is said as before (#1834)",
+              said == ["SODIUM: 140 typed at import by robin"] and not any(t.split(": ", 1)[1].startswith(" ") for t in said), said)
+    except Exception as e:
+        check("the check of a value typed at import with no row (#1834) ran", False, stopped(e))
+    finally:
+        ctx.close()
     return errs
 
 
@@ -42522,6 +42550,9 @@ def main():
             # #1835: the check card's crops drawn again as the window crosses a phone's width, focus kept
             errs1835 = scan_layout_turn_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1835)", not errs1835, errs1835)
+            # #1834: a value typed at import whose name no row has is left out of the drawer, never said empty
+            errs1834 = scan_typed_unmatched_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1834)", not errs1834, errs1834)
             # #1165: Settings → Dashboard by tab, every lab to tick, each edit keeping its place
             errs1165 = dashboard_edit_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1165)", not errs1165, errs1165)
