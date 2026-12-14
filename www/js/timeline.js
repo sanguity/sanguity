@@ -22,7 +22,7 @@ function tlLaneEvents() {
   const by = new Map();
   for (const e of EV) {
     const c = CAT_OF[e.k];
-    if (!c || e.hidden || !state.cats.has(c.k) || !inRange(e) || !matchQ(e)) continue;
+    if (!c || e.hidden || !state.cats.has(c.k) || !inRange(e) || !matchQ(e) || !matchTags(e)) continue;
     if (!by.has(c)) by.set(c, []);
     by.get(c).push(e);
   }
@@ -48,7 +48,7 @@ function renderTimeline(live) {   // live: a frame of a gesture, at the width it
   const w = live && tlSvg._geom ? tlSvg._geom.w : Math.max(300, tlSvg.parentElement.clientWidth - 32), narrow = w < 600, k = ckK();
   // drawn again with nothing changed but the record picked (the drawer opening or closing): the marks' selection only,
   // so nothing moves on the page behind it (#370); a gesture's frame is never the drawing to keep
-  const key = [state.from, state.to, w, k, [...state.cats].join(), state.q, DOC_GEN, EV, EV.length, MEDS, CYCLE, DOSES, STEPS, STAYS, MILESTONES];
+  const key = [state.from, state.to, w, k, [...state.cats].join(), state.q, [...state.tags].join(), DOC_GEN, EV, EV.length, MEDS, CYCLE, DOSES, STEPS, STAYS, MILESTONES];
   if (!live && tlSvg._key?.every((v, i) => v === key[i])) return tlSel();
   tlSvg._key = live ? null : key;
   const evs = tlLaneEvents(), steps = state.cats.has("watch") ? tlStepsIn() : [];
@@ -395,7 +395,17 @@ function tlRow(e, cls) {
   return el("div", {class: "tl-row" + (cls ? " " + cls : "") + (state.selEv === e.id ? " sel" : ""), "data-id": e.id, ...pressable(ev => openFrom(ev.currentTarget, () => openEvent(e)))},
     el("span", {class: "d vh", text: fmtD(e.ts)}), key, el("span", {class: "t", text: e.title}),
     el("span", {class: "k"}, el("span", {class: "kl", text: KIND_LABEL[e.k]}), tlAbn(e) ? el("span", {class: "st flag tl-abn", text: tlAbnSaid(e)}) : null),
-    e.sub ? el("span", {class: "s", text: e.sub}) : null);
+    e.sub ? el("span", {class: "s", text: e.sub}) : null, tlDoc(e));
+}
+/* (documents 3, #1401) a record holding a document: its tags' chips and "In the Inbox" while it's waiting there, as its
+   row on the Documents page says (documents.js docRows). Every record holding one file carries the same catalogue (the
+   first record's, doccat.annotate), so each shows the same; a tag deleted since isn't shown */
+function tlDoc(e) {
+  if (!e.doc) return null;
+  const tagOf = new Map((DATA.docTags || []).map(t => [t.id, t])), tags = docTagsOf(e).filter(t => tagOf.has(t));
+  const inbox = e.doc.filed === false;
+  return tags.length || inbox ? el("span", {class: "tl-tags"}, ...tags.map(t => docTagChip(tagOf.get(t))),
+    inbox ? el("span", {class: "doc-inbox", text: "In the Inbox"}) : null) : null;
 }
 /* a day's workouts: one row, or several folded into one that opens to each (kept open across redraws, tlOpen) */
 function tlFold(w, d) {

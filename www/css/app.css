@@ -775,8 +775,16 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
   .tl-row>.k{display:contents}
   .tl-row .kl{grid-area:1 / 2}   /* (its look the .k's, inherited) */
   .tl-row .k>.tl-abn{grid-area:1 / 3;margin:0;justify-self:start}
+  .tl-row>.tl-tags{grid-column:1}   /* under the title and what it's about */
 } }
 .tl-row .s{display:block;color:var(--ink2);font-size:var(--fs-2)}
+/* (documents 3, #1401) a document's tags (util.js docTagChip) and "In the Inbox" (.doc-inbox, the Documents page's) on
+   its own line under the row's words; and the Tags filter's toggle chips (core.js renderTagChips), their own row after
+   the kinds and the search, each the tag's chip and its count; in the phone's Filters sheet, checkboxes as the kinds' */
+.tl-row>.tl-tags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1);margin-top:var(--sp-1)}
+.tag-filter{flex:1 0 100%;gap:var(--sp-1) var(--sp-2)}
+.tag-filter[hidden],.tag-checks[hidden]{display:none}
+.tag-toggle .tag-chip{font-size:var(--fs-1)}
 .tl-sub{margin-left:var(--sp-5)}   /* a day's workouts, opened from their folded row */
 .tl-fold>.key{color:var(--ink2)}   /* the Watch lane's */
 .tl-fold .k .icon{margin-left:var(--sp-1);vertical-align:-2px;transition:transform var(--dur-1)}
