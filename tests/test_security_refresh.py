@@ -144,6 +144,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/documents/{doc}/read-results"): (USER, "editor"),   # (#1672)
     ("POST", "/api/profiles/{pid}/documents/add"): (USER, "editor"),   # documents 2 (#1400)
     ("DELETE", "/api/profiles/{pid}/documents/{doc}"): (USER, "editor"),   # documents 2 (#1400)
+    ("PUT", "/api/profiles/{pid}/documents/{doc}/details"): (USER, "editor"),   # documents 3 (#1401): a document's catalogue
     ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): (USER, "editor"),   # (#1672) a scanned read's decisions
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): (USER, "editor"),   # (#1672) a page's sealed picture
     ("GET", "/api/profiles/{pid}/look"): (USER, "editor"), ("GET", "/api/profiles/{pid}/look/count"): (USER, "editor"),   # Waiting for you (#1648)
@@ -402,6 +403,13 @@ class Reach(unittest.TestCase):
         for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
             r = self.status(who, f"/api/profiles/{self.pid}/documents/no-such-document", "DELETE")
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+
+    def test_a_documents_details_are_an_editors(self):   # documents 3 (#1401): a viewer 403, a stranger 404, no session 401
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
+            r = self.status(who, f"/api/profiles/{self.pid}/documents/no-such-document/details", "PUT", json={"note": "n"})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+        r = self.status("eddie", f"/api/profiles/{self.pid}/documents/no-such-document/details", "PUT", json={"note": "n"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "There's no such document in this profile's records."))
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

@@ -111,6 +111,7 @@ check changes without updating the list, and it exercises this table against a l
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
 | Reading a document's lab results (#1672, `POST …/documents/{doc}/read-results`): a copy of the document made an upload and read in the background as any import, to its review; the open logged as any | No | Start | Start | No (404) | No | No |
 | Adding and deleting documents (#1400, `POST …/documents/add`, `DELETE …/documents/{doc}`): the files of an upload of the profile added as documents, each an import of its own; a document added on its own deleted with every copy of it | No (403) | Add and delete | Add and delete | No (404) | No | No |
+| The documents' catalogue (#1401: `PUT …/documents/{doc}/details`, `POST …/documents/bulk`, `…/doc-tags`, `GET …/doc-zip`) | Read, download | Read, change | Read, change | No (404) | No | No |
 | Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (64 KB a request at nginx; each ref at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
 | A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
@@ -916,13 +917,16 @@ plain on purpose (`AtRest`).
   (kept at ...)", never the document.
 - **Limits:** a mark is one catalogue row a document. A `keyDocs` setting (from before DOC-2, a settings import or a
   restore) holds at most 100 marks, each key at most 400 characters (`keydocs.check`), and is moved into the catalogue
-  as it's stored (`settings.put`, `doccat.move_profile`), or once at start-up (`doccat.move_keydocs`).
+  as it's stored (`settings.put`, `doccat.move_profile`), or once at start-up (`doccat.move_keydocs`). A mark made in
+  the app is refused past 100 key documents too (`doccat.change`), so a later settings import or restore is never
+  refused for it.
 - **At rest:** since DOC-2 (#1401) a mark is the document's sealed row of the documents' catalogue (`doc_catalog`, Kind
   "key", found by a keyed hash of its record's key); each change is logged as a documents change
   (`{"change": "details", "count": 1}`, never the document or where it's kept).
 - **Review:** met (4.1.3, 4.2.1, 5.1.3, 6.1.1, 7.1.2). No finding.
 - **Tests:** `tests/test_keydocs.py` `test_check`, `test_1_mark_change_unmark`,
-  `test_2_follows_a_reimport_and_goes_in_the_export`; `tests/test_doc_catalog.py` `Move`.
+  `test_2_follows_a_reimport_and_goes_in_the_export`; `tests/test_doc_catalog.py` `Move`,
+  `DetailsRoute.test_a_key_document_counts_toward_the_cap`.
 
 ### Insurance cards (#1137, #1168)
 - **Input:** a plan's fields (its name at most 120 characters, the member ID and group number 60 each, up to 4 phone
@@ -1082,6 +1086,34 @@ plain on purpose (`AtRest`).
   `test_a_bill_added_meanwhile_is_found_under_the_lock`, `test_a_record_of_another_import_linking_it`,
   `test_a_typed_document_naming_an_adds_file_is_its_own`, `test_roles_and_strangers`);
   `tests/test_security_refresh.py` `Reach.test_adding_and_deleting_documents_is_an_editors`.
+
+### The documents' catalogue (#1401)
+- **Who:** editors and owners change a document's Details (`PUT /api/profiles/{pid}/documents/{doc}/details`,
+  `need(..., "editor")` in the route, before the document is looked up): a viewer is refused (403), an account the
+  profile isn't shared with finds no profile (404), no session 401. Hidden in the demo; not on the sharing port; CSRF
+  by `main.guard` as every write. Everyone the profile is shared with reads the catalogue in the records ("doc" on each
+  record holding a file, the profile's tags as "docTags").
+- **What is checked** (`doccat.clean`, `doccat.change`, `server/routes_doccat.py`): the document must be one a record
+  of this profile links to (`records.document_events`; another profile's, or none, is "There's no such document in
+  this profile's records.", 404); only the keys sent change, a key sent as null or empty removes it (lead ruling F9:
+  `model_dump(exclude_unset=True)`); Kind one of the list, a legal kind only and always with Kind "key"; From and Kept
+  at at most 200 characters, whitespace folded; a note at most 2,000, its line breaks kept; control, format (direction
+  marks and overrides, zero-width), private-use and unassigned characters removed from all three, which are only ever
+  shown as text; at most 50 tags, each an id of this profile's tags (a tag deleted since is refused in words, never
+  made again); at most 100 key documents however they're marked (the Kind or the drawer's mark), as a settings import
+  or a restore takes. The request's own limits are twice these, so a person reads the cap in words. Title and Date are
+  corrections of the document's first record (`edits.add`, checked as any correction, the record's time of day kept).
+  All in one transaction: a refusal writes nothing, never a 500.
+- **At rest:** each document's row of `doc_catalog`, its key and body sealed, found by a keyed hash of its first
+  record's key (`doccat.key_hash`, from the pepper); tag names sealed.
+- **Logged:** counts only (`documents` {"change": "details", "count": 1}), never a title, tag, From, note or Kept at;
+  a Title or Date set in Details is also the `edit` line any correction writes.
+- **Review:** met (4.2.1, 5.1.3, 7.1.2, 13.2.1).
+- **Tests:** `tests/test_doc_catalog.py` the class `DetailsRoute` (`test_roles`, `test_what_isnt_sent_is_kept`,
+  `test_title_and_date_are_corrections`, `test_a_change_files_it`, `test_one_file_two_records_one_catalogue`,
+  `test_a_gone_tag_is_refused`, `test_text_is_cleaned_and_capped`, `test_logged_as_a_count`,
+  `test_another_profiles_document_is_404`, `test_a_key_document_counts_toward_the_cap`);
+  `tests/test_security_refresh.py` `Reach.test_a_documents_details_are_an_editors`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of

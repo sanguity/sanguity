@@ -1,8 +1,8 @@
 """Key documents (#1135, keydocs.py): a document marked as an advance directive, a power of attorney, a POLST and the
 like, in its drawer. Owners and editors only; everyone the profile is shared with sees the marks in the records
 ("keyDoc" on the event). Since DOC-2 (documents 3, #1401) a mark is the document's catalogue row of Kind "key"
-(doccat.py), its legal kind the row's keyKind: marking files the document and keeps the rest of its row; unmarking
-takes the Kind and legal kind off it. Each change is logged as a documents change ({"change": "details", "count": 1},
+(doccat.py), its legal kind the row's keyKind: marking files the document and keeps the rest of its row (refused past
+100 key documents, as a settings import takes); unmarking takes the Kind and legal kind off it. Each change is logged as a documents change ({"change": "details", "count": 1},
 never the document or where it's kept), and its reply carries the records as the page loads them (records.page_reply,
 #271), as an edit's does.
 
@@ -39,13 +39,10 @@ def _key(db, pid, eid):
 def _save(db, s, pid, request, key, change):
     """The row of the record key changed (change(body) gives the change, doccat.clean's), in one transaction, logged."""
     with dbm.transaction(db):
-        have = doccat.row(db, pid, key)
-        was = have["body"] if have else {}
-        try:
-            body = doccat.clean(change(was), {t["id"] for t in doccat.tags(db, pid)}, was)
+        try:   # (doccat.change) at most keydocs.MOST key documents, as a settings import or restore takes
+            doccat.change(db, pid, key, change, s["id"])
         except doccat.CatalogError as x:
             raise HTTPException(400, str(x)) from None
-        doccat.put(db, pid, key, body, s["id"])
         activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, _client_ip(request))
 
 

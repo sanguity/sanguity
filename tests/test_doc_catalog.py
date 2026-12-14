@@ -678,5 +678,226 @@ class Kinds(unittest.TestCase):
         self.assertEqual(got["d7"], {"events": [15, 16], "title": "Letter 7", "t": DAY, "kind": "letter"})
 
 
+DETAILS_ROLES = {"robin": None, "eddie": "editor", "vera": "viewer", "stan": None}   # robin owns it; stan's isn't shared
+DETAILS_PW = "harbour lantern pebble crow"   # fictional
+
+
+class DetailsRoute(unittest.TestCase):
+    """(Task 5) PUT …/documents/{doc}/details: an editor's; Title and Date are corrections of the document's first
+    record, the rest its catalogue row (doccat.clean over the row, filed), logged as a count; a gone tag, too much text
+    and another profile's document refused in words."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password=DETAILS_PW)[0]
+        cls.uid = {"robin": ROBIN["id"]}
+        for n in ("eddie", "vera", "stan"):
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=DETAILS_PW)[0]
+        cls.pid = prof.create_profile(db, "Ash (fictional)", owner_id=cls.uid["robin"])
+        for n, role in DETAILS_ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        cls.time_part = "T09:15:00"
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "details-set"),
+                            [{"id": 1, "t": DAY + cls.time_part, "k": "letter", "title": "Clinic letter", "key": "fhir:DocumentReference/cl-1"},
+                             {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Insurance card", "key": "fhir:DocumentReference/ic-1"}],
+                            {"clinic.pdf": b"%PDF-1.4 a fictional clinic letter", "card.pdf": b"%PDF-1.4 a fictional card"}))
+        docs = {d["events"][0]: d["doc"] for d in documents.listing(db, cls.pid)["docs"]}
+        cls.event_id = next(e["id"] for e in cls.events(cls.pid) if e.get("title") == "Clinic letter")
+        cls.card_id = next(e["id"] for e in cls.events(cls.pid) if e.get("title") == "Insurance card")
+        cls.doc_id, cls.card_doc = docs[cls.event_id], docs[cls.card_id]
+        cls.url = f"/api/profiles/{cls.pid}/documents/{cls.doc_id}/details"
+        with dbm.transaction(db):
+            cls.tag = db.execute("INSERT INTO doc_tags(profile_id, name, colour, created) VALUES(?, ?, 2, 0)", (cls.pid, crypto.enc("Dental"))).lastrowid
+            cls.tag_deleted = db.execute("INSERT INTO doc_tags(profile_id, name, colour, created) VALUES(?, ?, 4, 0)", (cls.pid, crypto.enc("Gone"))).lastrowid
+            db.execute("DELETE FROM doc_tags WHERE id=?", (cls.tag_deleted,))
+        cls.c = {}
+        for n in DETAILS_ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": DETAILS_PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+
+    def setUp(self):   # each test from no catalogue
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_catalog WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+
+    @staticmethod
+    def events(pid):
+        return json.loads(records.served(db, pid))["events"]
+
+    def served_id(self, eid, pid=None):
+        return next(e for e in self.events(pid or self.pid) if e.get("id") == eid)
+
+    def put(self, who, url, body):
+        return (self.c[who] if who else TestClient(main.app)).put(url, json=body, headers=H)
+
+    def logged(self, pid=None):
+        return [(r["action"], json.loads(crypto.dec(r["detail"])) if r["detail"] else None)
+                for r in db.execute("SELECT action, detail FROM activity WHERE profile_id=? ORDER BY id", (pid or self.pid,))]
+
+    def test_roles(self):
+        url = f"/api/profiles/{self.pid}/documents/{self.doc_id}/details"
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.put(who, url, {"note": "n"}).status_code, want, who)
+        r = self.put("eddie", url, {"kind": "letter", "from": "Dr. Lin (fictional)", "note": "Crown appointment confirmed.", "kept": "Blue folder"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["doc"], self.doc_id)
+        mine = next(e for e in r.json()["records"]["events"] if e["id"] == self.event_id)
+        self.assertEqual(mine["doc"], {"kind": "letter", "from": "Dr. Lin (fictional)", "note": "Crown appointment confirmed.",
+                                       "kept": "Blue folder", "filed": True, "tags": []})
+        self.assertTrue(r.headers["x-records-rev"])
+
+    def test_what_isnt_sent_is_kept(self):   # (lead ruling F9) a field left out is never a removal
+        self.assertEqual(self.put("robin", self.url, {"from": "Dr. Lin (fictional)", "tags": [self.tag]}).status_code, 200)
+        r = self.put("robin", self.url, {"note": "x"})
+        self.assertEqual(r.status_code, 200, r.text)
+        doc = self.served_id(self.event_id)["doc"]
+        self.assertEqual((doc["from"], doc["tags"], doc["note"]), ("Dr. Lin (fictional)", [self.tag], "x"))
+        r = self.put("robin", self.url, {"from": None, "note": ""})   # sent empty: removed
+        self.assertEqual(r.status_code, 200, r.text)
+        doc = self.served_id(self.event_id)["doc"]
+        self.assertNotIn("from", doc)
+        self.assertNotIn("note", doc)
+        self.assertEqual(doc["tags"], [self.tag])
+
+    def test_title_and_date_are_corrections(self):
+        r = self.put("robin", self.url, {"title": "Letter from Dr. Lin", "date": "2026-10-26"})
+        self.assertEqual(r.status_code, 200, r.text)
+        acts = [x["action"] for x in json.loads(records.served(db, self.pid))["edits"]]
+        self.assertEqual(sorted(acts), ["date", "rename"])
+        e = self.served_id(self.event_id)
+        self.assertEqual((e["title"], e["t"][:10]), ("Letter from Dr. Lin", "2026-10-26"))
+        self.assertEqual(e["t"][10:], self.time_part)   # its time of day kept
+        r = self.put("robin", self.url, {"date": "2026-10-27"})   # again: its time of day still kept
+        self.assertEqual(self.served_id(self.event_id)["t"], "2026-10-27" + self.time_part)
+        log = self.logged()
+        self.assertIn(("edit", {"action": "rename", "title": "Clinic letter", "to": "Letter from Dr. Lin"}), log)
+        self.assertIn(("edit", {"action": "date", "title": "Clinic letter"}), log)
+        for bad in ({"title": ""}, {"title": " "}, {"date": "2026-02-30"}):
+            r = self.put("robin", self.url, bad)
+            self.assertEqual(r.status_code, 400, bad)
+        for bad in ({"title": "x" * 301}, {"date": "26-10-2026"}, {"filed": False}, {"tags": list(range(101))}, {"note": "x" * 4001}):
+            self.assertEqual(self.put("robin", self.url, bad).status_code, 422, bad)
+        for e in json.loads(records.served(db, self.pid))["edits"]:   # put back for the other tests
+            with dbm.transaction(db):
+                edits.remove(db, self.pid, e["id"])
+
+    def test_a_change_files_it(self):
+        who = {"id": ROBIN["id"], "username": "robin"}
+        added = []
+        for words in ("A fictional letter filed by a note", "A fictional letter filed by Mark filed"):
+            up = uploads.create(db, self.pid, ROBIN["id"])
+            uploads.add_file(db, self.pid, up, "in.pdf", io.BytesIO(letter(words)))
+            uploads.finish(db, self.pid, up)
+            added.append(doc_add.add(db, self.pid, who, up, ["in.pdf"])["added"][0])
+        self.assertIs(self.served_id(added[0]["event"])["doc"]["filed"], False)
+        r = self.put("robin", f"/api/profiles/{self.pid}/documents/{added[0]['doc']}/details", {"note": "x"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.served_id(added[0]["event"])["doc"], {"kind": "other", "note": "x", "filed": True, "tags": []})
+        url = f"/api/profiles/{self.pid}/documents/{added[1]['doc']}/details"
+        self.assertEqual(self.put("robin", url, {"filed": False}).status_code, 422)
+        self.assertIs(self.served_id(added[1]["event"])["doc"]["filed"], False)
+        self.assertEqual(self.put("robin", url, {"filed": True}).status_code, 200)
+        self.assertIs(self.served_id(added[1]["event"])["doc"]["filed"], True)
+        r = self.put("robin", url, {})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "There's nothing to change."))
+
+    def test_one_file_two_records_one_catalogue(self):
+        pid = prof.create_profile(db, "Lee (fictional)", owner_id=ROBIN["id"])
+        folder = dataset(os.path.join(TMP, "details-two-set"),
+                         [{"id": 1, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit", "key": "fhir:Encounter/dv-1"},
+                          {"id": 2, "t": DAY + "T09:30:00", "k": "letter", "title": "Visit letter", "key": "fhir:DocumentReference/vl-1"}],
+                         {"letter.pdf": b"%PDF-1.4 a fictional visit letter"})
+        with open(os.path.join(folder, "data.json"), encoding="utf-8") as f:
+            data = json.load(f)
+        data["details"]["2"] = dict(data["details"]["1"])   # the same file, on both
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        prof.import_dataset(db, pid, folder)
+        with dbm.transaction(db):
+            tag = db.execute("INSERT INTO doc_tags(profile_id, name, colour, created) VALUES(?, ?, 1, 0)", (pid, crypto.enc("Teeth"))).lastrowid
+        (listed,) = documents.listing(db, pid)["docs"]
+        r = self.put("robin", f"/api/profiles/{pid}/documents/{listed['doc']}/details", {"tags": [tag]})
+        self.assertEqual(r.status_code, 200, r.text)
+        rows = db.execute("SELECT key_hash FROM doc_catalog WHERE profile_id=?", (pid,)).fetchall()
+        visit = next(e for e in self.events(pid) if e.get("title") == "Dental visit")
+        letter_ = next(e for e in self.events(pid) if e.get("title") == "Visit letter")
+        self.assertLess(visit["id"], letter_["id"])
+        self.assertEqual([x["key_hash"] for x in rows], [doccat.key_hash(db, edits.key_of(visit))], "one row, the first record's")
+        self.assertEqual((visit["doc"]["tags"], letter_["doc"]["tags"]), ([tag], [tag]))
+
+    def test_a_gone_tag_is_refused(self):
+        r = self.put("robin", self.url, {"tags": [self.tag_deleted]})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "That tag isn't one of this profile's."))
+        self.assertIsNone(db.execute("SELECT id FROM doc_tags WHERE id=?", (self.tag_deleted,)).fetchone(), "never made again")
+
+    def test_text_is_cleaned_and_capped(self):
+        r = self.put("robin", self.url, {"from": "<script>x</script>‮", "kept": "shelf\r\n two"})
+        self.assertEqual(r.status_code, 200, r.text)
+        doc = self.served_id(self.event_id)["doc"]
+        self.assertEqual((doc["from"], doc["kept"]), ("<script>x</script>", "shelf two"))
+        for body, said in (({"note": "x" * 2001}, "A note is at most 2,000 characters."),
+                           ({"from": "x" * 201}, "From is at most 200 characters."),
+                           ({"kept": "x" * 201}, "Kept at is at most 200 characters."),
+                           ({"kind": "memo"}, "A document's Kind is one of the list."),
+                           ({"kind": "key"}, doccat.KEY_KIND_WORDS)):
+            r = self.put("robin", self.url, body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, said))
+        self.assertEqual(self.served_id(self.event_id)["doc"]["from"], "<script>x</script>", "a refusal writes nothing")
+
+    def test_logged_as_a_count(self):
+        before = len(self.logged())
+        r = self.put("robin", self.url, {"from": "Dr. Quill (fictional)", "note": "Wisdom tooth note.", "kept": "Green box"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.logged()[before:], [("documents", {"change": "details", "count": 1})])
+        every = " ".join(crypto.dec(x["detail"]) or "" for x in db.execute("SELECT detail FROM activity WHERE detail IS NOT NULL"))
+        for words in ("Dr. Quill", "Wisdom tooth", "Green box"):
+            self.assertNotIn(words, every)
+
+    def test_another_profiles_document_is_404(self):
+        theirs = prof.create_profile(db, "Stan's (fictional)", owner_id=self.uid["stan"])
+        prof.import_dataset(db, theirs, dataset(os.path.join(TMP, "details-theirs"),
+                            [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Their letter", "key": "fhir:DocumentReference/th-1"}],
+                            {"theirs.pdf": b"%PDF-1.4 a fictional letter of another profile"}))
+        (doc,) = [d["doc"] for d in documents.listing(db, theirs)["docs"]]
+        for d in (doc, "no-such-document"):
+            r = self.put("robin", f"/api/profiles/{self.pid}/documents/{d}/details", {"note": "n"})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "There's no such document in this profile's records."))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (theirs,)).fetchone()[0], 0)
+
+    def test_a_key_document_counts_toward_the_cap(self):   # move_profile's cap, on every way a document becomes one
+        pid = prof.create_profile(db, "Cap (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "details-cap"),
+                            [{"id": 1, "t": DAY + "T08:00:00", "k": "document", "title": "One more directive", "key": "fhir:DocumentReference/cap-1"},
+                             {"id": 2, "t": DAY + "T08:30:00", "k": "document", "title": "Kept one", "key": "fhir:DocumentReference/cap-2"}],
+                            {"more.pdf": b"%PDF-1.4 a fictional directive", "kept.pdf": b"%PDF-1.4 a fictional kept one"}))
+        kept = next(e for e in self.events(pid) if e.get("title") == "Kept one")
+        more = next(e for e in self.events(pid) if e.get("title") == "One more directive")
+        with dbm.transaction(db):
+            for n in range(keydocs.MOST - 1):   # marks of records gone since: still key documents
+                doccat.put(db, pid, f"fhir:DocumentReference/gone-{n}", {"kind": "key", "keyKind": "other", "filed": True}, None)
+            doccat.put(db, pid, edits.key_of(kept), {"kind": "key", "keyKind": "poa", "filed": True}, None)
+        docs = {d["events"][0]: d["doc"] for d in documents.listing(db, pid)["docs"]}
+        r = self.put("robin", f"/api/profiles/{pid}/documents/{docs[more['id']]}/details", {"kind": "key", "keyKind": "dnr"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "At most 100 key documents."))
+        r = self.c["robin"].put(f"/api/profiles/{pid}/keydocs", json={"event": more["id"], "kind": "dnr", "kept": ""}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "At most 100 key documents."))
+        self.assertNotIn("keyDoc", next(e for e in self.events(pid) if e["id"] == more["id"]))
+        r = self.c["robin"].put(f"/api/profiles/{pid}/keydocs", json={"event": kept["id"], "kind": "poa", "kept": "safe"}, headers=H)
+        self.assertEqual(r.status_code, 200, "one that's a key document already may change")
+        r = self.put("robin", f"/api/profiles/{pid}/documents/{docs[kept['id']]}/details", {"note": "Signed copy."})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.put("robin", f"/api/profiles/{pid}/documents/{docs[more['id']]}/details", {"kind": "letter"}).status_code, 200)
+
+    def test_an_empty_key_is_said_in_words(self):
+        for key in ("", "   ", None):
+            with self.assertRaises(doccat.CatalogError):
+                doccat.key_hash(db, key)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
