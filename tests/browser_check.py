@@ -11220,6 +11220,100 @@ def sources_drop_1863_check(check, browser, base, cookies):
     return errs
 
 
+def upload_aside_1863_check(check, browser, base, cookies):
+    """(#1863) the files an upload set aside (PDFs and pictures no importer reads), as the owner whose cookies are
+    given, on a new profile of their own (deleted after): a letter and a photo uploaded together are not imported, and
+    the failed card offers them as documents; Add as documents adds both, says so with the way to them on Documents
+    (focus on it), and the link opens them there; an upload with nothing to import and a picture with it is cancelled,
+    and that card offers the one picture; with the server unreachable the offer stays, says so, and its button is
+    enabled and focused again; once the files were added elsewhere meanwhile, a press says the server's words as an
+    alert, with no button. Returns script errors."""
+    errs, seen, name, pid = [], {}, "Sam 1863 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+
+    def up(files):
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        n = js("document.querySelectorAll('.import-job').length")   # (cards drawn before stay: a same-document navigation)
+        page.set_input_files("#pickFiles", files=files)
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n}", timeout=20000)
+    offer = lambda: js(f"(b => b && [b.querySelector('.imp-aside-words').textContent, [...b.querySelectorAll('button')].map(x => x.textContent)])({last_card}.querySelector('.imp-aside'))")
+    said = lambda: js(f"(b => (m => [m.textContent, m.querySelector('a')?.getAttribute('href') ?? null, document.activeElement === m, m.getAttribute('role')])(b.querySelector('[role=alert]') || b.querySelector('[role=status]')))({last_card}.querySelector('.imp-aside'))")
+    press = lambda what="button": page.locator(".import-job").last.locator(f".imp-aside {what}").first.click()
+    letter, photo, chart = pdf1400("Fictional letter 1863"), fixture1400("scan.jpg"), fixture1400("scan.png")
+    export = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "export")
+    with open(os.path.join(export, "data.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    for k in ("events", "details", "labs", "costs", "milestones"):
+        data[k] = type(data[k])() if k in data else []
+    with open(os.path.join(export, "README.txt"), "rb") as f:
+        empty = {"data.json": json.dumps(data).encode(), "README.txt": f.read()}
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+
+        # a letter and a photo together: the read fails, both offered
+        up([{"name": "letter 1863.pdf", "mimeType": "application/pdf", "buffer": letter}, {"name": "photo 1863.jpg", "mimeType": "image/jpeg", "buffer": photo}])
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Not imported.') && !!{last_card}.querySelector('.imp-aside')", timeout=30000)
+        first = [offer(), js(f"{last_card}.querySelector('.imp-aside').previousElementSibling.textContent.startsWith('Not imported.')")]
+        check("Upload (#1863): a letter PDF and a photo together are not imported, and the card offers “The PDFs and pictures can be kept as documents instead: letter 1863.pdf, photo 1863.jpg.” with Add as documents",
+              first == [["The PDFs and pictures can be kept as documents instead: letter 1863.pdf, photo 1863.jpg.", ["Add as documents"]], True], first)
+        press()
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=status] a')", timeout=30000)
+        got = said()
+        check("…Add as documents says “Added 2 documents. Open them on Documents”, linking that profile's Documents, focus on it (role status) (#1863)",
+              got == ["Added 2 documents. Open them on Documents", f"index.html?profile={pid}#documents", True, "status"], got)
+        press("a")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && state.tab === 'documents' && docList && docList.docs && docRows().length === 2", timeout=20000)
+        check("…its link opens them on Documents: letter 1863 and photo 1863 (#1863)", js("docRows().map(r => r.e.title).sort()") == ["letter 1863", "photo 1863"])
+
+        # nothing to import, a picture with it: offered on the Cancelled card, one file's button
+        up([{"name": "data.json", "mimeType": "application/json", "buffer": empty["data.json"]}, {"name": "README.txt", "mimeType": "text/plain", "buffer": empty["README.txt"]},
+            {"name": "chart 1863.png", "mimeType": "image/png", "buffer": chart}])
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Cancelled.') && !!{last_card}.querySelector('.imp-aside')", timeout=30000)
+        nothing = offer()
+        press()
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=status] a')", timeout=30000)
+        check("…nothing to import: “This PDF or picture can be kept as a document instead: chart 1863.png.”, Add as a document, then “Added chart 1863. Open it on Documents” (#1863)",
+              nothing == ["This PDF or picture can be kept as a document instead: chart 1863.png.", ["Add as a document"]] and said()[0] == "Added chart 1863. Open it on Documents", [nothing, said()])
+
+        # unreachable, then added elsewhere meanwhile: the server's words, no button
+        up([{"name": "memo 1863.pdf", "mimeType": "application/pdf", "buffer": pdf1400("Fictional memo 1863")}])
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside button')", timeout=30000)
+        js("() => { window.__f1863 = window.fetch; window.fetch = (u, o) => String(u).includes('/documents/add') ? Promise.reject(new TypeError('Failed to fetch')) : window.__f1863(u, o); }")
+        press()
+        page.wait_for_function(f"{last_card}.querySelector('.imp-aside .msg').textContent.startsWith('Couldn')", timeout=10000)
+        away = js(f"(b => [b.querySelector('.msg').textContent, b.querySelector('button').disabled, document.activeElement === b.querySelector('button'), !!b.querySelector('.imp-aside-words')])({last_card}.querySelector('.imp-aside'))")
+        js("() => { window.fetch = window.__f1863; }")
+        check("…the server unreachable: “Couldn't reach the server. Check the connection and try again.”, the offer kept, its button enabled and focused (#1863)",
+              away == ["Couldn't reach the server. Check the connection and try again.", False, True, True], away)
+        aside = js(f"fetch('api/profiles/{pid}/jobs/' + {last_card}.dataset.job, {{cache: 'no-store'}}).then(r => r.json()).then(j => j.aside)")
+        js(f"a => api('profiles/{pid}/documents/add', {{method: 'POST', body: JSON.stringify({{upload: a.upload, files: a.files}})}}).then(r => r.status)", aside)   # (as another tab)
+        press()
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=alert]')", timeout=30000)
+        gone = said() + [js(f"{last_card}.querySelectorAll('.imp-aside button').length")]
+        check("…added meanwhile elsewhere: the server's words as written, “That upload doesn't hold memo 1863.pdf.”, as an alert with focus on it and no button (#1863)",
+              gone == ["That upload doesn't hold memo 1863.pdf.", None, True, "alert", 0] and seen == {400: 1}, [gone, seen])
+    except Exception as e:
+        check("Add as documents from an upload (#1863) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")   # (not this browser's last, the one deleted: its page's requests would answer 404)
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1863) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def latest_trend_1737_check(check, browser, base, cookies):
     """(#1737) Labs → Latest, period the last 2 years: each row's sparkline is drawn over the 6 months up to its result
     (lab-ledger.js labLedgerCells with no from), so its name, read from the accessibility tree, says the trend over the 6
@@ -32855,6 +32949,9 @@ def main():
             # ---- (#1863) a drop on Sources with the Documents group shown: Add documents, its veil saying so
             errs1863 = sources_drop_1863_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a drop on Sources → Documents (#1863)", not errs1863, errs1863)
+            # ---- (#1863) an upload's PDFs and pictures no importer reads, offered as documents on its failed or cancelled card
+            errs1863 = upload_aside_1863_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Add as documents from an upload (#1863)", not errs1863, errs1863)
 
         except Skip:   # #1029: a part this run leaves out
             pass
