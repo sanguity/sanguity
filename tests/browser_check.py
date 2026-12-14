@@ -1213,7 +1213,7 @@ def demo_walk_check(browser, base, cookies, check):
     pg, seen = demo_page(browser)
     pg.goto(demo + "/login.html")
     pg.wait_for_url(demo + "/index.html", timeout=15000)
-    check("demo: login.html goes to the Overview", pg.url.endswith("/index.html"), pg.url)
+    check("demo: login.html goes to the Overview", urllib.parse.urlsplit(pg.url).path.endswith("/index.html"), pg.url)   # its path: the app adds ?profile= right after
     demo_until(pg, "typeof booted !== 'undefined' && booted")
     drawn = {}
     for t in pg.evaluate("shownTabs()"):

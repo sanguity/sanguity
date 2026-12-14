@@ -711,6 +711,7 @@ jobs:
           for i in $(seq 1 30); do [ -n "$(find watch-data -name watch.db)" ] && break; sleep 1; done
           test -n "$(find watch-data -name watch.db)" && test -n "$(find watch-data -path '*/raw/*' -type f)"
           find watch-data -type f | while read -r f; do
+            [ -e "$f" ] || continue   # renamed away since find listed it (a temp file's atomic write): nothing left to check
             [ "$(head -c 4 "$f")" = SGE1 ] || { echo "$f is not encrypted"; exit 1; }
           done
 
