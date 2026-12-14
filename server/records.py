@@ -76,7 +76,9 @@ SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop
                            # export's data.json has them, and its corrections, #589, its own medications, #1091,
                            # and its insurance plans, #1137: those go back into their own tables, export.restore;
                            # labNames, Sanguity's names for its labs, #1332, worked out again from the records; the
-                           # documents' catalogue and tags, #1401, back into theirs too)
+                           # documents' catalogue and tags, #1401, back into theirs too; each document's links,
+                           # documents 3b, are never served: doccat.LINKS is taken out as the records are kept,
+                           # _entry, for the documents listing only)
 
 
 def _enc(obj):
@@ -794,7 +796,10 @@ def assemble(db, pid, raw=False):
     carries those apart, to be applied again once loaded), and nothing worked out from them (medications,
     out-of-pocket, units); the journal, doses and reminders listed as ever."""
     with _snapshot(db):
-        return _assemble(db, pid, raw)
+        data = _assemble(db, pid, raw)
+    from . import doccat
+    doccat.settle_links(data)   # (documents 3b) each document's links: the listing's (_entry), never served
+    return data
 
 
 def source_label(origin, fmt):
@@ -1121,13 +1126,18 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
-             "doc_list": {}, "bill_events": frozenset()}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}}
     if data is not None:
+        from . import doccat
+        links = doccat.settle_links(data)   # (documents 3b) taken out before anything is served: the listing's only
+        entry["doc_links"] = links
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
         entry["details"] = {str(k): _dumps(v) for k, v in details.items() if v is not None}
         doc_list = documents.listed(data)   # one walk over the details for the titles, the events and the list
+        for d, x in doc_list.items():
+            x["links"] = links.get(d, [])
         entry["doc_list"] = doc_list
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}

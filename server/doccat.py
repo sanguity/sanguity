@@ -467,7 +467,8 @@ def annotate(db, pid, data):
     "kept"}, all of them the same (from the first record's row, never a later record's own); a record with no file that
     can hold a document (keydocs.DOC_KINDS) gets it from its own row. data["docTags"]: the profile's tags, when it has any. Called with the events as imported, edits made
     (records._assemble): found by the keys they were imported with (edits.marked_keys, #1190). No keyed hash is
-    worked out when the profile has no row."""
+    worked out when the profile has no row. (documents 3b) Then each document's links, as data[LINKS] (_links), which
+    records._entry and assemble take out (settle_links) before anything is served."""
     events = [e for e in data.get("events") or [] if isinstance(e, dict)]
     details = data.get("details") or {}
     files = {}   # event id: the document id its details link to (or the event's own, for a file not stored)
@@ -522,6 +523,98 @@ def annotate(db, pid, data):
                 by_id[eid]["keyDoc"] = {"kind": made[doc]["keyKind"], "kept": made[doc].get("kept") or ""}
     if tag_list:
         data["docTags"] = tag_list
+    _links(db, pid, data, events, details, files, first, by_id)
+
+
+LINKS = "_docLinks"   # (documents 3b) each document's links, in the assembled data only until records._entry/assemble pop it
+
+
+def _links(db, pid, data, events, details, files, first, by_id):
+    """(annotate's, documents 3b) data[LINKS] = {document id: its links}, each {"h" (the record's rec_hash), "type",
+    "id"? (an event's served id, or the own row's), "from"?: "import", "gone"?: True}: the links Sanguity made, in
+    record order (each record holding the file, each whose details' scan.doc is the document's id, #1672), then each
+    typed bill whose file is a record holding it; then the profile's rows of the document (found by its first record's
+    edits.marked_keys, as the catalogue's row is): an 'unlinked' one hides the made link of its rec_hash, a 'linked' one
+    adds a person's, oldest first. An event a person linked that the records no longer hold (its import undone) is
+    "gone", with no id; an own record's gone is settle_links'. Nothing (no keyed hash) for a profile with no document."""
+    docs = {d for d in files.values() if isinstance(d, str)}
+    if not docs:
+        return
+    made = {d: [] for d in docs}   # doc: [(reference, link)]
+    for e in events:
+        eid = e.get("id")
+        doc = files.get(eid)
+        if doc in made:
+            made[doc].append(({"type": "event", "key": edits.key_of(e)}, {"type": "event", "id": eid}))
+        d = details.get(str(eid))
+        scan = d.get("scan") if isinstance(d, dict) else None
+        sdoc = scan.get("doc") if isinstance(scan, dict) else None
+        if isinstance(sdoc, str) and sdoc in made and sdoc != doc:
+            made[sdoc].append(({"type": "event", "key": edits.key_of(e)}, {"type": "event", "id": eid}))
+    oop = data.get("oop") if isinstance(data.get("oop"), dict) else {}
+    for b in oop.get("bills") or []:
+        doc = files.get(b.get("file")) if isinstance(b, dict) else None
+        if doc in made and isinstance(b.get("id"), int):
+            made[doc].append(({"type": "bill", "id": b["id"]}, {"type": "bill", "id": b["id"]}))
+    hashes = _hashes(db, [canon(ref) for ms in made.values() for ref, _ in ms])
+    out = {}
+    for doc, ms in made.items():
+        seen, out[doc] = set(), []
+        for ref, x in ms:
+            h = hashes[canon(ref)]
+            if h not in seen:
+                seen.add(h)
+                out[doc].append({"h": h, **x, "from": "import"})
+    rows = link_rows(db, pid)
+    if rows:
+        doc_of = {}   # doc_hash: document, by any key its first record is found by
+        keys = {doc: edits.marked_keys(by_id[first[doc]]) for doc in docs}
+        kh = _hashes(db, {k for ks in keys.values() for k in ks})
+        for doc, ks in keys.items():
+            for k in ks:
+                if kh.get(k):
+                    doc_of.setdefault(kh[k], doc)
+        found = None   # an event's key: its id (built only when a person linked an event)
+        for r in rows:
+            doc = doc_of.get(r["doc_hash"])
+            if doc is None:
+                continue
+            if r["state"] == "unlinked":
+                out[doc] = [x for x in out[doc] if not (x["h"] == r["rec_hash"] and x.get("from"))]
+                continue
+            ref = r["rec"] if isinstance(r["rec"], dict) else {}
+            if any(x["h"] == r["rec_hash"] for x in out[doc]):
+                continue
+            if ref.get("type") == "event" and isinstance(ref.get("key"), str):
+                if found is None:
+                    found = {}
+                    for e in events:
+                        for k in edits.marked_keys(e):
+                            found.setdefault(k, e.get("id"))
+                eid = found.get(ref["key"])
+                out[doc].append({"h": r["rec_hash"], "type": "event", **({"id": eid} if eid is not None else {"gone": True})})
+            elif ref.get("type") in REC_TYPES and _an_id(ref.get("id")):
+                out[doc].append({"h": r["rec_hash"], "type": ref["type"], "id": ref["id"]})
+    data[LINKS] = out
+
+
+def settle_links(data):
+    """(documents 3b) data[LINKS] popped (none: {}): each link to a record Sanguity keeps itself marked "gone" when the
+    assembled records no longer hold it (a bill or plan year in data["oop"], a follow-up, a records request, a journal
+    entry, or a medication of the person's own in data["medications"]). Returns {document id: its links}."""
+    links = data.pop(LINKS, None) if isinstance(data, dict) else None
+    if not links:
+        return {}
+    oop = data.get("oop") if isinstance(data.get("oop"), dict) else {}
+    ids = lambda xs: {x.get("id") for x in xs or [] if isinstance(x, dict)}
+    held = {"bill": ids(oop.get("bills")), "plan": ids(oop.get("plans")), "followup": ids(data.get("followups")),
+            "request": ids(data.get("requests")), "journal": ids(data.get("journal")),
+            "med": {m["own"].get("id") for m in data.get("medications") or [] if isinstance(m, dict) and isinstance(m.get("own"), dict)}}
+    for ls in links.values():
+        for x in ls:
+            if x["type"] in held and x["id"] not in held[x["type"]]:
+                x["gone"] = True
+    return links
 
 
 def _hashes(db, keys):
