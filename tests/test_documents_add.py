@@ -142,7 +142,7 @@ class Backfill(unittest.TestCase):
         try:
             self.assertTrue(doc_sha.step(db))
             self.assertEqual(db.execute("SELECT sha FROM documents WHERE rowid=?", (newest["rowid"],)).fetchone()[0], "")
-            with mock.patch.object(ocr, "available", return_value=False):
+            with mock.patch.object(ocr, "available", return_value=False):   # weakened: no Tesseract
                 self.assertEqual([ocr._turn(db) for _ in range(3)], [1.0, 1.0, ocr.TICK])   # never picked again
             self.assertEqual(db.execute("SELECT sha FROM documents WHERE rowid=?", (newest["rowid"],)).fetchone()[0], "")
         finally:
@@ -166,7 +166,7 @@ class Backfill(unittest.TestCase):
         self.assertEqual(sum(1 for r in self.rows() if r["sha"] is not None), 1)   # a hash worked out in the same turn
 
     def test_with_tesseract_and_nothing_to_read_a_hash_still_goes_on(self):
-        with mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=False) as st:
+        with mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=False) as st:   # weakened: nothing to read
             self.assertEqual(ocr._turn(db), 1.0)
         st.assert_called_once()
 
@@ -350,7 +350,7 @@ class Checks(unittest.TestCase):
         for got, said, status in ((0, "l.pdf is damaged or isn't a whole PDF, so it can't be added.", 400),
                                   ("unreadable", "l.pdf is damaged or isn't a whole PDF, so it can't be added.", 400),
                                   ("nopypdf", "This server can't check PDFs: its PDF reader is missing.", 503)):
-            with mock.patch.object(ocr, "pdf_count", return_value=got), self.assertRaises(doc_add.Refused) as r:
+            with mock.patch.object(ocr, "pdf_count", return_value=got), self.assertRaises(doc_add.Refused) as r:   # weakened: each PDF outcome
                 doc_add.check("l.pdf", len(LETTER), lambda: LETTER, False)
             self.assertEqual((r.exception.status, str(r.exception)), (status, said))
 
@@ -369,18 +369,18 @@ class Checks(unittest.TestCase):
             for h, payload in real(data, deadline, mode):
                 sent.append(h)
                 yield h, payload
-        with mock.patch.object(ocr, "_pdf_pages", spy):
+        with mock.patch.object(ocr, "_pdf_pages", spy):   # weakened: a spy
             self.assertEqual(ocr.pdf_count(pdfdoc.from_jpegs([(SCAN, 0)] * 3)), 3)
         self.assertEqual(sent, [{"count": 3}])   # no page rendered
 
     def test_pdf_count_says_unreadable_when_the_child_says_nothing_in_time(self):
         hung = "import sys, time\nsys.stdin.buffer.read()\ntime.sleep(30)\n"   # a reader that never says a word
         started = time.monotonic()
-        with mock.patch.object(ocr, "_PDF_READER", hung):
+        with mock.patch.object(ocr, "_PDF_READER", hung):   # weakened: a hung reader
             self.assertEqual(ocr.pdf_count(LETTER, seconds=0.01), "unreadable")
         self.assertLess(time.monotonic() - started, 10)   # stopped at its deadline (at least a second), never waited out
         noisy = "import sys\nsys.stdin.buffer.read()\nprint('not json')\n"
-        with mock.patch.object(ocr, "_PDF_READER", noisy):
+        with mock.patch.object(ocr, "_PDF_READER", noisy):   # weakened: a garbled reader
             self.assertEqual(ocr.pdf_count(LETTER), "unreadable")
 
     def test_one_document_takes_photos_only(self):
@@ -600,7 +600,7 @@ class Adding(unittest.TestCase):
         with open(tess, "w") as f:
             f.write(f'#!/bin/sh\nexec "{sys.executable}" -I "{os.path.join(ROOT, "tests", "fake_tesseract.py")}" "{control}" "$@"\n')
         os.chmod(tess, 0o755)
-        with mock.patch.object(ocr, "TESSERACT", tess), mock.patch.object(ocr, "TESSDATA", data):
+        with mock.patch.object(ocr, "TESSERACT", tess), mock.patch.object(ocr, "TESSDATA", data):   # weakened: fake Tesseract
             self.assertEqual(ocr.read(path, "pdf")["pages"], 4)   # text recognition reads it (fake Tesseract, as test_ocr.py)
 
     def test_a_title_for_one_document_is_cleaned(self):
@@ -715,7 +715,7 @@ class Adding(unittest.TestCase):
     def test_too_many_files(self):   # Task 4's review: the PDF checks can't hold a request for minutes
         self.assertEqual(doc_add.MAX_FILES, 100)
         names = [f"f{i}.pdf" for i in range(doc_add.MAX_FILES + 1)]
-        with mock.patch.object(doc_add, "check", side_effect=AssertionError("checked")):
+        with mock.patch.object(doc_add, "check", side_effect=AssertionError("checked")):   # weakened: never read
             with self.assertRaises(doc_add.Refused) as r:
                 self.add(self.send(("f0.pdf", LETTER4),), names)
         self.assertEqual((r.exception.status, str(r.exception)),
@@ -732,6 +732,7 @@ class Adding(unittest.TestCase):
             return "unreadable"
         up = self.send(("a.pdf", letter("Fictional a")), ("b.pdf", letter("Fictional b")))
         clock_now = [1000.0]
+        # weakened: slow count
         with mock.patch.object(ocr, "pdf_count", side_effect=slow), \
                 mock.patch.object(doc_add.time, "monotonic", side_effect=lambda: clock_now[0] + doc_add.CHECK_SECONDS * (len(seen) > 0)):
             with self.assertRaises(doc_add.Refused) as r:
@@ -747,8 +748,9 @@ class Adding(unittest.TestCase):
             now[0] += 100   # each count takes 100 seconds
             return 1
         up = self.send(*[(f"t{i}.pdf", letter(f"Fictional timed {i}")) for i in range(3)])
+        # weakened: slow count
         with mock.patch.object(ocr, "pdf_count", side_effect=counted), \
-                mock.patch.object(doc_add, "_monotonic", side_effect=lambda: now[0]):
+                mock.patch.object(doc_add, "_monotonic", side_effect=lambda: now[0]):   # weakened: set clock
             with self.assertRaises(doc_add.Refused) as r:
                 self.add(up, [f"t{i}.pdf" for i in range(3)])
         self.assertEqual(str(r.exception), "These files took too long to check, so nothing was added: add fewer at once.")
@@ -762,7 +764,7 @@ class Adding(unittest.TestCase):
             under_lock.append(db_.in_transaction)
             return real(db_, pid)
         self.add(self.send(("first.pdf", letter("Fictional first of two")),), ["first.pdf"])
-        with mock.patch.object(records, "document_list", side_effect=spy):
+        with mock.patch.object(records, "document_list", side_effect=spy):   # weakened: a spy
             self.add(self.send(("second.pdf", letter("Fictional second of two")),), ["second.pdf"])
             self.assertNotIn(True, under_lock)
             data = letter("Fictional first of two")
@@ -772,7 +774,7 @@ class Adding(unittest.TestCase):
 
     def test_a_failure_after_the_commit_keeps_what_was_added(self):
         up = self.send(("kept.pdf", letter("Fictional kept after commit")),)
-        with mock.patch.object(ocr, "wake", side_effect=RuntimeError("fictional failure after commit")):
+        with mock.patch.object(ocr, "wake", side_effect=RuntimeError("fictional failure after commit")):   # weakened: late failure
             with self.assertRaises(RuntimeError):
                 self.add(up, ["kept.pdf"])
         (r,) = db.execute("SELECT path FROM documents WHERE profile_id=?", (self.pid,)).fetchall()
@@ -795,14 +797,15 @@ class Adding(unittest.TestCase):
             held[0] -= 1
             return real_write(*a, **kw)
         up = self.send(*[(f"h{i}.pdf", letter(f"Fictional held {i}")) for i in range(3)])
-        with mock.patch.object(doc_add, "check", side_effect=counting), mock.patch.object(doc_add.uploads, "add_file", side_effect=written):
+        with mock.patch.object(doc_add, "check", side_effect=counting), mock.patch.object(doc_add.uploads, "add_file", side_effect=written):   # weakened: counted
             self.assertEqual(len(self.add(up, [f"h{i}.pdf" for i in range(3)])["added"]), 3)
         self.assertEqual(most[0], 1)
 
     def test_pages_together_at_most_one_documents_size(self):
         up = self.send(*[(f"s{i}.jpg", SCAN) for i in range(3)])
+        # weakened: small cap
         with mock.patch.object(doc_add, "max_bytes", return_value=2 * len(SCAN) + 1), \
-                mock.patch.object(doc_add, "check", side_effect=AssertionError("read")):
+                mock.patch.object(doc_add, "check", side_effect=AssertionError("read")):   # weakened: never read
             with self.assertRaises(doc_add.Refused) as r:
                 self.add(up, [f"s{i}.jpg" for i in range(3)], one=True)
         self.assertEqual((r.exception.status, str(r.exception)),
@@ -866,7 +869,7 @@ class Adding(unittest.TestCase):
                 db_.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, created) VALUES(?, ?, ?, 'queued', ?)",
                             (self.pid, up, self.uid, dbm.now()))
             return real(db_, pid)
-        with mock.patch.object(records, "document_list", side_effect=meanwhile):
+        with mock.patch.object(records, "document_list", side_effect=meanwhile):   # weakened: a race
             with self.assertRaises(doc_add.Refused) as r:
                 self.add(up, ["raced.pdf"])
         self.assertEqual((r.exception.status, str(r.exception)), (409, doc_add.IN_USE_WORDS))
@@ -1058,7 +1061,7 @@ class Routes(unittest.TestCase):
                               ((("e.pdf", b""), ("ok.pdf", LETTER6)), 400)):
             up = self.up("robin", *files)
             before, logged = self.rows(), self.logged()
-            with mock.patch.object(doc_add, "max_bytes", return_value=10) if status == 413 else contextlib.nullcontext():
+            with mock.patch.object(doc_add, "max_bytes", return_value=10) if status == 413 else contextlib.nullcontext():   # weakened: small cap
                 r = self.c["robin"].post(self.url, json={"upload": up, "files": [n for n, _ in files]}, headers=H)
             self.assertEqual(r.status_code, status, r.text)
             self.assertIn(files[0][0], r.json()["detail"])
@@ -1280,7 +1283,7 @@ class Deleting(unittest.TestCase):
             calls.append(1)
             return {d: "ok" for d in doc_list} if len(calls) == 1 else real(db_, pid, doc_list)
         before = self.state()
-        with mock.patch.object(doc_add, "why_not", stale):
+        with mock.patch.object(doc_add, "why_not", stale):   # weakened: a race
             r = self.c["robin"].delete(self.url(doc), headers=H)
         self.assertEqual((r.status_code, r.json()["detail"]), (409, doc_add.BILL_WORDS))
         self.assertEqual(len(calls), 2)
