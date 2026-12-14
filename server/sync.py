@@ -166,7 +166,7 @@ def _load_store(pid, cid):
 def _save_store(pid, cid, store):
     path = store_path(pid, cid)
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-    crypto.write_file(path, json.dumps(store, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    crypto.write_file(path, crypto.utf8(json.dumps(store, separators=(",", ":"), ensure_ascii=False)))   # (#1892)
 
 
 class Disconnected(jobs.Failed):
@@ -192,9 +192,9 @@ def forget_store(pid, cid):
 
 
 def _bundle(base, resources):
-    return json.dumps({"resourceType": "Bundle", "type": "collection",
-                       "entry": [{"fullUrl": f"{base}/{r['resourceType']}/{r.get('id')}", "resource": r} for r in resources]},
-                      separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return crypto.utf8(json.dumps({"resourceType": "Bundle", "type": "collection",   # (#1892) a lone surrogate: U+FFFD
+                                   "entry": [{"fullUrl": f"{base}/{r['resourceType']}/{r.get('id')}", "resource": r} for r in resources]},
+                                  separators=(",", ":"), ensure_ascii=False))
 
 
 # ---------------------------------------------------------------- one pull

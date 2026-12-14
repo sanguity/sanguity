@@ -525,6 +525,12 @@ class Adding(unittest.TestCase):
         n["uploads"] = sum(len(fs) for _, _, fs in os.walk(base)) if os.path.isdir(base) else 0
         return n
 
+    def test_a_lone_surrogate_in_a_typed_title_is_refused(self):   # #1561, #1892: 400 (main.unsavable_text), not U+FFFD
+        up, before = self.send(("q.jpg", SCAN),), self.rows()
+        with self.assertRaises(UnicodeEncodeError):
+            self.add(up, ["q.jpg"], one=True, title="Discharge \ud800 papers")
+        self.assertEqual(self.rows(), before, "nothing added, the upload kept")
+
     def test_three_files_are_three_documents(self):
         got = self.add(self.send(("a.pdf", LETTER), ("b.jpg", SCAN), ("c.png", PNG)), ["a.pdf", "b.jpg", "c.png"])
         self.assertEqual([x["title"] for x in got["added"]], ["a", "b", "c"])

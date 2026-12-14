@@ -80,7 +80,15 @@ SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop
 
 
 def _enc(obj):
-    return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+    """obj sealed as a stored field. (#1892) A lone surrogate in it is stored as U+FFFD (crypto.utf8): the safety net for
+    records read from files and sources; text a person types in is refused before it gets here (typed, #1561)."""
+    return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False), mend=True)
+
+
+def typed(value):
+    """(#1561, #1892) Records a person typed in, refused when their text holds a lone surrogate (JSON's "\\ud800"): the
+    UnicodeEncodeError raised is answered 400 (main.unsavable_text), as the journal's is, not stored as U+FFFD."""
+    json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
 def _dec(text):
@@ -1095,7 +1103,7 @@ def _listed(d):
 
 
 def _dumps(obj):
-    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return crypto.utf8(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
 def _entry(db, pid):

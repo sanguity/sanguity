@@ -310,6 +310,19 @@ class Manual(unittest.TestCase):
             body["rows"] = rows
         return (c or self.robin).post(f"/api/profiles/{pid or self.pid}/manual", json=body, headers=H)
 
+    def test_a_lone_surrogate_typed_is_refused_not_stored(self):   # #1561, #1892
+        """A typed record whose text holds a lone surrogate (JSON's "\\ud800") is refused with a 400, as the journal's
+        note is, never saved with U+FFFD in its place; an imported file's is (test_import_history)."""
+        imports = lambda: self.robin.get(f"/api/profiles/{self.pid}/imports").json()["imports"]  # noqa: E731
+        before = imports()
+        for save in (True, False):
+            body = {"save": save, "keep_duplicates": True, "items": [{"kind": "procedure", "date": "2026-05-11", "title": "Biopsy",
+                                             "text": "Tolerated well \ud800"}]}
+            r = self.robin.post(f"/api/profiles/{self.pid}/manual", content=json.dumps(body).encode(),
+                                headers={**H, "Content-Type": "application/json"})
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, "The text has a character that can't be saved."), save)
+        self.assertEqual(imports(), before, "nothing saved")
+
     def upload(self, pid, name, content):
         """A file sent the way the page sends one: a new upload, the file, finished."""
         up = self.robin.post(f"/api/profiles/{pid}/uploads", headers=H).json()["id"]

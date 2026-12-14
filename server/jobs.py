@@ -266,6 +266,15 @@ def _explain(e, stage):
     return msg
 
 
+def _sealed(name, data, watch, names, labs, extra):
+    """A read's preview file's text (ValueError for a number no JSON reads: NaN, Infinity)."""
+    return json.dumps({"importer": name, "data": data, "watch": watch, "paths": names, "labs": labs,
+                       "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
+                       **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                       **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {})},
+                      separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
 def _stage(db, jid, stage, importer=None):
     db.execute("UPDATE jobs SET stage=?, importer=IFNULL(?, importer) WHERE id=?", (stage, importer, jid))
 
@@ -326,18 +335,19 @@ def _import(db, j, options=None):
                         _drop_made(db, pid, made)
                 ended = True
                 return
+            try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
+                sealed = _sealed(mod.NAME, data, watch, names, labs, extra)
+            except ValueError:
+                raise Failed(NOT_FINITE) from None
+            try:
+                sealed = sealed.encode("utf-8")
+            except UnicodeEncodeError:   # (#1892) a lone surrogate read from a file (a message cut mid-emoji): U+FFFD in
+                data, watch, labs, extra, warnings = crypto.mended((data, watch, labs, extra, warnings))   # all that's shown
+                sealed = _sealed(mod.NAME, data, watch, names, labs, extra).encode("utf-8")
             report = _report(db, pid, mod.NAME, data, watch, labs)
             for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672)
-            try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
-                sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
-                                     "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
-                                     **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                                     **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {})},
-                                    separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
-            except ValueError:
-                raise Failed(NOT_FINITE) from None
             os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
             try:
                 for k, (_, picture) in sorted(pictures.items()):   # (#1672) sealed beside the preview, gone with it
@@ -553,7 +563,7 @@ def rewrite_preview(db, jid, path, held):
     while it's written, whose file mustn't come back (#521). Returns whether it's still waiting, written."""
     if _left(db, jid):
         return False
-    crypto.write_file(path, json.dumps(held, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
     if _left(db, jid):
         _remove_preview(None, jid, path)
         return False

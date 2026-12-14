@@ -901,9 +901,25 @@ class Export(unittest.TestCase):
         self.assertEqual(docs["Letter from Dr. Lin (fictional)"][1], b"%PDF-1.4 fictional letter\n%%EOF\n")
         self.assertFalse([n for n in on_disk if "Lin" in n], on_disk)
 
+    def test_a_lone_surrogate_in_an_exports_parts_is_kept_as_fffd(self):   # #1892
+        """A hand-edited data.json whose follow-up's or journal's text holds a lone surrogate loads: export.restore keeps
+        it as U+FFFD, as records.store keeps a record's."""
+        db = dbm.connect()
+        try:
+            data = export.plan(db, self.pid)["data"]
+            data["followups"] = [{"text": "Book the MRI \ud83d", "done": False, "due": D(30), "by": "lee\udfff", "at": 1764000000}]
+            pid = prof.create_profile(db, "Lone surrogate parts (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                n = export.restore(db, pid, data, lambda f: None, [])
+            self.assertEqual(n["followups"], 1)
+            (b,) = [json.loads(crypto.dec(b)) for (b,) in db.execute("SELECT body FROM followups WHERE profile_id=?", (pid,))]
+            self.assertEqual(b["text"], "Book the MRI \ufffd")
+        finally:
+            db.close()
+
     def test_an_export_whose_data_holds_a_lone_surrogate_loads(self):
         # a "\ud800" escape in data.json, beside a linked document: its links are moved without writing it as UTF-8.
-        # (In a record's own text it can't load, before #1401 as now: records.store keeps each record as UTF-8.)
+        # (In a record's own text it loads as U+FFFD since #1892: test_a_lone_surrogate_in_an_exports_parts_is_kept_as_fffd.)
         lone = os.path.join(TMP, "surrogate-1401.zip")
         with zipfile.ZipFile(self.BEFORE) as z, zipfile.ZipFile(lone, "w") as out:
             for n in z.namelist():

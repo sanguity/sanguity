@@ -271,6 +271,7 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     then nothing is added and the upload sent is kept. Once added, the upload sent is discarded, and the Add logged in
     its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it)."""
     files = list(files)
+    records.typed([title, at, files])   # (#1561, #1892) a lone surrogate typed: 400 (main.unsavable_text), never U+FFFD
     if not files:
         raise Refused("Choose at least one file to add.")
     if one and len(files) > MAX_PAGES:

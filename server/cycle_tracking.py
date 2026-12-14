@@ -648,7 +648,7 @@ def _drop_aside(db, pid, lim, skip=()):
                 continue
             if isinstance(held, dict) and isinstance(held.get("watch"), dict) and held["watch"].pop("cycle", None) is not None:
                 try:
-                    crypto.write_file(path, json.dumps(held, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+                    crypto.write_file(path, crypto.utf8(json.dumps(held, separators=(",", ":"), ensure_ascii=False)))
                 except OSError as e:
                     failed.append(type(e).__name__)
         for folder in _numbered(os.path.join(base, "uploads"), up_to):

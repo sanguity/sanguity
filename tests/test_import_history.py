@@ -675,6 +675,34 @@ class History(unittest.TestCase):
         self.assertEqual(self.kept(pid, iid), before)
 
 
+    def test_a_lone_surrogate_in_a_records_text_is_kept_as_a_replacement_character(self):   # #1892
+        """A file whose text holds a lone surrogate escape (a portal's message cut mid-emoji) imports: the half character
+        is stored as U+FFFD, and a whole one escaped as its pair stays the character it was."""
+        pid = self.profile()
+        cond = lambda i, text: {"resource": {"resourceType": "Condition", "id": f"c{i}", "recordedDate": "2025-03-04",  # noqa: E731
+                                             "clinicalStatus": {"coding": [{"code": "active"}]}, "code": {"text": text}}}
+        bundle = {"resourceType": "Bundle", "type": "collection",
+                  "entry": [cond(1, "Asthma \ud83d"), cond(2, "Hay fever \ud83d\ude00 \ude00 dust")]}
+        job = self.imported(pid, {"b.json": json.dumps(bundle).encode()})
+        self.assertEqual(job["state"], "done")
+        text = json.dumps(whole(self.ines, pid), ensure_ascii=False)
+        self.assertIn("Asthma \ufffd", text)
+        self.assertIn("Hay fever \U0001f600 \ufffd dust", text)
+
+    def test_a_lone_surrogate_in_records_stored_another_way_is_a_replacement_character(self):   # #1892
+        """records.store, as a data.json's load and a source's pull call it: a lone surrogate in a record's text, its
+        details and the import's meta is stored as U+FFFD, the load not failed."""
+        pid = self.profile()
+        with dbm.transaction(self.db):
+            records.store(self.db, pid, {"events": [{"id": 1, "t": "2026-07-04T09:00:00", "k": "visit", "title": "Visit \ud83d"}],
+                                         "details": {"1": {"type": "visit", "notes": "cut \udfff off"}}, "labs": [], "costs": [],
+                                         "source": "Portal \ud800"}, "dataset")
+        data = whole(self.ines, pid)
+        (e,) = data["events"]
+        self.assertEqual(e["title"], "Visit \ufffd")
+        self.assertEqual(data["details"][str(e["id"])]["notes"], "cut \ufffd off")
+        self.assertEqual(data["source"], "Portal \ufffd")
+
 
 class Schema(unittest.TestCase):
     def test_version_37_keeps_every_import_and_what_points_at_it(self):   # #512
