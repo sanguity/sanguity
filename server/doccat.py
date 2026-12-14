@@ -689,8 +689,10 @@ def move_profile(db, pid, marks=None):
 
 def move_keydocs(db):
     """Once (while the meta marker MOVE is set): every profile's keyDocs setting moved into the catalogue
-    (move_profile), in one transaction, and the marker cleared. A setting that can't be read, or that the catalogue
-    can't take, is left as it is, said in the log by profile number, never what it says. Returns the rows written."""
+    (move_profile), in one transaction, each profile in a savepoint of its own, and the marker cleared. A setting that
+    can't be read, that the catalogue can't take, or whose move fails any other way is left as it is (its savepoint
+    rolled back, so no half of a move stays), said in the log by profile number and the error's type, never what it
+    says; the app still starts. Returns the rows written."""
     if not dbm.meta_get(db, MOVE):
         return 0
     from . import settings
@@ -698,11 +700,17 @@ def move_keydocs(db):
     with dbm.transaction(db):
         for r in db.execute("SELECT profile_id, value, sealed FROM settings WHERE key='keyDocs' AND profile_id IS NOT NULL "
                             "ORDER BY profile_id").fetchall():
+            db.execute("SAVEPOINT keydocs_move")
             try:
                 marks = keydocs.check(settings._load(r))
-                n += move_profile(db, r["profile_id"], marks)
-            except (ValueError, TypeError, crypto.KeyError_) as e:   # KeyDocError and CatalogError are ValueErrors
+                got = move_profile(db, r["profile_id"], marks)
+            except Exception as e:   # (KeyDocError and CatalogError are ValueErrors) one profile's never stops the rest
+                db.execute("ROLLBACK TO keydocs_move")
+                db.execute("RELEASE keydocs_move")
                 print(f"The key document marks of profile {r['profile_id']} were left in its settings, not moved into "
                       f"the documents' catalogue: {type(e).__name__}", flush=True)
+            else:
+                db.execute("RELEASE keydocs_move")
+                n += got
         dbm.meta_set(db, MOVE, None)
     return n
