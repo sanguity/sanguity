@@ -531,6 +531,7 @@ def annotate(db, pid, data):
 
 
 LINKS = "_docLinks"   # (documents 3b) each document's links, in the assembled data only until records._entry/assemble pop it
+MADE = "_docMade"   # (documents 3b) each document's links Sanguity made, hidden ones too: their rec_hashes, popped as LINKS is
 
 
 def _links(db, pid, data, events, details, files, first, by_id):
@@ -569,6 +570,7 @@ def _links(db, pid, data, events, details, files, first, by_id):
             if h not in seen:
                 seen.add(h)
                 out[doc].append({"h": h, **x, "from": "import"})
+    data[MADE] = {doc: [x["h"] for x in ls] for doc, ls in out.items() if ls}   # before a person's rows hide any
     rows = link_rows(db, pid)
     if rows:
         doc_of = {}   # doc_hash: document, by any key its first record is found by
@@ -602,10 +604,15 @@ def _links(db, pid, data, events, details, files, first, by_id):
     data[LINKS] = out
 
 
-def settle_links(data):
+def settle_links(data, made=None):
     """(documents 3b) data[LINKS] popped (none: {}): each link to a record Sanguity keeps itself marked "gone" when the
     assembled records no longer hold it (a bill or plan year in data["oop"], a follow-up, a records request, a journal
-    entry, or a medication of the person's own in data["medications"]). Returns {document id: its links}."""
+    entry, or a medication of the person's own in data["medications"]). Returns {document id: its links}. data[MADE]
+    popped too; made (a dict): filled with {document id: frozenset of the rec_hashes of the links Sanguity made, the
+    ones a person hid included} (what tells a hidden link the import still makes from one it no longer does)."""
+    got = data.pop(MADE, None) if isinstance(data, dict) else None
+    if isinstance(made, dict) and isinstance(got, dict):
+        made.update({d: frozenset(hs) for d, hs in got.items()})
     links = data.pop(LINKS, None) if isinstance(data, dict) else None
     if not links:
         return {}
@@ -878,16 +885,19 @@ def _add_link(db, pid, dh, h, doc_key, ref, state, by):
 
 def link(db, pid, doc_key, ref, by, made):
     """The document of the record key doc_key (its first record's, as first_event gives it) linked to the record of
-    the reference ref (ref_of's). made: whether Sanguity made this link itself (Task 2's listing tells). A link the
-    import made that a person hid (an 'unlinked' row) is shown again, the row deleted (Unlink's Undo); a link there
-    already, made by Sanguity or a person, is LinkConflict; else a person's 'linked' row is written (by: who), within
-    LINKS_MOST and PROFILE_LINKS_MOST. Returns the record's rec_hash. Moves the records' revision. Call inside a
+    the reference ref (ref_of's). made: whether Sanguity makes this link itself, hidden or not (the listing's "made").
+    A link the import made that a person hid (an 'unlinked' row) is shown again, the row deleted (Unlink's Undo), and
+    when the import no longer makes it a person's 'linked' row is written in its place (else nothing would be linked);
+    a link there already, made by Sanguity or a person, is LinkConflict; else a person's 'linked' row is written (by:
+    who), within LINKS_MOST and PROFILE_LINKS_MOST. Returns the record's rec_hash. Moves the records' revision. Call inside a
     transaction; raises CatalogError, writing nothing."""
     from . import records
     dh, h = key_hash(db, doc_key), rec_hash(db, ref)
     r = _link_row(db, pid, dh, h)
     if r is not None and r["state"] == "unlinked":
         db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))
+        if not made:   # hiding a link the import no longer makes: the person's own in its place
+            _add_link(db, pid, dh, h, doc_key, ref, "linked", by)
     elif r is not None or made:
         raise LinkConflict("That record is linked to this document already.")
     else:

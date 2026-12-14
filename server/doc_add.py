@@ -262,14 +262,30 @@ def _already(k):
     return Refused(said + (f", {k['t']}" if k["t"] else ""), 409)
 
 
-def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None):
+def _link_ref(db, pid, link):
+    """(documents 3b) link ({type, id}, a route's) as the reference a link stores (doccat.ref_of), or Refused in its
+    words: 404 for a record not the profile's, else 400."""
+    try:
+        return doccat.ref_of(db, pid, link)
+    except doccat.CatalogError as e:
+        raise Refused(str(e), 404 if isinstance(e, doccat.NotFound) else 400) from None
+
+
+def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None):
     """Add the named files of ready upload upload_id (of profile pid; who: the account's row) as documents: each a
     document of its own or, one, one PDF of them as pages in this order, titled title. {"added": [{"doc", "event",
     "import", "title"}], "skipped": [{"file", "doc", "title", "t"}]}: skip_known, the files already here are skipped
     rather than refused. Refused (with .known for those already here; IN_USE_WORDS for an upload taken, which it
     leaves as it is) or UploadError (no such upload in the profile);
     then nothing is added and the upload sent is kept. Once added, the upload sent is discarded, and the Add logged in
-    its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it)."""
+    its transaction as a count (activity "documents" {"change": "add", "count"}, from ip; no title or name in it).
+    link (documents 3b, #1766: an Add from a record's drawer): the record ({type, id}, as POST …/documents/{doc}/links
+    takes it) each document added is linked to in the same transaction, and with skip_known each one already here
+    too (owner question 7); checked before any file is read, and again under the write lock (a record not the
+    profile's 404, what isn't a record 400, a link past doccat's caps 400: nothing added). The reply then also has
+    "linked": the ids of the documents linked to it now (one linked already, by a person or the import, named without
+    a row written), and the Add's log line one more, {"change": "link", "count": a person's links written}, and one
+    {"change": "link", "count", "import": true} for the import's links a person hid, shown again."""
     files = list(files)
     records.typed([title, at, files])   # (#1561, #1892) a lone surrogate typed: 400 (main.unsavable_text), never U+FFFD
     if not files:
@@ -278,6 +294,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         raise Refused(f"One document can have at most {MAX_PAGES} pages.")
     if len(files) > MAX_FILES:
         raise Refused(f"One Add can take at most {MAX_FILES} files: add the rest in another.", 413)
+    if link is not None:
+        _link_ref(db, pid, link)   # a bad record adds nothing, and no file is read for it
     entries = {e["p"]: e for e in uploads.ready_entries(db, pid, upload_id)}
     if taken(db, pid, upload_id):
         raise Refused(IN_USE_WORDS, 409)
@@ -342,14 +360,26 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
                 raise e
             skip = {id(d) for d, _ in found}
             skipped = [{k: x[k] for k in ("file", "doc", "title", "t")} for x in known]
+            ref = _link_ref(db, pid, link) if link is not None else None   # asked again under the write lock
+            # (owner question 7) the ones already here, each its key and whether the import links it to the record
+            # already, read before anything is written (the records as listed, kept from before the lock)
+            here = _already_linked(db, pid, [x["doc"] for x in known if not x["hidden"]], ref) if ref else []
+            fresh = []
             for d in docs:
                 if id(d) in skip:
                     unused.append(d["upload"])
                     continue
                 added.append(_store(db, pid, who, d))
+                fresh.append((added[-1]["doc"], "documents:" + d["sha"], False))   # its record's key (_written)
             uploads.take_out(db, pid, upload_id, None)
             if added:   # (an Add whose every file was already here, skipped, added nothing to log)
                 activity.log(db, "documents", who, pid, {"change": "add", "count": len(added)}, ip)
+            if ref is not None:
+                linked, n, again = _link_all(db, pid, who, ref, fresh + here)
+                if n:
+                    activity.log(db, "documents", who, pid, {"change": "link", "count": n}, ip)
+                if again:   # the import's links a person hid, shown again (as Unlink's Undo is logged)
+                    activity.log(db, "documents", who, pid, {"change": "link", "count": again, "import": True}, ip)
     except BaseException:
         if not committed:   # a failure once it's committed (removing a file, waking the reader) keeps what was added
             for u in made:
@@ -357,7 +387,48 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
         raise
     for u in unused:
         uploads.discard(db, pid, u)
-    return {"added": added, "skipped": skipped}
+    return {"added": added, "skipped": skipped, **({"linked": linked} if link is not None else {})}
+
+
+def _already_linked(db, pid, docs, ref):
+    """[(doc, its key, whether the import links it to the record of ref, hidden or not)] for each document of docs (ids,
+    the ones already here), from the records as listed (doccat.first_event, the listing's "made": the listing's links
+    leave out an import's link a person hid)."""
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    h = doccat.rec_hash(db, ref)
+    out = []
+    for doc in dict.fromkeys(docs):
+        try:
+            key = edits.key_of(doccat.first_event(db, pid, doc))
+        except doccat.CatalogError:   # listed by no record now: nothing to link it by
+            continue
+        out.append((doc, key, h in ((listed.get(doc) or {}).get("made") or ())))
+    return out
+
+
+def _link_all(db, pid, who, ref, docs):
+    """Each of docs ([(doc, its key, made)]) linked to the record of ref (doccat.link): (the docs linked now, a person's
+    rows written, the import's hidden links shown again). One linked already (a person's row, or the import's link not
+    hidden) is named, nothing written; an import's link a person hid is shown again, its row deleted (a person's row in
+    its place only when the import no longer makes it, doccat.link). Raises Refused for a link past doccat's caps. In
+    the Add's transaction."""
+    h = doccat.rec_hash(db, ref)
+    linked, n, shown = [], 0, 0
+    for doc, key, made in docs:
+        state = doccat.link_state(db, pid, key, h)
+        if state == "linked" or state is None and made:
+            linked.append(doc)
+            continue
+        try:
+            doccat.link(db, pid, key, ref, who["id"], made)
+        except doccat.CatalogError as e:
+            raise Refused(str(e), 404 if isinstance(e, doccat.NotFound) else 400) from None
+        if state == "unlinked" and made:
+            shown += 1
+        else:
+            n += 1
+        linked.append(doc)
+    return linked, n, shown
 
 
 def _written(db, pid, who, made, file, title, ext, data, t, sha=None):

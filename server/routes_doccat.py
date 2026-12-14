@@ -239,6 +239,12 @@ def _doc_links(db, pid, doc):
     return [dict(x) for x in ((got[1] if got else {}).get(doc) or {}).get("links") or []]
 
 
+def _made_hashes(db, pid, doc):
+    """The rec_hashes of the document's links Sanguity makes, the ones a person hid included (records.document_list)."""
+    got = records.document_list(db, pid)
+    return ((got[1] if got else {}).get(doc) or {}).get("made") or frozenset()
+
+
 def _made(db, pid, doc, h):
     """The link Sanguity made of the document to the record of rec_hash h, as unlink takes it ({"h", "rec"}), worked
     out from the records alone: the listing's link from the import of that h, its reference rebuilt from the record it
@@ -266,8 +272,8 @@ def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(use
             key = edits.key_of(doccat.first_event(db, pid, doc))
             ref = doccat.ref_of(db, pid, body.rec.model_dump())
             h = doccat.rec_hash(db, ref)
-            made = any(x["h"] == h and x.get("from") == "import" for x in _doc_links(db, pid, doc))
-            again = doccat.link_state(db, pid, key, h) == "unlinked"   # the import's link shown again (Unlink's Undo)
+            made = h in _made_hashes(db, pid, doc)   # (review of Tasks 4-5) hidden or not: the listing drops a hidden one
+            again = made and doccat.link_state(db, pid, key, h) == "unlinked"   # the import's link shown again (Unlink's Undo)
             doccat.link(db, pid, key, ref, s["id"], made)
             activity.log(db, "documents", s, pid, {"change": "link", "count": 1, **({"import": True} if again else {})},
                          _client_ip(request))

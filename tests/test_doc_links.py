@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, costplan, crypto, db as dbm, doccat, documents, edits, followups, history, journal  # noqa: E402
-from server import main, medications, ocr, profiles as prof, records  # noqa: E402
+from server import main, medications, ocr, pdfdoc, profiles as prof, records, uploads  # noqa: E402
 
 db = None
 
@@ -181,6 +181,17 @@ class Rows(unittest.TestCase):
         with dbm.transaction(db):
             doccat.link(db, self.pid, self.doc_key, ref, ROBIN["id"], made=True)   # Undo: the row goes, the import's link is back
         self.assertEqual(doccat.link_rows(db, self.pid), [])
+
+    def test_a_hidden_link_the_import_no_longer_makes_linked_again(self):
+        """(review of Tasks 4-5) Linking a record whose 'unlinked' row hides a link the import no longer makes: the row
+        goes and a person's link is written, so the record is linked rather than nothing."""
+        ref = {"type": "event", "key": "fhir:Encounter/v-1"}
+        h = doccat.rec_hash(db, ref)
+        with dbm.transaction(db):
+            doccat.unlink(db, self.pid, self.doc_key, h, made={"h": h, "rec": ref})
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.doc_key, ref, ROBIN["id"], made=False)
+        self.assertEqual([(r["state"], r["rec_hash"]) for r in doccat.link_rows(db, self.pid)], [("linked", h)])
 
     def test_unlinking_a_persons_link_the_import_made_too_hides_it(self):
         """(review of Tasks 1-2) A person's 'linked' row whose record the import links as well (linked before the import
@@ -406,6 +417,19 @@ class Listed(unittest.TestCase):
         self.assertNotIn(doccat.LINKS, records.assemble(db, self.pid, raw=True))
         self.assertEqual(records._entry(db, self.pid)["doc_links"][self.lone_doc][-1]["type"], "followup")
         self.assertNotIn(b"_docLinks", records.served(db, self.pid))
+        self.assertNotIn(doccat.MADE, records.assemble(db, self.pid))
+        self.assertNotIn(doccat.MADE.encode(), records.served(db, self.pid))
+        for d in documents.listing(db, self.pid)["docs"]:
+            self.assertNotIn("made", d)
+
+    def test_made_kept_before_unlinks(self):
+        """(review of Tasks 4-5) Each document's made links' hashes, hidden ones included, kept with the listing."""
+        h = self.links(self.letter_doc)[1]["h"]
+        with dbm.transaction(db):
+            doccat.unlink(db, self.pid, self.letter_key, h, made={"h": h, "rec": {"type": "event", "key": VISIT}})
+        x = records.document_list(db, self.pid)[1][self.letter_doc]
+        self.assertNotIn(h, {l["h"] for l in x["links"]})
+        self.assertIn(h, x["made"])
 
     def test_a_profile_with_no_document(self):
         pid = prof.create_profile(db, "Kim (fictional)", owner_id=ROBIN["id"])
@@ -607,6 +631,179 @@ class Routes(unittest.TestCase):
         self.req("eddie", "POST", self.url(self.lone_doc), {"rec": {"type": "followup", "id": self.fu}})
         got = self.links(self.lone_doc, who="vera")
         self.assertEqual(got[-1], {"h": doccat.rec_hash(db, {"type": "followup", "id": self.fu}), "type": "followup", "id": self.fu})
+
+
+def letter_pdf(text):
+    """A fictional one-page PDF letter saying text."""
+    d = pdfdoc.Document(title="A fictional letter")
+    d.page().text(50, 740, text, size=12)
+    return d.output()
+
+
+NOTE_PDF = letter_pdf("A fictional note about a cleaning")
+
+
+class AddLinked(unittest.TestCase):
+    """Task 4: POST …/documents/add with link: each document added linked to the record in the Add's transaction, and
+    waiting in the Inbox; a record not the profile's adds nothing; one already here (skip_known) linked instead."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.uid = {"robin": ROBIN["id"]}
+        for n in ("eddie", "vera", "stan"):
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=PW)[0]
+        cls.pid = prof.create_profile(db, "Lee (fictional)", owner_id=cls.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (cls.uid["eddie"], cls.pid))
+        cls.stan_pid = prof.create_profile(db, "Stan's other (fictional)", owner_id=cls.uid["stan"])
+        with dbm.transaction(db):
+            cls.fu = followups.add(db, cls.pid, ROBIN, {"text": "Book a cleaning", "done": False, "due": "2026-11-14"})
+            cls.jid = journal.add(db, cls.pid, ROBIN, {"kind": "note", "t": DAY, "title": "Jaw sore", "note": ""})
+            cls.stan_fu = followups.add(db, cls.stan_pid, {"id": cls.uid["stan"], "username": "stan"},
+                                        {"text": "Call the clinic", "done": False, "due": "2026-11-14"})
+        cls.c = {}
+        for n in ("robin", "eddie"):
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+
+    def setUp(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+            db.execute("DELETE FROM activity WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+
+    def add(self, who, names, data=None, **kw):
+        up = uploads.create(db, self.pid, self.uid[who])
+        for n in names:
+            uploads.add_file(db, self.pid, up, n, io.BytesIO(data or NOTE_PDF))
+        uploads.finish(db, self.pid, up)
+        return self.c[who].post(f"/api/profiles/{self.pid}/documents/add", headers=H, json={"upload": up, "files": names, **kw})
+
+    def links(self, doc):
+        return {d["doc"]: d["links"] for d in self.c["robin"].get(f"/api/profiles/{self.pid}/documents", headers=H).json()["docs"]}[doc]
+
+    def served_id(self, eid):
+        return next(e for e in served(self.pid)["events"] if e["id"] == eid)
+
+    def counts(self):
+        return {t: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (self.pid,)).fetchone()[0]
+                for t in ("imports", "events", "documents", "doc_links", "doc_catalog")}
+
+    def activity(self):
+        return [json.loads(crypto.dec(r["detail"])) for r in
+                db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='documents' ORDER BY id", (self.pid,))]
+
+    def test_added_from_a_record_is_linked_and_in_the_inbox(self):
+        r = self.add("eddie", ["note.pdf"], data=letter_pdf("A fictional note, the first"), link={"type": "followup", "id": self.fu})
+        self.assertEqual(r.status_code, 201, r.text)
+        doc = r.json()["added"][0]["doc"]
+        self.assertEqual(r.json()["linked"], [doc])
+        self.assertIn(("followup", self.fu), {(x["type"], x.get("id")) for x in self.links(doc)})
+        self.assertIs(self.served_id(r.json()["added"][0]["event"])["doc"]["filed"], False)
+        self.assertEqual(self.activity(), [{"change": "add", "count": 1}, {"change": "link", "count": 1}])
+        (row,) = doccat.link_rows(db, self.pid)
+        self.assertEqual((row["state"], row["rec"]), ("linked", {"type": "followup", "id": self.fu}))
+
+    def test_two_files_both_linked(self):
+        up = uploads.create(db, self.pid, self.uid["robin"])
+        uploads.add_file(db, self.pid, up, "a.pdf", io.BytesIO(letter_pdf("A fictional page a")))
+        uploads.add_file(db, self.pid, up, "b.pdf", io.BytesIO(letter_pdf("A fictional page b")))
+        uploads.finish(db, self.pid, up)
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/documents/add", headers=H,
+                                 json={"upload": up, "files": ["a.pdf", "b.pdf"], "link": {"type": "journal", "id": self.jid}})
+        self.assertEqual(r.status_code, 201, r.text)
+        docs = [x["doc"] for x in r.json()["added"]]
+        self.assertEqual(r.json()["linked"], docs)
+        for d in docs:
+            self.assertIn(("journal", self.jid), {(x["type"], x.get("id")) for x in self.links(d)})
+        self.assertEqual(self.activity(), [{"change": "add", "count": 2}, {"change": "link", "count": 2}])
+
+    def test_without_link_no_linked_key(self):
+        r = self.add("eddie", ["plain.pdf"], data=letter_pdf("A fictional plain letter"))
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertNotIn("linked", r.json())
+        self.assertEqual(doccat.link_rows(db, self.pid), [])
+
+    def test_a_bad_record_adds_nothing(self):
+        before = self.counts()
+        for link, status, said in (({"type": "followup", "id": self.stan_fu}, 404, doccat.NO_REC),
+                                   ({"type": "event", "id": 2 ** 40}, 404, doccat.NO_REC),
+                                   ({"type": "appeal", "id": 1}, 400, doccat.REC_WORDS),
+                                   ({"type": "followup", "id": 0}, 400, doccat.REC_WORDS)):
+            r = self.add("eddie", ["bad.pdf"], data=letter_pdf("A fictional letter never added"), link=link)
+            self.assertEqual((r.status_code, r.json()["detail"]), (status, said), link)
+            self.assertEqual(self.counts(), before, link)
+        for bad in ({"type": "followup", "id": "1"}, {"type": "followup"}, {"type": "x" * 21, "id": 1}):
+            r = self.add("eddie", ["bad.pdf"], data=letter_pdf("A fictional letter never added"), link=bad)
+            self.assertEqual(r.status_code, 422, bad)
+        self.assertEqual(self.counts(), before)
+        self.assertEqual(self.activity(), [])
+
+    def test_a_bad_record_reads_no_file(self):
+        """The record is checked before any file is read."""
+        with mock.patch("server.doc_add.check", side_effect=AssertionError("a file read")):   # weakened: a spy, the record is refused first
+            r = self.add("eddie", ["bad.pdf"], data=letter_pdf("A fictional letter never read"),
+                         link={"type": "followup", "id": self.stan_fu})
+        self.assertEqual(r.status_code, 404, r.text)
+
+    def test_already_here_is_linked(self):
+        data = letter_pdf("A fictional letter added twice")
+        r = self.add("eddie", ["twice.pdf"], data=data)
+        doc = r.json()["added"][0]["doc"]
+        r = self.add("eddie", ["twice.pdf"], data=data, link={"type": "followup", "id": self.fu}, skip_known=True)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()["added"], [])
+        self.assertEqual([x["doc"] for x in r.json()["skipped"]], [doc])
+        self.assertEqual(r.json()["linked"], [doc])
+        self.assertIn(("followup", self.fu), {(x["type"], x.get("id")) for x in self.links(doc)})
+        self.assertEqual(self.activity(), [{"change": "add", "count": 1}, {"change": "link", "count": 1}])
+        r = self.add("eddie", ["twice.pdf"], data=data, link={"type": "followup", "id": self.fu}, skip_known=True)
+        self.assertEqual((r.status_code, r.json()["linked"]), (201, [doc]), "linked already: still named, nothing written")
+        self.assertEqual(len(doccat.link_rows(db, self.pid)), 1)
+        self.assertEqual(self.activity()[-1], {"change": "link", "count": 1}, "no second line for a link there already")
+        r = self.add("eddie", ["twice.pdf"], data=data, link={"type": "journal", "id": self.jid})
+        self.assertEqual(r.status_code, 409, "without skip_known, still refused as Already here")
+        self.assertEqual(len(doccat.link_rows(db, self.pid)), 1)
+
+    def test_already_here_reshows_a_hidden_import_link(self):
+        """(review of Tasks 4-5) An Add from the record the file came with, whose link a person hid: the import's link
+        shown again, no person's row left, logged as the import's."""
+        data = letter_pdf("A fictional letter hidden from its record")
+        r = self.add("eddie", ["hid.pdf"], data=data)
+        doc, event = r.json()["added"][0]["doc"], r.json()["added"][0]["event"]
+        (own,) = self.links(doc)
+        r = self.c["eddie"].request("DELETE", f"/api/profiles/{self.pid}/documents/{doc}/links/{own['h']}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([x["state"] for x in doccat.link_rows(db, self.pid)], ["unlinked"])
+        r = self.add("eddie", ["hid.pdf"], data=data, link={"type": "event", "id": event}, skip_known=True)
+        self.assertEqual((r.status_code, r.json()["linked"]), (201, [doc]), r.text)
+        self.assertEqual(doccat.link_rows(db, self.pid), [], "no person's row: the import's link is back")
+        self.assertEqual(self.links(doc), [own])
+        self.assertEqual(self.activity()[-1], {"change": "link", "count": 1, "import": True})
+
+    def test_already_here_its_own_record(self):
+        """A file already here, linked to the record it came with: that's a link the import made, named, nothing written."""
+        data = letter_pdf("A fictional letter on its own record")
+        r = self.add("eddie", ["own.pdf"], data=data)
+        doc, event = r.json()["added"][0]["doc"], r.json()["added"][0]["event"]
+        r = self.add("eddie", ["own.pdf"], data=data, link={"type": "event", "id": event}, skip_known=True)
+        self.assertEqual((r.status_code, r.json()["linked"]), (201, [doc]), r.text)
+        self.assertEqual(doccat.link_rows(db, self.pid), [])
+
+    def test_a_viewer_cant(self):
+        db.execute("INSERT OR IGNORE INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (self.uid["vera"], self.pid))
+        c = TestClient(main.app)
+        c.post("/api/login", json={"username": "vera", "password": PW}, headers=H)
+        up = uploads.create(db, self.pid, self.uid["robin"])
+        uploads.add_file(db, self.pid, up, "v.pdf", io.BytesIO(letter_pdf("A fictional letter of a viewer")))
+        uploads.finish(db, self.pid, up)
+        r = c.post(f"/api/profiles/{self.pid}/documents/add", headers=H,
+                   json={"upload": up, "files": ["v.pdf"], "link": {"type": "followup", "id": self.fu}})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(doccat.link_rows(db, self.pid), [])
 
 
 if __name__ == "__main__":
