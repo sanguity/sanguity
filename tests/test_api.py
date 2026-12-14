@@ -75,6 +75,7 @@ def same_records(data):
     data.pop("doses", None)       # tables in their own shape (records.SERVED; test_first_run checks the demo's)
     for x in data["events"] + data.get("labs", []):
         x.pop("imp", None)
+        x.pop("doc", None)   # (#1401) the record's catalogue entry, added as served (doccat.annotate); owner OK 2026-12-14
         x.pop("conv", None)
         x.pop("uk", None)   # each series' unit in one form, added as it's served (#1102, units.annotate)
     order = {e["id"]: n for n, e in enumerate(data["events"])}
