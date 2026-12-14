@@ -9728,7 +9728,7 @@ def upload_waiting_1680_check(check, browser, base, cookies):
     finally:
         if pid:
             try:
-                page.goto(base + "/sources.html")
+                page.goto(base + "/sources.html?profile=1")   # (flake) not on the profile being deleted: its own requests would 404 as it goes
                 page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
@@ -10149,7 +10149,7 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
     finally:
         if pid:
             try:
-                page.goto(base + "/sources.html")
+                page.goto(base + "/sources.html?profile=1")   # (flake) not on the profile being deleted: its own requests would 404 as it goes
                 page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
@@ -10273,7 +10273,7 @@ def scan_pages_1400_check(check, browser, base, cookies):
     finally:
         if pid:
             try:
-                page.goto(base + "/sources.html")
+                page.goto(base + "/sources.html?profile=1")   # (flake) not on the profile being deleted: its own requests would 404 as it goes
                 page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
