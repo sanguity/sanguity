@@ -59,6 +59,8 @@ function openRequest(id) {
       ["Note", r.note], ["Added by", r.by || ""]]),
     el("div", {class: "btns"}, el("button", {class: "btn", type: "button", text: "The letter", onclick: () => rqLetterView(r)}),
       btn("Edit", () => rqForm(r)), btn(r.import ? "Change the import" : "Link an import", () => rqLinkView(r)), btn("Remove", () => rqRemove(r))),
+    // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
+    ...(recDocsPart({type: "request", id: r.id}, {day: r.received || r.sent || "", again: () => rqById(id) && openRequest(id)})?.part || []),
     el("p", {class: "hint", text: "The dates follow the rule you picked, counted from the day it was sent. Sanguity keeps your record of the request; it isn't legal advice."}));
   showDrawer();
 }

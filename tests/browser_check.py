@@ -11451,6 +11451,241 @@ def doc_links_drawer_check(check, browser, base, cookies):
     return errs
 
 
+REC_DOCS_ROWS = "[...document.querySelectorAll('#recDocs li')].map(li => [li.querySelector('.link-open').textContent, [...li.querySelectorAll('.link-from')].map(s => s.textContent), !!li.querySelector('.link-un')])"
+
+
+def doc_links_record_check(check, browser, base, cookies):
+    """(documents 3b, #1766) A record's drawer: Documents and + Attach a document, as the owner whose cookies are given,
+    on a new profile of their own (deleted after) with two fictional PDFs added, a follow-up, a journal note and a visit
+    on the documents' day typed in. The follow-up's drawer: "Documents", none yet, + Attach a document. Attach opens
+    "Attach a document" (One already here / Add a new one, a labelled search, the results a radio group): one chosen
+    with the pointer (focus to Attach), linked, "Linked." with Undo, which takes it off; by keyboard alone another;
+    Unlink with Undo. Add a new one: Add documents saying each is linked here, a new PDF and a copy of the letter
+    dropped: both linked, the new one in the Inbox, "Already here, so that one was linked: …" said under them and focus
+    on the new one's row. The visit's drawer: a document attached leaves its "Documents from that day". The journal
+    note's drawer: Documents with Attach. Axe light and dark with the drawer and with Attach a document open; 320 px fits
+    both. A viewer of the profile: the follow-up's documents listed, no + Attach a document, no Unlink; the journal
+    note, with none, no Documents at all. Returns script errors."""
+    errs, name, viewer, sdb, c2, held = [], "Ray 1766 (fictional)", None, None, None, {}
+    vname, vpw = "vr1766", "viewer of the record documents check 1766"
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    titles = ["letter 1766r", "receipt 1766r"]
+    fu, visit = "Ask about the bill 1766 (fictional)", "Check-up 1766 (fictional)"
+
+    def rows():
+        return js(REC_DOCS_ROWS)
+
+    def toast_said(text):
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes({json.dumps(text)})", timeout=10000)
+
+    def open_fu(pg):
+        pg.evaluate(f"openFollowup({fid})")
+        pg.wait_for_selector("#drawer.open #recDocs", timeout=15000)
+
+    try:
+        pid = docs1401_profile(page, base, name, titles, held)
+        day = js("isoDay(docRows()[0].e.ts)")
+        made = js(f"""async () => {{
+            const f = await api('profiles/{pid}/followups', {{method: 'POST', body: JSON.stringify({{text: {json.dumps(fu)}, due: '2026-12-20'}})}});
+            const j = await api('profiles/{pid}/journal', {{method: 'POST', body: JSON.stringify({{kind: 'note', t: {json.dumps(day)}, note: 'A fictional note 1766'}})}});
+            const v = await api('profiles/{pid}/manual', {{method: 'POST', body: JSON.stringify({{save: true, keep_duplicates: true,
+              items: [{{kind: 'visit', date: {json.dumps(day)}, title: {json.dumps(visit)}, who: 'Dr. Example', where: 'Example Clinic'}}]}})}});
+            return [f.status, j.status, v.status, (await f.json()).id, (await j.json()).id]; }}""")
+        fid, jid = made[3], made[4]
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        open_fu(page)
+        first = [js("document.getElementById('recDocsHead').textContent"), rows(), js("document.getElementById('recDocAttach')?.textContent")]
+        check("Documents 3b (#1766), a record's drawer: a follow-up's lists “Documents”, none yet, with + Attach a document",
+              made[:3] == [201, 201, 200] and first == ["Documents", [], "Attach a document"], [made, first])
+
+        # ---- one already here, with the pointer, then Undo
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+        dlg = js("""(d => [d.querySelector('h2').textContent, document.activeElement.id, [...d.querySelectorAll('.rec-pick-how label')].map(l => l.textContent),
+            d.querySelector('label[for=docPickQ]').textContent, d.querySelector('#docPickR').tagName, d.querySelectorAll('#docPickR input[type=radio]').length,
+            d.querySelectorAll('#docPickR button').length])(document.querySelector('dialog.rec-pick-dlg'))""")
+        page.fill("#docPickQ", "nothing like this 1766")
+        none = js("document.getElementById('docPickR').textContent")
+        page.fill("#docPickQ", "letter 1766r")
+        page.click("#docPickR label.rec-pick-row >> nth=0")
+        to_go = js("document.activeElement.id")
+        page.click("#docPickGo")
+        toast_said("Linked.")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+        page.wait_for_timeout(200)
+        linked = [rows(), js("document.activeElement.closest('li')?.dataset.doc"), js("document.activeElement.className")]
+        page.click("#sgToasts button:text-is('Undo') >> nth=-1")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 0", timeout=10000)
+        page.wait_for_timeout(200)
+        undone = [js("document.activeElement.id"),
+                  js(f"api('profiles/{pid}/documents').then(r => r.json()).then(j => j.docs.find(d => d.doc === {json.dumps(docs[titles[0]])}).links.length)")]
+        check("…+ Attach a document opens “Attach a document”, focus on “One already here”, then “Add a new one”, the labelled search "
+              "“Search documents”, the results a radio group (no buttons); “No documents match.” for nothing; a result clicked moves focus to "
+              "Attach; linked, “Linked.”, listed with its Kind and date and Unlink, focus on its row; Undo takes it off, focus on + Attach a document",
+              dlg == ["Attach a document", "docPickHere", ["One already here", "Add a new one"], "Search documents", "FIELDSET", 2, 0]
+              and "No documents match." in none and to_go == "docPickGo" and len(linked[0]) == 1 and linked[0][0][0].startswith(titles[0] + " · ")
+              and linked[0][0][2] and linked[1] == docs[titles[0]] and "link-open" in linked[2] and undone == ["recDocAttach", 1], [dlg, none, to_go, linked, undone])
+
+        # ---- keyboard alone: Enter on + Attach a document, Tab to the search, type, ArrowDown, Enter
+        js("document.getElementById('recDocAttach').focus()")
+        page.keyboard.press("Enter")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+        page.keyboard.press("Tab")
+        at_search = js("document.activeElement.id")
+        page.keyboard.type("receipt")
+        page.keyboard.press("ArrowDown")
+        chosen = js("""(r => [r.type, r.checked, r.closest('label').querySelector('.rec-pick-t').textContent])(document.activeElement)""")
+        page.keyboard.press("Enter")
+        toast_said("Linked.")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+        page.wait_for_timeout(200)
+        kb = [rows(), js("document.activeElement.closest('li')?.dataset.doc")]
+        check("…by keyboard alone: Enter on + Attach a document, Tab to the search, typed, ArrowDown chooses the first result, Enter attaches "
+              "it, focus on its row",
+              at_search == "docPickQ" and chosen == ["radio", True, titles[1]] and len(kb[0]) == 1 and kb[0][0][0].startswith(titles[1])
+              and kb[1] == docs[titles[1]], [at_search, chosen, kb])
+
+        # ---- Unlink, then Undo: the row back
+        page.click("#recDocs li .link-un")
+        toast_said("Unlinked.")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 0", timeout=10000)
+        after = js("document.activeElement.id")
+        page.click("#sgToasts button:text-is('Undo') >> nth=-1")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+        page.wait_for_timeout(200)
+        back = [rows(), js("document.activeElement.closest('li')?.dataset.doc")]
+        check("…Unlink: “Unlinked.”, the row gone, focus on + Attach a document; Undo brings it back, focus on its row",
+              after == "recDocAttach" and len(back[0]) == 1 and back[1] == docs[titles[1]], [after, back])
+
+        # ---- Add a new one: a new PDF and a copy of the letter, both linked, the new one in the Inbox
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickNew", timeout=5000)
+        page.click("#docPickNew")
+        search_hidden = js("document.getElementById('docPickF').hidden")
+        page.click("#docPickGo")
+        page.wait_for_selector("#docAddDlg[open]", timeout=5000)
+        hint = js("document.getElementById('docAddLinked')?.textContent")
+        js(DROP1400_JS, ["#docAddDlg", [b64_1400("note 1766r.pdf", pdf1400("note 1766r (fictional)"), "application/pdf"),
+                                        b64_1400("copy of the letter.pdf", pdf1400(f"{titles[0]} (fictional)"), "application/pdf")]])
+        page.click("#docAddGo")
+        page.wait_for_function("!docAddUI && document.querySelectorAll('#drawer.open #recDocs li').length === 3", timeout=30000)
+        page.wait_for_function("!!document.querySelector('#recDocs .edit-msg')?.textContent", timeout=10000)
+        added = [rows(), js("document.querySelector('#recDocs .edit-msg').textContent"),
+                 js("document.activeElement.closest('li')?.querySelector('.link-open')?.textContent"),
+                 js("docList?.docs ? docRows().filter(r => r.e.title === 'note 1766r').map(r => r.inbox) : null"),
+                 js("state.tab")]
+        check("…Add a new one: Add documents saying each is linked here; a new PDF and a copy of the letter added there: both listed, the "
+              "new one in the Inbox, “Already here, so that one was linked: letter 1766r, …” said under them, focus on the new one's row, "
+              "the tab left as it was",
+              search_hidden is True and hint == "Each document added is linked to this record and waits in the Inbox."
+              and sorted(r[0].split(" · ")[0] for r in added[0]) == ["letter 1766r", "note 1766r", "receipt 1766r"]
+              and added[1].startswith("Already here, so that one was linked: letter 1766r, ") and (added[2] or "").startswith("note 1766r · ")
+              and added[3] == [True] and added[4] == "documents", [search_hidden, hint, added])
+
+        # ---- a visit: a document attached leaves its Documents from that day
+        vid = js(f"DATA.events.find(e => e.title === {json.dumps(visit)})?.id")
+        js(f"openEvent(byId.get({vid}))")
+        page.wait_for_selector("#drawer.open #recDocAttach", timeout=15000)
+        day_btns = "[...document.querySelectorAll('#dbody .btns button[data-ev]')].map(b => b.textContent).sort()"
+        before = js(day_btns)
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+        page.fill("#docPickQ", "letter 1766r")
+        page.click("#docPickR label.rec-pick-row >> nth=0")
+        page.click("#docPickGo")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+        vrows = [rows(), js(day_btns)]
+        check("…a visit's drawer: a document attached is listed under Documents and leaves its “Documents from that day”",
+              sorted(before) == ["letter 1766r", "note 1766r", "receipt 1766r"] and len(vrows[0]) == 1 and vrows[0][0][0].startswith("letter 1766r")
+              and vrows[1] == ["note 1766r", "receipt 1766r"], [before, vrows])
+
+        # ---- a journal note: Documents with + Attach a document
+        js(f"openEvent(byId.get({-jid}))")
+        page.wait_for_selector("#drawer.open #recDocs", timeout=15000)
+        jn = [rows(), js("document.getElementById('recDocAttach')?.textContent")]
+        check("…a journal note's drawer: Documents, none yet, with + Attach a document", jn == [[], "Attach a document"], jn)
+
+        # ---- axe, light and dark, the drawer and Attach a document; 320 px
+        open_fu(page)
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"A record's Documents, drawer, {theme}")[0]
+            page.click("#recDocAttach")
+            page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+            found += axe_check(page, f"Attach a document, {theme}")[0]
+            page.keyboard.press("Escape")
+            page.wait_for_selector("dialog.rec-pick-dlg", state="detached", timeout=5000)
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(400)
+        found += phone_fits(page, "A record's Documents, 320 px")
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        page.wait_for_timeout(250)
+        found += phone_fits(page, "Attach a document, 320 px")
+        page.keyboard.press("Escape")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in a record's Documents and in Attach a document, light and dark; both fit 320 px", not found, found)
+
+        # ---- a viewer: the documents, no + Attach a document, no Unlink; none: no Documents at all
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        viewer = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (vname, security.hash_password(vpw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (viewer, pid))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        docs1401_console(p2, errs)
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", vname)
+        p2.fill("#p", vpw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.goto(base + f"/?profile={pid}#documents")
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        open_fu(p2)
+        p2.wait_for_selector("#recDocs li", timeout=10000)
+        seen = p2.evaluate(f"[{REC_DOCS_ROWS}, !!document.getElementById('recDocAttach'), document.querySelectorAll('#recDocs .link-un, #recDocs button:not(.link-open)').length]")
+        p2.evaluate(f"openEvent(byId.get({-jid}))")
+        p2.wait_for_selector("#drawer.open .jnote", timeout=10000)
+        p2.wait_for_timeout(500)
+        none_seen = p2.evaluate("[...document.querySelectorAll('#recDocs')].filter(s => !s.hidden).length")
+        check("…a viewer of the profile sees the follow-up's three documents, with no + Attach a document and no Unlink in the page; the "
+              "journal note, with none, no Documents",
+              len(seen[0]) == 3 and not any(r[2] for r in seen[0]) and seen[1] is False and seen[2] == 0 and none_seen == 0, [seen, none_seen])
+    except Exception as e:
+        check("A record's Documents (documents 3b, #1766) ran", False, stopped(e))
+    finally:
+        if c2 is not None:
+            c2.close()
+        if viewer is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
+                sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  doc_links_record_check: couldn't remove the viewer's account: {e}")
+        if sdb is not None:
+            sdb.close()
+        if held.get("pid"):
+            try:
+                docs1401_gone(page, base, held["pid"], name)
+            except Exception as e:
+                check("…(documents 3b, #1766) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def sources_drop_1863_check(check, browser, base, cookies):
     """(#1863) a drop on Sources, as the owner whose cookies are given, on a new profile of their own (deleted after):
     with the Documents group shown, a PDF dropped goes to Add documents (doc-add.js), not to Upload files, the veil
@@ -33293,6 +33528,9 @@ def main():
             # ---- (documents 3b, #1766) a document's drawer: Linked records, the record picker, a viewer's view
             errs1766 = doc_links_drawer_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a document's Linked records (documents 3b, #1766)", not errs1766, errs1766)
+            # ---- (documents 3b, #1766) a record's drawer: Documents, Attach a document (one already here or a new one), a viewer's view
+            errs1766 = doc_links_record_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)
             # ---- (#1863) a drop on Sources with the Documents group shown: Add documents, its veil saying so
             errs1863 = sources_drop_1863_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a drop on Sources → Documents (#1863)", not errs1863, errs1863)

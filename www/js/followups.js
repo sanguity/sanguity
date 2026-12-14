@@ -145,6 +145,8 @@ function openFollowup(id) {
       }}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Edit", onclick: () => fuForm(f)}) : null,
       canEdit() ? el("button", {class: "btn needs-server", type: "button", text: "Remove", onclick: () => fuRemove(f)}) : null),
+    // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
+    ...(recDocsPart({type: "followup", id: f.id}, {day: f.due || f.about?.t || "", again: () => fuById(id) && openFollowup(id)})?.part || []),
     el("p", {class: "hint", text: "Your own note of what you were told, kept with the records. Sanguity doesn't decide what's due."}));
   showDrawer();
 }

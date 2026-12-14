@@ -108,21 +108,25 @@ async function docLinksOf(doc) {
    list couldn't be read. A document is shown by its first record the page has, as the Documents list shows it */
 async function docsOfRecord(ref) {
   const docs = await docListNow();
-  if (!docs) return null;
+  return docs ? recDocsNow(Array.isArray(ref) ? ref : [ref], docs) : null;
+}
+/* docsOfRecord from a list the page has (docs): the documents linked to any of refs ({type, id}s: a lab day's and its
+   results'), each [{doc, title, kind, ts, link (the first of them), links (all of them), event (its first record)}] */
+function recDocsNow(refs, docs) {
   const out = [];
-  for (const d of docs) {
-    const link = (d.links || []).find(l => linkSame(l, ref));
-    const e = link && (d.events || []).map(id => byId.get(id)).find(Boolean);
-    if (e) out.push({doc: d.doc, title: e.title, kind: DOC_KINDS[d.kind] ? d.kind : "other", ts: e.ts, link});
+  for (const d of docs || []) {
+    const links = (d.links || []).filter(l => refs.some(r => linkSame(l, r)));
+    const e = links.length && (d.events || []).map(id => byId.get(id)).find(Boolean);
+    if (e) out.push({doc: d.doc, title: e.title, kind: DOC_KINDS[d.kind] ? d.kind : "other", ts: e.ts, link: links[0], links, event: e});
   }
-  return out.sort((a, b) => b.ts - a.ts);
+  return out.sort((a, b) => b.ts - a.ts || a.doc.localeCompare(b.doc));
 }
 
 /* a change of a document's links: POST {rec: {type, id}} or DELETE of h. One at a time; the records put in place and
    the list set again from the answer's links (no second fetch). pid: the profile it's sent to (a toast's Undo gives
-   the one it was made on; another shown since, its records aren't put in place). reopen ({event, focus, msg}): the drawer it was sent
-   from, drawn again in place if it still shows that record (drawerKeep), focus then on focus()'s, what was refused
-   said in msg (else in a toast). The
+   the one it was made on; another shown since, its records aren't put in place). reopen ({event | again, focus, msg}): the drawer it
+   was sent from (an event's by its id; any other record's, again() drawing it), drawn again in place if it still shows
+   that record (drawerKeep), focus then on focus()'s, what was refused said in msg (else in a toast). The
    answer, or null (refused, not reached, or one already on its way) */
 async function docLinkSend(doc, method, {rec, h, pid = PROFILE?.id} = {}, reopen = null) {
   const at = drawerNow(), was = docList, say = t => reopen?.msg?.isConnected ? sayIn(reopen.msg, t, true) : toast(t);
@@ -141,14 +145,17 @@ async function docLinkSend(doc, method, {rec, h, pid = PROFILE?.id} = {}, reopen
     if (PROFILE?.id !== pid) return j;   // another profile shown since: its records aren't these
     if (!j.records) { location.reload(); return null; }
     docLinksNext = was?.pid === pid && was.docs ? {pid, docs: was.docs.map(d => d.doc === doc ? {...d, links: Array.isArray(j.links) ? j.links : []} : d)} : null;
-    const here = reopen && drawer.classList.contains("open") && state.selEv === reopen.event && at === drawerNow();
+    const on = () => drawer.classList.contains("open") && (reopen.again || state.selEv === reopen.event);
+    const here = reopen && on() && at === drawerNow();
     try { storeRecords(j.records); } finally { docLinksNext = null; }
     // the drawer it was sent from, still on that record: drawn again in place (its scroll kept), focus where reopen says
-    // (the toast says what was done, so nothing else is announced)
-    const e = here && drawer.classList.contains("open") && state.selEv === reopen.event ? byId.get(reopen.event) : null;
-    if (e) {
+    // (the toast says what was done, so nothing else is announced). A record's drawer of its own (a follow-up's, a
+    // journal entry's: recDocsPart) gives again(), which draws it; an event's, its id
+    const e = here && on() && !reopen.again ? byId.get(reopen.event) : null;
+    const draw = here && on() ? reopen.again || (e ? () => openEvent(e) : null) : null;
+    if (draw) {
       const place = () => { const to = reopen.focus?.(); if (to && drawer.contains(to)) to.focus({preventScroll: true}); };
-      const drawn = drawerKeep(() => openEvent(e));
+      const drawn = drawerKeep(draw);
       if (drawn?.then) drawn.then(place, () => {}); else place();
     }
     return j;
@@ -406,4 +413,127 @@ function docLinksPart(e, d) {
   }
   sect.append(msg);
   return {part: [sect]};
+}
+
+/* ---------------------------------------------------------------- a record's drawer: Documents
+   (documents 3b) every record's drawer but a document's own (an event's, a follow-up's, a records request's, a journal
+   entry's, a medication of the person's own): the documents linked to it (ref, {type, id}; a lab day's also its
+   results', opts.also), the newest first, each a row of its first record's icon and its title · Kind · date, a button
+   opening the document's drawer (asked first, words typed in this one: drawerGuard), "From the import" where Sanguity
+   made the link. Owners and editors: Unlink on each (named by its title, aria-describedby; every link of the document
+   to the record or its results), with Undo in a toast, and + Attach a document (docPicker, the record's day first):
+   one already here linked (POST …/documents/{doc}/links, Undo its DELETE), or Add a new one (doc-add.js docAddOpen,
+   the Add linking it: recDocsAdded). None: nothing drawn for a viewer, only + Attach a document for an editor. While
+   the list loads, "Loading documents…" (an editor's), this section drawn again in its place once it's in.
+   opts: {also: [refs], attach (the ref attached to: ref), day (ISO, the picker's first), again() (the drawer drawn
+   again, as recDocsPart's caller draws it), listed(eventIds) (told the documents' records once listed: a visit's
+   Documents from that day leaves them out)} -> {part}, or null */
+let recDocsNext = null;   // {pid, doc, say}: once the section is drawn with the list, focus on doc's row, say in its line
+function recDocsPart(ref, opts = {}) {
+  const {also = [], attach = ref, day = "", again = null, listed = null} = opts;
+  const refs = [ref, ...also], edit = canEdit(), pid = PROFILE?.id;
+  if (!ref || pid == null) return null;
+  const sect = el("section", {class: "doc-links rec-docs", id: "recDocs", "aria-labelledby": "recDocsHead"}, el("h4", {id: "recDocsHead", text: "Documents"}));
+  if (!docList || docList.pid !== pid || docList.loading) {
+    if (edit) sect.append(el("p", {class: "hint", text: "Loading documents…"})); else sect.hidden = true;
+    // once the list is in: this section alone drawn again in its place (the rest of the drawer, forms and all, untouched)
+    const fill = () => docListNow().then(() => {
+      if (!sect.isConnected || PROFILE?.id !== pid) return;
+      if (docList?.loading) return fill();
+      const now = recDocsPart(ref, opts);
+      if (now) sect.replaceWith(...now.part); else sect.remove();
+    });
+    fill();
+    return {part: [sect]};
+  }
+  const docs = docList.failed ? [] : recDocsNow(refs, docList.docs);
+  if (listed && docs.length) listed(new Set(docs.flatMap(x => (docList.docs.find(d => d.doc === x.doc)?.events) || [])));
+  if (!edit && !docs.length) return null;
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const add = edit ? el("button", {class: "btn small rec-attach needs-server", type: "button", id: "recDocAttach", "aria-haspopup": "dialog"}, icon("plus"), "Attach a document") : null;
+  const reopen = focus => ({again, msg, focus});
+  const attachBtn = () => document.getElementById("recDocAttach");
+  // after a change, focus on the row's own place: the Unlink now at, or + Attach a document; a document's row by its id
+  const focusAt = i => () => document.querySelectorAll("#recDocs .link-un")[i] || attachBtn();
+  const focusDoc = doc => () => document.querySelector(`#recDocs li[data-doc="${CSS.escape(doc)}"] .link-open`) || attachBtn();
+  if (docList.failed) sect.append(el("p", {class: "hint", text: "The documents couldn't be read just now."}));
+  const rows = docs.map((x, i) => {
+    const tid = "recDoc" + i, kind = DOC_KINDS[x.kind] || DOC_KINDS.other;
+    const name = el("button", {class: "link-open", type: "button", id: tid, text: [x.title || "Document", kind, isFinite(x.ts) ? fmtD(x.ts) : ""].filter(Boolean).join(" · "),
+      onclick: () => drawerGuard(() => { const e = byId.get(x.event.id); if (e) openEvent(e); })});
+    const un = edit ? el("button", {class: "btn small link-un needs-server", type: "button", text: "Unlink", "aria-describedby": tid}) : null;
+    if (un) un.onclick = async () => {
+      if (un.getAttribute("aria-disabled") === "true") return;
+      un.setAttribute("aria-disabled", "true");
+      const pidNow = PROFILE.id, backs = [];   // (taken before the send: the Undo goes to this profile, whichever is shown by then)
+      // every link of the document to this record (a lab day: to its results too), one after another
+      for (const l of x.links) {
+        const got = await docLinkSend(x.doc, "DELETE", {h: l.h}, reopen(focusAt(i)));
+        if (!got) break;
+        if (l.id != null) backs.push({type: l.type, id: l.id});
+      }
+      if (un.isConnected) un.removeAttribute("aria-disabled");
+      if (!backs.length) return;
+      toast("Unlinked.", {action: "Undo", onAction: async () => {
+        for (const b of backs) if (!await docLinkSend(x.doc, "POST", {rec: b, pid: pidNow}, reopen(focusDoc(x.doc)))) break;
+      }});
+    };
+    return el("li", {class: "link-row", "data-doc": x.doc}, kindIcon(x.event.k), name,
+      x.links.some(l => l.from === "import") ? el("span", {class: "link-from", text: "From the import"}) : null, un);
+  });
+  if (rows.length) sect.append(el("ul", {"aria-labelledby": "recDocsHead"}, ...rows));
+  if (add) {
+    add.onclick = async () => {
+      if (add.getAttribute("aria-disabled") === "true") return;
+      const at = drawerNow();
+      const got = await docPicker({day, exclude: docs.map(x => x.doc)});
+      if (got == null || at !== drawerNow() || !add.isConnected) return;
+      if (got === "new") { docAddOpen([], {link: {rec: attach, again, at}}); return; }
+      add.setAttribute("aria-disabled", "true");
+      const pidNow = PROFILE.id;   // (taken before the send: the Undo goes to this profile, whichever is shown by then)
+      const done = await docLinkSend(got.doc, "POST", {rec: attach}, reopen(focusDoc(got.doc)));
+      if (add.isConnected) add.removeAttribute("aria-disabled");
+      if (!done) return;
+      const h = (done.links || []).find(l => linkSame(l, attach))?.h;
+      if (!h) { toast("Linked."); return; }
+      toast("Linked.", {action: "Undo", onAction: () => docLinkSend(got.doc, "DELETE", {h, pid: pidNow}, reopen(attachBtn))});
+    };
+    sect.append(el("div", {class: "btns"}, add));
+  }
+  sect.append(msg);
+  // after an Add from here (recDocsAdded): focus on the document's row, and what's to be said in the section's line
+  const next = recDocsNext;
+  if (next && next.pid === pid) {
+    recDocsNext = null;
+    queueMicrotask(() => {
+      if (!sect.isConnected) return;
+      const to = next.doc && sect.querySelector(`li[data-doc="${CSS.escape(next.doc)}"] .link-open`) || attachBtn();
+      to?.focus({preventScroll: true});
+      if (next.say) sayIn(msg, next.say);
+    });
+  }
+  return {part: [sect]};
+}
+/* an Add from a record's drawer (Add a new one: doc-add.js docAddDone, link {rec, again, at}), done: the records read
+   again, the drawer drawn again where it still shows the record, focus on the row of the first document added or
+   linked, and said under it: each file already here linked ("Already here, so that one was linked: {title}, {date}")
+   or, one only on records that are hidden, not linked, and why. A toast says what was added */
+async function recDocsAdded(pid, {added = [], skipped = [], linked = []}, link) {
+  const n = added.length, ids = new Set(linked);
+  const day = t => typeof t === "string" && /^\d{4}-\d{2}-\d{2}/.test(t) ? fmtD(dayTs(t.slice(0, 10))) : "";
+  const lines = skipped.map(s => ids.has(s.doc)
+    ? `Already here, so that one was linked: ${s.title || s.file}${day(s.t) ? ", " + day(s.t) : ""}`
+    : `${s.file} is already here, only on a record that's hidden on the Timeline, so it wasn't linked.`);
+  toast(n === 1 ? `Added ${added[0].title}.` : n ? `Added ${n} documents.` : linked.length ? "Linked." : "Nothing added: every file is already here.");
+  if (!PROFILE || PROFILE.id !== pid) return;
+  const first = added[0]?.doc || skipped.find(s => ids.has(s.doc))?.doc || null;
+  const r = await api(`profiles/${pid}/data`).catch(() => null);
+  if (!r || r.status !== 200 || !PROFILE || PROFILE.id !== pid) return;
+  const still = () => drawer.classList.contains("open") && link.at === drawerNow();
+  const here = still();
+  await (DATA ? recordsAgain : recordsFirst)(await r.json());
+  // (not drawn over words typed in it since: drawerKeep leaves such a drawer as it is, so it's said in a toast)
+  if (!here || !still() || !link.again || drawerHolds()) { if (lines.length) toast(lines.join(" ")); return; }
+  recDocsNext = {pid, doc: first, say: lines.join(" ")};
+  drawerKeep(link.again);
 }

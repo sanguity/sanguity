@@ -177,7 +177,9 @@ function openJournal(e) {
     }}], "Change this entry");
   acts.append(el("button", {class: "btn", type: "button", text: "Day on the timeline", onclick: () => { setRange(e.ts - 15 * DAY, e.ts + 15 * DAY); pickTab("timeline"); }}),
     el("button", {class: "btn", type: "button", text: "All journal entries", onclick: () => journalHome(true)}));
-  body.append(acts, msg);
+  // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
+  const docs = recDocsPart({type: "journal", id: j.id}, {day: isoDay(e.ts), again: () => { const x = byId.get(e.id); if (x?.j) openJournal(x); }});
+  body.append(...present(docs?.part, acts, msg));
   showDrawer();
   renderTimeline();
 }
