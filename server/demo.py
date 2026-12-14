@@ -41,7 +41,7 @@ demo mode, where the demo profile is nobody's own.
 """
 import ipaddress, logging, os, re, secrets, shutil, subprocess, sys, threading
 
-from . import accounts, clock, config, crypto, db as dbm, export, profiles as prof, records, settings, watch_store
+from . import accounts, clock, config, crypto, db as dbm, doccat, export, profiles as prof, records, settings, watch_store
 
 NAME = "Demo (fictional)"
 META = "demo_profile"
@@ -183,6 +183,7 @@ def _own_parts(db, pid, data, folder, written):
     if path and os.path.isfile(path):
         for key, value in settings.from_file(settings.read_file(path), where=PROFILE_FILE).items():
             settings.put(db, key, value, "profile", pid)
+    doccat.move_profile(db, pid)   # (#1401) its keyDocs mark a catalogue row: the PET/CT report, which has none of its own
 
 
 def add(db, owner_id, end=None):

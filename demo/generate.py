@@ -9,9 +9,9 @@ watch + smart-scale data.
 Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         OUT_DIR defaults to www/ and receives data.json, settings.json, demo-profile.json (the demo profile's own
         settings: About this person, its emergency card, a key document, a symptom group), payments.csv, watch/daily.json,
-        files/demo-report.pdf, and the profile's own parts' photos in journal/photos/ and insurance/ (all
-        git-ignored). --watch DIR writes daily.json there instead (the Docker setup points it at the receiver's
-        public folder). The same --end date always produces the same data, byte for byte.
+        files/demo-report.pdf and the other documents' PDFs (files/demo-*.pdf), and the profile's own parts' photos in
+        journal/photos/ and insurance/ (all git-ignored). --watch DIR writes daily.json there instead (the Docker
+        setup points it at the receiver's public folder). The same --end date always produces the same data, byte for byte.
         --big adds eight more years before the story (#201): about 5,000 lab results in 47 tests, 2,000 claims,
         1,000 small documents (files/big/) and ten years of daily watch data, for the performance budgets
         (docs/performance.md, tests/test_performance.py). Still fictional, still the same on every run.
@@ -399,6 +399,32 @@ if BIG:
                 {"from": f"{PCP} (care team)", "t": at(d + timedelta(days=1), 9, 40), "body": "Yes, it has been sent to your pharmacy.", "att": []}]
         add(msgs[0]["t"], "message", "Refill request", f"{len(msgs)} messages", {"type": "conversation", "messages": msgs})
 
+# ------------------------------------------------------------------ the story's other documents (#1401)
+# Scanned and downloaded papers for the documents' catalogue (OWN's docCatalog below): two letters from the insurer,
+# the hospital stay's discharge papers, the treatment summary, a dental office's letter, and two papers added lately
+# that wait in the Inbox. Each a small PDF of its own (written with the demo's PDF below) under a source key, so its
+# catalogue row finds it. Fixed days, never drawn from R, and added after --big's records, so no other record's id moves.
+DEMO_DOC = "demo:doc:"
+DENTAL = "Example Dental"   # (the payments file's dental premiums are paid to it too)
+STORY_DOCS = [   # (key, when, title, sub, file name, its page's lines)
+    ("prior-auth", at(TX - timedelta(days=6), 14), "Prior authorization approved (PDF)", INSURER, "demo-prior-auth.pdf",
+     [f"{INSURER} - Prior authorization", "Status: approved", f"Requested by: {CANCER}"]),
+    ("eob-stay", at(stay_end + timedelta(days=30), 14), "Explanation of benefits, hospital stay (PDF)", INSURER, "demo-eob-stay.pdf",
+     [f"{INSURER} - Explanation of benefits", f"Provider: {HOSPITAL}", "This is not a bill."]),
+    ("discharge", at(stay_end, 13), "Discharge papers (PDF)", HOSPITAL, "demo-discharge.pdf",
+     [f"{HOSPITAL} - Discharge papers", f"Admitted: {stay_start.isoformat()}     Discharged: {stay_end.isoformat()}"]),
+    ("treatment-summary", at(TX_END + timedelta(days=28), 15), "Treatment summary (PDF)", CANCER, "demo-treatment-summary.pdf",
+     [f"{CANCER} - Treatment summary", f"Six cycles completed {TX_END.isoformat()}", f"Prepared by: {ONC}"]),
+    ("dental", at(END - timedelta(days=75), 10), "Dental cleaning visit (PDF)", DENTAL, "demo-dental.pdf",
+     [f"{DENTAL} - Visit letter", f"Routine cleaning on {(END - timedelta(days=75)).isoformat()}"]),
+    ("requisition", at(END - timedelta(days=9), 18), "Lab requisition, scanned (PDF)", CLINIC, "demo-requisition.pdf",
+     [f"{CLINIC} - Lab requisition", f"Ordered by: {PCP}"]),
+    ("pharmacy-receipt", at(END - timedelta(days=4), 19), "Pharmacy receipt (PDF)", "Lakeside Pharmacy", "demo-pharmacy-receipt.pdf",
+     ["Lakeside Pharmacy - Receipt", "Paid with: HSA card"]),
+]
+for key, t, title, sub, name, _ in STORY_DOCS:
+    add(t, "document", title, sub, {"type": "file", "ext": "pdf", "url": f"files/{name}"}, key=DEMO_DOC + key)
+
 # ------------------------------------------------------------------ out-of-pocket payments
 # (#1163) as a payments spreadsheet the person downloaded and uploaded (server/importers/payments_csv.py), not a bank
 # feed: Date, Paid to, Amount, Paid with, For, Memo, written beside data.json as payments.csv and read back by that
@@ -652,7 +678,12 @@ for i in range(28):
 # The rest of an export's own parts (server/export.py PARTS, and "insurance"), so every page has something: a journal
 # with side effects in the first cycles, a rash with its photo, two notes (one with a photo of a walk) and a month of
 # moods; an over-the-counter medication of the person's own; two plan years and two bills on Costs; a family history
-# entry of their own; the insurance plan with photos of its card; two follow-ups and two records requests. In the
+# entry of their own; the insurance plan with photos of its card; two follow-ups and two records requests; four
+# document tags and the documents' catalogue (#1401): the insurer's letters tagged Insurance and From it, the discharge
+# papers Hospital stay, the dental letter Dental with where the paper copy is kept, a note and a From on the treatment
+# summary, and the two lately added papers in the Inbox (filed: false). School forms is a tag no document holds yet.
+# The PET/CT report has no row: demo-profile.json's keyDocs mark makes it the Key document (doccat.move_profile, which
+# leaves a row already there as it is, spec 5.1). In the
 # export's shapes (export.check_parts takes each), each photo named as an export names it and written beside data.json
 # below. Fixed values and days relative to the story, never drawn from R (nothing else moves), and the same with --big.
 # Every day is at least two days before END (a follow-up's and a bill's due day after it, and the plan year that
@@ -724,6 +755,17 @@ OWN = {
                       note="", received=(END - timedelta(days=178)).isoformat()),
                  mine(END - timedelta(days=10), 19, 40, id=2, to=HOSPITAL, rule="hipaa", how="post", format="any",
                       sent=(END - timedelta(days=10)).isoformat(), status="waiting", extended=False, name="", kinds="", note="")],
+    "docTags": [{"name": "Dental", "colour": 0}, {"name": "Insurance", "colour": 2}, {"name": "Hospital stay", "colour": 5},
+                {"name": "School forms", "colour": 8}],
+    "docCatalog": [
+        {"key": DEMO_DOC + "prior-auth", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True},
+        {"key": DEMO_DOC + "eob-stay", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True},
+        {"key": DEMO_DOC + "discharge", "kind": "report", "tags": ["Hospital stay"], "filed": True},
+        {"key": DEMO_DOC + "treatment-summary", "kind": "report", "from": ONC,
+         "note": "Copy taken to the first follow-up visit.\nThe original is with the end of treatment letter.", "filed": True},
+        {"key": DEMO_DOC + "dental", "kind": "letter", "tags": ["Dental"], "kept": "Blue folder, top drawer", "filed": True},
+        {"key": DEMO_DOC + "requisition", "filed": False},
+        {"key": DEMO_DOC + "pharmacy-receipt", "filed": False}],
 }
 
 # The profile's own settings (#1176 F4): About this person, the emergency card as the person made it (every line typed,
@@ -803,6 +845,8 @@ pdf(os.path.join(OUT, "files", "demo-report.pdf"),
       f"Exam: PET/CT end of treatment     Date: {(TX_END + timedelta(days=21)).isoformat()}", "",
       "Impression: No residual abnormal uptake.", "Complete metabolic response."],
      ["Page 2", "", "This file exists so the document viewer has something to show.", "It contains no real health information."]])
+for _, t, title, _, name, lines in STORY_DOCS:   # the story's other documents (#1401)
+    pdf(os.path.join(OUT, "files", name), [[*lines, "", f"Date: {t[:10]}", "", "FICTIONAL DEMO DOCUMENT - not a real patient"]])
 for name, title, d in BIG_DOCS:   # --big's documents
     os.makedirs(os.path.join(OUT, "files", "big"), exist_ok=True)
     pdf(os.path.join(OUT, "files", "big", name), [[f"{title} - {d.isoformat()}", "", "FICTIONAL DEMO DOCUMENT - not a real patient"]])

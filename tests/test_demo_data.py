@@ -133,6 +133,21 @@ class DemoProfile(unittest.TestCase):
         served = json.loads(records.served(DB, PID))
         self.assertEqual([e["title"] for e in served["events"] if e.get("keyDoc")], ["PET/CT end of treatment (PDF)"])
 
+    def test_documents_are_catalogued(self):   # (#1401) Kinds, tags, a From, a note, Kept at and two in the Inbox
+        served = json.loads(records.served(DB, PID))
+        docs = [e for e in served["events"] if e.get("doc")]
+        self.assertEqual(sorted(t["name"] for t in served["docTags"]), ["Dental", "Hospital stay", "Insurance", "School forms"])
+        self.assertEqual(sum(1 for e in docs if e["doc"].get("filed") is False), 2)
+        self.assertEqual([e["title"] for e in docs if e["doc"]["kind"] == "key"], ["PET/CT end of treatment (PDF)"])
+        self.assertTrue(any(e["doc"].get("note") for e in docs) and any(e["doc"].get("from") for e in docs))
+        named = {t["id"]: t["name"] for t in served["docTags"]}
+        tagged = sorted((named[t], e["doc"].get("from", "")) for e in docs for t in e["doc"]["tags"])
+        self.assertEqual(tagged, [("Dental", ""), ("Hospital stay", ""), ("Insurance", "Example Health Plan"),
+                                  ("Insurance", "Example Health Plan")])
+        self.assertEqual([e["doc"].get("kept") for e in docs if "Dental" in (named[t] for t in e["doc"]["tags"])],
+                         ["Blue folder, top drawer"])
+        self.assertEqual([e["doc"].get("from") for e in docs if e["doc"].get("note")], ["Dr. Avery Lin"])
+
     def test_add_outside_demo_keeps_no_built_day(self):   # add without end: as before #1176's reset
         self.assertIsNone(dbm.meta_get(DB, demo.BUILT_META))
 
