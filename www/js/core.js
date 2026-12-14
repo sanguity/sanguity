@@ -38,7 +38,7 @@ const hasLane = c => EV.some(e => CAT_OF[e.k] === c) || (c.k === "watch" && STEP
 /* preset: the records bar's period (#171), shared by every tab with time ("period" below); labsView: the Labs tab's
    "chart", "heatmap" (#172), "compare" (#297) or "latest" (#993); tlView: the Timeline tab's "timeline" or "journal", and tlWork: its list has the
    workouts too (#277, timeline.js) */
-const state = { from: 0, to: 0, min: 0, max: 0, last: 0, preset: "2y", cats: savedCats(null), q: "", tab: "overview", labsView: "latest", tlView: "timeline", tlWork: false, marks: true, smooth: false, sel: new Set(), selEv: null, tables: new Set(), asc: false };
+const state = { from: 0, to: 0, min: 0, max: 0, last: 0, preset: "2y", cats: savedCats(null), q: "", tab: "overview", labsView: "latest", tlView: "timeline", tlWork: false, marks: true, smooth: false, sel: new Set(), selEv: null, tables: new Set(), asc: false, tags: new Set() };
 
 /* ---------------------------------------------------------------- persistence */
 /* the person's own period, saved in place of All while the palette shows everything for this visit (periodVisit) */
@@ -258,7 +258,10 @@ menuSheet(SgNav.menu({btn: pill, list: pillList}), "Period", datesBox);
 pillList.addEventListener("click", ev => { const b = ev.target.closest("[data-period]"); if (b) applyPreset(b.dataset.period); });   // the sheet closes (nav.js)
 const kindChecks = el("div", {class: "kind-checks", role: "group", "aria-labelledby": "kindChecksHd"});
 const qSlot = el("div", {class: "sheet-q"});
-const fSheet = phoneSheet("Filters", el("div", {class: "sheet-body"}, qSlot, el("h3", {id: "kindChecksHd", text: "Kinds of records"}), kindChecks),
+// (documents 3, #1401) and each document tag as a checkbox under its own heading, when the profile has tags (renderTagChips)
+const tagChecksHd = el("h3", {id: "tagChecksHd", text: "Tags", hidden: true});
+const tagChecks = el("div", {class: "kind-checks tag-checks", role: "group", "aria-labelledby": "tagChecksHd", hidden: true});
+const fSheet = phoneSheet("Filters", el("div", {class: "sheet-body"}, qSlot, el("h3", {id: "kindChecksHd", text: "Kinds of records"}), kindChecks, tagChecksHd, tagChecks),
   el("div", {class: "sheet-foot"}, el("button", {class: "btn", type: "button", text: "Reset filters", onclick() { resetTimelineFilters(); announce("Filters reset."); }}),
     el("button", {class: "btn primary", type: "button", text: "Done", onclick: () => fSheet.close()})));
 $("#ftoggle").onclick = () => { openDialog(fSheet, {as: "sheet"}); $("#ftoggle").setAttribute("aria-expanded", "true"); };
@@ -304,6 +307,7 @@ if ($("#seriesSel")) new MutationObserver(() => phoneBar()).observe($("#seriesSe
 function renderFilters() {
   renderPeriod();
   renderKinds();
+  renderTagChips();
   stripDraw();   // the overview strip's window (#295, charts.js)
 }
 /* ---------------------------------------------------------------- the Timeline's kinds (#189)
@@ -348,6 +352,36 @@ function renderKinds() {
   // a chip or its menu had focus: the same one keeps it once redrawn (or the first chip, if its kind went)
   if (was) (box.querySelector(`${was.classList.contains("toggle") ? ".toggle" : ".kind-more"}[data-k="${was.dataset.k}"]`) || box.querySelector(".toggle"))?.focus();
 }
+/* ---- the Timeline's document tags (documents 3, #1401): after the kinds, a toggle chip for each of the profile's tags
+   (DATA.docTags, doccat.annotate), its chip (util.js docTagChip) and how many records in the period hold it; none
+   pressed shows every record, and each pressed keeps those whose document has any of the tags pressed (state.tags,
+   not saved: tag ids are the profile's, and a visit's filter), with the kinds and the search. No tags: no row. A tag
+   deleted since is dropped from state.tags here, before the list is drawn (renderAll). On a phone, the Filters sheet's
+   checkboxes under "Tags". */
+const docTagsOf = e => Array.isArray(e.doc?.tags) ? e.doc.tags : [];
+const matchTags = e => !state.tags.size || docTagsOf(e).some(t => state.tags.has(t));
+function renderTagChips() {
+  const box = $("#tagChips");
+  if (!box) return;
+  const tags = [...(DATA?.docTags || [])].sort((a, b) => a.name.localeCompare(b.name));
+  const ids = new Set(tags.map(t => t.id));
+  for (const t of state.tags) if (!ids.has(t)) state.tags.delete(t);
+  const was = box.contains(document.activeElement) && document.activeElement.dataset.tag;
+  const had = tagChecks.contains(document.activeElement) && document.activeElement.dataset.tag;
+  const counts = new Map();
+  for (const e of EV) if (!e.hidden && inRange(e)) for (const t of new Set(docTagsOf(e))) counts.set(t, (counts.get(t) || 0) + 1);
+  const flip = t => { state.tags.has(t.id) ? state.tags.delete(t.id) : state.tags.add(t.id); renderAll(); };
+  box.hidden = tagChecksHd.hidden = tagChecks.hidden = !tags.length;
+  box.replaceChildren(...tags.map(t => {
+    const on = state.tags.has(t.id), n = counts.get(t.id) || 0;
+    return el("button", {type: "button", class: "toggle tag-toggle", "data-tag": String(t.id), "aria-pressed": on, "aria-label": `${t.name}, ${n}`, onclick: () => flip(t)},
+      docTagChip(t), el("span", {class: "n", text: n}));
+  }));
+  tagChecks.replaceChildren(...tags.map(t => el("label", {class: "kind-check"},
+    el("input", {type: "checkbox", "data-tag": String(t.id), checked: state.tags.has(t.id), onchange: () => flip(t)}), docTagChip(t), el("span", {class: "n", text: counts.get(t.id) || 0}))));
+  if (was) (box.querySelector(`[data-tag="${was}"]`) || box.querySelector(".toggle") || $("#q"))?.focus();
+  if (had) tagChecks.querySelector(`[data-tag="${had}"]`)?.focus();
+}
 $("#from").onchange = () => { const v = zParse($("#from").value + "T00:00"); if (!isNaN(v)) setRange(v, Math.max(state.to, v + DAY)); };
 $("#to").onchange = () => { const v = zParse($("#to").value + "T23:59"); if (!isNaN(v)) setRange(Math.min(state.from, v - DAY), v); };
 let qT; $("#q").oninput = () => { clearTimeout(qT); qT = setTimeout(() => { state.q = $("#q").value.trim().toLowerCase(); renderAll(); }, 150); };
@@ -367,7 +401,7 @@ function docHits(q) {
   return DOC_HITS.get(k);
 }
 const matchQ = e => !state.q || e._q.includes(state.q) || !!docHits(state.q)?.has(e.id);
-const visible = e => !e.hidden && state.cats.has(CAT_OF[e.k]?.k) && inRange(e) && matchQ(e);
+const visible = e => !e.hidden && state.cats.has(CAT_OF[e.k]?.k) && inRange(e) && matchQ(e) && matchTags(e);
 
 /* a chart's readout: .sg-follow (index.html), so it goes into a modal dialog with the rest (util.js liveFollow), painted
    over the drawer or a phone's sheet, not under it (#755: a lab panel's strip rang a point and showed no value) */
