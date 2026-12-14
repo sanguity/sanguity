@@ -3876,6 +3876,22 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-list .doc-tags{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
 .doc-inbox{justify-self:start;padding:0 var(--sp-2);border:1px solid var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
 @media (max-width:640px),(pointer:coarse){ .doc-view{min-height:44px} }
+/* the bulk bar (documents 3, #1401; doc-bulk.js): over the list while documents are chosen, its count then its
+   controls, wrapping on a narrow screen; From…'s small form and what the server refused under it */
+.doc-bulk{display:grid;gap:var(--sp-2);margin:0 0 var(--sp-2);padding:var(--sp-2);border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised)}
+.doc-bulk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.doc-bulk-bar .btn{margin:0}
+.doc-bulk-bar[aria-busy=true]{cursor:progress}
+.doc-bulk-n{font-weight:var(--fw-semibold);font-size:var(--fs-3);margin-right:var(--sp-2)}
+.doc-bulk-menu[hidden]{display:none}
+.doc-bulk-tag{display:flex;align-items:center}
+.doc-bulk-from{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2)}
+.doc-bulk-from[hidden]{display:none}
+.doc-bulk-from>label{display:flex;flex-direction:column;gap:var(--sp-1);flex:1 1 14rem;color:var(--ink2);font-size:var(--fs-3)}
+.doc-bulk-from>.btn{margin:0}
+.doc-bulk-msg{margin:0}
+.doc-bulk-msg:empty{display:none}
+@media (max-width:640px),(pointer:coarse){ .doc-bulk-bar .btn{min-height:44px} }
 @media (forced-colors:active){ .doc-view[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px} }
 /* the page's head and Add documents (documents 2, #1400; doc-add.js): the files listed in order, each moved or taken out
    by its own buttons (a finger's 44 px on a phone), how to add them, and what the server refused, said in the dialog */

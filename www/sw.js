@@ -27,7 +27,7 @@ const FILES = [
   "manifest.webmanifest", "css/tokens.css", "css/base.css", "css/app.css", "css/summary.css",
   "fonts/inter-v4.001-latin.woff2", "fonts/inter-v4.001-latin-ext.woff2",
   "icons/sprite.svg", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png",
-  "js/account.js", "js/activity.js", "js/admin.js", "js/admin-sources.js", "js/app.js", "js/chartkit.js", "js/charts.js", "js/connect.js", "js/core.js", "js/costs.js", "js/documents.js", "js/doc-add.js", "js/doc-details.js", "js/dates.js", "js/drawer.js", "js/ecg.js", "js/filters.js", "js/health.js",
+  "js/account.js", "js/activity.js", "js/admin.js", "js/admin-sources.js", "js/app.js", "js/chartkit.js", "js/charts.js", "js/connect.js", "js/core.js", "js/costs.js", "js/documents.js", "js/doc-add.js", "js/doc-details.js", "js/doc-bulk.js", "js/dates.js", "js/drawer.js", "js/ecg.js", "js/filters.js", "js/health.js",
   "js/heatmap.js", "js/import-history.js", "js/import-jobs.js", "js/scan-check.js", "js/import-manual.js", "js/import-records.js", "js/import-shl.js",
   "js/import.js", "js/drop.js", "js/journal.js", "js/journal-spots.js", "js/login.js", "js/meds.js", "js/nav.js", "js/offline.js", "js/outside.js", "js/overview.js", "js/providers.js",
   "js/person.js", "js/growth.js", "js/growth-lms.json", "js/pwa.js", "js/ranges.js", "js/rename.js", "js/same.js", "js/settings-nav.js", "js/settings.js", "js/presets.js", "js/setup.js",
