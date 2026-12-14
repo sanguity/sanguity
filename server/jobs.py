@@ -195,7 +195,8 @@ def _failed(db, j, e, stage):
     again, #547), its preview and the upload's files once that commits. A job cancelled while it ran (#592: its source
     disconnected) stays cancelled, saying why; no failure to log. The failure always lands: if that transaction can't
     be saved, the job is marked failed on its own, its upload discarded after, as before #1826. (#1863) The files
-    _import set aside (e.aside) are recorded with the failure, or discarded when it isn't (cancelled, or not saved)."""
+    _import set aside (e.aside) are recorded with the failure, or discarded when it isn't (cancelled, or not saved); a
+    fault in setting them aside undoes only that (a savepoint), the copy discarded, and the failure lands as it would."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     aside = getattr(e, "aside", None)   # (#1863) the upload _import set aside: recorded with the failure, or discarded
     mark = ("UPDATE jobs SET state='failed', message=?, finished=?, summary=? WHERE id=? AND state='running'",
@@ -211,7 +212,7 @@ def _failed(db, j, e, stage):
         with dbm.transaction(db):
             if db.execute(*mark).rowcount:
                 dbm.after_commit(db, logged)
-                _set_aside(db, pid, jid, upload_id, aside, [])
+                _failed_aside(db, pid, jid, upload_id, aside)
             else:
                 _drop_made(db, pid, aside)
             dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))
@@ -225,6 +226,22 @@ def _failed(db, j, e, stage):
             logged()
         _after_anyway(lambda: _remove_preview(pid, jid))
         _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid))
+
+
+def _failed_aside(db, pid, jid, upload_id, aside):
+    """(#1863) _failed's _set_aside in a savepoint: one that raises (uploads.ready_in, a database error) is undone alone,
+    logging ids only, and its copy discarded once the failure commits; the job's failure and take-out go on."""
+    if aside is None:
+        return
+    db.execute("SAVEPOINT failed_aside")
+    try:
+        _set_aside(db, pid, jid, upload_id, aside, [])
+    except Exception as e:   # weakened: only the aside undone; the failure is still saved with its upload taken out
+        db.execute("ROLLBACK TO failed_aside")
+        log.error("import job %s: the files set aside in upload %s couldn't be recorded (%s)", jid, aside, type(e).__name__)
+        _drop_made(db, pid, aside)
+    finally:
+        db.execute("RELEASE failed_aside")
 
 
 def _after_anyway(fn):
@@ -1137,7 +1154,8 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
 
 
 def discard(db, pid, jid, who, ip=None):
-    """Throw a previewed import away: its preview file, and its upload too unless another job uses it."""
+    """Throw a previewed import away: its preview file, and its upload too unless another job uses it; the files its
+    read set aside (#1863) too, unless they were added as documents already."""
     if not _cancel(db, pid, jid, who, ip):
         _refuse_not_preview(db, pid, jid)
 
@@ -1286,7 +1304,9 @@ def _cancel(db, pid, jid, who, ip=None, state="preview", message=None, actor=Non
 def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=None):
     """_cancel's rows, in the caller's transaction (dbm.transaction): (the job's upload, whether another job uses it), or
     None. Its upload, unless another job uses it, is taken out with them (#1826: never "discarded" while it's still
-    there, out of what Export everything holds back); its preview and the upload's files go once that commits."""
+    there, out of what Export everything holds back); its preview and the upload's files go once that commits. (#1863)
+    A review's aside upload is taken out with it too, unless it was added already (an Add discards it: take_out then
+    leaves it be)."""
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] != state:
         return None
@@ -1298,6 +1318,8 @@ def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=No
     others = _used_elsewhere(db, r["upload_id"], jid)
     if not others:
         _take_upload(db, pid, r["upload_id"], jid)
+    if state == "preview" and r["aside"]:   # (#1863) the files it set aside, offered only while it waited
+        _take_upload(db, pid, r["aside"], jid)
     dbm.after_commit(db, lambda: _after_anyway(lambda: _remove_preview(pid, jid)))   # never the upload's after it
     return r["upload_id"], others
 
@@ -1596,10 +1618,10 @@ def summarise(data):
 
 # ---------------------------------------------------------------- reading jobs
 
-def describe(r, stamp=None, uid=None):
+def describe(r, stamp=None, uid=None, aside=None):
     """A job for the page; with the profile's records stamp, a preview says whether it was read before they changed
     ("stale"). The cycle records a saved one brought ("cycle") only to uid, who saved it (#534): never to others
-    on the profile (#223)."""
+    on the profile (#223). aside: aside_of's, the files its read set aside to offer as documents (#1863), or None."""
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
@@ -1618,7 +1640,7 @@ def describe(r, stamp=None, uid=None):
             "scan": summary.get("scan"),   # (#1672) a scanned read's rows and lines not read, each with its state
             "warnings": json.loads(crypto.dec(r["warnings"])) if r["warnings"] else [],
             "message": crypto.dec(r["message"]) if r["message"] else None, "import_id": r["import_id"],
-            "created": r["created"], "started": r["started"], "finished": r["finished"]}
+            "created": r["created"], "started": r["started"], "finished": r["finished"], "aside": aside}
     if stamp is not None and r["state"] == "preview":
         out["stale"] = summary.get("stamp") != stamp
     if summary.get("cycle") and uid is not None and uid == (r["confirmed_by"] or r["created_by"]):
@@ -1629,11 +1651,27 @@ def describe(r, stamp=None, uid=None):
     return out
 
 
+ASIDE_STATES = ("preview", "failed", "discarded")
+
+
+def aside_of(db, pid, r):
+    """(#1863) What the job r's read set aside, for describe: {"upload": its id, "files": [path, ...] sorted}; None when
+    it has none, its state is not one that offers them (ASIDE_STATES), or the upload holds no ready file (added,
+    dropped or swept)."""
+    if not r["aside"] or r["state"] not in ASIDE_STATES:
+        return None
+    try:
+        entries = uploads.ready_entries(db, pid, r["aside"])
+    except uploads.UploadError:
+        return None
+    return {"upload": r["aside"], "files": sorted(e["p"] for e in entries)} if entries else None
+
+
 def get(db, pid, jid, uid=None):
     """A job; a preview read again first if the profile's records have changed since (freshen). uid: who asks."""
     freshen(db, pid, jid)
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
-    out = describe(r, uid=uid) if r else None
+    out = describe(r, uid=uid, aside=aside_of(db, pid, r)) if r else None
     if out and out.get("cycle"):   # the cycle records a saved one brought, while they're still kept (#542: not once
         from . import cycle_tracking   # tracking is turned off or they're deleted, which an Undo's question would name)
         if not (r["import_id"] and cycle_tracking.is_on(db, pid) and os.path.isfile(cycle_tracking.imported_path(pid, r["import_id"]))):
@@ -1658,12 +1696,12 @@ def recent(db, pid, limit=RECENT, state=None):
         for jid in ids:
             freshen(db, pid, jid)
         stamp = _stamp(db, pid)
-        return [describe(r, stamp) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",
+        return [describe(r, stamp, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state='preview' ORDER BY id DESC LIMIT ?",
                                                        (pid, WAITING))]
     if state:
-        return [describe(r) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state=? ORDER BY id DESC LIMIT ?",
+        return [describe(r, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? AND state=? ORDER BY id DESC LIMIT ?",
                                                 (pid, state, WAITING))]
-    return [describe(r) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? ORDER BY id DESC LIMIT ?", (pid, limit))]
+    return [describe(r, aside=aside_of(db, pid, r)) for r in db.execute("SELECT * FROM jobs WHERE profile_id=? ORDER BY id DESC LIMIT ?", (pid, limit))]
 
 
 def for_upload(db, pid, upload_id):
