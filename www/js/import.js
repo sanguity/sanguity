@@ -157,7 +157,8 @@ const dropTarget = (() => {
 if (document.getElementById("upDrop")) {
   const t = dropTarget({pid: () => SgSources.pid(), canEdit: () => SgSources.canEdit(), ids: true});
   $("#upDrop").replaceWith(t.el);
-  if (typeof SgDrop !== "undefined") SgDrop.here(t, () => { if ($("#importer").hidden || !$("#importer").checkVisibility()) SgSources.show("upload"); });
+  if (typeof SgDrop !== "undefined") SgDrop.here(t, () => { if ($("#importer").hidden || !$("#importer").checkVisibility()) SgSources.show("upload"); },
+    () => SgSources.group() !== "documents");   // (#1863: Documents shown, its own Add documents takes the drop)
   /* (#1680) uploads left at their review (the page loaded again, or left before Add): listed above the drop target,
      each with Review, which opens its review here as Waiting for you does (import-jobs.js follow), focus on it. Read
      as the page opens and when another profile is chosen; one with its card on the page already isn't listed */

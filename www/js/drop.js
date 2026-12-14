@@ -10,12 +10,15 @@
    file field (or its label: a letter typed in, a journal entry's photos) go into that field, as its picker would put
    them, not into an upload (#489); the veil makes way while they're over it.
    SgDrop.load(): the card's scripts (chartkit.js, import-jobs.js), for a card drawn elsewhere (the document drawer's, #1672).
-   SgDrop.here(target, show, when): the page's own target (dropTarget, import.js; the Documents tab's Add documents,
-   documents.js) and how to bring it into view; when(), if given, says whether it takes a drop now: while it says no,
-   a drop goes on as if no target were set (the upload dialog). */
+   SgDrop.here(target, show, when, veil): a page's own target (dropTarget, import.js; the Documents tab's Add documents,
+   documents.js; Sources → Documents' Add documents, sources-page.js, #1863) and how to bring it into view, kept in a
+   list; when(), if given, says whether it takes a drop now, and veil(p), if given, the veil's words for profile p. A
+   drop goes to the most recently given target whose when() says yes; while none does, it goes on as if no target were
+   set (the upload dialog). */
 "use strict";
 const SgDrop = (() => {
-  let here = null, depth = 0, dlg = null;
+  const targets = [];
+  let depth = 0, dlg = null;
   const veil = el("div", {class: "drop-veil", popover: "manual", "aria-hidden": "true"});
   const files = e => [...(e.dataTransfer?.types || [])].includes("Files");
   const away = () => typeof OFFLINE !== "undefined" && OFFLINE.on;
@@ -32,12 +35,13 @@ const SgDrop = (() => {
     f.dispatchEvent(new Event("input", {bubbles: true}));
     f.dispatchEvent(new Event("change", {bubbles: true}));
   }
+  const active = () => targets.findLast(t => !t.when || t.when()) || null;
   function can() {
     const p = SgNav.profile();
     return !p ? [false, "Open a profile to upload files to it."]
       : away() ? [false, "You're offline. Uploading needs the server."]
       : p.role !== "owner" && p.role !== "editor" ? [false, `You can only view ${p.name}: its owners and editors upload to it.`]
-      : [true, `Drop to upload to ${p.name}`];
+      : [true, (active()?.veil || (p => `Drop to upload to ${p.name}`))(p)];
   }
   function show() {
     const [yes, words] = can();
@@ -101,7 +105,8 @@ const SgDrop = (() => {
 
   /* the files to the page's target, else to the dialog's */
   async function deliver(items) {
-    if (here && (!here.when || here.when())) {
+    const here = active();
+    if (here) {
       here.show?.();
       here.target.zone.scrollIntoView({block: "nearest", behavior: smoothly()});
       return here.target.take(items);
@@ -166,5 +171,5 @@ const SgDrop = (() => {
      a drop: the document drawer's Read lab results from this… (drawer.js, #1672) */
   const load = async () => { for (const s of ["js/chartkit.js", "js/import-jobs.js", "js/scan-check.js"]) await script(s); };
 
-  return {here(target, show, when) { here = {target, show, when}; }, load};
+  return {here(target, show, when, veil) { targets.push({target, show, when, veil}); }, load};
 })();
