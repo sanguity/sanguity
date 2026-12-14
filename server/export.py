@@ -347,6 +347,7 @@ WAVE = re.compile(r"^watch/ecg/([0-9a-f]{16})\.json$")   # (#225) kept as the ap
 LEFT_OUT = {"cycle/cycle.json",   # cycle records (#183): not loaded into the profile, nor kept in its folder
             "activity.json"}     # nor the activity log: history from the other install, its owners' only (#589, #918)
 UPLOAD = re.compile(r"^uploads/(\d+)/(.+)$")
+DOC_FILE = re.compile(r"^documents/([^/]+)/([^/]+)$")   # a document's own file, not one of an HTML record's parts
 # a zip that unpacks to more than this is refused before anything is written (a damaged or hostile archive could
 # otherwise fill the disk); far above any real profile's records
 MAX_ENTRIES, MAX_BYTES = 100_000, 16 * 2**30
@@ -890,6 +891,37 @@ def photo_files(pid):
         raise
 
 
+def _kept_names(data, names):
+    """(#1401) {a linked document's path in the export: where it's kept in the profile's folder instead}. Each file a
+    record links to at documents/<id>/<name>, named by its title (since #1401) or by the stored file's name (before),
+    is kept as documents/<id>/<crypto.keyed_name of that path>.<ext>: no title is on disk in clear, and the same file
+    of the same export lands at the same place again (prof.import_dataset finds its document id by it). An HTML
+    record keeps its name: its pages link to their pictures beside it. names: the zip's entries."""
+    out = {}
+    for d in (data.get("details") or {}).values():
+        if not isinstance(d, dict) or d.get("type") != "file" or not isinstance(d.get("url"), str):
+            continue
+        rel = d["url"].split("#", 1)[0]
+        m = DOC_FILE.match(rel)
+        if not m or rel not in names or rel in out:
+            continue
+        ext = posixpath.splitext(m.group(2))[1].lstrip(".").lower()
+        if ext in prof.HTML_DOCS:
+            continue
+        out[rel] = f"documents/{m.group(1)}/{crypto.keyed_name(rel)}" + (f".{ext}" if re.fullmatch(r"[a-z0-9]{1,10}", ext) else "")
+    return out
+
+
+def _relinked(data, moved):
+    """data (an export's data.json) with each document link moved (_kept_names) pointing at its new place."""
+    for d in (data.get("details") or {}).values():
+        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str):
+            rel, sep, frag = d["url"].partition("#")
+            if rel in moved:
+                d["url"] = moved[rel] + sep + frag
+    return data
+
+
 def import_archive(db, pid, archive):
     """Unpack an export into the profile's own folder (so its documents stay) and load it: the records, and what
     restore() puts back with them, in one transaction. Returns the number of documents. It's unpacked into a folder
@@ -914,7 +946,9 @@ def _import_archive(db, pid, archive, new):
             raise ValueError(f"this zip holds more than {MAX_ENTRIES} files or {MAX_BYTES // 2**30} GB unpacked: "
                              "too big to be a Sanguity export")
         try:
-            check_parts(json.loads(zf.read("data.json")))   # refused before anything is unpacked (#589)
+            data = json.loads(zf.read("data.json"))
+            check_parts(data)   # refused before anything is unpacked (#589)
+            moved = _kept_names(data, {i.filename for i in files})   # (#1401) no title on disk
         except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
             raise ValueError("this zip's data.json isn't readable Sanguity data") from None
         sent = {}   # upload id in the zip -> its entries
@@ -927,8 +961,11 @@ def _import_archive(db, pid, archive, new):
                 continue
             if i.filename in LEFT_OUT or i.filename.startswith(("journal/", "insurance/")):   # a photo: restore() keeps it (#589, #1137)
                 continue
-            target = os.path.join(new, *parts)
+            target = os.path.join(new, *moved.get(i.filename, i.filename).split("/"))
             os.makedirs(os.path.dirname(target), exist_ok=True)
+            if i.filename == "data.json" and moved:   # its links pointing at where the documents are kept (#1401)
+                crypto.write_file(target, json.dumps(_relinked(data, moved), separators=(",", ":"), ensure_ascii=False).encode())
+                continue
             if (w := WAVE.match(i.filename)):   # an ECG's samples, beside the daily.json that lists it (watch_store.wave)
                 try:
                     wave = ecg.unpack(ecg.pack(json.loads(zf.read(i))))

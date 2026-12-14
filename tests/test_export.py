@@ -848,6 +848,59 @@ class Export(unittest.TestCase):
         self.assertEqual(j["duplicates"]["events"], 3, j["duplicates"])
         self.assertEqual(count(a), (3, 1))
 
+    # (#1401) Export everything names each document by its date and title; loading an export keeps none of that on disk
+    BEFORE = os.path.join(ROOT, "tests", "fixtures", "export", "before-names.zip")   # made by Export everything at dev e8c2a59
+
+    def loaded(self, archive, name):
+        """archive loaded into a new profile named name with the command line's import_archive: (pid, {title: (its
+        link in the records, the bytes it serves)}, every file and folder name in the profile's folder)."""
+        pid = self.new_profile(name)
+        db = dbm.connect()
+        try:
+            export.import_archive(db, pid, archive)
+        finally:
+            db.close()
+        d = self.data(pid)
+        titles = {e["id"]: e["title"] for e in d["events"]}
+        docs = {titles[int(k)]: (x["url"], self.robin.get("/" + x["url"].split("#")[0]).content)
+                for k, x in d["details"].items() if isinstance(x, dict) and x.get("type") == "file" and x.get("url")}
+        on_disk = [n for _, dirs, files in os.walk(prof.profile_dir(pid)) for n in dirs + files]
+        return pid, docs, on_disk
+
+    def test_an_export_from_before_its_names_loads(self):
+        pid, docs, on_disk = self.loaded(self.BEFORE, "Before names (fictional)")
+        letter, note = docs["Letter from Dr. Lin (fictional)"], docs["Visit note (fictional)"]
+        self.assertEqual(letter[1], b"%PDF-1.4 fictional letter\n%%EOF\n")
+        self.assertTrue(letter[0].endswith("#page=1"), letter[0])
+        self.assertEqual(note[1], b'<p>Fictional visit note</p><img src="note_files/a.png">')
+        self.assertTrue(note[0].endswith("/note.htm"), note[0])
+        self.assertNotIn("letter-lin.pdf", on_disk, "the stored name isn't kept on disk")
+        self.assertIn("note.htm", on_disk, "an HTML record keeps its name: its pages link by it")
+        self.assertIn("a.png", on_disk)
+        db = dbm.connect()
+        try:
+            names = sorted(os.path.basename(crypto.dec(r[0])) for r in db.execute("SELECT path FROM documents WHERE profile_id=?", (pid,)))
+            first = sorted(r[0] for r in db.execute("SELECT id FROM documents WHERE profile_id=?", (pid,)))
+            export.import_archive(db, pid, self.BEFORE)   # the same export again: the same documents
+            again = sorted(r[0] for r in db.execute("SELECT id FROM documents WHERE profile_id=?", (pid,)))
+        finally:
+            db.close()
+        self.assertRegex(names[0], r"^[0-9a-f]{32}\.pdf$")
+        self.assertEqual(names[1], "note.htm")
+        self.assertEqual(again, first)
+
+    def test_an_export_named_by_titles_keeps_no_title_on_disk(self):
+        named = os.path.join(TMP, "titles-1401.zip")
+        with zipfile.ZipFile(self.BEFORE) as z, zipfile.ZipFile(named, "w") as out:   # as Export everything names them now
+            for n in z.namelist():
+                body = z.read(n)
+                if n == "data.json":
+                    body = body.replace(b"letter-lin.pdf", b"2026-10-26 Letter from Dr. Lin (fictional).pdf")
+                out.writestr(n.replace("letter-lin.pdf", "2026-10-26 Letter from Dr. Lin (fictional).pdf"), body)
+        _, docs, on_disk = self.loaded(named, "Titles (fictional)")
+        self.assertEqual(docs["Letter from Dr. Lin (fictional)"][1], b"%PDF-1.4 fictional letter\n%%EOF\n")
+        self.assertFalse([n for n in on_disk if "Lin" in n], on_disk)
+
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
