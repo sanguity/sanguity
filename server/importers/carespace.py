@@ -52,7 +52,7 @@ VISIT_RENAME = {"Chart Check, patient results": "Chart review", "CALL OUT TO PAT
                 "PCM RN 30min": "Nurse care management", "RN Lab Fax": "Chart review"}
 CHART_NOTE = ("No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other "
               "hospitals, as an encounter. Most of these fall within a few days after a lab draw.")
-DOC_RE = re.compile(r"(\d{4}-\d{2}-\d{2})_([^_]+)_(.+?)(?:_\d+)?\.pdf$")
+DOC_RE = re.compile(r"(\d{4}-\d{2}-\d{2})_([^_]+)_(.+?)(?:_\d+)?\.pdf$", re.ASCII)
 
 
 def hkey(*fields):
@@ -147,7 +147,7 @@ def _table(root, title):
 
 
 def _cda_time(v):
-    m = re.match(r"(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?", v or "")
+    m = re.match(r"(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?", v or "", re.ASCII)
     if not m:
         return None
     y, mo, d, hh, mi = m.groups()

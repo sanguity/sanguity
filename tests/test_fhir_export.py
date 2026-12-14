@@ -669,5 +669,12 @@ class FhirExport(unittest.TestCase):
         self.assertIn("data.json", zipfile.ZipFile(io.BytesIO(r.content)).namelist())
 
 
+class MixedDigits(unittest.TestCase):
+    def test_amount_in_mixed_digits_is_refused_whole(self):   # #1866
+        from server import fhir_export
+        self.assertIsNone(fhir_export._amount("3\u0660 tablets"))
+        self.assertEqual(fhir_export._amount("30 tablets"), (30, "tablets"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -11,13 +11,18 @@ from datetime import datetime
 # dates a file gives that aren't on the calendar ("2026-02-30", "2026-13-01", "T25:00"), noted by real() while a parse
 # that says_impossible_dates runs (#1360: an impossible date was kept as written and the browser moved it to Mar 2)
 _IMPOSSIBLE = contextvars.ContextVar("impossible_dates", default=None)
-_ISO_START = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?")
+_ISO_START = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?)?")
 
 
 def real(s):
     """s, an ISO date or time ("2026-03-01", "2026-03-01T08:30:00-05:00"), when its date and time are on the calendar
     and the clock; None, noted for the parse's warning (says_impossible_dates), when they aren't: never another day
     in its place (#1360). Text that doesn't start with an ISO date is given back as it is, for its reader to judge."""
+    if isinstance(s, str) and re.match(r"\d{4}-?\d{2}", s) and not s.isascii() and re.search(r"[^\x00-\x7f]", s) and any(re.fullmatch(r"\d", c) for c in s if not c.isascii()):
+        seen = _IMPOSSIBLE.get()   # a date in another script's digits (#1866): refused, not stored as written
+        if seen is not None:
+            seen.append(s[:10])
+        return None
     m = _ISO_START.match(s) if isinstance(s, str) else None
     if not m:
         return s
@@ -81,7 +86,7 @@ def iso(s):
     if not s:
         return None
     s = s.strip()
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", s):
         return real(s + "T12:00:00")
     return real(s.replace("Z", "+00:00"))
 
@@ -89,13 +94,13 @@ def iso(s):
 def says_a_date(s):
     """True when s starts with a date written as one ("2026-03-01...", "20260301..."), on the calendar or not: told from
     no date at all, so a warning for an impossible one (says_impossible_dates) isn't said again as "had no date"."""
-    return bool(re.match(r"\d{4}-?\d{2}-?\d{2}", (s or "").strip())) if isinstance(s, str) else False
+    return bool(re.match(r"[0-9]{4}-?[0-9]{2}-?[0-9]{2}", (s or "").strip())) if isinstance(s, str) else False
 
 
 def ymd(s):
     """YYYY-MM-DD from the start of "2026-03-01...", "20260301..." and the like; None when there's no date, or one that
     isn't on the calendar (real)."""
-    m = re.match(r"(\d{4})-?(\d{2})-?(\d{2})", (s or "").strip())
+    m = re.match(r"([0-9]{4})-?([0-9]{2})-?([0-9]{2})", (s or "").strip())
     return real(f"{m.group(1)}-{m.group(2)}-{m.group(3)}") if m else None
 
 
@@ -103,8 +108,8 @@ def ymd(s):
 # vital sign, a medicine's amount): "4.5", "1,234.5", "1.234,5", "4,5", "1'234", ".5", "1.2E-3", "5.0E3". It runs to its
 # end ("1,000" and "3,5" are never 1 and 3), and what it matches is read by number_text, the one reader of a number
 # (#870): nothing else in the importers or the FHIR export turns printed text into a number
-NUMBER = (r"[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?"
-          r"(?![.,'\u00a0\u202f]?\d)")
+NUMBER = (r"(?a:[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?)"
+          r"(?![.,'\u00a0\u202f]?\d)")   # the guard is outside the ASCII group: a value in mixed digits is refused whole
 # a value given as a bound, as reports print one (comparator): "<0.5", "=<5", "≥ 60", Quest's "> OR = 60" (#870)
 BOUNDS = r"<\s*(?:(?i:or)\s*)?=|>\s*(?:(?i:or)\s*)?=|=\s*<|=\s*>|<|>|≤|≥"
 _BOUND = re.compile(rf"\s*({BOUNDS})")
@@ -164,9 +169,9 @@ def number_text(s, decimal_comma=None):
     (False), as is any grouping that can't be one ("1234,500", "12,34.5"). Scientific notation is read in every mode:
     "1.2E-3" is 0.0012, "5,0E3" 5000 where commas can be decimal."""
     s = str(s or "").strip().replace("\u00a0", "").replace("\u202f", "").replace("'", "")
-    if not s or not re.fullmatch(r"[-+]?[\d.,]*\d(?:[eE][-+]?\d+)?|[-+]?[\d.,]*[.,]\d+", s):
+    if not s or not re.fullmatch(r"[-+]?[\d.,]*\d(?:[eE][-+]?\d+)?|[-+]?[\d.,]*[.,]\d+", s, re.ASCII):
         return None
-    thousands = lambda sep: re.fullmatch(rf"[-+]?[1-9]\d{{0,2}}(\{sep}\d{{3}})+", s)   # noqa: E731  "1,250", never "0,500"
+    thousands = lambda sep: re.fullmatch(rf"[-+]?[1-9]\d{{0,2}}(\{sep}\d{{3}})+", s, re.ASCII)   # noqa: E731  "1,250", never "0,500"
     if "," in s and "." in s:   # the last one the decimal mark, the other in thousands: "1,234.5", "1.234,5"
         point, sep = (".", ",") if s.rfind(".") > s.rfind(",") else (",", ".")
         s, frac = s[:s.rfind(point)], s[s.rfind(point) + 1:]
@@ -175,7 +180,7 @@ def number_text(s, decimal_comma=None):
         s = s.replace(sep, "") + "." + frac
     elif "," in s:
         grouped = thousands(",")   # "1,250": in thousands, or 1.25 with a decimal comma
-        if decimal_comma is not None and not decimal_comma and (grouped or re.fullmatch(r"[-+]?\d+,\d{3}", s)):
+        if decimal_comma is not None and not decimal_comma and (grouped or re.fullmatch(r"[-+]?\d+,\d{3}", s, re.ASCII)):
             if not grouped:
                 return None   # "0,500" where a comma before three digits groups thousands: it can't (#859)
             s = s.replace(",", "")
