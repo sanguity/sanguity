@@ -20,6 +20,16 @@ made before were the profile setting keyDocs: move_keydocs() makes them rows onc
 MOVE), at the app's start and before a manage command that checks the key, and settings.put moves a mark stored in that
 setting since (an old page, a settings import, a restore, the demo) as it's stored (move_profile). Nothing else reads
 the setting.
+
+Linked records (documents 3b, #1766). A reference names a record: {"type": "event", "key"} for an event (the key it was
+stored with, edits.event_key), {"type": one of REC_TYPES, "id"} for one Sanguity keeps itself (a bill, a plan year, a
+follow-up, a records request, a medication of the person's own, a journal entry). A row of doc_links is a person's
+only: 'linked' (a link made here) or 'unlinked' (hiding a link Sanguity made); its body, encrypted, is {"doc": the
+document's key, "rec": the reference}. It's found by doc_hash, the document's key_hash (its first record's key, as the
+catalogue's row), and rec_hash, the same keyed hash over the reference's canonical JSON (rec_hash), both kept as they
+are across a rotation of the data key and a re-pull. The links Sanguity made (the records holding the file, the results
+read from it, a typed bill whose file it is) are worked out, never stored. link() and unlink() write the rows, within
+LINKS_MOST a document and PROFILE_LINKS_MOST a profile.
 """
 import base64
 import binascii
@@ -676,6 +686,135 @@ def zip_stream(files, now=None):
         yield sink.take()
     zf.close()
     yield sink.take()
+
+
+# ---------------------------------------------------------------- Linked records (documents 3b)
+
+REC_TYPES = ("bill", "plan", "followup", "request", "med", "journal")   # a record Sanguity keeps itself; "appeal" is reserved
+LINKS_MOST, PROFILE_LINKS_MOST = 200, 20000   # a person's rows (linked and unlinked) a document, and a profile
+NO_REC = "There's no such record in this profile's records."
+REC_WORDS = ("A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a "
+             "journal entry.")
+NO_LINK = "That link isn't one of this document's."
+_REC_TABLES = {"bill": "cost_bills", "plan": "cost_plans", "followup": "followups", "request": "records_requests",
+               "med": "med_entries", "journal": "journal"}
+_HEX32 = re.compile(r"[0-9a-f]{32}")
+
+
+class LinkConflict(CatalogError):
+    """A link there already (409)."""
+
+
+class NotFound(CatalogError):
+    """A record, or a link, this profile's document hasn't (404)."""
+
+
+def canon(ref):
+    """A reference's canonical JSON: keys sorted, no spaces, as typed (it starts with "{", which a source key doesn't)."""
+    return json.dumps(ref, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def rec_hash(db, ref):
+    """The keyed hash a link's record is found by: records.key_hashes over canon(ref), so it stays the same across a
+    rotation of the data key, and a reference never hashes as a record's source key does."""
+    from . import records
+    c = canon(ref)
+    return records.key_hashes(db, [c])[c]
+
+
+def ref_of(db, pid, rec):
+    """A route's {type, id} checked and made the reference a link stores: an event's {"type": "event", "key"} (the key
+    it was stored with, edits.event_key), else {"type", "id"} of the profile's own row (a medication only when it's one
+    of the person's own). CatalogError(REC_WORDS) for what isn't a reference (400); NotFound(NO_REC) for a record this
+    profile hasn't (404), whoever else's it is."""
+    t = rec.get("type") if isinstance(rec, dict) else None
+    rid = rec.get("id") if isinstance(rec, dict) else None
+    if not isinstance(t, str) or t not in ("event", *REC_TYPES) or not _an_id(rid):
+        raise CatalogError(REC_WORDS)
+    if t == "event":
+        try:
+            return {"type": "event", "key": edits.event_key(db, pid, rid)}
+        except edits.EditError:
+            raise NotFound(NO_REC) from None
+    r = db.execute(f"SELECT body FROM {_REC_TABLES[t]} WHERE id=? AND profile_id=?", (rid, pid)).fetchone()
+    if r is None or (t == "med" and not (_dec(r["body"]) or {}).get("own")):
+        raise NotFound(NO_REC)
+    return {"type": t, "id": rid}
+
+
+def link_rows(db, pid, doc_hash=None):
+    """The profile's doc_links rows (only one document's, by its doc_hash, when given), oldest first, each body
+    decrypted once: [{"id", "doc_hash", "rec_hash", "state", "doc" (its key), "rec" (its reference)}]."""
+    sql, args = "SELECT id, doc_hash, rec_hash, body, state FROM doc_links WHERE profile_id=?", [pid]
+    if doc_hash is not None:
+        sql, args = sql + " AND doc_hash=?", args + [doc_hash]
+    out = []
+    for r in db.execute(sql + " ORDER BY created, id", args):
+        body = _dec(r["body"]) or {}
+        out.append({"id": r["id"], "doc_hash": r["doc_hash"], "rec_hash": r["rec_hash"], "state": r["state"],
+                    "doc": body.get("doc"), "rec": body.get("rec")})
+    return out
+
+
+def _link_row(db, pid, dh, h):
+    return db.execute("SELECT id, state FROM doc_links WHERE profile_id=? AND doc_hash=? AND rec_hash=?", (pid, dh, h)).fetchone()
+
+
+def _room(db, pid, dh):
+    """CatalogError, in words, when one more row would be past LINKS_MOST for the document or PROFILE_LINKS_MOST for
+    the profile."""
+    if db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=? AND doc_hash=?", (pid, dh)).fetchone()[0] >= LINKS_MOST:
+        raise CatalogError(f"A document links to at most {LINKS_MOST:,} records.")
+    if db.execute("SELECT COUNT(*) FROM doc_links WHERE profile_id=?", (pid,)).fetchone()[0] >= PROFILE_LINKS_MOST:
+        raise CatalogError(f"A profile keeps at most {PROFILE_LINKS_MOST:,} links between documents and records.")
+
+
+def _add_link(db, pid, dh, h, doc_key, ref, state, by):
+    from . import records
+    _room(db, pid, dh)
+    db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created_by, created) VALUES(?, ?, ?, ?, ?, ?, ?)",
+               (pid, dh, h, records._enc({"doc": doc_key, "rec": ref}), state, by, dbm.now()))
+
+
+def link(db, pid, doc_key, ref, by, made):
+    """The document of the record key doc_key (its first record's, as first_event gives it) linked to the record of
+    the reference ref (ref_of's). made: whether Sanguity made this link itself (Task 2's listing tells). A link the
+    import made that a person hid (an 'unlinked' row) is shown again, the row deleted (Unlink's Undo); a link there
+    already, made by Sanguity or a person, is LinkConflict; else a person's 'linked' row is written (by: who), within
+    LINKS_MOST and PROFILE_LINKS_MOST. Returns the record's rec_hash. Moves the records' revision. Call inside a
+    transaction; raises CatalogError, writing nothing."""
+    from . import records
+    dh, h = key_hash(db, doc_key), rec_hash(db, ref)
+    r = _link_row(db, pid, dh, h)
+    if r is not None and r["state"] == "unlinked":
+        db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))
+    elif r is not None or made:
+        raise LinkConflict("That record is linked to this document already.")
+    else:
+        _add_link(db, pid, dh, h, doc_key, ref, "linked", by)
+    records._bump(db, pid)
+    return h
+
+
+def unlink(db, pid, doc_key, h, made, by=None):
+    """The document of the record key doc_key's link to the record of rec_hash h taken off: a person's ('linked' row)
+    deleted; else one Sanguity made (made: that link, {"h", "rec": its reference}, Task 2's) hidden by an 'unlinked'
+    row, within the caps. Returns whether it was the import's. NotFound(NO_LINK) when it's neither. Moves the records'
+    revision. Call inside a transaction; raises CatalogError, writing nothing."""
+    from . import records
+    dh = key_hash(db, doc_key)
+    if not isinstance(h, str) or not _HEX32.fullmatch(h):
+        raise NotFound(NO_LINK)
+    r = _link_row(db, pid, dh, h)
+    if r is not None and r["state"] == "linked":
+        db.execute("DELETE FROM doc_links WHERE id=?", (r["id"],))
+        records._bump(db, pid)
+        return False
+    if r is not None or not isinstance(made, dict) or made.get("h") != h or not isinstance(made.get("rec"), dict):
+        raise NotFound(NO_LINK)
+    _add_link(db, pid, dh, h, doc_key, made["rec"], "unlinked", by)
+    records._bump(db, pid)
+    return True
 
 
 # ---------------------------------------------------------------- Export everything and loading it (documents 3's Task 9)
