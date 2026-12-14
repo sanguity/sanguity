@@ -11662,6 +11662,42 @@ def doc_links_record_check(check, browser, base, cookies):
         check("…a viewer of the profile sees the follow-up's three documents, with no + Attach a document and no Unlink in the page; the "
               "journal note, with none, no Documents",
               len(seen[0]) == 3 and not any(r[2] for r in seen[0]) and seen[1] is False and seen[2] == 0 and none_seen == 0, [seen, none_seen])
+
+        # ---- the Documents page: a document with every link gone says "Not linked to any record", and the Linked facet
+        rid = docs[titles[1]]
+        gone = js(f"""async () => {{ const j = await (await api('profiles/{pid}/documents')).json(), out = [];
+            for (const l of j.docs.find(d => d.doc === {json.dumps(rid)}).links)
+              out.push((await api(`profiles/{pid}/documents/{rid}/links/${{l.h}}`, {{method: 'DELETE'}})).status);
+            return out; }}""")
+        page.goto(base + f"/?profile={pid}#documents")
+        page.reload()   # (the address may differ by its # alone, which loads nothing)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && document.querySelectorAll('#docList .doc-row').length === 3", timeout=20000)
+        listed = "[...document.querySelectorAll('#docList .doc-t')].map(t => t.textContent).sort()"
+        chips = js("""[...document.querySelectorAll('#docList li')].map(li => (u => [li.querySelector('.doc-t').textContent, u?.textContent || null,
+            u ? [!!u.closest('.doc-m'), u.previousElementSibling?.className] : null])(li.querySelector('.doc-unlinked')))""")
+        facet = js("(b => b && [b.closest('fieldset').querySelector('legend').textContent, b.labels[0].textContent])(document.getElementById('docF-linked-none'))")
+        page.check("#docF-linked-none")
+        only = [js(listed), js("document.getElementById('docFilterBtn').textContent")]
+        js("docClear()")
+        cleared = [js(listed), js("document.getElementById('docF-linked-none').checked")]
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Documents, Not linked to any record, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(400)
+        found += phone_fits(page, "Documents, Not linked to any record, 320 px")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        mine = next((c for c in chips if c[0] == titles[1]), None)
+        check("…the Documents page: a document with every link gone stays listed and says “Not linked to any record” after “In the Inbox”, "
+              "outside its date line, the others not; the Linked facet's one choice shows only it, and Clear filters takes it off; axe light "
+              "and dark, 320 px",
+              gone and all(x == 200 for x in gone) and mine == [titles[1], "Not linked to any record", [False, "doc-inbox"]]
+              and sum(1 for c in chips if c[1]) == 1 and facet == ["Linked", "Not linked to any record (1)"]
+              and only == [[titles[1]], "Filters (1)"] and cleared == [["letter 1766r", "note 1766r", "receipt 1766r"], False] and not found,
+              [gone, chips, facet, only, cleared, found])
     except Exception as e:
         check("A record's Documents (documents 3b, #1766) ran", False, stopped(e))
     finally:
