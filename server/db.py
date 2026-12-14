@@ -1484,9 +1484,9 @@ SCHEMA = [
     # version 65 (DOC-2, documents 3, #1401): the documents' catalogue. doc_catalog: one row a document, the person's
     # Kind, From, tags, note, Kept at and whether it's filed (body, encrypted JSON), found by a keyed hash of its
     # record's key (records.key_hashes of edits.key_of), as cost_marks are, so a re-pull or an undo-and-redo keeps it;
-    # the key itself encrypted beside it (Export everything carries it; nothing moves a row when a record's key changes,
-    # as edits.follow_rebuild and records.rekey_stamped move an edit's, a follow-up). doc_tags: a profile's tags, the name encrypted, the
-    # colour an index into the tag set (0-11). doc_links: links between a document and other records (linked records,
+    # the key itself encrypted beside it (Export everything carries it; edits.follow_rebuild and records.rekey_stamped
+    # move a row with the edits when a record's key changes, doccat.move_keys, #1879). doc_tags: a profile's tags, the
+    # name encrypted, the colour an index into the tag set (0-11). doc_links: links between a document and other records (linked records,
     # a later slice), keyed hashes of both, the pair encrypted; 'unlinked' only hides a link an import made. All go with
     # the profile. The marker: the Key documents' move from the keyDocs setting into the catalogue hasn't run yet (it
     # needs the key, so start-up does it, doccat.move_keydocs, and clears it).

@@ -308,6 +308,74 @@ class Catalog(unittest.TestCase):
         self.assertEqual(self.served(e["title"])["doc"], before[1])
         self.assertEqual(doccat.tags(db, self.pid), [{"id": self.t1, "name": "Dental", "colour": 3}])
 
+    def test_a_rebuild_moves_the_row_with_the_corrections(self):   # #1879
+        """A rebuild of the setup build that retitles a keyless document moves its corrections to its new content key
+        (edits.follow_rebuild); its catalogue row moves with them, so it keeps its Kind, From, tags, note and Kept at."""
+        pid = prof.create_profile(db, "Kim (fictional)", owner_id=ROBIN["id"])
+        scan = {"id": 1, "t": DAY + "T14:00:00", "k": "document", "title": "Scan 0100"}
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "build-a"), [scan], {"scan.pdf": b"%PDF-1.4 a fictional scan"}),
+                            origin="build")
+        e = self.served("Scan 0100", pid)
+        body = {"kind": "letter", "from": "Dr. Lin (fictional)", "tags": [], "note": "Typed in.", "kept": "blue folder", "filed": True}
+        with dbm.transaction(db):
+            doccat.put(db, pid, edits.key_of(e), body, None)
+            edits.add(db, pid, ROBIN["id"], "rename", e["id"], title="Referral letter")
+            records._bump(db, pid)
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "build-b"), [{**scan, "title": "Scan 0100 (rebuilt)"}],
+                                             {"scan.pdf": b"%PDF-1.4 a fictional scan"}), origin="build")
+        again = self.served("Referral letter", pid)   # the correction followed it
+        self.assertEqual(again["doc"], body)
+        self.assertIsNone(doccat.row(db, pid, edits.key_of(e)), "nothing left under the old key")
+        now = edits.content_key("document", scan["t"], "Scan 0100 (rebuilt)")   # its new key, as imported
+        self.assertNotEqual(now, edits.key_of(e))
+        self.assertEqual(doccat.row(db, pid, now)["body"], body)
+
+    def test_a_rekey_moves_the_row_with_the_corrections(self):   # #1879
+        """records.rekey_stamped keys a record saved before #1022 by its stable source, moving its corrections; its
+        catalogue row moves with them."""
+        pid = prof.create_profile(db, "Ari (fictional)", owner_id=ROBIN["id"])
+        stamped = "fhir:http://a.example/fhir#req-7|DocumentReference/dr-7"
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "stamped-set"),
+                                             [{"id": 1, "t": DAY + "T15:00:00", "k": "document", "title": "Discharge papers", "key": stamped}],
+                                             {"papers.pdf": b"%PDF-1.4 fictional papers"}))
+        e = self.served("Discharge papers", pid)
+        self.assertEqual(edits.key_of(e), stamped)
+        body = {"kind": "report", "from": "General Hospital (fictional)", "tags": [], "note": "Two pages.", "kept": "drawer", "filed": True}
+        with dbm.transaction(db):
+            doccat.put(db, pid, stamped, body, None)
+            edits.add(db, pid, ROBIN["id"], "rename", e["id"], title="Discharge summary")
+            records._bump(db, pid)
+        dbm.meta_set(db, records.STAMPED_KEYS, "1")
+        self.assertGreater(records.rekey_stamped(db), 0)
+        again = self.served("Discharge summary", pid)   # the correction followed it
+        self.assertEqual(edits.key_of(again), "fhir:DocumentReference/dr-7")
+        self.assertEqual(again["doc"], body)
+        self.assertIsNone(doccat.row(db, pid, stamped), "nothing left under the old key")
+        r = db.execute("SELECT key FROM doc_catalog WHERE profile_id=?", (pid,)).fetchone()
+        self.assertTrue(r["key"].startswith(crypto.FIELD), "the moved key sealed")
+        self.assertEqual(crypto.dec(r["key"]), "fhir:DocumentReference/dr-7")
+    def test_a_move_onto_a_row_already_there_leaves_no_orphan(self):   # #1879 (review)
+        """A row (and a link) already under the record's new key wins; the one under the old key is deleted, so it isn't
+        counted among the tags or key documents nor carried by Export everything."""
+        pid = prof.create_profile(db, "Noa (fictional)", owner_id=ROBIN["id"])
+        stamped, plain = "fhir:http://a.example/fhir#req-8|DocumentReference/dr-8", "fhir:DocumentReference/dr-8"
+        prof.import_dataset(db, pid, dataset(os.path.join(TMP, "clash-set"),
+                                             [{"id": 1, "t": DAY + "T16:00:00", "k": "document", "title": "Referral", "key": stamped}],
+                                             {"referral.pdf": b"%PDF-1.4 a fictional referral"}))
+        newer = {"kind": "letter", "note": "The newer row.", "filed": True}
+        h = records.key_hashes(db, [stamped, plain])
+        with dbm.transaction(db):
+            doccat.put(db, pid, stamped, {"kind": "key", "keyKind": "dnr", "note": "The old row.", "filed": True}, None)
+            doccat.put(db, pid, plain, newer, None)
+            for doc in (stamped, plain):
+                db.execute("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, ?, 'r1', ?, 'linked', 0)",
+                           (pid, h[doc], records._enc({"doc": doc, "rec": "r1"})))
+        dbm.meta_set(db, records.STAMPED_KEYS, "1")
+        self.assertGreater(records.rekey_stamped(db), 0)
+        self.assertEqual(doccat.rows(db, pid), {h[plain]: newer}, "the newer row wins, the old one gone")
+        self.assertEqual(self.served("Referral", pid)["doc"], {**newer, "tags": []})
+        links = [(r["doc_hash"], records._dec(r["body"])) for r in db.execute("SELECT doc_hash, body FROM doc_links WHERE profile_id=?", (pid,))]
+        self.assertEqual(links, [(h[plain], {"doc": plain, "rec": "r1"})])
 
 H = {"X-Sanguity": "1"}
 # (lead ruling F2) the emergency card's suggestions for Move's two marks, read on dev at d1a531fe (before the catalogue),
