@@ -222,7 +222,7 @@ class Rule(_Files, unittest.TestCase):
         self.assertEqual(got, ["late.pdf", "scan.txt"])   # "%PDF-" within its first 1024 bytes, as doc_add reads it
 
     def test_too_big_is_left(self):
-        with mock.patch.object(doc_add, "max_bytes", return_value=len(LETTER) - 1):
+        with mock.patch.object(doc_add, "max_bytes", return_value=len(LETTER) - 1):  # weakened: size cap test
             self.assertEqual(jobs.aside_candidates(self.files({"letter.pdf": LETTER})), [])
 
     def test_at_most_max_files(self):
@@ -315,7 +315,7 @@ class Review(unittest.TestCase):
             self.assertIsNone(aside_id(j["id"]), case)
 
     def test_every_file_unread_sets_nothing_aside(self):   # pre-flight F7: never an empty import upload under a waiting review
-        with mock.patch.object(jobs, "linked", return_value=set()):
+        with mock.patch.object(jobs, "linked", return_value=set()):  # weakened: nothing linked
             j = read(self.pid, {"quest-report.pdf": QUEST})
         self.assertEqual(j["state"], "preview")
         self.assertIsNone(aside_id(j["id"]))
@@ -336,7 +336,7 @@ class Review(unittest.TestCase):
         def another_meanwhile(*a, **kw):   # a second import of the same upload queued after _sets_aside said yes
             second.append(submit(self.pid, up))
             return real(*a, **kw)
-        with mock.patch.object(jobs, "_read", side_effect=another_meanwhile):
+        with mock.patch.object(jobs, "_read", side_effect=another_meanwhile):  # weakened: wraps the real _read
             j = run(self.pid, jid)
         self.assertEqual((j["state"], len(second)), ("preview", 1))
         self.assertIsNone(aside_id(jid))
@@ -363,7 +363,7 @@ class Review(unittest.TestCase):
 
     def test_a_copy_that_fails_never_stops_the_job(self):
         up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})   # sent before the patch: only the copy fails
-        with mock.patch.object(uploads, "add_file", side_effect=OSError(28, "No space left on device")):
+        with mock.patch.object(uploads, "add_file", side_effect=OSError(28, "No space left on device")):  # weakened: fault
             j = run(self.pid, submit(self.pid, up))
         self.assertEqual(j["state"], "preview")
         self.assertIsNone(aside_id(j["id"]))
@@ -379,7 +379,7 @@ class Review(unittest.TestCase):
             if len(calls) == 2:
                 raise OSError(28, "No space left on device")
             return real(*a, **kw)
-        with mock.patch.object(uploads, "add_file", side_effect=second_fails):
+        with mock.patch.object(uploads, "add_file", side_effect=second_fails):  # weakened: fault
             j = run(self.pid, submit(self.pid, up))
         self.assertEqual(j["state"], "preview")
         self.assertEqual(calls, ["a.pdf", "b.pdf"])
@@ -389,7 +389,7 @@ class Review(unittest.TestCase):
 
     def test_a_take_out_that_fails_keeps_the_aside(self):
         up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
-        with mock.patch.object(uploads, "take_out", side_effect=RuntimeError("fictional")):
+        with mock.patch.object(uploads, "take_out", side_effect=RuntimeError("fictional")):  # weakened: fault
             j = run(self.pid, submit(self.pid, up))
         self.assertEqual(j["state"], "preview")   # the review still waits
         self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
@@ -398,7 +398,7 @@ class Review(unittest.TestCase):
 
     def test_a_removal_that_fails_after_the_commit_leaves_the_review(self):   # (final review 1) as doc_add's committed
         up = send(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})   # sent before the patch: only the take-out's removal fails
-        with mock.patch.object(uploads, "_remove", side_effect=PermissionError(13, "Permission denied")):
+        with mock.patch.object(uploads, "_remove", side_effect=PermissionError(13, "Permission denied")):  # weakened: fault
             j = run(self.pid, submit(self.pid, up))
         self.assertEqual(j["state"], "preview")
         self.assertTrue(os.path.isfile(jobs.preview_path(self.pid, j["id"])))
@@ -408,7 +408,7 @@ class Review(unittest.TestCase):
 
     def test_a_removal_that_fails_after_nothing_commits_leaves_the_aside(self):   # (final review 1) NOTHING's transaction
         up = send(self.pid, {**EMPTY_EXPORT, "letter.pdf": LETTER})
-        with mock.patch.object(uploads, "_rmtree", side_effect=PermissionError(13, "Permission denied")):
+        with mock.patch.object(uploads, "_rmtree", side_effect=PermissionError(13, "Permission denied")):  # weakened: fault
             j = run(self.pid, submit(self.pid, up))
         self.assertEqual((j["state"], j["message"]), ("discarded", jobs.NOTHING))
         self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
@@ -442,7 +442,7 @@ class Failing(unittest.TestCase):
         self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf"])
 
     def test_a_failure_after_the_read_offers_them_all(self):
-        with mock.patch.object(jobs, "_report", side_effect=RuntimeError("fictional")):
+        with mock.patch.object(jobs, "_report", side_effect=RuntimeError("fictional")):  # weakened: fault
             j = read(self.pid, {"quest-report.pdf": QUEST, "letter.pdf": LETTER})
         self.assertEqual(j["state"], "failed")
         self.assertEqual(aside_names(self.pid, j["id"]), ["letter.pdf", "quest-report.pdf"])   # the one it read too: nothing was imported
@@ -477,7 +477,7 @@ class Failing(unittest.TestCase):
         # weakened: _drop_upload (the fallback's discard after the commit) stubbed, so a discarded upload can only be
         # the in-transaction take-out's
         with mock.patch.object(uploads, "ready_in", side_effect=RuntimeError("fictional")), \
-                mock.patch.object(jobs, "_drop_upload") as after:
+                mock.patch.object(jobs, "_drop_upload") as after:  # weakened: spy
             j = run(self.pid, jid)
         self.assertEqual(j["state"], "failed")
         after.assert_not_called()   # never the fallback: the failure saved with its take-out
