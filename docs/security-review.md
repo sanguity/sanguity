@@ -111,7 +111,7 @@ check changes without updating the list, and it exercises this table against a l
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
 | Reading a document's lab results (#1672, `POST …/documents/{doc}/read-results`): a copy of the document made an upload and read in the background as any import, to its review; the open logged as any | No | Start | Start | No (404) | No | No |
 | Adding and deleting documents (#1400, `POST …/documents/add`, `DELETE …/documents/{doc}`): the files of an upload of the profile added as documents, each an import of its own; a document added on its own deleted with every copy of it | No (403) | Add and delete | Add and delete | No (404) | No | No |
-| The documents' catalogue (#1401: `PUT …/documents/{doc}/details`, `POST …/documents/bulk`, `…/doc-tags`, `GET …/doc-zip`) | Read, download | Read, change | Read, change | No (404) | No | No |
+| The documents' catalogue (#1401: `PUT …/documents/{doc}/details`, `POST …/documents/bulk`, `…/doc-tags`, `GET …/doc-zip`; #1766: `…/documents/{doc}/links`) | Read, download | Read, change | Read, change | No (404) | No | No |
 | Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (64 KB a request at nginx; each ref at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
 | A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
@@ -1170,6 +1170,25 @@ plain on purpose (`AtRest`).
   (`test_two_named_and_numbered` and `test_zip_names_are_the_servers` for names and stored or deflated types,
   `test_zip_names_numbered`, `test_each_is_logged_opened_once`, `test_streamed_a_piece_at_a_time`, `test_refusals`,
   `test_a_missing_file`).
+- **Linked records (#1766).** Editors and owners link a document to a record (`POST …/documents/{doc}/links`,
+  `{rec: {type, id}}`) and unlink it (`DELETE …/documents/{doc}/links/{rec_hash}`), `need(..., "editor")` in each route
+  before anything is read: a viewer 403, an account the profile isn't shared with 404, no session 401; hidden in the
+  demo, not on the sharing port, CSRF by `main.guard`. Everyone the profile is shared with reads the links in
+  `GET …/documents` (each document's `links`); they're never in the served records or a share link. The document must
+  be this profile's (`doccat.first_event`) and the record too (`doccat.ref_of`: an event by its id, a bill, plan year,
+  follow-up, records request, own medication or journal entry by a row `WHERE id=? AND profile_id=?`); another
+  profile's, admins' included, is 404 in words, the same as a made-up one, so nothing says whether it exists. What
+  isn't a record is 400 in words; a link there already 409. The URL names a record only by `rec_hash`, a keyed hash
+  (pepper) of its reference, never a title or a key; one that isn't 32 hex, or isn't one of this document's links, is
+  404. The links Sanguity made (the records holding the file, results read from it, a typed bill's file) are worked out
+  with the records, never stored and never taken from the request: Unlink rebuilds the reference from the record the
+  listing names (`routes_doccat._made`) and checks its hash before hiding it with an `unlinked` row; a person's row is
+  `linked`. Rows' bodies (`{doc, rec}`) are sealed; `doc_hash`, `rec_hash` and `state` plain. At most 200 rows a
+  document and 20,000 a profile, refused in words. Logged as counts (`documents` {"change": "link" | "unlink",
+  "count": 1, "import"?: true}), never a title, key or reference. **Tests:** `tests/test_doc_links.py` the class
+  `Routes` (`test_roles`, `test_foreign_ids_are_404`, `test_bad_references_in_words`, `test_undo_both_ways`,
+  `test_made_is_the_servers`, `test_already_linked_is_409`, `test_viewer_sees_links`); the class `Rows`;
+  `tests/test_security_refresh.py` `Reach.test_linking_a_document_is_an_editors`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of

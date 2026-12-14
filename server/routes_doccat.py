@@ -36,6 +36,22 @@
                                                         than 2000 files with those (doccat.ZIP_FILES_MOST), 404 for an id
                                                         not the profile's (naming none) or a file gone
 
+  POST   /api/profiles/{pid}/documents/{doc}/links      editors and up: the document linked to a record, {rec: {type,
+                                                        id}} (an event by its served id; a bill, plan year, follow-up,
+                                                        records request, medication of the person's own or journal entry
+                                                        by its row's), the profile's only (201; 404 for a document or a
+                                                        record not the profile's, 400 for what isn't a record, 409 for a
+                                                        link there already); a link from the import a person hid is shown
+                                                        again (Unlink's Undo)
+  DELETE /api/profiles/{pid}/documents/{doc}/links/{rec_hash}   editors and up: the link to the record of rec_hash (32 hex,
+                                                        else 404) taken off: a person's deleted, one Sanguity made hidden
+                                                        (worked out here from the records, never from the request);
+                                                        404 "That link isn't one of this document's." otherwise
+                                                        Both are logged as a count ({"change": "link" | "unlink",
+                                                        "count": 1, "import"?: true}), each is the other's Undo, and
+                                                        each answers with the records and the document's links after
+                                                        ({"links": [...]}, as GET …/documents lists them)
+
 A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
 catalogue a document, however many records link to it.
 """
@@ -204,6 +220,74 @@ def restore_doc_tag(pid: int, tid: int, body: TagRestore, request: Request, s=De
         raise HTTPException(400, doccat.NO_TAG)
     tag = _tag_write(db, s, pid, request, lambda: doccat.restore_tag(db, pid, body.undo.model_dump()))
     return with_records(db, pid, {"tag": tag}, 201)
+
+
+class RecRef(BaseModel):
+    """A record as the page names it: its type and its id (an event's served id). What isn't one is doccat.ref_of's to
+    say in words (400); only the shape is checked here."""
+    type: constr(max_length=20)
+    id: StrictInt
+
+
+class LinkBody(BaseModel):
+    rec: RecRef
+
+
+def _doc_links(db, pid, doc):
+    """The document's links as the listing gives them (records.document_list, kept with the records), or []."""
+    got = records.document_list(db, pid)
+    return [dict(x) for x in ((got[1] if got else {}).get(doc) or {}).get("links") or []]
+
+
+def _made(db, pid, doc, h):
+    """The link Sanguity made of the document to the record of rec_hash h, as unlink takes it ({"h", "rec"}), worked
+    out from the records alone: the listing's link from the import of that h, its reference rebuilt from the record it
+    names (an event's key as stored, edits.event_key; a bill's id) and its hash checked again. None when there's none."""
+    x = next((x for x in _doc_links(db, pid, doc) if x["h"] == h and x.get("from") == "import" and "id" in x), None)
+    if x is None:
+        return None
+    try:
+        ref = {"type": "event", "key": edits.event_key(db, pid, x["id"])} if x["type"] == "event" else \
+              {"type": x["type"], "id": x["id"]} if x["type"] == "bill" else None
+    except edits.EditError:
+        return None
+    return {"h": h, "rec": ref} if ref is not None and doccat.rec_hash(db, ref) == h else None
+
+
+def _link_status(x):
+    return 409 if isinstance(x, doccat.LinkConflict) else 404 if isinstance(x, doccat.NotFound) or str(x) == doccat.NO_SUCH else 400
+
+
+@router.post("/api/profiles/{pid}/documents/{doc}/links", status_code=201)
+def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        with dbm.transaction(db):
+            key = edits.key_of(doccat.first_event(db, pid, doc))
+            ref = doccat.ref_of(db, pid, body.rec.model_dump())
+            h = doccat.rec_hash(db, ref)
+            made = any(x["h"] == h and x.get("from") == "import" for x in _doc_links(db, pid, doc))
+            doccat.link(db, pid, key, ref, s["id"], made)
+            activity.log(db, "documents", s, pid, {"change": "link", "count": 1}, _client_ip(request))
+    except doccat.CatalogError as x:
+        raise HTTPException(_link_status(x), str(x)) from None
+    return with_records(db, pid, {"links": _doc_links(db, pid, doc)}, 201)
+
+
+@router.delete("/api/profiles/{pid}/documents/{doc}/links/{rec_hash}")
+def unlink_doc(pid: int, doc: str, rec_hash: str, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    if not re.fullmatch(r"[0-9a-f]{32}", rec_hash):
+        raise HTTPException(404, doccat.NO_LINK)
+    try:
+        with dbm.transaction(db):
+            key = edits.key_of(doccat.first_event(db, pid, doc))
+            hid = doccat.unlink(db, pid, key, rec_hash, _made(db, pid, doc, rec_hash), s["id"])
+            activity.log(db, "documents", s, pid, {"change": "unlink", "count": 1, **({"import": True} if hid else {})},
+                         _client_ip(request))
+    except doccat.CatalogError as x:
+        raise HTTPException(_link_status(x), str(x)) from None
+    return with_records(db, pid, {"links": _doc_links(db, pid, doc)})
 
 
 @router.get("/api/profiles/{pid}/doc-zip")

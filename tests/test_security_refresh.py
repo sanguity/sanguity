@@ -149,6 +149,8 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/doc-tags"): (USER, "viewer"),   # documents 3 (#1401): the profile's document tags
     ("POST", "/api/profiles/{pid}/doc-tags"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-tags/{tid}/restore"): (USER, "editor"),
+    ("POST", "/api/profiles/{pid}/documents/{doc}/links"): (USER, "editor"),   # documents 3b (#1766): a document linked to a record
+    ("DELETE", "/api/profiles/{pid}/documents/{doc}/links/{rec_hash}"): (USER, "editor"),   # documents 3b (#1766): and unlinked
     ("GET", "/api/profiles/{pid}/doc-zip"): (USER, "viewer"),   # documents 3 (#1401): several documents as one zip
     ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): (USER, "editor"),   # (#1672) a scanned read's decisions
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): (USER, "editor"),   # (#1672) a page's sealed picture
@@ -415,6 +417,18 @@ class Reach(unittest.TestCase):
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
         r = self.status("eddie", f"/api/profiles/{self.pid}/documents/no-such-document/details", "PUT", json={"note": "n"})
         self.assertEqual((r.status_code, r.json()["detail"]), (404, "There's no such document in this profile's records."))
+
+    def test_linking_a_document_is_an_editors(self):   # documents 3b (#1766): a viewer 403, a stranger 404, no session 401
+        base = f"/api/profiles/{self.pid}/documents/no-such-document/links"
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the document
+            r = self.status(who, base, "POST", json={"rec": {"type": "followup", "id": 1}})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            r = self.status(who, base + "/" + "0" * 32, "DELETE")
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+        r = self.status("eddie", base, "POST", json={"rec": {"type": "followup", "id": 1}})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "There's no such document in this profile's records."))
+        r = self.status("eddie", base + "/not-a-hash", "DELETE")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "That link isn't one of this document's."))
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

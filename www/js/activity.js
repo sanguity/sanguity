@@ -68,7 +68,9 @@ const WHAT = {
   disconnect: d => d.ended ? `lost access to ${d.source} (the vendor ended it)` : `disconnected ${d.source}` + (d.removed ? `, removing ${d.removed} import${d.removed === 1 ? "" : "s"}` : ""),
   documents: d => d.change === "delete" ? "deleted a document" : d.change === "details" ? "changed a document's details"
     : d.change === "bulk" ? `changed ${d.count} documents` : d.change === "tag" ? "changed the document tags"
-    : d.count === 1 ? "added a document" : `added ${d.count} documents`,   // documents 2 (#1400), 3 (#1401): counts only
+    : d.change === "link" ? "linked a document to a record"
+    : d.change === "unlink" ? (d.import ? "unlinked a document from the record it came with" : "unlinked a document from a record")
+    : d.count === 1 ? "added a document" : `added ${d.count} documents`,   // documents 2 (#1400), 3 (#1401), 3b (#1766): counts only
   followup: d => ({add: "noted a follow-up", done: "marked a follow-up done", undone: "marked a follow-up not done", delete: "removed a follow-up"}[d.change] || "changed a follow-up"),   // (#1138)
   request: d => ({add: "logged a records request", change: "changed a records request", link: "linked a records request to an import",
     unlink: "unlinked a records request from its import", delete: "removed a records request"}[d.change] || "changed a records request"),   // (#1133)
@@ -159,7 +161,7 @@ const FILTERS = [["", "Everything"], ["view", "Opened the records"], ["document"
   ["export", "Exports"], ["upload", "Uploads"], ["discard", "Cancelled imports"], ["undo", "Undone imports"], ["edit", "Edits"],
   ["outside", "Outside connections"], ["settings", "Settings"], ["connect", "Connected sources"], ["calendar", "Calendar feeds"],
   ["journal", "Journal"], ["summary", "Visit summaries"], ["emergency", "Emergency cards"], ["source", "Renamed imports"], ["link", "Share links"], ["insurance", "Insurance cards"],
-  ["documents", "Documents added, changed or deleted"]];
+  ["documents", "Documents added, changed, linked or deleted"]];
 /* (#1687) the kinds in a few groups, each chosen whole (GET …/activity?group=) or by one of its kinds above; the same
    groups as the server's activity.FILTER_GROUPS, each of a profile's kinds in one */
 const ACT_GROUPS = [["records", "Records", ["view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request"]],
