@@ -130,7 +130,10 @@ class Api(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
             name = next(n for n in z.namelist() if n.endswith("settings.json"))
-            self.assertEqual(json.loads(z.read(name)).get("keyDocs"), {"fhir:DocumentReference/ad-1": {"kind": "dnr", "kept": "fridge door"}})
+            # (owner question 2b, documents 3, #1401) the mark is the catalogue's: data.json's docCatalog
+            self.assertEqual(json.loads(z.read("data.json")).get("docCatalog"),
+                             [{"key": "fhir:DocumentReference/ad-1", "kind": "key", "keyKind": "dnr", "kept": "fridge door", "filed": True}])
+            self.assertEqual(json.loads(z.read(name)).get("keyDocs", {}), {}, "the setting holds no mark (unset: its default, {})")
 
     def test_3_a_document_without_a_source_key_keeps_its_mark_through_corrections(self):   # #1190
         """Records without source keys (the setup build's, the demo's): a mark stays on its document once it's renamed or
