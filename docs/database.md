@@ -241,7 +241,8 @@ a document to the records it's about: keyed hashes of both (`doc_hash`, the cata
 first record's key; `rec_hash`, `doccat.rec_hash` of the record's reference: an event's key, or the type and id of a
 bill, plan year, follow-up, records request, medication of the person's own or journal entry), the pair in `body`,
 encrypted, and `state` (`linked`, a person's link, or `unlinked` to hide a link Sanguity made from the records, which
-are worked out, never stored). A re-pull keeps them (both hashes follow keys, not ids); a person's Remove of an own
+are worked out, never stored). A re-pull keeps them (both hashes follow keys, not ids), and a rebuild or re-key moves
+both its sides with the corrections, `doccat.move_keys`; a person's Remove of an own
 record or a document's Delete takes its rows, an import undone keeps them. Export everything carries them
 (`docLinks`), and loading it puts them back, an own record's onto the row written for it (one whose record the export
 doesn't bring is dropped and counted). The step also sets the `meta` marker `keydocs_moved`: the Key
