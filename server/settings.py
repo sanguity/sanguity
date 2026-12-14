@@ -1262,7 +1262,7 @@ define("journal.groups", "journal", "Symptom groups", [], _groups_check, kind="g
 
 # ---------------------------------------------------------------- #1135 key documents (server/keydocs.py)
 # Not on the Settings screen: a document's drawer marks it. Sealed: what a document is, and where it's kept, are health
-# information. The records carry the marks (keydocs.annotate), so a change moves their revision.
+# information. The records carry the marks (doccat.annotate, #1401), so a change moves their revision.
 from . import keydocs as _keydocs
 
 

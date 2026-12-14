@@ -11,7 +11,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, edits, keydocs, records, settings
+from . import activity, db as dbm, doccat, edits, keydocs, records, settings
 from .main import _client_ip, get_db, need, user
 from .routes_edits import with_records
 
@@ -36,7 +36,7 @@ def _key(db, pid, eid):
 
 def _save(db, s, pid, request, change):
     with dbm.transaction(db):
-        have = dict(keydocs.marks(db, pid))
+        have = dict(doccat._setting_marks(db, pid))   # (#1401) the setting's own: never the catalogue's rows copied into it
         change(have)
         try:
             settings.put(db, KEY, have, "profile", pid, by=s["id"])
