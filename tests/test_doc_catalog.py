@@ -1112,5 +1112,167 @@ class Tags(unittest.TestCase):
         self.assertEqual(len(doccat.tags(db, self.pid)), 200)
 
 
+class BulkRoute(unittest.TestCase):
+    """(Task 7) POST …/documents/bulk: several documents tagged, re-kinded, given a From or filed at once; each
+    document's row changed only in what the bulk says, filed; a document gone since the page loaded counted as
+    missing, never written; Key document refused (one at a time, with its legal kind); at most 500 (lead ruling F8: in
+    words, 400); logged once, as a count."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not ROBIN:
+            ROBIN["id"] = accounts.create(db, "robin", password=DETAILS_PW)[0]
+        cls.uid = {"robin": ROBIN["id"]}
+        for n in ("eddie", "vera", "stan"):
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r["id"] if r else accounts.create(db, n, password=DETAILS_PW)[0]
+        cls.who = {"id": ROBIN["id"], "username": "robin"}
+        cls.pid = prof.create_profile(db, "Bo (fictional)", owner_id=cls.uid["robin"])
+        for n, role in DETAILS_ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[n], cls.pid, role))
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "bulk-set"),
+                            [{"id": n, "t": DAY + f"T0{n}:00:00", "k": "letter", "title": f"Bulk letter {n}", "key": f"fhir:DocumentReference/bk-{n}"}
+                             for n in (1, 2, 3)],
+                            {f"bulk{n}.pdf": f"%PDF-1.4 a fictional bulk letter {n}".encode() for n in (1, 2, 3)}))
+        listed = documents.listing(db, cls.pid)["docs"]
+        cls.three = [d["doc"] for d in sorted(listed, key=lambda d: d["events"][0])]
+        cls.theirs = prof.create_profile(db, "Stan's bulk (fictional)", owner_id=cls.uid["stan"])
+        cls.c = {}
+        for n in DETAILS_ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": DETAILS_PW}, headers=H)
+            assert r.status_code == 200, r.text
+            cls.c[n] = c
+
+    def setUp(self):   # each test from two tags of the profile's, one of stan's, and no catalogue
+        with dbm.transaction(db):
+            for t in ("doc_tags", "doc_catalog"):
+                db.execute(f"DELETE FROM {t} WHERE profile_id IN (?, ?)", (self.pid, self.theirs))
+            db.execute("DELETE FROM activity WHERE profile_id=?", (self.pid,))
+            self.t1 = doccat.make_tag(db, self.pid, "Dental", 1)["id"]
+            self.t2 = doccat.make_tag(db, self.pid, "Vision", 2)["id"]
+            self.foreign = doccat.make_tag(db, self.theirs, "Stan's own", 3)["id"]
+
+    def post(self, who, path, body, pid=None):
+        c = self.c[who] if who else TestClient(main.app)
+        return c.post(f"/api/profiles/{pid or self.pid}{path}", json=body, headers=H)
+
+    def doc_of(self, doc, pid=None):
+        """The doc the page is served for the document's first record."""
+        first = min(next(d for d in documents.listing(db, pid or self.pid)["docs"] if d["doc"] == doc)["events"])
+        return next(e for e in json.loads(records.served(db, pid or self.pid))["events"] if e.get("id") == first)["doc"]
+
+    def logged(self):
+        return [(r["action"], json.loads(crypto.dec(r["detail"])) if r["detail"] else None)
+                for r in db.execute("SELECT action, detail FROM activity WHERE profile_id=? ORDER BY id", (self.pid,))]
+
+    def test_tag_kind_and_file_three(self):
+        r = self.post("eddie", "/documents/bulk", {"docs": self.three, "add_tags": [self.t1], "kind": "insurance", "filed": True})
+        self.assertEqual((r.status_code, r.json()["changed"]), (200, 3), r.text)
+        self.assertEqual(r.json()["missing"], [])
+        self.assertTrue(r.headers["x-records-rev"])
+        for d in self.three:
+            self.assertEqual({k: self.doc_of(d)[k] for k in ("kind", "tags", "filed")}, {"kind": "insurance", "tags": [self.t1], "filed": True})
+        self.post("eddie", "/documents/bulk", {"docs": self.three[:1], "remove_tags": [self.t1]})
+        self.assertEqual(self.doc_of(self.three[0])["tags"], [])
+        self.assertEqual(self.doc_of(self.three[1])["tags"], [self.t1], "only the documents named")
+
+    def test_what_isnt_sent_is_kept(self):   # (lead ruling F9, as Details) a row changed only in what the bulk says
+        ev = {e["title"]: e for e in json.loads(records.served(db, self.pid))["events"] if e.get("title", "").startswith("Bulk letter")}
+        with dbm.transaction(db):
+            doccat.put(db, self.pid, edits.key_of(ev["Bulk letter 1"]),
+                       {"kind": "letter", "from": "Dr. Lin (fictional)", "note": "Kept note.", "tags": [self.t2, 999999], "filed": False}, None)
+        r = self.post("robin", "/documents/bulk", {"docs": self.three[:2], "add_tags": [self.t1, self.t2]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.doc_of(self.three[0]), {"kind": "letter", "from": "Dr. Lin (fictional)", "note": "Kept note.",
+                                                      "tags": [self.t2, self.t1], "filed": True})
+        self.assertEqual(self.doc_of(self.three[1])["tags"], [self.t1, self.t2])
+        r = self.post("robin", "/documents/bulk", {"docs": self.three[:1], "from": "  Bay   Clinic\r\n(fictional) "})
+        self.assertEqual(self.doc_of(self.three[0])["from"], "Bay Clinic (fictional)")
+        self.assertEqual(self.doc_of(self.three[0])["note"], "Kept note.")
+        r = self.post("robin", "/documents/bulk", {"docs": self.three[:1], "filed": True})   # Mark filed alone is a change
+        self.assertEqual((r.status_code, r.json()["changed"]), (200, 1), r.text)
+
+    def test_bulk_skips_the_gone(self):   # a document whose import was undone since the page loaded
+        up = uploads.create(db, self.pid, ROBIN["id"])
+        uploads.add_file(db, self.pid, up, "bulk-gone.pdf", io.BytesIO(letter("A fictional letter undone before the bulk")))
+        uploads.finish(db, self.pid, up)
+        added = doc_add.add(db, self.pid, self.who, up, ["bulk-gone.pdf"])["added"][0]
+        history.undo(db, self.pid, added["import"], self.who)
+        before = {r["key_hash"]: r["body"] for r in db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=?", (self.pid,))}
+        self.assertEqual(len(before), 1, "the Add's own row, kept by the undo")
+        r = self.post("robin", "/documents/bulk", {"docs": [self.three[0], added["doc"], self.three[1]], "add_tags": [self.t1]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["changed"], 2)
+        self.assertEqual(r.json()["missing"], [added["doc"]])
+        after = {r["key_hash"]: r["body"] for r in db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=?", (self.pid,))}
+        self.assertEqual({h: after[h] for h in before}, before, "the gone document's row isn't written")
+        self.assertEqual(len(after), 3)
+        r = self.post("robin", "/documents/bulk", {"docs": [added["doc"], "no-such-document"], "add_tags": [self.t1]})
+        self.assertEqual(r.json(), {**r.json(), "changed": 0, "missing": [added["doc"], "no-such-document"]})
+
+    def test_refusals(self):
+        url = "/documents/bulk"
+        for body, said in (({"docs": self.three, "kind": "key"}, "Key document is set one document at a time, with its legal kind."),
+                           ({"docs": self.three}, "There's nothing to change."),
+                           ({"docs": self.three, "add_tags": [], "remove_tags": []}, "There's nothing to change."),
+                           ({"docs": [], "filed": True}, "There's nothing to change."),
+                           ({"docs": [f"d{n}" for n in range(501)], "filed": True}, "Choose at most 500 documents."),
+                           ({"docs": self.three, "add_tags": [self.foreign]}, "That tag isn't one of this profile's."),
+                           ({"docs": self.three, "remove_tags": [self.foreign]}, "That tag isn't one of this profile's."),
+                           ({"docs": self.three, "add_tags": [2 ** 70]}, "That tag isn't one of this profile's."),
+                           ({"docs": self.three, "kind": "nonsense"}, "A document's Kind is one of the list."),
+                           ({"docs": self.three, "from": "x" * 201}, "From is at most 200 characters.")):
+            r = self.post("robin", url, body)
+            self.assertEqual((r.status_code, r.json().get("detail")), (400, said), str(body)[:80])
+        self.assertEqual(self.post("robin", url, {"docs": [f"d{n}" for n in range(500)], "filed": True}).status_code, 200, "500 is allowed")
+        for body in ({"docs": [f"d{n}" for n in range(1001)], "filed": True}, {"docs": self.three, "filed": False},
+                     {"docs": ["x" * 65], "filed": True}, {"docs": self.three, "add_tags": [True]}):
+            self.assertEqual(self.post("robin", url, body).status_code, 422, str(body)[:80])
+        with dbm.transaction(db):   # 50 tags on the first; one more would be 51: refused, nothing written
+            more = [doccat.make_tag(db, self.pid, f"Many {n}", n % 12)["id"] for n in range(49)]
+        self.assertEqual(self.post("robin", url, {"docs": self.three, "add_tags": [self.t1, *more]}).status_code, 200)
+        before = db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=? ORDER BY key_hash", (self.pid,)).fetchall()
+        r = self.post("robin", url, {"docs": self.three, "add_tags": [self.t2], "kind": "letter"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "A document has at most 50 tags."))
+        self.assertEqual(db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=? ORDER BY key_hash", (self.pid,)).fetchall(),
+                         before, "nothing half-written")
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.post(who, url, {"docs": self.three, "filed": True}).status_code, want, who)
+        r = self.post("stan", url, {"docs": self.three, "filed": True}, pid=self.theirs)   # robin's documents under stan's profile
+        self.assertEqual((r.status_code, r.json()["changed"], r.json()["missing"]), (200, 0, self.three))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_catalog WHERE profile_id=?", (self.theirs,)).fetchone()[0], 0)
+
+    def test_a_key_document_keeps_its_kind_through_a_tag(self):
+        ev = next(e for e in json.loads(records.served(db, self.pid))["events"] if e.get("title") == "Bulk letter 1")
+        with dbm.transaction(db):
+            doccat.put(db, self.pid, edits.key_of(ev), {"kind": "key", "keyKind": "dnr", "kept": "Fridge door", "filed": True}, None)
+        r = self.post("robin", "/documents/bulk", {"docs": self.three[:1], "add_tags": [self.t1]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.doc_of(self.three[0]), {"kind": "key", "keyKind": "dnr", "kept": "Fridge door", "tags": [self.t1], "filed": True})
+
+    def test_a_bulk_kind_never_demotes_a_key_document(self):   # (lead ruling, fix round 1)
+        ev = next(e for e in json.loads(records.served(db, self.pid))["events"] if e.get("title") == "Bulk letter 1")
+        with dbm.transaction(db):
+            doccat.put(db, self.pid, edits.key_of(ev), {"kind": "key", "keyKind": "dnr", "kept": "Fridge door", "filed": False}, None)
+        r = self.post("robin", "/documents/bulk", {"docs": self.three[:2], "kind": "letter"})
+        self.assertEqual((r.status_code, r.json()["changed"], r.json()["missing"]), (200, 2, []), r.text)
+        self.assertEqual(self.doc_of(self.three[0]), {"kind": "key", "keyKind": "dnr", "kept": "Fridge door", "tags": [], "filed": True},
+                         "stays key, with its legal kind; filed as every bulk files")
+        self.assertEqual(self.doc_of(self.three[1])["kind"], "letter")
+        mine = next(e for e in r.json()["records"]["events"] if e["id"] == ev["id"])
+        self.assertEqual(mine["keyDoc"], {"kind": "dnr", "kept": "Fridge door"}, "still on the emergency card")
+
+    def test_logged_once(self):
+        r = self.post("robin", "/documents/bulk", {"docs": self.three, "add_tags": [self.t1], "from": "Dr. Lin (fictional)"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.logged(), [("documents", {"change": "bulk", "count": 3})])
+        raw = [r["detail"] for r in db.execute("SELECT detail FROM activity WHERE profile_id=?", (self.pid,))]
+        self.assertTrue(all(d.startswith(crypto.FIELD) for d in raw), "sealed")
+        self.post("robin", "/documents/bulk", {"docs": ["no-such-document"], "filed": True})
+        self.assertEqual(len(self.logged()), 1, "nothing changed: nothing logged")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

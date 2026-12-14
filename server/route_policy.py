@@ -164,6 +164,7 @@ DEMO: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/documents/add"): HIDDEN,   # an editor's: documents added (documents 2, #1400)
     ("DELETE", "/api/profiles/{pid}/documents/{doc}"): HIDDEN,   # an editor's: a document added on its own deleted (documents 2, #1400)
     ("PUT", "/api/profiles/{pid}/documents/{doc}/details"): HIDDEN,   # an editor's: a document's catalogue (documents 3, #1401)
+    ("POST", "/api/profiles/{pid}/documents/bulk"): HIDDEN,   # an editor's: several documents tagged, re-kinded or filed at once (documents 3, #1401)
     ("GET", "/api/profiles/{pid}/doc-tags"): ALLOW,   # a viewer's: the profile's document tags read (documents 3, #1401)
     ("POST", "/api/profiles/{pid}/doc-tags"): HIDDEN,   # an editor's: a document tag made (documents 3, #1401)
     ("PUT", "/api/profiles/{pid}/doc-tags/{tid}"): HIDDEN,   # an editor's: a document tag renamed or recoloured (documents 3, #1401)

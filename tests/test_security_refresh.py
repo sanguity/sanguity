@@ -145,6 +145,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/documents/add"): (USER, "editor"),   # documents 2 (#1400)
     ("DELETE", "/api/profiles/{pid}/documents/{doc}"): (USER, "editor"),   # documents 2 (#1400)
     ("PUT", "/api/profiles/{pid}/documents/{doc}/details"): (USER, "editor"),   # documents 3 (#1401): a document's catalogue
+    ("POST", "/api/profiles/{pid}/documents/bulk"): (USER, "editor"),   # documents 3 (#1401): several documents at once
     ("GET", "/api/profiles/{pid}/doc-tags"): (USER, "viewer"),   # documents 3 (#1401): the profile's document tags
     ("POST", "/api/profiles/{pid}/doc-tags"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/doc-tags/{tid}"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-tags/{tid}/restore"): (USER, "editor"),

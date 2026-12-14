@@ -408,6 +408,76 @@ def _hashes(db, keys):
     return records.key_hashes(db, keys)
 
 
+# ---------------------------------------------------------------- several documents at once (documents 3's Task 7)
+
+BULK_MOST = 500
+BULK_FIELDS = ("add_tags", "remove_tags", "kind", "from", "filed")   # what a bulk can say
+
+
+def bulk(db, pid, docs, change, by):
+    """Several of the profile's documents changed at once (the Documents page's bulk bar): each document of docs still
+    in the records (records.document_list) has its first record's row (as Details writes it, under edits.key_of)
+    changed in only what change says, change being BULK_FIELDS' keys as sent (a key left out is kept): add_tags put
+    on, last, where missing; remove_tags taken off; kind; from (None or "" removes it); and filed, which every bulk
+    sets. A Key document keeps its Kind and legal kind (a bulk Kind passes it by; its tags, From and filed still
+    change), so a bulk re-kind never takes one off the emergency card. A document no longer listed (its import undone since the page loaded, or never the profile's) is counted in
+    "missing", its row never written. by: who. Returns {"changed": n, "missing": [those docs, as sent]}.
+
+    Refused (CatalogError, in words, writing nothing; every row is worked out before one is written): Kind "key" (a
+    Key document needs its legal kind, set one document at a time); more than BULK_MOST documents; a change that says
+    nothing, or no documents; a tag id, added or taken off, not one of the profile's; and what clean() refuses (a
+    Kind not of the list, From too long, a document left with more than TAGS_MOST tags). Call inside a transaction."""
+    from . import records
+    if not isinstance(change, dict):
+        raise CatalogError("There's nothing to change.")
+    if change.get("kind") == "key":
+        raise CatalogError("Key document is set one document at a time, with its legal kind.")
+    if not isinstance(docs, list):
+        raise CatalogError("There's nothing to change.")
+    docs = list(dict.fromkeys(d for d in docs if isinstance(d, str)))
+    if len(docs) > BULK_MOST:
+        raise CatalogError(f"Choose at most {BULK_MOST} documents.")
+    add, drop = change.get("add_tags") or [], change.get("remove_tags") or []
+    said = {k: change[k] for k in ("kind", "from", "filed") if k in change}
+    if "filed" in said and not isinstance(said["filed"], bool):
+        raise CatalogError("Filed is yes or no.")
+    if not docs or not (add or drop or said):
+        raise CatalogError("There's nothing to change.")
+    known = {t["id"] for t in tags(db, pid)}
+    for t in (*add, *drop):
+        if not isinstance(t, int) or isinstance(t, bool) or t not in known:
+            raise CatalogError(NO_TAG)
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    have = rows(db, pid)   # one read: {key_hash: body}
+    found = {}   # doc: its first record's key (the lowest id of those linking to it, as first_event's)
+    for d in docs:
+        ids = (listed.get(d) or {}).get("events") or []
+        try:
+            found[d] = edits.key_of(edits._event(db, pid, min(ids))) if ids else None
+        except edits.EditError:
+            found[d] = None
+    hashes = records.key_hashes(db, [k for k in found.values() if isinstance(k, str)])
+    missing = [d for d in docs if not hashes.get(found[d])]
+    made = {}
+    for d in docs:
+        key = found[d]
+        h = hashes.get(key)
+        if not h or h in made:   # (gone; or two documents of one record: its one row)
+            continue
+        was = have.get(h) or {}
+        was = {**was, "tags": [t for t in was.get("tags") or [] if t in known]} if "tags" in was else was
+        step = {**said, "filed": True}
+        if was.get("kind") == "key":   # (lead ruling) a Key document keeps its Kind and legal kind: never demoted in bulk
+            step.pop("kind", None)
+        if add or drop:
+            held = was.get("tags") or []
+            step["tags"] = [t for t in held + [t for t in add if t not in held] if t not in drop]
+        made[h] = (key, clean(step, known, was))
+    for key, body in made.values():
+        put(db, pid, key, body, by)
+    return {"changed": len(docs) - len(missing), "missing": missing}
+
+
 # ---------------------------------------------------------------- the Key documents' move (documents 3's Task 4)
 
 _SEEN = contextvars.ContextVar("doccat_seen", default=None)   # move_profile's: what annotate saw of the records

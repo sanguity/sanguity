@@ -8,6 +8,13 @@
                                                         words (400; 404 for a document not the profile's), logged as a
                                                         count ({"change": "details", "count": 1}); the reply carries the
                                                         records as the page loads them (#271)
+  POST   /api/profiles/{pid}/documents/bulk             editors and up: several documents at once, {docs, add_tags?,
+                                                        remove_tags?, kind?, from?, filed?}: each still in the records
+                                                        changed in only what's sent, and filed (doccat.bulk); the reply's
+                                                        {changed, missing} counts them and names the gone ones; refused
+                                                        in words (400: Key document, more than 500, nothing to change, a
+                                                        tag not the profile's), logged once as a count ({"change": "bulk",
+                                                        "count": n}) when one changed
   GET    /api/profiles/{pid}/doc-tags                   viewers and up: the profile's tags, each with the number of
                                                         documents holding it ({"tags": [{id, name, colour, count}]})
   POST   /api/profiles/{pid}/doc-tags                   editors and up: a tag made, {name, colour} (201)
@@ -85,6 +92,32 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
     except edits.EditError as x:
         raise HTTPException(400, str(x)) from None
     return with_records(db, pid, {"doc": doc})
+
+
+class Bulk(BaseModel):
+    """What the bulk bar sends: the documents and only what it changes (a field left out is kept, as Details). The
+    500 cap is doccat.bulk's to say in words (lead ruling F8); a generous outer bound only here."""
+    docs: List[constr(max_length=64)] = Field(max_length=doccat.BULK_MOST * 2)
+    add_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)
+    remove_tags: Optional[List[StrictInt]] = Field(None, max_length=doccat.TAGS_MOST * 2)
+    kind: Optional[str] = Field(None, max_length=40)
+    from_: Optional[str] = Field(None, alias="from", max_length=doccat.FROM_MOST * 2)
+    filed: Optional[Literal[True]] = None
+
+
+@router.post("/api/profiles/{pid}/documents/bulk")
+def bulk(pid: int, body: Bulk, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    sent = body.model_dump(exclude_unset=True, by_alias=True)   # (lead ruling F9) what's left out is kept
+    docs = sent.pop("docs")
+    try:
+        with dbm.transaction(db):
+            got = doccat.bulk(db, pid, docs, sent, s["id"])
+            if got["changed"]:
+                activity.log(db, "documents", s, pid, {"change": "bulk", "count": got["changed"]}, _client_ip(request))
+    except doccat.CatalogError as x:
+        raise HTTPException(400, str(x)) from None
+    return with_records(db, pid, got)
 
 
 class NewTag(BaseModel):
