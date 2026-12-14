@@ -182,12 +182,13 @@ class Reset(Scratch):
 
     def test_reset_moves_the_demo_to_its_new_day(self):
         self.reset("2026-11-14")
-        doc = DB.execute("SELECT id FROM documents WHERE profile_id=?", (PID,)).fetchone()[0]
+        docs = [r[0] for r in DB.execute("SELECT id FROM documents WHERE profile_id=? ORDER BY id", (PID,))]   # (documents 3, #1401, owner OK 2026-12-14) the demo's 8, each kept
+        self.assertEqual(len(docs), 8)
         self.assertEqual(self.reset("2026-11-15"), {"id": PID, "end": "2026-11-15"})
         self.assertEqual(demo.profile_id(DB), PID)
         self.assertEqual(json.loads(records.served(DB, PID))["built"], "2026-11-15T06:00:00")
         self.assertEqual(dbm.meta_get(DB, demo.BUILT_META), "2026-11-15")
-        self.assertEqual([r[0] for r in DB.execute("SELECT id FROM documents WHERE profile_id=?", (PID,))], [doc])
+        self.assertEqual([r[0] for r in DB.execute("SELECT id FROM documents WHERE profile_id=? ORDER BY id", (PID,))], docs)
         iid = records.imports(DB, PID)
         self.assertEqual(len(iid), 1)
         self.assertEqual(os.listdir(prof.imported_dir(PID)), [str(iid[0])])
