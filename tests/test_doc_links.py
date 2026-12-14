@@ -22,8 +22,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, doccat, documents, edits, followups, journal, main  # noqa: E402
-from server import medications, ocr, profiles as prof, records  # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, doccat, documents, edits, followups, history, journal  # noqa: E402
+from server import main, medications, ocr, profiles as prof, records  # noqa: E402
 
 db = None
 
@@ -234,6 +234,162 @@ class Rows(unittest.TestCase):
         self.assertEqual((after["doc_hash"], after["rec_hash"]), (before["doc_hash"], before["rec_hash"]))
         self.assertEqual(doccat.rec_hash(db, {"type": "followup", "id": self.fu}), before["rec_hash"], "the reference still finds it")
         self.assertEqual(doccat.link_rows(db, self.pid), rows)
+
+
+LETTER, LONE, BILL, REPORT, VISIT = ("fhir:DocumentReference/l-1", "fhir:DocumentReference/s-1", None,
+                                     "fhir:DocumentReference/r-1", "fhir:Encounter/v-1")
+
+
+class Listed(unittest.TestCase):
+    """Task 2: every document's links, worked out with the records (the records holding its file, the results read
+    from it, a typed bill whose file it is) and the profile's rows applied, listed by documents.listing and never
+    served."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        cls.pid = prof.create_profile(db, "Robin (fictional)", owner_id=ROBIN["id"])
+        events = [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Letter from Dr. Lin", "key": LETTER},
+                  {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0100", "key": LONE},
+                  {"id": 3, "t": DAY + "T12:00:00", "k": "document", "title": "Dental bill"},   # typed in: no source key
+                  {"id": 4, "t": DAY + "T13:00:00", "k": "document", "title": "Lab report scan", "key": REPORT},
+                  {"id": 5, "t": DAY + "T09:00:00", "k": "visit", "title": "Dental visit", "key": VISIT}]
+        files = {"letter.pdf": b"%PDF-1.4 a fictional letter", "scan.pdf": b"%PDF-1.4 a fictional scan",
+                 "bill.pdf": b"%PDF-1.4 a fictional bill", "report.pdf": b"%PDF-1.4 a fictional lab report"}
+        folder = os.path.join(TMP, "listed-set")
+        dataset(folder, events, files, {5: {"type": "file", "url": "letter.pdf"}})   # the visit holds the letter too
+        prof.import_dataset(db, cls.pid, folder)
+        report_doc = cls.doc_of(REPORT)
+        # the report read again for its results (#1672): a lab day and a result, their details carrying scan.doc
+        events += [{"id": 6, "t": DAY + "T07:00:00", "k": "labitem", "title": "Lipid panel", "key": "scan-labs:quest:lipid"},
+                   {"id": 7, "t": DAY + "T07:00:00", "k": "lab", "title": "1 result", "key": "scan-labs:labday:" + DAY}]
+        dataset(folder, events, files, {5: {"type": "file", "url": "letter.pdf"},
+                                        6: {"type": "result", "name": "Lipid panel", "rows": [], "scan": {"doc": report_doc}},
+                                        7: {"type": "labday", "ids": [6], "scan": {"doc": report_doc}}})
+        prof.import_dataset(db, cls.pid, folder)
+        cls.folder = folder
+        with dbm.transaction(db):
+            cls.fu = followups.add(db, cls.pid, ROBIN, {"text": "Book a cleaning", "done": False, "due": "2026-11-14"})
+            bill_key = edits.content_key("document", DAY + "T12:00:00", "Dental bill")
+            cls.bill = costplan.save_bill(db, cls.pid, ROBIN, costplan.check_bill(
+                {"service": DAY, "provider": "Harbor Dental (fictional)", "amount": 120, "file": bill_key}))
+
+    @classmethod
+    def doc_of(cls, key=None, title=None):
+        e = next(e for e in served(cls.pid)["events"] if (key and e.get("key") == key) or (title and e.get("title") == title))
+        return documents.DOC_URL.search(json.loads(records.details(db, cls.pid, [e["id"]])[0])["details"][str(e["id"])]["url"]).group(1)
+
+    def setUp(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+            db.execute("DELETE FROM edits WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+        evs = served(self.pid)["events"]
+        ids = {e.get("key") or e["title"]: e["id"] for e in evs}
+        self.letter_id, self.visit_id, self.result_id = ids[LETTER], ids[VISIT], ids["scan-labs:quest:lipid"]
+        self.bill_event = ids["Dental bill"]
+        self.letter_doc, self.lone_doc, self.report_doc = self.doc_of(LETTER), self.doc_of(LONE), self.doc_of(REPORT)
+        self.scan_report_doc = self.report_doc
+        self.bill_doc = self.doc_of(title="Dental bill")
+        self.letter_key, self.lone_key = LETTER, LONE
+        self.bill_doc_key = edits.key_of(doccat.first_event(db, self.pid, self.bill_doc))
+
+    def links(self, doc):
+        return {d["doc"]: d["links"] for d in documents.listing(db, self.pid)["docs"]}[doc]
+
+    def test_made_links(self):
+        got = self.links(self.letter_doc)
+        self.assertEqual([(x["type"], x["id"], x.get("from")) for x in got],
+                         [("event", self.letter_id, "import"), ("event", self.visit_id, "import")])
+        self.assertEqual(got[0]["h"], doccat.rec_hash(db, {"type": "event", "key": "fhir:DocumentReference/l-1"}))
+        self.assertEqual(got[1], {"h": doccat.rec_hash(db, {"type": "event", "key": VISIT}), "type": "event", "id": self.visit_id,
+                                  "from": "import"})
+        self.assertEqual([(x["type"], x.get("from")) for x in self.links(self.bill_doc)], [("event", "import"), ("bill", "import")])
+        self.assertEqual(self.links(self.bill_doc)[1], {"h": doccat.rec_hash(db, {"type": "bill", "id": self.bill}), "type": "bill",
+                                                        "id": self.bill, "from": "import"})
+        self.assertIn(("event", self.result_id, "import"), {(x["type"], x["id"], x.get("from")) for x in self.links(self.scan_report_doc)})
+        self.assertEqual([x["id"] for x in self.links(self.lone_doc)], [by_key(self.pid, LONE)["id"]])
+
+    def test_a_persons_link_and_an_unlinked_one(self):
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.lone_key, {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)
+            made = self.links(self.letter_doc)[1]
+            doccat.unlink(db, self.pid, self.letter_key, made["h"], made={**made, "rec": {"type": "event", "key": "fhir:Encounter/v-1"}})
+        self.assertEqual([(x["type"], x["id"]) for x in self.links(self.lone_doc)][-1], ("followup", self.fu))
+        self.assertEqual(self.links(self.lone_doc)[-1], {"h": doccat.rec_hash(db, {"type": "followup", "id": self.fu}),
+                                                         "type": "followup", "id": self.fu})
+        self.assertEqual([x["id"] for x in self.links(self.letter_doc)], [self.letter_id])
+        with dbm.transaction(db):   # a person's link to the visit, an event: its served id
+            doccat.link(db, self.pid, self.lone_key, {"type": "event", "key": VISIT}, ROBIN["id"], made=False)
+        self.assertEqual([(x["type"], x["id"], x.get("from")) for x in self.links(self.lone_doc)][1:],
+                         [("followup", self.fu, None), ("event", self.visit_id, None)])
+
+    def test_no_links_still_listed(self):
+        for x in self.links(self.lone_doc):
+            with dbm.transaction(db):
+                doccat.unlink(db, self.pid, self.lone_key, x["h"], made={**x, "rec": {"type": "event", "key": LONE}})
+        listed = {d["doc"]: d for d in documents.listing(db, self.pid)["docs"]}
+        self.assertIn(self.lone_doc, listed)
+        self.assertEqual(listed[self.lone_doc]["links"], [])
+        self.assertEqual(len(listed), 4)
+
+    def test_a_repull_keeps_links_and_unlinks(self):
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.lone_key, {"type": "event", "key": VISIT}, ROBIN["id"], made=False)
+            made = self.links(self.letter_doc)[1]
+            doccat.unlink(db, self.pid, self.letter_key, made["h"], made={**made, "rec": {"type": "event", "key": VISIT}})
+        prof.import_dataset(db, self.pid, self.folder)   # the same records pulled again: new event ids, the same keys and files
+        visit = by_key(self.pid, VISIT)
+        self.assertNotEqual(visit["id"], self.visit_id, "a re-pull gives the visit a new id")
+        self.assertEqual([(x["type"], x["id"], x.get("from")) for x in self.links(self.lone_doc)][-1], ("event", visit["id"], None))
+        self.assertEqual([x["id"] for x in self.links(self.letter_doc)], [by_key(self.pid, LETTER)["id"]], "still hidden")
+
+    def test_a_renamed_keyless_document_keeps_them(self):
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.bill_doc_key, {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)
+            edits.add(db, self.pid, ROBIN["id"], "rename", self.bill_event, title="Harbor Dental statement")
+            edits.add(db, self.pid, ROBIN["id"], "date", self.bill_event, t="2026-10-20")
+            records._bump(db, self.pid)
+        e = next(e for e in served(self.pid)["events"] if e["id"] == self.bill_event)
+        self.assertEqual((e["title"], e["t"][:10]), ("Harbor Dental statement", "2026-10-20"))   # (#1190)
+        self.assertEqual([(x["type"], x["id"]) for x in self.links(self.bill_doc)],
+                         [("event", self.bill_event), ("bill", self.bill), ("followup", self.fu)])
+
+    def test_gone_records(self):
+        with dbm.transaction(db):
+            iid = records.store(db, self.pid, {"events": [{"id": 1, "t": DAY + "T15:00:00", "k": "visit", "title": "Follow-up visit",
+                                                           "key": "fhir:Encounter/v-2"}], "details": {}}, "upload", fmt="fhir")
+            fu = followups.add(db, self.pid, ROBIN, {"text": "Bring the X-rays", "done": False, "due": "2026-11-20"})
+            doccat.link(db, self.pid, self.lone_key, {"type": "event", "key": "fhir:Encounter/v-2"}, ROBIN["id"], made=False)
+            doccat.link(db, self.pid, self.lone_key, {"type": "followup", "id": fu}, ROBIN["id"], made=False)
+        self.assertEqual([x.get("gone") for x in self.links(self.lone_doc)], [None, None, None])
+        history.undo(db, self.pid, iid, ROBIN)
+        with dbm.transaction(db):
+            db.execute("DELETE FROM followups WHERE id=?", (fu,))   # straight from the table (no hook)
+            records._bump(db, self.pid)
+        got = self.links(self.lone_doc)
+        self.assertEqual(got[1], {"h": doccat.rec_hash(db, {"type": "event", "key": "fhir:Encounter/v-2"}), "type": "event", "gone": True})
+        self.assertEqual(got[2], {"h": doccat.rec_hash(db, {"type": "followup", "id": fu}), "type": "followup", "id": fu, "gone": True})
+
+    def test_never_served(self):
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.lone_key, {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)
+        body = json.loads(records.served(db, self.pid)); page = json.loads(records.page(db, self.pid)[0])
+        for d in (body, page):
+            self.assertNotIn(doccat.LINKS, d); self.assertNotIn("docLinks", d)
+            self.assertFalse(any("links" in e for e in d["events"]))
+        self.assertNotIn(doccat.LINKS, records.assemble(db, self.pid))
+        self.assertNotIn(doccat.LINKS, records.assemble(db, self.pid, raw=True))
+        self.assertEqual(records._entry(db, self.pid)["doc_links"][self.lone_doc][-1]["type"], "followup")
+        self.assertNotIn(b"_docLinks", records.served(db, self.pid))
+
+    def test_a_profile_with_no_document(self):
+        pid = prof.create_profile(db, "Kim (fictional)", owner_id=ROBIN["id"])
+        with dbm.transaction(db):
+            followups.add(db, pid, ROBIN, {"text": "Call back", "done": False, "due": "2026-11-14"})
+        with mock.patch.object(records, "key_hashes", side_effect=AssertionError("no keyed hash")):
+            self.assertEqual(documents.listing(db, pid)["docs"], [])
+            self.assertNotIn(doccat.LINKS, json.loads(records.served(db, pid)))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ its title as shown, every character but letters, digits, spaces and .,()&'- made
 then the stored file's extension; disposition() makes the Content-Disposition header of it.
 
 listing() is what GET /api/profiles/{pid}/documents answers: the records' part kept with the records' revision
-(records.document_list), joined with the documents rows, their text's state and their size (crypto.plain_size, which
+(records.document_list, each document's linked records with it, documents 3b), joined with the documents rows, their text's state and their size (crypto.plain_size, which
 reads a file's 19-byte header, never its content).
 """
 import re
@@ -172,9 +172,10 @@ def disposition(name):
 
 
 def listing(db, pid):
-    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size", "delete"}]},
-    newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its own, "ok",
-    or why not ("import", "bill"; doc_add.why_not, documents 2). One query for the rows and their text's state, and a file's
+    """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size", "delete",
+    "links"}]}, newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its
+    own, "ok", or why not ("import", "bill"; doc_add.why_not, documents 2). links: its linked records (documents 3b,
+    #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?}]), kept with the records. One query for the rows and their text's state, and a file's
     first 19 bytes for its size: no file is read (1,000 documents answer at once). A document the records link to that
     has no row (removed by hand) isn't listed; a row whose file is gone is, with no size (its download is a 404)."""
     from . import crypto, doc_add, ocr, records
@@ -196,7 +197,8 @@ def listing(db, pid):
         text = ocr.text_state(r["ext"], r["state"], r["tries"])
         out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,
-                    "size": crypto.plain_size(path) if path else None, "delete": why.get(doc, "import"), "_t": x["t"] or ""})
+                    "size": crypto.plain_size(path) if path else None, "delete": why.get(doc, "import"),
+                    "links": [dict(link) for link in x.get("links") or []], "_t": x["t"] or ""})
     out.sort(key=lambda d: d["doc"])
     out.sort(key=lambda d: d["_t"], reverse=True)
     for d in out:

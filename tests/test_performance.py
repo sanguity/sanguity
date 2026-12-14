@@ -335,6 +335,57 @@ class ServerBudgets(unittest.TestCase):
         self.assertBudget("documents_s", median_time(lambda: CLIENT.get("/api/profiles/1/documents")))
         measure("documents_bytes", len(listed.content))
 
+    def test_links_cost(self):
+        """(documents 3b, #1766) Each document's links are worked out with the records: 1,000 documents, each held by
+        two records (its own and a visit's), with 5,000 of a person's rows (linked and unlinked) between them, listed
+        within the Documents list's own budgets, cold and kept."""
+        from server import crypto, doccat, documents
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Links (fictional)")
+        try:
+            t = "2026-10-14T09:00:00"
+            events, details, docs = [], {}, []
+            for i in range(1000):
+                doc = f"perfLinks{i:05d}aaaaaa"
+                docs.append(doc)
+                events += [{"id": 2 * i + 1, "t": t, "k": "document", "title": f"Scan {i}", "key": f"fhir:DocumentReference/perf-{i}"},
+                           {"id": 2 * i + 2, "t": t, "k": "visit", "title": f"Visit {i}", "key": f"fhir:Encounter/perf-{i}"}]
+                details[str(2 * i + 1)] = details[str(2 * i + 2)] = {"type": "file", "url": f"api/profiles/{pid}/documents/{doc}"}
+            with dbm.transaction(db):
+                iid = records.store(db, pid, {"events": events, "details": details, "labs": [], "costs": []}, "upload", fmt="fhir")
+                path = crypto.enc(os.path.join(TMP, "no-such-file.pdf"))
+                db.executemany("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES(?, ?, ?, 'pdf', ?)",
+                               [(d, pid, path, iid) for d in docs])
+                doc_hashes = records.key_hashes(db, [f"fhir:DocumentReference/perf-{i}" for i in range(1000)])
+                rows = []
+                for i in range(1000):
+                    key = f"fhir:DocumentReference/perf-{i}"
+                    refs = [("unlinked", {"type": "event", "key": f"fhir:Encounter/perf-{i}"}),   # the visit's made link hidden
+                            ("linked", {"type": "event", "key": f"fhir:Encounter/perf-{(i + 1) % 1000}"}),
+                            *(("linked", {"type": "followup", "id": n}) for n in (1, 2, 3))]
+                    rows += [(pid, doc_hashes[key], doccat.rec_hash(db, ref), records._enc({"doc": key, "rec": ref}), state, 0)
+                             for state, ref in refs]
+                db.executemany("INSERT INTO doc_links(profile_id, doc_hash, rec_hash, body, state, created) VALUES(?, ?, ?, ?, ?, ?)", rows)
+                records._bump(db, pid)
+            self.assertEqual(count(pid, "doc_links"), 5000)
+
+            def cold():
+                records.forget(pid)
+                return documents.listing(db, pid)
+            listed = cold()["docs"]
+            self.assertEqual(len(listed), 1000)
+            one = next(d for d in listed if d["doc"] == docs[0])
+            self.assertEqual([(x["type"], x.get("from"), x.get("gone")) for x in one["links"]],
+                             [("event", "import", None), ("event", None, None)] + [("followup", None, True)] * 3)
+            took = measure("documents_links_cold_s", median_time(cold))
+            self.assertLessEqual(took, BUDGETS["documents_cold_s"], f"the listing with links is over its budget: {took:,} s")
+            kept = measure("documents_links_s", median_time(lambda: documents.listing(db, pid)))
+            self.assertLessEqual(kept, BUDGETS["documents_s"], f"the kept listing with links is over its budget: {kept:,} s")
+        finally:
+            prof.delete_profile(db, pid)
+            records.forget(pid)
+            db.close()
+
     def test_household_api(self):
         """(#1669) Household with the big profile and three small ones: after a change (records.forget empties the
         digests too, so the big profile's medications are put together again) and again with nothing changed."""
