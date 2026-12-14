@@ -202,6 +202,11 @@ class Rows(unittest.TestCase):
                 with dbm.transaction(db):
                     doccat.link(db, self.pid, key, {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)
             self.assertEqual(str(r.exception), doccat.NO_SUCH)
+            self.assertIsInstance(r.exception, doccat.NotFound, "a document of nothing is 404, raised as one")
+        for doc in ("no-such-document", None):
+            with self.assertRaises(doccat.NotFound) as r:
+                doccat.first_event(db, self.pid, doc)
+            self.assertEqual(str(r.exception), doccat.NO_SUCH)
         for h in ("", "zz", "A" * 32, None, 7):
             with self.assertRaises(doccat.NotFound):
                 with dbm.transaction(db):
@@ -525,6 +530,19 @@ class Routes(unittest.TestCase):
         r = self.req("stan", "GET", f"/api/profiles/{self.stan_pid}/documents")   # stan's own row untouched
         self.assertEqual(r.json()["docs"][0]["links"][-1]["type"], "followup")
 
+    def test_details_of_no_document_is_404(self):
+        r = self.req("eddie", "PUT", f"/api/profiles/{self.pid}/documents/no-such-document/details", {"note": "x"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, doccat.NO_SUCH))
+        with mock.patch.object(doccat, "change", side_effect=doccat.CatalogError(doccat.NO_SUCH)):   # weakened: a stub, words alone aren't a 404
+            r = self.req("eddie", "PUT", self.url(self.lone_doc).replace("/links", "/details"), {"note": "x"})
+        self.assertEqual(r.status_code, 400, "told by its type, not its words")
+
+    def test_restore_of_a_blank_key_is_not_found(self):
+        with self.assertRaises(doccat.NotFound) as r:
+            with dbm.transaction(db):
+                doccat.restore(db, self.pid, [{"key": "  ", "body": {"note": "x"}, "tags": []}], [])
+        self.assertEqual(str(r.exception), doccat.NO_SUCH)
+
     def test_bad_references_in_words(self):
         for rec in ({"type": "appeal", "id": 1}, {"type": "followup", "id": 0}, {"type": "followup", "id": -2},
                     {"type": "followup", "id": 2 ** 70}, {"type": "x" * 20, "id": 1}):
@@ -553,7 +571,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(r.status_code, 201, r.text)
         self.assertEqual(self.rows(), 0)
         self.assertEqual(r.json()["links"][1], made, "the link from the import listed again")
-        self.assertEqual(self.activity()[-1], {"change": "link", "count": 1})
+        self.assertEqual(self.activity()[-1], {"change": "link", "count": 1, "import": True}, "the import's link shown again")
 
     def test_unlinking_a_persons_link_the_import_also_made(self):   # (review of Tasks 1-2)
         with dbm.transaction(db):   # linked by a person before the import made it

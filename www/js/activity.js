@@ -68,7 +68,8 @@ const WHAT = {
   disconnect: d => d.ended ? `lost access to ${d.source} (the vendor ended it)` : `disconnected ${d.source}` + (d.removed ? `, removing ${d.removed} import${d.removed === 1 ? "" : "s"}` : ""),
   documents: d => d.change === "delete" ? "deleted a document" : d.change === "details" ? "changed a document's details"
     : d.change === "bulk" ? `changed ${d.count} documents` : d.change === "tag" ? "changed the document tags"
-    : d.change === "link" ? "linked a document to a record"
+    : d.change === "link" ? (d.import ? (d.count > 1 ? `showed ${d.count} documents' links to the record they came with again` : "showed a document's link to the record it came with again")
+      : d.count > 1 ? `linked ${d.count} documents to a record` : "linked a document to a record")
     : d.change === "unlink" ? (d.import ? "unlinked a document from the record it came with" : "unlinked a document from a record")
     : d.count === 1 ? "added a document" : `added ${d.count} documents`,   // documents 2 (#1400), 3 (#1401), 3b (#1766): counts only
   followup: d => ({add: "noted a follow-up", done: "marked a follow-up done", undone: "marked a follow-up not done", delete: "removed a follow-up"}[d.change] || "changed a follow-up"),   // (#1138)

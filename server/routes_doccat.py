@@ -116,7 +116,7 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
             doccat.change(db, pid, edits.key_of(e), lambda was: {**sent, "filed": True}, s["id"])
             activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, ip)
     except doccat.CatalogError as x:
-        raise HTTPException(404 if str(x) == doccat.NO_SUCH else 400, str(x)) from None
+        raise HTTPException(404 if isinstance(x, doccat.NotFound) else 400, str(x)) from None
     except edits.EditError as x:
         raise HTTPException(400, str(x)) from None
     return with_records(db, pid, {"doc": doc})
@@ -255,7 +255,7 @@ def _made(db, pid, doc, h):
 
 
 def _link_status(x):
-    return 409 if isinstance(x, doccat.LinkConflict) else 404 if isinstance(x, doccat.NotFound) or str(x) == doccat.NO_SUCH else 400
+    return 409 if isinstance(x, doccat.LinkConflict) else 404 if isinstance(x, doccat.NotFound) else 400
 
 
 @router.post("/api/profiles/{pid}/documents/{doc}/links", status_code=201)
@@ -267,8 +267,10 @@ def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(use
             ref = doccat.ref_of(db, pid, body.rec.model_dump())
             h = doccat.rec_hash(db, ref)
             made = any(x["h"] == h and x.get("from") == "import" for x in _doc_links(db, pid, doc))
+            again = doccat.link_state(db, pid, key, h) == "unlinked"   # the import's link shown again (Unlink's Undo)
             doccat.link(db, pid, key, ref, s["id"], made)
-            activity.log(db, "documents", s, pid, {"change": "link", "count": 1}, _client_ip(request))
+            activity.log(db, "documents", s, pid, {"change": "link", "count": 1, **({"import": True} if again else {})},
+                         _client_ip(request))
     except doccat.CatalogError as x:
         raise HTTPException(_link_status(x), str(x)) from None
     return with_records(db, pid, {"links": _doc_links(db, pid, doc)}, 201)
