@@ -5,7 +5,7 @@ Cancel, adding them as documents, cleanup and undo. Fictional data only.
 
   python3 tests/test_upload_aside.py
 """
-import contextlib, io, json, os, sqlite3, sys, tempfile, types, unittest, zipfile
+import contextlib, glob, io, json, os, sqlite3, sys, tempfile, types, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
+from server import accounts, db as dbm, doc_add, importers as reg, jobs, main, ocr, pdfdoc, profiles as prof, uploads  # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -192,6 +192,83 @@ class Schema(unittest.TestCase):
         dbm.upgrade(old)
         self.assertEqual(old.execute("SELECT profile_id, upload_id, state, aside FROM jobs WHERE id=12").fetchone(), (2, 11, "failed", None))
         self.assertEqual(old.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+
+
+# ---------------------------------------------------------------- which files qualify
+
+class _Files:
+    def files(self, named):
+        """Each {name: bytes} written under a temporary folder: {name: its path}."""
+        top = tempfile.mkdtemp(dir=TMP)
+        out = {}
+        for name, data in named.items():
+            path = os.path.join(top, *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(data)
+            out[name] = path
+        return out
+
+
+class Rule(_Files, unittest.TestCase):
+    def test_top_level_pdfs_and_pictures(self):
+        got = jobs.aside_candidates(self.files({"letter.pdf": LETTER, "scan.jpg": PHOTO, "c.png": PNG,
+                                                "labs.csv": LAB_CSV, "documents/visit.pdf": LETTER}))
+        self.assertEqual(got, ["c.png", "letter.pdf", "scan.jpg"])
+
+    def test_by_bytes_not_name(self):
+        got = jobs.aside_candidates(self.files({"notes.pdf": b"plain fictional notes", "scan.txt": PHOTO,
+                                                "blank.png": b"", "late.pdf": b"x" * 10 + LETTER}))
+        self.assertEqual(got, ["late.pdf", "scan.txt"])   # "%PDF-" within its first 1024 bytes, as doc_add reads it
+
+    def test_too_big_is_left(self):
+        with mock.patch.object(doc_add, "max_bytes", return_value=len(LETTER) - 1):
+            self.assertEqual(jobs.aside_candidates(self.files({"letter.pdf": LETTER})), [])
+
+    def test_at_most_max_files(self):
+        got = jobs.aside_candidates(self.files({f"l{i:03}.pdf": LETTER for i in range(101)}))
+        self.assertEqual((len(got), got[0], got[-1]), (doc_add.MAX_FILES, "l000.pdf", "l099.pdf"))
+
+    def test_linked(self):
+        self.assertEqual(jobs.linked({"details": {"1": {"type": "file", "url": "q.pdf#page=2"}, "2": {"type": "note"},
+                                                  "3": {"type": "file", "url": 7}}}), {"q.pdf"})
+
+    def test_kind_of_is_the_checks_own(self):
+        self.assertEqual([doc_add.kind_of(b) for b in (PHOTO, PNG, LETTER, b"\xff\xd8not", b"GIF89a")],
+                         ["jpg", "png", "pdf", None, None])
+
+
+class Pinned(unittest.TestCase):
+    # Pinned (design owner answer 2): every case folder under FIXTURES/<importer>/<case>/ (none whose name starts with
+    # "_" or ".": pdf-labs/__pycache__ once generate.py is imported), read as an upload unpacked at its top
+    # (reg.files_in, as one zip sent alone is), by reg.run in this process
+    PINNED = {}   # case -> what it would set aside: none for any zip or folder export today
+
+    def test_each_importers_fixtures(self):
+        seen = {}
+        for case in sorted(glob.glob(os.path.join(FIXTURES, "*", "*", ""))):
+            if os.path.basename(os.path.normpath(case))[:1] in "_.":
+                continue
+            files = reg.files_in(case)
+            try:
+                data = reg.run(files)["data"]
+            except ValueError:
+                data = None
+            cands = jobs.aside_candidates(files)
+            got = cands if data is None else [n for n in cands if n not in jobs.linked(data)]
+            seen[os.path.relpath(case, FIXTURES)] = got
+        self.assertLessEqual({"epic-mychart/willowbrook-export", "sanguity/export", "sanguity/folder", "carespace/full",
+                              "fhir/bundle", "pdf-labs/quest", "pdf-labs/labcorp"}, set(seen))
+        self.assertEqual({k: v for k, v in seen.items() if v}, self.PINNED)
+        self.assertEqual(jobs.aside_candidates(reg.files_in(os.path.join(FIXTURES, "pdf-labs", "quest"))),
+                         ["quest-report.pdf"])   # a candidate, linked
+
+    def test_the_loose_pdf_labs_fixtures(self):
+        for name in ("unrecognised.pdf", "scanned.pdf"):   # each refused by pdf-labs: offered whole
+            files = {name: os.path.join(FIXTURES, "pdf-labs", name)}
+            with self.assertRaises(ValueError):
+                reg.run(files)
+            self.assertEqual(jobs.aside_candidates(files), [name])
 
 
 if __name__ == "__main__":

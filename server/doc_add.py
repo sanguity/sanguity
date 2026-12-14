@@ -93,6 +93,21 @@ def check(name, size, read, one, deadline=None):
     return _check(shown(name), size, read, one, deadline)._replace(name=name)
 
 
+def kind_of(head):
+    """"jpg", "png" or "pdf" for a file whose first bytes are head (its first 1024 are enough), None for any other: the
+    signature tests _check adds a file by, which jobs.aside_candidates also reads to say which files an import's read
+    sets aside (#1863, the design's owner answer 2: the generic rule). A picture's signature at byte 0 is tested before a
+    PDF's header (which may be anywhere in the first 1024 bytes): a JPEG holding "%PDF-" in a comment with a PDF after
+    its end is a picture, stripped, never stored as sent."""
+    if head[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if head[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if b"%PDF-" in head[:1024]:
+        return "pdf"
+    return None
+
+
 def _check(name, size, read, one, deadline):
     if size == 0:
         raise Refused(uploads.empty(name))
@@ -103,19 +118,18 @@ def _check(name, size, read, one, deadline):
         raise Refused(uploads.empty(name))
     if len(data) > max_bytes():   # the manifest said less than the file holds
         raise Refused(f"{name} is too big: a document can be at most {max_bytes() // config.MB} MB.", 413)
-    # A picture's signature at byte 0 is tested before a PDF's header (which may be anywhere in the first 1024 bytes):
-    # a JPEG holding "%PDF-" in a comment with a PDF after its end is a picture, stripped, never stored as sent.
-    if data[:3] == b"\xff\xd8\xff":
+    kind = kind_of(data)
+    if kind == "jpg":
         if not ocr._jpeg(data):   # its start says so, its frame header is missing
             raise _broken_picture(name)
         return _picture(name, data, "jpg", one)
-    if data[:8] == b"\x89PNG\r\n\x1a\n":
+    if kind == "png":
         if data[12:16] != b"IHDR":
             raise _broken_picture(name)
         if one:
             raise Refused("Pages for one document must be photos (JPEG). Add PNGs as documents of their own.")
         return _picture(name, data, "png", one)
-    if b"%PDF-" in data[:1024]:
+    if kind == "pdf":
         if one:
             raise Refused("PDFs can't be joined into one document: add them as documents of their own.")
         return _pdf(name, data, deadline)

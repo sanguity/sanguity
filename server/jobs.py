@@ -50,7 +50,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, db as dbm, export, importers as registry, labmap, preview, profiles as prof, records, uploads, watch_store
+from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, uploads, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -331,6 +331,41 @@ def _holds_nothing(held):
     return not preview.adds_anything(held["data"]) and not any(_watch_counts(held.get("watch") or {}).values()) \
         and not export.brings(held["data"])   # an export's journal, corrections... (#589)
 
+
+
+def aside_candidates(files):
+    """The files of an upload a read may set aside, as documents to offer (#1863, the design's owner answer 2: the
+    generic rule), from {path in the upload: plain path}: those at its top level (no "/") whose bytes are a PDF, a JPEG
+    or a PNG (doc_add.kind_of on the first 1024, never the name), of 0 < size <= doc_add.max_bytes(), sorted by path,
+    the first doc_add.MAX_FILES of them."""
+    out = []
+    for name in sorted(files):
+        if "/" in name:
+            continue
+        path = files[name]
+        try:
+            size = os.path.getsize(path)
+            if not 0 < size <= doc_add.max_bytes():
+                continue
+            with open(path, "rb") as f:
+                head = f.read(1024)
+        except OSError:
+            continue
+        if doc_add.kind_of(head) in ("pdf", "jpg", "png"):
+            out.append(name)
+            if len(out) >= doc_add.MAX_FILES:
+                break
+    return out
+
+
+def linked(data):
+    """The upload's files the records read link (#1863, the design's owner answer 2): every detail's {"type": "file",
+    "url": str}, without its "#..." part. A read's candidates (aside_candidates) these name aren't set aside."""
+    out = set()
+    for d in ((data or {}).get("details") or {}).values():
+        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str):
+            out.add(d["url"].split("#", 1)[0])
+    return out
 
 def _report(db, pid, name, data, watch, labs):
     """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
