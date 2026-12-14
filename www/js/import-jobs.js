@@ -575,7 +575,9 @@
 
   function jobReview(job, card) {
     const pid = job.profile_id, base = `profiles/${encodeURIComponent(pid)}/jobs/${job.id}`, f = FRAMES.get(card);
-    return new Promise(done => {
+    return new Promise(finish => {
+      // the review ended: a scanned read's page pictures let go (scan-check.js, #1833)
+      const done = v => { if (typeof SgScanCheck !== "undefined") SgScanCheck.end(job); finish(v); };
       let shown = null;   // the choices drawn: kept when it's drawn again (#497)
       let sc = null;   // a scanned read's card drawn (scan-check.js): its focus put once it's on the page
       let changing = false;   // (#1164) a payments file's choice asked again, after it was read with one
