@@ -275,6 +275,7 @@ def _import(db, j, options=None):
     waits in state "preview" for confirm() or discard(). options: reread's."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
     cands, copied, made, ended = [], [], None, False   # (#1863) the files set aside, the upload they went into
+    done = []   # (#1863) the read's end committed (a review, or nothing to import): what fails after it keeps that, as doc_add's
     try:
         with contextlib.ExitStack() as stack:
             try:
@@ -318,6 +319,7 @@ def _import(db, j, options=None):
                 made, more = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)   # (#1863) all of them
                 copied = copied + more   # so a failure from here never copies one again
                 with dbm.transaction(db):   # the job cancelled and its files set aside, at once
+                    dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
                     if _cancelled(db, pid, jid, who, None, "running", NOTHING):
                         _set_aside(db, pid, jid, upload_id, made, copied)
                     else:
@@ -342,6 +344,7 @@ def _import(db, j, options=None):
                     crypto.write_file(page_path(pid, jid, k), picture)
                 crypto.write_file(path, sealed)
                 with dbm.transaction(db):   # (#1863) the review and its files set aside, taken out of its upload, at once
+                    dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
                     n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
                                    (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
                     if n:
@@ -350,7 +353,8 @@ def _import(db, j, options=None):
                         _drop_made(db, pid, made)
                 ended = True
             except BaseException:
-                _remove_preview(pid, jid)
+                if not done:   # (#1863) never once the review is committed: a removal that failed after it leaves it waiting
+                    _remove_preview(pid, jid)
                 raise
         if not n:
             _remove_preview(pid, jid)
@@ -359,12 +363,16 @@ def _import(db, j, options=None):
             activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
                                                              "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
     except Exception as e:
+        if done:   # (#1863) a failure after the read's end committed (removing a file taken out): never the job's failure,
+            # which would undo the review and drop its aside; what's left on disk is for uploads.cleanup at the next start
+            log.error("import job %s: a step after its read was saved failed (%s)", jid, type(e).__name__)
+            return
         if not ended:   # (#1863) a failure before the read ended: every candidate offered, the ones it read too (_failed)
             made, _ = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)
             e.aside, made = made, None
         raise
     finally:
-        if not ended:   # (#1863) a copy the read never recorded: discarded
+        if not (ended or done):   # (#1863) a copy the read never recorded: discarded
             _drop_made(db, pid, made)
 
 
