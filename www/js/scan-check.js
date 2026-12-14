@@ -10,6 +10,7 @@
        importer scan-labs, with its scan); each decision made, onChange(job) is called with the job as it is now (the
        review draws again, and settle() is called on the card drawn then: focus goes where the decision leaves it)
      SgScanCheck.left(job) -> how many values, lines and the report's header are still to check
+     SgScanCheck.end(job)   its review ended (saved, cancelled, read again): the page pictures kept for it let go (#1833)
 
    The crops are drawn here, on <canvas>, from the whole page's picture the server keeps sealed while the review waits
    (GET …/jobs/{jid}/scan/page/{n}): never stored, and the text is never drawn into a canvas, only said beside it. A
@@ -20,7 +21,10 @@ const SgScanCheck = (() => {
   const FLAGS = ["", "H", "L", "HH", "LL", "A"];
   const OTHER = "Other results";
   const NOPIC = "This page's picture can't be shown here: compare with the report itself.";
-  let images = {key: null, pages: new Map()};   // the page pictures of the review drawn last, each loaded once
+  // each review's page pictures (#1833), by `${profile}/${job}`: {pages: n -> Promise(img or null), box: the card's
+  // element drawn last}; each loaded once while its review is open, a load that failed forgotten (tried again on the
+  // next draw), dropped when the review ends (end) or its card is no longer on the page
+  const reviews = new Map();
   let me;                              // the signed-in username, once known (api/me), to say "by you"
   const DECIDED = /decided already/;   // the server's words for it (jobs.DECIDED_ALREADY; tests/test_scan_labs.py ties the two)
   const ALREADY = "Someone else decided this one already; the card shows their decision.";
@@ -47,17 +51,30 @@ const SgScanCheck = (() => {
   }
   const byWords = by => by && by === me ? "you" : by || "someone";
 
-  // the page's picture, loaded once for the card's life (null when it doesn't load)
-  function picture(pid, jid, n) {
-    const key = `${pid}/${jid}`;
-    if (images.key !== key) images = {key, pages: new Map()};
-    if (!images.pages.has(n)) images.pages.set(n, new Promise(ok => {
-      const img = new Image();
-      img.onload = () => ok(img);
-      img.onerror = () => ok(null);
-      img.src = `api/profiles/${encodeURIComponent(pid)}/jobs/${encodeURIComponent(jid)}/scan/page/${n}`;
-    }));
-    return images.pages.get(n);
+  const keyOf = (pid, jid) => `${pid}/${jid}`;
+  // the review's own record, made on its first draw; any other review's whose card is gone, dropped
+  function review(job, box) {
+    const key = keyOf(job.profile_id, job.id);
+    for (const [k, r] of reviews) if (k !== key && r.box && !r.box.isConnected) reviews.delete(k);
+    if (!reviews.has(key)) reviews.set(key, {pages: new Map(), box: null});
+    const r = reviews.get(key);
+    r.box = box;
+    return r;
+  }
+  // the page's picture, loaded once while its review is open (null when it doesn't load: forgotten, so the next draw
+  // asks for it again)
+  function picture(job, n) {
+    const pid = job.profile_id, jid = job.id, pages = (reviews.get(keyOf(pid, jid)) || review(job, null)).pages;
+    if (!pages.has(n)) {
+      const got = new Promise(ok => {
+        const img = new Image();
+        img.onload = () => ok(img);
+        img.onerror = () => { if (pages.get(n) === got) pages.delete(n); ok(null); };
+        img.src = `api/profiles/${encodeURIComponent(pid)}/jobs/${encodeURIComponent(jid)}/scan/page/${n}`;
+      });
+      pages.set(n, got);
+    }
+    return pages.get(n);
   }
   // a box [x, y, w, h] kept to the page's size, padded: [x, y, w, h], or null when none of it is on the page
   function clamp(box, size, pad) {
@@ -71,7 +88,7 @@ const SgScanCheck = (() => {
   function canvas(job, item, box, label, wide, scroll) {
     const dpr = scroll ? 1 : window.devicePixelRatio || 1, css = scroll ? box[2] : Math.min(box[2], wide);
     const c = el("canvas", {role: "img", "aria-label": label, width: Math.max(1, Math.round(css * dpr)), height: Math.max(1, Math.round(css * dpr * box[3] / box[2]))});
-    picture(job.profile_id, job.id, item.page).then(img => {
+    picture(job, item.page).then(img => {
       if (!img) {   // said once for the line, not once for each of its canvases
         const at = c.closest(".crop-scroll") || c, crop = c.closest(".scan-crop");
         if (crop?.querySelector(".scan-nopic")) at.remove(); else at.replaceWith(el("p", {class: "hint scan-nopic", text: NOPIC}));
@@ -138,6 +155,7 @@ const SgScanCheck = (() => {
 
   // ------------------------------------------------------------------ the card
   function draw(job, box, onChange) {
+    review(job, box);
     const scan = job.scan, tag = `sc${job.id}`, total = items(job).length, open = left(job), done = total - open;
     const err = el("p", {class: "scan-err", role: "alert", id: `${tag}err`, text: notice});
     if (notice) { announce(notice); notice = ""; }
@@ -309,5 +327,7 @@ const SgScanCheck = (() => {
     who().then(() => { card = draw(job, box, onChange); if (wanted) card.settle(); });
     return {settle: () => { if (card) card.settle(); else wanted = true; }};
   }
-  return {draw: start, left, out};
+  // the review of job ended (saved, cancelled, read again): its pictures let go
+  const end = job => { reviews.delete(keyOf(job.profile_id, job.id)); };
+  return {draw: start, left, out, end};
 })();

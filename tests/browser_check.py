@@ -3883,6 +3883,146 @@ def scan_confirm_check(browser, base, cookies, check):
     return errs
 
 
+def scanned_reviews(browser, base, cookies, name, n=1):
+    """(#1833, #1835) n scanned reads at their reviews, on a fictional profile of its own named `name`: the fictional
+    Quest and Labcorp PDFs imported (one document each), then each read with ocr.layout standing in for text
+    recognition, as scan_confirm_check reads it (slice 1's recognised Quest page, on the fixture's picture).
+    -> (pid, [job ids], ctx, pg, errs, drop): a 1400 px page that keeps its script errors in errs; drop() closes the
+    context and removes the profile. The app has no text recognition here (start_app), so the read is made in this
+    process, the app's own."""
+    from unittest import mock
+    sys.path.insert(0, os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs"))
+    import generate
+    from server import db as dbm, jobs as jobsm, ocr as ocrm, ocr_lines as linesm, profiles as profm
+    db = dbm.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = profm.create_profile(db, name, owner_id=uid)
+    db.close()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs, h = ctx.new_page(), [], {"X-Sanguity": "1"}
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+
+    def drop():
+        ctx.close()
+        db = dbm.connect()
+        profm.delete_profile(db, pid)
+        db.close()
+    rq = lambda m, path, **kw: getattr(ctx.request, m)(f"{base}/api/profiles/{pid}/{path}", headers=kw.pop("headers", h), **kw)  # noqa: E731
+    with open(os.path.join(ROOT, "tests", "fixtures", "ocr", "quest-scan.png"), "rb") as f:
+        picture = f.read()
+    S, CW = 200 / 72, 5.0
+
+    def fake(path, ext, codes=("eng",)):
+        out = []
+        for x, y, text, size, _bold in generate.quest(collected="03/15/2026 / 08:32 EDT")[0]:
+            at = 0
+            for w in text.split(" "):
+                if w:
+                    out.append({"text": w, "left": round((x + at * CW) * S), "top": round((792 - y - size * 0.7) * S),
+                                "width": round(len(w) * CW * S), "height": round(size * 0.7 * S), "conf": 95})
+                at += len(w) + 1
+        return {"state": "read", "why": None, "count": 1, "capped": None,
+                "pages": [{"n": 1, "source": "ocr", "lines": linesm.lines(out), "size": [1700, 2200], "picture": ("image/png", picture), "none": None}]}
+    try:
+        for lab in ("quest", "labcorp")[:n]:
+            up = rq("post", "uploads").json()["id"]
+            with open(os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", lab, f"{lab}-report.pdf"), "rb") as f:
+                rq("put", f"uploads/{up}/files?path={lab}-report.pdf", data=f.read())
+            rq("post", f"uploads/{up}/finish")
+            jid = rq("post", f"uploads/{up}/import", data=json.dumps({"importer": "pdf-labs"}), headers={**h, "Content-Type": "application/json"}).json()["id"]
+            for state in ("preview", "done"):
+                for _ in range(200):
+                    if rq("get", f"jobs/{jid}").json()["state"] == state:
+                        break
+                    time.sleep(0.1)
+                if state == "preview":
+                    rq("post", f"jobs/{jid}/confirm")
+        db = dbm.connect()
+        docs = [r["id"] for r in db.execute("SELECT id FROM documents WHERE profile_id=? AND ext='pdf' ORDER BY rowid", (pid,))]
+        db.close()
+        jids = []
+        for doc in docs:
+            db = dbm.connect()
+            with mock.patch.object(ocrm, "layout", fake):   # (the app and this are one process: its worker reads it here, else this does)
+                jid = jobsm.read_results(db, pid, doc, uid)
+                db.close()
+                if jobsm._q is None:
+                    jobsm.run(jid)
+                for _ in range(300):
+                    if rq("get", f"jobs/{jid}").json()["state"] == "preview":
+                        break
+                    time.sleep(0.1)
+            jids.append(jid)
+    except BaseException:
+        drop()
+        raise
+    return pid, jids, ctx, pg, errs, drop
+
+
+# a scanned review's card on Sources, for job {jid}: its crops, all drawn or each said to have no picture
+SCAN_CARD = ".import-job[data-job='{jid}'] .scan-check"
+SCAN_DRAWN = """sel => { const c = document.querySelector(sel); return !!c && c.querySelectorAll('.scan-row').length > 0
+  && [...c.querySelectorAll('canvas')].every(x => x.dataset.drawn === '1'); }"""
+
+
+def scan_pictures_check(browser, base, cookies, check):
+    """(#1833) The scanned check card's page pictures, kept per review: a picture whose load failed is asked for again
+    when the card is drawn next (the picture's request made to fail once, then answered), and with two scanned reviews
+    open on Sources, a decision in either draws its card again without asking for any page picture again, its own or
+    the other's. Removes its profile after. Returns the page's script errors."""
+    pid, (a, b), ctx, pg, errs, drop = scanned_reviews(browser, base, cookies, "Scanned pictures 1833 (fictional)", 2)
+    try:
+        asked = []   # each page picture asked for: its job's id
+        failing = {a}   # the jobs whose next picture request fails
+
+        def page_route(route):
+            jid = int(re.search(r"/jobs/(\d+)/scan/page/", route.request.url).group(1))
+            asked.append(jid)
+            if jid in failing:
+                failing.discard(jid)
+                route.fulfill(status=500, body="no")
+            else:
+                route.continue_()
+        pg.route(re.compile(r"/api/profiles/\d+/jobs/\d+/scan/page/\d+"), page_route)
+        pg.goto(base + f"/sources.html?profile={pid}#waiting")
+
+        def open_one(jid):
+            pg.wait_for_selector(f"[data-key='review{jid}']", timeout=20000)
+            pg.click(f"[data-key='review{jid}']")
+            pg.wait_for_selector(SCAN_CARD.format(jid=jid) + " .scan-row", timeout=20000)
+
+        def decide(jid, done):   # a value of the card confirmed as read; its card drawn again, saying `done` of 21
+            sel = SCAN_CARD.format(jid=jid)
+            pg.locator(sel).get_by_role("button", name=re.compile("^Confirm as read")).first.click()
+            pg.wait_for_function("([s, d]) => document.querySelector(s + ' .scan-count')?.textContent === d", arg=[sel, f"{done} of 21 done"], timeout=20000)
+        open_one(a)
+        pg.wait_for_function("s => document.querySelectorAll(s + ' .scan-nopic').length > 0", arg=SCAN_CARD.format(jid=a), timeout=20000)
+        first = pg.evaluate("s => [document.querySelectorAll(s + ' .scan-nopic').length, document.querySelectorAll(s + ' canvas').length]", SCAN_CARD.format(jid=a))
+        decide(a, "1")
+        pg.wait_for_function(SCAN_DRAWN, arg=SCAN_CARD.format(jid=a), timeout=20000)
+        again = pg.evaluate("s => [document.querySelectorAll(s + ' .scan-nopic').length, document.querySelectorAll(s + ' canvas[data-drawn=\"1\"]').length]", SCAN_CARD.format(jid=a))
+        check("a scanned check card whose page picture failed to load says so, then asks for it again when it's drawn next, and draws every crop (#1833)",
+              first[0] > 0 and first[1] == 0 and again[0] == 0 and again[1] == 20 and asked == [a, a], [first, again, asked])
+        open_one(b)
+        pg.wait_for_function(SCAN_DRAWN, arg=SCAN_CARD.format(jid=b), timeout=20000)
+        asked.clear()
+        decide(a, "2")
+        decide(b, "1")
+        decide(a, "3")
+        pg.wait_for_function(SCAN_DRAWN, arg=SCAN_CARD.format(jid=a), timeout=20000)
+        pg.wait_for_function(SCAN_DRAWN, arg=SCAN_CARD.format(jid=b), timeout=20000)
+        pg.wait_for_timeout(300)
+        both = pg.evaluate("ss => ss.map(s => document.querySelectorAll(s + ' canvas[data-drawn=\"1\"]').length)", [SCAN_CARD.format(jid=a), SCAN_CARD.format(jid=b)])
+        check("…with two scanned reviews open on Sources, a decision in either draws its card again, every crop drawn, without asking for a page "
+              "picture again, its own or the other's (#1833)", asked == [] and both == [20, 20], [asked, both])
+    except Exception as e:
+        check("the scanned check card's page pictures (#1833) ran", False, stopped(e))
+    finally:
+        drop()
+    return errs
+
+
 # (#1165) where a control is on the screen, the page's scroll, and focus: before and after each edit in Dashboard
 HOLD1165 = """e => { const r = e.getBoundingClientRect(), a = document.activeElement, q = a.getBoundingClientRect();
   return {y: scrollY, top: r.top, focus: a.getAttribute('aria-label') || a.value || a.id || a.tagName, ftop: q.top, fin: q.bottom > 0 && q.top < innerHeight}; }"""
@@ -42312,6 +42452,9 @@ def main():
             # #1672 (scanned lab results 3): each scanned value checked beside its picture, decided, saved
             errs1672c = scan_confirm_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1672, the check of each value)", not errs1672c, errs1672c)
+            # #1833: the check card's page pictures, a failed load tried again, two reviews keeping their own
+            errs1833 = scan_pictures_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1833)", not errs1833, errs1833)
             # #1165: Settings → Dashboard by tab, every lab to tick, each edit keeping its place
             errs1165 = dashboard_edit_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1165)", not errs1165, errs1165)
