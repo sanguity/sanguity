@@ -1519,6 +1519,11 @@ SCHEMA = [
     CREATE INDEX doc_links_rec ON doc_links(profile_id, rec_hash);
     INSERT OR REPLACE INTO meta(k, v) VALUES('keydocs_moved', '1');
     """,
+    # version 66 (UPLOAD-ASIDE, #1863): the upload of the PDFs and pictures an upload's read set aside, those no importer
+    # read (jobs._set_aside), for its review, failure or nothing-to-import card to offer as documents; NULL when none.
+    """
+    ALTER TABLE jobs ADD COLUMN aside INTEGER REFERENCES uploads(id) ON DELETE SET NULL;
+    """,
 ]
 
 

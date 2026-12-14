@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 65**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 66**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -161,6 +161,9 @@ record typed in that was never saved) goes a day on, unless it's an export's put
 (`put_back`, schema version 43, #944), kept until that import is undone (#1533: then those nothing else uses go). Only
 its own go (#1729): `put_back` is 2 while the export that put it back is the profile's loaded one, and 1 once another
 dataset is loaded (which replaced its records) or for one put back before, whose load can't be told.
+When a read ends, the PDFs and pictures at an upload's top level that no importer read are copied into an upload of
+their own, the job's **aside** (schema version 66, #1863), to be added as documents; it's dropped when the review is
+cancelled, and otherwise goes like any upload no job read, a day on, once its review is over.
 An import's **events** (visits, stays, lab draws, documents, claims…), lab **series** and their **results**, and its
 **documents** all point back to it. **Edits** (corrections) belong to the profile instead, keyed by a hash of each event's source key, so they
 survive re-imports and undo. So do **same_results**: the person's decision that a lab result from one source is the
@@ -267,6 +270,7 @@ erDiagram
     profiles ||--o{ uploads : "has"
     uploads ||--o{ upload_files : "holds"
     uploads ||--o{ jobs : "is imported by"
+    uploads |o--o{ jobs : "set aside by"
     jobs |o--o| imports : "saved as"
     profiles ||--o{ import_undos : "remembers"
     profiles ||--o{ edits : "has"
@@ -373,6 +377,7 @@ erDiagram
         text labs "🔒 JSON: lab-name matches chosen at the preview"
         text same "possible matches confirmed as the same result"
         int import_id FK
+        int aside FK "the upload set aside (#1863)"
         int created
         int started
         int finished
