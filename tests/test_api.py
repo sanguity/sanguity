@@ -452,7 +452,7 @@ class Api(unittest.TestCase):
         self.assertEqual([e["action"] for e in mine].count("view"), 1)
         self.assertEqual([e["action"] for e in mine].count("document"), 1)
         opened = next(e for e in mine if e["action"] == "document")
-        self.assertEqual((opened["actor"], opened["detail"]), ("ben", {"title": "PET/CT end of treatment (PDF)"}))   # its record's title (#342)
+        self.assertEqual((opened["actor"], opened["detail"]), ("ben", {"title": "Prior authorization approved (PDF)"}))   # its record's title (#342); the demo's first file since documents 3 (owner OK 2026-12-14)
         self.login("ben").get("/api/profiles/1/data")   # a new session is a new view
         self.assertEqual([e["action"] for e in newer(log(ben))].count("view"), 2)
         # sharing and renaming are recorded with what changed
@@ -3887,7 +3887,8 @@ class Api(unittest.TestCase):
         self.assertEqual(encounters.tidy(built["events"], built["details"]), 3)   # the demo's chart review, call and billed visit
         for e in built["events"]:
             e.pop("orig", None)
-        own = ("journal", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups", "requests")
+        own = ("journal", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups", "requests",
+               "docCatalog", "docTags")   # (#1401) the profile's document catalogue and tags; owner OK 2026-12-14
         self.assertFalse(any(k in got for k in own), [k for k in own if k in got])   # (#1176) the setup build serves no
         for k in own:                                                                # own parts, only the demo profile
             built.pop(k)
