@@ -18,7 +18,8 @@ The zip:
   journal/photos/<id>.<jpg|png|webp>  the journal's photos (#161), as kept: their metadata was taken out when sent
   insurance/<id>-<front|back>.<jpg|png|webp>  the photos of the insurance cards (#1137), as kept
   settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults)
-  documents/<id>/...  every document, and for HTML records the pictures and stylesheets they show
+  documents/<id>/...  every document, named by its date and title ("2026-10-26 Letter from Dr. Lin.pdf", #1401), and
+                      an HTML record by its own name, with the pictures and stylesheets it shows
   watch/daily.json    the watch and scale summary shown with the profile (if any): its daily measures, home blood
                       pressure and temperature readings, glucose, workouts, ECGs and irregular rhythm notifications
   watch/ecg/<16 hex>.json  each ECG recording's samples (#182), the file the summary's ECG of that key draws (#225):
@@ -38,7 +39,7 @@ visit summary drafts, and which import each record came from (they load as one i
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
+from . import (calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
                profiles as prof, records, settings, uploads, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -89,12 +90,31 @@ def plan(db, pid, cycle=False, activity=False, shown=False):
         path = watch_store.wave_path(db, pid, name[:-8]) if name else None
         if path:
             waves[name[:-8]] = path
-    return {"pid": pid, "name": p["name"], "docs": docs, "activity": log,
+    return {"pid": pid, "name": p["name"], "docs": docs, "names": _doc_names(db, pid, data, docs), "activity": log,
             "data": data, "uploads": [u for u in uploads.stored_files(db, pid) if u[0] not in held],
             "settings": settings.to_file(db, pid), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
             "cards": [] if shown else insurance.stored(db, pid)}   # #1137
+
+
+def _doc_names(db, pid, data, docs):
+    """(#1401, design §5.6) {document id: its file's name in the export, "YYYY-MM-DD title.ext"}: documents.file_name
+    of the day and title the page shows (records.document_list, as a download is named), else of the records as
+    imported (a document only a hidden record links to), else "Document.<ext>". An HTML record keeps its stored name
+    (its pages link to their pictures beside it), and so does a file whose ext file_name can't add. Each document has
+    a folder of its own, documents/<id>/, so no two names meet."""
+    shown = (records.document_list(db, pid) or (None, {}))[1]
+    raw = documents.listed(data) if isinstance(data, dict) else {}
+    out = {}
+    for doc, (_, ext) in docs.items():
+        if ext in prof.HTML_DOCS:
+            continue
+        x = shown.get(doc) or raw.get(doc) or {}
+        name = documents.file_name(x.get("title"), x.get("t"), ext)
+        if name.endswith(f".{ext}"):
+            out[doc] = name
+    return out
 
 
 def _dec(text):
@@ -254,7 +274,7 @@ def stream(p, exported_by, now=None, uid=None):
                 d["url"] = None
                 continue
             frag = d["url"].split("#", 1)[1] if "#" in d["url"] else ""
-            name = f"documents/{m.group(1)}/{os.path.basename(doc[0])}"
+            name = f"documents/{m.group(1)}/{(p.get('names') or {}).get(m.group(1)) or os.path.basename(doc[0])}"   # (#1401)
             included[m.group(1)] = (name, doc)
             d["url"] = name + ("#" + frag if frag else "")   # a plain path, as build.py writes them
         names = {i: journal_photos.export_name(i, kind) for i, kind, path in p.get("photos") or [] if os.path.isfile(path)}
@@ -317,7 +337,7 @@ no longer need.
                      requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
                      catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
   settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
-  documents/         the documents, one folder each
+  documents/         the documents, one folder each, each named by its date and title
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}
 {"  activity.json      who opened, shared or changed this profile, and when" + chr(10) if p['activity'] is not None else ''}{f'''
