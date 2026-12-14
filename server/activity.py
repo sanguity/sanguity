@@ -76,6 +76,11 @@ Profile events (profile_id set), readable by the profile's owners:
   link          {"change": "create" | "revoke" | "view", "link", "label"?, ...}: a share link made or revoked by an owner
                 (with its sections, number of labs, dates and hours), or opened by whoever holds it: actor SHARE_LINK,
                 with the viewer's address (share_links.py, #47; never the token)
+  documents     {"change": "add" | "delete" | "details" | "bulk" | "tag", "count"}: documents added on the Documents page
+                or one deleted (doc_add.py, documents 2, #1400); a document's Details changed, or a key document marked
+                or unmarked ("details"), several changed at once ("bulk"), or the profile's document tags changed
+                ("tag") (doccat.py, documents 3, #1401). Counts only: never a title, file name, tag, From, note or
+                Kept at
 Account events (no profile), readable by admins:
   setup         the first account                                password   changed their own password
   account.create / account.disable / account.enable / account.admin / account.unadmin / account.reset   {"username"}

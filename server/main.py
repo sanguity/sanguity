@@ -2435,6 +2435,7 @@ app.include_router(__import__("server.routes_summary", fromlist=["router"]).rout
 app.include_router(__import__("server.routes_emergency", fromlist=["router"]).router)   # the emergency card (#1126)
 app.include_router(__import__("server.routes_keydocs", fromlist=["router"]).router)   # key documents (#1135)
 app.include_router(__import__("server.routes_documents", fromlist=["router"]).router)   # the Documents tab (#1399)
+app.include_router(__import__("server.routes_doccat", fromlist=["router"]).router)   # the documents' catalogue (#1401)
 app.include_router(__import__("server.routes_share_links", fromlist=["router"]).router)  # share links (#47)
 app.include_router(__import__("server.routes_costs", fromlist=["router"]).router)     # out-of-pocket costs: HSA/FSA, matched to claims (#55)
 app.include_router(__import__("server.routes_backups", fromlist=["router"]).router)   # backups on the Admin page (#200)

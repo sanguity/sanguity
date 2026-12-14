@@ -115,10 +115,47 @@ def clean(change, tag_ids, was=None):
     return out
 
 
+NO_SUCH = "There's no such document in this profile's records."
+
+
 def key_hash(db, key):
-    """The keyed hash a row of the record key is found by (records.key_hashes, keyed by the pepper)."""
+    """The keyed hash a row of the record key is found by (records.key_hashes, keyed by the pepper). A key that's empty
+    or only spaces finds no record: CatalogError, in words."""
     from . import records
-    return records.key_hashes(db, [key])[key]
+    got = records.key_hashes(db, [key]).get(key) if isinstance(key, str) else None
+    if not got:
+        raise CatalogError(NO_SUCH)
+    return got
+
+
+def first_event(db, pid, doc):
+    """The stored body (edits._event, as imported) of the document's first record, the lowest id of the profile's
+    records linking to it (records.document_events), with its "id": what its Title and Date corrections and its
+    catalogue row are kept under. CatalogError(NO_SUCH) when no record of the profile links to it."""
+    from . import records
+    ids = records.document_events(db, pid, [doc]) if isinstance(doc, str) else []
+    if not ids:
+        raise CatalogError(NO_SUCH)
+    try:
+        e = edits._event(db, pid, ids[0])
+    except edits.EditError:
+        raise CatalogError(NO_SUCH) from None
+    return {**e, "id": ids[0]}
+
+
+def change(db, pid, key, change, by):
+    """The row of the record key changed: change(was) gives the change (clean()'s keys) from the row's body now ({}
+    when none), cleaned over it and kept (put). A document becoming a key document is refused past keydocs.MOST of
+    them, as move_profile refuses a setting that would make more (so a later settings import or restore is never
+    refused for it). Returns the body kept. Call inside a transaction; raises CatalogError, writing nothing."""
+    have = row(db, pid, key)
+    was = have["body"] if have else {}
+    body = clean(change(was), {t["id"] for t in tags(db, pid)}, was)
+    if body.get("kind") == "key" and was.get("kind") != "key":
+        if sum(b.get("kind") == "key" for b in rows(db, pid).values()) >= keydocs.MOST:
+            raise CatalogError(f"At most {keydocs.MOST} key documents.")
+    put(db, pid, key, body, by)
+    return body
 
 
 def _dec(text):
