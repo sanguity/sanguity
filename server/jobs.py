@@ -42,10 +42,18 @@ out, a line typed in, the report's header too) are applied to the held scan, and
 alone, in the server (scan_labs.rebuild): when it's read, at each decision and again when it's saved, never the
 child's records or the preview's. Saved, it is an import like any other, with Undo, and never owns the document.
 
+The files a read sets aside (#1863): the PDFs and pictures at an upload's top level that no importer read (a letter
+sent with a lab spreadsheet, a photo; aside_candidates, by their bytes, and linked, the files the records link) are
+copied, sealed as any upload, into an upload of their own (_copy_aside) before the transaction that ends the read, and
+recorded in it as jobs.aside (_set_aside); on a review they're taken out of the import's upload with it, so the
+preview's "paths" and the save never name them. Never for a scanned read, a connection's first pull, a reread, or an
+upload another job uses (_sets_aside), nor when they'd be every file of the upload. A copy that fails never stops the
+job: it ends as it would have, and a copy not recorded is discarded (_drop_made). doc_add adds them as documents.
+
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, json, logging, os, posixpath, queue, re, statistics, threading
+import collections, contextlib, json, logging, os, posixpath, queue, re, stat, statistics, threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -243,69 +251,85 @@ def _import(db, j, options=None):
     """Detect, parse and check, then stop: the parsed records go into the job's sealed preview file, and the job
     waits in state "preview" for confirm() or discard(). options: reread's."""
     jid, pid, upload_id = j["id"], j["profile_id"], j["upload_id"]
-    with contextlib.ExitStack() as stack:
-        try:
-            files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
-        except uploads.UploadError as e:   # not finished, or discarded since
-            raise Failed(str(e)) from None
-        scan = kept = None
-        mod = registry.get(j["importer"]) if j["importer"] else None
-        if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
-            scan, kept = _scan(mod, files)
-        mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
-        names = sorted(files)
-    pictures = {}
-    if kept and extra.get("scan"):   # (#1672) each value's place on the page, and the pages' pictures, kept in the worker
-        extra["scan"] = _placed(extra["scan"], kept)
-        pictures = kept["pictures"]
-    kept = None
+    cands, copied, made, ended = [], [], None, False   # (#1863) the files set aside, the upload they went into
+    try:
+        with contextlib.ExitStack() as stack:
+            try:
+                files = stack.enter_context(uploads.open_plain(db, pid, upload_id))
+            except uploads.UploadError as e:   # not finished, or discarded since
+                raise Failed(str(e)) from None
+            scan = kept = None
+            mod = registry.get(j["importer"]) if j["importer"] else None
+            cands = aside_candidates(files) if _sets_aside(db, j, options) else []
+            if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
+                scan, kept = _scan(mod, files)
+            mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
+            unread = [n for n in cands if n not in linked(data)]
+            if set(unread) == set(files):   # (pre-flight F7) never the whole upload: its review would hold nothing
+                unread = []
+            made, copied = _copy_aside(db, j, unread)
+            names = sorted(set(files) - set(copied))   # the preview's "paths": never a file taken out
+        pictures = {}
+        if kept and extra.get("scan"):   # (#1672) each value's place on the page, and the pages' pictures, kept in the worker
+            extra["scan"] = _placed(extra["scan"], kept)
+            pictures = kept["pictures"]
+        kept = None
 
-    for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
-        if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
-            d["ext"] = posixpath.splitext(d["url"].split("#", 1)[0])[1].lstrip(".").lower()
-    watch = data.pop("watch", None)   # daily wearable data: saved with watch_store, not as records
-    labs = labmap.plan(db, pid, mod.NAME, data)   # lab names to match; remembered ones go before duplicates are found
-    path = preview_path(pid, jid)
-    # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
-    # or its records deleted while this was read, they're left out. An upload left holding nothing (only those, or only
-    # what Sanguity doesn't read) is cancelled at once, its upload removed (#542): nothing would show it to cancel it
-    with preview_lock(jid):
-        from . import cycle_tracking
-        dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
-        listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
-        if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid) \
-                and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
-            who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
-            _cancel(db, pid, jid, who, state="running", message=NOTHING)
-            return
-        report = _report(db, pid, mod.NAME, data, watch, labs)
-        for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
-            if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
-                report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672)
-        try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
-            sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
-                                 "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
-                                 **({"reported": extra["reported"]} if extra.get("reported") else {}),
-                                 **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {})},
-                                separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
-        except ValueError:
-            raise Failed(NOT_FINITE) from None
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
-        try:
-            for k, (_, picture) in sorted(pictures.items()):   # (#1672) sealed beside the preview, gone with it
-                crypto.write_file(page_path(pid, jid, k), picture)
-            crypto.write_file(path, sealed)
-            n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
-                           (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
-        except BaseException:
+        for d in data["details"].values():   # stored under a random name, so the type comes from the path in the upload
+            if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str) and not d.get("ext"):
+                d["ext"] = posixpath.splitext(d["url"].split("#", 1)[0])[1].lstrip(".").lower()
+        watch = data.pop("watch", None)   # daily wearable data: saved with watch_store, not as records
+        labs = labmap.plan(db, pid, mod.NAME, data)   # lab names to match; remembered ones go before duplicates are found
+        path = preview_path(pid, jid)
+        # cycle tracking asked again (#539), under the lock turning it off takes (cycle_tracking.drop_imported): turned off
+        # or its records deleted while this was read, they're left out. An upload left holding nothing (only those, or only
+        # what Sanguity doesn't read) is cancelled at once, its upload removed (#542): nothing would show it to cancel it
+        with preview_lock(jid):
+            from . import cycle_tracking
+            dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
+            listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
+            if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid) \
+                    and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
+                who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
+                _cancel(db, pid, jid, who, state="running", message=NOTHING)
+                return
+            report = _report(db, pid, mod.NAME, data, watch, labs)
+            for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
+                if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
+                    report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672)
+            try:   # (#1218) never a number no browser's JSON.parse reads (NaN, Infinity): the records couldn't be opened
+                sealed = json.dumps({"importer": mod.NAME, "data": data, "watch": watch, "paths": names, "labs": labs,
+                                     "choice": extra.get("choice"), **({"scan": extra["scan"]} if extra.get("scan") else {}),
+                                     **({"reported": extra["reported"]} if extra.get("reported") else {}),
+                                     **({"read_warnings": extra["read_warnings"]} if extra.get("read_warnings") else {})},
+                                    separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except ValueError:
+                raise Failed(NOT_FINITE) from None
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            try:
+                for k, (_, picture) in sorted(pictures.items()):   # (#1672) sealed beside the preview, gone with it
+                    crypto.write_file(page_path(pid, jid, k), picture)
+                crypto.write_file(path, sealed)
+                with dbm.transaction(db):   # (#1863) the review and its files set aside, taken out of its upload, at once
+                    n = db.execute("UPDATE jobs SET state='preview', stage=NULL, warnings=?, summary=? WHERE id=? AND state='running'",
+                                   (crypto.enc(json.dumps(warnings)), crypto.enc(json.dumps(report)), jid)).rowcount
+                    if n:
+                        _set_aside(db, pid, jid, upload_id, made, copied, take=True)
+                    else:
+                        _drop_made(db, pid, made)
+                ended = True
+            except BaseException:
+                _remove_preview(pid, jid)
+                raise
+        if not n:
             _remove_preview(pid, jid)
-            raise
-    if not n:
-        _remove_preview(pid, jid)
-    elif options and options.get("by") and extra.get("choice"):   # (#1164) counts only: never a category, word or payee
-        c = extra["choice"]
-        activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
-                                                         "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
+        elif options and options.get("by") and extra.get("choice"):   # (#1164) counts only: never a category, word or payee
+            c = extra["choice"]
+            activity.log(db, "import", options["by"], pid, {"action": "choose", "importer": mod.NAME, "job": jid,
+                                                             "read": c["read"], "kept": c["kept"]}, ip=_ips.get(jid))
+    finally:
+        if not ended:   # (#1863) a copy the read never recorded: discarded
+            _drop_made(db, pid, made)
 
 
 NOT_FINITE = ("These files hold a number too large to keep or not a number at all (such as Infinity or NaN), so they "
@@ -332,7 +356,6 @@ def _holds_nothing(held):
         and not export.brings(held["data"])   # an export's journal, corrections... (#589)
 
 
-
 def aside_candidates(files):
     """The files of an upload a read may set aside, as documents to offer (#1863, the design's owner answer 2: the
     generic rule), from {path in the upload: plain path}: those at its top level (no "/") whose bytes are a PDF, a JPEG
@@ -344,7 +367,10 @@ def aside_candidates(files):
             continue
         path = files[name]
         try:
-            size = os.path.getsize(path)
+            st = os.lstat(path)
+            if not stat.S_ISREG(st.st_mode):   # a regular file only, as importers.files_in skips a symlink
+                continue
+            size = st.st_size
             if not 0 < size <= doc_add.max_bytes():
                 continue
             with open(path, "rb") as f:
@@ -366,6 +392,7 @@ def linked(data):
         if isinstance(d, dict) and d.get("type") == "file" and isinstance(d.get("url"), str):
             out.add(d["url"].split("#", 1)[0])
     return out
+
 
 def _report(db, pid, name, data, watch, labs):
     """What the preview shows: what's new, the duplicates of what the profile has now, and possible matches from other
@@ -1363,6 +1390,71 @@ def _take_upload(db, pid, upload_id, jid):
         dbm.after_commit(db, lambda: _after_anyway(lambda: _drop_upload(db, pid, upload_id, jid)))
     finally:
         db.execute("RELEASE take_upload")
+
+
+def _sets_aside(db, j, options):
+    """(#1863) Whether the job's read may set files aside: never for a scanned read (READS_SCAN), a connection's first
+    pull, a reread (options), or an upload another job uses (#547: nothing is taken out of what another review reads)."""
+    mod = registry.get(j["importer"]) if j["importer"] else None
+    return not (getattr(mod, "READS_SCAN", False) or options or _first_pull(db, j["id"])
+                or _used_elsewhere(db, j["upload_id"], j["id"]))
+
+
+def _copy_aside(db, j, names, into=None):
+    """(#1863) The named files of the job's ready upload copied, in order and sealed as any upload's (crypto.iter_file
+    into uploads.add_file), into the receiving upload into, or a new one. Stops at the first that fails, logging ids
+    only, and never raises. Returns (that upload, the names copied); a new upload left holding nothing is discarded,
+    (None, [])."""
+    if not names:
+        return into, []
+    pid, up, made, copied = j["profile_id"], into, None, []
+    try:
+        entries = {e["p"]: e for e in uploads.ready_entries(db, pid, j["upload_id"])}
+        where = uploads.folder(pid, j["upload_id"])
+        if up is None:
+            up = made = uploads.create(db, pid, j["created_by"])
+        for name in names:
+            uploads.add_file(db, pid, up, name, crypto.iter_file(os.path.join(where, entries[name]["f"])))
+            copied.append(name)
+    except Exception as e:   # weakened: the job ends as it would have; what was copied is kept, the rest not set aside
+        log.error("import job %s: a file couldn't be set aside (upload %s, %s)", j["id"], up, type(e).__name__)   # never its message: it may name a file
+    if made is not None and not copied:
+        _drop_made(db, pid, made)
+        return None, []
+    return up, copied
+
+
+def _drop_made(db, pid, made):
+    """(#1863) An aside upload no job recorded, discarded once what db is changing commits (at once outside a
+    transaction): the only place one is."""
+    if made is not None:
+        dbm.after_commit(db, lambda: _after_anyway(lambda: uploads.discard(db, pid, made)))
+
+
+def _set_aside(db, pid, jid, upload_id, made, names, take=False):
+    """(#1863) In the caller's transaction: the upload made (_copy_aside) made ready and recorded as the job's aside;
+    take: names taken out of the job's upload with it (uploads.take_out), unless another job uses that upload (then
+    nothing is set aside). A take-out that fails is undone (a savepoint), the aside kept: the files are then in both
+    uploads. Returns whether it was recorded."""
+    assert db.in_transaction, "jobs._set_aside must run inside a transaction"
+    if made is None:
+        return False
+    if take and _used_elsewhere(db, upload_id, jid):
+        _drop_made(db, pid, made)
+        return False
+    uploads.ready_in(db, pid, made)
+    db.execute("UPDATE jobs SET aside=? WHERE id=?", (made, jid))
+    if take:
+        db.execute("SAVEPOINT aside_take")
+        try:
+            uploads.take_out(db, pid, upload_id, names)
+        except Exception as e:   # weakened: undone to the savepoint; the aside stays recorded, its files in both uploads
+            db.execute("ROLLBACK TO aside_take")
+            log.error("import job %s: the files set aside in upload %s couldn't be taken out of upload %s (%s)",
+                      jid, made, upload_id, type(e).__name__)
+        finally:
+            db.execute("RELEASE aside_take")
+    return True
 
 
 def _refuse_not_preview(db, pid, jid):
