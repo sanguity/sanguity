@@ -901,6 +901,54 @@ class Export(unittest.TestCase):
         self.assertEqual(docs["Letter from Dr. Lin (fictional)"][1], b"%PDF-1.4 fictional letter\n%%EOF\n")
         self.assertFalse([n for n in on_disk if "Lin" in n], on_disk)
 
+    def test_each_document_is_named_by_its_date_and_title(self):
+        src = os.path.join(TMP, "named-1401")
+        os.makedirs(os.path.join(src, "docs", "note_files"), exist_ok=True)
+        files = {"docs/a.pdf": b"%PDF-1.4 fictional A", "docs/b.png": b"\x89PNG fictional B", "docs/c.pdf": b"%PDF-1.4 fictional C",
+                 "docs/note.htm": b'<img src="note_files/p.png">', "docs/note_files/p.png": b"\x89PNG fictional P",
+                 "docs/e.pdf": b"%PDF-1.4 fictional E"}
+        for rel, body in files.items():
+            with open(os.path.join(src, *rel.split("/")), "wb") as f:
+                f.write(body)
+        with open(os.path.join(src, "data.json"), "w", encoding="utf-8") as f:
+            json.dump({"events": [{"id": 1, "t": "2026-10-26T09:00:00", "k": "letter", "title": "Letter from Dr. Lin (fictional)", "key": "n:1"},
+                                  {"id": 2, "t": "2026-11-05T09:00:00", "k": "document", "title": "Scan 1/2 (fictional)", "key": "n:2"},
+                                  {"id": 3, "t": "2026-11-06T09:00:00", "k": "document", "title": "", "key": "n:3"},
+                                  {"id": 4, "t": "2026-11-07T09:00:00", "k": "visit", "title": "Visit note (fictional)", "key": "n:4"},
+                                  {"id": 5, "t": "2026-09-01T09:00:00", "k": "letter", "title": "Old letter (fictional)", "key": "n:5"}],
+                       "details": {"1": {"type": "file", "url": "docs/a.pdf#page=2", "ext": "pdf"}, "2": {"type": "file", "url": "docs/b.png", "ext": "png"},
+                                   "3": {"type": "file", "url": "docs/c.pdf", "ext": "pdf"}, "4": {"type": "file", "url": "docs/note.htm", "ext": "htm"},
+                                   "5": {"type": "file", "url": "docs/e.pdf", "ext": "pdf"}},
+                       "labs": [], "costs": []}, f)
+        pid = self.new_profile("Named documents (fictional)")
+        db = dbm.connect()
+        try:
+            prof.import_dataset(db, pid, src)
+        finally:
+            db.close()
+        ev = {e["title"]: e["id"] for e in self.data(pid)["events"]}
+        for body in ({"event": ev["Letter from Dr. Lin (fictional)"], "action": "rename", "title": "Letter from Dr. Lin, renamed (fictional)"},
+                     {"event": ev["Old letter (fictional)"], "action": "hide"}):
+            r = self.robin.post(f"/api/profiles/{pid}/edits", json=body, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+        z = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{pid}/export").content))
+        names = sorted(n.split("/", 2)[2] for n in z.namelist() if n.startswith("documents/"))
+        self.assertEqual(names, ["2026-09-01 Old letter (fictional).pdf",   # only a hidden record links to it: as imported
+                                 "2026-10-26 Letter from Dr. Lin, renamed (fictional).pdf",   # the title as the page shows it
+                                 "2026-11-05 Scan 1 2 (fictional).png", "2026-11-06 Document.pdf",
+                                 "note.htm", "note_files/p.png"])   # an HTML record keeps its own name and folder
+        self.assertTrue(all(n.count("/") == 2 for n in z.namelist() if n.startswith("documents/") and "note_files" not in n))
+        links = sorted(d["url"].split("/", 2)[2] for d in json.loads(z.read("data.json"))["details"].values()
+                       if isinstance(d, dict) and d.get("type") == "file")
+        self.assertEqual(links, ["2026-09-01 Old letter (fictional).pdf", "2026-10-26 Letter from Dr. Lin, renamed (fictional).pdf#page=2",
+                                 "2026-11-05 Scan 1 2 (fictional).png", "2026-11-06 Document.pdf", "note.htm"])
+        archive = os.path.join(TMP, "named-1401.zip")   # loaded again: every document, none of the titles on disk
+        with open(archive, "wb") as f:
+            f.write(self.robin.get(f"/api/profiles/{pid}/export").content)
+        _, docs, on_disk = self.loaded(archive, "Named, loaded (fictional)")
+        self.assertEqual(sorted(b for _, b in docs.values()), sorted(v for k, v in files.items() if k != "docs/note_files/p.png" and k != "docs/e.pdf"))
+        self.assertFalse([n for n in on_disk if "fictional" in n], on_disk)
+
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
