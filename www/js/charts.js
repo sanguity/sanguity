@@ -47,8 +47,13 @@ function panZoom(box, {plot, span, get, set, draw, end, reset, start, data, twin
   const letGo = () => { held = null; root.classList.remove("ck-held"); };
   const drawn = () => { const sy = scrollY; draw(); keep(held, sy - scrollY); };
   const ended = () => {   // (kept after the charts' own frames, end()'s)
-    const h = held, sy = scrollY; held = null; end(); const back = sy - scrollY;
-    requestAnimationFrame(() => { if (h) keep(h, back); if (!held) letGo(); });
+    // the page held as tall as it was till its charts are drawn: drawn anew, they're placeholders till their frame, the
+    // page shorter for it, and a scroll the person made meanwhile was cut short at that foot (#985: 300 px of 600)
+    const h = held, sy = scrollY; held = null; root.style.setProperty("--ck-hold", root.scrollHeight + "px"); root.classList.add("ck-hold");
+    try { end(); } finally {   // (let go as tall as it is even if end() fails)
+      const back = sy - scrollY;
+      requestAnimationFrame(() => { root.classList.remove("ck-hold"); if (h) keep(h, back); if (!held) letGo(); });
+    }
   };
   const timeAt = (p, cx) => { const [l, w] = span(p), [a, b] = get(); return a + (cx - l) / w * (b - a); };
   const limits = () => {
