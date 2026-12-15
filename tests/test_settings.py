@@ -2023,6 +2023,26 @@ class Settings(unittest.TestCase):
         r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
         self.assertEqual((r.json()["reset"], self.merged(1, "kim")["inRange"]), (["inRange"], "grey"))
 
+    def test_text_size(self):
+        """#1688: a text size of each person's own, Normal (the default), Large or Larger, beside the theme, found by
+        searching Settings for the words people use for it (the search matches a setting's own words)"""
+        d = settings.SETTINGS["textSize"]
+        self.assertEqual((d.scope, d.section, d.kind, d.default, d.private), ("user", "appearance", "choice", "normal", False))
+        for bad in ("huge", "", None, 1, ["large"], "Large", {"v": "large"}):
+            self.put("textSize", bad, who="kim", status=400)
+        self.put("textSize", "larger", who="kim")
+        self.assertEqual((self.merged(1, "kim")["textSize"], self.merged(2, "kim")["textSize"], self.merged(1, "robin")["textSize"]),
+                         ("larger", "larger", "normal"))
+        secs = {s["key"]: s for sec in self.c["kim"].get("/api/profiles/1/settings/sections").json()["sections"] for s in sec["settings"]}
+        self.assertEqual((secs["textSize"]["value"], secs["textSize"]["choices"]),
+                         ("larger", {"normal": "Normal", "large": "Large", "larger": "Larger"}))
+        words = (secs["textSize"]["label"] + " " + secs["textSize"]["help"] + " " + " ".join(secs["textSize"]["choices"].values())).lower()
+        for w in ("text size", "text", "bigger", "larger", "zoom", "font"):
+            self.assertIn(w, words)
+        self.assertNotIn("textSize", settings.from_file({"textSize": "large"}))   # a person's, not the profile's
+        r = self.c["kim"].post("/api/profiles/1/settings/reset", json={"section": "appearance"}, headers=H)
+        self.assertEqual((r.json()["reset"], self.merged(1, "kim")["textSize"]), (["textSize"], "normal"))
+
     def test_trend_views(self):
         """#37: named sets of labs for Trends, per profile, one at most the default"""
         d = settings.SETTINGS["trends.views"]
