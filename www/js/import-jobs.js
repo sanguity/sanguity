@@ -432,6 +432,12 @@
     return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, so undoing this import keeps them.`
       : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import keeps them.`});
   }
+  // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
+  function droppedLine(n) {
+    if (!(n > 0)) return null;
+    const words = plural(n, ["link between a document and a record was", "links between documents and records were"]);
+    return node("p", {class: "hint imp-links-dropped", text: `${words} left out because ${n === 1 ? "its record wasn't" : "their records weren't"} in the file.`});
+  }
   // what of a wearable's data is there already, in words ("2 days of activity data and 1 workout"), or ""
   function watchHere(w) {
     const said = EXTRA.filter(([k]) => (w || {})[k] > 0).map(([k, words]) => plural(w[k], words));
@@ -692,7 +698,7 @@
           if (!r.ok) {
             const why = await detail(r);
             const now = r.status === 409 ? await call(base).then(g => g.ok ? g.json() : null).catch(() => null) : null;
-            if (now?.state === "discarded") { showCancelled(card, now.message); done(now); return null; }
+            if (now?.state === "discarded") { showCancelled(card, now.message, null, null, now.links_dropped); done(now); return null; }
             if (now?.state === "done") { showDone(card, pid, now); done(now); return null; }
             if (now?.stage === "saving") { saving(); return null; }
             say(why);
@@ -803,7 +809,7 @@
       f.fresh = async () => {
         let j = null;
         try { const r = await call(base); if (r.ok) j = await r.json(); } catch (e) {}
-        if (j?.state === "discarded" && f.card.dataset.step === "review") { showCancelled(card, j.message); done(j); return; }   // (#539: nothing left once cycle tracking was turned off)
+        if (j?.state === "discarded" && f.card.dataset.step === "review") { showCancelled(card, j.message, null, null, j.links_dropped); done(j); return; }   // (#539: nothing left once cycle tracking was turned off)
         if (!j || j.state !== "preview" || f.card.dataset.step !== "review") return;   // (saved or cancelled meanwhile)
         if (card.querySelector(".imp-choose")) return;   // (#1164) a form being filled in isn't drawn over
         // each list's open state, and focus on the same control, found again by what it's for (#500), where it's
@@ -876,6 +882,7 @@
       items.length ? node("ul", {}, items) : j.restored ? null
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       restoredLine(j.restored, true),
+      droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
       ln.matched ? node("p", {class: "hint", text: `${plural(ln.matched, ["lab name", "lab names"])} put in an existing series.`}) : null,
       j.linked ? node("p", {class: "hint", text: `${plural(j.linked, ["result", "results"])} shown once, as the same result from another source.`}) : null,
@@ -1147,12 +1154,14 @@
 
   // why: the server's, for one it cancelled itself (#542: an upload holding nothing it could import); pid, j: that job,
   // offering what it set aside (#1863: only one with nothing to import has any; a Cancel discards it)
-  function showCancelled(card, why, pid = null, j = null) {
+  function showCancelled(card, why, pid = null, j = null, dropped = 0) {
     settled(card);
     const f = FRAMES.get(card), text = why || "Nothing was saved, and the upload was removed.";
     f.end("cancelled");
     const said = node("p", {}, node("b", {text: "Cancelled."}), " " + text);
     card.replaceChildren(said);
+    const links = droppedLine(dropped || j?.links_dropped);   // (#1899) an export that only left links out
+    if (links) card.append(links);
     const offer = asideOffer(pid, j?.aside, "over");
     if (offer) card.append(offer);
     // said where focus didn't go to it (#548: focus on Choose files, an upload holding nothing), as showFailed says

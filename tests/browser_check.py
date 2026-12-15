@@ -11508,6 +11508,59 @@ def doc_links_hidden_1905_check(check, browser, base, cookies):
     return errs
 
 
+def export_links_dropped_1899_check(check, browser, base, cookies):
+    """(#1899) Loading an Export everything file, as the owner whose cookies are given, on a new profile of its own
+    (deleted after): the file holds one follow-up and links from two documents to records it doesn't hold. After Import
+    the card says "2 links between documents and records were left out because their records weren't in the file."; a
+    file with one such link says the singular's words; one with none says nothing of the kind; one holding only such links
+    is cancelled as nothing new, its card still saying how many were left out. Returns script errors."""
+    errs, name, pid = [], "Lin 1899 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+
+    def load(links, only=False):
+        data = {"events": [], "details": {}, "costs": []}
+        if not only:
+            data["followups"] = [{"text": f"Book the MRI {links} (fictional)", "done": False, "due": "2030-01-01", "by": "lee", "at": 1764000000 + links}]
+        if links:
+            data["docLinks"] = [{"doc": f"doc-{i}", "rec": {"type": "followup", "id": 900 + i}, "state": "linked"} for i in range(links)]
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        n = js("document.querySelectorAll('.import-job').length")
+        page.set_input_files("#pickFiles", files=[{"name": "data.json", "mimeType": "application/json", "buffer": json.dumps(data).encode()}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n}", timeout=20000)
+        page.wait_for_function(f"{last_card}.textContent.includes('Ready to import')", timeout=30000)
+        page.locator(".import-job").last.locator(".imp-actions button.primary").click()
+        page.wait_for_function(f"/^(Imported|Cancelled)\\./.test({last_card}.textContent)", timeout=30000)
+        return js(f"[{last_card}.textContent.split(' ')[0], ...{last_card}.querySelectorAll('.imp-links-dropped')].map(p => typeof p === 'string' ? p : p.textContent)")
+
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        two = load(2)
+        check("#1899: loading an export with links to records it doesn't hold says “2 links between documents and records were left out because their records weren't in the file.”",
+              two == ["Imported.", "2 links between documents and records were left out because their records weren't in the file."], two)
+        one = load(1)
+        check("…one such link says “1 link between a document and a record was left out because its record wasn't in the file.”",
+              one == ["Imported.", "1 link between a document and a record was left out because its record wasn't in the file."], one)
+        none = load(0)
+        check("…one with no such link says nothing of the kind", none == ["Imported."], none)
+        only = load(3, only=True)
+        check("…one that only held such links is cancelled as nothing new, and still says “3 links between documents and records were left out because their records weren't in the file.”",
+              only == ["Cancelled.", "3 links between documents and records were left out because their records weren't in the file."], only)
+    except Exception as e:
+        check("Loading an export's left-out links (#1899) ran", False, [stopped(e), js(f"{last_card}.textContent")])
+    finally:
+        if pid:
+            page.request.delete(f"{base}/api/profiles/{pid}", headers={"X-Sanguity": "1", "Content-Type": "application/json"}, data=json.dumps({"confirm_name": name}))
+        ctx.close()
+    return errs
+
+
 REC_DOCS_ROWS = "[...document.querySelectorAll('#recDocs li')].map(li => [li.querySelector('.link-open').textContent, [...li.querySelectorAll('.link-from')].map(s => s.textContent), !!li.querySelector('.link-un')])"
 
 
@@ -34199,6 +34252,9 @@ def main():
             # ---- (#1905) a link to a record hidden on the Timeline says so, and still counts as linked
             errs1905 = doc_links_hidden_1905_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a link to a record hidden on the Timeline (#1905)", not errs1905, errs1905)
+            # ---- (#1899) a loaded export says how many document links it left out
+            errs1899 = export_links_dropped_1899_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a loaded export's left-out links (#1899)", not errs1899, errs1899)
             # ---- (documents 3b, #1766) a record's drawer: Documents, Attach a document (one already here or a new one), a viewer's view
             errs1766 = doc_links_record_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)
