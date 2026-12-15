@@ -1581,6 +1581,11 @@ def upgrade(db):
 
 
 _after = {}   # id(connection): what to do once the transaction it's in (transaction()) commits (after_commit)
+# (#1909) id(connection): the profiles whose records_rev its open transaction has moved (records._bump). Kept per
+# connection, as _after is: a connection serves one request at a time, so only its own thread touches its set, and
+# another connection never sees the uncommitted rev. records._entry keeps nothing it reads for such a profile until
+# the transaction ends: what it read may yet be rolled back, and the next change moving the rev would find it kept.
+_bumped = {}
 
 
 @contextmanager
@@ -1589,17 +1594,33 @@ def transaction(db):
     ROLLBACK if anything inside raises. What after_commit was given inside runs once it has committed."""
     db.execute("BEGIN IMMEDIATE")
     _after[id(db)] = later = []
+    _bumped[id(db)] = moved = set()
     try:
         try:
             yield db
         except BaseException:
             db.execute("ROLLBACK")
+            _forget(moved)
             raise
-        db.execute("COMMIT")
+        try:
+            db.execute("COMMIT")
+        except BaseException:   # (SQLITE_BUSY, say) the transaction may yet roll back: its profiles forgotten too
+            _forget(moved)
+            raise
     finally:
         _after.pop(id(db), None)
+        _bumped.pop(id(db), None)
     for fn in later:
         fn()
+
+
+def _forget(moved):
+    """(#1909) A backstop: records._entry keeps nothing it reads of a profile whose rev an open transaction has moved, so
+    there should be nothing of those profiles to forget when it doesn't commit; forgotten all the same."""
+    if moved:
+        from . import records
+        for pid in moved:
+            records.forget(pid)
 
 
 def after_commit(db, fn):

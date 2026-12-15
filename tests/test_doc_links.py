@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, costplan, crypto, db as dbm, doccat, documents, edits, followups, history, journal  # noqa: E402
-from server import doc_add, export, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, share_links, uploads  # noqa: E402
+from server import doc_add, export, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, share_links, sync, uploads  # noqa: E402
 
 db = None
 
@@ -1221,6 +1221,104 @@ class KeyMoves(unittest.TestCase):
         with self.assertRaises(ValueError):   # without left: raised (its body unreadable)
             with dbm.transaction(db):
                 doccat.move_keys(db, pid, {"rec-old": "rec-new"})
+
+
+class RolledBack(unittest.TestCase):
+    """(#1909) What's read through the records' cache inside a change, after its records_rev moved, isn't kept: once the
+    change rolls back, the next one (moving the rev by one too) is served from the database, not from what was undone."""
+    setUpClass = classmethod(lambda cls: AddLinked.setUpClass.__func__(cls))
+    setUp, add, links = AddLinked.setUp, AddLinked.add, AddLinked.links
+
+    def served_texts(self):
+        return {f.get("text") for f in json.loads(records.served(db, self.pid)).get("followups") or []}
+
+    def rolled_back(self, begin, end, between=lambda: None):
+        before = self.served_texts()
+        try:
+            begin()
+            followups.add(db, self.pid, ROBIN, {"text": "Rolled back", "done": False, "due": "2026-11-20"})   # bumps
+            self.assertIn("Rolled back", self.served_texts())   # read at the uncommitted rev
+            raise RuntimeError("forced")
+        except RuntimeError:
+            end()
+        between()   # (else no read here: one at the rolled-back rev would put the right records in place of what was kept)
+        with dbm.transaction(db):
+            followups.add(db, self.pid, ROBIN, {"text": "Next write", "done": False, "due": "2026-11-21"})
+        self.assertEqual(self.served_texts(), before | {"Next write"})
+
+    def test_a_transaction_rolled_back(self):
+        tx = dbm.transaction(db)
+        self.rolled_back(tx.__enter__, lambda: self.assertFalse(tx.__exit__(RuntimeError, RuntimeError("forced"), None)))
+
+    def test_a_transaction_begun_by_hand_rolled_back(self):   # as backup.py's restore begins its own
+        def read_again():   # a miss outside a transaction: the ended transaction's note dropped, the entry kept again
+            self.assertIn(id(db), dbm._bumped)
+            records.forget(self.pid)   # (the rolled-back rev's entry is the one kept from before: a miss asked for)
+            entry = records._entry(db, self.pid)
+            self.assertNotIn(id(db), dbm._bumped)
+            self.assertIs(records._cache.get(self.pid), entry)
+        self.rolled_back(lambda: db.execute("BEGIN IMMEDIATE"), lambda: db.execute("ROLLBACK"), read_again)
+
+    def test_a_commit_that_fails(self):
+        """COMMIT raising (SQLITE_BUSY, say): the profile's entry is forgotten, and the next write is served right."""
+        class Busy:   # the connection, its COMMIT refused (a sqlite3.Connection's execute can't be patched)
+            def __init__(self, con):
+                self.con = con
+
+            def __getattr__(self, name):
+                return getattr(self.con, name)
+
+            def execute(self, sql, *a):
+                if sql == "COMMIT":
+                    raise dbm.sqlite3.OperationalError("database is locked")
+                return self.con.execute(sql, *a)
+        before = self.served_texts()
+        self.assertIn(self.pid, records._cache)
+        busy = Busy(db)
+        try:
+            with self.assertRaises(dbm.sqlite3.OperationalError):
+                with dbm.transaction(busy):
+                    followups.add(busy, self.pid, ROBIN, {"text": "Never committed", "done": False, "due": "2026-11-24"})
+                    records.served(busy, self.pid)
+            self.assertNotIn(self.pid, records._cache)
+            self.assertNotIn(id(busy), dbm._bumped)
+        finally:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+        with dbm.transaction(db):
+            followups.add(db, self.pid, ROBIN, {"text": "Next write", "done": False, "due": "2026-11-25"})
+        self.assertEqual(self.served_texts(), before | {"Next write"})
+
+    def test_kept_reads_still_served_from_the_cache(self):
+        first = records.served(db, self.pid)
+        self.assertIs(records.served(db, self.pid), first)
+        with dbm.transaction(db):
+            self.assertIs(records.served(db, self.pid), first, "under the write lock, before any change: kept")
+            followups.add(db, self.pid, ROBIN, {"text": "Committed", "done": False, "due": "2026-11-22"})
+            records.served(db, self.pid)
+        after = records.served(db, self.pid)
+        self.assertIn("Committed", after.decode())
+        self.assertIs(records.served(db, self.pid), after, "kept once committed")
+
+    def test_a_delete_failing_late_on_documents(self):
+        """Delete on Documents: the catalogue's links dropped (a bump) and the records read (history.in_use) before
+        something later fails; the next follow-up's reply and the listing show what's saved."""
+        r = self.add("robin", ["late.pdf"], data=letter_pdf("A fictional letter whose delete fails"),
+                     link={"type": "followup", "id": self.fu})
+        self.assertEqual(r.status_code, 201, r.text)
+        doc = r.json()["added"][0]["doc"]
+        rows, links = len(doccat.link_rows(db, self.pid)), self.links(doc)
+        self.assertIn({"type": "followup", "id": self.fu}, [{k: x[k] for k in ("type", "id")} for x in links])
+        with mock.patch.object(sync, "unapply", side_effect=RuntimeError("forced after in_use")) as late:
+            with self.assertRaises(RuntimeError):
+                doc_add.delete(db, self.pid, doc, {"id": self.uid["robin"], "username": "robin"})
+        self.assertTrue(late.called)
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/followups", headers=H,
+                                 json={"text": "After the failed delete", "done": False, "due": "2026-11-23"})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertIn("After the failed delete", {f.get("text") for f in r.json()["records"].get("followups") or []})
+        self.assertEqual(self.links(doc), links)
+        self.assertEqual(len(doccat.link_rows(db, self.pid)), rows)
 
 
 def clock_day():
