@@ -33,10 +33,7 @@ function calFound(pid) {
 
   /* where a calendar app elsewhere could reach this address (a URL), or why it may not */
   function reach(u) {
-    const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    const local = h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan") ||
-      h.endsWith(".home.arpa") || h.endsWith(".internal") || !h.includes(".") && !h.includes(":") ||
-      /^(10|127)\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^169\.254\./.test(h) || h === "::1" || /^f[cd]/.test(h);
+    const local = localAddress(u.hostname);   // (share-links.js, #1679)
     const notes = [];
     if (u.protocol === "http:") notes.push("This address uses plain HTTP, so the feed and its token travel unencrypted. Put Sanguity behind HTTPS first if your calendar fetches it over the internet.");
     if (local) notes.push("This server's address only works on your own network (or tailnet): your phone's calendar updates only while it's there, and Google Calendar and Outlook on the web can't reach it at all.");
@@ -56,7 +53,8 @@ function calFound(pid) {
     qr = qrShow(url, {what: "the feed's address", caption: "Scan it with the phone's camera to take the address there, then subscribe to it.", field: true});
     if (qr) { copy.after(qr.btn); $("#calSetup .cal-url").after(qr.fig); }
     const r = reach(u);
-    $("#calReach").textContent = r;
+    // (#1679) at a local address, where the public address is set, as beside a share link
+    $("#calReach").replaceChildren(r, ...localAddress(u.hostname) ? [" ", ...publicAddressAt()] : []);
     $("#calReach").hidden = !r;
     $("#calSetup").hidden = false;
     $("#calUrl").focus();

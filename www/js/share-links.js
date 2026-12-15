@@ -30,6 +30,39 @@ function slRange(from, to) {
    the person it's for can take it there and then, without it being sent. Nothing if it's too long for one. */
 const slQr = url => qrShow(url, {what: "the share link", caption: "Or let them scan it: a phone's camera opens the link.", field: true});
 
+/* (#1679) whether a link's host h (a URL's hostname) names this machine or a private network, so that someone outside,
+   like a doctor's office, can't open it: localhost and *.localhost, 0/8, 127/8, ::1, the private ranges (10/8, 172.16/12,
+   192.168/16, fc00::/7), link-local (169.254/16, fe80::/10), the shared range a tailnet's addresses are in (100.64/10),
+   an IPv4 one written as IPv6 (::ffff:…), and a name of one word or ending .local, .lan, .home.arpa, .internal or .test.
+   Calendar feed's reach (calendar-feed.js) asks it too. */
+function localAddress(h) {
+  h = String(h || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const m = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);   // (a URL writes ::ffff:a.b.c.d so)
+  if (m) h = [parseInt(m[1], 16) >> 8, parseInt(m[1], 16) & 255, parseInt(m[2], 16) >> 8, parseInt(m[2], 16) & 255].join(".");
+  const v4 = h.split(".");   // (an IPv4 address: four whole numbers 0-255; split, not a pattern of digits: #874)
+  if (v4.length === 4 && v4.every(p => p !== "" && String(Number(p)) === p && Number(p) <= 255)) {
+    const a = Number(v4[0]), b = Number(v4[1]);
+    return a === 0 || a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (h.includes(":")) return h === "::1" || h === "::" || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h);
+  return !h.includes(".") || /(^|\.)(localhost|local|lan|home\.arpa|internal|test)$/.test(h);
+}
+/* (#1679) where the public address is set, Settings → Install → General → Host, as a sentence's parts: a link there for
+   an admin, who can change it; anyone else is told an admin sets it */
+function publicAddressAt() {
+  const at = "Settings → Install → General → Host";
+  return ME?.user?.is_admin ? ["To make links that open anywhere, set a public address in ", el("a", {href: "settings.html#gen-host", text: at}), "."]
+    : [`To make links that open anywhere, an admin sets a public address in ${at}.`];
+}
+/* (#1679) beside a link just made (its address url): when it's at a local address, a note that it opens only there,
+   and where the public address is set; else null */
+function localLinkNote(url) {
+  return !localAddress(new URL(url).hostname) ? null : el("p", {class: "muted local-note"},
+    "This link uses a local address, so it opens only on this computer or its network. Someone outside, like a doctor's office, can't open it. ",
+    ...publicAddressAt());
+}
+
 function shareLinksPanel(p, {open = false} = {}) {
   const box = el("div", {class: "share-links", hidden: true});
   const msg = el("span", {class: "msg", role: "status"});
@@ -134,7 +167,7 @@ function shareLinksPanel(p, {open = false} = {}) {
         shown = {id: j.link.id, label: j.link.label};   // named, as there may be others listed beside it (#535)
         made.replaceChildren(el("div", {class: "share-made"}, el("p", {}, el("b", {text: `${named(shown)} is made. Copy the link now.`}),
           " It's shown only this once: Sanguity keeps a fingerprint of it, not the link itself, so it can't show it again."),
-          el("div", {class: "row"}, field, copy, qr?.btn), qr?.fig));
+          el("div", {class: "row"}, field, copy, qr?.btn), localLinkNote(url), qr?.fig));   // (#1679) said where it opens only here
         // focus on its Copy, as it says (#493): Make the link goes with the form; and that said (#1066: the live line
         // kept "New share link: choose what it shows…")
         copy.focus({preventScroll: true});

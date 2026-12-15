@@ -977,5 +977,57 @@ class ShareLinks(unittest.TestCase):
         self.assertNotIn("add_header Content-Security-Policy", block)
 
 
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+# share-links.js's globals at load, and el() as a plain tree, for its #1679 note
+LOCAL_PAGE = ("var matchMedia = () => ({matches: false}), ME = null;"
+              "var el = (tag, attrs, ...kids) => ({tag, attrs: attrs || {}, kids: kids.flat(Infinity).filter(k => k != null && k !== false)});"
+              "var said = x => typeof x === 'string' ? x : (x.attrs.text || '') + x.kids.map(said).join('');")
+
+
+@NEEDS_NODE
+class LocalAddress(unittest.TestCase):
+    """(#1679) A share link made at the app's local address (127.0.0.1, a LAN IP, a home-network name) was offered with
+    no word that someone outside can't open it. localAddress(hostname) decides, from the link's own URL; localLinkNote
+    is the note beside the link: none for a public address."""
+
+    def local(self, hosts):
+        from pagejs import page_js
+        return page_js(f"{json.dumps(hosts)}.map(h => localAddress(new URL('http://' + h + ':8000/share.html#x').hostname))",
+                       ["share-links.js"], LOCAL_PAGE)
+
+    def test_local_and_private_addresses(self):
+        hosts = ["localhost", "app.localhost", "localhost.", "127.0.0.1", "127.8.9.10", "0.0.0.0", "[::1]", "10.0.0.5", "10.255.1.1",
+                 "172.16.0.1", "172.31.255.254", "192.168.1.20", "169.254.3.4", "100.64.0.1", "100.127.9.9",
+                 "[fc00::1]", "[fd12:3456::1]", "[fe80::1]", "[febf::9]", "[::ffff:192.168.1.1]", "[::ffff:127.0.0.1]",
+                 "nas", "my-server", "nas.local", "box.lan", "box.home.arpa", "host.docker.internal", "sanguity-dev.test", "NAS.LOCAL"]
+        self.assertEqual(dict(zip(hosts, self.local(hosts))), {h: True for h in hosts})
+
+    def test_public_addresses(self):
+        hosts = ["records.example.com", "8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.0.1", "11.0.0.1", "169.255.0.1", "100.63.0.1",
+                 "100.128.0.1", "[2001:db8::1]", "[fc::1]", "[::ffff:8.8.8.8]", "fcbank.com", "fd.example.com", "febfoo.org",
+                 "localhost.example.com", "local.example.com", "test.example.org", "mytest.com"]
+        self.assertEqual(dict(zip(hosts, self.local(hosts))), {h: False for h in hosts})
+
+    def note(self, url, admin):
+        from pagejs import page_js
+        return page_js(f"(n => n && [said(n), JSON.stringify(n)])(localLinkNote({json.dumps(url)}))", ["share-links.js"],
+                       LOCAL_PAGE + f"ME = {{user: {{is_admin: {json.dumps(admin)}}}}};")
+
+    def test_note_beside_a_local_link(self):
+        for url in ("http://127.0.0.1:8740/share.html#tok", "http://192.168.68.54:8740/share.html#tok", "http://nas.local/share.html#tok"):
+            for admin in (True, False):
+                text, tree = self.note(url, admin)
+                self.assertIn("This link uses a local address, so it opens only on this computer or its network. "
+                              "Someone outside, like a doctor's office, can't open it.", text, url)
+                self.assertIn("Settings → Install → General → Host", text)
+                # an admin, who can set it, gets a link there; anyone else is told an admin sets it, with no link
+                self.assertEqual('"href":"settings.html#gen-host"' in tree, admin, (url, admin, tree))
+                self.assertEqual("an admin" in text, not admin, (url, admin, text))
+
+    def test_no_note_beside_a_public_link(self):
+        for url in ("https://records.example.com/share.html#tok", "https://records.example.com/sanguity/share.html#tok", "http://8.8.8.8/share.html#tok"):
+            self.assertIsNone(self.note(url, True), url)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
