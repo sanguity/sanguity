@@ -549,6 +549,7 @@ PLAIN = {
 PLAIN_SETTINGS = {"sync.attachAuto", "sync.attachMaxMB", "sync.attachTypes", "sync.attachBudgetMB", "sync.staleDays", "tabs",
                   "activity.days",   # (#1002) a variable's, plain as every one is (#999)
                   "theme", "tone", "inRange", "guide", "dates.timeZone", "dates.format", "units",
+                  "textSize",   # (#1688) how big the text is: a display choice, no one's health
                   "household.left", "household.start",   # (#1669) profile ids an account left off Household, and on or off: no one's health
                   "latest.show",   # (#1259) what Labs → Latest shows: everything, what's new, or the latest draw day
                   "host.publicOrigins",   # General → Host (#1000): addresses the app gives out anyway, never health information

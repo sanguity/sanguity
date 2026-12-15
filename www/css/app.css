@@ -15,6 +15,7 @@
 @layer reset, tokens, base, components, pages, utilities;
 
 @layer base {
+:root[data-text-size]{font-size:var(--text-size)}   /* the person's text size (#1688, tokens.css): a percentage of the browser's own */
 body{margin:0;background:var(--page);color:var(--ink);font:var(--fs-3)/1.45 var(--font-ui);
   padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}   /* clear of a notch, the pages filling the screen (viewport-fit=cover, #268) */
 button,input,select{font:inherit;color:inherit}

@@ -136,6 +136,7 @@ const SG_PAGES = {
      has: ["notify"], words: "notify push ntfy alert new results dose reminders medication turn on off topic subscribe make a new test"},
     {id: "display", title: "Display", icon: "monitor", part: "You", has: ["sec-appearance", "sec-dates", "sec-household", "sec-units"],
       finds: [["Appearance", "sec-appearance", "default use browser tone warm cool neutrals in range results blue wash band grey gray green"],   // (not "theme": the theme is your menu's Dark or Light mode, #410; In-range results, #1108; the tone, #1316)
+        ["Text size", "sec-appearance", "bigger larger zoom font text size small read"],   // (#1688) found by its own name in the palette too
         ["Dates and times", "sec-dates", "time zone date format"],
         ["Start on Household", "sec-household", "household family everyone today profiles left off choose shown listed sign in open first page"],
         ["Units", "sec-units", "metric imperial mmol mg kg lb pounds kilograms weight temperature celsius fahrenheit height cm inches lab tests"],

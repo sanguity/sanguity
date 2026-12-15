@@ -885,6 +885,7 @@ function saveNow(it, card) {
   if (it.st.kind === "theme") { try { mine = localStorage.getItem("ht-theme"); localStorage.removeItem("ht-theme"); } catch (e) {} applyTheme(it.value()); }
   if (it.st.key === "inRange") applyTheme(undefined, it.value());   // shown at once too (#1108)
   if (it.st.key === "tone") applyTheme(undefined, undefined, it.value());   // and the tone (#1316)
+  if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, it.value());   // and the text size (#1688)
   it.path = path;
   const q = it.queue = (it.queue || Promise.resolve()).then(async () => {
     if (SET_LEAVING || !it.dirty()) return;
@@ -904,7 +905,8 @@ function saveNow(it, card) {
         sayIn(now.msg, `Not saved: ${e.message}`, true); now.put(now.st.value, false);
         if (it.st.kind === "theme") { if (mine) { try { localStorage.setItem("ht-theme", mine); } catch (x) {} } applyTheme(it.st.value); }   // (this browser's own light/dark stays)
         if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
-        if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return;
+        if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value);
+        if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, it.st.value); return;
       }
       if (e.status === 409 && "was" in read && typeof e.detail === "string") {   // (#1563) changed since: read again, shown as it is now
         const kept = (await stored(base).catch(() => null) || {})[it.st.key];
@@ -913,13 +915,15 @@ function saveNow(it, card) {
         if (it.st.kind === "theme") applyTheme(shown);
         if (it.st.key === "inRange") applyTheme(undefined, shown);
         if (it.st.key === "tone") applyTheme(undefined, undefined, shown);
+        if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, shown);
         if (kept && (it.st.kind === "timezone" || it.st.kind === "dateformat")) useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
         sayIn(now.msg, e.message, true); return;
       }
       sayIn(now.msg, `Not saved: ${e.message}`, true); now.refuse();
       if (PID !== pid && it.st.scope !== "user") toast(`${nameOf(pid)}: “${it.st.label}” isn't saved: ${e.message}`);   // (its card isn't drawn now)
       if (it.st.kind === "theme") applyTheme(it.st.value); if (it.st.key === "inRange") applyTheme(undefined, it.st.value);
-      if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value); return; }
+      if (it.st.key === "tone") applyTheme(undefined, undefined, it.st.value);
+      if (it.st.key === "textSize") applyTheme(undefined, undefined, undefined, it.st.value); return; }
     finally { it.sending = it.sendingRead = undefined; }
     live(); now.saved(value); card.sgChanged(); card.sgTidy();
     if (it.st.kind === "timezone" || it.st.kind === "dateformat") useDates(SET_ITEMS["dates.timeZone"]?.st.value, SET_ITEMS["dates.format"]?.st.value);
@@ -1119,8 +1123,8 @@ async function load(note, force, all = false) {
   NICK = every.find(st => st.key === "labNicknames")?.value || {};
   if ($("#labShown")) labShownList();   // the names the lists show (#458; the profile's page's)
   { const ov = every.find(x => x.key === "ranges.overrides"); RANGE_CFG = {...rangeConfig(merged), ...(ov ? {overrides: ov.value} : {})}; }   // #44
-  { const th = every.find(st => st.key === "theme"), ir = every.find(st => st.key === "inRange"), tn = every.find(st => st.key === "tone");
-  if (th || ir || tn) applyTheme(th?.value, ir?.value, tn?.value); }   // #45: the saved default, here too; In-range results (#1108), the tone (#1316)
+  { const th = every.find(st => st.key === "theme"), ir = every.find(st => st.key === "inRange"), tn = every.find(st => st.key === "tone"), ts = every.find(st => st.key === "textSize");
+  if (th || ir || tn || ts) applyTheme(th?.value, ir?.value, tn?.value, ts?.value); }   // #45: the saved default, here too; In-range results (#1108), the tone (#1316), the text size (#1688)
   { const u = every.find(st => st.kind === "units"); if (u) unitsShown(u.value); }   // and the Units (an Undo's too)
   { const tb = every.find(st => st.key === "tabs"); if (tb) SgNav.layout(tb.value); }   // the top bar's tabs as saved, Undo and Reset too (#398)
   document.querySelector("main.sets").dataset.role = d.role || "";   // whose settings each group's are (settings-nav.js)

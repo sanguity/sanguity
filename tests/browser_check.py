@@ -12909,6 +12909,115 @@ def theme_left_1749_check(check, browser, base, cookies):
     return errs
 
 
+def text_size_1688_check(check, browser, base, cookies):
+    """(#1688) Settings → Display's Text size, Normal, Large or Larger, the person's own: Find in Settings finds it by the
+    words people look for it by (bigger, zoom, text size, font, larger); Larger makes the root's text 1.25 times Normal's
+    (a percentage, so the browser's own text size stays under it), shown at once and, on a reload, set before the page
+    is drawn (theme.js, data-text-size on <html> before <body> is parsed); at Larger and 320 px the Overview, Labs,
+    Medications and Settings don't scroll sideways; axe finds nothing new on Display at Larger. Put back to Normal at
+    the end. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    # what <html> says as <body> is first parsed (theme.js in <head> has run, nothing drawn yet) and at DOMContentLoaded
+    ctx.add_init_script("""(() => { const seen = window.__ts1688 = {};
+      const at = k => { seen[k] = document.documentElement.dataset.textSize || null; };
+      new MutationObserver((m, o) => { if (document.body) { at('body'); o.disconnect(); } }).observe(document, {childList: true, subtree: true});
+      document.addEventListener('DOMContentLoaded', () => at('dcl')); })()""")
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    api_get = "p => fetch('api/' + p, {cache: 'no-store'}).then(r => r.json())"
+    api_put = "([p, v]) => fetch('api/' + p, {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({value: v})}).then(r => r.status)"
+    root_px = "parseFloat(getComputedStyle(document.documentElement).fontSize)"
+    row = "document.querySelector('#textSize-larger')?.closest('.set')"
+    display = base + "/settings.html?profile=1#display"
+
+    def saved(v):
+        for _ in range(50):
+            if js(api_get, "settings/user").get("textSize") == v:
+                return True
+            page.wait_for_timeout(100)
+        return False
+
+    def wide(path, ready):
+        page.goto(base + path)
+        page.wait_for_function(ready, timeout=20000)
+        page.wait_for_timeout(400)
+        return js("() => [document.documentElement.dataset.textSize || null, document.scrollingElement.scrollWidth, innerWidth]")
+    try:
+        page.goto(display)
+        page.wait_for_selector("#sec-appearance #theme-light", timeout=10000)
+        check("…(the account's text size Normal to start, #1688)", js(api_put, ["settings/user/textSize", "normal"]) == 200)
+        page.reload()
+        page.wait_for_selector("#sec-appearance #textSize-larger", timeout=10000)
+        finds = {}
+        for w in ("bigger", "zoom", "text size", "font", "larger"):
+            page.fill("#setFind", w)
+            page.wait_for_timeout(250)
+            finds[w] = js(f"() => {{ const s = {row}; return !!s && s.checkVisibility() && !s.classList.contains('set-off'); }}")
+        page.fill("#setFind", "")
+        page.wait_for_timeout(250)
+        check("Settings → Display, Text size (#1688): Find in Settings finds it by “bigger”, “zoom”, “text size”, “font” and “larger”",
+              all(finds.values()), finds)
+        normal = [js("document.documentElement.dataset.textSize || null"), js(root_px)]
+        axe_normal = axe_check(page, "Settings → Display, Normal text")[0]
+        page.click("#sec-appearance label:has(#textSize-large)")
+        large = [js("document.documentElement.dataset.textSize || null"), js(root_px), saved("large")]
+        check("…Large: shown at once, saved, and the root's text 18 px where Normal's is 16 (#1688)",
+              normal[1] == 16 and large == ["large", 18, True], [normal, large])
+        page.click("#sec-appearance label:has(#textSize-larger)")
+        now = [js("document.documentElement.dataset.textSize || null"), js(root_px), saved("larger")]
+        page.reload()
+        page.wait_for_selector("#sec-appearance #textSize-larger:checked", timeout=10000)
+        first = [js("window.__ts1688"), js(root_px)]
+        check("…Larger: shown at once, saved, and the root's text 1.25 times Normal's; on a reload, set on <html> before the page "
+              "is drawn (as <body> is parsed, and at DOMContentLoaded)",
+              normal[0] is None and now[0] == "larger" and now[2] and abs(now[1] - normal[1] * 1.25) < 0.01
+              and first == [{"body": "larger", "dcl": "larger"}, now[1]], [normal, now, first])
+        axe_larger = axe_check(page, "Settings → Display, Larger text")[0]
+        strip = lambda a: [x.split(": ", 1)[1].split(" at ")[0] for x in a]   # (the rule, not where: the label differs)
+        check("…axe finds nothing new on Display at Larger", not set(strip(axe_larger)) - set(strip(axe_normal)), axe_larger)
+        page.goto(base + "/?profile=1#overview")
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        index_first = js("window.__ts1688")
+        page.set_viewport_size({"width": 320, "height": 700})
+        booted = "typeof booted !== 'undefined' && booted"
+        got = {"overview": wide("/?profile=1#overview", f"{booted} && {RENDER_PROBES['overview']} > 0"),
+               "labs": wide("/?profile=1#labs", f"{booted} && state.tab === 'labs'"),
+               "medications": wide("/?profile=1#medications", f"{booted} && {RENDER_PROBES['medications'].split(' + ')[0]} > 0"),
+               "settings": wide("/settings.html?profile=1#display", "!!document.querySelector('#sec-appearance #textSize-larger:checked')")}
+        check("…at Larger and 320 px, no page scrolls sideways: the Overview, Labs, Medications and Settings (the records page, "
+              "too, has it before it's drawn)", index_first == {"body": "larger", "dcl": "larger"}
+              and all(v[0] == "larger" and v[1] <= v[2] for v in got.values()), [index_first, got])
+        # the phone's tab bar at Larger, 320 px: each place's name within its own cell (the cell's own content as wide
+        # as it at most, and a name with a box of its own, the whole one or More's, inside it)
+        page.goto(base + "/?profile=1#overview")
+        page.wait_for_function(f"{booted} && {RENDER_PROBES['overview']} > 0", timeout=20000)
+        page.wait_for_timeout(300)
+        cells = js("""() => [...document.querySelectorAll('header.topbar .tabs > a, header.topbar .tabs .tab-more')].filter(c => c.checkVisibility()).map(c => {
+            const r = c.getBoundingClientRect(), w = [...c.querySelectorAll('.tab-long, .menu-word')].filter(n => n.checkVisibility() && n.getClientRects().length && n.getBoundingClientRect().width > 1);
+            return [c.id || c.className, c.scrollWidth <= c.clientWidth && w.every(n => { const b = n.getBoundingClientRect(); return b.left >= r.left - 0.5 && b.right <= r.right + 0.5; }),
+                    c.scrollWidth, c.clientWidth, getComputedStyle(c, '::after').fontSize]; })""")
+        check("…at Larger and 320 px, every name in the phone's tab bar fits its own cell (#1688)",
+              len(cells) == 5 and all(c[1] for c in cells), cells)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.goto(display)
+        page.wait_for_selector("#sec-appearance #textSize-normal", timeout=10000)
+        page.click("#sec-appearance label:has(#textSize-normal)")
+        back = [js("document.documentElement.dataset.textSize || null"), js(root_px), saved("normal"), js("localStorage.getItem('ht-text-size')")]
+        check("…Normal again: the root's text as before, nothing kept for the first frame (#1688)", back == [None, normal[1], True, None], back)
+    except Exception as e:
+        check("Settings → Display, Text size (#1688) ran", False, stopped(e))
+    finally:
+        try:
+            js(api_put, ["settings/user/textSize", "normal"])
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -34905,6 +35014,8 @@ def main():
             check("…(the units put back as they were, a third time)", js(api_put, ["settings/user/units", un_was]) == 200)
             errs1749 = theme_left_1749_check(check, browser, base, page.context.cookies())   # (#1749) the same for a single value: the theme
             check("…and no script fails there (#1749)", not errs1749, errs1749)
+            errs1688 = text_size_1688_check(check, browser, base, page.context.cookies())   # (#1688) Display's Text size, Larger and back
+            check("…and no script fails there (#1688)", not errs1688, errs1688)
             # #457: the account's theme System, the browser dark, none of this browser's own: Light picked and the page left
             # at once, its save on its way (the server slow): it isn't put back in this browser, so the next page, Sharing,
             # which reads the theme kept here, is light
@@ -35949,8 +36060,8 @@ def main():
               g.querySelectorAll(':scope > label > input[type=radio]:checked').length, g.children.length,
               [...g.children].filter(l => getComputedStyle(l).backgroundColor !== 'rgba(0, 0, 0, 0)').map(l => l.querySelector('input').value).join()])"""
             got = js(radios)
-            check("pick one on Settings: every group of radios is one control with exactly one checked (theme, tone, In-range results, units, sex for ranges)",
-                  len(got) == 7 and all(n == 1 and k > 1 for _, n, k, _ in got), got)
+            check("pick one on Settings: every group of radios is one control with exactly one checked (theme, tone, text size, In-range results, units, sex for ranges)",
+                  len(got) == 8 and all(n == 1 and k > 1 for _, n, k, _ in got), got)
             check("…and the one picked looks selected", [x[3] for x in got if x[0] in ("sec-units lab", "sec-units weight")] == ["si", "kg"], got)
             # ---- #1327: a touch screen's pick-one choices (.seg buttons and labels) are 44 px tall at least, 390 and 320 px (a phone)
             # and 1000 px (a tablet: touch, not a phone's width); Settings' groups (Appearance's theme and tone, units, sex for

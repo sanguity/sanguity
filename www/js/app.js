@@ -295,7 +295,7 @@ async function settingsLoad() {
     // the first-run guide and the empty states (#199): with no profile, make one (guide.html?new)
     if (!ME.profiles.length) {   // (with the account's own theme, as Settings shows it, #433)
       const u = await api("settings/user").then(x => x.ok ? x.json() : null).catch(() => null);
-      if (u) applyTheme(u.theme, u.inRange, u.tone);
+      if (u) applyTheme(u.theme, u.inRange, u.tone, u.textSize);
       emptyCard("No health profile yet", sgMayNew(ME)   // (#1001: an admin's alone, on this server: who to ask, nothing to create)
         ? emptyState(`No health profile is shared with you yet: create one of your own, or ask a profile's owner to share theirs with ${ME.user.username}.`, {href: "guide.html?new", text: "Create a profile"})
         : emptyState(`No health profile is shared with you yet: ask a profile's owner to share theirs with ${ME.user.username}, or an admin to create one for you.`));
@@ -339,7 +339,7 @@ async function settingsLoad() {
 /* the records drawn: as the page loads, or an empty profile's first (recordsFirst) */
 async function recordsDraw(data) {
   applyTabs(CFG.tabs);
-  applyTheme(CFG.theme, CFG.inRange, CFG.tone);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108) and the tone (#1316)
+  applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
   const seen = ltSeenLoad();   // what's new to this account on Latest (latest.js, #1259), alongside the rest
   const workouts = hAsk(data);   // the visits the workout rules count (health.js, #1468), so Body is drawn once, with them
   // optional: watch data from the Health Connect receiver

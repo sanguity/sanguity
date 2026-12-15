@@ -573,8 +573,11 @@ function saveWhole(path, value, read, opts = {}) {
    "system"), remembered here so theme.js can apply it before the next page draws, then the system's. With it, the
    person's In-range results (#1108, "grey" or "green"), remembered the same way ("ht-inrange") and set as data-inrange
    on <html> (tokens.css: the heatmap's --in-range), and the person's tone (#1316, "warm", the default, or "cool"),
-   remembered as "ht-tone" when cool and set as data-tone on <html> (tokens.css: the neutrals). */
-function applyTheme(accountDefault, inRange, tone) {
+   remembered as "ht-tone" when cool and set as data-tone on <html> (tokens.css: the neutrals), and the person's text
+   size (#1688, "normal", the default, "large" or "larger"), remembered as "ht-text-size" when not Normal and set as
+   data-text-size on <html> (tokens.css: the root's size). */
+const TEXT_SIZES = ["large", "larger"];   // (#1688: Normal, the default, sets nothing)
+function applyTheme(accountDefault, inRange, tone, textSize) {
   try {
     if (accountDefault !== undefined) {
       if (accountDefault === "light" || accountDefault === "dark") localStorage.setItem("ht-theme-default", accountDefault);
@@ -582,13 +585,16 @@ function applyTheme(accountDefault, inRange, tone) {
     }
     if (inRange !== undefined) { if (inRange === "green") localStorage.setItem("ht-inrange", inRange); else localStorage.removeItem("ht-inrange"); }
     if (tone !== undefined) { if (tone === "cool") localStorage.setItem("ht-tone", tone); else localStorage.removeItem("ht-tone"); }
+    if (textSize !== undefined) { if (TEXT_SIZES.includes(textSize)) localStorage.setItem("ht-text-size", textSize); else localStorage.removeItem("ht-text-size"); }
   } catch (e) {}
-  let t = null, g = inRange, n = tone;
-  try { t = localStorage.getItem("ht-theme") || localStorage.getItem("ht-theme-default"); g = localStorage.getItem("ht-inrange"); n = localStorage.getItem("ht-tone"); } catch (e) {}
+  let t = null, g = inRange, n = tone, z = textSize;
+  try { t = localStorage.getItem("ht-theme") || localStorage.getItem("ht-theme-default"); g = localStorage.getItem("ht-inrange"); n = localStorage.getItem("ht-tone");
+    z = localStorage.getItem("ht-text-size"); } catch (e) {}
   const h = document.documentElement.dataset;
   if (t === "light" || t === "dark") h.theme = t; else delete h.theme;
   if (g === "green") h.inrange = g; else delete h.inrange;
   if (n === "cool") h.tone = n; else delete h.tone;
+  if (TEXT_SIZES.includes(z)) h.textSize = z; else delete h.textSize;
 }
 
 /* A unit as people write it (#1103), the one rule for every unit shown: the codes reports carry (UCUM) said as on a

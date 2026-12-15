@@ -64,7 +64,7 @@ const SgOffline = (() => {
   }
   /* and back: the person's own of nested settings (a copy's, or a profile's as a save answers them), flat, as GET
      settings/user has them (#428). They're the settings of scope "user" in server/settings.py, the same on every profile */
-  const MINE = ["theme", "tone", "inRange", "guide", "dates.timeZone", "dates.format", "units", "latest.show", "household.left", "household.start"];
+  const MINE = ["theme", "tone", "inRange", "textSize", "guide", "dates.timeZone", "dates.format", "units", "latest.show", "household.left", "household.start"];
   function mine(s) {
     const flat = {};
     for (const k of MINE) {
@@ -116,14 +116,15 @@ function forgetProfiles(gone) {
    was to open (medications.js, sg-med-claims:<its name>, #1524) and the provider Settings was to open set up
    (providers.js, sg-setup-source:<its name>, #1644); and the account's theme as this
    browser keeps it for the first frame (ht-theme-default, util.js applyTheme), as the next account's isn't it (#433),
-   with the account's In-range results (ht-inrange, #1108) and tone (ht-tone, #1316) */
+   with the account's In-range results (ht-inrange, #1108), tone (ht-tone, #1316) and text size (ht-text-size, #1688) */
 function forgetWaiting() {
   try {
     const t = localStorage.getItem("sg-theme-later");
     if (t) { localStorage.removeItem("sg-theme-later"); if (localStorage.getItem("ht-theme") === t) localStorage.removeItem("ht-theme"); }
-    localStorage.removeItem("ht-theme-default"); localStorage.removeItem("ht-inrange"); localStorage.removeItem("ht-tone");
+    localStorage.removeItem("ht-theme-default"); localStorage.removeItem("ht-inrange"); localStorage.removeItem("ht-tone"); localStorage.removeItem("ht-text-size");
     for (const k of Object.keys(localStorage)) if (k.startsWith("sg-med-claims") || k.startsWith("sg-setup-source")) localStorage.removeItem(k);
   } catch (e) {}
+  delete document.documentElement.dataset.textSize;   // (#1688) the sign-in reached once a session ended isn't drawn at its size
   try { sessionStorage.removeItem("sg-palette"); } catch (e) {}
 }
 // signing out (any page's Log out button) or reaching the sign-in or setup page: whatever the device kept is deleted

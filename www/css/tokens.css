@@ -187,4 +187,10 @@
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}
 @media not (forced-colors:active){[data-inrange=green]{--in-range:light-dark(#2e8540,#76c28c)}}
+/* the text size (#1688), each person's own (Settings → You → Display, Appearance): Normal, the default, or Large or Larger,
+   when theme.js sets data-text-size on <html> before the page draws. The root's size, as a percentage of the browser's
+   own text size, so the two multiply (app.css sets the root's font-size to it): every --fs-* token above is rem and
+   grows with it, and --text-grow with them */
+:root[data-text-size="large"]{--text-size:112.5%}
+:root[data-text-size="larger"]{--text-size:125%}
 }
