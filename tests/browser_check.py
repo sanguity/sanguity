@@ -9891,6 +9891,49 @@ def status_on_load_1745_check(check, browser, base, cookies):
     return errs
 
 
+def costs_empty_note_1765_check(check, browser, base, cookies):
+    """(#1765) As the owner whose cookies are given, on a new empty profile's Costs (deleted after), at 375, 412 and 1400 px:
+    the empty state's note about banks (p.hint) is centred in its card as the text and list above it are: equal gaps to the
+    card's content box (within 2 px) and the same text-align. Returns script errors."""
+    errs, name, pid = [], "Kim 1765 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    look = """() => { const card = document.querySelector('#view-costs .card.empty-state'), n = card && card.querySelector('p.hint'),
+        first = card && card.querySelector('p:not(.hint)');
+        if (!n || !first) return null;
+        const c = getComputedStyle(card), r = card.getBoundingClientRect(), b = n.getBoundingClientRect();
+        const left = r.left + parseFloat(c.borderLeftWidth) + parseFloat(c.paddingLeft), right = r.right - parseFloat(c.borderRightWidth) - parseFloat(c.paddingRight);
+        return [Math.round((b.left - left) * 10) / 10, Math.round((right - b.right) * 10) / 10, getComputedStyle(n).textAlign, getComputedStyle(first).textAlign, b.width > 0]; }"""
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        got = {}
+        for w in (375, 412, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.goto(base + f"/?profile={pid}#costs")
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-costs .card.empty-state p.hint')", timeout=20000)
+            got[w] = js(look)
+        check("Costs' empty state (#1765): the note about banks, cards and HSA accounts is centred in its card at 375, 412 and 1400 px "
+              "(equal gaps within 2 px, the text-align of the text above it)",
+              all(v and v[4] and abs(v[0] - v[1]) <= 2 and v[2] == v[3] == "center" for v in got.values()), got)
+    except Exception as e:
+        check("Costs' empty note (#1765) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1765) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def upload_waiting_1680_check(check, browser, base, cookies):
     """(#1680) As the owner whose cookies are given, on a new profile of their own with nothing imported (deleted after):
     a CSV uploaded in Sources → Upload files and left at its review, then the page loaded again. Upload files lists it
@@ -34272,6 +34315,10 @@ def main():
             # ---- #1680: an upload left at its review, the page loaded again: listed in Upload files, and on the Overview
             errs1680 = upload_waiting_1680_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1680)", not errs1680, errs1680)
+
+            # ---- #1765: Costs' empty state, the note about banks centred with the rest
+            errs1765 = costs_empty_note_1765_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1765)", not errs1765, errs1765)
 
             # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
             errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies(), pw_devices)
