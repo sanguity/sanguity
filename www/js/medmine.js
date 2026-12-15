@@ -129,7 +129,7 @@ async function mmRemove(m) {
     const logged = DOSES.filter(d => d.key === m.key).length;
     // (its doses are kept, but the tab and its drawers list them nowhere without it: said where they are)
     mmAfterGone(toast(`Removed ${name}` + (logged ? `. Its ${logged} logged dose${logged > 1 ? "s are" : " is"} kept, in Export everything, and come${logged > 1 ? "" : "s"} back with Undo.` : "."), {action: "Undo", onAction: async () => {
-      if (await mmSend("POST", "own", j.removed)) { mmOpen(j.removed.key); announce(`${name} is back.`); }
+      if (await mmSend("POST", "own", {...j.removed, links: j.links || []})) { mmOpen(j.removed.key); announce(`${name} is back.`); }   // (#1897) its documents linked again
     }}));
     return;
   }

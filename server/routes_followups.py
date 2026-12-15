@@ -3,18 +3,20 @@ profile's follow-ups. Viewers read them in the records ("followups"); owners and
 carries the records whole (records.page_reply), as an own medication's does, and goes in the profile's activity log
 as "followup" (what was done, never what it says).
 
-  POST   /api/profiles/{pid}/followups          {text, due | in_n + in_unit (+ from), about, show, done} -> {"id"}
+  POST   /api/profiles/{pid}/followups          {text, due | in_n + in_unit (+ from), about, show, done, links} -> {"id"}
   PUT    /api/profiles/{pid}/followups/{fid}    the same, all of it, with "was": its rev as the page read it (#1563; none: refused)
   PATCH  /api/profiles/{pid}/followups/{fid}    {done}: marked done or not, nothing else sent (#1563)
-  DELETE /api/profiles/{pid}/followups/{fid}    -> {"removed": what it was, for an Undo to add again}
+  DELETE /api/profiles/{pid}/followups/{fid}    -> {"removed": what it was, for an Undo to add again, "links": the
+                                                documents linked to it, [{"doc"}], for the Undo's POST to link again (#1897)
 """
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, followups, records, settings, stale
+from . import activity, db as dbm, doccat, followups, records, settings, stale
 from .main import _client_ip, get_db, need, user
+from .routes_doccat import DocBack, relink, relink_plan
 
 router = APIRouter()
 
@@ -33,6 +35,10 @@ class FollowUp(BaseModel):
     was: Optional[str] = None                  # a change: its version as the page read it (rev, stale.py, #1563)
 
 
+class NewFollowUp(FollowUp):
+    links: Optional[List[DocBack]] = Field(None, max_length=doccat.RELINK_MOST)   # (#1897) a Remove's Undo: its documents
+
+
 class Done(BaseModel):
     done: bool
 
@@ -43,6 +49,7 @@ def _reply(db, pid, reply, status=200):
 
 
 def _checked(db, s, fields, was=None):
+    fields.pop("links", None)
     try:
         return followups.check(fields, settings.local_now(db, s["id"]).date(), was)
     except followups.FollowUpError as x:
@@ -63,11 +70,13 @@ def _change(db, s, pid, fid, f, was, request):
 
 
 @router.post("/api/profiles/{pid}/followups", status_code=201)
-def add(pid: int, body: FollowUp, request: Request, s=Depends(user), db=Depends(get_db)):
+def add(pid: int, body: NewFollowUp, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     f = _checked(db, s, body.model_dump(by_alias=True))
     with dbm.transaction(db):
+        plan = relink_plan(db, pid, body.links)   # (#1897) a Remove's Undo: read before the add writes
         fid = followups.add(db, pid, s, f)
+        relink(db, s, pid, {"type": "followup", "id": fid}, plan, request)
         activity.log(db, "followup", s, pid, followups.log_detail("add"), _client_ip(request))
     return _reply(db, pid, {"id": fid}, 201)
 
@@ -95,11 +104,13 @@ def mark(pid: int, fid: int, body: Done, request: Request, s=Depends(user), db=D
 
 @router.delete("/api/profiles/{pid}/followups/{fid}")
 def remove(pid: int, fid: int, request: Request, s=Depends(user), db=Depends(get_db)):
-    """The reply's "removed" is what it was, in the fields POST takes, for an Undo to add it again."""
+    """The reply's "removed" is what it was, in the fields POST takes, for an Undo to add it again; "links" the
+    documents linked to it, for that POST to link again (#1897)."""
     need(db, s, pid, "editor")
     with dbm.transaction(db):
+        links = doccat.links_to(db, pid, {"type": "followup", "id": fid})   # (before remove drops them)
         was = followups.remove(db, pid, fid)
         if was is None:
             raise HTTPException(404, "No such follow-up.")
         activity.log(db, "followup", s, pid, followups.log_detail("delete"), _client_ip(request))
-    return _reply(db, pid, {"removed": was})
+    return _reply(db, pid, {"removed": was, "links": links})
