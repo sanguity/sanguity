@@ -406,6 +406,24 @@ class Listed(unittest.TestCase):
         self.assertEqual(got[1], {"h": doccat.rec_hash(db, {"type": "event", "key": "fhir:Encounter/v-2"}), "type": "event", "gone": True})
         self.assertEqual(got[2], {"h": doccat.rec_hash(db, {"type": "followup", "id": fu}), "type": "followup", "id": fu, "gone": True})
 
+    def test_a_record_hidden_on_the_timeline(self):
+        """(#1905) A person's link to a record hidden on the Timeline comes back marked "hidden", not "gone" (it still
+        counts as linked), with no id the page could open; shown again, the link is back with its id."""
+        with dbm.transaction(db):
+            doccat.link(db, self.pid, self.lone_key, {"type": "event", "key": VISIT}, ROBIN["id"], made=False)
+            eid, _ = edits.add(db, self.pid, ROBIN["id"], "hide", self.visit_id)
+            records._bump(db, self.pid)
+        h = doccat.rec_hash(db, {"type": "event", "key": VISIT})
+        got = self.links(self.lone_doc)
+        self.assertEqual(got[-1], {"h": h, "type": "event", "hidden": True})
+        self.assertEqual([x for x in got if x.get("gone")], [], "a hidden record's link isn't gone: it still counts as linked")
+        self.assertNotIn(edits.HIDDEN, records.assemble(db, self.pid))
+        self.assertNotIn(edits.HIDDEN.encode(), records.served(db, self.pid))
+        with dbm.transaction(db):
+            edits.remove(db, self.pid, eid)
+            records._bump(db, self.pid)
+        self.assertEqual(self.links(self.lone_doc)[-1], {"h": h, "type": "event", "id": by_key(self.pid, VISIT)["id"]})
+
     def test_never_served(self):
         with dbm.transaction(db):
             doccat.link(db, self.pid, self.lone_key, {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)

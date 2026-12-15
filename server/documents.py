@@ -175,7 +175,7 @@ def listing(db, pid):
     """{"rev": the records' revision, "docs": [{"doc", "events", "kind", "ext", "pages", "text", "size", "delete",
     "links"}]}, newest first (then by id): GET /api/profiles/{pid}/documents. delete: whether it can be deleted on its
     own, "ok", or why not ("import", "bill"; doc_add.why_not, documents 2). links: its linked records (documents 3b,
-    #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?}]), kept with the records. One query for the rows and their text's state, and a file's
+    #1766; doccat._links and settle_links: [{"h", "type", "id"?, "from"?, "gone"?, "hidden"?}]), kept with the records. One query for the rows and their text's state, and a file's
     first 19 bytes for its size: no file is read (1,000 documents answer at once). A document the records link to that
     has no row (removed by hand) isn't listed; a row whose file is gone is, with no size (its download is a 404)."""
     from . import crypto, doc_add, ocr, records

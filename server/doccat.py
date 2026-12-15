@@ -563,12 +563,15 @@ MADE = "_docMade"   # (documents 3b) each document's links Sanguity made, hidden
 
 def _links(db, pid, data, events, details, files, first, by_id):
     """(annotate's, documents 3b) data[LINKS] = {document id: its links}, each {"h" (the record's rec_hash), "type",
-    "id"? (an event's served id, or the own row's), "from"?: "import", "gone"?: True}: the links Sanguity made, in
+    "id"? (an event's served id, or the own row's), "from"?: "import", "gone"?: True, "hidden"?: True}: the links Sanguity made, in
     record order (each record holding the file, each whose details' scan.doc is the document's id, #1672), then each
     typed bill whose file is a record holding it; then the profile's rows of the document (found by its first record's
     edits.marked_keys, as the catalogue's row is): an 'unlinked' one hides the made link of its rec_hash, a 'linked' one
     adds a person's, oldest first. An event a person linked that the records no longer hold (its import undone) is
-    "gone", with no id; an own record's gone is settle_links'. Nothing (no keyed hash) for a profile with no document."""
+    "gone", with no id; one hidden on the Timeline (edits.apply's data[edits.HIDDEN], popped here) is "hidden", with no
+    id, still a link (#1905); an own record's gone is settle_links'. Nothing (no keyed hash) for a profile with no
+    document."""
+    hidden = data.pop(edits.HIDDEN, None) or set()
     docs = {d for d in files.values() if isinstance(d, str)}
     if not docs:
         return
@@ -625,7 +628,8 @@ def _links(db, pid, data, events, details, files, first, by_id):
                         for k in edits.marked_keys(e):
                             found.setdefault(k, e.get("id"))
                 eid = found.get(ref["key"])
-                out[doc].append({"h": r["rec_hash"], "type": "event", **({"id": eid} if eid is not None else {"gone": True})})
+                mark = {"id": eid} if eid is not None else {"hidden": True} if ref["key"] in hidden else {"gone": True}
+                out[doc].append({"h": r["rec_hash"], "type": "event", **mark})
             elif ref.get("type") in REC_TYPES and _an_id(ref.get("id")):
                 out[doc].append({"h": r["rec_hash"], "type": ref["type"], "id": ref["id"]})
     data[LINKS] = out
