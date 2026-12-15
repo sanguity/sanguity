@@ -76,12 +76,21 @@ function switchTab(t, view, push) {
   // on a phone the tabs are a row that scrolls sideways: the one shown in the middle of it
   { const b = $("#tab-" + t), bar = $(".tabs"); if (b.parentElement === bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({left: bar.scrollLeft + b.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - b.offsetWidth) / 2, behavior: smoothly()}); }
   { const b = $("#tab-" + t); $("#tabTitle").textContent = b.textContent; viewTitle([b.textContent, PROFILE && PROFILE.name].filter(Boolean).join(" · "), changed && booted && b.textContent); }   // "Labs · Ben · Sanguity"; said once opened (#209), from the tab bar too: its links' aria-current isn't reliably said (#1075)
-  // the records bar: its period, on every tab with time (#171); each tab's own filters are in the tab (the Timeline's
-  // kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192)
-  $(".filters").style.display = t === "overview" || t === "documents" ? "none" : "";   // (Documents: a Year facet instead, documents.js)
+  periodBar();
   renderAll();
   if (changed) window.scrollTo({top: 0, left: 0, behavior: "instant"});   // each tab starts at the top
   tabAddress(push && !over);   // #208: a new entry when the tab or its view changed (#442)
+}
+/* the records bar: its period, on every tab and view with time that follows it (#171); each tab's own filters are in
+   the tab (the Timeline's kinds and search in its Events card's header, #277; Labs' lab names in its list's, #192).
+   Not on the Overview, Documents (a Year facet instead, documents.js) or Costs' Summary (its own Year, #1301, #1381):
+   called as a tab is switched to and as Costs draws a view. Shown again, its Since buttons are fitted to the row,
+   which they can't be while it's hidden (core.js presetsFit) */
+function periodBar() {
+  const f = $(".filters"), t = state.tab, was = f.style.display === "none";
+  const off = t === "overview" || t === "documents" || t === "costs" && typeof costState === "object" && costState.drawn === "summary";
+  f.style.display = off ? "none" : "";
+  if (was && !off && booted) presetsFit();
 }
 /* the tabs are links (#264): Tab reaches each, Enter or a click opens it here, Labs as it was last shown; one opened in
    a new window (Ctrl, ⌘ or Shift) is the browser's. One picked under More (#265) comes into the bar, with focus. Where
