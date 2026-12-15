@@ -15,7 +15,7 @@
    moves to the review once it's ready, unless it has gone somewhere else on the page meanwhile; after its Add or
    Cancel, to the line saying how it went (#489). fresh(card) draws a review again, as the server reads it now (#490), keeping the choices made (#497).
    The PDFs and pictures an upload held that no importer reads (the job's aside) are offered as documents, with a
-   button that adds them through POST …/documents/add, under a failed or cancelled card's words (asideOffer, #1863).
+   button that adds them through POST …/documents/add, under a failed, cancelled or saved card's words (asideOffer, #1863, #1887).
    Plain script: no inline code (the pages' CSP allows scripts from js/ only); from other files it needs util.js (el,
    icon, kindIcon, CAT_OF, keepDates, aboutWords for the ⓘ, #280, sayIn, announce, smoothly, sgLocalAt, sgAddedLine), dates.js and chartkit.js
    (ckStack, the review's split, #1307). */
@@ -153,7 +153,7 @@
                                                  node("ul", {}, j.warnings.map(w => node("li", {text: w})))) : null;
 
   /* (#1863) the files an upload set aside (aside: {upload, files}, the job's: PDFs and pictures no importer reads)
-     offered as documents: where "review" under the review's notes, "over" under a failed or cancelled card's words.
+     offered as documents: where "review" under the review's notes, "over" under a failed, cancelled or saved card's words.
      Its button adds them (POST …/documents/add, as Add documents does) and the box becomes what came of it: the line
      saying what was added with the way to them (util.js sgAddedLine), or the server's refusal as an alert, with Add the
      others when some files weren't already here; the upload is the server's to keep or discard. Focus, when it was in
@@ -881,7 +881,8 @@
       j.linked ? node("p", {class: "hint", text: `${plural(j.linked, ["result", "results"])} shown once, as the same result from another source.`}) : null,
       notes(j),
       node("p", {}, node("a", {href: `index.html?profile=${pid}#timeline`, text: "See them on the timeline"})),   // its profile and tab (#208)
-      j.import_id != null && items.length ? rqOffer(pid, j.import_id) : null);
+      j.import_id != null && items.length ? rqOffer(pid, j.import_id) : null,
+      asideOffer(pid, j.aside, "over"));   // (#1887) what the read set aside stays offered once the import is saved
     result(card, said);
     // said by a toast (#263), with the way to what came in and an Undo, which asks first in Import history's words
     // (#360: it can't be reversed): the card stays as it is
