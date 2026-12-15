@@ -4,9 +4,10 @@
 /* ---------------------------------------------------------------- costs */
 /* three views (#1163): "summary", one plan or calendar year of its own (summaryState), the first; "claims", the chart
    and the table; "paid", payments and bills (#278). Claims and Payments and bills follow the records bar's period
-   (#171, core.js; "All" is every claim on file). by: the chart's bars, "month" or "year" ("": by year once the claims
-   shown span more than four years); more: a view's More figures open */
-const costState = {q: "", cat: "", deniedOnly: false, sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false};
+   (#171, core.js; "All" is every claim on file), the bar hidden on the Summary (#1381, app.js periodBar). by: the chart's
+   bars, "month" or "year" ("": by year once the claims shown span more than four years); more: a view's More figures
+   open; drawn: the view last drawn ("" for the empty state) */
+const costState = {q: "", cat: "", deniedOnly: false, sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false, drawn: ""};
 /* a list's first rows (#1304): the claims and every amount paid or owed start at 25, Show all N raising the limit */
 const COST_FIRST = 25;
 const COST_VIEWS = [["summary", "Summary"], ["claims", "Claims"], ["paid", "Payments and bills"]];
@@ -188,6 +189,7 @@ const thSeen = new ResizeObserver(es => { for (const e of es) costTh(e.target); 
 const costTh = h => { if (h.isConnected) h.parentElement.style.setProperty("--th-h", h.offsetHeight + "px"); else thSeen.unobserve(h); };
 function renderCosts() {
   drawCosts();
+  if (state.tab === "costs") periodBar();   // not on the Summary, with its own Year (app.js, #1381)
   for (const h of $("#view-costs").querySelectorAll("table.data thead")) { costTh(h); thSeen.observe(h); }
 }
 /* #199, #1163: what would be here and every real way in: claims files to upload (named), a payments file, a claim or
@@ -208,6 +210,7 @@ function costsEmpty() {
 }
 function drawCosts() {
   const box = $("#view-costs"); box.replaceChildren();
+  costState.drawn = "";   // the view drawn: "" for the empty state (the records bar as it was), else costState.view (#1381)
   const claims = !!(DATA.costs || []).length;
   if (!claims && !((DATA.outOfPocket || {}).payments || []).length && !((DATA.oop || {}).bills || []).length && !billState.first) {
     tabHead();   // the tab's name, not the last view's headline (#1301)
@@ -234,6 +237,7 @@ function drawCosts() {
     // the view's one h2, under the tab's h1, its cards' titles h3s (#1301): named by the switcher's pressed button, so
     // for screen readers only, as the h1 is under a headline
     el("h2", {class: "vh", text: COST_VIEWS.find(([k]) => k === costState.view)[1]}));
+  costState.drawn = costState.view;
   costHero(costState.view);
   if (costState.view === "summary") { renderSummary(box); return; }
   if (costState.view === "paid") { renderPaid(box, rows); return; }

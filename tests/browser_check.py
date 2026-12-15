@@ -9934,6 +9934,63 @@ def costs_empty_note_1765_check(check, browser, base, cookies):
     return errs
 
 
+def costs_summary_bar_1381_check(check, browser, base, cookies):
+    """(#1381) As the owner whose cookies are given, on profile 1's Costs at 1400 and 375 px: the records bar (the period)
+    is hidden while the Summary is shown (it has its own Year), and back on Claims and on Payments and bills with the
+    period picked before still chosen; focus stays on the view's button that was pressed. Opened straight on the
+    Summary, the bar shown on Claims has its Since buttons fitted to the row. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    look = """() => { const f = document.querySelector('.filters'), a = document.activeElement;
+        return [f.checkVisibility(), state.preset, document.querySelector('#presets [aria-pressed=true]')?.textContent || null,
+          document.getElementById('periodPill').checkVisibility(), a && a.closest('#costView') ? a.textContent : a && (a.id || a.tagName)]; }"""
+
+    def view(v):
+        page.click(f"#costView button:text-is('{v}')")
+        page.wait_for_function("v => document.querySelector('#costView [aria-pressed=true]')?.textContent === v", arg=v, timeout=5000)
+        page.wait_for_timeout(200)
+        return js(look)
+    try:
+        page.goto(base + "/?profile=1#costs-claims")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'costs' && !!document.getElementById('costView')", timeout=20000)
+        page.click("#presets button:text-is('1y')")
+        page.wait_for_timeout(300)
+        got = {}
+        for w in (1400, 375):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            got[w] = [view(v) for v in ("Summary", "Claims", "Summary", "Payments and bills")]
+        wide = got[1400]
+        check("Costs (#1381): the period bar is hidden on the Summary (its own Year), shown again on Claims and on Payments and bills "
+              "with 1y still chosen, focus kept on the view's button",
+              wide == [[False, "1y", "1y", False, "Summary"], [True, "1y", "1y", False, "Claims"], [False, "1y", "1y", False, "Summary"],
+                       [True, "1y", "1y", False, "Payments and bills"]], wide)
+        phone = got[375]
+        check("…and on a phone (375 px) the period's pill is hidden on the Summary, shown on Claims and on Payments and bills, focus kept",
+              [[v[0], v[1], v[3], v[4]] for v in phone] == [[False, "1y", False, "Summary"], [True, "1y", True, "Claims"],
+                                                          [False, "1y", False, "Summary"], [True, "1y", True, "Payments and bills"]], phone)
+        page.set_viewport_size({"width": 1400, "height": 900})
+        view("Summary")
+        page.goto(base + "/?profile=1#costs-summary")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'costs' && costState.view === 'summary' && !!document.getElementById('costView')", timeout=20000)
+        page.wait_for_timeout(300)
+        first = js(look)
+        shown = view("Claims")
+        fit = js("""(() => { const ps = document.getElementById('presets');
+            return [ps.scrollWidth <= ps.clientWidth + 1, [...ps.children].every(b => b.getBoundingClientRect().bottom <= ps.getBoundingClientRect().bottom + 1)]; })()""")
+        check("…opened straight on the Summary (#costs-summary) the bar is hidden; on Claims it's shown, its buttons fitted to the row",
+              first[0] is False and shown[0] is True and shown[2] == "1y" and fit == [True, True], [first, shown, fit])
+    except Exception as e:
+        check("Costs' period bar on the Summary (#1381) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def upload_waiting_1680_check(check, browser, base, cookies):
     """(#1680) As the owner whose cookies are given, on a new profile of their own with nothing imported (deleted after):
     a CSV uploaded in Sources → Upload files and left at its review, then the page loaded again. Upload files lists it
@@ -26848,7 +26905,7 @@ def main():
                 """each button in the presets' row focused and pressed by Enter, All last: {where it is, what has focus after} where that isn't it"""
                 lost = {}
                 for t724 in ("labs", "health", "timeline", "costs"):
-                    pg.evaluate("t => { switchTab(t); scrollTo(0, 0); }", t724)
+                    pg.evaluate("t => { switchTab(t, t === 'costs' ? 'claims' : undefined); scrollTo(0, 0); }", t724)   # (Costs' Claims: its Summary has no period bar, #1381)
                     pg.wait_for_timeout(300)
                     for i in [*range(1, pg.evaluate("document.querySelectorAll('#presets button').length")), 0]:
                         words = pg.evaluate("i => (b => { b.focus(); return b.textContent; })(document.querySelectorAll('#presets button')[i])", i)
@@ -34503,6 +34560,10 @@ def main():
             # ---- #1765: Costs' empty state, the note about banks centred with the rest
             errs1765 = costs_empty_note_1765_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1765)", not errs1765, errs1765)
+
+            # ---- #1381: Costs' Summary has one period, its own Year: the records bar hidden there, back on Claims
+            errs1381 = costs_summary_bar_1381_check(check, browser, base, page.context.cookies())
+            check("…and no script fails there (#1381)", not errs1381, errs1381)
 
             # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
             errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies(), pw_devices)
