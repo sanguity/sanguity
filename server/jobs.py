@@ -683,12 +683,15 @@ def _save(db, j):
             restored = {k: v for k, v in (back or {}).items() if v and k not in ("here", "photos_missing", "docLinks_dropped")}
             if restored:
                 summary["restored"] = restored
+            if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
+                summary["links_dropped"] = back["docLinks_dropped"]
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
             amended = preview.updates(dups) + preview.changes(dups)
             if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
-                cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW)
+                cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW,
+                                       links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
                     db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(ALL_HERE), jid))
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
@@ -1319,17 +1322,18 @@ def _cancel(db, pid, jid, who, ip=None, state="preview", message=None, actor=Non
     return bool(r)
 
 
-def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=None):
+def _cancelled(db, pid, jid, who, ip, state, message=None, actor=None, waited=None, links_dropped=0):
     """_cancel's rows, in the caller's transaction (dbm.transaction): (the job's upload, whether another job uses it), or
     None. Its upload, unless another job uses it, is taken out with them (#1826: never "discarded" while it's still
     there, out of what Export everything holds back); its preview and the upload's files go once that commits. (#1863)
     A review's aside upload is taken out with it too, unless it was added already (an Add discards it: take_out then
-    leaves it be)."""
+    leaves it be). links_dropped (#1899): the export's document links left out, kept with the counts and said."""
     r = db.execute("SELECT * FROM jobs WHERE id=? AND profile_id=?", (jid, pid)).fetchone()
     if not r or r["state"] != state:
         return None
     db.execute("UPDATE jobs SET state='discarded', stage=NULL, finished=?, confirmed_by=?, message=?, summary=? WHERE id=?",
-               (dbm.now(), who["id"] if who else None, crypto.enc(message) if message else None, counts_only(r["summary"]), jid))
+               (dbm.now(), who["id"] if who else None, crypto.enc(message) if message else None,
+                counts_only(r["summary"], links_dropped), jid))
     activity.log(db, "discard", who, pid, {"importer": r["importer"], "job": jid, "upload": r["upload_id"],
                                            **({"waited": waited} if waited else {})}, ip,
                  actor=actor or (None if who else "removed account"))
@@ -1389,11 +1393,12 @@ def cancel_first_pull(db, pid, jid, who, ip=None):
     return (jid, got) if got else None
 
 
-def counts_only(sealed):
+def counts_only(sealed, links_dropped=0):
     """A job's sealed summary once it's over without an import (cancelled, or failed): how many records it held, and
     nothing else (#591). What the review showed (sample records, lab names, possible matches, the dates it covered)
     was for whoever chose whether to save it, and goes with the choice. None when there's nothing to keep, or it
-    can't be read."""
+    can't be read. links_dropped (#1899): an export's document links left out, the one other thing kept, so the card
+    that says nothing was new still says them."""
     if not sealed:
         return None
     try:
@@ -1403,7 +1408,9 @@ def counts_only(sealed):
     counts = was.get("counts") if isinstance(was, dict) else None
     if not isinstance(counts, dict):
         return None
-    return sealed if was == {"counts": counts} else crypto.enc(json.dumps({"counts": counts}))   # already only that: as it is
+    links_dropped = links_dropped or (was.get("links_dropped") if isinstance(was.get("links_dropped"), int) else 0)   # (kept at start-up too)
+    keep = {"counts": counts, **({"links_dropped": links_dropped} if links_dropped else {})}
+    return sealed if was == keep else crypto.enc(json.dumps(keep))   # already only that: as it is
 
 
 def _summary_of(db, jid):
@@ -1643,7 +1650,7 @@ def describe(r, stamp=None, uid=None, aside=None):
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
-        summary = {"counts": summary.get("counts")}
+        summary = {"counts": summary.get("counts"), "links_dropped": summary.get("links_dropped")}   # (#1899: the links an export left out)
     out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
             # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
             "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
@@ -1663,7 +1670,7 @@ def describe(r, stamp=None, uid=None, aside=None):
         out["stale"] = summary.get("stamp") != stamp
     if summary.get("cycle") and uid is not None and uid == (r["confirmed_by"] or r["created_by"]):
         out["cycle"] = summary["cycle"]
-    for k in ("restores", "restored"):   # an export's corrections, journal, medication log and reminders: to come, put back (#589)
+    for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
     return out

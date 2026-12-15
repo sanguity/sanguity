@@ -328,6 +328,47 @@ class Export(unittest.TestCase):
         self.assertEqual(j["state"], "done", j)
         self.check_copy(pid, before)
 
+    def test_1899_a_loaded_export_reports_the_links_it_left_out(self):
+        """Document links whose records the export doesn't hold are dropped and counted; the finished job says how many
+        ("links_dropped"), and a job that dropped none doesn't have the key."""
+        def load(name, links, followup=True, end_state="done"):
+            pid = self.new_profile(name)
+            data = {"events": [], "details": {}, "costs": []}
+            if followup:
+                data["followups"] = [{"text": "Book the MRI (fictional)", "done": False, "due": D(30), "by": "lee", "at": 1764000000}]
+            if links:
+                data["docLinks"] = links
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr("data.json", json.dumps(data))
+            db = dbm.connect()
+            try:
+                up = uploads.create(db, pid, None)
+                uploads.add_file(db, pid, up, "sanguity-export.zip", io.BytesIO(buf.getvalue()))
+                uploads.finish(db, pid, up)
+            finally:
+                db.close()
+            jid = self.robin.post(f"/api/profiles/{pid}/uploads/{up}/import", headers=H).json()["id"]
+            end = time.time() + 30
+            while time.time() < end:
+                j = self.robin.get(f"/api/profiles/{pid}/jobs/{jid}").json()
+                if j["state"] == "preview":
+                    self.robin.post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H)
+                elif j["state"] in ("done", "failed", "discarded"):
+                    break
+                time.sleep(0.05)
+            self.assertEqual(j["state"], end_state, j)
+            return j
+        j = load("Dropped 1899 (fictional)", [{"doc": "k" * 8, "rec": {"type": "followup", "id": 77}, "state": "linked"},
+                                              {"doc": "k" * 8, "rec": {"type": "journal", "id": 78}, "state": "linked"}])
+        self.assertEqual(j.get("links_dropped"), 2, j)
+        self.assertEqual(j["restored"], {"followups": 1}, j)
+        self.assertNotIn("links_dropped", load("Kept 1899 (fictional)", None))
+        # nothing else new: cancelled as nothing new, and still saying the links left out
+        j = load("Only links 1899 (fictional)", [{"doc": "k" * 8, "rec": {"type": "followup", "id": 77}, "state": "linked"}], followup=False, end_state="discarded")
+        self.assertEqual(j.get("links_dropped"), 1, j)
+        self.assertNotIn("restored", j)
+
     def test_lab_name_matches_and_refiled_labs_go_with_it(self):   # #1097
         """A profile's lab name matches, and its labs re-filed under another test, come back with its export, loaded
         either way: Labs shows the same, the match is listed and used, and a series is found by its key and name."""
