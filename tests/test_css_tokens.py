@@ -113,6 +113,7 @@ ALLOWED = {
     # the pages have no colours or style attributes of their own: the brand mark's white highlight went with the
     # highlight, and the Labs chart's key to a value's line is .legend i.lab-key
     "www/js/app.js": {"script styles": 1},
+    "www/js/charts.js": {"script styles": 1},   # the page held at its measured height (--ck-hold) till a gesture's charts are drawn anew (#985; owner OK 2026-12-16)
     "www/js/chartkit.js": {"script styles": 1},   # a legend key's colour (ckLegend, #291): Labs' and Body and activity's four, as one
     "www/js/core.js": {"script styles": 7},
     # its spacing is on lines #333 left alone: margins of 8 and 12 px (on the scale, written out)

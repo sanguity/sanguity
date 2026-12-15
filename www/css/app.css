@@ -866,6 +866,7 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
 .pz{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
 .dragging .pz,.dragging .pz *{cursor:grabbing!important}
 .ck-held,.ck-held body{overflow-anchor:none}   /* a chart's gesture makes up for what grows over it itself (charts.js panZoom, #985) */
+.ck-hold{min-height:var(--ck-hold)}   /* the page held as tall as it was till a gesture's charts are drawn anew (charts.js panZoom, #985) */
 .scroll-held,.scroll-held body{overflow-anchor:none}   /* the page redrawn with focus off it, its scroll kept as it was (store.js keepFocus, #271); on the body too, where Chrome reads the page's own: on <html> alone the page still anchored */
 .list-hd{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin-bottom:2px}
 .list-hd :is(h2,h3){margin:0!important}
