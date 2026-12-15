@@ -10676,10 +10676,14 @@ def docs1401_profile(page, base, name, titles, held):
 
 
 def docs1401_gone(page, base, pid, name):
-    """The profile docs1401_profile made, deleted (its name confirmed)."""
-    page.goto(base + "/sources.html")
-    page.wait_for_function("typeof api === 'function'", timeout=20000)
-    return page.evaluate(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+    """The profile docs1401_profile made, deleted (its name confirmed). Sent by the page's context with its session, not
+    from a page: a page opened for it starts loading that profile's settings, imports and jobs, and the delete landing
+    first made them 404s the check counts as script errors (a race #1902's CI met three times)."""
+    r = page.request.delete(f"{base}/api/profiles/{pid}", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
+                            data=json.dumps({"confirm_name": name}))
+    if not r.ok:
+        raise RuntimeError(f"deleting profile {pid} answered {r.status}")
+    return r.status
 
 
 def docs1401_console(page, errs):
