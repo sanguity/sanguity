@@ -47,8 +47,12 @@ const SgSources = (() => {
   // the import history's section comes from its own script (import-history.js), after this one
   document.addEventListener("DOMContentLoaded", nav.again);
   /* an import's card once it's over (saved, failed or cancelled: import-jobs.js marks it settled) goes when another
-     section is shown, so finished cards don't stay under every section, nor pile up (#283) */
-  document.addEventListener("sources:group", () => { for (const c of document.querySelectorAll(".job[data-settled]")) c.remove(); });   // (the whole card, #281)
+     section is shown, so finished cards don't stay under every section, nor pile up (#283); one whose box still has
+     a button (Add as documents, #1863) stays, so the offer isn't lost by looking at Documents first (#1888): it goes
+     at the next group shown once the button is gone */
+  document.addEventListener("sources:group", () => {
+    for (const c of document.querySelectorAll(".job[data-settled]")) if (!c.querySelector(".imp-aside button")) c.remove();   // (the whole card, #281)
+  });
   /* on a phone the sidebar gives way to All sources' cards, the way into each section (#283, app.css): above the
      others' titles, the way back to them, focus on All sources' title */
   const srcBack = $(".src-back");

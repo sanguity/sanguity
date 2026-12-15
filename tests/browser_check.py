@@ -12409,6 +12409,58 @@ def upload_aside_1863_check(check, browser, base, cookies):
     return errs
 
 
+def settled_aside_1888_check(check, browser, base, cookies):
+    """(#1888) a settled import card keeps its Add as documents offer when another Sources group is shown, as the owner
+    whose cookies are given, on a new profile of their own (deleted after): two uploads no importer reads fail, the
+    first card is left offering its files and the second one's offer is used; showing another group and coming back
+    keeps the first and removes the second; once the first's offer is used, the next group shown removes it too.
+    Returns script errors."""
+    errs, seen, name, pid = [], {}, "Sam 1888 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    docs1400_console(page, errs, seen)
+    js = page.evaluate
+
+    def up(fname, text):
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        n = js("document.querySelectorAll('.import-job').length")
+        page.set_input_files("#pickFiles", files=[{"name": fname, "mimeType": "application/pdf", "buffer": pdf1400(text)}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n}", timeout=20000)
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Not imported.') && !!{last_card}.querySelector('.imp-aside button')", timeout=30000)
+        return js(f"{last_card}.dataset.job")
+    cards = lambda: js("[...document.querySelectorAll('.import-job')].map(c => c.dataset.job)")
+    away = lambda: (js("SgSources.show('manual')"), js("SgSources.show('upload')"))
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        first = up("first 1888.pdf", "Fictional first 1888")
+        second = up("second 1888.pdf", "Fictional second 1888")
+        page.locator(f".import-job[data-job='{second}'] .imp-aside button").first.click()
+        page.wait_for_function(f"!document.querySelector(\".import-job[data-job='{second}'] .imp-aside button\")", timeout=30000)
+        away()
+        kept = cards()
+        check("Sources (#1888): after another group is shown and Upload files again, the settled card that still offers Add as documents stays and the one whose offer was used is gone",
+              first in kept and second not in kept, [first, second, kept])
+        page.locator(f".import-job[data-job='{first}'] .imp-aside button").first.click()
+        page.wait_for_function(f"!document.querySelector(\".import-job[data-job='{first}'] .imp-aside button\")", timeout=30000)
+        away()
+        check("…and once its offer is used too, the next group shown removes it (#1888)", first not in cards(), cards())
+    except Exception as e:
+        check("a settled card's offer on Sources (#1888) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1888) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def latest_trend_1737_check(check, browser, base, cookies):
     """(#1737) Labs → Latest, period the last 2 years: each row's sparkline is drawn over the 6 months up to its result
     (lab-ledger.js labLedgerCells with no from), so its name, read from the accessibility tree, says the trend over the 6
@@ -34062,6 +34114,9 @@ def main():
             # ---- (#1863) an upload's PDFs and pictures no importer reads, offered as documents on its failed or cancelled card
             errs1863 = upload_aside_1863_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Add as documents from an upload (#1863)", not errs1863, errs1863)
+            # ---- (#1888) a settled card keeps its Add as documents offer when another group is shown
+            errs1888 = settled_aside_1888_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a settled card's offer (#1888)", not errs1888, errs1888)
 
         except Skip:   # #1029: a part this run leaves out
             pass
