@@ -12841,6 +12841,79 @@ def labs_single_table_1764_check(check, browser, base, cookies):
     return errs
 
 
+def share_link_local_1679_check(check, browser, base, cookies):
+    """(#1679) A share link made while the app is used at a local address (this run's, http://127.0.0.1:…, its public
+    address as saved too) was offered with no word that someone outside can't open it. Now a note beside it says so and
+    points an admin to Settings → Install → General → Host, where the public address is set, as a link; the calendar
+    feed's address, made the same way, points there too. With a public address saved (https://records.example.com) the
+    link is made from it, and neither note is there. Returns script errors."""
+    errs, got = [], {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    made = "() => { const m = document.querySelector('#links .share-made'), n = m && m.querySelector('.local-note'), a = n && n.querySelector('a'); " \
+           "return [m.querySelector('.share-url').value, n && !n.hidden && n.offsetHeight > 0 ? n.textContent : null, a && a.getAttribute('href')]; }"
+    feed = "() => { const r = document.getElementById('calReach'), a = r.querySelector('a'); return [document.getElementById('calUrl').value, " \
+           "r.hidden ? null : r.textContent, a && a.getAttribute('href')]; }"
+
+    def make(key):
+        page.goto("about:blank")   # (the page loaded afresh: from #calendar, #links alone is only the hash changed)
+        page.goto(base + "/sharing.html?profile=1#links")
+        page.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
+        page.locator("#links .share-links button", has_text="New share link").click()
+        page.locator("#links .share-form").wait_for(timeout=10000)
+        page.fill("#links .share-form input[maxlength='80']", f"For the doctor ({key}, #1679)")
+        page.locator("#links .share-form button[type=submit]").click()
+        page.wait_for_selector("#links .share-made .share-url", timeout=10000)
+        got[key] = [js(made)]
+        page.goto(base + "/sharing.html?profile=1#calendar")
+        page.wait_for_function("!document.getElementById('calendar').hidden && !document.getElementById('calNew').hidden || !document.getElementById('calHave').hidden", timeout=10000)
+        if page.is_visible("#calRotate"):
+            page.click("#calRotate")
+            answer_ask(page)
+        else:
+            page.click("#calCreate")
+        page.wait_for_selector("#calSetup:not([hidden])", timeout=10000)
+        got[key].append(js(feed))
+        page.click("#calDone")
+    was = public_origins(None)   # (as saved: this run's own address)
+    try:
+        public_origins(was or [base])
+        make("local")
+        page.goto("about:blank")   # (the note's link followed, from a link made afresh: it opens Host, where the address is set)
+        page.goto(base + "/sharing.html?profile=1#links")
+        page.locator("#links .share-links button", has_text="New share link").click()
+        page.locator("#links .share-form button[type=submit]").click()
+        page.click("#links .share-made .local-note a")
+        page.wait_for_selector("#gen-host", state="visible", timeout=15000)
+        try:   # (its words come in after the section shows: a slow runner read it empty, CI on #1915)
+            page.wait_for_function("/public address/i.test(document.getElementById('gen-host')?.textContent || '')", timeout=15000)
+        except Exception:
+            pass   # (the check below says what it found)
+        got["host"] = [js("location.pathname + location.hash"), js("!!document.getElementById('gen-host').textContent.match(/public address/i)")]
+        public_origins(["https://records.example.com"])
+        make("public")
+    finally:
+        public_origins(was)
+        ctx.close()
+    (url, note, href), (furl, freach, fhref) = got["local"]
+    check("Sharing, a share link made at a local address (#1679): a note beside it says it opens only on this network, not for a "
+          "doctor's office outside, and links an admin to where the public address is set",
+          url.startswith("http://127.0.0.1:") and note is not None and "This link uses a local address, so it opens only on this computer or its network." in note
+          and "doctor's office, can't open it" in note and "Settings → Install → General → Host" in note and href == "settings.html#gen-host", got["local"][0])
+    check("…its link opens Settings at Host, where the public addresses are set (#1679)", got["host"][0].endswith("settings.html#gen-host") and got["host"][1], got["host"])
+    check("…the calendar feed's address made there says the same of its reach, with the same link (#1679)",
+          furl.startswith("http://127.0.0.1:") and freach is not None and "only works on your own network" in freach
+          and "Settings → Install → General → Host" in freach and fhref == "settings.html#gen-host", got["local"][1])
+    (url, note, href), (furl, freach, fhref) = got["public"]
+    check("…with a public address saved (https://records.example.com), the link is made from it and has no such note, nor the feed's address (#1679)",
+          url.startswith("https://records.example.com/share.html#") and note is None and href is None
+          and furl.startswith("https://records.example.com/") and freach is None, got["public"])
+    return errs
+
+
 def theme_left_1749_check(check, browser, base, cookies):
     """(#1749) #1730's Units check for a single value: the theme System, then Dark picked, its save slow to reach the
     server (held before it's looked at until another theme PUT has been), then Light, and the page left at once. Light,
@@ -34396,6 +34469,8 @@ def main():
                   and re.fullmatch(re.escape(base) + r"/share\.html#[\w-]{43}", link1009[1]) is not None and read1009(link1009[2]) == link1009[1]
                   and re.fullmatch(re.escape(base) + r"/api/profiles/1/calendar\.ics\?token=[\w-]{40,}", feed1009[0]) is not None
                   and read1009(feed1009[1]) == feed1009[0] and "plain HTTP" in feed1009[2], [link1009[:2], feed1009[0], feed1009[2][:80]])
+            errs1679 = share_link_local_1679_check(check, browser, base, page.context.cookies())   # (#1679) a link made at a local address says so
+            check("…no script errors making share links and feed addresses at a local and a public address (#1679)", not errs1679, errs1679)
             settle(200)
             check("the Sharing page's calendar feed fits 375 px", js("document.documentElement.scrollWidth") <= 375, js("document.documentElement.scrollWidth"))
             cl_tables, cl_bad = cell_labels(page, "Sharing → Calendar feed")
