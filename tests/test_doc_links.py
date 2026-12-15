@@ -229,7 +229,7 @@ class Rows(unittest.TestCase):
         self.assertEqual(doccat.link_rows(db, self.pid), [])
 
     def test_caps(self):
-        with mock.patch.object(doccat, "LINKS_MOST", 2):
+        with mock.patch.object(doccat, "LINKS_MOST", 2):   # weakened: a smaller cap, so a test reaches it in a few links
             with dbm.transaction(db):
                 doccat.link(db, self.pid, self.doc_key, {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)
                 doccat.link(db, self.pid, self.doc_key, {"type": "journal", "id": self.jid}, ROBIN["id"], made=False)
@@ -239,7 +239,7 @@ class Rows(unittest.TestCase):
             self.assertEqual(str(r.exception), "A document links to at most 2 records.")
             with dbm.transaction(db):   # another document has room
                 doccat.link(db, self.pid, "fhir:DocumentReference/fa-1", {"type": "followup", "id": self.fu}, ROBIN["id"], made=False)
-        with mock.patch.object(doccat, "PROFILE_LINKS_MOST", 3):
+        with mock.patch.object(doccat, "PROFILE_LINKS_MOST", 3):   # weakened: a smaller cap, so a test reaches it in a few links
             with self.assertRaises(doccat.CatalogError) as r:
                 with dbm.transaction(db):
                     doccat.link(db, self.pid, "fhir:DocumentReference/fa-1", {"type": "journal", "id": self.jid}, ROBIN["id"], made=False)
@@ -435,7 +435,7 @@ class Listed(unittest.TestCase):
         pid = prof.create_profile(db, "Kim (fictional)", owner_id=ROBIN["id"])
         with dbm.transaction(db):
             followups.add(db, pid, ROBIN, {"text": "Call back", "done": False, "due": "2026-11-14"})
-        with mock.patch.object(records, "key_hashes", side_effect=AssertionError("no keyed hash")):
+        with mock.patch.object(records, "key_hashes", side_effect=AssertionError("no keyed hash")):   # weakened: a spy, a listing with no links works out no keyed hash
             self.assertEqual(documents.listing(db, pid)["docs"], [])
             self.assertNotIn(doccat.LINKS, json.loads(records.served(db, pid)))
 
