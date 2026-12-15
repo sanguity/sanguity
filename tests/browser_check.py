@@ -10064,9 +10064,9 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
             document.querySelector('input[name=docAddHow]:checked').value, document.getElementById('docAddHow').checkVisibility(),
             [...document.querySelectorAll('#docAddHow label')].map(l => l.textContent), document.activeElement.id,
             document.querySelectorAll('dialog.up-dlg[open]').length, document.querySelector('#docAddDlg h2').textContent]""")
-        check("Documents (documents 2, #1400): three files dropped on the tab at 412 px (the veil saying they'd go to this profile) open Add documents, "
+        check("Documents (documents 2, #1400): three files dropped on the tab at 412 px (the veil saying “Drop to add documents to …”, #1890) open Add documents, "
               "“3 files: letter.pdf, clinic photo.jpg, chart.png” listed in order, “Each file a document of its own” chosen, focus on Add, no upload dialog",
-              (veil or "").startswith("Drop to upload to ") and opened == ["3 files: letter.pdf, clinic photo.jpg, chart.png", ["letter.pdf", "clinic photo.jpg", "chart.png"],
+              (veil or "").startswith("Drop to add documents to ") and opened == ["3 files: letter.pdf, clinic photo.jpg, chart.png", ["letter.pdf", "clinic photo.jpg", "chart.png"],
               "each", True, ["Each file a document of its own", "One document of these pages, in this order"], "docAddGo", 0, "Add documents"], [veil, opened])
         fits = []
         for w in (320, 412):
