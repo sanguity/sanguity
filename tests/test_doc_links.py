@@ -784,6 +784,29 @@ class AddLinked(unittest.TestCase):
         self.assertEqual(self.links(doc), [own])
         self.assertEqual(self.activity()[-1], {"change": "link", "count": 1, "import": True})
 
+    def test_already_here_on_a_hidden_record_isnt_linked(self):
+        """(review of Tasks 10-11) A file already here whose every record is hidden on the Timeline: skipped, never
+        named in `linked` and no row written (a link to a document the page can't list would be one nobody sees)."""
+        data = letter_pdf("A fictional letter on a hidden record")
+        r = self.add("eddie", ["hidden.pdf"], data=data)
+        doc, event = r.json()["added"][0]["doc"], r.json()["added"][0]["event"]
+        r = self.c["robin"].post(f"/api/profiles/{self.pid}/edits", json={"event": event, "action": "hide"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        hid = r.json()["id"]
+        try:
+            before = self.activity()
+            # weakened: a spy on what's asked to be linked. The outcome alone can't pin doc_add's `hidden` guard:
+            # without it, doccat.first_event finds no listed record for the document and it's skipped all the same
+            with mock.patch.object(doc_add, "_already_linked", wraps=doc_add._already_linked) as asked:
+                r = self.add("eddie", ["hidden.pdf"], data=data, link={"type": "followup", "id": self.fu}, skip_known=True)
+            self.assertEqual(r.status_code, 201, r.text)
+            self.assertEqual([c.args[2] for c in asked.call_args_list], [[]], "the hidden one is never asked to be linked")
+            self.assertEqual((r.json()["added"], [x["doc"] for x in r.json()["skipped"]], r.json()["linked"]), ([], [doc], []))
+            self.assertEqual(doccat.link_rows(db, self.pid), [])
+            self.assertEqual(self.activity(), before, "nothing added, nothing linked: nothing logged")
+        finally:
+            self.assertEqual(self.c["robin"].delete(f"/api/profiles/{self.pid}/edits/{hid}", headers=H).status_code, 200)
+
     def test_already_here_its_own_record(self):
         """A file already here, linked to the record it came with: that's a link the import made, named, nothing written."""
         data = letter_pdf("A fictional letter on its own record")

@@ -11722,6 +11722,486 @@ def doc_links_record_check(check, browser, base, cookies):
     return errs
 
 
+LINKS1766_DAY, LINKS1766_OTHER = "2026-10-14", "2026-09-02"
+LINKS1766_LETTER, LINKS1766_SCAN = "Letter 1766 (fictional)", "Scan 1766 (fictional)"
+
+
+def links1766_profile(page, base, name, held):
+    """(documents 3b, #1766) A new fictional profile named name, owned by the checks' account (USER), its records one
+    import of a fictional dataset: a letter (letter1766.pdf) held by itself and by its dental visit the same day, a
+    cleaning that day too, an eye exam on another day, a scan (scan1766.pdf) that other day, and a lab day of two
+    results; then a follow-up due later, a journal note on the letter's day, a records request and a medication of the
+    person's own. Its id in held["pid"] as soon as it's made (a caller's finally deletes it). The page is left on its
+    Documents tab, both documents listed. -> (pid, {"fu", "jn", "rq", "med": their ids})."""
+    from server import db as dbm, followups, journal, medications, profiles as prof, rec_requests
+    db = dbm.connect()
+    try:
+        uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+        pid = held["pid"] = prof.create_profile(db, name, owner_id=uid)
+        folder = os.path.join(TMP, f"links1766-{pid}")
+        shutil.rmtree(folder, ignore_errors=True)   # (one a run before left behind)
+        os.makedirs(folder)
+        for n, words in (("letter1766.pdf", LINKS1766_LETTER), ("scan1766.pdf", LINKS1766_SCAN)):
+            with open(os.path.join(folder, n), "wb") as f:
+                f.write(pdf1400(words))
+        d, o = LINKS1766_DAY, LINKS1766_OTHER
+
+        def result(order, row):
+            return {"type": "result", "order": order, "collected": o + " 07:00", "resulted": o, "status": "Final", "specimen": "Blood",
+                    "lab": "Fictional Outside Lab", "dx": [], "rows": [row], "report": [], "comments": []}
+        data = {"built": d, "source": "fictional", "costs": [], "upcoming": [], "labs": [],
+                "events": [{"id": 1, "t": d + "T08:00:00", "k": "letter", "title": LINKS1766_LETTER, "key": "fixture:1766/letter"},
+                           {"id": 2, "t": d + "T09:00:00", "k": "visit", "title": "Dental visit 1766 (fictional)", "key": "fixture:1766/visit"},
+                           {"id": 3, "t": d + "T10:00:00", "k": "visit", "title": "Cleaning 1766 (fictional)", "key": "fixture:1766/cleaning"},
+                           {"id": 4, "t": o + "T09:00:00", "k": "visit", "title": "Eye exam 1766 (fictional)", "key": "fixture:1766/eye"},
+                           {"id": 5, "t": o + "T11:00:00", "k": "document", "title": LINKS1766_SCAN, "key": "fixture:1766/scan"},
+                           {"id": 6, "t": o + "T07:00:00", "k": "lab", "title": "Lab results 1766", "sub": "FERRITIN · VITAMIN B12", "key": "fixture:1766/labday"},
+                           {"id": 7, "t": o + "T07:00:00", "k": "labitem", "title": "FERRITIN", "sub": "Final · Fictional Outside Lab", "hidden": 1,
+                            "key": "fixture:1766/ferritin"},
+                           {"id": 8, "t": o + "T07:00:00", "k": "labitem", "title": "VITAMIN B12", "sub": "Final · Fictional Outside Lab", "hidden": 1,
+                            "key": "fixture:1766/b12"}],
+                "details": {"1": {"type": "file", "url": "letter1766.pdf"}, "2": {"type": "file", "url": "letter1766.pdf"},
+                            "5": {"type": "file", "url": "scan1766.pdf"}, "6": {"type": "labday", "ids": [7, 8]},
+                            "7": result("FERRITIN", ["Ferritin", "48", "ng/mL", "30 - 400", ""]),
+                            "8": result("VITAMIN B12", ["Vitamin B12", "512", "pg/mL", "200 - 900", ""])}}
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        prof.import_dataset(db, pid, folder)
+        who = {"id": uid, "username": USER}
+        with dbm.transaction(db):
+            ids = {"fu": followups.add(db, pid, who, {"text": "Ask about the eye drops 1766 (fictional)", "done": False, "due": "2026-11-20"}),
+                   "jn": journal.add(db, pid, who, {"kind": "note", "t": d, "title": "Jaw sore 1766 (fictional)", "note": ""}),
+                   "rq": rec_requests.add(db, pid, who, rec_requests.check({"to": "Harbor Dental 1766 (fictional)"}, dt1751.date(2026, 10, 1))),
+                   "med": medications.add_own(db, pid, who, {"name": "Saline rinse 1766 (fictional)", "start": d})}
+    finally:
+        db.close()
+    page.goto(base + f"/?profile={pid}#documents")
+    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList?.docs && docRows().length === 2 "
+                           "&& !!document.querySelector('#docList .doc-row')", timeout=20000)
+    return pid, ids
+
+
+def links1766_gone(page, base, held, name, check):
+    """links1766_profile's profile deleted, however far its check got (its dataset's folder with it)."""
+    if not held.get("pid"):
+        return
+    try:
+        docs1401_gone(page, base, held["pid"], name)
+    except Exception as e:
+        check("…(documents 3b, #1766) its profile deleted", False, stopped(e))
+    shutil.rmtree(os.path.join(TMP, f"links1766-{held['pid']}"), ignore_errors=True)
+
+
+def doc_links_1766_check(check, browser, base, cookies):
+    """(documents 3b, #1766) A document's Linked records, on a profile whose records came in an import
+    (links1766_profile), as the owner whose cookies are given: the letter's drawer lists the letter and its visit, both
+    "From the import", its own "This record". + Link a record: the picker's first group is "Same day", the letter's
+    day's records in it and no other; part of a follow-up's text typed and Link: "Linked.". Unlink of the visit's link
+    the import made: "Unlinked.", and after a reload still unlinked. The follow-up's drawer lists the letter under
+    Documents, its row opening the letter's drawer. At 375 and 1400 px, light and dark, axe of the drawer and of the
+    picker open; at 375 px with 200% text both fit. Every link unlinked: "Not linked to any record" in the drawer and on
+    its Documents row, the row still listed, and the Linked facet narrows to it. Returns script errors."""
+    errs, name, held = [], "Lin 1766b (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+
+    def toast_said(text):
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes({json.dumps(text)})", timeout=10000)
+
+    def open_letter():
+        page.click(f"#docList .doc-row[data-doc='{letter}']")
+        page.wait_for_selector("#drawer.open #docLinks", timeout=15000)
+
+    def open_picker():
+        page.click("#docLinkAdd")
+        page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+        page.wait_for_timeout(150)
+
+    def close_picker():
+        page.keyboard.press("Escape")
+        page.wait_for_selector("dialog.rec-pick-dlg", state="detached", timeout=5000)
+
+    try:
+        pid, ids = links1766_profile(page, base, name, held)
+        letter = js(f"docRows().find(r => r.e.title === {json.dumps(LINKS1766_LETTER)}).doc")
+        open_letter()
+        first = js(DOC_LINKS_ROWS)
+        mine = next((r for r in first if r[0].startswith(LINKS1766_LETTER + " · ")), None)
+        visit = next((r for r in first if r[0].startswith("Dental visit 1766 (fictional) · ")), None)
+        check("Documents 3b (#1766), a document's drawer on imported records: the letter's Linked records list the letter itself "
+              "(“From the import”, “This record”) and its visit (“From the import”), each with Unlink",
+              len(first) == 2 and mine and mine[1:] == [["From the import", "This record"], True]
+              and visit and visit[1:] == [["From the import"], True], first)
+
+        # ---- the picker: Same day first, then a follow-up linked by part of its text
+        open_picker()
+        groups = js("""[...document.querySelectorAll('#recPickR h3')].map(h => [h.textContent,
+            [...h.nextElementSibling.querySelectorAll('.rec-pick-t')].map(t => t.textContent)])""")
+        page.fill("#recPickQ", "eye drops")
+        page.click("#recPickR label.rec-pick-row >> nth=0")
+        page.click("#recPickGo")
+        toast_said("Linked.")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 3", timeout=10000)
+        same = dict(groups).get("Same day", [])
+        check("…+ Link a record: the picker's first group is “Same day”, the letter's day's records in it (the cleaning, the journal note) and "
+              "no other day's; a follow-up found by part of its text and linked: “Linked.”, listed",
+              groups and groups[0][0] == "Same day" and "Cleaning 1766 (fictional)" in same and "Jaw sore 1766 (fictional)" in same
+              and not any("Eye exam" in t for t in same) and any("Eye exam 1766 (fictional)" in t for _, ts in groups for t in ts)
+              and any(r[0].startswith("Ask about the eye drops 1766") for r in js(DOC_LINKS_ROWS)), [groups, js(DOC_LINKS_ROWS)])
+
+        # ---- Unlink the link the import made to the visit; a reload keeps it unlinked
+        js("[...document.querySelectorAll('#docLinks li')].find(li => li.querySelector('.link-open')?.textContent.startsWith('Dental visit 1766')).querySelector('.link-un').click()")
+        toast_said("Unlinked.")
+        page.wait_for_function("document.querySelectorAll('#docLinks li').length === 2", timeout=10000)
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        open_letter()
+        page.wait_for_selector("#docLinks li", timeout=10000)
+        kept = js(DOC_LINKS_ROWS)
+        check("…Unlink of the visit's link the import made: “Unlinked.”, and after a reload the visit is still not listed (the letter and the "
+              "follow-up are)",
+              len(kept) == 2 and not any(r[0].startswith("Dental visit") for r in kept) and any(r[0].startswith("Ask about the eye drops") for r in kept), kept)
+
+        # ---- the follow-up's drawer: the letter under Documents, opening its drawer
+        js(f"openFollowup({ids['fu']})")
+        page.wait_for_selector("#drawer.open #recDocs li", timeout=15000)
+        fu_rows = js(REC_DOCS_ROWS)
+        page.click("#recDocs li .link-open")
+        page.wait_for_selector("#drawer.open #docLinks", timeout=15000)
+        opened = js("[document.getElementById('dtitle').textContent, !!document.getElementById('docLinksHead')]")
+        check("…the follow-up's drawer lists the letter under Documents, and its row opens the letter's drawer with its Linked records",
+              len(fu_rows) == 1 and fu_rows[0][0].startswith(LINKS1766_LETTER + " · ") and opened[0].startswith(LINKS1766_LETTER) and opened[1],
+              [fu_rows, opened])
+
+        # ---- axe at 375 and 1400 px, light and dark, the drawer and the picker; 375 px with 200% text fits both
+        found = []
+        for w in (1400, 375):
+            page.set_viewport_size({"width": w, "height": 800})
+            for theme in ("light", "dark"):
+                js("t => { document.documentElement.dataset.theme = t; }", theme)
+                page.wait_for_timeout(250)
+                found += axe_check(page, f"Linked records, drawer, {w} px, {theme}")[0]
+                open_picker()
+                found += axe_check(page, f"Link a record, {w} px, {theme}")[0]
+                close_picker()
+        js("delete document.documentElement.dataset.theme")
+        big = page.add_style_tag(content=BIG_TEXT_CSS)
+        page.wait_for_timeout(300)
+        found += phone_fits(page, "Linked records, 375 px, 200% text")
+        open_picker()
+        found += phone_fits(page, "Link a record, 375 px, 200% text")
+        close_picker()
+        big.evaluate("s => s.remove()")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in Linked records and in Link a record at 375 and 1400 px, light and dark; at 375 px with 200% "
+              "text both fit", not found, found)
+
+        # ---- every link unlinked: Not linked to any record, still listed, the Linked facet narrows to it
+        for _ in range(5):
+            n = js("document.querySelectorAll('#docLinks .link-un').length")
+            if not n:
+                break
+            page.click("#docLinks .link-un >> nth=0")
+            page.wait_for_function(f"document.querySelectorAll('#docLinks .link-un').length === {n - 1}", timeout=10000)
+        none = js("[document.querySelectorAll('#docLinks li').length, document.getElementById('docLinks').textContent]")
+        page.keyboard.press("Escape")
+        page.wait_for_function(f"!!document.querySelector(\"#docList .doc-row[data-doc='{letter}']\")", timeout=10000)
+        chip = js(f"document.querySelector(\"#docList li:has(.doc-row[data-doc='{letter}']) .doc-unlinked\")?.textContent || null")
+        page.check("#docF-linked-none")
+        only = js("[...document.querySelectorAll('#docList .doc-row')].map(b => b.dataset.doc)")
+        js("docClear()")
+        both = js("document.querySelectorAll('#docList .doc-row').length")
+        check("…every link unlinked: the drawer says “Not linked to any record”; its Documents row stays listed and says so; the Linked "
+              "facet shows only it, and Clear filters both again",
+              none[0] == 0 and "Not linked to any record" in none[1] and chip == "Not linked to any record" and only == [letter] and both == 2,
+              [none, chip, only, both])
+    except Exception as e:
+        check("Linked records on imported records (documents 3b, #1766) ran", False, stopped(e))
+    finally:
+        links1766_gone(page, base, held, name, check)
+        ctx.close()
+    return errs
+
+
+def rec_attach_1766_check(check, browser, base, cookies):
+    """(documents 3b, #1766) Attach a document from a journal entry's drawer, on links1766_profile's profile, as the
+    owner whose cookies are given: + Attach a document → One already here → searched → Attach: listed. → Add a new one:
+    a fictional PDF added, the drawer back with it under Documents and the Inbox one more; the same file again: "Already
+    here, so that one was linked: …" and still one row of it. Axe light and dark at 375 px. A viewer of the profile:
+    the journal entry's Documents and the letter's Linked records read, no + Attach a document, no + Link a record, no
+    Unlink. Returns script errors."""
+    errs, name, held, viewer, sdb, c2 = [], "Ray 1766b (fictional)", {}, None, None, None
+    vname, vpw = "vj1766", "viewer of the attach check 1766"
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    inbox = "docRows().filter(r => r.inbox).length"
+    note = b64_1400("note 1766j.pdf", pdf1400("note 1766j (fictional)"), "application/pdf")
+
+    def open_jn(pg):
+        pg.evaluate(f"openEvent(byId.get({-ids['jn']}))")
+        pg.wait_for_selector("#drawer.open #recDocs", timeout=15000)
+
+    def add_new():
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickNew", timeout=5000)
+        page.click("#docPickNew")
+        page.click("#docPickGo")
+        page.wait_for_selector("#docAddDlg[open]", timeout=5000)
+        js(DROP1400_JS, ["#docAddDlg", [note]])
+        page.click("#docAddGo")
+
+    try:
+        pid, ids = links1766_profile(page, base, name, held)
+        inbox0 = js(inbox)
+        open_jn(page)
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+        page.fill("#docPickQ", "scan 1766")
+        page.click("#docPickR label.rec-pick-row >> nth=0")
+        page.click("#docPickGo")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+        here = js(REC_DOCS_ROWS)
+        check("Documents 3b (#1766), a journal entry's drawer: + Attach a document → One already here → searched → Attach: the scan listed "
+              "under Documents with Unlink", len(here) == 1 and here[0][0].startswith(LINKS1766_SCAN + " · ") and here[0][2], here)
+
+        add_new()
+        page.wait_for_function("!docAddUI && document.querySelectorAll('#drawer.open #recDocs li').length === 2", timeout=30000)
+        added = [js(REC_DOCS_ROWS), js(inbox)]
+        check("…→ Add a new one: a fictional PDF added there, the drawer back with it under Documents, and the Inbox one more",
+              sorted(r[0].split(" · ")[0] for r in added[0]) == ["Scan 1766 (fictional)", "note 1766j"] and added[1] == inbox0 + 1, [inbox0, added])
+
+        add_new()
+        page.wait_for_function("!docAddUI && !!document.querySelector('#recDocs .edit-msg')?.textContent", timeout=30000)
+        again = [js("document.querySelector('#recDocs .edit-msg').textContent"), js(REC_DOCS_ROWS), js(inbox)]
+        check("…the same file added again: “Already here, so that one was linked: note 1766j, …” under them, still one row of it, the "
+              "Inbox no more",
+              again[0].startswith("Already here, so that one was linked: note 1766j") and len(again[1]) == 2
+              and sum(1 for r in again[1] if r[0].startswith("note 1766j")) == 1 and again[2] == inbox0 + 1, again)
+
+        # ---- axe light and dark at 375 px, the drawer and Attach a document
+        page.set_viewport_size({"width": 375, "height": 800})
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"A journal entry's Documents, 375 px, {theme}")[0]
+            page.click("#recDocAttach")
+            page.wait_for_selector("dialog.rec-pick-dlg[open]", timeout=5000)
+            found += axe_check(page, f"Attach a document, 375 px, {theme}")[0]
+            page.keyboard.press("Escape")
+            page.wait_for_selector("dialog.rec-pick-dlg", state="detached", timeout=5000)
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in a journal entry's Documents and in Attach a document at 375 px, light and dark", not found, found)
+
+        # ---- a viewer: reads, no + …, no Unlink
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        stale = sdb.execute("SELECT id FROM users WHERE username=?", (vname,)).fetchone()
+        if stale:   # (one a run before left behind)
+            for t in ("sessions", "settings", "memberships"):
+                sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (stale["id"],))
+            sdb.execute("DELETE FROM users WHERE id=?", (stale["id"],))
+        viewer = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (vname, security.hash_password(vpw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (viewer, pid))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        docs1401_console(p2, errs)
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", vname)
+        p2.fill("#p", vpw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.goto(base + f"/?profile={pid}#documents")
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        open_jn(p2)
+        p2.wait_for_selector("#recDocs li", timeout=10000)
+        jn = p2.evaluate(f"[{REC_DOCS_ROWS}, !!document.getElementById('recDocAttach'), document.querySelectorAll('#drawer .link-un').length]")
+        letter = p2.evaluate(f"docRows().find(r => r.e.title === {json.dumps(LINKS1766_LETTER)}).doc")
+        p2.click(f"#docList .doc-row[data-doc='{letter}']")
+        p2.wait_for_selector("#drawer.open #docLinks li", timeout=15000)
+        dl = p2.evaluate(f"[{DOC_LINKS_ROWS}, !!document.getElementById('docLinkAdd'), document.querySelectorAll('#drawer .link-un').length]")
+        check("…a viewer of the profile reads the journal entry's two documents and the letter's Linked records, with no + Attach a document, "
+              "no + Link a record and no Unlink",
+              len(jn[0]) == 2 and jn[1] is False and jn[2] == 0 and len(dl[0]) == 2 and dl[1] is False and dl[2] == 0, [jn, dl])
+    except Exception as e:
+        check("Attach a document from a journal entry (documents 3b, #1766) ran", False, stopped(e))
+    finally:
+        if c2 is not None:
+            c2.close()
+        if viewer is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
+                sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  rec_attach_1766_check: couldn't remove the viewer's account: {e}")
+        if sdb is not None:
+            sdb.close()
+        links1766_gone(page, base, held, name, check)
+        ctx.close()
+    return errs
+
+
+def rec_docs_more_1766_check(check, browser, base, cookies):
+    """(documents 3b, #1766, review of Tasks 10-11) A record's Documents where the drawer is a lab day's, a records
+    request's or a medication of the person's own, on links1766_profile's profile, as the owner whose cookies are
+    given. The lab day: a document linked to its second result is listed there; one attached from it goes to its first
+    result; a document linked to both results is one row, whose Unlink takes both ("Unlinked.") and Undo brings both
+    back; one of the two refused: "Unlinked 1 of 2; the others are still linked.", its Undo bringing back that one only.
+    A records request's and an own medication's drawers: a document attached, listed (each drawn again in place),
+    Unlink taking it off. Returns script errors (but the refusal this check makes the server's answer)."""
+    errs, name, held = [], "Lab 1766c (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+
+    def toast_said(text):
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes({json.dumps(text)})", timeout=10000)
+
+    def links(doc):   # the document's links to the lab day's results, as the server lists them: [result id, …]
+        return sorted(js(f"""api('profiles/{pid}/documents').then(r => r.json()).then(j => j.docs.find(d => d.doc === {json.dumps(doc)}).links
+            .filter(l => l.type === 'event' && {json.dumps(res)}.includes(l.id)).map(l => l.id))"""))
+
+    def api_link(doc, rid):
+        return js(f"api('profiles/{pid}/documents/{doc}/links', {{method: 'POST', body: JSON.stringify({{rec: {{type: 'event', id: {rid}}}}})}}).then(r => r.status)")
+
+    def open_day():
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!docList?.docs", timeout=20000)
+        js(f"openEvent(byId.get({day}))")
+        page.wait_for_selector("#drawer.open #recDocs", timeout=15000)
+        page.wait_for_function("!document.querySelector('#recDocs .hint')?.textContent.startsWith('Loading')", timeout=10000)
+
+    def attach(q):
+        page.click("#recDocAttach")
+        page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+        page.fill("#docPickQ", q)
+        page.click("#docPickR label.rec-pick-row >> nth=0")
+        page.click("#docPickGo")
+        toast_said("Linked.")
+
+    try:
+        pid, ids = links1766_profile(page, base, name, held)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        letter, scan = docs[LINKS1766_LETTER], docs[LINKS1766_SCAN]
+        day = js("DATA.events.find(e => e.title === 'Lab results 1766').id")
+        js(f"loadDetails([{day}])")
+        page.wait_for_function(f"Array.isArray(DATA.details[{day}]?.ids)", timeout=10000)
+        res = js(f"DATA.details[{day}].ids")
+
+        # ---- a document linked to its second result is listed on the lab day; one attached there goes to its first
+        made = api_link(scan, res[1])
+        open_day()
+        listed = js(REC_DOCS_ROWS)
+        attach("letter 1766")
+        page.wait_for_function("document.querySelectorAll('#recDocs li').length === 2", timeout=10000)
+        check("Documents 3b (#1766), a lab day's drawer: a document linked to one of its results (the second) is listed under Documents; one "
+              "attached there is linked to its first result",
+              made == 201 and len(listed) == 1 and listed[0][0].startswith(LINKS1766_SCAN) and links(scan) == [res[1]]
+              and links(letter) == [res[0]], [made, listed, res, links(scan), links(letter)])
+
+        # ---- a document linked to both results: one row; Unlink takes both, Undo brings both back
+        made = api_link(scan, res[0])
+        open_day()
+        n_rows = js("document.querySelectorAll('#recDocs li').length")
+        row = f"#recDocs li[data-doc='{scan}'] .link-un"
+        page.click(row)
+        toast_said("Unlinked.")
+        page.wait_for_function(f"!document.querySelector(\"#recDocs li[data-doc='{scan}']\")", timeout=10000)
+        gone = links(scan)
+        page.click("#sgToasts button:text-is('Undo') >> nth=-1")
+        page.wait_for_function(f"!!document.querySelector(\"#recDocs li[data-doc='{scan}']\")", timeout=10000)
+        page.wait_for_timeout(300)
+        back = links(scan)
+        check("…a document linked to both its results is one row; its Unlink takes both (“Unlinked.”), Undo brings both back",
+              made == 201 and n_rows == 2 and gone == [] and back == sorted(res), [made, n_rows, gone, back])
+
+        # ---- one of the two refused: how many went said, Undo for that one only. The second link is taken off on the
+        # server just before its DELETE goes on (as another device might), so the server's own 404 comes back
+        both = js(f"""api('profiles/{pid}/documents').then(r => r.json()).then(j => j.docs.find(d => d.doc === {json.dumps(scan)}).links
+            .filter(l => l.type === 'event' && {json.dumps(res)}.includes(l.id)).map(l => [l.h, l.id]))""")
+        by_h, sent, posts, forced = dict(both), [], [], []
+
+        def second(route):
+            sent.append(route.request.url.rsplit("/", 1)[-1])
+            if len(sent) == 2:
+                forced.append(urllib.parse.urlsplit(route.request.url).path)
+                sent.append(ctx.request.delete(route.request.url, headers={"X-Sanguity": "1"}).status)
+            return route.continue_()
+        page.route(f"**/api/profiles/{pid}/documents/{scan}/links/*", second)
+        n0 = len(errs)
+        page.click(row)
+        toast_said("Unlinked 1 of 2; the others are still linked.")
+        page.wait_for_timeout(300)
+        page.unroute(f"**/api/profiles/{pid}/documents/{scan}/links/*")
+        # (the forced refusal is logged by the browser as a failed load, and by docs1401_console as refused: not a
+        # script's failure; only those two lines of it are left out)
+        late, dropped = [], {"console": False, "refused": False}
+        for x in errs[n0:]:
+            if not dropped["console"] and "status of 404 (Not Found)" in x:
+                dropped["console"] = True
+            elif not dropped["refused"] and forced and x == f"refused: 404 DELETE {forced[0]}":
+                dropped["refused"] = True
+            else:
+                late.append(x)
+        errs[n0:] = late
+        n1 = len(errs)
+        part = [links(scan), js(DOCS1401_TOASTS), js(f"!!document.querySelector(\"#recDocs li[data-doc='{scan}']\")")]
+
+        def counted(r):
+            if r.method == "POST" and r.url.endswith(f"/documents/{scan}/links"):
+                posts.append(r.url)
+        page.on("request", counted)
+        page.click("#sgToasts button:text-is('Undo') >> nth=-1")
+        page.wait_for_function(f"api('profiles/{pid}/documents').then(r => r.json()).then(j => j.docs.find(d => d.doc === {json.dumps(scan)}).links.length === 1)", timeout=10000)
+        page.wait_for_timeout(500)
+        page.remove_listener("request", counted)
+        undone, said = links(scan), js(DOCS1401_TOASTS)
+        first_id = by_h.get(sent[0]) if sent else None
+        check("…one of its two links refused (taken off on the server meanwhile): “Unlinked 1 of 2; the others are still linked.”, the "
+              "server's refusal said, the row still listed; Undo sends one request, bringing back only the one unlinked, and no “linked "
+              "already” said",
+              len(sent) == 3 and sent[2] == 200 and part[0] == [] and "That link isn't one of this document's." in part[1] and part[2]
+              and len(posts) == 1 and undone == [first_id] and "linked to this document already" not in said and len(errs) == n1 and dropped["refused"],
+              [sent, part, posts, undone, first_id, said, dropped, errs[n1:]])
+
+        # ---- a records request's and an own medication's drawers: attached, listed, Unlink
+        for what, opener in (("a records request's", f"openRequest({ids['rq']})"),
+                             ("an own medication's", f"openMedication(MEDS.find(m => m.own?.id === {ids['med']}))")):
+            js(opener)
+            page.wait_for_selector("#drawer.open #recDocs #recDocAttach", timeout=15000)
+            attach("scan 1766")
+            page.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+            page.wait_for_timeout(200)
+            got = [js(REC_DOCS_ROWS), js("document.activeElement.closest('li')?.dataset.doc"), js("document.getElementById('dtitle').textContent")]
+            page.click("#recDocs li .link-un")
+            toast_said("Unlinked.")
+            page.wait_for_function("document.querySelectorAll('#recDocs li').length === 0", timeout=10000)
+            after = [js("document.activeElement.id"), js("document.getElementById('dtitle').textContent")]
+            check(f"…{what} drawer: a document attached is listed under Documents, the drawer drawn again in place with focus on its row; "
+                  "Unlink takes it off, focus on + Attach a document",
+                  len(got[0]) == 1 and got[0][0][0].startswith(LINKS1766_SCAN) and got[1] == scan and after[0] == "recDocAttach" and after[1] == got[2],
+                  [got, after])
+    except Exception as e:
+        check("A lab day's, a records request's and an own medication's Documents (documents 3b, #1766) ran", False, stopped(e))
+    finally:
+        links1766_gone(page, base, held, name, check)
+        ctx.close()
+    return errs
+
+
 def sources_drop_1863_check(check, browser, base, cookies):
     """(#1863) a drop on Sources, as the owner whose cookies are given, on a new profile of their own (deleted after):
     with the Documents group shown, a PDF dropped goes to Add documents (doc-add.js), not to Upload files, the veil
@@ -33567,6 +34047,15 @@ def main():
             # ---- (documents 3b, #1766) a record's drawer: Documents, Attach a document (one already here or a new one), a viewer's view
             errs1766 = doc_links_record_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)
+            # ---- (documents 3b, #1766) on imported records: Same day in the picker, an import's link unlinked and kept so, Not linked to any record; 375 px
+            errs1766 = doc_links_1766_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Linked records and the picker (documents 3b, #1766)", not errs1766, errs1766)
+            # ---- (documents 3b, #1766) a journal entry's Attach a document: one already here, a new one, the same file again; a viewer's view
+            errs1766 = rec_attach_1766_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a journal entry's Attach a document (documents 3b, #1766)", not errs1766, errs1766)
+            # ---- (documents 3b, #1766) a lab day's Documents (Unlink and Undo across its results' links), a records request's, an own medication's
+            errs1766 = rec_docs_more_1766_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a lab day's, a records request's and an own medication's Documents (documents 3b, #1766)", not errs1766, errs1766)
             # ---- (#1863) a drop on Sources with the Documents group shown: Add documents, its veil saying so
             errs1863 = sources_drop_1863_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a drop on Sources → Documents (#1863)", not errs1863, errs1863)
