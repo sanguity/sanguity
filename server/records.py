@@ -99,6 +99,9 @@ def _dec(text):
 
 def _bump(db, pid):
     db.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=?", (pid,))
+    if db.in_transaction:   # (#1909) noted until it ends: _entry keeps nothing it reads of the profile meanwhile
+        from . import db as dbm
+        dbm._bumped.setdefault(id(db), set()).add(pid)   # (setdefault: a transaction begun by hand, not transaction())
 
 
 def store(db, pid, data, origin, fmt=FORMAT, now=None, by=None):
@@ -1144,6 +1147,14 @@ def _entry(db, pid):
         entry["docs"] = {d: x["title"] for d, x in doc_list.items() if x["title"]}
         entry["doc_events"] = {d: x["events"] for d, x in doc_list.items()}
         entry["bill_events"] = frozenset(documents._bills(data))   # (documents 2) whatever Kind a document is shown as
+    from . import db as dbm
+    moved = dbm._bumped.get(id(db))
+    if moved is not None:   # (#1909) read after this connection's open transaction moved the rev: served, not kept
+        if db.in_transaction:
+            if pid in moved:
+                return entry
+        else:   # a transaction begun by hand has ended, committed or rolled back: nothing of it was kept
+            dbm._bumped.pop(id(db), None)
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = entry
