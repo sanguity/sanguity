@@ -12328,8 +12328,8 @@ def upload_aside_1863_check(check, browser, base, cookies):
         press()
         page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=alert]')", timeout=30000)
         gone = said() + [js(f"{last_card}.querySelectorAll('.imp-aside button').length")]
-        check("…added meanwhile elsewhere: the server's words as written, “That upload doesn't hold memo 1863.pdf.”, as an alert with focus on it and no button (#1863)",
-              gone == ["That upload doesn't hold memo 1863.pdf.", None, True, "alert", 0] and seen == {400: 1}, [gone, seen])
+        check("…added meanwhile elsewhere: the server's words as written, “These files were already added as documents, or the upload was removed.”, as an alert with focus on it and no button (#1863, #1889)",
+              gone == ["These files were already added as documents, or the upload was removed.", None, True, "alert", 0] and seen == {409: 1}, [gone, seen])
 
         # a mixed upload: lab CSV + the letter (already here) + a referral; offered under the notes, above the bar
         labs = open(os.path.join(ROOT, "tests", "fixtures", "importers", "csv", "us_comma", "us_comma.csv"), "rb").read()
@@ -12394,7 +12394,7 @@ def upload_aside_1863_check(check, browser, base, cookies):
         js(f"[...{last_card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Cancel').click()")
         page.wait_for_function(f"{last_card}.textContent.startsWith('Cancelled.')", timeout=10000)
         check("…a lab report PDF still goes to its review, nothing offered (#1863)", lab == [False, None], lab)
-        check("…the refusals were two Already here (409) and one added elsewhere (400), nothing else (#1863)", seen == {400: 1, 409: 2}, seen)
+        check("…the refusals were two Already here (409) and one added elsewhere (409, #1889), nothing else (#1863)", seen == {409: 3}, seen)
     except Exception as e:
         check("Add as documents from an upload (#1863) ran", False, stopped(e))
     finally:

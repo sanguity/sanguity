@@ -709,6 +709,14 @@ class Adding(unittest.TestCase):
             self.add(receiving, ["late.pdf"])
         self.assertEqual(str(r.exception), "That upload doesn't hold late.pdf.")
 
+    def test_a_second_add_of_the_same_upload_says_it_was_already_added(self):   # (#1889)
+        up = self.send(("twice.pdf", LETTER4),)
+        self.add(up, ["twice.pdf"])
+        with self.assertRaises(doc_add.Refused) as r:
+            self.add(up, ["twice.pdf"])
+        self.assertEqual((r.exception.status, str(r.exception)),
+                         (409, "These files were already added as documents, or the upload was removed."))
+
     def test_another_profiles_upload_is_not_found(self):
         with self.assertRaises(uploads.UploadError):
             self.add(self.other_upload, ["a.pdf"])
