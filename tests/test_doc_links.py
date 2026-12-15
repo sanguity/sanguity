@@ -1369,6 +1369,151 @@ class RolledBack(unittest.TestCase):
         self.assertEqual(len(doccat.link_rows(db, self.pid)), rows)
 
 
+class UndoLinks(unittest.TestCase):
+    """(#1897) A Remove of a follow-up, a records request or a medication of the person's own says, in its reply, the
+    documents linked to it ("links": [{"doc"}]); its Undo's POST sends them back ("links") and the new row is linked to
+    each that's still a document of the profile (doccat.relink): one deleted since, or another profile's, is skipped."""
+
+    @classmethod
+    def setUpClass(cls):
+        robin()
+        stan = db.execute("SELECT id FROM users WHERE username='stan'").fetchone()
+        cls.stan = stan["id"] if stan else accounts.create(db, "stan", password=PW)[0]
+        cls.pid = prof.create_profile(db, "Kit (fictional)", owner_id=ROBIN["id"])
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "undo-set"),
+                            [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Letter from Dr. Lin", "key": LETTER},
+                             {"id": 2, "t": DAY + "T11:00:00", "k": "document", "title": "Scan 0300", "key": LONE}],
+                            {"letter.pdf": b"%PDF-1.4 a fictional letter of Kit's", "scan.pdf": b"%PDF-1.4 a fictional scan of Kit's"}))
+        cls.stan_pid = prof.create_profile(db, "Stan's third (fictional)", owner_id=cls.stan)
+        prof.import_dataset(db, cls.stan_pid, dataset(os.path.join(TMP, "undo-stan-set"),
+                            [{"id": 1, "t": DAY + "T08:00:00", "k": "letter", "title": "Stan's note", "key": LETTER}],
+                            {"stan.pdf": b"%PDF-1.4 a fictional note of stan's, kept apart"}))
+        (cls.stan_doc,) = (d["doc"] for d in documents.listing(db, cls.stan_pid)["docs"])
+        cls.c = TestClient(main.app)
+        r = cls.c.post("/api/login", json={"username": "robin", "password": PW}, headers=H)
+        assert r.status_code == 200, r.text
+
+    def setUp(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+        listed = {d["events"][0]: d["doc"] for d in documents.listing(db, self.pid)["docs"]}
+        self.letter_doc, self.lone_doc = (listed[by_key(self.pid, k)["id"]] for k in (LETTER, LONE))
+
+    def kinds(self):
+        """(type, the list's address, a new one's fields, the Remove's address of id, the Undo's body from the reply)"""
+        base = f"/api/profiles/{self.pid}"
+        yield ("followup", f"{base}/followups", {"text": "Book a cleaning", "due": "2026-11-14"},
+               lambda i: f"{base}/followups/{i}", lambda j: dict(j["removed"]))
+        yield ("request", f"{base}/requests", {"to": "Harbor Dental (fictional)", "sent": "2026-10-01"},
+               lambda i: f"{base}/requests/{i}", lambda j: dict(j["removed"]))
+        yield ("med", f"{base}/medications/own", {"name": "Ibuprofen", "start": DAY},
+               lambda i: f"{base}/medications/own/{i}", lambda j: dict(j["removed"]))
+
+    def make(self, url, fields):
+        r = self.c.post(url, headers=H, json=fields)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def link(self, kind, rid, doc):
+        r = self.c.post(f"/api/profiles/{self.pid}/documents/{doc}/links", headers=H, json={"rec": {"type": kind, "id": rid}})
+        self.assertEqual(r.status_code, 201, r.text)
+
+    def linked(self, kind, rid):
+        """the documents listing a link to the record (type, id)"""
+        docs = self.c.get(f"/api/profiles/{self.pid}/documents", headers=H).json()["docs"]
+        return sorted(d["doc"] for d in docs if any(x["type"] == kind and x.get("id") == rid and not x.get("gone") for x in d["links"]))
+
+    def removed(self, kind, add, fields, one, docs):
+        rid = self.make(add, fields)
+        for doc in docs:
+            self.link(kind, rid, doc)
+        r = self.c.delete(one(rid), headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return rid, r.json()
+
+    def test_undo_brings_the_links_back(self):
+        for kind, add, fields, one, back in self.kinds():
+            with self.subTest(kind):
+                docs = sorted([self.letter_doc, self.lone_doc])
+                rid, j = self.removed(kind, add, fields, one, docs)
+                self.assertEqual(sorted(x["doc"] for x in j["links"]), docs)
+                self.assertEqual([x for x in j["links"] if set(x) != {"doc"}], [], "a typed record's links are the person's")
+                self.assertEqual(self.linked(kind, rid), [])
+                r = self.c.post(add, headers=H, json={**back(j), "links": j["links"]})
+                self.assertEqual(r.status_code, 201, r.text)
+                new = r.json()["id"]
+                self.assertNotEqual(new, rid)
+                self.assertEqual(self.linked(kind, new), docs)
+                self.assertTrue(all(x["state"] == "linked" for x in db.execute(
+                    "SELECT state FROM doc_links WHERE profile_id=? AND rec_hash=?", (self.pid, doccat.rec_hash(db, {"type": kind, "id": new})))))
+                self.c.delete(one(new), headers=H)
+
+    def test_a_document_deleted_since_is_skipped(self):
+        for kind, add, fields, one, back in self.kinds():
+            with self.subTest(kind):
+                up = uploads.create(db, self.pid, ROBIN["id"])
+                uploads.add_file(db, self.pid, up, "added.pdf", io.BytesIO(letter_pdf(f"A fictional letter for a {kind}, deleted")))
+                uploads.finish(db, self.pid, up)
+                doc = doc_add.add(db, self.pid, ROBIN, up, ["added.pdf"])["added"][0]["doc"]
+                rid, j = self.removed(kind, add, fields, one, [self.lone_doc, doc])
+                self.assertEqual(sorted(x["doc"] for x in j["links"]), sorted([self.lone_doc, doc]))
+                doc_add.delete(db, self.pid, doc, ROBIN)
+                r = self.c.post(add, headers=H, json={**back(j), "links": j["links"]})
+                self.assertEqual(r.status_code, 201, r.text)
+                self.assertEqual(self.linked(kind, r.json()["id"]), [self.lone_doc])
+                self.c.delete(one(r.json()["id"]), headers=H)
+
+    def test_another_profiles_document_is_ignored(self):
+        for kind, add, fields, one, back in self.kinds():
+            with self.subTest(kind):
+                rows = db.execute("SELECT COUNT(*) FROM doc_links").fetchone()[0]
+                r = self.c.post(add, headers=H, json={**fields, "links": [{"doc": self.stan_doc}, {"doc": "no-such-document"}]})
+                self.assertEqual(r.status_code, 201, r.text)
+                self.assertEqual(self.linked(kind, r.json()["id"]), [])
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM doc_links").fetchone()[0], rows, "nothing written")
+                self.c.delete(one(r.json()["id"]), headers=H)
+
+    def test_the_caps_apply(self):
+        field = {"followup": "text", "request": "to", "med": "name"}
+        ghost = {k: f"Refused {k} 1897 (fictional)" for k in field}
+        for kind, add, fields, one, back in self.kinds():
+            with self.subTest(kind):
+                count = lambda: db.execute(f"SELECT COUNT(*) FROM {doccat._REC_TABLES[kind]} WHERE profile_id=?", (self.pid,)).fetchone()[0]
+                n = count()
+                with mock.patch.object(doccat, "LINKS_MOST", 0):   # weakened: a cap of none, as a document holding LINKS_MOST
+                    r = self.c.post(add, headers=H, json={**fields, field[kind]: ghost[kind], "links": [{"doc": self.lone_doc}]})
+                self.assertEqual((r.status_code, r.json()["detail"]), (400, "A document links to at most 0 records."))
+                self.assertEqual(count(), n, "the record isn't added either")
+                r = self.c.post(add, headers=H, json=fields)   # (review of #1897) the next add's reply: the records as saved
+                self.assertEqual(r.status_code, 201, r.text)
+                self.assertNotIn(ghost[kind], r.text, "the refused row isn't in the next reply's records")
+                self.assertNotIn(ghost[kind], records.served(db, self.pid).decode(), "nor in the records served")
+                self.c.delete(one(r.json()["id"]), headers=H)
+
+    def test_relink_reads_no_records(self):
+        """(review of #1897) After the add, relink only writes links: no records built from the uncommitted add (the
+        plan read them before), however many documents."""
+        with dbm.transaction(db):
+            plan = doccat.relink_plan(db, self.pid, [self.lone_doc, self.letter_doc, self.stan_doc])
+            fu = followups.add(db, self.pid, ROBIN, {"text": "Call back", "done": False, "due": "2026-11-14"})
+            with mock.patch.object(records, "_entry", side_effect=AssertionError("records read after the add")):
+                self.assertEqual(doccat.relink(db, self.pid, {"type": "followup", "id": fu}, plan, ROBIN["id"]), 2)
+        self.assertEqual(self.linked("followup", fu), sorted([self.lone_doc, self.letter_doc]))
+        with dbm.transaction(db):
+            followups.remove(db, self.pid, fu)
+
+    def test_bad_links_are_refused(self):
+        for kind, add, fields, one, back in self.kinds():
+            with self.subTest(kind):
+                count = lambda: db.execute(f"SELECT COUNT(*) FROM {doccat._REC_TABLES[kind]} WHERE profile_id=?", (self.pid,)).fetchone()[0]
+                n = count()
+                for links in ([{"doc": 1}], [{"doc": "x" * 65}], [{"doc": self.lone_doc}] * (doccat.RELINK_MOST + 1), "x", [None], [{}]):
+                    r = self.c.post(add, headers=H, json={**fields, "links": links})
+                    self.assertEqual(r.status_code, 422, (kind, str(links)[:40]))
+                self.assertEqual(count(), n, "nothing added")
+
+
 def clock_day():
     import datetime
     return datetime.date(2026, 11, 1)

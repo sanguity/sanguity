@@ -69,7 +69,7 @@ async function rqRemove(r) {
   if (!j) return;
   closeDrawer();
   const t = toast(`Removed the records request to ${r.to}.`, {action: "Undo", onAction: async () => {
-    const back = await ownSend("POST", "requests", {...j.removed, show: wordsMine(j.removed)});   // (#1194) only one's own choice
+    const back = await ownSend("POST", "requests", {...j.removed, show: wordsMine(j.removed), links: j.links || []});   // (#1194) only one's own choice; (#1897) its documents linked again
     if (back) { openRequest(back.id); announce("The records request is back."); }
   }});
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });

@@ -12162,6 +12162,50 @@ def rec_attach_1766_check(check, browser, base, cookies):
     return errs
 
 
+def rec_undo_links_1897_check(check, browser, base, cookies):
+    """(#1897) A removed follow-up's and records request's Undo brings its document links back, on links1766_profile's
+    profile, as the owner whose cookies are given: the scan attached from the record's drawer (+ Attach a document →
+    One already here), the record removed from its drawer, the toast's Undo pressed: the record is back under a new id
+    and its drawer lists the scan under Documents again. Returns script errors."""
+    errs, name, held = [], "Undo 1897 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    try:
+        pid, ids = links1766_profile(page, base, name, held)
+        for what, rid, opener, rows, said, words in (
+                ("follow-up", ids["fu"], "openFollowup", "fuAll()", "Removed the follow-up", "text"),
+                ("records request", ids["rq"], "openRequest", "rqAll()", "Removed the records request", "to")):
+            js(f"{opener}({rid})")
+            page.wait_for_selector("#drawer.open #recDocs", timeout=15000)
+            page.click("#recDocAttach")
+            page.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+            page.fill("#docPickQ", "scan 1766")
+            page.click("#docPickR label.rec-pick-row >> nth=0")
+            page.click("#docPickGo")
+            page.wait_for_function("document.querySelectorAll('#drawer.open #recDocs li').length === 1", timeout=10000)
+            before = [js(REC_DOCS_ROWS), js(f"{rows}[0].{words}")]
+            page.click("#drawer.open .btns button:text-is('Remove')")
+            undo = f"#sgToasts .sg-toast:has-text('{said}') .sg-toast-acts button"   # (not Attach's own toast's Undo)
+            page.wait_for_selector(undo, timeout=10000)
+            page.wait_for_function(f"!{rows}.some(r => r.id === {rid})", timeout=10000)
+            page.click(undo)
+            page.wait_for_function(f"{rows}.length === 1 && {rows}[0].id !== {rid} "
+                                   "&& document.querySelectorAll('#drawer.open #recDocs li').length === 1", timeout=15000)
+            after = [js(REC_DOCS_ROWS), js(f"{rows}[0].{words}")]
+            check(f"An Undo of a removed {what} (#1897): the {what} is back and its drawer lists the document linked to it again",
+                  len(before[0]) == 1 and after == before, [before, after])
+            js("closeDrawer()")
+    except Exception as e:
+        check("An Undo of a removed record brings its document links back (#1897) ran", False, stopped(e))
+    finally:
+        links1766_gone(page, base, held, name, check)
+        ctx.close()
+    return errs
+
+
 def rec_docs_more_1766_check(check, browser, base, cookies):
     """(documents 3b, #1766, review of Tasks 10-11) A record's Documents where the drawer is a lab day's, a records
     request's or a medication of the person's own, on links1766_profile's profile, as the owner whose cookies are
@@ -34264,6 +34308,9 @@ def main():
             # ---- (documents 3b, #1766) a journal entry's Attach a document: one already here, a new one, the same file again; a viewer's view
             errs1766 = rec_attach_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a journal entry's Attach a document (documents 3b, #1766)", not errs1766, errs1766)
+            # ---- (#1897) a removed follow-up's and records request's Undo brings its document links back
+            errs1897 = rec_undo_links_1897_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a removed follow-up's and records request's Undo (#1897)", not errs1897, errs1897)
             # ---- (documents 3b, #1766) a lab day's Documents (Unlink and Undo across its results' links), a records request's, an own medication's
             errs1766 = rec_docs_more_1766_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a lab day's, a records request's and an own medication's Documents (documents 3b, #1766)", not errs1766, errs1766)

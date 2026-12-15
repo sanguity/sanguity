@@ -4,18 +4,20 @@ carries the records whole (records.page_reply), and goes in the profile's activi
 never who it went to).
 
   GET    /api/profiles/{pid}/requests                  {"requests": [...]}: an import's result asks which are open
-  POST   /api/profiles/{pid}/requests                  {to, how, sent, rule, days, ext_days, extended, status, ...}
+  POST   /api/profiles/{pid}/requests                  {to, how, sent, rule, days, ext_days, extended, status, ..., links}
   PUT    /api/profiles/{pid}/requests/{rid}            the same, all of it, with "was": its rev as the page read it (#1563; none: refused)
   PUT    /api/profiles/{pid}/requests/{rid}/import     {"import_id": n | null}: linked to an import of the profile
-  DELETE /api/profiles/{pid}/requests/{rid}            -> {"removed": what it was, for an Undo to add again}
+  DELETE /api/profiles/{pid}/requests/{rid}            -> {"removed": what it was, for an Undo to add again, "links": the
+                                                       documents linked to it, [{"doc"}], for the Undo's POST to link again (#1897)
 """
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, rec_requests as rq, records, settings, stale
+from . import activity, db as dbm, doccat, rec_requests as rq, records, settings, stale
 from .main import _client_ip, get_db, need, user
+from .routes_doccat import DocBack, relink, relink_plan
 
 router = APIRouter()
 
@@ -41,6 +43,10 @@ class RecordsRequest(BaseModel):
     was: Optional[str] = None                  # a change: its version as the page read it (rev, stale.py, #1563)
 
 
+class NewRequest(RecordsRequest):
+    links: Optional[List[DocBack]] = Field(None, max_length=doccat.RELINK_MOST)   # (#1897) a Remove's Undo: its documents
+
+
 class Link(BaseModel):
     import_id: Optional[int] = None
 
@@ -52,7 +58,7 @@ def _reply(db, pid, reply, status=200):
 
 def _checked(db, s, body):
     try:
-        return rq.check(body.model_dump(by_alias=True), settings.local_now(db, s["id"]).date())
+        return rq.check(body.model_dump(by_alias=True, exclude={"links"}), settings.local_now(db, s["id"]).date())
     except rq.RequestError as x:
         raise HTTPException(400, str(x))
 
@@ -64,11 +70,13 @@ def listing(pid: int, s=Depends(user), db=Depends(get_db)):
 
 
 @router.post("/api/profiles/{pid}/requests", status_code=201)
-def add(pid: int, body: RecordsRequest, request: Request, s=Depends(user), db=Depends(get_db)):
+def add(pid: int, body: NewRequest, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     b = _checked(db, s, body)
     with dbm.transaction(db):
+        plan = relink_plan(db, pid, body.links)   # (#1897) a Remove's Undo: read before the add writes
         rid = rq.add(db, pid, s, b)
+        relink(db, s, pid, {"type": "request", "id": rid}, plan, request)
         activity.log(db, "request", s, pid, rq.log_detail("add"), _client_ip(request))
     return _reply(db, pid, {"id": rid}, 201)
 
@@ -104,8 +112,9 @@ def link(pid: int, rid: int, body: Link, request: Request, s=Depends(user), db=D
 def remove(pid: int, rid: int, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     with dbm.transaction(db):
+        links = doccat.links_to(db, pid, {"type": "request", "id": rid})   # (#1897, before remove drops them) for its Undo
         was = rq.remove(db, pid, rid)
         if was is None:
             raise HTTPException(404, "No such records request.")
         activity.log(db, "request", s, pid, rq.log_detail("delete"), _client_ip(request))
-    return _reply(db, pid, {"removed": was})
+    return _reply(db, pid, {"removed": was, "links": links})

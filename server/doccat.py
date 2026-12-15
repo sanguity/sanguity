@@ -1000,6 +1000,50 @@ def drop_links(db, pid, doc_key=None, ref=None):
     return n
 
 
+RELINK_MOST = BULK_MOST   # (#1897) the documents a Remove's reply names, and its Undo links again, at most
+
+
+def links_to(db, pid, ref):
+    """(#1897) The documents of profile pid linked to the record of reference ref, as the listing gives them
+    (records.document_list): [{"doc": its id}], in the listing's order, the first RELINK_MOST (500) only, as many as
+    the Undo's POST takes back. What a Remove's reply says, for its Undo (relink_plan, relink); called in its
+    transaction before any write (drop_links)."""
+    from . import records
+    h = rec_hash(db, ref)
+    out = [{"doc": doc} for doc, x in ((records.document_list(db, pid) or (None, {}))[1]).items()
+           if any(y.get("h") == h for y in x.get("links") or [])]
+    return out[:RELINK_MOST]
+
+
+def relink_plan(db, pid, docs):
+    """(#1897) A Remove's Undo, read before the add writes anything (a read of the records after a write in the same
+    transaction would keep records built from it under the moved revision, there still when a refusal rolls it back):
+    [(the document's key, the rec_hashes of the links Sanguity makes to it)] of each of docs (document ids, links_to's
+    as the page sent them back) that's still a document of profile pid, read from the listing and first_event. One
+    deleted since, or not of this profile, is left out without a word."""
+    from . import records
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    out = []
+    for doc in dict.fromkeys(d for d in docs if isinstance(d, str) and d in listed):
+        try:
+            key = edits.key_of(first_event(db, pid, doc))
+        except CatalogError:   # listed by no record now
+            continue
+        out.append((key, frozenset(listed[doc].get("made") or ())))
+    return out
+
+
+def relink(db, pid, ref, plan, by):
+    """(#1897) relink_plan's documents linked to the record of reference ref (the add's new row), through link_or_show,
+    which reads only doc_links and writes, never the records: whether a link is the import's is the plan's to say for
+    this record (a record typed here is never the import's: its links come back as the person's, by). Returns how
+    many were linked anew. Call inside the add's transaction, after the add; raises link's CatalogError past the caps."""
+    h, n = rec_hash(db, ref), 0
+    for key, made in plan:
+        n += link_or_show(db, pid, key, ref, by, h in made) != "here"
+    return n
+
+
 # ---------------------------------------------------------------- Export everything and loading it (documents 3's Task 9)
 
 KEY_MAX = 4000   # a row's key in an export, as export.KEY_MAX

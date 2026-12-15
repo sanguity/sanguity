@@ -155,7 +155,7 @@ async function fuRemove(f) {
   if (!j) return;
   closeDrawer();
   const t = toast(`Removed the follow-up “${f.text}”.`, {action: "Undo", onAction: async () => {
-    const back = await ownSend("POST", "followups", {...j.removed, show: wordsMine(j.removed)});   // (#1194) only one's own choice
+    const back = await ownSend("POST", "followups", {...j.removed, show: wordsMine(j.removed), links: j.links || []});   // (#1194) only one's own choice; (#1897) its documents linked again
     if (back) { openFollowup(back.id); announce("The follow-up is back."); }
   }});
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });

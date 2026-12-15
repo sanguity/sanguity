@@ -11,10 +11,11 @@ from datetime import timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, med_log, med_reminders as mr, medications, records, settings, stale
+from . import activity, db as dbm, doccat, med_log, med_reminders as mr, medications, records, settings, stale
 from .main import _client_ip, get_db, need, user
+from .routes_doccat import DocBack, relink, relink_plan
 
 router = APIRouter()
 
@@ -219,6 +220,8 @@ class MedFields(BaseModel):
                                                # change's, Put back as listed undone (PUT .../listed)
     was: Optional[str] = None                  # (#1563) a change (PUT): the version the page read, own.rev or change.rev
                                                # ("" for one of the records not changed yet); none: refused
+    links: Optional[List[DocBack]] = Field(None, max_length=doccat.RELINK_MOST)   # (#1897) an own entry's documents, its
+                                               # removal undone (POST); read nowhere else
 
 
 class Taking(BaseModel):
@@ -246,7 +249,7 @@ def _entry_reply(db, pid, reply, status=200):
 
 def _fields(body, own):
     try:
-        return medications.check(body.model_dump(exclude={"key", "again", "was"}), own)
+        return medications.check(body.model_dump(exclude={"key", "again", "was", "links"}), own)
     except medications.EntryError as x:
         raise HTTPException(400, str(x))
 
@@ -271,7 +274,9 @@ def add_own(pid: int, body: MedFields, request: Request, s=Depends(user), db=Dep
     try:
         again = medications.check_again(body.again) if body.key is not None else []   # (#1191) Undo brings them back
         with dbm.transaction(db):
+            plan = relink_plan(db, pid, body.links)   # (#1897) a Remove's Undo: read before the add writes
             eid = medications.add_own(db, pid, s, f, body.key, again)
+            relink(db, s, pid, {"type": "med", "id": eid}, plan, request)
             activity.log(db, "medication", s, pid, medications.log_detail("own.back" if body.key else "own.add"), _client_ip(request))
     except medications.EntryError as x:
         raise HTTPException(400, str(x))
@@ -296,14 +301,16 @@ def change_own(pid: int, eid: int, body: MedFields, request: Request, s=Depends(
 
 @router.delete("/api/profiles/{pid}/medications/own/{eid}")
 def remove_own(pid: int, eid: int, request: Request, s=Depends(user), db=Depends(get_db)):
-    """An own entry deleted; the reply says what it was ("removed": its fields and key), for an Undo to add it back."""
+    """An own entry deleted; the reply says what it was ("removed": its fields and key), for an Undo to add it back,
+    and "links" the documents linked to it, [{"doc"}], for that POST to link again (#1897)."""
     need(db, s, pid, "editor")
     with dbm.transaction(db):
+        links = doccat.links_to(db, pid, {"type": "med", "id": eid})   # (before remove_own drops them)
         was = medications.remove_own(db, pid, eid)
         if was is None:
             raise HTTPException(404, "No such medication of your own.")
         activity.log(db, "medication", s, pid, medications.log_detail("own.delete"), _client_ip(request))
-    return _entry_reply(db, pid, {"removed": {k: v for k, v in was.items() if k != "own"}, "key": was["key"]})
+    return _entry_reply(db, pid, {"removed": {k: v for k, v in was.items() if k != "own"}, "key": was["key"], "links": links})
 
 
 @router.put("/api/profiles/{pid}/medications/listed")

@@ -233,6 +233,31 @@ class LinkBody(BaseModel):
     rec: RecRef
 
 
+class DocBack(BaseModel):
+    """(#1897) A document a Remove's reply named (doccat.links_to), sent back by its Undo's POST as "links": its id
+    only; a "from" with it isn't read (whether a link is the import's is the server's to work out)."""
+    doc: constr(max_length=64)
+
+
+def relink_plan(db, pid, links):
+    """(#1897) A Remove's Undo, in its POST's transaction before the add writes anything: doccat.relink_plan of the
+    documents of links (DocBack's, at most doccat.RELINK_MOST), or [] for none sent."""
+    return doccat.relink_plan(db, pid, [x.doc for x in links]) if links else []
+
+
+def relink(db, s, pid, ref, plan, request):
+    """(#1897) relink_plan's documents linked to the add's new row of ref (doccat.relink, no records read), logged as
+    Link is. Past the caps: HTTPException in words (doccat.status_of), so the transaction adds nothing."""
+    if not plan:
+        return
+    try:
+        n = doccat.relink(db, pid, ref, plan, s["id"])
+    except doccat.CatalogError as x:
+        raise HTTPException(doccat.status_of(x), str(x)) from None
+    if n:
+        activity.log(db, "documents", s, pid, {"change": "link", "count": n}, _client_ip(request))
+
+
 def _doc_links(db, pid, doc):
     """The document's links as the listing gives them (records.document_list, kept with the records), or []."""
     got = records.document_list(db, pid)
