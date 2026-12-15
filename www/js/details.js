@@ -39,13 +39,21 @@ async function loadDetails(ids) {
 
 /* the drawer opening e (drawer.js): while its details (a lab day's: its results') are loaded, the drawer says so and
    this is the promise of e opened again once they're in (so openEvent's own, too); after that, null, and a note at
-   the top when some couldn't be loaded */
+   the top when some couldn't be loaded. Drawn again in place (drawerKeep, as after a change made from it: the records
+   put in place forget the details loaded), it's opened again in place too, so a change still on its way finds it
+   (drawerSaved, drawerNow; documents 3b: a lab day's Unlink, one request a link) */
 function detailsWait(e, body) {
   const d = DATA.details[e.id], ids = [e.id, ...(d && d.type === "labday" && Array.isArray(d.ids) ? d.ids : [])];
   const want = ids.filter(id => !detailsHave(id) && !DETAILS_MISSED.has(id));
   if (want.length) {
     body.append(el("p", {class: "hint details-wait", role: "status", text: "Loading its details…"}));
-    return loadDetails(want).then(() => { if (state.selEv === e.id && drawer.classList.contains("open")) return openEvent(e); });
+    const again = drawerAgain;
+    return loadDetails(want).then(() => {
+      if (!(state.selEv === e.id && drawer.classList.contains("open"))) return;
+      if (!again) return openEvent(e);
+      drawerAgain = true;
+      try { return openEvent(e); } finally { drawerAgain = false; }
+    });
   }
   const why = ids.map(id => DETAILS_MISSED.get(id)).find(x => x != null);
   if (why != null) body.append(el("p", {class: "hint details-missed", role: "status", text: why}));
