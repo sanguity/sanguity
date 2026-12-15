@@ -299,6 +299,8 @@ def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False,
     entries = {e["p"]: e for e in uploads.ready_entries(db, pid, upload_id)}
     if taken(db, pid, upload_id):
         raise Refused(IN_USE_WORDS, 409)
+    if not entries and uploads.info(db, pid, upload_id)["state"] == "discarded":   # (#1889) added from another tab
+        raise Refused("These files were already added as documents, or the upload was removed.", 409)
     seen = {}
     for name in files:
         if name not in entries:
