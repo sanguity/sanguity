@@ -207,6 +207,36 @@ class Rows(unittest.TestCase):
             doccat.link(db, self.pid, self.doc_key, ref, ROBIN["id"], made=True)
         self.assertEqual(doccat.link_rows(db, self.pid), [])
 
+    def test_link_or_show(self):
+        """(#1904) What link_or_show says: "new" for a person's row written, "here" for one there already (a person's or
+        the import's not hidden), nothing written, and "shown" for the import's hidden link shown again."""
+        fu = {"type": "followup", "id": self.fu}
+        imp = {"type": "event", "key": "fhir:DocumentReference/ad-1"}
+        rows = lambda: [(r["state"], r["rec"]) for r in doccat.link_rows(db, self.pid)]
+        with dbm.transaction(db):
+            self.assertEqual(doccat.link_or_show(db, self.pid, self.doc_key, fu, ROBIN["id"], False), "new")
+        self.assertEqual(rows(), [("linked", fu)])
+        with dbm.transaction(db):
+            self.assertEqual(doccat.link_or_show(db, self.pid, self.doc_key, fu, ROBIN["id"], False), "here")
+            self.assertEqual(doccat.link_or_show(db, self.pid, self.doc_key, imp, ROBIN["id"], True), "here")
+        self.assertEqual(rows(), [("linked", fu)])
+        h = doccat.rec_hash(db, imp)
+        with dbm.transaction(db):
+            doccat.unlink(db, self.pid, self.doc_key, h, made={"h": h, "rec": imp})
+        with dbm.transaction(db):
+            self.assertEqual(doccat.link_or_show(db, self.pid, self.doc_key, imp, ROBIN["id"], True), "shown")
+        self.assertEqual(rows(), [("linked", fu)])
+
+    def test_status_of(self):
+        """(#1904) A link's CatalogError as its HTTP status."""
+        self.assertEqual(doccat.status_of(doccat.LinkConflict(doccat.LINKED_ALREADY)), 409)
+        self.assertEqual(doccat.status_of(doccat.NotFound(doccat.NO_LINK)), 404)
+        self.assertEqual(doccat.status_of(doccat.CatalogError(doccat.REC_WORDS)), 400)
+        for bad in ("A" * 32, "0" * 31, None, 5):
+            with self.assertRaises(doccat.NotFound):
+                doccat.check_rec_hash(bad)
+        self.assertIsNone(doccat.check_rec_hash("0f" * 16))
+
     def test_a_document_or_link_of_nothing(self):
         for key in ("", "  ", None):
             with self.assertRaises(doccat.CatalogError) as r:

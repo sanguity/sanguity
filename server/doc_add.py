@@ -268,7 +268,7 @@ def _link_ref(db, pid, link):
     try:
         return doccat.ref_of(db, pid, link)
     except doccat.CatalogError as e:
-        raise Refused(str(e), 404 if isinstance(e, doccat.NotFound) else 400) from None
+        raise Refused(str(e), doccat.status_of(e)) from None
 
 
 def add(db, pid, who, upload_id, files, one=False, title=None, skip_known=False, at=None, ip=None, link=None):
@@ -414,21 +414,14 @@ def _link_all(db, pid, who, ref, docs):
     hidden) is named, nothing written; an import's link a person hid is shown again, its row deleted (a person's row in
     its place only when the import no longer makes it, doccat.link). Raises Refused for a link past doccat's caps. In
     the Add's transaction."""
-    h = doccat.rec_hash(db, ref)
     linked, n, shown = [], 0, 0
     for doc, key, made in docs:
-        state = doccat.link_state(db, pid, key, h)
-        if state == "linked" or state is None and made:
-            linked.append(doc)
-            continue
         try:
-            doccat.link(db, pid, key, ref, who["id"], made)
+            got = doccat.link_or_show(db, pid, key, ref, who["id"], made)
         except doccat.CatalogError as e:
-            raise Refused(str(e), 404 if isinstance(e, doccat.NotFound) else 400) from None
-        if state == "unlinked" and made:
-            shown += 1
-        else:
-            n += 1
+            raise Refused(str(e), doccat.status_of(e)) from None
+        n += got == "new"
+        shown += got == "shown"
         linked.append(doc)
     return linked, n, shown
 

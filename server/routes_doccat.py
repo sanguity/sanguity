@@ -260,10 +260,6 @@ def _made(db, pid, doc, h):
     return {"h": h, "rec": ref} if ref is not None and doccat.rec_hash(db, ref) == h else None
 
 
-def _link_status(x):
-    return 409 if isinstance(x, doccat.LinkConflict) else 404 if isinstance(x, doccat.NotFound) else 400
-
-
 @router.post("/api/profiles/{pid}/documents/{doc}/links", status_code=201)
 def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
@@ -273,28 +269,28 @@ def link_doc(pid: int, doc: str, body: LinkBody, request: Request, s=Depends(use
             ref = doccat.ref_of(db, pid, body.rec.model_dump())
             h = doccat.rec_hash(db, ref)
             made = h in _made_hashes(db, pid, doc)   # (review of Tasks 4-5) hidden or not: the listing drops a hidden one
-            again = made and doccat.link_state(db, pid, key, h) == "unlinked"   # the import's link shown again (Unlink's Undo)
-            doccat.link(db, pid, key, ref, s["id"], made)
-            activity.log(db, "documents", s, pid, {"change": "link", "count": 1, **({"import": True} if again else {})},
-                         _client_ip(request))
+            got = doccat.link_or_show(db, pid, key, ref, s["id"], made)
+            if got == "here":
+                raise doccat.LinkConflict(doccat.LINKED_ALREADY)
+            activity.log(db, "documents", s, pid, {"change": "link", "count": 1, **({"import": True} if got == "shown" else {})},
+                         _client_ip(request))   # "shown": the import's link shown again (Unlink's Undo)
     except doccat.CatalogError as x:
-        raise HTTPException(_link_status(x), str(x)) from None
+        raise HTTPException(doccat.status_of(x), str(x)) from None
     return with_records(db, pid, {"links": _doc_links(db, pid, doc)}, 201)
 
 
 @router.delete("/api/profiles/{pid}/documents/{doc}/links/{rec_hash}")
 def unlink_doc(pid: int, doc: str, rec_hash: str, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    if not re.fullmatch(r"[0-9a-f]{32}", rec_hash):
-        raise HTTPException(404, doccat.NO_LINK)
     try:
+        doccat.check_rec_hash(rec_hash)   # (before the document's looked up: NO_LINK, as unlink says it)
         with dbm.transaction(db):
             key = edits.key_of(doccat.first_event(db, pid, doc))
             hid = doccat.unlink(db, pid, key, rec_hash, _made(db, pid, doc, rec_hash), s["id"])
             activity.log(db, "documents", s, pid, {"change": "unlink", "count": 1, **({"import": True} if hid else {})},
                          _client_ip(request))
     except doccat.CatalogError as x:
-        raise HTTPException(_link_status(x), str(x)) from None
+        raise HTTPException(doccat.status_of(x), str(x)) from None
     return with_records(db, pid, {"links": _doc_links(db, pid, doc)})
 
 

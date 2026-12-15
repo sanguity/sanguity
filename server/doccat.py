@@ -831,6 +831,7 @@ NO_REC = "There's no such record in this profile's records."
 REC_WORDS = ("A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a "
              "journal entry.")
 NO_LINK = "That link isn't one of this document's."
+LINKED_ALREADY = "That record is linked to this document already."
 _REC_TABLES = {"bill": "cost_bills", "plan": "cost_plans", "followup": "followups", "request": "records_requests",
                "med": "med_entries", "journal": "journal"}
 _HEX32 = re.compile(r"[0-9a-f]{32}")
@@ -838,6 +839,17 @@ _HEX32 = re.compile(r"[0-9a-f]{32}")
 
 class LinkConflict(CatalogError):
     """A link there already (409)."""
+
+
+def status_of(err):
+    """The HTTP status of a link's CatalogError (#1904): 409 for LinkConflict, 404 for NotFound, else 400."""
+    return 409 if isinstance(err, LinkConflict) else 404 if isinstance(err, NotFound) else 400
+
+
+def check_rec_hash(h):
+    """NotFound(NO_LINK) unless h is a rec_hash as rec_hash gives it (32 lowercase hex characters)."""
+    if not isinstance(h, str) or not _HEX32.fullmatch(h):
+        raise NotFound(NO_LINK)
 
 
 def canon(ref):
@@ -930,11 +942,23 @@ def link(db, pid, doc_key, ref, by, made):
         if not made:   # hiding a link the import no longer makes: the person's own in its place
             _add_link(db, pid, dh, h, doc_key, ref, "linked", by)
     elif r is not None or made:
-        raise LinkConflict("That record is linked to this document already.")
+        raise LinkConflict(LINKED_ALREADY)
     else:
         _add_link(db, pid, dh, h, doc_key, ref, "linked", by)
     records._bump(db, pid)
     return h
+
+
+def link_or_show(db, pid, doc_key, ref, by, made):
+    """(#1904) The document of the record key doc_key linked to the record of ref as link does, saying what happened:
+    "here" when it's linked already (a person's row, or the import's link not hidden), nothing written; "shown" when
+    it was the import's link a person hid, shown again (Unlink's Undo); else "new", a person's row written. made as
+    link's. Call inside a transaction; raises link's CatalogError (past the caps), writing nothing."""
+    state = link_state(db, pid, doc_key, rec_hash(db, ref))
+    if state == "linked" or state is None and made:
+        return "here"
+    link(db, pid, doc_key, ref, by, made)
+    return "shown" if state == "unlinked" and made else "new"
 
 
 def unlink(db, pid, doc_key, h, made, by=None):
@@ -946,8 +970,7 @@ def unlink(db, pid, doc_key, h, made, by=None):
     revision. Call inside a transaction; raises CatalogError, writing nothing."""
     from . import records
     dh = key_hash(db, doc_key)
-    if not isinstance(h, str) or not _HEX32.fullmatch(h):
-        raise NotFound(NO_LINK)
+    check_rec_hash(h)
     r = _link_row(db, pid, dh, h)
     mine = r is not None and r["state"] == "linked"
     hides = isinstance(made, dict) and made.get("h") == h and isinstance(made.get("rec"), dict)
