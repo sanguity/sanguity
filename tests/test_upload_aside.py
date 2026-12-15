@@ -540,10 +540,14 @@ class Offer(unittest.TestCase):
         self.assertEqual(robin.post(f"/api/profiles/{self.pid}/jobs/{j['id']}/discard", headers=H).status_code, 200)
         self.assertIn(added["doc"], {d["doc"] for d in documents.listing(db, self.pid)["docs"]})
 
-    def test_saved_its_offer_is_over(self):
+    def test_saved_its_offer_stays(self):
         j = read(self.pid, {"labs.csv": LAB_CSV, "letter.pdf": LETTER})
         save(self.pid, j)
-        self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])   # "done": the upload waits for the sweep
+        self.assertEqual(robin.get(job_url(self.pid, j)).json()["aside"],
+                         {"upload": aside_id(j["id"]), "files": ["letter.pdf"]})   # done: the offer stays until the files are added or swept (#1887)
+        (added,) = doc_add.add(db, self.pid, ROBIN, aside_id(j["id"]), ["letter.pdf"])["added"]
+        self.assertEqual(added["title"], "letter")
+        self.assertIsNone(robin.get(job_url(self.pid, j)).json()["aside"])
 
 
 class Added(unittest.TestCase):

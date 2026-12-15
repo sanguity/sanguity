@@ -12409,6 +12409,49 @@ def upload_aside_1863_check(check, browser, base, cookies):
     return errs
 
 
+def upload_aside_1887_check(check, browser, base, cookies):
+    """(#1887) a review that set a letter aside, saved by its bar's Add, as the owner whose cookies are given, on a new
+    profile of their own (deleted after): the done card still offers “Add as documents” under its words, and pressing
+    it adds the letter and says so with the way to it on Documents. Returns script errors."""
+    errs, name, pid = [], "Sam 1887 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        labs = open(os.path.join(ROOT, "tests", "fixtures", "importers", "csv", "us_comma", "us_comma.csv"), "rb").read()
+        page.set_input_files("#pickFiles", files=[{"name": "labs 1887.csv", "mimeType": "text/csv", "buffer": labs},
+                                                  {"name": "letter 1887.pdf", "mimeType": "application/pdf", "buffer": pdf1400("Fictional letter 1887")}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > 0 && /^(Ready to import|All duplicates)/.test({last_card}.textContent) && !!{last_card}.querySelector('.imp-aside')", timeout=30000)
+        js(f"{last_card}.querySelector('.imp-actions .primary').click()")
+        page.wait_for_function(f"/^Imported/.test({last_card}.textContent)", timeout=30000)
+        got = js(f"(b => b && [b.querySelector('.imp-aside-words').textContent, [...b.querySelectorAll('button')].map(x => x.textContent)])({last_card}.querySelector('.imp-aside'))")
+        check("Upload (#1887): the saved review's done card still offers “This PDF or picture can be kept as a document instead: letter 1887.pdf.” with Add as a document",
+              got == ["This PDF or picture can be kept as a document instead: letter 1887.pdf.", ["Add as a document"]], got)
+        page.locator(".import-job").last.locator(".imp-aside button").first.click()
+        page.wait_for_function(f"!!{last_card}.querySelector('.imp-aside [role=status] a')", timeout=30000)
+        said = js(f"{last_card}.querySelector('.imp-aside [role=status]').textContent")
+        check("…its Add says “Added letter 1887. Open it on Documents” (#1887)", said == "Added letter 1887. Open it on Documents", said)
+    except Exception as e:
+        check("The done card's Add as documents (#1887) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1887) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def settled_aside_1888_check(check, browser, base, cookies):
     """(#1888) a settled import card keeps its Add as documents offer when another Sources group is shown, as the owner
     whose cookies are given, on a new profile of their own (deleted after): two uploads no importer reads fail, the
@@ -34114,6 +34157,8 @@ def main():
             # ---- (#1863) an upload's PDFs and pictures no importer reads, offered as documents on its failed or cancelled card
             errs1863 = upload_aside_1863_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Add as documents from an upload (#1863)", not errs1863, errs1863)
+            errs1887 = upload_aside_1887_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Add as documents on a saved import's card (#1887)", not errs1887, errs1887)
             # ---- (#1888) a settled card keeps its Add as documents offer when another group is shown
             errs1888 = settled_aside_1888_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a settled card's offer (#1888)", not errs1888, errs1888)

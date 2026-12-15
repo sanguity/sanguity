@@ -1669,12 +1669,12 @@ def describe(r, stamp=None, uid=None, aside=None):
     return out
 
 
-ASIDE_STATES = ("preview", "failed", "discarded")
+ASIDE_STATES = ("preview", "done", "failed", "discarded")
 
 
 def aside_of(db, pid, r):
     """(#1863) What the job r's read set aside, for describe: {"upload": its id, "files": [path, ...] sorted}; None when
-    it has none, its state is not one that offers them (ASIDE_STATES), or the upload holds no ready file (added,
+    it has none, its state is not one that offers them (ASIDE_STATES: a preview, a failure, a discard or, #1887, a save), or the upload holds no ready file (added,
     dropped or swept), or its manifest can't be read (logged, ids only)."""
     if not r["aside"] or r["state"] not in ASIDE_STATES:
         return None
