@@ -11451,6 +11451,63 @@ def doc_links_drawer_check(check, browser, base, cookies):
     return errs
 
 
+def doc_links_hidden_1905_check(check, browser, base, cookies):
+    """(#1905) A document's link to a record hidden on the Timeline, on links1766_profile's profile, as the owner whose
+    cookies are given: the letter linked to the cleaning, then the cleaning hidden. The letter's drawer says "A record
+    hidden on the Timeline" for it (not "A record that's no longer here"), no button, its Unlink kept; its Documents row
+    doesn't say "Not linked to any record". The hide undone: the cleaning back, a button again. Returns script errors."""
+    errs, name, held = [], "Lin 1905 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    cleaning = "Cleaning 1766 (fictional)"
+
+    def open_letter():
+        page.wait_for_function(f"!!document.querySelector(\"#docList .doc-row[data-doc='{letter}']\")", timeout=20000)
+        page.click(f"#docList .doc-row[data-doc='{letter}']")
+        page.wait_for_selector("#drawer.open #docLinks ul", timeout=15000)
+
+    def reload_docs():
+        page.reload()
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList?.docs && !docList.loading "
+                               "&& !!document.querySelector('#docList .doc-row')", timeout=20000)
+
+    try:
+        pid, _ = links1766_profile(page, base, name, held)
+        letter = js(f"docRows().find(r => r.e.title === {json.dumps(LINKS1766_LETTER)}).doc")
+        ev = js(f"DATA.events.find(e => e.title === {json.dumps(cleaning)}).id")
+        sent = js(f"""async () => {{
+            const l = await api('profiles/{pid}/documents/{letter}/links', {{method: 'POST', body: JSON.stringify({{rec: {{type: 'event', id: {ev}}}}})}});
+            const h = await api('profiles/{pid}/edits', {{method: 'POST', body: JSON.stringify({{event: {ev}, action: 'hide'}})}});
+            return [l.status, h.status, (await h.json()).id]; }}""")
+        reload_docs()
+        chip = js(f"document.querySelector(\"#docList li:has(.doc-row[data-doc='{letter}']) .doc-unlinked\")?.textContent || null")
+        open_letter()
+        rows = js(DOC_LINKS_ROWS)
+        hid = js("""[...document.querySelectorAll('#docLinks li')].filter(li => li.querySelector('.link-gone'))
+            .map(li => [li.querySelector('.link-gone').textContent, !!li.querySelector('.link-open'), !!li.querySelector('.link-un')])""")
+        check("#1905: a document linked to a record hidden on the Timeline: its drawer says “A record hidden on the Timeline” (not “A record "
+              "that's no longer here”), no button, its Unlink kept; its Documents row doesn't say “Not linked to any record”",
+              sent[:2] == [201, 201] and hid == [["A record hidden on the Timeline", False, True]] and chip is None
+              and not any(r[0].startswith(cleaning) for r in rows), [sent, hid, chip, rows])
+        page.keyboard.press("Escape")
+        undone = js(f"api('profiles/{pid}/edits/{sent[2]}', {{method: 'DELETE'}}).then(r => r.status)")
+        reload_docs()
+        open_letter()
+        back = js(DOC_LINKS_ROWS)
+        check("…the hide undone: the cleaning's link is back, its title a button, nothing said hidden or gone",
+              undone == 200 and any(r[0].startswith(cleaning) for r in back) and not any(r[0] == "A record hidden on the Timeline" for r in back)
+              and js("document.querySelectorAll('#docLinks .link-gone').length") == 0, [undone, back])
+    except Exception as e:
+        check("A link to a record hidden on the Timeline (#1905) ran", False, stopped(e))
+    finally:
+        links1766_gone(page, base, held, name, check)
+        ctx.close()
+    return errs
+
+
 REC_DOCS_ROWS = "[...document.querySelectorAll('#recDocs li')].map(li => [li.querySelector('.link-open').textContent, [...li.querySelectorAll('.link-from')].map(s => s.textContent), !!li.querySelector('.link-un')])"
 
 
@@ -34139,6 +34196,9 @@ def main():
             # ---- (documents 3b, #1766) a document's drawer: Linked records, the record picker, a viewer's view
             errs1766 = doc_links_drawer_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a document's Linked records (documents 3b, #1766)", not errs1766, errs1766)
+            # ---- (#1905) a link to a record hidden on the Timeline says so, and still counts as linked
+            errs1905 = doc_links_hidden_1905_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a link to a record hidden on the Timeline (#1905)", not errs1905, errs1905)
             # ---- (documents 3b, #1766) a record's drawer: Documents, Attach a document (one already here or a new one), a viewer's view
             errs1766 = doc_links_record_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a record's Documents (documents 3b, #1766)", not errs1766, errs1766)

@@ -68,6 +68,8 @@ from .importers import common
 
 ACTIONS = ("hide", "rename", "date", "not_stay", "merge", "kind")
 UNLISTED = "_unlisted"   # (#950) apply()'s lab events hidden, for records._assemble to pop (never served)
+HIDDEN = "_hiddenKeys"   # (#1905) apply()'s events hidden by hand: the keys a mark finds each by (marked_keys), for
+                         # doccat._links to pop (never served): a link to one is "hidden", not gone
 RULE = "kind_rule"   # not made with add(): add_batch()
 LAB_KINDS = ("lab", "labitem")
 # the kinds an entry can move between (#237): their details are free-form, so any of them reads as any other
@@ -244,6 +246,7 @@ def apply(db, pid, data):
     rows = _rows(db, pid)
     listed = []
     data.pop("edits", None)   # never one an import brought along (an export's data.json)
+    data.pop(HIDDEN, None)   # (#1905) nor its hidden keys: only this apply sets them
     if not rows:
         return data
     events, details, costs = data.get("events") or [], data.get("details") or {}, data.get("costs") or []
@@ -335,6 +338,8 @@ def apply(db, pid, data):
         ids = (details.get(str(e["id"])) or {}).get("ids") if e.get("k") == "lab" else None
         if isinstance(ids, list) and ids and all(i in hidden for i in ids):
             hidden.add(e["id"])
+    if hidden:   # (#1905) before a merge's folded ones (gone into another) or a lab day's details go
+        data[HIDDEN] = {k for e in events if e["id"] in hidden for k in marked_keys(e)}
     off = [e for e in events if e["id"] in hidden and e.get("k") == "labitem"]
     if off:
         data[UNLISTED] = {"events": off, "details": {str(e["id"]): details[str(e["id"])] for e in off if str(e["id"]) in details}}

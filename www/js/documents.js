@@ -14,7 +14,7 @@
    within one and AND across them; on a phone they're a sheet opened by Filters.
 
    Linked records (documents 3b, #1766; doc-links.js): each document's links come with the list; a row whose links
-   are all gone (unlinked, or their records no longer here) says "Not linked to any record", and the Linked facet's one
+   are all gone (unlinked, or their records no longer here; one hidden on the Timeline still counts, #1905) says "Not linked to any record", and the Linked facet's one
    choice shows only those. Such a document stays listed.
 
    The catalogue (documents 3, #1401): each document's is its first record's "doc" (server/doccat.py annotate; the one

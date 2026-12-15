@@ -3,7 +3,7 @@
    bill, a plan year, a follow-up, a records request, a medication of the person's own, a journal entry, by its row's
    id). The links Sanguity made (the records holding the file, the results read from it, a typed bill whose file it is)
    come marked "From the import" (from: "import"); a person's own come without; one whose record is no longer here is
-   "gone". Each carries its record's keyed hash (h), which Unlink's address names, never a title.
+   "gone"; one whose record is hidden on the Timeline is "hidden" (#1905), still a link. Each carries its record's keyed hash (h), which Unlink's address names, never a title.
 
    Where the page reads them: the documents listing (GET …/documents, documents.js docLoad), each document's `links`,
    never the records' own `doc`; docLinksOf(doc) gives a document's, docsOfRecord(ref) turns the list round for a
@@ -333,8 +333,8 @@ async function docPicker({day = "", exclude = []} = {}) {
 /* ---------------------------------------------------------------- a document's drawer: Linked records
    (documents 3b) under its Details: each linked record a row, its kind's icon, its title and date as a button opening
    its own drawer (asked first, words typed in this one: drawerGuard), "From the import" on the links Sanguity made,
-   "This record" on the one the drawer is open on (its title not a button), "A record that's no longer here" where the
-   page hasn't it (no button). Owners and editors: Unlink on each (named by its record's title, aria-describedby),
+   "This record" on the one the drawer is open on (its title not a button), "A record hidden on the Timeline" for one
+   hidden there (#1905), "A record that's no longer here" where the page hasn't it otherwise (neither a button). Owners and editors: Unlink on each (named by its record's title, aria-describedby),
    with Undo in a toast (none for a gone one), and + Link a record (recPicker, the document's day and From or source
    first), with Undo (each Undo sent to the profile it was made on; none for a record the page can't show). None left:
    "Not linked to any record". While the list loads, "Loading linked records…", this section drawn again in its place
@@ -373,7 +373,8 @@ function docLinksPart(e, d) {
   const rows = links.map((x, i) => {
     const r = x.gone ? null : linkRec(x), own = x.type === "event" && x.id === e.id, tid = "docLink" + i;
     const when = r && isFinite(r.ts) ? " · " + fmtD(r.ts) : "";
-    const name = !r ? el("span", {class: "link-t", id: tid}, el("span", {class: "link-gone", text: "A record that's no longer here"}))
+    // (#1905) a record hidden on the Timeline: said so, never a button, as a gone one; shown again, it's back
+    const name = !r ? el("span", {class: "link-t", id: tid}, el("span", {class: "link-gone", text: x.hidden ? "A record hidden on the Timeline" : "A record that's no longer here"}))
       : own ? el("span", {class: "link-t", id: tid, text: r.title + when})
       : el("button", {class: "link-open", type: "button", id: tid, text: r.title + when, onclick: () => drawerGuard(() => r.open())});
     const un = edit ? el("button", {class: "btn small link-un needs-server", type: "button", text: "Unlink", "aria-describedby": tid}) : null;
