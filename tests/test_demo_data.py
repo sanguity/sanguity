@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, documents, edits, export, insurance, journal_photos, problems, profiles as prof, records, settings   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, documents, edits, export, insurance, journal_photos, problems, profiles as prof, records, settings, watch_store   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -80,6 +80,26 @@ class Generator(unittest.TestCase):
         self.assertEqual(sorted((c["name"], c["active"]) for c in problems.conditions(data)),
                          [("Anemia", False), ("Hodgkin lymphoma, in remission", True)])
 
+    def test_home_readings_from_the_watch_start(self):   # #1769: blood pressure and temperature, without --big too
+        out = os.path.join(TMP, "g-home"); generate(out, "2026-11-15")
+        with open(os.path.join(out, "watch", "daily.json"), encoding="utf-8") as f:
+            watch = json.load(f)
+        first = date(2026, 11, 15) - timedelta(days=730 - 150 + 30)   # the watch's first day: a month before diagnosis
+        self.assertEqual(min(p[0] for m in watch["metrics"] for p in m["pts"]), first.isoformat())
+        for lst, group in (("bp_readings", "Blood pressure"), ("temp_readings", "Body temperature")):
+            self.assertGreater(len(watch.get(lst) or []), 3, lst)
+            self.assertGreaterEqual(min(r[0] for r in watch[lst])[:10], first.isoformat(), lst)
+            self.assertTrue([m for m in watch["metrics"] if m["group"] == group and m["pts"]], group)
+        stay = date(2026, 11, 15) - timedelta(days=730 - 150 - 21 - 2 * 21 - 9)   # the hospital stay's first day
+        fever = [r[1] for r in watch["temp_readings"] if stay.isoformat() <= r[0][:10] <= (stay + timedelta(days=1)).isoformat()]
+        self.assertTrue(fever and max(fever) >= 38.0, "a fever the day of the hospital stay")
+        self.assertFalse([m["key"] for m in watch["metrics"] if m["group"] in ("Glucose", "Oxygen & breathing")], "--big's only")
+        self.assertNotIn("ecg", watch)
+        last = "2026-11-15T11:55:00+00:00"   # the watch's last upload, 06:55 in New York: no reading after it
+        self.assertLessEqual(max(r[0] for lst in ("bp_readings", "temp_readings") for r in watch[lst]), last)
+        labs = {s["name"] for s in generate(os.path.join(TMP, "g-home2"), "2026-11-15")["labs"]}
+        self.assertFalse(labs & {"Blood pressure, systolic", "Temperature", "SpO2 (clinic)"}, "visit vitals stay --big's")
+
     def test_parts_load_with_end_tomorrow(self):
         data = generate(os.path.join(TMP, "g4"), (date.today() + timedelta(days=1)).isoformat())
         export.check_parts(data)   # raises ValueError if any entry is refused
@@ -132,6 +152,10 @@ class DemoProfile(unittest.TestCase):
         self.assertTrue(KEYS <= set(settings.stored(DB, "profile", PID)))
         served = json.loads(records.served(DB, PID))
         self.assertEqual([e["title"] for e in served["events"] if e.get("keyDoc")], ["PET/CT end of treatment (PDF)"])
+
+    def test_home_readings_on_body_and_activity(self):   # #1769
+        watch = watch_store.load(DB, PID)
+        self.assertTrue(watch.get("bp_readings") and watch.get("temp_readings"))
 
     def test_documents_are_catalogued(self):   # (#1401) Kinds, tags, a From, a note, Kept at and two in the Inbox
         served = json.loads(records.served(DB, PID))

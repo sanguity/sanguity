@@ -540,7 +540,8 @@ def add_vitals_records(build, watch_dir):
     path = os.path.join(watch_dir, "daily.json")
     with open(path, encoding="utf-8") as f:
         watch = json.load(f)
-    watch["metrics"] += [m for m in got["metrics"] if m["key"] in rx.VITALS_META or m["key"] in ("spo2_avg", "spo2_min")]
+    own = lambda m: m["key"] in rx.VITALS_META or m["key"] in ("spo2_avg", "spo2_min")   # these, the generator's own replaced (#1769)
+    watch["metrics"] = [m for m in watch["metrics"] if not own(m)] + [m for m in got["metrics"] if own(m)]
     watch["bp_readings"], watch["temp_readings"] = got["bp_readings"], got["temp_readings"]
     with open(path, "w", encoding="utf-8") as f:
         json.dump(watch, f)
