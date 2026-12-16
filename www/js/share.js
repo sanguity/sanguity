@@ -428,7 +428,7 @@ async function shLoad() {
   // #161: the journal's photos are shown with their entries, not as a section of their own
   const secs = d.sections.filter(s => s.id !== "journal_photos");
   $("#shareBody").replaceChildren(...secs.map(s => el("section", {class: "card", id: "share-" + s.id},
-    el("h2", {text: s.label}), el("p", {class: "hint", text: "Shows " + s.what + "."}),
+    el("h2", {text: s.label}), el("p", {class: "hint", text: s.what}),
     SH_DRAW[s.id] ? SH_DRAW[s.id](d[s.id] || []) : shBlock(d[s.id] || {}, s.id))));   // a measure's block (#225)
   shBar(secs);
   shSpy();

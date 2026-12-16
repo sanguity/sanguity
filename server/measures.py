@@ -47,7 +47,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from . import clock, ecg, glucose, growth, med_log, med_reminders, medications, person, targets as tg, units, watch_store
 
 FROM = "the device and app that sent it (or “Typed in”)"   # #581: where each reading came from, as its page says it
-SECTIONS = [   # (id, label, what a share link shows: said on the owner's form and the link's page; #576, #581: everything it shows)
+SECTIONS = [   # (id, label, what a share link shows: said on the owner's form; #576, #581: everything it shows; the link's page says SHORT's, #1375)
     ("home_bp", "Blood pressure at home", "each reading taken at home, sent by a phone app or typed in: the date and time, "
                                           f"both pressures, the pulse and {FROM}"),   # #571: as its page says
     ("glucose", "Blood glucose at home", "each day's readings sent by a phone app, a meter's or a continuous monitor's (CGM): "
@@ -77,6 +77,19 @@ SECTIONS = [   # (id, label, what a share link shows: said on the owner's form a
     ("medlog", "Medication log", "each dose logged as taken, taken late or skipped: the date and time, the medication, its "
                                  "note, and where it came from: “Typed in”, or the app that sent it and the dose taken"),   # (#235)
 ]
+SHORT = {   # #1375: what a share link's page says under each heading instead: one plain line for whoever reads it
+    "home_bp": "Blood pressure readings taken at home.",
+    "glucose": "Each day's glucose readings at home, and readings typed in.",
+    "temperature": "Temperature readings taken at home.",
+    "oxygen": "The watch's daily blood oxygen, and single readings at home.",
+    "respiratory": "Each day's breathing rate from the watch or phone.",
+    "vo2max": "Each cardio fitness estimate from the watch.",
+    "immunizations": "Each vaccine the records say was given.",
+    "ecg": "What the watch said each ECG or rhythm notification showed. Not the traces.",
+    "bmi": "Each weight with its BMI; for a child, where it falls on the growth charts.",
+    "targets": "The targets for home readings and how the readings compared.",
+    "medlog": "Each dose logged as taken, taken late or skipped.",
+}
 IDS = [s for s, _, _ in SECTIONS]
 LABELS = {s: l for s, l, _ in SECTIONS}
 HISTORY = {"immunizations"}   # a visit summary lists them all, not only those since the last visit
