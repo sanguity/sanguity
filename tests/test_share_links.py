@@ -487,6 +487,23 @@ class ShareLinks(unittest.TestCase):
         for s, label, line in share_links.SECTIONS:
             self.assertNotRegex(f"{label} {line}", r"#\d", f"{s}: its label and line, on the owner's form and the link's page")
 
+    def test_the_link_page_gets_a_short_line_the_form_the_long_one(self):   # #1375
+        """A link's page is sent each section's one short line (SHORT, beside its long one), never the owner's form's
+        long line; the form's sections still carry the long one."""
+        short = getattr(share_links, "SHORT", {})
+        self.assertEqual(set(short), set(share_links.SECTION_IDS), "a short line for every section")
+        longs = {s: w for s, _, w in share_links.SECTIONS}
+        for s, line in short.items():
+            self.assertTrue(0 < len(line) < 120 and line != longs[s], f"{s}: “{line}”")
+            self.assertNotRegex(line, r"#\d", s)
+        token, _ = self.make(sections=list(share_links.SECTION_IDS), **{"from": D(-100)})
+        r = self.view(token)
+        self.assertEqual({s["id"]: s["what"] for s in r.json()["sections"]}, short)
+        for s, w in longs.items():
+            self.assertNotIn(w, r.text, f"{s}: the form's long line isn't sent to the link's page")
+        form = {s["id"]: s["what"] for s in self.c["robin"].get(f"/api/profiles/{self.pid}/links").json()["sections"]}
+        self.assertTrue(form and all(form[s] == longs[s] for s in form), "the owner's form keeps the long line")
+
     def test_labs_by_the_profiles_names_with_their_panels(self):   # #289: the clinician's page
         r = self.c["robin"].put(f"/api/profiles/{self.pid}/settings/labNicknames/name", json={"name": "SodiumSECRET", "to": "Sodium"}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)

@@ -10834,6 +10834,67 @@ def docs1401_gone(page, base, pid, name):
     return r.status
 
 
+def share_lines_1375_check(check, browser, base, cookies):
+    """(#1375) A link's page leads each section with one short plain line, not the owner's form's long one. The owner
+    (the cookies given) reads the New share link form's lines for Visits, Lab results and Medications, then makes a link
+    to those three; opened signed out at 1400 and 412 px, each section's line under its heading is under 120 characters
+    and none of the form's long lines is on the page or in what it was sent; printed (print media at 1400 px), each
+    short line is still shown. The form still shows the long lines. The link revoked after. Returns script errors."""
+    errs, secs, made = [], ["visits", "results", "medications"], None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    owner = ctx.new_page()
+    owner.on("pageerror", lambda e: errs.append(str(e)))
+    holder = browser.new_context(viewport={"width": 1400, "height": 900})   # no session: signed out
+    try:
+        owner.goto(base + "/sharing.html?profile=1#links")
+        owner.locator("#links .share-links button", has_text="New share link").click()
+        owner.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
+        form = owner.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-form .share-sections label')]
+          .map(l => [l.querySelector('input').value, l.querySelector('.muted').textContent.trim()]))""")
+        owner.locator("#links .share-form button", has_text="Cancel").click()
+        made = owner.evaluate("""secs => fetch('api/profiles/1/links', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+          body: JSON.stringify({sections: secs, label: 'Short lines (browser check)', hours: 1})}).then(r => r.json())""", secs)
+        longs = {s: form.get(s, "") for s in secs}
+        check("share links (#1375): the owner's New share link form still says each section's long line (Lab results' names "
+              "“each test by the profile's name for it”)", all(len(longs[s]) > 120 for s in secs)
+              and "each test by the profile's name for it" in longs["results"], longs)
+        hp = holder.new_page()
+        hp.on("pageerror", lambda e: errs.append(str(e)))
+        sent = []
+        got = {}
+        for w in (1400, 412):
+            hp.set_viewport_size({"width": w, "height": 900})
+            hp.goto("about:blank")
+            with hp.expect_response(lambda r: r.url.endswith("/api/share/view")) as view:
+                hp.goto(base + "/" + made["path"])
+            sent.append(view.value.text())
+            hp.wait_for_selector("#share-medications h2 + .hint", timeout=10000)
+            got[w] = hp.evaluate("""() => [Object.fromEntries([...document.querySelectorAll('#shareBody > section')]
+              .map(s => [s.id.slice(6), s.querySelector('h2 + .hint')?.textContent || ''])), document.body.innerText]""")
+        hp.set_viewport_size({"width": 1400, "height": 900})
+        hp.emulate_media(media="print")
+        printed = hp.evaluate("""() => [...document.querySelectorAll('#shareBody > section h2 + .hint')]
+          .map(p => [p.textContent, getComputedStyle(p).display !== 'none' && p.getBoundingClientRect().height > 0])""")
+        hp.emulate_media(media="screen")
+        bad = {w: [s for s in secs if not (0 < len(lines.get(s, "")) < 120) or lines.get(s, "").startswith("Shows ")
+                   or any(longs[t] and longs[t] in body for t in secs)] for w, (lines, body) in got.items()}
+        check("share links (#1375): a link to Visits, Lab results and Medications opened signed out leads each section with one "
+              "short line (under 120 characters, no “Shows …”), none of the owner's form's long lines on the page, at 1400 and 412 px",
+              set(got) == {1400, 412} and all(set(got[w][0]) == set(secs) for w in got) and not any(bad.values()),
+              [bad, {w: got[w][0] for w in got}])
+        check("share links (#1375): …and the page was sent none of the form's long lines; printed, each short line is shown",
+              sent and not any(longs[s] in t for s in secs for t in sent)
+              and len(printed) == 3 and all(ok and p == got[1400][0][s] for (p, ok), s in zip(printed, secs)),
+              [len(sent), printed])
+    finally:
+        if made and made.get("link"):
+            owner.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made["link"]["id"])
+        holder.close()
+        ctx.close()
+    return errs
+
+
 def docs1401_console(page, errs):
     """The page's script errors and console errors to errs (none is expected: every request these checks make is one
     the server takes)."""
@@ -14968,6 +15029,9 @@ def main():
                   (shared_axe[0] + shared_axe[1])[:8] or "")
             shared_outline, shared_hbad = heading_outline(hp, "share.html")
             check("share links: …one h1, whose records they are, and no heading level skipped (#331)", not shared_hbad, shared_hbad or shared_outline)
+            # ---- (#1375) a link's page leads each section with a short line, the owner's form with the long one
+            errs1375 = share_lines_1375_check(check, browser, base, strict.context.cookies())
+            check("…and no script fails on the form or a link's page (#1375)", not errs1375, errs1375)
             # ---- the clinician's page (#289): a link to visits, every lab and medications, of any date. Lab results is one
             # Latest results table, a row per test by the profile's name for it (Settings → Names: the demo's "Neutrophils
             # (absolute)"), under its panel, flagged in words, whose name opens its history under it (a row per result, the
@@ -15300,8 +15364,16 @@ def main():
               [s.querySelector('h2 + .hint')?.textContent || '', [...s.querySelectorAll(s.id === 'share-visits' ? 'tbody td:nth-child(3)'
                 : s.id === 'share-costs' ? 'tbody td:nth-child(2)' : 'tbody td')].map(td => td.textContent.trim())]]))""")
                 hp581.close()
+                # (#1375: the page says a short line, so each section's long line is read from the owner's form, as #576's)
+                fp581 = strict.context.new_page()
+                fp581.goto(f"{base}/sharing.html?profile={pid581}#links")
+                fp581.locator("#links .share-links button", has_text="New share link").click()
+                fp581.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
+                form581 = fp581.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-form .share-sections label')]
+          .map(l => [l.querySelector('input').value, l.querySelector('.muted').textContent.trim()]))""")
+                fp581.close()
             finally:
-                drop_profile([], pid581)   # (strict's requests for it awaited, hp581 closed)
+                drop_profile([], pid581)   # (strict's requests for it awaited, hp581 and fp581 closed)
             KINDS581 = [   # (section, a cell its page shows, the words of its line that name it)
                 ("home_bp", r"^Fictional cuff \(Health Connect\)$", ["the device and app that sent it"]),
                 ("oxygen", r"^FICTIONAL-OXIMETER-X1 \(Health Connect\), \d\d:\d\d$", ["sent one at a time", "its time", "the device and app that sent it"]),
@@ -15313,10 +15385,10 @@ def main():
                 ("visits", r"transferred to Other Fictional Hospital", ["a transfer to or from another hospital"]),
                 ("visits", r"last inpatient result", ["the date of its last inpatient result"]),
                 ("costs", r"^Fictionalol 10 mg tablet$", ["the service or medicine it was for"])]
-            miss581 = [[s, rx, w, page581.get(s, ["", []])[0][:90]] for s, rx, words in KINDS581 for w in words
-                       if not any(re.search(rx, c) for c in page581.get(s, ["", []])[1]) or w not in page581[s][0]]
+            miss581 = [[s, rx, w, form581.get(s, "")[:90]] for s, rx, words in KINDS581 for w in words
+                       if not any(re.search(rx, c) for c in page581.get(s, ["", []])[1]) or w not in form581.get(s, "")]
             check("share links (#581): on a link with every section, each column's kinds of content are named by its section's line on the "
-                  "page: a device's blood oxygen, one reading at a time, with its device and app; an ECG's and a notification's device; a "
+                  "owner's form (#1375: not on the page, which says a short line): a device's blood oxygen, one reading at a time, with its device and app; an ECG's and a notification's device; a "
                   "phone's dose with its app and the dose taken; a CGM day's readings and hours worn; a stay's transfer and an inferred "
                   "stay's last inpatient result; a pharmacy claim's medicine", page581 and not miss581, miss581[:8])
             # a mouse reaches each chip, the bar scrolled sideways to it where its two rows are wider than the page (#498)

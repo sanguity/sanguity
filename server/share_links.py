@@ -29,7 +29,8 @@ records' labNames, worked out over the whole profile), each with its report's na
 that reads as Sanguity's name, a default one's "Platelets", is none). The owner's form
 lists them by the same names (lab_names: {name, label}, its boxes' values the series' names, #1335).
 
-  sections   chosen from SECTIONS; each says plainly what it shows (the owner's page repeats it)
+  sections   chosen from SECTIONS; each says plainly what it shows on the owner's form, and the link's page says
+             SHORT's one line instead (#1375)
   labs       for "results": the lab series to show, by name; empty = every lab
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
              are also only those from the day of the view on.
@@ -79,6 +80,19 @@ SECTIONS = [   # #576: each line names everything its page shows, and _build sen
     *measures.SECTIONS,   # #225: the phone's and watch's measures, immunizations, ECGs, BMI; never unless ticked
 ]
 SECTION_IDS = [s for s, _, _ in SECTIONS]
+SHORT = {   # #1375: the link's page says one plain line under each heading, not the form's long one above (sent as "what")
+    "visits": "Each visit and hospital stay, with its details.",
+    "results": "Each test's latest result. A test's name opens its history.",
+    "medications": "Each medication, with its instructions and dates.",
+    "procedures": "Each procedure, imaging study and report, by date and title.",
+    "appointments": "Appointments from today on.",
+    "journal": "Notes, symptoms, side effects and moods the person wrote.",
+    "journal_photos": "Photos attached to the journal entries.",
+    "costs": "Each claim: what was billed, what insurance paid and the person's share.",
+    "insurance": "Each insurance plan, with its card's numbers and photos.",
+    "about": "Birth date, the sex labs base reference ranges on, and heights.",
+    **measures.SHORT,
+}
 VISIT_KINDS, PROCEDURE_KINDS = ("visit", "stay"), ("procedure", "imaging", "study")
 MAX_HOURS = 90 * 24          # a link lasts at most 90 days
 MAX_ACTIVE = 20              # working links per profile
@@ -349,7 +363,7 @@ def _build(db, link, today, section):
     data = json.loads(body) if body else {}
     events = [e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")]
     out = {"profile": _text(link["profile_name"]), "expires": link["expires"], "from": scope["from"], "to": scope["to"],
-           "sections": [{"id": s, "label": l, "what": w} for s, l, w in SECTIONS if s in scope["sections"]]}
+           "sections": [{"id": s, "label": l, "what": SHORT[s]} for s, l, _ in SECTIONS if s in scope["sections"]]}   # #1375
     want = set(scope["sections"])
 
     def rows(kinds, more):   # more: a visit's end and details, which its page shows; a procedure's page shows neither (#576)
