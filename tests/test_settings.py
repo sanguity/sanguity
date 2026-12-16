@@ -2358,6 +2358,30 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.c["robin"].get(url, headers={"X-Forwarded-Host": "nas.lan"}).json()["addresses"],
                          ["http://health.example.test:8731/ingest"])
 
+    def test_watch_received_one_time_1686(self):
+        """#1686: the records page reads when the phone last sent readings from the profile's watch summary's
+        "received", the same time Sources → Phone and watch reads from the receiver's status ("last"), not the
+        summary's own last_payload, which can be older; none before the phone's first upload."""
+        import time
+        pid = self.fresh_profile("One sync time (fictional)")
+        self.rotate(pid)
+        summary = watch_keys.summary_path(str(pid))
+        now = int(time.time())
+        try:
+            os.makedirs(os.path.dirname(summary), exist_ok=True)
+            with open(summary, "wb") as f:
+                f.write(crypto.seal(json.dumps({"last_payload": "2026-11-14T07:00:00Z", "metrics": [], "exercise": []}).encode()))
+            os.utime(summary, (now - 120, now - 120))
+            w = self.c["robin"].get(f"/api/profiles/{pid}/watch")
+            last = self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["last"]
+            self.assertEqual((w.status_code, last), (200, now - 120), w.text)
+            self.assertEqual((w.json()["received"], w.json()["last_payload"]), (now - 120, "2026-11-14T07:00:00Z"))
+            os.remove(summary)
+            self.assertIsNone(self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["last"])
+        finally:
+            if os.path.exists(summary):
+                os.remove(summary)
+
     def test_watch_receiver_wrote_where_the_app_cant_see(self):
         """#1619: the receiver says, in its status file beside the secrets (the one folder both necessarily share),
         when it last wrote each slot's summary. Written well after the summary the app reads (or with none there),

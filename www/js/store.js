@@ -12,6 +12,9 @@
 let CFG = DEFAULT_SETTINGS;   // the settings (core.js has the defaults)
 let DATA, EV = [], STAYS = [], SERIES = [], byId = new Map(), WATCH = null, STEPS = [];
 const STORE_PARTS = ["events", "labs", "medications", "journal", "costs"];
+/* (#1686) when the phone last sent readings: the time Sources → Phone and watch says (the server's "received"), for
+   the sidebar, the page's foot and Health; an Apple Health export's own date where no phone has sent anything */
+const watchSynced = () => WATCH && (WATCH.received ? WATCH.received * 1000 : WATCH.last_payload) || null;
 
 /* each value as the server sent it (a name map it sends is the whole map: a default nickname removed in Settings
    stays removed); a missing or malformed one keeps the default */
