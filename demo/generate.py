@@ -3,8 +3,8 @@
 
 Everything here is made up: the patient, providers, insurer, values and documents. The dataset tells a
 two-year story that exercises every tab: routine labs, a diagnosis, six treatment cycles with the usual
-blood-count dips, one hospital stay, recovery with physical therapy, insurance claims, payments, and
-watch + smart-scale data.
+blood-count dips, one hospital stay, recovery with physical therapy, insurance claims, payments,
+watch + smart-scale data, and home blood pressure and temperature readings.
 
 Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         OUT_DIR defaults to www/ and receives data.json, settings.json, demo-profile.json (the demo profile's own
@@ -13,7 +13,8 @@ Usage:  python3 -I demo/generate.py [OUT_DIR] [--end YYYY-MM-DD] [--big]
         journal/photos/ and insurance/ (all git-ignored). --watch DIR writes daily.json there instead (the Docker
         setup points it at the receiver's public folder). The same --end date always produces the same data, byte for byte.
         --big adds eight more years before the story (#201): about 5,000 lab results in 47 tests, 2,000 claims,
-        1,000 small documents (files/big/) and ten years of daily watch data, for the performance budgets
+        1,000 small documents (files/big/), ten years of daily watch data and home readings, blood glucose, SpO2
+        and the vitals taken at visits, for the performance budgets
         (docs/performance.md, tests/test_performance.py). Still fictional, still the same on every run.
 """
 import hashlib, json, math, os, random, struct, sys, zlib
@@ -565,53 +566,66 @@ if BIG:   # blood glucose (#181), in the shape server/glucose.py writes: a meter
              "hourly": ("CGM readings by hour of the day: how many, and their 5th, 25th, 50th, 75th and 95th percentiles", "mg/dL")}
     watch["metrics"] += [{"key": "glucose_" + k, "name": GMETA[k][0], "unit": GMETA[k][1], "group": "Glucose", "pts": sorted(glu[k].items())} for k in GMETA]
 
-VITALS = []   # --big: the vitals taken at visits, as lab series (below)
-if BIG:   # ---- --big: blood pressure at home and at visits (#180), with a generator of its own so nothing above changes
-    from zoneinfo import ZoneInfo
-    RB, NY, UTC = random.Random(END.toordinal() + 180), ZoneInfo("America/New_York"), ZoneInfo("UTC")
-    bp, days = [], {}
-    d = FIRST
-    while d <= END:
-        for h in (7, 21):   # a cuff at home: some mornings, fewer evenings
-            if RB.random() < (0.3 if h == 7 else 0.08):
-                t = datetime(d.year, d.month, d.day, h, RB.randint(0, 59), tzinfo=NY)
-                s, di = round(RB.gauss(126, 6)), round(RB.gauss(80, 4))
-                bp.append([t.astimezone(UTC).isoformat(), s, di, round(RB.gauss(68, 5)) if RB.random() < 0.8 else None, "Fictional Cuff", "Health Connect"])
+# ---- blood pressure at home (#180), from the watch's first day: --big's alone until #1769, the regular demo's too since.
+# A generator of its own, so nothing above changes
+from zoneinfo import ZoneInfo
+RB, NY, UTC = random.Random(END.toordinal() + 180), ZoneInfo("America/New_York"), ZoneInfo("UTC")
+LAST = datetime(END.year, END.month, END.day, 6, 55, tzinfo=NY)   # the watch's last upload: no reading after it (drawn all the same)
+bp, days = [], {}
+d = wstart
+while d <= END:
+    for h in (7, 21):   # a cuff at home: some mornings, fewer evenings
+        if RB.random() < (0.3 if h == 7 else 0.08):
+            t = datetime(d.year, d.month, d.day, h, RB.randint(0, 59), tzinfo=NY)
+            s, di = round(RB.gauss(126, 6)), round(RB.gauss(80, 4))
+            row = [t.astimezone(UTC).isoformat(), s, di, round(RB.gauss(68, 5)) if RB.random() < 0.8 else None, "Fictional Cuff", "Health Connect"]
+            if t <= LAST:
+                bp.append(row)
                 days.setdefault(d.isoformat(), []).append((s, di))
-        d += timedelta(days=1)
-    watch["bp_readings"] = bp
-    for k, name, f in (("bp_sys", "systolic, daily average", lambda x: sum(s for s, _ in x) / len(x)),
-                       ("bp_dia", "diastolic, daily average", lambda x: sum(di for _, di in x) / len(x)),
-                       ("bp_sys_max", "systolic, daily highest", lambda x: max(s for s, _ in x)),
-                       ("bp_dia_max", "diastolic, daily highest", lambda x: max(di for _, di in x))):
-        watch["metrics"].append({"key": k, "name": "Blood pressure, " + name, "unit": "mmHg", "group": "Blood pressure",
-                                 "pts": [[day, round(f(x), 2)] for day, x in sorted(days.items())]})
-    watch["metrics"].append({"key": "bp_n", "name": "Blood pressure readings", "unit": "readings", "group": "Blood pressure",
-                             "pts": [[day, len(x)] for day, x in sorted(days.items())]})
-    visits = [t for t, _, org in clinic_weights if org == CLINIC]
+    d += timedelta(days=1)
+watch["bp_readings"] = bp
+for k, name, f in (("bp_sys", "systolic, daily average", lambda x: sum(s for s, _ in x) / len(x)),
+                   ("bp_dia", "diastolic, daily average", lambda x: sum(di for _, di in x) / len(x)),
+                   ("bp_sys_max", "systolic, daily highest", lambda x: max(s for s, _ in x)),
+                   ("bp_dia_max", "diastolic, daily highest", lambda x: max(di for _, di in x))):
+    watch["metrics"].append({"key": k, "name": "Blood pressure, " + name, "unit": "mmHg", "group": "Blood pressure",
+                             "pts": [[day, round(f(x), 2)] for day, x in sorted(days.items())]})
+watch["metrics"].append({"key": "bp_n", "name": "Blood pressure readings", "unit": "readings", "group": "Blood pressure",
+                         "pts": [[day, len(x)] for day, x in sorted(days.items())]})
+VITALS = []   # --big: the vitals taken at visits, as lab series (below)
+visits = [t for t, _, org in clinic_weights if org == CLINIC]
+if BIG:   # blood pressure at visits, drawn after the home readings as before #1769
     for name, loinc, mu in (("Blood pressure, systolic", "8480-6", 130), ("Blood pressure, diastolic", "8462-4", 83)):
         pts = [[t, v, None, None, "", str(v)] for t in visits for v in [round(RB.gauss(mu, 6))]]
         VITALS.append({"name": name, "unit": "mmHg", "panel": "Vitals", "loinc": loinc, "key": f"loinc:{loinc}", "n": len(pts), "pts": pts, "txt": []})
-    # ---- body temperature and blood oxygen (#184): a thermometer during a few colds a year, a watch's oxygen each night
-    # for the last three years; at visits, both taken too
-    RT, temps, tdays = random.Random(END.toordinal() + 184), [], {}
-    d = FIRST
-    while d <= END:
-        if RT.random() < 3 / 365:   # a cold: a few days of readings, morning and evening
-            for k in range(RT.randint(2, 5)):
-                for h in (8, 20):
-                    t = datetime.combine(d + timedelta(days=k), datetime.min.time()).replace(hour=h, minute=RT.randint(0, 59), tzinfo=NY)
-                    c = round(RT.gauss(37.6 if k < 2 else 37.0, 0.3), 1)
+# ---- body temperature (#184), from the watch's first day (the regular demo's too since #1769): a thermometer during a
+# few colds a year, and the fever the hospital stay began with (fixed values, never drawn: nothing else moves)
+RT, temps, tdays = random.Random(END.toordinal() + 184), [], {}
+d = wstart
+while d <= END:
+    if RT.random() < 3 / 365:   # a cold: a few days of readings, morning and evening
+        for k in range(RT.randint(2, 5)):
+            for h in (8, 20):
+                t = datetime.combine(d + timedelta(days=k), datetime.min.time()).replace(hour=h, minute=RT.randint(0, 59), tzinfo=NY)
+                c = round(RT.gauss(37.6 if k < 2 else 37.0, 0.3), 1)
+                if t <= LAST:   # a cold begun lately: its days still to come left out
                     temps.append([t.astimezone(UTC).isoformat(), c, "Fictional Thermometer", "Health Connect"])
                     tdays.setdefault(t.date().isoformat(), []).append(c)
-            d += timedelta(days=6)
-        d += timedelta(days=1)
-    temps.sort()
-    watch["temp_readings"] = temps
-    watch["metrics"] += [{"key": "body_temp", "name": "Body temperature, daily average", "unit": "°C", "group": "Body temperature",
-                          "pts": [[day, round(sum(x) / len(x), 2)] for day, x in sorted(tdays.items())]},
-                         {"key": "body_temp_max", "name": "Body temperature, daily highest", "unit": "°C", "group": "Body temperature",
-                          "pts": [[day, max(x)] for day, x in sorted(tdays.items())]}]
+        d += timedelta(days=6)
+    d += timedelta(days=1)
+# the fever at home on the evening of the admission (21:40, by the emergency department), then a few normal days after
+for day, h, m, c in ((0, 14, 5, 37.8), (0, 17, 40, 38.4), (0, 20, 55, 38.9),
+                     (4, 20, 30, 37.3), (5, 8, 10, 37.0), (5, 20, 15, 36.9), (6, 8, 5, 36.8), (6, 20, 20, 36.8)):
+    t = datetime.combine(stay_start + timedelta(days=day), datetime.min.time()).replace(hour=h, minute=m, tzinfo=NY)
+    temps.append([t.astimezone(UTC).isoformat(), c, "Fictional Thermometer", "Health Connect"])
+    tdays.setdefault(t.date().isoformat(), []).append(c)
+temps.sort()
+watch["temp_readings"] = temps
+watch["metrics"] += [{"key": "body_temp", "name": "Body temperature, daily average", "unit": "°C", "group": "Body temperature",
+                      "pts": [[day, round(sum(x) / len(x), 2)] for day, x in sorted(tdays.items())]},
+                     {"key": "body_temp_max", "name": "Body temperature, daily highest", "unit": "°C", "group": "Body temperature",
+                      "pts": [[day, max(x)] for day, x in sorted(tdays.items())]}]
+if BIG:   # ---- --big: blood oxygen (#184), a watch's each night for the last three years; at visits, temperature and oxygen
     ox = [(day, round(RT.gauss(96.4, 0.8), 1), round(RT.gauss(93.5, 1.2), 1)) for day in
           (d0.isoformat() for d0 in (END - timedelta(days=i) for i in range(3 * 365, -1, -1)))]
     watch["metrics"] += [{"key": "spo2_avg", "name": "SpO2, daily average", "unit": "%", "group": "Oxygen & breathing", "pts": [[x, a] for x, a, _ in ox]},

@@ -24,7 +24,7 @@ same taken at the clinic's visits. It is fictional and the same on every run, li
 | Watch and scale days | 20 months | 10 years |
 | Blood glucose (#181) | none | 3 years of meter readings, 336 CGM days with their hours (#303) |
 | Workouts | 115 | 1,026 |
-| Home blood pressure and temperature readings | – | 1,381 and 180 |
+| Home blood pressure and temperature readings (#1769: the demo's from the watch's first day) | 230 and 20 | 1,381 and 188 |
 
 Blood glucose (#181) reaches the page as days, never as a CGM's five-minute readings, so the fixture has the days and
 the meter's readings, in the receiver's shape: 77 KB of the watch data, 178 KB more for each CGM day's hours (#303:
