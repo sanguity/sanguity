@@ -2382,6 +2382,77 @@ class Settings(unittest.TestCase):
             if os.path.exists(summary):
                 os.remove(summary)
 
+    def test_watch_received_from_the_receivers_word_1914(self):
+        """#1914: "Received" (Sources) and "synced" (the records page) are when the phone's last upload came, as the
+        receiver notes it beside the summary (received.json), not the summary's own time: a summary written again with
+        no upload (a re-encryption, a restore, a catch-up, a sweep) leaves them as they were. With no note there
+        (written by a receiver from before), or one that isn't the receiver's shape, the summary's time as before."""
+        import time
+        pid = self.fresh_profile("Received when (fictional)")
+        self.rotate(pid)
+        summary = watch_keys.summary_path(str(pid))
+        note = os.path.join(os.path.dirname(summary), "received.json")
+        now = int(time.time())
+
+        def times():
+            w = self.c["robin"].get(f"/api/profiles/{pid}/watch").json()["received"]
+            j = self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()
+            return w, j["last"]
+
+        def rewrite(at):   # the summary written again, no upload
+            with open(summary, "wb") as f:
+                f.write(crypto.seal(json.dumps({"metrics": [], "exercise": []}).encode()))
+            os.utime(summary, (at, at))
+        try:
+            os.makedirs(os.path.dirname(summary), exist_ok=True)
+            rewrite(now - 3600)
+            self.assertEqual(times(), (now - 3600, now - 3600))   # no note: the summary's time (data from before)
+            crypto.write_file(note, json.dumps({"version": 1, "received": now - 3000}).encode())
+            self.assertEqual(times(), (now - 3000, now - 3000))   # the receiver's word
+            rewrite(now - 10)
+            self.assertEqual(times(), (now - 3000, now - 3000))   # rewritten with no upload: unchanged
+            self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["mismatch"], False)
+            for bad in (b"not json", b"[]", {"received": "soon"}, {"received": True}, {"received": -5}, {"received": 0},
+                        {"received": now + 2 * 86400}, {"received": 10 ** 20}, {"version": 1}, b'{"received": NaN}',
+                        b'{"received": %d, "pad": "%s"}' % (now, b"x" * 9000)):   # past the size cap
+                with open(note, "wb") as f:
+                    f.write(crypto.seal(bad if isinstance(bad, bytes) else json.dumps(bad).encode()))
+                self.assertEqual(times(), (now - 10, now - 10), bad[:40] if isinstance(bad, bytes) else bad)
+            with open(note, "wb") as f:
+                f.write(b"SGE1" + b"\0" * 40)   # sealed and damaged
+            self.assertEqual(times(), (now - 10, now - 10))
+            # (review) a regular file only: not one a link points to, and a FIFO doesn't hold up the request
+            os.remove(note)
+            real = note + ".real"
+            crypto.write_file(real, json.dumps({"version": 1, "received": now - 3000}).encode())
+            try:
+                os.symlink(real, note)
+                self.assertEqual(times(), (now - 10, now - 10))
+            finally:
+                if os.path.islink(note):
+                    os.remove(note)
+                os.remove(real)
+            if hasattr(os, "mkfifo"):
+                import threading
+                os.mkfifo(note)
+                try:
+                    got = []
+                    t = threading.Thread(target=lambda: got.append(times()), daemon=True)
+                    t.start()
+                    t.join(10)
+                    self.assertEqual(got, [(now - 10, now - 10)], "a FIFO there held the request up")
+                finally:
+                    if not got:   # let a request stuck on it go: open the FIFO's other end
+                        os.close(os.open(note, os.O_WRONLY | os.O_NONBLOCK))
+                    os.remove(note)
+            crypto.write_file(note, json.dumps({"version": 1, "received": now - 3000}).encode())
+            os.remove(summary)
+            self.assertIsNone(self.c["robin"].get(f"/api/profiles/{pid}/watch/receiver").json()["last"])   # no summary: nothing received, whatever the note says
+        finally:
+            for p in (summary, note):
+                if os.path.exists(p):
+                    os.remove(p)
+
     def test_watch_receiver_wrote_where_the_app_cant_see(self):
         """#1619: the receiver says, in its status file beside the secrets (the one folder both necessarily share),
         when it last wrote each slot's summary. Written well after the summary the app reads (or with none there),

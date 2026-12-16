@@ -980,6 +980,145 @@ class SaysWhenItWrote(Base):
         self.assertEqual(os.listdir(os.path.dirname(self.status)), [])
 
 
+class SaysWhenItReceived(Base):
+    """(#1914) The time of the phone's last upload that changed anything, noted by the receiver beside the slot's
+    summary (received.json, sealed: {"version": 1, "received": unix time}), for Sources' "Received" and the records
+    page's "synced". Only an upload sets it: a summary written again without one (a settle with nothing folded in, a
+    catch-up, --reprocess, a re-encryption, a restore) leaves it. Where there's none (a restore, which sets public/
+    aside, or data from before), the receiver's start notes its newest archived upload's time, never its own."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        p = mock.patch.object(rx, "live_slots", lambda: {"", "7"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def note(self, slot=""):
+        with open(rx.received_file(slot), "rb") as f:
+            raw = f.read()
+        self.assertEqual(raw[:4], b"SGE1", "sealed like everything the receiver writes")
+        return json.loads(rx.crypto.unseal(raw))
+
+    def upload(self, stores, slot, p):
+        b = body(p)
+        path = rx._archive(b, slot)[1]
+        return rx.fold(stores, (slot, path, hashlib.sha256(b).hexdigest()))
+
+    def later(self, by):
+        from unittest import mock
+        real = rx.time.time
+        return mock.patch.object(rx.time, "time", lambda: real() + by)
+
+    def test_an_upload_sets_it(self):
+        import time
+        stores = {"": self.store}
+        before = int(time.time())
+        self.assertTrue(self.upload(stores, "", hae_payload()))
+        self.assertFalse(os.path.exists(rx.received_file("")), "not before its summary is written")
+        with self.later(30):   # the summary written a while after the upload came: the upload's time
+            rx.settle(stores, {""})
+        got = self.note()
+        self.assertEqual(set(got), {"version", "received"})
+        self.assertEqual(got["version"], 1)
+        self.assertIsInstance(got["received"], int)
+        self.assertTrue(before <= got["received"] <= int(time.time()), (before, got))
+        self.assertEqual(os.path.dirname(rx.received_file("")), os.path.dirname(rx.summary_file("")))
+        # another profile's slot: its own note, beside its own summary
+        self.assertTrue(self.upload(stores, "7", hae_payload()))
+        rx.settle(stores, {"7"})
+        self.assertEqual(os.path.dirname(rx.received_file("7")), os.path.dirname(rx.summary_file("7")))
+        self.assertGreaterEqual(self.note("7")["received"], got["received"])
+        # one that changes nothing (the phone app's test upload, the same one sent again): no new readings
+        with self.later(600):
+            self.assertFalse(self.upload(stores, "", {"source": "health_connect", "test": True}))
+            self.assertFalse(self.upload(stores, "", hae_payload()))
+            rx.settle(stores, set())
+        self.assertEqual(self.note(), got)
+        # deleted with its slot (the profile deleted, #588)
+        rx._delete_slot(stores, "")
+        self.assertFalse(os.path.exists(rx.received_file("")))
+
+    def test_a_summary_written_again_without_an_upload_leaves_it(self):
+        stores = {"": self.store}
+        self.upload(stores, "", hae_payload())
+        rx.settle(stores, {""})
+        got = self.note()
+        with self.later(3600):
+            rx.settle(stores, {""})          # a settle with nothing folded in (as a test calls it, or a sweep)
+            self.store.write_summary()        # a cycle sweep, a start's catch-up
+            rx.crypto.write_file(rx.summary_file(""), rx.crypto.read_file(rx.summary_file("")))   # re-sealed
+            rx.received_start(self.store)     # the start: there's one already
+            rx.reprocess()                    # --reprocess: every upload folded in again
+        self.assertEqual(self.note(), got)
+
+    def test_none_there_the_newest_archived_upload(self):
+        """A restore sets public/ aside and writes the summary again from the backup's data; a receiver from before
+        this wrote none. At start, the newest upload archived is the time noted, not the time it starts."""
+        from unittest import mock
+        stores = {"": self.store}
+        self.upload(stores, "", hae_payload())
+        rx.settle(stores, {""})
+        got = self.note()
+        os.remove(rx.received_file(""))
+        with self.later(3600):
+            self.store.write_summary()
+            rx.received_start(self.store)
+        self.assertEqual(self.note(), got)
+        # nothing archived (only a summary): none noted, so the app reads the summary's time as before
+        os.remove(rx.received_file(""))
+        with mock.patch.object(rx, "raw_files", lambda slot="": []):
+            rx.received_start(self.store)
+        self.assertFalse(os.path.exists(rx.received_file("")))
+
+    def test_an_upload_folded_but_not_settled_before_a_restart(self):
+        """(review) The receiver stopped after folding an upload in but before writing its summary: at the next start
+        its catch-up folds it in again from raw/, and the note takes that upload's time (never the start's), not the
+        time an earlier upload left there."""
+        from datetime import datetime, timedelta, timezone
+        stores = {"": self.store}
+        b = body(hae_payload())
+        path = rx._archive(b, "")[1]
+        hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)   # the earlier upload, archived an hour ago
+        old = os.path.join(self.dir, "raw", hour_ago.strftime("%Y/%m/%d"), hour_ago.strftime("%H%M%S%f") + "-" + os.path.basename(path).split("-", 1)[1])
+        os.makedirs(os.path.dirname(old), exist_ok=True)
+        os.replace(path, old)
+        rx.fold(stores, ("", old, hashlib.sha256(b).hexdigest()))
+        rx.settle(stores, {""})
+        first = self.note()["received"]
+        self.assertEqual(first, rx.archived_at("", old))
+        # the next upload, folded in, and the receiver stops before its settle
+        b2 = body({"source": "health_connect", "timezone": "UTC", "daily_totals": [{"date": "2024-03-09", "steps": 10}]})
+        path2 = rx._archive(b2, "")[1]
+        self.assertTrue(rx.fold(stores, ("", path2, hashlib.sha256(b2).hexdigest())))
+        rx.heard.clear()   # what was in memory goes with the receiver
+        with self.later(3600):   # the start, an hour on, as the main loop does it
+            store = rx.Store("")
+            self.assertTrue(store.catch_up())
+            store.save(); store.write_summary()
+            rx.received_start(store)
+        self.assertEqual(self.note()["received"], rx.archived_at("", path2))
+        self.assertGreater(self.note()["received"], first)
+        # the start after it: nothing new folded in, the note stays
+        got = self.note()
+        with self.later(7200):
+            store = rx.Store("")
+            store.catch_up()
+            rx.received_start(store)
+        self.assertEqual(self.note(), got)
+
+    def test_a_note_it_cant_write_doesnt_fail_the_upload(self):
+        import contextlib, io
+        os.makedirs(rx.received_file(""))   # a folder where the note goes
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.upload({"": self.store}, "", hae_payload())
+            rx.settle({"": self.store}, {""})
+            rx.received_start(self.store)
+        self.assertIn("summary written: first profile", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+
+
 class QuietLog(Base):
     """An upload that doesn't fold in, a snapshot that can't be saved and an earlier upload that can't be read are
     logged without a traceback or the exception's message, which can quote what the upload held (#592)."""
