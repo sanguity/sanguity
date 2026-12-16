@@ -11234,6 +11234,75 @@ def share_lines_1375_check(check, browser, base, cookies):
     return errs
 
 
+def share_seen_as_1678_check(check, browser, base, cookies):
+    """(#1678) A link's page was headed by the profile's name alone, "My records: shared records", so a doctor couldn't
+    tell whose records they were. The owner (the cookies given; profile 1, "My records") opens New share link: its
+    "Name they'll see" field holds the profile's name, with a line suggesting the person's name; typed "Ana Ruiz", the
+    line goes, and the form's "Anyone who has this link can read" says it (81 characters first: Make the link is off,
+    with the server's words for it). The link made with it, opened signed out,
+    is headed "Ana Ruiz: shared records" (the tab's title too), and so is its printed page; "My records" is nowhere on
+    it. The link revoked after. Returns script errors."""
+    errs, made = [], None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    owner = ctx.new_page()
+    owner.on("pageerror", lambda e: errs.append(str(e)))
+    holder = browser.new_context(viewport={"width": 1400, "height": 900})   # no session: signed out
+    hint = """() => { const f = document.querySelector('#links .share-form'), i = [...f.querySelectorAll('label')]
+      .find(l => l.textContent.startsWith("Name they'll see"))?.querySelector('input'), h = i && document.getElementById(i.getAttribute('aria-describedby').split(' ')[0]);
+      return [i ? i.value : null, h && !h.hidden && h.offsetHeight > 0 ? h.textContent : null, f.querySelector('.share-sees').textContent]; }"""
+    try:
+        owner.goto(base + "/sharing.html?profile=1#links")
+        owner.locator("#links .share-links button", has_text="New share link").click()
+        owner.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
+        first = owner.evaluate(hint)
+        check("share links (#1678): New share link's “Name they'll see” holds the profile's name, “My records”, with a line "
+              "suggesting the person's name", first[0] == "My records" and first[1] and "person's name" in first[1], first)
+        # (review) over 80 characters: Make the link is off, and the form says what the server would (a soft cap: the
+        # field has no maxlength); back to 80, it's on again
+        go = owner.locator("#links .share-form button", has_text="Make the link")
+        long_ = """() => { const e = document.querySelector('#links .share-form .msg.bad'); return e && !e.hidden && e.offsetHeight > 0 ? e.textContent : null; }"""
+        owner.get_by_label("Name they'll see").fill("x" * 81)
+        over = [owner.evaluate(long_), go.is_disabled()]
+        owner.get_by_label("Name they'll see").fill("x" * 80)
+        over += [owner.evaluate(long_), go.is_disabled()]
+        check("share links (#1678): a name they'll see of 81 characters turns Make the link off and says “The name they'll see "
+              "can be at most 80 characters.”, as the server would; 80 is taken",
+              over == ["The name they'll see can be at most 80 characters.", True, None, False], over)
+        owner.get_by_label("Name they'll see").fill("Ana Ruiz")
+        typed = owner.evaluate(hint)
+        check("share links (#1678): …typed “Ana Ruiz”, the line goes, and what anyone with the link can read names “Ana Ruiz”",
+              typed[0] == "Ana Ruiz" and typed[1] is None and "the name “Ana Ruiz”" in typed[2], typed)
+        owner.get_by_label("Name, so you know which link it is").fill("Seen as (browser check)")
+        owner.locator("#links .share-form button", has_text="Make the link").click()
+        owner.wait_for_selector("#links .share-made .share-url", timeout=10000)
+        url = owner.input_value("#links .share-made .share-url")
+        made = owner.evaluate("() => fetch('api/profiles/1/links', {headers: {'X-Sanguity': '1'}}).then(r => r.json())"
+                              ".then(j => j.links.find(l => l.label === 'Seen as (browser check)'))")
+        hp = holder.new_page()
+        hp.on("pageerror", lambda e: errs.append(str(e)))
+        hp.goto(base + "/share.html#" + url.split("#", 1)[1])
+        for _ in range(100):   # (wait_for_function evaluates a string, which the page's CSP forbids)
+            if hp.evaluate("() => (document.querySelector('#shareHead h1')?.textContent || '').endsWith('shared records')"):
+                break
+            hp.wait_for_timeout(100)
+        seen = hp.evaluate("() => [document.querySelector('#shareHead h1').textContent, document.title, document.body.innerText]")
+        hp.emulate_media(media="print")
+        printed = hp.evaluate("""() => { const h = document.querySelector('#shareHead h1');
+          return [h.textContent, getComputedStyle(h).display !== 'none' && h.getBoundingClientRect().height > 0]; }""")
+        hp.emulate_media(media="screen")
+        check("share links (#1678): the link made with it, opened signed out, is headed “Ana Ruiz: shared records” (its title "
+              "too), without “My records”; printed, the heading says it", seen[0] == "Ana Ruiz: shared records"
+              and seen[1].startswith("Ana Ruiz ·") and "My records" not in seen[2] and printed == ["Ana Ruiz: shared records", True],
+              [seen[:2], printed])
+    finally:
+        if made:
+            owner.evaluate("id => fetch('api/profiles/1/links/' + id, {method: 'DELETE', headers: {'X-Sanguity': '1'}})", made["id"])
+        holder.close()
+        ctx.close()
+    return errs
+
+
 def docs1401_console(page, errs):
     """The page's script errors and console errors to errs (none is expected: every request these checks make is one
     the server takes)."""
@@ -15470,6 +15539,9 @@ def main():
             # ---- (#1375) a link's page leads each section with a short line, the owner's form with the long one
             errs1375 = share_lines_1375_check(check, browser, base, strict.context.cookies())
             check("…and no script fails on the form or a link's page (#1375)", not errs1375, errs1375)
+            # ---- (#1678) the name the link's page is headed by, asked on the form
+            errs1678 = share_seen_as_1678_check(check, browser, base, strict.context.cookies())
+            check("…and no script fails on the form or a link's page (#1678)", not errs1678, errs1678)
             # ---- the clinician's page (#289): a link to visits, every lab and medications, of any date. Lab results is one
             # Latest results table, a row per test by the profile's name for it (Settings → Names: the demo's "Neutrophils
             # (absolute)"), under its panel, flagged in words, whose name opens its history under it (a row per result, the
