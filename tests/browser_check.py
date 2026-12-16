@@ -1868,6 +1868,104 @@ def menu_version_check(browser, base, cookies, check):
     return errs
 
 
+def help_page_check(browser, base, cookies, check):
+    """(#1689) Help, from your menu: its item right after Getting started, its own icon; the page's one h1 and its four
+    sections (what Sanguity is, getting records in, is my data safe, who to ask), the export list the very one the
+    guide's step 2 shows (one source, util.js exportWhere), its links to Sources' Upload files and Type records in, to
+    Getting started, to Report a problem and to the project's GitHub issues (a new tab); no level skipped, axe finds
+    nothing serious, nothing wider than a 320 px phone; the palette finds it by "help", "portal", "safe", "privacy" and
+    "MyChart", and a section picked there opens on its heading; someone signed out is sent to sign in. Returns script
+    errors."""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+
+    def palette(q):
+        pg.keyboard.press("Control+k")
+        pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+        pg.wait_for_timeout(600)   # (who's signed in, asked as it opens)
+        pg.fill("#palQ", q)
+        pg.wait_for_timeout(300)
+        return js("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => [o.querySelector('.pal-t').textContent, "
+                  "(o.querySelector('.pal-c')?.textContent || '').replace(/^, /, '')])")
+    try:
+        pg.goto(base + "/?profile=1")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.click("#userMenuBtn")
+        items = js("""[...document.querySelectorAll('#userMenuList [role^=menuitem]:not(.copy-btn)')].filter(x => !x.hidden)
+            .map(x => [x.id, x.textContent.trim(), x.getAttribute('href'), x.querySelector('use')?.getAttribute('href') || ''])""")
+        ids = [i[0] for i in items]
+        check("Help (#1689): in your menu right after Getting started, a link to help.html with its own icon",
+              "helpLink" in ids and ids.index("helpLink") == ids.index("guideLink") + 1
+              and items[ids.index("helpLink")][1:3] == ["Help", "help.html?profile=1"] and items[ids.index("helpLink")][3].endswith("#i-circle-question-mark"), items)
+        if "helpLink" not in ids:
+            raise RuntimeError("no Help in your menu")
+        pg.click("#helpLink")
+        pg.wait_for_url("**/help.html?profile=1", timeout=10000)
+        pg.wait_for_function("!!document.querySelector('#helpWhere li') && !!document.querySelector('main a[data-carry][href*=\"profile=\"]')", timeout=10000)
+        got = js("""() => ({title: document.title, h1: [...document.querySelectorAll('h1')].filter(h => h.checkVisibility()).map(h => h.textContent.trim()),
+            h2: [...document.querySelectorAll('main section.card > h2')].map(h => [h.closest('section').id, h.textContent.trim()]),
+            where: document.querySelector('#helpWhere ul')?.textContent,
+            links: [...document.querySelectorAll('main a[href]')].map(a => [a.textContent.trim(), a.getAttribute('href'), a.target || '', a.rel || '']),
+            text: document.querySelector('main').innerText})""")
+        check("…its page: one h1, Help, and its four sections in order",
+              got["title"] == "Help · Sanguity" and got["h1"] == ["Help"]
+              and got["h2"] == [["about", "What is Sanguity?"], ["records", "Getting your records in"], ["safe", "Is my data safe?"], ["ask", "Who can I ask?"]], got)
+        hrefs = {h for _, h, _, _ in got["links"]}
+        gh = [x for x in got["links"] if x[1] == "https://github.com/sanguity/sanguity/issues"]
+        check("…its links: Sources' Upload files and Type records in, and Getting started, for the profile shown; Report a problem, and GitHub's issues in a new tab",
+              {"sources.html?profile=1#upload", "sources.html?profile=1#manual", "guide.html?profile=1", "settings.html#report"} <= hrefs
+              and len(gh) == 1 and gh[0][2] == "_blank" and "noopener" in gh[0][3] and "(opens in a new tab)" in gh[0][0], got["links"])
+        check("…what it says it is, and no advice: Sanguity shows what the records say, and a result's meaning is for the care team",
+              all(w in got["text"] for w in ("your own server", "encrypted", "share link", "doesn't give medical advice", "an admin")), got["text"])
+        outline, bad = heading_outline(pg, "Help")
+        serious, _ = axe_check(pg, "Help")
+        pg.set_viewport_size({"width": 320, "height": 700})
+        pg.wait_for_timeout(300)
+        wide = js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        serious += axe_check(pg, "Help at 320 px")[0]
+        check("…its outline skips no level, axe finds nothing serious, and at 320 px nothing is wider than the screen", not bad and not serious and wide <= 0,
+              [outline, bad, serious, wide])
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        pg.goto(base + "/guide.html?profile=1#records")
+        pg.wait_for_function("!!document.querySelector('#guideWhere li')", timeout=10000)
+        guide = js("[document.querySelector('#guideWhere > summary').textContent, document.querySelector('#guideWhere ul').textContent]")
+        check("…its export list is the guide's step 2's, word for word (one source), with MyChart, Apple Health's Export All Health Data and Blue Button",
+              guide[0] == "Where do I get an export?" and guide[1] == got["where"]
+              and all(w in guide[1] for w in ("MyChart", "Export All Health Data", "Blue Button")), [guide, got["where"]])
+        pg.goto(base + "/?profile=1")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        found = {}
+        for q in ("help", "portal", "safe", "privacy", "MyChart"):
+            found[q] = palette(q)
+            pg.keyboard.press("Escape")
+        want = {"help": ["Help", "Page"], "portal": ["Getting your records in", "Help"], "safe": ["Is my data safe?", "Help"],
+                "privacy": ["Is my data safe?", "Help"], "MyChart": ["Getting your records in", "Help"]}
+        check("…the palette finds it: “help” the page first, “portal” and “MyChart” its Getting your records in, “safe” and “privacy” its Is my data safe?",
+              found["help"][:1] == [want["help"]] and all(want[q] in found[q] for q in want), found)
+        palette("privacy")
+        pg.locator("dialog.palette [role=option]", has_text="Is my data safe?").first.click()
+        pg.wait_for_url("**/help.html*#safe", timeout=10000)
+        pg.wait_for_function("document.activeElement?.closest('section')?.id === 'safe'", timeout=10000)
+        check("…picked there, Is my data safe? opens on its heading", js("[document.activeElement.tagName, document.activeElement.textContent]") == ["H2", "Is my data safe?"],
+              js("[location.href, document.activeElement.outerHTML.slice(0, 80)]"))
+        out = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        try:
+            op = out.new_page()
+            op.goto(base + "/help.html")
+            op.wait_for_url("**/login.html*", timeout=10000)
+            check("…signed out, Help sends you to sign in", "/login.html" in op.url, op.url)
+        finally:
+            out.close()
+    except Exception as e:
+        check("Help (#1689) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
 def general_env_check(browser, base, cookies, check, db_path):
     """(#1119, #1158) Settings → Install with every server setting the page has set in the server's environment as well
     (each variable set here for the while, to values the page doesn't hold): the environment changes nothing, so each
@@ -14463,6 +14561,8 @@ def main():
             check("…nor with the release's stage beside the version (#1196)", not errs1196, errs1196)
             errs1740 = menu_version_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
             check("…nor in your menu, its version heard (#1740)", not errs1740, errs1740)
+            errs1689 = help_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor on Help (#1689)", not errs1689, errs1689)
             errs1119 = general_env_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
                                          os.path.join(TMP, "sanguity.db"))   # (#1119) General with its settings set by the environment
             check("…nor with its settings set by the environment (#1119)", not errs1119, errs1119)

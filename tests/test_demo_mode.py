@@ -177,6 +177,12 @@ class Table(unittest.TestCase):
         self.assertFalse(rp.served("no-such-mode", "/"))
         self.assertEqual(rp.pages("no-such-mode"), frozenset())
 
+    def test_help_is_served_in_the_demo(self):
+        # (#1689) Help, in every visitor's menu, holds no records: the demo serves it and its script, as the app does
+        self.assertTrue(rp.served("demo", "/help.html"))
+        self.assertTrue(rp.served("demo", "/js/help.js"))
+        self.assertIn("help.html", main.PAGES)
+
 
 
 def copy_of_install():

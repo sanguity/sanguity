@@ -4046,6 +4046,13 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .hh-body>*+*{margin-top:var(--sp-3)}
 .hh-body h3{margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-4)}
 .hh-list a.ov-row{color:inherit;text-decoration:none}
+/* Help (#1689, help.html): its sections' words at a reading width, their lists indented as the guide's steps; a heading
+   focused from the palette or an address (help.js) isn't ringed, as the guide's step headings aren't */
+.help .card :is(p,ul){max-width:72ch}
+.help .card ul{padding-left:var(--sp-5);margin:var(--sp-2) 0}
+.help .card li{margin:var(--sp-1) 0}
+.help .card h3{margin:var(--sp-3) 0 var(--sp-1);font-size:var(--fs-4)}
+.help .card h2:focus{outline:none}
 @media (max-width:700px){
   .doc-body{grid-template-columns:minmax(0,1fr)}
   .doc-src{display:none}

@@ -44,6 +44,7 @@ const SG_ICON = {
   "sharing/sec-tabs": "pencil",   // Edit tabs… (the profile menu, More) and the palette's Tabs
   "sharing/newProfile": "user-plus",   // New profile
   household: "house",   // Household's page (household 3, #1669)
+  help: "circle-question-mark",   // Help's page (#1689)
 };
 function sgIcon(key) {
   if (SG_ICON[key]) return SG_ICON[key];
