@@ -49,7 +49,9 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
   out the zones for whatever maximum heart rate applies.
 - Writes per-day summaries for Sanguity: $DATA/public/daily.json, or public/profiles/<slot>/daily.json; and, beside
   $KEYS_FILE (the one folder the app necessarily shares), when it last wrote each slot's (receiver-status.json, #1619:
-  slots and times only), so the app can say when it reads another watch folder than this one.
+  slots and times only), so the app can say when it reads another watch folder than this one; and beside each
+  summary, received.json (#1914, sealed: {"version": 1, "received": unix time}), when the last upload that changed
+  anything came, which only an upload sets (a summary written again without one leaves it), for "Received" and "synced".
 - Menstrual cycle records (#183, server/cycle.py) only for a profile whose owner turned cycle tracking on ("cycle" in
   $KEYS_FILE): for any other they are taken out of the upload before it is archived, so they are never kept at all.
   Sexual activity is taken out of every upload. A profile's cycle records are in public/.../cycle.json, never in
@@ -545,7 +547,7 @@ def _migrate(slot):
                 if os.path.exists(db + ext):
                     os.remove(db + ext)
             n += 1
-    paths = [p for _, p in raw_files(slot)] + [db, summary_file(slot), cycle_file(slot)] + ecg_files(slot)   # ECG samples (#182), cycle.json (#1189)
+    paths = [p for _, p in raw_files(slot)] + [db, summary_file(slot), cycle_file(slot), received_file(slot)] + ecg_files(slot)   # ECG samples (#182), cycle.json (#1189), received.json (#1914)
     for p in paths:
         if os.path.isfile(p):
             with open(p, "rb") as f:
@@ -585,6 +587,7 @@ class Store:
         self.path = os.path.join(slot_dir(slot), "watch.db")
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
         self.loaded = os.path.isfile(self.path)
+        self.caught = None   # (#1914) the newest archived upload catch_up folded in that changed anything: its stamp
         if self.loaded:
             try:
                 self.db.deserialize(crypto.read_file(self.path))
@@ -657,7 +660,8 @@ class Store:
 
     def catch_up(self):
         """Fold in the uploads archived since the last snapshot (all of raw/ for a new database). Returns how many
-        were new. Those already in it are recognised by their digest and skipped."""
+        were new. Those already in it are recognised by their digest and skipped. (#1914) The newest of them that
+        changed anything is kept as self.caught, for received_start: one folded in before a stop, never settled."""
         n = self._glucose_backfill()   # an existing database's glucose, once (#181)
         n += self._glucose_hourly_backfill()   # and its CGM days' hours, once (#303)
         n += self._ecg_backfill()   # and its ECGs, once (#182)
@@ -672,7 +676,10 @@ class Store:
                 continue
             try:
                 body = read_raw(p)
-                n += self.ingest(json.loads(body), hashlib.sha256(body).hexdigest()) not in ("skipped", "duplicate")
+                changed = self.ingest(json.loads(body), hashlib.sha256(body).hexdigest()) not in ("skipped", "duplicate")
+                n += changed
+                if changed:
+                    self.caught = max(self.caught or stamp, stamp)
             except Exception as e:
                 log("skip", p, quiet(e))
         return n
@@ -1461,7 +1468,7 @@ def slot_paths(slot):
         return [slot_dir(slot), os.path.dirname(summary_file(slot))]
     pub = os.path.dirname(summary_file(""))
     return [os.path.join(DATA, n) for n in ("watch.db", "watch.db-wal", "watch.db-shm", "raw")] + unreadable("") + \
-           [summary_file(""), os.path.join(pub, "ecg"), cycle_file("")]
+           [summary_file(""), os.path.join(pub, "ecg"), cycle_file(""), received_file("")]
 
 
 def _remove(path):
@@ -1512,6 +1519,7 @@ def _write_json(path, v):
 def _delete_slot(stores, slot):
     """Everything a slot keeps, and its database in memory. Returns whether anything was on disk."""
     stores.pop(slot, None)
+    heard.pop(slot, None)   # (#1914) its note goes with its summary (slot_paths)
     forget(slot)   # (#1481)
     paths = [p for p in slot_paths(slot) if os.path.lexists(p)]
     for p in paths:
@@ -1824,7 +1832,10 @@ def fold(stores, item):
             stores[slot] = Store(slot)
         res = stores[slot].ingest(json.loads(read_raw(path)), digest)
         log("ingested", res, "for", slot or "first profile")
-        return res not in ("skipped", "duplicate")
+        changed = res not in ("skipped", "duplicate")
+        if changed:   # (#1914) when it came, noted once its summary is written (settle)
+            heard[slot] = max(heard.get(slot, 0), archived_at(slot, path))
+        return changed
     except Exception as e:   # logged without what it held (quiet, #592): it stays in raw/, folded in again at next start
         log("FAILED to process payload", digest[:12], quiet(e))
         return False
@@ -1871,6 +1882,9 @@ def settle(stores, dirty):
             written[slot] = int(time.time())   # its own time, right after its own summary (#1619)
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
+            continue
+        if slot in heard:
+            said_received(slot, heard.pop(slot))
     if written:
         said_written(written)
 
@@ -1933,6 +1947,76 @@ def said_prune():
         return
     if gone:
         said_written({}, drop=gone)
+
+
+RECEIVED_NAME = "received.json"   # (#1914) beside each summary: {"version": 1, "received": when its last upload came}
+heard = {}   # (#1914) {slot: when its newest upload folded in since the last settle came}; the worker's alone
+
+
+def received_file(slot):
+    return os.path.join(os.path.dirname(summary_file(slot)), RECEIVED_NAME)
+
+
+def _stamp_time(stamp):
+    return int(datetime.strptime(stamp, STAMP).replace(tzinfo=timezone.utc).timestamp())
+
+
+def archived_at(slot, path):
+    """When an archived upload came (its raw/ name says, as _archive gave it), unix time; now, if the name doesn't."""
+    try:
+        return _stamp_time("".join(os.path.relpath(path, os.path.join(slot_dir(slot), "raw")).split(os.sep))[:20])
+    except ValueError:
+        return int(time.time())
+
+
+def said_received(slot, t):
+    """(#1914) When the slot's last upload that changed anything came, beside its summary (the folder the app reads it
+    from, so it's there whenever the summary is), for Sources' "Received" and the records page's "synced": set only
+    here, from an upload, so a summary written again without one (a catch-up, --reprocess, a re-encryption, a sweep)
+    leaves the time. Only the time; sealed. A failure is logged (quietly), never fails an upload or the start."""
+    try:
+        crypto.write_file(received_file(slot), json.dumps({"version": 1, "received": int(t)}, separators=(",", ":")).encode())
+    except Exception as e:
+        log("FAILED to say when", slot or "first profile", "last received an upload", quiet(e))
+
+
+def _noted(slot):
+    """The time in a slot's note, or None (none there, or not the shape said_received writes)."""
+    try:
+        with open(received_file(slot), "rb") as f:
+            doc = json.loads(crypto.unseal(f.read(1025)))
+    except Exception:
+        return None
+    t = doc.get("received") if isinstance(doc, dict) else None
+    return t if isinstance(t, int) and not isinstance(t, bool) and t > 0 else None
+
+
+def received_start(store):
+    """(#1914) At start and after --reprocess, once its catch_up ran: an upload it folded in (one the receiver stopped
+    before settling) moves the note on to its time, never back; a slot with a summary and no note (a restore sets
+    public/ aside and its summary is written again; a receiver from before this wrote none) is noted with its newest
+    archived upload's time. Never the time it starts."""
+    slot = store.slot
+    try:
+        if not os.path.isfile(summary_file(slot)):
+            return
+        noted = _noted(slot)
+        if noted is not None:
+            try:
+                t = _stamp_time(store.caught) if store.caught else None
+            except ValueError:   # (a raw/ name not as _archive gives it)
+                t = None
+            if t is not None and t > noted:
+                said_received(slot, t)
+            return
+        for stamp, _ in reversed(raw_files(slot)):
+            try:
+                t = _stamp_time(stamp)
+            except ValueError:
+                continue
+            return said_received(slot, t)
+    except Exception as e:
+        log("FAILED to check when", slot or "first profile", "last received an upload", quiet(e))
 
 
 class Server(ThreadingHTTPServer):
@@ -2087,6 +2171,7 @@ def reprocess():
         n = store.catch_up()   # a new database: every upload in raw/
         store.save()
         store.write_summary()
+        received_start(store)   # (#1914) the one noted stays; none there: the newest upload's
         log(f"reprocessed {len(raw_files(slot))} payloads of {slot or 'the first profile'} ({n} with new records)")
 
 
@@ -2190,6 +2275,7 @@ if __name__ == "__main__":
                 store.save(); store.write_summary()
             elif not os.path.exists(summary_file(slot)):
                 store.write_summary()
+            received_start(store)   # (#1914) none noted (a restore, data from before): the newest upload's time
         except Exception as e:
             log("FAILED to save", slot or "first profile", quiet(e))
     cycle_sweep(stores)   # cycle records of profiles that haven't turned tracking on: none kept, not even archived (#183)

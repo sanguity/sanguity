@@ -1273,7 +1273,9 @@ plain on purpose (`AtRest`).
   id is matched as it is, never as a pattern (#1483); a record at a time past the calendar's end is left out alone
   (#1486); an upload that fails part-way leaves nothing (#1577). A profile's database that can't be read is set aside
   beside it as it was, still sealed, and built again from its archived uploads, the other profiles untouched (#596);
-  its status file (`receiver-status.json`, slots and times only) is sealed with the app's key too (#1619). Tests:
+  its status file (`receiver-status.json`, slots and times only) is sealed with the app's key too (#1619), as is the
+  note beside each summary of when its last upload came (`received.json`, a time only; set by an upload alone, the
+  app reads it size-capped and checked, #1914). Tests:
   `tests/test_receiver_hae.py` `test_one_profiles_slow_uploads_dont_refuse_another_profiles`,
   `test_the_same_upload_sent_again_is_archived_once`, `test_sealed_and_an_old_plain_one_is_read_then_replaced_sealed`;
   `tests/test_receiver_poison.py` `test_a_deletions_uuid_is_matched_as_it_is_never_as_a_pattern`,

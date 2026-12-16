@@ -538,7 +538,8 @@ Phone and watch**, a profile's owners and editors see the upload address to give
 it served; or the upload address under Settings → Install → General → Phone receiver, `WATCH_UPLOAD_URL`, if the
 receiver is behind your own HTTPS proxy: name that proxy there too, under Receiver's trusted proxies, so the receiver
 counts bad uploads by the address the proxy names and a stranger's hold up only the stranger) and
-**Make a secret**, and when the phone last sent something. The secret is shown once, to copy into the app; **Make a new secret** replaces it (the old one
+**Make a secret**, and when the phone last sent something (the receiver notes when each upload came beside the
+summary, `received.json`, so a summary written again without one, after a restore say, doesn't move it). The secret is shown once, to copy into the app; **Make a new secret** replaces it (the old one
 stops working). A secret goes when the person who made it can no longer change the profile (removed, made a viewer, or
 their account disabled), so their phone stops uploading; Sharing's Remove says so first, and someone who can change the
 profile makes a new one. An install from before kept working: `auth/watch_secret` stays the first profile's secret until that
