@@ -34,6 +34,8 @@ lists them by the same names (lab_names: {name, label}, its boxes' values the se
   labs       for "results": the lab series to show, by name; empty = every lab
   from, to   ISO days, both optional (no "to": records added later in the range show too). Upcoming appointments
              are also only those from the day of the view on.
+  seenAs     (#1678) the name the link's page is headed by, where its maker gave one other than the profile's;
+             without it (as in every link made before it was asked), the profile's name as it reads at the view
 
 A long section (#498: ten years are 2,000 claims and 1,000 readings of a home measure) comes in two steps: the view
 sends its latest FIRST rows when it has more than MANY, and says how many there are ("cut": {section: rows}); the
@@ -44,7 +46,7 @@ name for a Show all) under the actor SHARE_LINK, with the viewer's address, neve
 revoking ("create", "revoke"). The
 label and scope are encrypted at rest (atrest.FIELDS): lab names and a clinician's name are health information.
 """
-import json, re
+import json, re, unicodedata
 from datetime import date
 
 from . import activity, bidi, crypto, db as dbm, insurance, journal, journal_photos, labmap, measures, medications, person, records, security as sec, settings, summary
@@ -97,6 +99,8 @@ VISIT_KINDS, PROCEDURE_KINDS = ("visit", "stay"), ("procedure", "imaging", "stud
 MAX_HOURS = 90 * 24          # a link lasts at most 90 days
 MAX_ACTIVE = 20              # working links per profile
 MAX_LABS, LABEL_MAX = 100, 80
+NAME_MAX = 80                # the name the link's page is headed by: at most a profile name's length (main._profile_name)
+SEEN_AS = "seenAs"           # (#1678) its key in the scope, only where it isn't the profile's name
 KEEP_ENDED_DAYS = 30         # expired or revoked links stay listed (for the owner's record) this long
 SHARE_LINK = activity.SHARE_LINK
 FIRST, MANY = 20, 40         # a long section's view: its latest FIRST rows when it has more than MANY (#498)
@@ -130,11 +134,25 @@ def _day(v, what):
     return v
 
 
-def clean(label, sections, labs, start, end, hours):
-    """The link's settings, checked; returns (label, scope). Raises LinkError with what's wrong."""
+def _visible(v):
+    """(#1678) v as the page is to show it: no control or format characters (Unicode Cc and Cf: NUL, BEL, the zero-width
+    space U+200B, U+2060, U+FEFF, and the direction controls, #1747), each other space (Zs) a plain one, runs of them
+    one; so a name of those alone is empty, and the profile's name is shown instead of a blank heading."""
+    v = "".join(" " if unicodedata.category(c) == "Zs" else c for c in str(v or "")
+                if unicodedata.category(c) not in ("Cc", "Cf") or c in "\t\n\r")
+    return " ".join(v.split())
+
+
+def clean(label, sections, labs, start, end, hours, seen_as=None, profile_name=""):
+    """The link's settings, checked; returns (label, scope). Raises LinkError with what's wrong. seen_as (#1678): the
+    name the link's page is headed by, for a profile named "My records"; kept in the scope (SEEN_AS) only when it's
+    given and isn't the profile's name (profile_name), so otherwise the page says the profile's name as it reads then."""
     label = " ".join(str(label or "").split())
     if len(label) > LABEL_MAX:
         raise LinkError(f"The name can be at most {LABEL_MAX} characters.")
+    seen = _visible(seen_as)
+    if len(seen) > NAME_MAX:
+        raise LinkError(f"The name they'll see can be at most {NAME_MAX} characters.")
     if not isinstance(sections, list) or not sections:
         raise LinkError("Choose at least one section to share.")
     if any(s not in SECTION_IDS for s in sections):
@@ -152,7 +170,10 @@ def clean(label, sections, labs, start, end, hours):
         raise LinkError("The start date is after the end date.")
     if not isinstance(hours, int) or isinstance(hours, bool) or not 1 <= hours <= MAX_HOURS:
         raise LinkError(f"A link can last from an hour to {MAX_HOURS // 24} days.")
-    return label, {"sections": sections, "labs": labs, "from": start, "to": end}
+    scope = {"sections": sections, "labs": labs, "from": start, "to": end}
+    if seen and seen != " ".join(str(profile_name or "").split()):
+        scope[SEEN_AS] = seen
+    return label, scope
 
 
 def _prune(db, pid):
@@ -362,7 +383,8 @@ def _build(db, link, today, section):
     body = records.served(db, pid)
     data = json.loads(body) if body else {}
     events = [e for e in data.get("events") or [] if isinstance(e, dict) and not e.get("hidden")]
-    out = {"profile": _text(link["profile_name"]), "expires": link["expires"], "from": scope["from"], "to": scope["to"],
+    out = {"profile": _text(scope.get(SEEN_AS) or link["profile_name"]),   # (#1678) the name its maker chose, else the profile's
+           "expires": link["expires"], "from": scope["from"], "to": scope["to"],
            "sections": [{"id": s, "label": l, "what": SHORT[s]} for s, l, _ in SECTIONS if s in scope["sections"]]}   # #1375
     want = set(scope["sections"])
 

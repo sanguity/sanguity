@@ -110,7 +110,7 @@ const SG_PAGES = {
      finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],
        ["Sharing", "people", "who sees access"]]},   // (#1166: the Sharing page before, its part now, from its first group: #423, at once)   // (#510: what's done to one, on its own: in the group's, "remove account" and "make owner" found it before Admin's Accounts)
     {id: "links", title: "Share links", icon: "send", part: "Sharing", place: "sharing", has: ["links"], needs: "owner", why: "Share links are made by a profile's owners.",
-     words: "share link doctor clinician provider send revoke expire remove delete new create make qr code"},   // (#510: revoking one)
+     words: "share link doctor clinician provider send revoke expire remove delete new create make qr code name they'll see whose person"},   // (#510: revoking one)
     {id: "calendar", title: "Calendar feed", icon: "calendar", part: "Sharing", place: "sharing", has: ["calendar"], words: "ics subscribe appointments calendar create make turn off stop get new address what each event says minimal full"},
     {id: "summary", title: "Visit summary", icon: "file-text", part: "Sharing", place: "sharing", has: ["summaryIntro", "build", "preview", "sumTicked"],   // sumTicked: from Settings → Dashboard (#402)
      words: "doctor appointment print pdf download questions changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"]]},

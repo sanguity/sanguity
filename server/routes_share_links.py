@@ -2,8 +2,9 @@
 
   GET    /api/profiles/{pid}/links         the profile's links (never their tokens), the sections to choose from and
                                            the profile's lab names (owners)
-  POST   /api/profiles/{pid}/links         {label, sections, labs, from, to, hours}: a new link; its address is in
-                                           the answer, the only time the token exists outside the link (owners)
+  POST   /api/profiles/{pid}/links         {label, sections, labs, from, to, hours, seen_as}: a new link; its address
+                                           is in the answer, the only time the token exists outside the link (owners).
+                                           seen_as: the name its page is headed by (#1678; empty: the profile's)
   DELETE /api/profiles/{pid}/links/{id}    revoke it, at once (owners: any link of the profile, whoever made it)
   POST   /api/share/view                   {"token"}: what the link shows. No session: the token is the credential
                                            {"token", "photo": id}: one of the journal's photos the link shows (#161,
@@ -42,6 +43,7 @@ class LinkIn(BaseModel):
     start: Optional[str] = Field(None, alias="from", max_length=10)
     end: Optional[str] = Field(None, alias="to", max_length=10)
     hours: int = 7 * 24
+    seen_as: Optional[str] = Field(None, max_length=links.NAME_MAX * 2)   # (#1678) the name the link's page is headed by
 
 
 @router.get("/api/profiles/{pid}/links")
@@ -56,7 +58,8 @@ def state(pid: int, s=Depends(user), db=Depends(get_db)):
 def make(pid: int, body: LinkIn, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "owner")
     try:
-        label, scope = links.clean(body.label, body.sections, body.labs, body.start, body.end, body.hours)
+        name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
+        label, scope = links.clean(body.label, body.sections, body.labs, body.start, body.end, body.hours, body.seen_as, name)
         with dbm.transaction(db):
             token, lid = links.create(db, pid, s, label, scope, body.hours)
             activity.log(db, "link", s, pid, {"change": "create", "link": lid, **({"label": label} if label else {}),

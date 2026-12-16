@@ -665,6 +665,57 @@ class ShareLinks(unittest.TestCase):
         self.assertEqual([s["id"] for s in listed["sections"]], [s for s in share_links.SECTION_IDS if s not in measures.IDS and s not in ("journal_photos", "insurance")],
                          "every section, but a measure, the journal's photos (#161) or insurance cards (#1137), only when the profile has some (#225)")
 
+    def test_the_name_they_see(self):   # #1678
+        """The link's page is headed by the name its maker chose for the person ("seen_as"), kept in the link's
+        encrypted scope; spaces collapsed and direction controls left out; at most a profile name's 80 characters; an
+        empty one, or the profile's own name, keeps nothing, and the page is headed by the profile's name as it reads
+        at each view, as a link made before it was asked is."""
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, "My records", owner_id=self.uid["robin"])   # its own: links' MAX_ACTIVE
+        finally:
+            db.close()
+        token, link = self.make(pid=pid, seen_as="  Ana ‮Ruiz  ")
+        self.assertEqual(self.view(token).json()["profile"], "Ana Ruiz")
+        self.assertEqual(link["seenAs"], "Ana Ruiz", "the owners' list says it")
+        db = dbm.connect()
+        try:
+            row = dict(db.execute("SELECT * FROM share_links WHERE id=?", (link["id"],)).fetchone())
+            self.assertNotIn("Ruiz", json.dumps(row), "encrypted, with the rest of the link's choices")
+            self.assertEqual(json.loads(crypto.dec(row["scope"]))["seenAs"], "Ana Ruiz")
+        finally:
+            db.close()
+        for typed in ("", "   ", None, " My  records "):
+            token, link = self.make(pid=pid, seen_as=typed)
+            self.assertEqual(self.view(token).json()["profile"], "My records")
+            self.assertNotIn("seenAs", link, "nothing kept: the profile's name, as it reads at each view")
+        # (review) control and format characters alone (zero-width space, word joiner, BOM, NUL, BEL) are no name: the
+        # profile's, not a blank heading; inside a name they're left out, and another kind of space is a plain one
+        for typed in ("\u200b", "\ufeff\u2060", "\x00\x07", " \u200b \u00a0\u2003 "):
+            r = self.c["robin"].post(f"/api/profiles/{pid}/links", json={"sections": ["visits"], "seen_as": typed}, headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn("seenAs", r.json()["link"], repr(typed))
+            self.assertEqual(self.view(r.json()["path"].split("#", 1)[1]).json()["profile"], "My records", repr(typed))
+        token, link = self.make(pid=pid, seen_as="An\u200ba\u00a0Ru\x07iz\ufeff")
+        self.assertEqual((link["seenAs"], self.view(token).json()["profile"]), ("Ana Ruiz", "Ana Ruiz"))
+        token, _ = self.make(pid=pid, seen_as="x" * 80)
+        self.assertEqual(self.view(token).json()["profile"], "x" * 80)
+        for bad, status in (("x" * 81, 400), ("x" * 500, 422), (["Ana"], 422)):
+            r = self.make(pid=pid, status=status, seen_as=bad)
+            if status == 400:
+                self.assertIn("name they'll see", r.json()["detail"])
+        r = self.c["robin"].post(f"/api/profiles/{pid}/links", content=b'{"sections": ["visits"], "seen_as": "Ana \\ud800"}',
+                                 headers={**H, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 400, "the app's own check of every body's text (main)")
+        token, link = self.make(pid=pid)   # made as before it was asked: nothing kept, headed by the profile's name
+        db = dbm.connect()
+        try:
+            self.assertNotIn("seenAs", json.loads(crypto.dec(db.execute("SELECT scope FROM share_links WHERE id=?", (link["id"],)).fetchone()[0])))
+            db.execute("UPDATE profiles SET name='Ana Ruiz (renamed)' WHERE id=?", (pid,))
+        finally:
+            db.close()
+        self.assertEqual(self.view(token).json()["profile"], "Ana Ruiz (renamed)")
+
     def test_no_cookie_is_set_and_none_is_read(self):
         token, _ = self.make()
         r = self.view(token)

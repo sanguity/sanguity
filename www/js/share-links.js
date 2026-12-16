@@ -5,6 +5,11 @@
    the panel is shown at once, with no button to open it. */
 "use strict";
 const SL_HOURS = [[1, "1 hour"], [24, "1 day"], [72, "3 days"], [168, "7 days"], [720, "30 days"], [2160, "90 days"]];
+/* (#1678) profile names that don't say whose records they are: the form says to put the person's name where the name
+   the link's page is headed by is one of these (the setup build's "My records", server/profiles.py DEFAULT_NAME) */
+const SL_GENERIC = new Set(["my records", "records", "my profile", "profile", "me", "myself", "mine", "default"]);
+const SL_SEEN_MAX = 80;   // the name a link's page is headed by: at most so many characters (server/share_links.py NAME_MAX)
+const slGeneric = name => SL_GENERIC.has(String(name || "").trim().replace(/\s+/g, " ").toLowerCase());
 const SL_STATE = {active: "working", expired: "expired", revoked: "revoked", maker_not_owner: "stopped (its maker is no longer an owner)"};
 
 /* Share links' sentence under its title (#1311, sharing.js's sidebar, o.found): how many links work now and whether any
@@ -116,6 +121,11 @@ function shareLinksPanel(p, {open = false} = {}) {
 
   function form() {
     const label = el("input", {maxlength: 80, placeholder: "Dr. Rivera, or Mum"});
+    // (#1678) the name the link's page is headed by, the profile's to start with; empty: the profile's (the server's)
+    const seenHint = el("small", {class: "muted", id: `sl-seen-${p.id}`, text: "This name doesn't say whose records these are. Put the person's name, so they know."});
+    // (no maxlength: the server's 80 is said if it's passed; the checks find the link's own name as the form's one input[maxlength='80'])
+    const seenLong = el("small", {class: "msg bad", id: `sl-seen-long-${p.id}`, hidden: true, text: `The name they'll see can be at most ${SL_SEEN_MAX} characters.`});   // (the server's words)
+    const seen = el("input", {value: p.name, autocomplete: "off", "aria-describedby": `${seenHint.id} ${seenLong.id}`});
     const checks = info.sections.map(s => ({s, input: el("input", {type: "checkbox", value: s.id, "aria-labelledby": `sl-t-${p.id}-${s.id}`, "aria-describedby": `sl-w-${p.id}-${s.id}`, checked: ["visits", "results", "medications"].includes(s.id)})}));
     const allLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`, checked: true});
     const someLabs = el("input", {type: "radio", name: `sl-labs-${p.id}`});
@@ -138,19 +148,24 @@ function shareLinksPanel(p, {open = false} = {}) {
     function chosen() {
       const sections = checks.filter(c => c.input.checked).map(c => c.s.id);
       const labs = sections.includes("results") && someLabs.checked ? labChecks.filter(c => c.input.checked).map(c => c.n) : [];
-      return {label: label.value.trim(), sections, labs, from: from.value || null, to: to.value || null, hours: +hours.value};
+      return {label: label.value.trim(), seen_as: seen.value.trim(), sections, labs, from: from.value || null, to: to.value || null, hours: +hours.value};
     }
     function explain() {
       const c = chosen();
       labsPart.hidden = !c.sections.includes("results");
       labBox.hidden = !someLabs.checked;
+      // (#1678) as the server keeps it: no control or format characters, spaces one; none left, the profile's name
+      const seenName = c.seen_as.replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\s+/g, " ").trim() || p.name;
+      const long = [...seenName].length > SL_SEEN_MAX;   // a soft cap (in code points, as the server counts): the server refuses it too
+      seenHint.hidden = long || !slGeneric(seenName);
+      seenLong.hidden = !long;
       const ends = when(Date.now() / 1000 + c.hours * 3600);
       const items = checks.filter(x => x.input.checked).map(x => el("li", {},
         el("b", {text: x.s.label}), x.s.id === "results" && someLabs.checked
           ? ` (only ${c.labs.length ? c.labs.map(n => labChecks.find(l => l.n === n)?.label ?? n).join(", ") : "the labs you tick"}): ${x.s.what}` : `: ${x.s.what}`));   // (by their names as shown, #1335)
-      go.disabled = !c.sections.length || (c.sections.includes("results") && someLabs.checked && !c.labs.length);
+      go.disabled = long || !c.sections.length || (c.sections.includes("results") && someLabs.checked && !c.labs.length);
       sees.replaceChildren(el("p", {}, el("b", {text: "Anyone who has this link"}),
-        ` can read, without signing in, the name “${p.name}” and these records ${slRange(c.from, c.to)}` +
+        ` can read, without signing in, the name “${plainText(seenName)}” and these records ${slRange(c.from, c.to)}` +
         `${c.to ? "" : " (including records added later)"}${c.sections.includes("appointments") ? "; appointments only from the day it's opened on" : ""}:`),
         c.sections.length ? el("ul", {}, ...items) : el("p", {class: "muted", text: "Choose at least one section."}),
         el("p", {class: "muted", text: `Nothing else: no documents, no other sections or dates, no settings, no other profile, and nothing ` +
@@ -179,6 +194,7 @@ function shareLinksPanel(p, {open = false} = {}) {
       // the choices, and beside them (#288; under them on a narrower screen) what a holder of the link will see, then Make
       el("div", {class: "share-opts"},
         el("label", {}, "Name, so you know which link it is (only owners see it)", label),
+        el("label", {}, "Name they'll see, at the top of the page", seen), seenHint, seenLong,
         el("fieldset", {class: "share-sections"}, el("legend", {text: "What it shows"}),
           ...checks.map(c => el("label", {class: "check"}, c.input, el("span", {}, el("b", {id: `sl-t-${p.id}-${c.s.id}`, text: c.s.label}), el("span", {class: "muted sl-what", id: `sl-w-${p.id}-${c.s.id}`, text: ` ${c.s.what}`}))))),
         labsPart,
