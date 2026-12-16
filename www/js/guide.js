@@ -43,6 +43,7 @@
   const setGuide = (v, ifUnset = false) => call("settings/user/guide", "PUT", {value: v, if_unset: ifUnset}).catch(() => {});   // a failure only means it opens again
   const records = (pid, hash) => `./?profile=${pid}#${hash}`;
   $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
+  $("#guideWhere").append(exportWhere());   // (#1103) where an export comes from: util.js's one list, Help's too (#1689)
 
   /* ---------------------------------------------------------------- the steps */
   function drawList() {

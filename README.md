@@ -1341,6 +1341,7 @@ www/                index.html (markup), css/tokens.css (the font and colour tok
                     fonts/ (Inter, with its licence),
                     css/app.css (in cascade layers, its head says which), js/*.js (one plain script per tab, loaded in order),
                     login.html, setup.html (first account), guide.html (getting started: a new profile's first records),
+                    help.html (Help, from your menu: what Sanguity is, records in, is my data safe, who to ask),
                     settings.html (Settings: yours, and the install's for admins; account.html and
                     admin.html open their part of it), sharing.html (the profile's page: about it, its settings, its people and how it's shared),
                     sources.html (records coming in: uploads, typing in, the phone, the import history;

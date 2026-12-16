@@ -7,7 +7,8 @@
    - Records tabs: the tabs the profile shows (nav.js's links to them);
    - Pages and settings: every page with a sidebar and every group in it (groups.js, the list those sidebars are drawn
      from), and the parts of a group worth going to by name (Password, Units…): Settings' Install's for admins (#991),
-     Sharing's by the profile's role, as their sidebars list them;
+     Sharing's by the profile's role, as their sidebars list them; Getting started, Household, and Help with its
+     sections (#1689);
    - Labs: the lab names (by the name in the records, the name shown, the panel), opened as a chart on the Labs tab;
    - Events: the Timeline's index (the words its search box finds: an event's title, what it's about, its kind, a lab
      day's results' and tests' names), those the Timeline doesn't hide, each opened in the drawer on the Timeline, most
@@ -257,6 +258,11 @@ const SgPalette = (() => {
           go: card && onRecords ? () => { pickTab(t, view); requestAnimationFrame(() => costJump(card)); } : open(a, t, view, hash)})) : [])];
     });
   }
+  /* (#1689) Help's sections: [its id, its heading, what else it's found by] */
+  const HELP_PARTS = [["about", "What is Sanguity?", "about how it works self-hosted own server"],
+    ["records", "Getting your records in", "patient portal portals mychart epic export download apple health blue button medicare va claims upload import records in"],
+    ["safe", "Is my data safe?", "safety privacy private secure security encrypted encryption key who can see share links tracking outside connections"],
+    ["ask", "Who can I ask?", "contact support admin question questions report a problem github issue"]];
   /* the pages (not the one you're on) and, when something's typed, their groups and named parts; at: what else a
      search takes as their place's name (groups.js place: You's "account", Install's "admin", #991) */
   function pages(all) {
@@ -280,6 +286,10 @@ const SgPalette = (() => {
     }
     if (page !== "household.html" && (ME?.profiles || []).filter(x => !x.demo).length >= 2) out.push({icon: sgIcon("household"), title: "Household", ctx: "Page", words: "household family everyone today", go: () => { location.href = "household.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
     if (page !== "guide.html") out.push({icon: sgIcon("guide"), title: "Getting started", ctx: "Page", words: "guide first records", go: () => { location.href = "guide.html" + (pid() ? "?profile=" + encodeURIComponent(pid()) : ""); }});
+    // (#1689) Help, and once something's typed its sections, each opened on its heading (help.js)
+    const help = {page: "help.html", profile: true};
+    if (page !== "help.html") out.push({icon: sgIcon("help"), title: "Help", ctx: "Page", words: "questions how does it work support faq", go: () => goTo(help, "")});
+    if (all) for (const [id, title, words] of HELP_PARTS) out.push({icon: sgIcon("help"), title, ctx: "Help", words, here: page === "help.html", go: () => goTo(help, id, true)});
     return out;
   }
   /* the labs: null while another page's are still on their way */

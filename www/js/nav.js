@@ -5,7 +5,7 @@
    today's (a dose, a journal entry, a home reading) and records in (what's waiting for you, #283; upload, connect, type
    in, a Health Link). The person's own menu: Settings (#991: yours and, for admins, the server's, in
    one page; "backups late" beside it for an admin: nav.js asks the API itself, #200), Getting started (the first-run
-   guide, #199), the light/dark toggle, log out. The items keep the ids the pages
+   guide, #199), Help (#1689), the light/dark toggle, log out. The items keep the ids the pages
    already use (#importLink, #journalBtn, #settingsLink, #theme, #logout, #who, #profile, #tab-labs), so each page's
    script sets them up as before; nav.js only builds the bar and its menus (menuWire, below). At 1100 px or wider the
    bar is a sidebar down the left instead (SIDE, below; app.css), with Manage's links too, and from 701 to 1099 px that
@@ -543,6 +543,7 @@ const SgNav = (() => {
   const user = menu("userMenu", "", "", [
     link("settings.html#you", "settings", "Settings", {id: "settingsLink"}),
     link("guide.html", "guide", "Getting started", {id: "guideLink"}),   // the first-run guide, any time (#199)
+    link("help.html", "help", "Help", {id: "helpLink"}),   // what Sanguity is, records in, is my data safe, who to ask (#1689)
     action("theme", "theme", "Dark mode"),
     sep(),
     action("logout", "logout", "Log out"),

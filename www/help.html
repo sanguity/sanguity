@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Help · Sanguity</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cstyle%3E@media (prefers-color-scheme:dark){.d{fill:%23b4485e}}%3C/style%3E%3Cpath class='d' d='M32 7C35.5 14 53 24.5 53 38.5a21 21 0 0 1-42 0C11 24.5 28.5 14 32 7Z' fill='%238a2438'/%3E%3Cpath d='M18 43.5h5.5l4.5-9 5.5 15 4-9h8' fill='none' stroke='%23fbf4f1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#3a0f1b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b0a10" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sanguity">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/theme.js"></script>
+</head>
+<body class="acct-page">
+<header class="topbar" data-profile>
+  <p class="brand-name"><svg class="brand" viewBox="9 5 46 56" aria-hidden="true"><path class="brand-drop" d="M32 7C35.5 14 53 24.5 53 38.5a21 21 0 0 1-42 0C11 24.5 28.5 14 32 7Z"/><path class="brand-line" d="M19 43h5l4.5-9 5 15 4-9h6.5" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle class="brand-dot" cx="44" cy="40" r="3.4"/></svg>Sanguity</p>
+</header>
+<!-- Help (#1689): what Sanguity is, getting records in, whether the data is safe and who to ask, in plain words, from
+     your menu. Every word is here but the export list, util.js exportWhere's (the guide's step 2 shows the same one);
+     help.js signs in, fills that list and focuses a section's heading when the address names it. What "Is my data
+     safe?" says is what the code does (README's Privacy and security, docs/security-review.md): change them together.
+     The demo serves no Sources page, so its links (data-nodemo) aren't shown there. -->
+<main class="acct help" id="help">
+  <div class="card warn" id="insecure" role="alert" hidden></div>
+  <div class="page-hd page-hd-sm"><h1 class="page-title">Help</h1></div>
+  <p class="hint">Answers to the questions people ask most, in plain words.</p>
+
+  <section class="card" id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle" tabindex="-1">What is Sanguity?</h2>
+    <p>Sanguity is a private place for your own health records, and those of people you look after: lab results, visits,
+      medications, documents, and readings from a phone, watch or scale, all in one place.</p>
+    <p>It runs on your own server: one that you, or someone in your household, set up and look after. There's no
+      Sanguity company or website that holds your records.</p>
+    <p>Sanguity shows what your records say. It doesn't give medical advice: your doctor or care team can tell you what a
+      result means for you.</p>
+  </section>
+
+  <section class="card" id="records" aria-labelledby="recordsTitle">
+    <h2 id="recordsTitle" tabindex="-1">Getting your records in</h2>
+    <p>Most patient portals and health apps let you download your records as a file, called an export. Bring that file
+      here, and Sanguity reads the records in it.</p>
+    <h3>Where do I get an export?</h3>
+    <div id="helpWhere"></div>
+    <p data-nodemo>Then upload it under <a href="sources.html#upload" data-carry>Sources → Upload files</a>. No export? Type results
+      in from paper under <a href="sources.html#manual" data-carry>Sources → Type records in</a>. Only a profile's owners
+      and editors can add records to it.</p>
+    <p><a href="guide.html" data-carry>Getting started</a> takes you through the first records one step at a time.</p>
+  </section>
+
+  <section class="card" id="safe" aria-labelledby="safeTitle">
+    <h2 id="safeTitle" tabindex="-1">Is my data safe?</h2>
+    <ul>
+      <li>Your records stay on the server that runs Sanguity. Sanguity has no tracking, and sends nothing about you to
+        the people who make it.</li>
+      <li>Records, documents and settings are stored encrypted. Without the server's encryption key, a copy of its data
+        or a backup can't be read. Whoever looks after the server keeps that key.</li>
+      <li>Sanguity contacts other websites only for something a person here turns on or confirms, such as checking for
+        new versions or opening a Health Link you paste. An admin can see each one, and turn it off, under Settings →
+        Install → Outside connections.</li>
+      <li>Only the accounts a profile is shared with can open it: even an admin can't open one that isn't shared with
+        them. A profile's owners choose who, on the profile's page under Sharing.</li>
+      <li>A share link exists only when a profile's owner makes one. It shows only the parts they choose, stops working
+        when it expires or is revoked, and each time it's opened is in the profile's activity.</li>
+      <li>Who opened a profile's records and documents, and when, is in its activity, for its owners to see.</li>
+      <li>Two-factor sign-in (Settings → Sign-in and security) means a stolen password alone can't sign in.</li>
+    </ul>
+    <p>How well the server itself is protected, such as its network, HTTPS away from home and its backups, is up to
+      whoever set it up.</p>
+  </section>
+
+  <section class="card" id="ask" aria-labelledby="askTitle">
+    <h2 id="askTitle" tabindex="-1">Who can I ask?</h2>
+    <p>For your account, signing in, or a profile you expected to see: ask whoever set up Sanguity for your household,
+      or an admin here.</p>
+    <p>To see someone else's records, ask one of that profile's owners to share it with you.</p>
+    <p>For what a result means, ask your doctor or care team.</p>
+    <p>Something not working? <a href="settings.html#report">Report a problem</a> makes a report you can attach to a new
+      issue on <a href="https://github.com/sanguity/sanguity/issues" target="_blank" rel="noopener noreferrer">Sanguity's
+      issues page on GitHub <svg class="icon i-external-link" aria-hidden="true" focusable="false"><use href="icons/sprite.svg#i-external-link"/></svg><span
+      class="vh"> (opens in a new tab)</span></a>. Issues there are public: don't put names or health details in one.</p>
+  </section>
+</main>
+<script src="js/util.js"></script>
+<script src="js/pwa.js"></script>
+<script src="js/offline-page.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/help.js"></script>
+</body>
+</html>

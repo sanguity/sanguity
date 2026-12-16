@@ -2521,4 +2521,5 @@ if SERVES_PAGES:
 # (#1188) the pages nginx.conf serves by name, the app's too where it serves www/ (tests/test_server_settings.py keeps
 # the two alike)
 PAGES = ("index.html", "login.html", "setup.html", "account.html", "import.html", "settings.html", "providers.html", "connect.html",
-         "summary.html", "share.html", "admin.html", "sources.html", "sharing.html", "guide.html", "household.html")
+         "summary.html", "share.html", "admin.html", "sources.html", "sharing.html", "guide.html", "household.html",
+         "help.html")

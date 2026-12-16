@@ -1553,6 +1553,18 @@ function guideBar(says, after) {
   return {step, again: to, say: t => { words.textContent = t; }};
 }
 
+/* where an export comes from, for someone who hasn't one yet (#1103): the one list the getting-started guide's step 2
+   (its "Where do I get an export?", guide.js) and Help's Getting your records in (help.js, #1689) both show */
+function exportWhere() {
+  const li = (name, ...rest) => el("li", {}, el("b", {text: name}), ...rest);
+  return el("ul", {},
+    li("MyChart", " (and other patient portals): on its website, look for Download My Record or Share My Record (often under Document Center), and upload the zip it gives you."),
+    li("Apple Health", ", on an iPhone: in the Health app, tap your picture, then Export All Health Data, and upload the zip it makes."),
+    li("Blue Button", ": Medicare, the VA and many health plans offer a download of your records by that name on their websites."),
+    li("Insurance claims", ", for Costs: your insurer's website may offer your claims as a file: UnitedHealthcare's or Blue Cross Blue Shield's claims.json, an EOB spreadsheet (CSV), or Blue Button claims."),
+    li("Payments", ", for Costs: a spreadsheet (CSV) of what you paid for care, with a date, who was paid and the amount, downloaded yourself from a bank, card, HSA provider or budgeting app. Sanguity doesn't connect to them."));
+}
+
 /* the browser's local time, as the server takes it: YYYY-MM-DDTHH:MM:SS, for the offer on an upload's card
    (import-jobs.js, #1863). doc-add.js keeps its own docAddAt, the same, because its tests run that file on its own */
 function sgLocalAt(d = new Date()) {
