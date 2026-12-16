@@ -15365,13 +15365,17 @@ def main():
                 : s.id === 'share-costs' ? 'tbody td:nth-child(2)' : 'tbody td')].map(td => td.textContent.trim())]]))""")
                 hp581.close()
                 # (#1375: the page says a short line, so each section's long line is read from the owner's form, as #576's)
-                fp581 = strict.context.new_page()
-                fp581.goto(f"{base}/sharing.html?profile={pid581}#links")
-                fp581.locator("#links .share-links button", has_text="New share link").click()
-                fp581.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
-                form581 = fp581.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-form .share-sections label')]
+                fc581 = browser.new_context(viewport={"width": 1400, "height": 900})
+                try:
+                    fc581.add_cookies([c for c in strict.context.cookies() if c["name"] == "sg_session"])
+                    fp581 = fc581.new_page()
+                    fp581.goto(f"{base}/sharing.html?profile={pid581}#links")
+                    fp581.locator("#links .share-links button", has_text="New share link").click()
+                    fp581.wait_for_selector("#links .share-form .share-sections label", timeout=10000)
+                    form581 = fp581.evaluate("""Object.fromEntries([...document.querySelectorAll('#links .share-form .share-sections label')]
           .map(l => [l.querySelector('input').value, l.querySelector('.muted').textContent.trim()]))""")
-                fp581.close()
+                finally:
+                    fc581.close()
             finally:
                 drop_profile([], pid581)   # (strict's requests for it awaited, hp581 and fp581 closed)
             KINDS581 = [   # (section, a cell its page shows, the words of its line that name it)
