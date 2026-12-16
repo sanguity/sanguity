@@ -222,14 +222,26 @@ def status(db, pid, request_host=""):
     legacy = row is None and first_profile(db) == pid and legacy_in_use(db)
     wrote = receiver_wrote(row, legacy)
     path = _upload_path(row, legacy)
-    try:
-        seen = os.path.getmtime(path) if path else None
-    except OSError:
-        seen = None
+    seen = _seen(path)
     return {"has_secret": row is not None, "masked": mask(row["secret"]) if row else None,
             "created": row.get("created") if row else None, "legacy": legacy, "addresses": addresses(request_host),
             "ready": ready(), "last": None if seen is None else int(seen),
             "receiver_wrote": wrote, "mismatch": wrote is not None and (seen is None or wrote > seen + MISMATCH_GRACE)}
+
+
+def _seen(path):
+    try:
+        return os.path.getmtime(path) if path else None
+    except OSError:
+        return None
+
+
+def received(db, pid):
+    """(#1686) When the phone last sent this profile readings, as Sources → Phone and watch says it (status's "last"),
+    for the records page's sidebar too, so the two say one time; None before its first upload or without a phone."""
+    row = _row(db, pid)
+    seen = _seen(_upload_path(row, row is None and first_profile(db) == pid and legacy_in_use(db)))
+    return None if seen is None else int(seen)
 
 
 def _upload_path(row, legacy):

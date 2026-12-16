@@ -2056,6 +2056,7 @@ def profile_watch(pid: int, s=Depends(user), db=Depends(get_db)):
     hrzones.annotate(summary, have.get("person.birthDate") or "", have.get("person.maxHr") or 0)
     from . import targets   # #234: time in the person's own CGM range, by day; the counts by mg/dL stay here
     targets.annotate(summary, have.get("person.targets") or {})
+    summary["received"] = watch_keys.received(db, pid)   # (#1686) the phone's last upload, as Sources says it
     return Response(json.dumps(summary, separators=(",", ":")).encode(), media_type="application/json")
 
 

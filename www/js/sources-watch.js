@@ -271,9 +271,11 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
         "Each profile has its own secret, so each person's phone uploads to their own profile. Readings are split into days in the phone's own time zone."),
       el("p", {class: "w-live", id: "watchLive"}),
       got ? picture() : null,
-      st.ready ? null : el("p", {class: "msg bad"}, "The watch receiver isn't ready for this profile's own secret yet: ",
-        ...(admin ? ["it needs a folder for the receiver's secrets on the server (", ...guide(")."), ""] : ["ask your admin to finish setting it up."]),
-        " Uploads with a secret made here won't be taken until then."),
+      /* (#1686) the receiver not ready (the server says only ready: false; the words are the page's): an admin reads
+         what's missing and where it's explained; anyone else, who can fix it, with nothing about the server */
+      st.ready ? null : el("p", {class: "msg bad"}, ...(admin ? ["The watch receiver isn't ready yet: it needs a folder for its secrets on the server (",
+        ...guide(")."), " Until then, uploads with a secret made here aren't taken."]
+        : ["Whoever set up Sanguity needs to finish phone setup before a phone can send readings here."])),
       el("details", {class: "more w-setup", id: "watchSetup", open: got ? null : ""},
         el("summary", {text: got ? "Set up again" : "Setting it up"}),
         el("div", {class: "w-pick"}, el("span", {id: "watchOsLbl", text: "Set up on"}), pick),

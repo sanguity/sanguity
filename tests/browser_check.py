@@ -13222,6 +13222,105 @@ def text_size_1688_check(check, browser, base, cookies):
     return errs
 
 
+def phone_words_1686_check(check, browser, base, cookies):
+    """(#1686) Sources → Phone and watch with the watch receiver not ready (no folder for its secrets on the server):
+    an editor who isn't an admin reads one plain sentence, who can fix it, with no folder and no README in it (and a
+    viewer has no Phone and watch card at all); an admin reads what's missing and where it's explained, the README's
+    section linked. And one date for the phone's last readings: the records page's sidebar ("Watch and scale synced …")
+    says the time Phone and watch says it received them (#watchLast), not the summary's own last_payload, which a
+    summary written again keeps from before. Profile 1's summary dated two hours back for it, put back at the end.
+    Returns script errors."""
+    errs = []
+    from server import db as dbm, security
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    ename, epw, sdb, editor, c2 = "ed1686", "an editor's long passphrase 1686", None, None, None
+    summary = os.path.join(TMP, "watch", "daily.json")
+    was = os.stat(summary) if os.path.isfile(summary) else None
+    unready = lambda route: route.fulfill(response=route.fetch(), json={**route.fetch().json(), "ready": False})
+    msg = "(p => p ? [p.textContent.replace(/\\s+/g, ' '), [...p.querySelectorAll('a')].map(a => a.getAttribute('href'))] : null)(document.querySelector('#watch .msg.bad'))"
+    try:
+        # ---- an admin: the detail, and where it's explained
+        page.route("**/watch/receiver", unready)
+        page.goto(base + "/sources.html?profile=1#phone")
+        page.wait_for_selector("#watch .msg.bad", timeout=10000)
+        admin = js(msg)
+        page.unroute("**/watch/receiver")
+        check("Phone and watch, the receiver not ready (#1686): an admin reads what's missing (a folder for the receiver's "
+              "secrets) and where it's explained, the README's section linked",
+              admin is not None and "folder" in admin[0] and "README" in admin[0]
+              and admin[1] == ["https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data"], admin)
+        # ---- an editor who isn't an admin: one plain sentence, who can fix it
+        sdb = dbm.connect()
+        stale = sdb.execute("SELECT id FROM users WHERE username=?", (ename,)).fetchone()
+        if stale:   # (one a run before left behind)
+            for t in ("sessions", "settings", "memberships"):
+                sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (stale["id"],))
+            sdb.execute("DELETE FROM users WHERE id=?", (stale["id"],))
+        editor = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (ename, security.hash_password(epw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'editor')", (editor,))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errs.append(str(e)))
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", ename)
+        p2.fill("#p", epw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.route("**/watch/receiver", unready)
+        p2.goto(base + "/sources.html?profile=1#phone")
+        p2.wait_for_selector("#watch .msg.bad", timeout=10000)
+        plain = p2.evaluate(msg)
+        check("…an editor who isn't an admin reads one plain sentence: whoever set up Sanguity needs to finish phone setup; "
+              "no folder, no README, no link (#1686)",
+              plain is not None and plain[0] == "Whoever set up Sanguity needs to finish phone setup before a phone can send readings here."
+              and not plain[1] and not any(w in plain[0].lower() for w in ("readme", "folder", "server", "secret", "receiver")), plain)
+        p2.unroute("**/watch/receiver")
+        # ---- one date for the phone's last readings: the summary written two hours ago, its last_payload what it was
+        if was is None:
+            check("…(profile 1 has the phone's summary, for the dates, #1686)", False, summary)
+        else:
+            at = int(check_now().timestamp()) - 7200   # (#1751: two hours before the page's now)
+            os.utime(summary, (at, at))
+            page.goto(base + "/sources.html?profile=1#phone")
+            page.reload()   # (the same address as above: a new load, for the new time)
+            page.wait_for_selector("#watch #watchLast[title]", timeout=10000)
+            src = js("[document.getElementById('watchLast').textContent, document.getElementById('watchLast').title, fmtDT(" + str(at * 1000) + ")]")
+            page.goto(base + "/?profile=1#overview")
+            page.wait_for_function("typeof booted !== 'undefined' && booted && WATCH", timeout=20000)
+            side = js(f"""(ms => [document.querySelector('.side-sync').hidden, document.querySelector('.side-sync').textContent,
+                'Watch and scale synced ' + (isoDay(ms) === zToday() ? 'today, ' + fmtTime(ms) : fmtDT(ms)),
+                document.getElementById('meta').textContent.replace(/\\u00a0/g, ' '), fmtDT(ms)])({at * 1000})""")
+            check("…the records page's sidebar says when the phone's readings came as Phone and watch does: “Received 2 h ago” "
+                  "there, the same time in the sidebar and the page's foot, not the summary's own older date (#1686)",
+                  src[0] == "Received 2 h ago" and src[1] == src[2] and side[0] is False and side[1] == side[2]
+                  and ("watch synced " + side[4].replace("\u00a0", " ")) in side[3], [src, side])
+    except Exception as e:
+        check("Phone and watch's words and dates (#1686) ran", False, stopped(e))
+    finally:
+        if was is not None:
+            os.utime(summary, ns=(was.st_atime_ns, was.st_mtime_ns))
+        if c2 is not None:
+            c2.close()
+        if editor is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (editor,))
+                sdb.execute("DELETE FROM users WHERE id=?", (editor,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  phone_words_1686_check: couldn't remove the editor's account: {e}")
+        if sdb is not None:
+            sdb.close()
+        ctx.close()
+    return errs
+
+
 def main():
     t0, sections = time.monotonic(), sections_of_main()   # (read before the file can change under a long run)
     srv, base = start_app()
@@ -39648,6 +39747,8 @@ def main():
                   and needs1429[2].startswith("You'll need the Life Dashboard app (US$5.99 once from the App Store)")
                   and "isn't ready" in needs1429[3][0] and "setup guide" not in needs1429[3][0]
                   and needs1429[3][1] == "https://github.com/sanguity/sanguity#connecting-a-phone-watch-and-scale-data", needs1429)
+            errs1686 = phone_words_1686_check(check, browser, base, page.context.cookies())   # (#1686) who can fix an unready receiver; one date for the phone's last readings
+            check("…and no script fails there (#1686)", not errs1686, errs1686)
             # (#1619) the receiver wrote an upload the app can't see (its watch folder another than the receiver's): said
             # in words, with when, the likely cause and what to check, in place of the usual line; a normal setup, nothing
             page.reload()
