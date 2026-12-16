@@ -9925,7 +9925,7 @@ def costs_empty_note_1765_check(check, browser, base, cookies):
     finally:
         if pid:
             try:
-                page.goto(base + "/sources.html")
+                page.goto(base + "/sources.html?profile=1")   # (flake) not on the profile being deleted: its own requests would 404 as it goes
                 page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
@@ -10083,7 +10083,7 @@ PDF_PAGES1400_JS = """src => fetch(src.split('#')[0]).then(r => r.arrayBuffer())
 
 def docs1400_console(page, errs, seen):
     """The console's errors to errs, but for the two refusals' lines of a request to …/documents/ (the Add, or a
-    Delete), counted in seen ({status: count}) instead."""
+    Delete), counted in seen ({status: count}) instead; any other refused request named in errs (docs_refused)."""
     def on(m):
         if m.type != "error":
             return
@@ -10094,6 +10094,8 @@ def docs1400_console(page, errs, seen):
         else:
             seen[status] = seen.get(status, 0) + 1
     page.on("console", on)
+    # the refused request named, but for those same two refusals (counted above from their console lines)
+    docs_refused(page, errs, lambda r: r.status in DOCS1400_EXPECTED and re.search(r"/api/profiles/\d+/documents/", r.url) is not None)
 
 
 def pdf1400(words):
@@ -10545,7 +10547,7 @@ def documents_add_how_1400_check(check, browser, base, cookies):
     finally:
         if pid:
             try:
-                page.goto(base + "/sources.html")
+                page.goto(base + "/sources.html?profile=1")   # (flake) not on the profile being deleted: its own requests would 404 as it goes
                 page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
@@ -10821,7 +10823,10 @@ def docs1401_profile(page, base, name, titles, held):
 def docs1401_gone(page, base, pid, name):
     """The profile docs1401_profile made, deleted (its name confirmed). Sent by the page's context with its session, not
     from a page: a page opened for it starts loading that profile's settings, imports and jobs, and the delete landing
-    first made them 404s the check counts as script errors (a race #1902's CI met three times)."""
+    first made them 404s the check counts as script errors (a race #1902's CI met three times). Every page of the context
+    is left first (for about:blank), so none still on that profile has a request to it in flight as it goes."""
+    for p in page.context.pages:
+        p.goto("about:blank")
     r = page.request.delete(f"{base}/api/profiles/{pid}", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
                             data=json.dumps({"confirm_name": name}))
     if not r.ok:
@@ -10834,10 +10839,16 @@ def docs1401_console(page, errs):
     the server takes)."""
     page.on("pageerror", lambda e: errs.append(str(e)))
     page.on("console", lambda m: errs.append(f"console error: {m.text}") if m.type == "error" else None)
-    # which request failed: Chromium's "Failed to load resource" line doesn't say (a flake on #1902's CI showed only
-    # that); a refused request is a console error too, so this names it and never fails a run that passed before
+    docs_refused(page, errs)
+
+
+def docs_refused(page, errs, expected=lambda r: False):
+    """Each refused request (status 400 or over) the page gets, named in errs as “refused: <status> <method> <path>”,
+    but those expected(response) says the check meant. Chromium's "Failed to load resource" console line doesn't say
+    which request it was (a flake on #1902's CI showed only that, and one on #1915's in Add documents' choice of how);
+    a refused request is a console error too, so this names it and never fails a run that passed before."""
     page.on("response", lambda r: errs.append(f"refused: {r.status} {r.request.method} {urllib.parse.urlsplit(r.url).path}")
-            if r.status >= 400 else None)
+            if r.status >= 400 and not expected(r) else None)
 
 
 DOCS1401_ROWS = "[...document.querySelectorAll('#docList .doc-row')].map(b => docRows().find(r => r.doc === b.dataset.doc).e.title)"
@@ -12751,6 +12762,8 @@ def settled_aside_1888_check(check, browser, base, cookies):
     finally:
         if pid:
             try:
+                page.goto(base + "/sources.html?profile=1")   # (flake) not on the profile being deleted: its own requests would 404 as it goes
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
             except Exception as e:
                 check("…(#1888) its profile deleted", False, stopped(e))
