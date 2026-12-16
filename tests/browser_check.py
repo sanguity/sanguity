@@ -8216,6 +8216,213 @@ def med_longname_check(check, browser, base, cookies):
     return errs
 
 
+def med_add_form_check(check, browser, base, cookies):
+    """(#1683) Add a medication, a new one: no stop fields until "It has stopped" is ticked (from the keyboard, focus kept
+    on it, they follow it), its Status Active, its How often the schedule's own fields (empty); Edit of one shows the stop
+    fields as before. Added with How often filled in: the medication and its schedule line, the same line Add a schedule
+    makes; without: the medication alone, no schedule sent. A schedule refused after the medication saved: said, the
+    medication added, its New schedule open with what was typed, to try again. At 375 px the form fits. Removes what it
+    added. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    names = ["Oftenmed 1683", "Plainmed 1683", "Failmed 1683", "Heldmed 1683", "Reloadmed 1683", "Lostmed 1683"]
+    posts = []
+    page.on("request", lambda r: posts.append(r.url) if r.method == "POST" and r.url.endswith("/medications/reminders") else None)
+    SHOWN = """() => { const f = document.querySelector('#dbody form.jform'); if (!f) return null;
+      return {labels: [...f.querySelectorAll('label, legend, button')].filter(x => x.checkVisibility()).map(x => x.textContent.trim()),
+        status: f.querySelector('select[id^=mm-status-]')?.value, title: document.getElementById('dtitle').textContent}; }"""
+
+    def add_form():
+        js("closeDrawer({force: true})")
+        page.click("#view-medications button:text-is('Add a medication')")
+        page.wait_for_selector("#dbody form.jform [id^=mm-name-]", timeout=10000)
+    try:
+        page.goto(base + "/?profile=1#medications")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        add_form()
+        new = js(SHOWN)
+        check("Add a medication (#1683): no Stopped, Stopped today or Why it stopped until “It has stopped”; Status Active; How often's "
+              "times of day there, empty",
+              new and not any(x in new["labels"] for x in ("Stopped (optional)", "Stopped today", "Why it stopped (optional)"))
+              and "It has stopped" in new["labels"] and new["status"] == "Active" and "How often (optional)" in new["labels"]
+              and js("[...document.querySelectorAll('#dbody form .mr-times input[type=time]')].map(i => i.value)") == [""], new)
+        page.focus("#dbody form.jform input[type=checkbox][id^=mm-stopped-]")
+        page.keyboard.press("Space")
+        page.wait_for_timeout(200)
+        ticked = js(SHOWN)
+        order = js("""() => { const box = document.activeElement, stop = document.querySelector('#dbody [id^=mm-stop-]');
+          return [box.id.startsWith('mm-stopped-'), box.checked, !!(box.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING),
+            document.querySelector('#dbody .mm-often')?.checkVisibility() ?? null]; }""")
+        page.keyboard.press("Tab")
+        next_ = js("document.activeElement.id")
+        check("…“It has stopped” ticked from the keyboard: Stopped, Stopped today and Why it stopped shown after it, focus kept on it and Tab "
+              "goes to the Stopped date; How often hidden (a stopped one has no schedule)",
+              all(x in ticked["labels"] for x in ("Stopped (optional)", "Stopped today", "Why it stopped (optional)")) and order == [True, True, True, False]
+              and next_.startswith("mm-stop-"), [ticked, order, next_])
+        page.set_viewport_size({"width": 375, "height": 800})
+        page.wait_for_timeout(300)
+        bad = phone_fits(page, "Add a medication, It has stopped, 375 px")
+        js("document.querySelector('#dbody [id^=mm-stopped-]').click()")
+        page.wait_for_timeout(200)
+        bad += phone_fits(page, "Add a medication, 375 px")
+        check("…the form fits 375 px, with and without “It has stopped”", not bad, bad[:6])
+        page.set_viewport_size({"width": 1400, "height": 900})
+        js("closeDrawer({force: true})")
+        js("() => medEditForm(MEDS.find(m => !m.own && mrCurrent(m)))")
+        page.wait_for_selector("#dbody form.jform [id^=mm-name-]", timeout=10000)
+        edit = js(SHOWN)
+        check("…Edit of a medication shows Stopped, Stopped today and Why it stopped as before, no “It has stopped”, no How often; "
+              "its Route after Dose, as before (round 1)",
+              edit and all(x in edit["labels"] for x in ("Stopped (optional)", "Stopped today", "Why it stopped (optional)"))
+              and "It has stopped" not in edit["labels"] and "How often (optional)" not in edit["labels"]
+              and edit["labels"].index("Route (optional)") == edit["labels"].index("Dose and instructions (optional)") + 1, edit)
+        # (round 1) a Status picked by hand is kept as the box is ticked and unticked; left as it started, the box sets
+        # Stopped and takes it back; ticked with Active picked by hand, asked, Change it adds nothing
+        add_form()
+        box, sel = "#dbody [id^=mm-stopped-]", "#dbody select[id^=mm-status-]"
+        st = [js("document.querySelector('#dbody select[id^=mm-status-]').value")]
+        page.click(box); st.append(js("document.querySelector('#dbody select[id^=mm-status-]').value"))
+        page.click(box); st.append(js("document.querySelector('#dbody select[id^=mm-status-]').value"))
+        page.select_option(sel, "On hold")
+        page.click(box); st.append(js("document.querySelector('#dbody select[id^=mm-status-]').value"))
+        page.click(box); st.append(js("document.querySelector('#dbody select[id^=mm-status-]').value"))
+        page.click(box)
+        page.select_option(sel, "Stopped"); page.click(box); st.append(js("document.querySelector('#dbody select[id^=mm-status-]').value"))
+        page.click(box); page.select_option(sel, "Active")
+        page.fill("#dbody [id^=mm-name-]", "Askmed 1683")
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        asked = js("document.querySelector('dialog.sg-ask[open]').innerText")
+        page.click("dialog.sg-ask[open] button:text-is('Change it')")
+        page.wait_for_timeout(300)
+        check("…Status: the box sets Stopped and takes it back only while Status is as it started; one picked by hand (On hold, Stopped) is kept "
+              "as it's ticked and unticked; ticked with Active picked by hand, it asks, and Change it adds nothing, focus on Status (round 1)",
+              st == ["Active", "Stopped", "Active", "On hold", "On hold", "Stopped"] and "Status says Active" in asked
+              and js("MEDS.some(m => m.name === 'Askmed 1683')") is False and js("document.activeElement.id").startswith("mm-status-"), [st, asked])
+        # (round 1) How often changed only in its days: not dropped unsaid, asked for a time, nothing added
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", "Daysmed 1683")
+        page.click("#dbody form .mr-days button:text-is('Sat')")
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_timeout(500)
+        days = js("[document.querySelector('#dbody .edit-msg').textContent, MEDS.some(m => m.name === 'Daysmed 1683'), document.activeElement.type]")
+        check("…How often changed only in its days isn't dropped unsaid: it asks for a time of day, focus there, nothing added (round 1)",
+              days == ["Give at least one time of day.", False, "time"], days)
+        # added with How often: the medication and its line
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", names[0])
+        page.fill("#dbody form .mr-times input[type=time]", "08:00")
+        page.fill("#dbody form .mr-times input[aria-label='Amount at time 1']", "1")
+        page.fill("#dbody form .mr-times input[aria-label='Unit at time 1']", "tablet")
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("n => { const m = MEDS.find(m => m.name === n); return m && (DATA.reminders || []).some(r => r.med === m.key); }", arg=names[0], timeout=15000)
+        page.wait_for_timeout(400)
+        often = js("""n => { const m = MEDS.find(m => m.name === n), r = DATA.reminders.filter(r => r.med === m.key);
+          return [r.map(r => [r.times, r.amounts, r.days.length, r.from, r.until, r.asneeded]), document.getElementById('dtitle').textContent,
+            document.getElementById('dbody').textContent.includes(mrSays(r[0])), zToday()]; }""", names[0])
+        check("…added with How often filled in: the medication and its schedule line (08:00, 1 tablet, every day, from today), its drawer listing it",
+              often[0] == [[["08:00"], [{"amount": 1, "unit": "tablet"}], 7, often[3], None, False]] and often[1] == names[0] and often[2], often)
+        # without: the medication alone, nothing sent to the schedule
+        n_posts = len(posts)
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", names[1])
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("n => MEDS.some(m => m.name === n)", arg=names[1], timeout=15000)
+        page.wait_for_timeout(500)
+        plain = js("""n => { const m = MEDS.find(m => m.name === n); return [(DATA.reminders || []).filter(r => r.med === m.key).length,
+          document.getElementById('dtitle').textContent, document.getElementById('sgStatus').textContent]; }""", names[1])
+        check("…added without How often: the medication alone, no schedule sent, its drawer open, said as before",
+              plain[:2] == [0, names[1]] and len(posts) == n_posts and f"{names[1]} added." in plain[2], [plain, posts[n_posts:]])
+        # the schedule refused after the medication saved: said, the medication there, its New schedule open with the time typed
+        page.route("**/medications/reminders", lambda route: route.fulfill(status=400, content_type="application/json",
+                   body='{"detail": "Refused for the check (1683)."}') if route.request.method == "POST" else route.continue_())
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", names[2])
+        page.fill("#dbody form .mr-times input[type=time]", "21:30")
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("n => MEDS.some(m => m.name === n) && document.getElementById('dtitle').textContent === 'New schedule'", arg=names[2], timeout=15000)
+        page.wait_for_timeout(300)
+        fail = js("""() => [document.getElementById('dsub').textContent, document.querySelector('#dbody .edit-msg').textContent,
+          [...document.querySelectorAll('#dbody form .mr-times input[type=time]')].map(i => i.value)]""")
+        check("…a schedule refused after the medication saved: said plainly, the medication added, its New schedule open with what was typed, to try again",
+              fail[0] == names[2] and "added" in fail[1] and "schedule" in fail[1] and "Refused for the check (1683)." in fail[1] and fail[2] == ["21:30"], fail)
+        page.unroute("**/medications/reminders")
+        page.click("#dbody button:text-is('Add to schedule')")
+        page.wait_for_function("n => { const m = MEDS.find(m => m.name === n); return (DATA.reminders || []).some(r => r.med === m.key); }", arg=names[2], timeout=15000)
+        check("…and Add to schedule there saves it", True)
+        # (round 1) the medication's save held; meanwhile a journal entry opened and typed in: once both are saved, that
+        # drawer and its words are untouched, and only one announcement says it
+        js("""() => { const f = window.fetch; window.held1683 = null; window.fetch = (u, o) => String(u).endsWith('/medications/own') && o?.method === 'POST'
+          ? new Promise(go => { window.held1683 = () => go(f(u, o)); }) : f(u, o); }""")
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", names[3])
+        page.fill("#dbody form .mr-times input[type=time]", "07:15")
+        page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("!!window.held1683", timeout=10000)
+        js("closeDrawer({force: true}); journalNew()")
+        page.wait_for_selector("#dbody textarea", timeout=10000)
+        page.fill("#dbody textarea >> nth=0", "Words typed meanwhile 1683")
+        js("""() => { window.said1683 = []; new MutationObserver(() => window.said1683.push(document.getElementById('sgStatus').textContent))
+          .observe(document.getElementById('sgStatus'), {childList: true, subtree: true, characterData: true}); window.held1683(); }""")
+        page.wait_for_function("n => { const m = MEDS.find(m => m.name === n); return m && (DATA.reminders || []).some(r => r.med === m.key); }", arg=names[3], timeout=15000)
+        page.wait_for_timeout(600)
+        held = js("""() => [document.getElementById('dtitle').textContent, document.querySelector('#dbody textarea')?.value,
+          [...new Set(window.said1683.filter(t => t.trim()))], document.querySelectorAll('dialog.sg-ask[open]').length]""")
+        check("…the medication's save held while a journal entry was opened and typed in: medication and schedule saved, the journal's drawer "
+              "and its words untouched, one announcement (round 1)",
+              held[1] == "Words typed meanwhile 1683" and "1683" not in held[0] and held[3] == 0
+              and held[2] and held[2][-1].count(f"{names[3]} added, with its schedule.") == 1 and not any("Schedule saved." in t for t in held[2]), held)
+        js("closeDrawer({force: true})")
+        page.reload()
+        page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        # (round 1) a reply without records loads the page again: the schedule is sent first; refused, said after the load
+        def no_records(route):
+            if route.request.method != "POST":
+                return route.continue_()
+            r = route.fetch()
+            body = r.json()
+            body.pop("records", None)
+            route.fulfill(response=r, json=body)
+        page.route("**/medications/own", no_records)
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", names[4])
+        page.fill("#dbody form .mr-times input[type=time]", "09:45")
+        with page.expect_navigation(timeout=20000):
+            page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("n => { const m = MEDS.find(m => m.name === n); return m && (DATA.reminders || []).some(r => r.med === m.key && r.times[0] === '09:45'); }",
+                               arg=names[4], timeout=20000)
+        page.route("**/medications/reminders", lambda route: route.fulfill(status=400, content_type="application/json",
+                   body='{"detail": "Refused for the check (1683)."}') if route.request.method == "POST" else route.continue_())
+        add_form()
+        page.fill("#dbody [id^=mm-name-]", names[5])
+        page.fill("#dbody form .mr-times input[type=time]", "10:00")
+        with page.expect_navigation(timeout=20000):
+            page.click("#dbody form.jform button[type=submit]")
+        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.includes('1683'))", timeout=10000)
+        lost = js("""n => [MEDS.some(m => m.name === n), [...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).find(t => t.includes('1683'))]""", names[5])
+        page.unroute("**/medications/reminders")
+        page.unroute("**/medications/own")
+        check("…a reply without records (the page loads again): How often sent before it, saved; refused, the medication added and a toast after "
+              "the load says its schedule isn't saved (round 1)",
+              lost[0] is True and lost[1] == f"{names[5]} is added, but its schedule isn't saved: Refused for the check (1683). Add a schedule in its drawer sets it.", lost)
+    except Exception as e:
+        check("…Add a medication's form (#1683): the check ran to its end", False, repr(e)[:400])
+    finally:
+        try:
+            js("""async ns => { for (const n of ns) { const m = MEDS.find(m => m.name === n && m.own); if (!m) continue;
+              for (const r of (DATA.reminders || []).filter(r => r.med === m.key)) await api(`profiles/${PROFILE.id}/medications/reminders/${r.id}`, {method: 'DELETE'});
+              await api(`profiles/${PROFILE.id}/medications/own/${m.own.id}`, {method: 'DELETE'}); } }""", names)
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
 def med_start_check(check, browser, base, cookies):
     """(#1359) Add a medication with a start after today: asked first (Change the date adds nothing, focus on the date),
     then added, and not listed in Today's doses; a start before 1900 typed in is asked about too, kept as given when said
@@ -24098,6 +24305,9 @@ def main():
                 # ---- #1743: a 200-letter medication name (med_longname_check)
                 errs1743 = med_longname_check(check, browser, base, page.context.cookies())
                 check("…no script errors with a 200-letter medication name", not errs1743, errs1743)
+                # ---- #1683: Add a medication: stop fields behind "It has stopped", How often in the form (med_add_form_check)
+                errs1683 = med_add_form_check(check, browser, base, page.context.cookies())
+                check("…no script errors in Add a medication's form (#1683)", not errs1683, errs1683)
                 # ---- #1684: Add a schedule's time zone, by place, or said unset with a link (schedule_zone_check)
                 errs1684 = schedule_zone_check(check, browser, base, page.context.cookies())
                 check("…no script errors in Add a schedule's time zone words (#1684)", not errs1684, errs1684)

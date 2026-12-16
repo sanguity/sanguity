@@ -28,8 +28,9 @@ const mmSays = (k, v) => !v ? "None" : k === "start" || k === "stop" ? fmtD(dayT
 /* a change sent; its reply's records put in place -> the reply, or null (said in msg; with none, in a toast, #1563: a
    refusal only announced was seen by no one; a success is announced by its caller). base: the API's
    part (family history's too, family.js); again: a form's, to draw it again once refused as changed since (#1563,
-   followups.js staleSaid) */
-async function mmSend(method, path, body, msg, base = "medications", again = null) {
+   followups.js staleSaid); first (#1683): what's to be done with the reply before a reply without records loads the
+   page again (Add a medication's How often, sent) */
+async function mmSend(method, path, body, msg, base = "medications", again = null, first = null) {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : toast(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
@@ -43,7 +44,7 @@ async function mmSend(method, path, body, msg, base = "medications", again = nul
     if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
     return null;
   }
-  if (!j.records) { location.reload(); return j; }   // (its form left busy: the page again)
+  if (!j.records) { if (first) await first(j); location.reload(); return j; }   // (its form left busy: the page again)
   try {
     if (!DATA) await recordsFirst(j.records);   // a profile with nothing imported: its first records, its tabs drawn (#1091)
     else storeRecords(j.records);
@@ -184,6 +185,39 @@ function mmTakingForm(m, stop) {
   day.focus({preventScroll: true});
 }
 
+/* (#1683) Add a medication's How often, once the medication is saved: its schedule line sent as Add a schedule sends it
+   (meds.js mrSend, the same route and checks), from the form's message line. Saved: the medication's drawer shows it,
+   said. Refused: the medication stays added, and its New schedule opens with what was typed, saying so, to try again (or
+   a toast says so, the drawer showing something else by then) */
+async function mmOftenSend(key, name, sched, form, msg, at) {
+  const m = MEDS.find(x => x.key === key);
+  if (!m) return;
+  // (at: before the medication was sent: a drawer opened or closed meanwhile isn't drawn over, the outcome only said)
+  const said = await mrSend("", {method: "POST", body: JSON.stringify({med: key, ...sched})}, msg, m, null, {at, quiet: true});
+  if (said === true) { announce(`${name} added, with its schedule.`); return; }   // (its drawer drawn by mrSend, if it's still this form's)
+  if (said === undefined) return;   // (a save from it on its way already)
+  const words = `${name} is added, but its schedule isn't saved: ${said} Check it and add it again.`;
+  const now = MEDS.find(x => x.key === key);
+  if (!now || !form.isConnected || at !== drawerNow()) { drawerForget(form); toast(words); return; }   // (saved: the medication is added; its form isn't drawn now)
+  drawerForget(form);   // (saved: the medication is added, its schedule form drawn in its place to try again)
+  medReminderForm(now, null, {...sched, from: sched.start}, words);
+}
+/* (#1683) the same, when the medication's reply has no records and the page loads again (mmSend): the line sent before
+   it does, a refusal kept for the page that comes (medOftenLost) to say */
+const MM_OFTEN_LOST = "sanguity-med-often-lost";
+async function mmOftenFirst(key, name, sched) {
+  let said = "";
+  try {
+    const r = await api(`profiles/${PROFILE.id}/medications/reminders`, {method: "POST", body: JSON.stringify({med: key, ...sched})});
+    if (!r.ok) { const j = await r.json().catch(() => ({})); said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`; }
+  } catch (err) { said = "Couldn't reach the server: " + err.message; }
+  if (said) try { sessionStorage.setItem(MM_OFTEN_LOST, `${name} is added, but its schedule isn't saved: ${said} Add a schedule in its drawer sets it.`); } catch (e) {}
+}
+function medOftenLost() {
+  let words = null;
+  try { words = sessionStorage.getItem(MM_OFTEN_LOST); sessionStorage.removeItem(MM_OFTEN_LOST); } catch (e) {}
+  if (words) toast(words);
+}
 /* the add / edit form, in the drawer. m: the medication (null: a new one of your own) */
 function medEditForm(m) {
   if (drawerHeld(medEditForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
@@ -200,24 +234,59 @@ function medEditForm(m) {
   const status = el("select", {}, ...statuses.map(s => el("option", {value: s, text: s || "Not given"})));
   const today = el("button", {class: "btn small", type: "button", text: "Stopped today", onclick: () => {
     inp.stop.value = zToday(); if (!/stop/i.test(status.value)) status.value = "Stopped"; sayIn(msg, `Stopped ${fmtD(dayTs(zToday()))}.`); }});
+  // (#1683) a new one: its stop fields behind "It has stopped" (one taken in the past), shown after it as it's ticked, and
+  // How often, the schedule's own fields (meds.js mrFields), optional: filled in, its line is added with it. Status
+  // starts Active (taken now: the records' word for it; anything else ends its schedule, server/medications.STOPPED),
+  // Stopped once it's ticked; How often shows only for one taken now, as only a current one has a schedule
+  const stopFields = [field("stop", "Stopped (optional)", el("input", {type: "date"})), el("div", {}, today)];
+  const reason = field("reason", "Why it stopped (optional)", el("textarea", {rows: 2, maxlength: MM_MAX.reason}));
+  let stopped = null, often = null, line = null, statusHand = false, statusByBox = false;
+  if (!m) {
+    line = mrFields(null, f.start, msg, {blank: true});
+    often = el("fieldset", {class: "mm-often"}, el("legend", {text: "How often (optional)"}),
+      el("p", {class: "hint", text: "When it's taken, for Today's doses. Left empty, Add a schedule in its drawer sets it later."}), ...line.nodes);
+    // Status follows the box only while it's the box's to change: Stopped when ticked if still as it started (Active),
+    // Active again when unticked only if the box set it; one picked by hand is kept
+    const box = el("input", {type: "checkbox", id: `mm-stopped-${uid}`, onchange: () => {
+      stopped.hidden = !box.checked;
+      if (box.checked && !statusHand && status.value === f.status) { status.value = "Stopped"; statusByBox = true; }
+      else if (!box.checked && statusByBox && status.value === "Stopped") { status.value = f.status; statusByBox = false; }
+      oftenShown();
+    }});
+    stopped = el("div", {class: "mm-stopped", hidden: ""}, ...stopFields, reason);
+    stopped.box = box;
+  }
+  const oftenShown = () => { if (often) often.hidden = stopped.box.checked || !!status.value && status.value !== "Active"; };
+  status.addEventListener("change", () => { statusHand = true; statusByBox = false; oftenShown(); });
   const form = el("form", {class: "jform", novalidate: true},
     own ? null : el("p", {class: "hint", text: "The records stay as they are; what you change here is kept over them, and a later pull doesn't undo it. Put back as listed takes it away."}),
     field("name", "Name", Object.assign(text("name"), {required: true})), field("strength", "Strength (optional)", text("strength")),
-    field("dose", "Dose and instructions (optional)", text("dose")), field("route", "Route (optional)", text("route")),
-    el("div", {class: "jwhen"}, field("start", own ? "Started" : "Started (optional)", el("input", {type: "date", required: own})), field("stop", "Stopped (optional)", el("input", {type: "date"}))), el("div", {}, today),
+    field("dose", "Dose and instructions (optional)", text("dose")), m ? field("route", "Route (optional)", text("route")) : null,
+    m ? el("div", {class: "jwhen"}, field("start", own ? "Started" : "Started (optional)", el("input", {type: "date", required: own})), stopFields[0]) : field("start", "Started", el("input", {type: "date", required: true})),
+    m ? stopFields[1] : el("div", {class: "btns"}, el("label", {class: "toggle"}, stopped.box, "It has stopped")), stopped,
     m?.spans.some(s => s.again) ? el("p", {class: "hint", text: `These dates are the first time it was taken; it was started again on ${fmtD(m.spans.find(s => s.again).ts)}.`}) : null,
-    field("reason", "Why it stopped (optional)", el("textarea", {rows: 2, maxlength: MM_MAX.reason})),
+    m ? reason : null, often,
     field("status", "Status", status), field("prescriber", "Prescribed by (optional)", text("prescriber")),
-    field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: MM_MAX.note})),
+    m ? null : field("route", "Route (optional)", text("route")), field("note", "Note (optional)", el("textarea", {rows: 3, maxlength: MM_MAX.note})),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: m ? "Save" : "Add medication"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); m ? openMedication(MEDS.find(x => x.key === m.key) || m) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const out = Object.fromEntries(MM_FIELDS.map(([k]) => [k, inp[k].value.trim()]));
+    if (stopped && !stopped.box.checked) out.stop = out.reason = "";   // (#1683) not stopped: what was typed there, then unticked, isn't kept
     const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
     if (!out.name) return bad("Give the medication's name.", inp.name);
     if (own && !out.start) return bad("Give the date it started.", inp.start);
     if (out.start && out.stop && out.stop < out.start) return bad("The stop date is before the start date.", inp.stop);
+    // (#1683) It has stopped ticked, with Status set to Active by hand: asked which, never one of them dropped unsaid
+    if (stopped?.box.checked && out.status === "Active") {
+      if (!await ask({title: "Stopped, or taken now?", message: "It has stopped is ticked, but Status says Active. Add it as stopped?",
+          action: "Add as stopped", cancel: "Change it", cls: "sg-ask-start"})) { if (form.isConnected) inp.status.focus(); return; }
+      out.status = inp.status.value = "Stopped";
+    }
+    // (#1683) How often, filled in: checked here first, as Add a schedule checks it, so neither is sent with it wrong
+    const sched = often && !often.hidden && line.given() ? line.read() : null;
+    if (often && !often.hidden && line.given() && !sched) return;
     // (#1359) a date before 1900 typed or changed here (never one the entry has already) is asked about, as it's most
     // likely a slip of the year (1899 for 1999), and kept if it's right; a start after today is asked about, as it isn't
     // on Today's doses until that day
@@ -231,11 +300,15 @@ function medEditForm(m) {
     if (!form.isConnected || !drawer.classList.contains("open")) return;   // the drawer was closed meanwhile (Back, Discard): nothing is saved from it
     if (m) out.was = mmRev(m);   // (#1563) refused when someone saved it since
     const at = drawerNow(), j = await mmSend(m ? "PUT" : "POST", !m ? "own" : own ? `own/${m.own.id}` : "listed", own ? out : {key: m.key, ...out}, msg, "medications",
-      m && (() => { const now = MEDS.find(x => x.key === m.key); if (now) medEditForm(now); else closeDrawer(); }));
-    if (!j) return;
+      m && (() => { const now = MEDS.find(x => x.key === m.key); if (now) medEditForm(now); else closeDrawer(); }),
+      sched && (r => mmOftenFirst(r.key, out.name, sched)));
+    if (!j || sched && !j.records) return;   // (none: the page loads again, its How often sent first, mmOftenFirst)
+    if (sched) return mmOftenSend(j.key, out.name, sched, form, msg, at);
     if (drawerSaved(form, at)) mmOpen(j.key);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(m ? "Saved." : `${out.name} added.`);
   };
+  // (#1683) a new one's How often From follows its start (a later start: from then; as Add a schedule's), till it's changed
+  if (line) inp.start.addEventListener("input", () => { if (!line.fromSet() && /^\d{4}-\d{2}-\d{2}$/.test(inp.start.value)) line.from.value = inp.start.value > zToday() ? inp.start.value : zToday(); });
   body.append(form);
   showDrawer();
   inp.name.focus({preventScroll: true});
