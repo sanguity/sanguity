@@ -6,10 +6,10 @@
      #162), a ledger row each as the Overview's (#1288). A row opens its drawer (meds.js openMedication: its history,
      schedule and log). A fill that came as a pharmacy claim too links to the claims on Costs, that drug's.
    - Past: the rest, in the same rows, closed until it's opened, then as it was left.
-   - Over time: the medications over a period of its own (#1289: 6 months to all, or since the first milestone), its
-     finding in a sentence and the milestones named over it, a row each, drawn as the Timeline's Medications lane is
-     (meds.js medRow, chartkit.js ckLane: the listings, where they stopped, the fills, the doses logged), each mark
-     opening what it is.
+   - Over time: the medications over the records bar's period (#1682: it had one of its own, #1289, a second period
+     control on the page), on to today and the last dose logged; its finding in a sentence and the milestones named
+     over it, a row each, drawn as the Timeline's Medications lane is (meds.js medRow, chartkit.js ckLane: the
+     listings, where they stopped, the fills, the doses logged), each mark opening what it is.
    It says what the records list, never whether a medication or a dose is right. Hideable like any tab (Settings →
    Tabs): Add → Log a dose then goes to the Overview's doses (app.js logDose).
    Plain script, loaded in order by index.html after medlog.js; all files share one global scope. */
@@ -141,20 +141,20 @@ function medStrip(m, b) {
 }
 
 let medPastOpen = false;   // Past as it was left, kept while the tab is drawn again (a dose logged, the window resized)
-/* (#1289) the lane's own period, as the Overview's featured trend has (overview.js ovFeatured): 6 months to all the
-   records, or since the first milestone, to today; on to the last dose logged where that's later, so one logged today
-   shows. Kept while the tab is drawn again. -> {spans: the choices, [key, words, days], a, b, from, said: the period in
-   words}; from where its sentence counts from: a, but the milestone's day where the drawing starts two weeks before it */
-let medLaneSpan = "2y";
+/* (#1289, #1682) the lane's period: the records bar's. A period to the records' last day runs on to today and the last
+   dose logged, so one logged today shows (a calendar year stays its year): "the last 6 months" then counts back from
+   there, as long as it says (the records may end long before today, doses and medications of your own not in the
+   bar's span); custom dates name the day it runs to. All is the medications' own span; since a milestone, the drawing
+   starts two weeks before it. -> {a, b, from, said: the period in words}; from where its sentence counts from: a, but
+   the milestone's day where the drawing starts before it */
 function medLaneWindow() {
-  const pm = primaryMs(), last = DOSES.length ? DOSES.at(-1).ts + DAY / 2 : 0, end = Math.max(Date.now(), last);
-  const spans = [["6m", "6 months", 182], ["1y", "1 year", 365], ["2y", "2 years", 730], ["all", "All", null],
-    ...(pm && dayTs(pm.date) < end ? [["ms", "Since " + lcLabel(pm.label), null]] : [])];   // none for one still to come
-  if (!spans.some(([k]) => k === medLaneSpan)) medLaneSpan = "2y";
-  const [k, , days] = spans.find(([k]) => k === medLaneSpan);
-  if (k === "all") { const a = Math.min(...MEDS.map(medFrom)); return {spans, a, b: Math.max(end, ...MEDS.map(medTo)), from: a, said: "in all the records"}; }
-  if (k === "ms") return {spans, a: dayTs(pm.date) - 14 * DAY, b: end, from: dayTs(pm.date), said: "since " + lcLabel(pm.label)};
-  return {spans, a: end - days * DAY, b: end, from: end - days * DAY, said: "over the last " + (days === 365 ? "year" : spans.find(s => s[0] === k)[1])};
+  const p = state.preset, last = DOSES.length ? DOSES.at(-1).ts + DAY / 2 : 0, end = Math.max(Date.now(), last);
+  if (p === "all") { const a = Math.min(...MEDS.map(medFrom)); return {a, b: Math.max(end, ...MEDS.map(medTo)), from: a, said: "in all the records"}; }
+  if (isYearKey(p)) return {a: state.from, b: state.to, from: state.from, said: "in " + p};
+  const b = state.to >= state.max ? Math.max(state.to, end) : state.to, m = msOf(p);
+  if (m) return {a: state.from - 14 * DAY, b, from: state.from, said: "since " + lcLabel(m.label)};
+  if (PRESET_DAYS[p]) { const a = b - PRESET_DAYS[p] * DAY; return {a, b, from: a, said: "over " + PRESET_TEXT[p]}; }
+  return {a: state.from, b, from: state.from, said: `from ${fmtD(state.from)} to ${fmtD(b)}`};
 }
 /* ---- the tab's headline, in the page header (app.js tabHead, #1270, #1287), built as the Overview's (ovHeadline): how
    many medications are listed as current and since when the newest has been, in one sentence; under it the last
@@ -218,21 +218,18 @@ function renderMedications() {
       return {to: Math.min(Date.now(), medTo(m)), s: medPastWhen(m),
         r: [listed ? `Last listed as ${listed} · ` : "", ...(k ? [`${k} pharmacy fill${k === 1 ? "" : "s"}`, el("span", {class: "vh", text: `, the last ${fmtD(medLastFill(m).ts)}`})] : ["no pharmacy fill"])]};
     })) : null;
-  // (#1289) the medications over the lane's own period, as the Overview's featured trend is laid out: its finding in a
-  // sentence from the records ("4 medications listed over the last 2 years; 1 dose change"), its period's buttons, the
+  // (#1289) the medications over the records bar's period (#1682), as the Overview's featured trend is laid out: its
+  // finding in a sentence from the records ("4 medications listed over the last 2 years; 1 dose change"), the
   // milestones named over it; its ⓘ named for what it's about (#447)
-  const {spans, a, b, from, said} = medLaneWindow(), rows = medsShown(a, b, ""), counted = medsShown(from, b, "");
+  const {a, b, from, said} = medLaneWindow(), rows = medsShown(a, b, ""), counted = medsShown(from, b, "");
   const changes = counted.reduce((n, m) => n + m.changes.filter(c => dayTs(c.t) >= from && dayTs(c.t) <= b).length, 0);
   const find = counted.length ? `${counted.length} medication${counted.length === 1 ? "" : "s"} listed ${said}; ${changes ? changes : "no"} dose change${changes === 1 ? "" : "s"}` : `No medication listed ${said}`;
   const svg = el("svg:svg", {class: "med-lane", role: "img", "aria-label": `${find}, from ${fmtD(a)} to ${fmtD(b)}, a row each: the same as listed under Current and Past.`});
-  const seg = el("div", {class: "seg ov-feat-span", role: "group", "aria-label": "Period shown"}, ...spans.map(([k, t]) =>
-    el("button", {type: "button", "aria-pressed": String(k === medLaneSpan), onclick: () => {
-      medLaneSpan = k; renderMedications(); $("#medLane .ov-feat-span [aria-pressed=true]")?.focus(); }}, t)));
   const lane = el("div", {class: "card ov-card", id: "medLane"}, medCardHd("Over time",
       rows.length ? aboutWords({title: "the medications lane"}, "A bar for each listing, a new shade where the dose changed; a line across its end where the records say it stopped, an arrow where they give no end; a small triangle under it for each pharmacy fill, a line under that for its days' supply.",
         "Doses logged: ● taken, ◆ taken late, ○ skipped; a longer mark of one of them for several of that kind in a row, too close together to draw apart. Point at a mark for what it is and how many; click it to open it.") : null),
     el("p", {class: "hint", text: "A row a medication: listings, fills and doses logged."}),
-    el("p", {class: "ov-feat-find", text: find + "."}), el("div", {class: "ov-feat-bar"}, seg), rows.length ? svg : null);
+    el("p", {class: "ov-feat-find", text: find + "."}), rows.length ? svg : null);
   const side = (cls, ...kids) => (kids = present(...kids)).length ? el("div", {class: "med-side " + cls}, ...kids) : null;
   box.replaceChildren(el("div", {class: "med-grid", id: "medGrid"}, ...present(side("med-side-top", today),
       el("div", {class: "med-main"}, ...present(now, before, lane)), side("med-side-rec", cur.length ? medSchedCard(cur) : null, medHiddenCard()))),   // Hidden (medmine.js, #1093)

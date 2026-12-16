@@ -95,6 +95,9 @@ function restore() {
    record; "All" is everything each tab has (Body and activity: the watch and scale data's span; Costs: every claim). */
 const PRESETS = [["all","All"],["5y","5y"],["2y","2y"],["1y","1y"],["6m","6m"],["90d","90d"],["30d","30d"]];
 const PRESET_DAYS = {"5y": 1826, "2y": 730, "1y": 365, "6m": 182, "90d": 90, "30d": 30};
+// each preset's whole words, on its button where the row has room and always its name, hidden text beside "5y" where
+// it hasn't (#1682: "5y" was hard to read)
+const PRESET_WORDS = {"5y": "5 years", "2y": "2 years", "1y": "1 year", "6m": "6 months", "90d": "90 days", "30d": "30 days"};
 const PRESET_TEXT = {"5y": "the last 5 years", "2y": "the last 2 years", "1y": "the last year", "6m": "the last 6 months", "90d": "the last 90 days", "30d": "the last 30 days"};
 const isYearKey = k => /^\d{4}$/.test(k || "");
 /* All's dates: to the latest entry, however far ahead (state.last, #475), padded by the records' span; the overview
@@ -157,11 +160,11 @@ function periodYears() {
   }
   return YEARS;
 }
-/* ---- the period's controls (#191): preset buttons (All, 5y ... 30d, and "Since <milestone>" for each milestone, #295),
-   one More… menu (the milestones whose buttons don't fit, #656; the calendar years, Custom dates…), the period in words
-   beside them, and the date boxes only for custom dates (typed in, or a chart or the overview strip dragged), with a
-   Reset chip back to the period before (#295). One control shows as chosen: a preset button, or More… naming what it
-   picked. */
+/* ---- the period's controls (#191): preset buttons (All, 5 years ... 30 days, or 5y ... where the row is narrow, #1682;
+   and "Since <milestone>" for each milestone, #295), one More… menu (the milestones whose buttons don't fit, #656;
+   the calendar years, Custom dates…), the period in words beside them, and the date boxes only for custom dates
+   (typed in, or a chart or the overview strip dragged), with a Reset chip back to the period before (#295). One
+   control shows as chosen: a preset button, or More… naming what it picked. */
 /* the period in words, beside the controls: "Last 2 years", "Apr 14, 2025 – today" (since a milestone), "2025" (a year) */
 function periodWords() {
   const p = state.preset, m = msOf(p);
@@ -172,10 +175,15 @@ function periodWords() {
 }
 const moreBtn = $("#periodMoreBtn"), moreList = $("#periodMoreList");
 let presetsCut = 0, presetsFor = "";   // how many Since buttons, from the last, are in More… instead, and for what row (#656)
+let presetsShort = false;   // the presets as "5y" … "30d", only where their whole words leave less on the row (#1682)
 function renderPeriod(fit = true) {
   const p = state.preset, n = MILESTONES.length - presetsCut;   // each milestone has a button: "Since diagnosis" (#295), as many as fit
   $("#presets").replaceChildren(...[...PRESETS, ...MILESTONES.slice(0, n).map(m => [msKey(m), "Since " + lcLabel(m.label), "Since " + fmtD(dayTs(m.date))])].map(([k, l, tip]) =>
-    el("button", {type: "button", "aria-pressed": p === k, text: l, "data-tip": tip || null, onclick: () => presetPick(k)})));
+    el("button", {type: "button", id: "period-" + k, "aria-pressed": p === k, "data-period": k, "data-tip": tip || null, onclick: () => presetPick(k)},
+      // (#1682) the short form shown, its whole words its name, said from the button's own text (an aria-label "5 years"
+      // over "5y" shown is a name speech can't reach by what it reads); its id keeps focus on it as its words change form
+      // (store.js focusKey)
+      PRESET_WORDS[k] && presetsShort ? [el("span", {"aria-hidden": "true", text: l}), el("span", {class: "vh", text: PRESET_WORDS[k]})] : PRESET_WORDS[k] || l)));
   const item = (k, text, note) => el("button", {type: "button", class: "menu-item", role: "menuitemradio", tabindex: "-1", "aria-checked": p === k, "data-period": k},
     icon("check"), text, note ? el("span", {class: "menu-note", text: note}) : null);
   const group = (label, items) => items.length ? el("div", {role: "group", "aria-label": label}, el("div", {class: "menu-head", "aria-hidden": "true", text: label}), ...items) : null;
@@ -211,7 +219,9 @@ function periodShows(custom) {
    custom dates (a strip's edge dragged) find their room on the row: on a row of their own they moved the strip 40 px
    under the pointer (#1323); the words of any other period are narrower. Where even with every Since button in More…
    they don't fit (beside the rail), More… alone on the row, as before. Measured as drawn, again when the row, its text
-   or the period changes (More… names what it picked); not on a phone, whose pill's sheet lists every milestone */
+   or the period changes (More… names what it picked); not on a phone, whose pill's sheet lists every milestone. The
+   presets in their whole words ("2 years", #1682), a Since button going in More… before they're cut short; "2y" …
+   only where that keeps more on the row: the date boxes beside More…, or More… itself */
 function presetsFit() {
   const ps = $("#presets");
   if (PHONE.matches || !ps.checkVisibility()) return;
@@ -224,7 +234,12 @@ function presetsFit() {
     while (presetsCut < MILESTONES.length && over(row)) { presetsCut++; draw(); }
     return !over(row);
   };
-  if (!fits([moreBtn, $("#dates"), $("#periodReset")], true)) fits([moreBtn], state.preset === "custom");
+  const fit = short => {   // -> what the row keeps: 2 the date boxes beside More…, 1 More… alone, 0 not even that
+    presetsShort = short;
+    return fits([moreBtn, $("#dates"), $("#periodReset")], true) ? 2 : fits([moreBtn], state.preset === "custom") ? 1 : 0;
+  };
+  const words = fit(false);
+  if (words < 2 && fit(true) <= words) fit(false);   // (its whole words again where short keeps no more)
   periodShows(state.preset === "custom");
   presetsFor = key;
 }

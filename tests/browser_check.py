@@ -2533,7 +2533,7 @@ def overview_period_to_labs_check(browser, base, cookies, check):
     def on_labs():
         pg.wait_for_function("state.tab === 'labs'", timeout=10000)
         settle(250)
-        return js("""() => [state.preset, document.querySelector('#presets button[aria-pressed=true]')?.textContent || null, periodWords()]""")
+        return js("""() => [state.preset, document.querySelector('#presets button[aria-pressed=true]')?.dataset.period || null, periodWords()]""")   # (its key: its words are 2 years or 2y, #1682)
     try:
         pg.goto(base + "/?profile=1#overview")
         pg.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovKeyLabs .lab-row')", timeout=20000)
@@ -10153,7 +10153,7 @@ def costs_summary_bar_1381_check(check, browser, base, cookies):
     page.on("pageerror", lambda e: errs.append(str(e)))
     js = page.evaluate
     look = """() => { const f = document.querySelector('.filters'), a = document.activeElement;
-        return [f.checkVisibility(), state.preset, document.querySelector('#presets [aria-pressed=true]')?.textContent || null,
+        return [f.checkVisibility(), state.preset, document.querySelector('#presets [aria-pressed=true]')?.dataset.period || null,   // (its key, #1682)
           document.getElementById('periodPill').checkVisibility(), a && a.closest('#costView') ? a.textContent : a && (a.id || a.tagName)]; }"""
 
     def view(v):
@@ -10164,7 +10164,7 @@ def costs_summary_bar_1381_check(check, browser, base, cookies):
     try:
         page.goto(base + "/?profile=1#costs-claims")
         page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'costs' && !!document.getElementById('costView')", timeout=20000)
-        page.click("#presets button:text-is('1y')")
+        page.click("#presets button[data-period='1y']")
         page.wait_for_timeout(300)
         got = {}
         for w in (1400, 375):
@@ -10194,6 +10194,138 @@ def costs_summary_bar_1381_check(check, browser, base, cookies):
     except Exception as e:
         check("Costs' period bar on the Summary (#1381) ran", False, stopped(e))
     finally:
+        ctx.close()
+    return errs
+
+
+def period_words_1682_check(check, browser, base, cookies, devices):
+    """(#1682) As the owner whose cookies are given, on profile 1: the period bar's presets say whole words ("5 years" …
+    "30 days") at 1400 px, each named in whole words; on a bar too narrow for them (Labs from 701 to 1100 px, and a
+    phone on its side) the row never overflows and each keeps its whole-word name, the short "5y" … where that keeps more
+    on the row and at least once in the sweep; at 375 px and on a phone (Pixel 7) the pill says the period in whole
+    words, fitting. On Medications the period bar is the page's one period control: Over time has none of its own and
+    follows it (its sentence says the bar's period). Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    words = {"5y": "5 years", "2y": "2 years", "1y": "1 year", "6m": "6 months", "90d": "90 days", "30d": "30 days"}
+    short = {k: k for k in words}
+    look = """() => { const ps = document.getElementById('presets'), pr = ps.getBoundingClientRect();
+        const bs = [...ps.querySelectorAll('button[data-period]')].filter(b => b.dataset.period in PRESET_WORDS);
+        // what it shows (the short form's span, said by its hidden whole words beside it), its name from its own text, no aria-label
+        return {text: Object.fromEntries(bs.map(b => [b.dataset.period, (b.querySelector('[aria-hidden=true]') || b).textContent])),
+          name: Object.fromEntries(bs.map(b => [b.dataset.period, (b.querySelector('.vh') || b).textContent])), labelled: bs.some(b => b.hasAttribute('aria-label')),
+          fits: ps.scrollWidth <= ps.clientWidth + 1 && [...ps.children].every(b => b.getBoundingClientRect().bottom <= pr.bottom + 1 && b.getBoundingClientRect().right <= pr.right + 1)
+            && document.documentElement.scrollWidth <= innerWidth}; }"""
+
+    def ax_names(pg):   # the presets' accessible names, as the browser gives them (the accessibility tree)
+        return {k: v for k, v in words.items() if pg.locator("#presets").get_by_role("button", name=v, exact=True).count() == 1}
+    try:
+        page.goto(base + "/?profile=1#labs-chart")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && !!document.querySelector('#presets button')", timeout=20000)
+        js("document.fonts.ready")
+        page.wait_for_timeout(300)
+        wide = js(look)
+        check("Period bar at 1400 px (#1682): its presets say 5 years … 30 days in whole words, each named so, fitting the row",
+              wide["text"] == words and wide["name"] == words and not wide["labelled"] and wide["fits"] and ax_names(page) == words, [wide, ax_names(page)])
+        sweep, bad = {}, {}
+        for w in range(701, 1101, 40):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(250)
+            got = js(look)
+            sweep[w] = "words" if got["text"] == words else "short" if got["text"] == short else got["text"]
+            if not got["fits"] or got["name"] != words or got["labelled"] or ax_names(page) != words or sweep[w] not in ("words", "short"):
+                bad[w] = got
+        check("…from 701 to 1100 px the row never overflows, each preset whole words or (where only that keeps the date boxes or More… on the row) 5y … 30d, "
+              "named in whole words either way, the short form at some width",
+              not bad and "short" in sweep.values(), [sweep, bad])
+        page.set_viewport_size({"width": 375, "height": 800})
+        page.wait_for_timeout(300)
+        pill = js("""() => { const p = document.getElementById('periodPill'); return [p.checkVisibility(), p.textContent, p.getBoundingClientRect().right <= innerWidth,
+            document.getElementById('presets').checkVisibility(), document.documentElement.scrollWidth <= innerWidth]; }""")
+        check("…at 375 px the period is its pill, in whole words (Last 2 years …), fitting", pill[0] and "Period: " in pill[1] and not re.search(r"\b\d+[ymd]\b", pill[1])
+              and pill[2] and not pill[3] and pill[4], pill)
+        # a phone (Pixel 7, upright and on its side)
+        phone = {}
+        for dev in ("Pixel 7", "Pixel 7 landscape"):
+            cp = browser.new_context(**{k: v for k, v in devices[dev].items() if k != "default_browser_type"}, storage_state=ctx.storage_state(), bypass_csp=True)
+            pp = cp.new_page()
+            pp.on("pageerror", lambda e: errs.append(str(e)))
+            pp.goto(base + "/?profile=1#labs-chart")
+            pp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            pp.wait_for_timeout(400)
+            if pp.evaluate("document.getElementById('presets').checkVisibility()"):
+                got = pp.evaluate(look)
+                phone[dev] = ["row", got["fits"], got["name"] == words and not got["labelled"] and ax_names(pp) == words, got["text"] in (words, short)]
+            else:
+                phone[dev] = ["pill", *pp.evaluate("""() => { const p = document.getElementById('periodPill'); return [p.getBoundingClientRect().right <= innerWidth,
+                    !/\\b\\d+[ymd]\\b/.test(p.textContent), document.documentElement.scrollWidth <= innerWidth]; }""")]
+            cp.close()
+        check("…on a phone (Pixel 7) upright the pill in whole words, on its side the presets' row fitting, named in whole words",
+              phone.get("Pixel 7") == ["pill", True, True, True] and phone.get("Pixel 7 landscape") in (["row", True, True, True], ["pill", True, True, True]), phone)
+        # Medications: one period control, the bar's; Over time follows it
+        page.set_viewport_size({"width": 1400, "height": 900})
+        js("switchTab('medications')")
+        page.wait_for_selector("#medLane", timeout=10000)
+        page.locator("#presets button[data-period='1y']").click()
+        page.wait_for_timeout(300)
+        med = js("""() => ({bar: document.querySelector('.filters').checkVisibility(),
+            others: [...document.querySelectorAll('#view-medications .seg, #view-medications [role=group][aria-label*=eriod]')].map(g => g.getAttribute('aria-label') || g.className),
+            find: document.querySelector('#medLane .ov-feat-find')?.textContent || ''})""")
+        page.locator("#presets button[data-period='6m']").click()
+        page.wait_for_timeout(300)
+        med["find6m"] = js("document.querySelector('#medLane .ov-feat-find')?.textContent || ''")
+        check("…on Medications the period bar is the one period control: Over time has none of its own and says the bar's period (1 year, then 6 months)",
+              med["bar"] and med["others"] == [] and "over the last year" in med["find"] and "over the last 6 months" in med["find6m"], med)
+        js("applyPreset('2y')")
+    except Exception as e:
+        check("The period bar's words (#1682) ran", False, stopped(e))
+    finally:
+        ctx.close()
+    return errs
+
+
+def med_lane_stale_1682_check(check, browser, base, cookies):
+    """(#1682, review) As the owner whose cookies are given, on profile 1's Medications at 1400 px, with a dose logged
+    today from Today (deleted after) and the records ending 400 days before today (the records' span, state.max, set
+    back for the check: doses and medications of your own are not in it): at 6 months the lane runs the 6 months to
+    today (it ran from 6 months before the records' end, 19 months, its sentence still saying "over the last 6
+    months"), today's dose in it, and its sentence and drawing say so. Returns script errors."""
+    errs, ids = [], None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    try:
+        page.goto(base + "/?profile=1#medications")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'medications' && !!document.querySelector('#medLane')", timeout=20000)
+        ids = js("(DATA.doses || []).map(d => d.id)")
+        page.locator("#medToday .dose-today .dose-quick button:text-is('Mark taken')").first.click()
+        page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=len(ids), timeout=20000)
+        page.wait_for_timeout(300)
+        got = js("""() => { const kept = state.max; state.max = dayTs(zToday()) - 400 * DAY; applyPreset('6m');
+            const w = medLaneWindow(), d = DOSES.at(-1), svg = document.querySelector('#view-medications svg.med-lane');
+            const out = {days: Math.round((w.b - w.a) / DAY), end: w.b >= Date.now() && w.b <= Date.now() + 2 * DAY, today: doseDay(d) === zToday(),
+              inLane: d.ts >= w.a && d.ts <= w.b, find: document.querySelector('#medLane .ov-feat-find').textContent, label: svg?.getAttribute('aria-label') || '',
+              from: fmtD(w.a), to: fmtD(w.b)};
+            state.max = kept; applyPreset('2y'); return out; }""")
+        check("Medications' Over time with the records ending 400 days ago and a dose logged today (#1682): at 6 months it runs the 6 months to today, "
+              "its sentence “… over the last 6 months” and its drawing from 6 months ago to today",
+              got["days"] == 182 and got["end"] and got["today"] and got["inLane"] and "over the last 6 months" in got["find"]
+              and f"from {got['from']} to {got['to']}" in got["label"], got)
+    except Exception as e:
+        check("Medications' Over time with stale records (#1682) ran", False, stopped(e))
+    finally:
+        if ids is not None:
+            try:
+                js("""async ids => { for (const d of DATA.doses.filter(d => !ids.includes(d.id))) {
+                    const r = await api(`profiles/${PROFILE.id}/medications/doses/${d.id}`, {method: 'DELETE'}); storePut('doses', await r.json()); } }""", ids)
+            except Exception as e:
+                check("…its dose deleted after (#1682)", False, stopped(e))
         ctx.close()
     return errs
 
@@ -23872,7 +24004,7 @@ def main():
                 check("…the tab fits 375 px and passes axe-core's WCAG A and AA rules at 1400 and 375 px, in light and dark", not bad275 and not axe275, (bad275 + axe275)[:6])
                 # #439: Past keeps its open state as the tab is drawn again: after the resizes above, and after a dose
                 # logged from Today. That dose, logged today (after the records' last day), shows in the lane; and the
-                # lane says its period (#1289: its own, in its sentence). The dose is removed after
+                # lane says its period (#1289; the records bar's since #1682, in its sentence). The dose is removed after
                 open439 = [js("document.querySelector('#view-medications .med-past').open")]
                 ids439 = js("(DATA.doses || []).map(d => d.id)")
                 page.locator("#medToday .dose-today", has=page.locator(".dose-quick")).filter(has_text=cur["name"]).last.locator(".dose-quick button:text-is('Mark taken')").click()
@@ -23880,21 +24012,24 @@ def main():
                 settle(300)
                 open439.append(js("document.querySelector('#view-medications .med-past').open"))
                 check("…Past stays open as the tab is drawn again: after a resize, and after a dose is logged (#439)", open439 == [True, True], open439)
-                # (#1289) the lane has a period of its own: at 6 months, a dose logged today shows; its sentence says
-                # the period ("… listed over the last 6 months; …"), and Since <the first milestone> says that one
-                page.locator("#medLane .ov-feat-span button:text-is('6 months')").click()
+                # (#1289, #1682) the lane follows the records bar: at 6 months, a dose logged today shows; its sentence
+                # says the period ("… listed over the last 6 months; …"), and Since <the first milestone> says that one
+                page.locator("#presets button[data-period='6m']").click()   # (#1682: the lane follows the period bar, its own control gone)
                 settle(300)
                 lane439 = js("""k => { const m = MEDS.find(m => m.key === k), d = DOSES.at(-1);
                     return {today: doseDay(d) === zToday(), marks: document.querySelectorAll(`#view-medications svg.med-lane .dosemark[data-med="${m.i}"]`).length}; }""", cur["key"])
                 check("…a dose logged today shows in the lane at 6 months (#439, #1289)", lane439["today"] and lane439["marks"] >= 1, lane439)
                 head439 = [js("document.querySelector('#medLane .ov-feat-find').textContent")]
                 if js("!!primaryMs()"):
-                    page.locator("#medLane .ov-feat-span button").last.click()
+                    pk439 = js("msKey(primaryMs())")
+                    if not page.locator(f"#presets button[data-period='{pk439}']").is_visible():   # (a Since button that doesn't fit is in More…, #656)
+                        page.click("#periodMoreBtn")
+                    page.locator(f"#presets button[data-period='{pk439}'], #periodMoreList [data-period='{pk439}']").first.click()
                     settle(300)
                     head439 += js("[document.querySelector('#medLane .ov-feat-find').textContent, 'since ' + lcLabel(primaryMs().label)]")
                 check("…the lane's sentence says its period: “… over the last 6 months”, “… since diagnosis” (#439, #1289)",
                       "over the last 6 months" in head439[0] and (len(head439) == 1 or head439[2] in head439[1]), head439)
-                js("medLaneSpan = '2y'; renderAll()")
+                page.locator("#presets button[data-period='2y']").click()
                 js("""async ids => { for (const d of DATA.doses.filter(d => !ids.includes(d.id))) {
                     const r = await api(`profiles/${PROFILE.id}/medications/doses/${d.id}`, {method: 'DELETE'}); storePut('doses', await r.json()); } }""", ids439)
                 js("setPeriod('all'); renderAll()")
@@ -27070,14 +27205,14 @@ def main():
             # both its views, #172); a calendar year, a milestone or dates typed in; kept on a reload; Costs by month or
             # by year; the records bar at 375 px on each tab, and none on the Overview
             tab_click(page, "#tab-timeline")
-            page.click("#presets button:text-is('1y')")
+            page.click("#presets button[data-period='1y']")   # (its words 1 year, or 1y where the row is narrow, #1682)
             settle()
             want = js("[state.from, state.to]")
             seen = {}
             for t in ("labs", "heatmap", "health", "costs", "timeline"):
                 open_tab(t)
                 settle(300)
-                seen[t] = js("""[state.preset, document.querySelector('#presets [aria-pressed=true]')?.textContent,
+                seen[t] = js("""[state.preset, document.querySelector('#presets [aria-pressed=true]')?.dataset.period,
                     document.getElementById('from').value, getComputedStyle(document.querySelector('.filters')).display !== 'none']""")
             check("period: 1y picked on Timeline is the period on Labs (charts and heatmap), Body and activity and Costs",
                   all(v[:2] == ["1y", "1y"] and v[3] for v in seen.values()) and len({v[2] for v in seen.values()}) == 1, seen)
@@ -27114,10 +27249,14 @@ def main():
             other = js("(m => m ? [msKey(m), 'Since ' + lcLabel(m.label)] : null)(MILESTONES.find(m => m !== primaryMs()))")
             check("the demo has a milestone besides the primary one", other is not None)
             if other:   # each milestone a preset button of its own (#295)
-                page.click(f"#presets button:text-is('{other[1]}')")
+                if page.locator(f"#presets button[data-period='{other[0]}']").count():
+                    page.click(f"#presets button:text-is('{other[1]}')")
+                else:   # (its button in More… where the row has no room for it beside the presets' whole words, #656, #1682)
+                    page.click("#periodMoreBtn")
+                    page.click(f"#periodMoreList [data-period='{other[0]}']")
                 other = other[0]
                 settle(300)
-                check("period: since a milestone besides the primary one, picked from its own button (#295)", js("[state.preset, isoDay(state.from)]") == [other, js("k => msOf(k).date", other)],
+                check("period: since a milestone besides the primary one, picked from its own button, or from More… where the row has no room for it (#295, #656, #1682)", js("[state.preset, isoDay(state.from)]") == [other, js("k => msOf(k).date", other)],
                       js("[state.preset, isoDay(state.from)]"))
             open_tab("health")
             start = js("isoDay(state.max - 120 * DAY)")
@@ -27219,7 +27358,7 @@ def main():
             # and dark at 1400 and 375 px; old saved period keys still open
             period = r"""(() => {
               const more = document.getElementById('periodMoreBtn'), words = document.getElementById('periodWords');
-              return {chosen: [...[...document.querySelectorAll('#presets [aria-pressed=true]')].map(b => b.textContent),
+              return {chosen: [...[...document.querySelectorAll('#presets [aria-pressed=true]')].map(b => b.dataset.period in PRESET_WORDS ? b.dataset.period : b.textContent),   // (a preset by its key, its words 2 years or 2y, #1682)
                                ...(more.classList.contains('on') ? ['More: ' + more.textContent.replace('▾', '')] : [])],
                       words: words.hidden ? null : words.textContent, dates: !document.getElementById('dates').hidden,
                       ticked: [...document.querySelectorAll('#periodMoreList [aria-checked=true]')].map(i => i.dataset.period)};
@@ -27230,12 +27369,14 @@ def main():
             pm = js("[msKey(primaryMs()), 'Since ' + lcLabel(primaryMs().label), fmtD(dayTs(primaryMs().date))]")
             om = js("(m => [msKey(m), 'Since ' + lcLabel(m.label), fmtD(dayTs(m.date))])(MILESTONES.find(m => m !== primaryMs()))")
             yr = js("periodYears()[1]")   # a whole year before this one
-            kinds = [("2y", "#presets button:text-is('2y')", ["2y"], "Last 2 years", []),
+            kinds = [("2y", "#presets button[data-period='2y']", ["2y"], "Last 2 years", []),
                      ("all", "#presets button:text-is('All')", ["All"], "Everything on file", []),
                      (pm[0], f"#presets button:text-is('{pm[1]}')", [pm[1]], pm[2] + " – today", []),
                      (om[0], f"#presets button:text-is('{om[1]}')", [om[1]], om[2] + " – today", []),
                      (yr, f"#periodMoreList [data-period='{yr}']", ["More: " + yr], yr, [yr])]
             for key, sel, chosen, words, ticked in kinds:
+                if key == om[0] and not page.locator(f"#presets button[data-period='{om[0]}']").count():   # (in More… where the row has no room for it, #656, #1682)
+                    sel, chosen, ticked = f"#periodMoreList [data-period='{om[0]}']", ["More: " + om[1]], [om[0]]
                 if sel.startswith("#periodMoreList"):
                     page.click("#periodMoreBtn")
                 page.click(sel)
@@ -27261,9 +27402,9 @@ def main():
             # "Since a milestone" (the row cut them off, Tab reaching one hidden): at 768, 1100 and 1400 px, with the demo's
             # milestones and three more (put in for the check, taken out again); one picked from More… named on it
             SINCE656 = r"""() => { const p = document.getElementById('presets'), pr = p.getBoundingClientRect(), more = document.getElementById('periodMoreBtn');
-              const shown = [...p.children].filter(b => { const r = b.getBoundingClientRect(); return b.checkVisibility() && r.left >= pr.left - 0.5 && r.right <= Math.min(pr.right, innerWidth) + 0.5; }).map(b => b.textContent);
+              const whole = [...p.children].filter(b => { const r = b.getBoundingClientRect(); return b.checkVisibility() && r.left >= pr.left - 0.5 && r.right <= Math.min(pr.right, innerWidth) + 0.5; }), shown = whole.map(b => b.textContent);
               const listed = [...document.querySelectorAll('#periodMoreList [data-period^=m]')].map(b => b.dataset.period);
-              return {n: MILESTONES.length, more: listed.length, row: more.getBoundingClientRect().top < pr.bottom, presets: PRESETS.every(([, l]) => shown.includes(l)),
+              return {n: MILESTONES.length, more: listed.length, row: more.getBoundingClientRect().top < pr.bottom, presets: PRESETS.every(([k]) => whole.some(b => b.dataset.period === k)),
                 lost: MILESTONES.filter(m => shown.includes('Since ' + lcLabel(m.label)) === listed.includes(msKey(m))).map(m => m.label)}; }"""
             open_tab("labs")
             n656, bad656, more656 = js("MILESTONES.length"), {}, 0
@@ -27484,7 +27625,7 @@ def main():
             page.click("#periodReset")
             settle(300)
             check("…and Reset goes back to the preset, focus on it, the chip gone (#295)",
-                  js("[state.preset, document.activeElement.textContent, document.getElementById('periodReset').checkVisibility()]") == ["1y", "1y", False],
+                  js("[state.preset, document.activeElement.dataset.period, document.getElementById('periodReset').checkVisibility()]") == ["1y", "1y", False],   # (the preset's key, #1682)
                   js("[state.preset, document.activeElement.textContent]"))
             hints = js("""[...document.querySelectorAll('#view-labs .about-words, #view-health .about-words, #view-timeline .about-words')]
                 .map(a => a.textContent).filter(t => /drag|pinch|double-click|double-tap/i.test(t))""")
@@ -27764,6 +27905,8 @@ def main():
                 js("k => localStorage.setItem(stateKey(), JSON.stringify({...JSON.parse(localStorage.getItem(stateKey())), preset: k}))", key)
                 page.reload()
                 page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+                if key == om[0] and not js("k => !!document.querySelector(`#presets button[data-period='${k}']`)", key):
+                    chosen = ["More: " + om[1]]   # (its button in More… where the row has no room for it, #656, #1682)
                 check(f"a period saved as {key!r} opens as it was", js(period)["chosen"] == chosen and not js(period)["dates"], js(period))
             js("([a, b]) => setRange(a, b)", was)
             open_tab("labs")
@@ -27896,8 +28039,15 @@ def main():
             open_tab("timeline")
             settle(300)
             health = key_focus("() => document.getElementById('tab-health')")
+            wide1682 = not js("!!document.querySelector('#presets button[data-tip]')")
+            if wide1682:   # (#1682) at 1400 px, beside custom dates, the presets' whole words leave no Since button on the row (each in More…, #656): read one on a wider screen
+                page.set_viewport_size({"width": 1920, "height": 900})
+                settle(300)
             preset = js("() => { const b = document.querySelector('#presets button[data-tip]'); return b && [b.textContent, b.dataset.tip]; }")
             preset_ax = key_focus("() => document.querySelector('#presets button[data-tip]')") if preset else None
+            if wide1682:
+                page.set_viewport_size({"width": 1400, "height": 900})
+                settle(300)
             js("openEvent(EV.find(e => e.k === 'visit'))")
             page.wait_for_selector("#drawer.open", timeout=5000)
             js("dMenu.open()")   # in the ⋯ menu of corrections (#270)
@@ -27907,7 +28057,8 @@ def main():
             settle(300)
             titled = js("""() => ['#tab-health', '#periodReset', '#presets button', '#dmoreList button'].flatMap(s => [...document.querySelectorAll(s)])
                 .filter(b => b.hasAttribute('title')).map(b => b.id || b.textContent)""")
-            check("…and the controls whose title said what's on no screen have tips, their description on focus: the Body and activity tab, the milestone preset, Reset, Hide",
+            check("…and the controls whose title said what's on no screen have tips, their description on focus: the Body and activity tab, the milestone preset "
+                  "(read at 1920 px where no Since button fits the row at 1400, #1682), Reset, Hide",
                   health and health[1] == "Watch, sleep and smart-scale data" and preset and preset_ax and preset_ax[1] == preset[1]
                   and hide_ax and hide_ax[1] == "Leave this event out of the records" and js("document.getElementById('periodReset').dataset.tip || ''").startswith("Back to ")
                   and not titled, [health, preset, preset_ax, hide_ax, titled])
@@ -34962,6 +35113,12 @@ def main():
             # ---- #1381: Costs' Summary has one period, its own Year: the records bar hidden there, back on Claims
             errs1381 = costs_summary_bar_1381_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1381)", not errs1381, errs1381)
+
+            # ---- #1682: the period bar's presets in whole words, short only where narrow; Medications' one period control
+            errs1682 = period_words_1682_check(check, browser, base, page.context.cookies(), pw_devices)
+            check("…and no script fails there (#1682)", not errs1682, errs1682)
+            errs1682 = med_lane_stale_1682_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Over time with stale records (#1682)", not errs1682, errs1682)
 
             # ---- (documents 2, #1400) Add documents: a drop on the tab, Already here, one PDF of photos, Delete and why not; Scan pages on a phone
             errs1400 = documents_add_1400_check(check, browser, base, page.context.cookies(), pw_devices)
