@@ -404,13 +404,41 @@ function medReminderSection(m) {
     el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "; nothing is sent unless you set up notifications to your own server."), msg);
   return out;
 }
-/* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one) */
-function medReminderForm(m, r) {
+/* the add / edit form of a schedule line, in the drawer. r: the line (null: a new one); draft (#1683): a new one's
+   fields as typed in Add a medication, its schedule refused once the medication was saved, to try again; said: what
+   went wrong, in its message line */
+function medReminderForm(m, r, draft = null, said = "") {
   if (drawerHeld(medReminderForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const body = drawerHead("med", r ? "Edit schedule" : "New schedule", m.name);
   drawerStill = () => MEDS.some(x => x.key === m.key);   // (app.js, #517)
-  const uid = uidNext(), id = n => `mr-${n}-${uid}`;
   const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const line = mrFields(r || draft, r ? "" : m.start, msg, {zoneOf: !!r});
+  const form = el("form", {class: "jform", novalidate: true}, ...line.nodes,
+    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const out = line.read();
+    if (!out) return;
+    if (r) out.was = r.rev;   // (#1563) refused when someone saved it since
+    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify({med: m.key, ...out})}, msg, m, r && (() => {
+      const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
+      if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
+    }));
+  };
+  body.append(form);
+  showDrawer();
+  if (said) sayIn(msg, said, true);
+  line.first().focus({preventScroll: true});
+}
+/* a schedule line's fields (#1683: Add a schedule's, and How often in Add a medication): its times of day with their
+   amounts, As needed and its usual amount, days, from and until, Remind me, and the time zone said. r: the line's values
+   (null: a new one's); start: the medication's start, a new line's From when it's later than today; zoneOf: the zone
+   said as the line's own ("the time zone it was set in"); blank: a new line's first time left empty (How often, optional),
+   not 08:00. -> {nodes, from: its From, given(): whether anything is filled in, first(): what takes focus, read(): the
+   line to send (without its medication), or null with what's wrong said in msg and focused} */
+function mrFields(r, start, msg, {zoneOf = false, blank = false} = {}) {
+  const uid = uidNext(), id = n => `mr-${n}-${uid}`;
   const times = el("div", {class: "mr-times"});
   const field = (t, attrs) => el("input", {type: "text", inputmode: t === "amount" ? "decimal" : "text", size: t === "amount" ? 5 : 9, maxlength: t === "amount" ? 12 : 40,
     autocomplete: "off", onkeydown: ev => { if (ev.key === "Enter") ev.preventDefault(); }, ...attrs});
@@ -454,13 +482,13 @@ function medReminderForm(m, r) {
   }), MR_DAYS.map(([k, , long]) => el("span", {id: id("day-" + k), hidden: "", text: long})));
   // (#1412) a new line from today, or from the medication's start when that's later: one not started yet may be
   // scheduled ahead, from its start
-  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : m.start > zToday() ? m.start : zToday();
+  const from = el("input", {type: "date", id: id("from"), required: true}); from.value = r ? r.from : start > zToday() ? start : zToday();
   const until = el("input", {type: "date", id: id("until")}); until.value = r && r.until ? r.until : "";
   const zone = r && r.tz ? r.tz : DATES.zone || browserZone();
   // (#1684) the zone by its place ("New York time", dates.js zonePlace); UTC only because none is set (none read, or the
   // browser's own, which the first sign-in sets: settings.js atDefault's "at its default") said so, with where to set it
   const toSet = () => el("a", {href: "settings.html#sec-dates", text: "Settings → Display"});
-  const zoneSaid = r && r.tz ? [`Times are in ${zonePlace(zone)}, the time zone it was set in.`]
+  const zoneSaid = zoneOf && r.tz ? [`Times are in ${zonePlace(zone)}, the time zone it was set in.`]
     : zonePlace(zone) === "UTC" && (!DATES.zone || DATES.zone === browserZone())
       ? ["Times are in UTC, as no time zone is set. Set your time zone in ", toSet(), "."]
       : [`Times are in ${zonePlace(zone)}, your time zone (`, toSet(), ")."];
@@ -480,58 +508,56 @@ function medReminderForm(m, r) {
       el("p", {class: "hint", id: id("feed")}, "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under ",
       el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), "."));
   const shown = () => { timed.hidden = remindBox.hidden = need.checked; usualBox.hidden = !need.checked; };
-  const form = el("form", {class: "jform", novalidate: true},
-    timed, el("div", {class: "btns"}, el("label", {class: "toggle"}, need, "As needed")), usualBox,
+  const nodes = [timed, el("div", {class: "btns"}, el("label", {class: "toggle"}, need, "As needed")), usualBox,
     el("div", {class: "jfield"}, el("span", {class: "jlabel", text: "Days"}), dayBox),
     el("div", {class: "jwhen"}, row("From", from), row("Until (optional)", until)), remindBox,
     el("p", {class: "hint"}, ...zoneSaid,
-      " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed."),
-    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: r ? "Save" : "Add to schedule"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); openMedication(m); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
-  if (r && r.times.length) r.times.forEach((t, i) => addTime(t, (r.amounts || [])[i])); else addTime("08:00");
+      " With Remind me on, your calendar app shows each one as a repeating event with its amount, from the calendar feed.")];
+  if (r && r.times.length) r.times.forEach((t, i) => addTime(t, (r.amounts || [])[i])); else addTime(blank ? "" : "08:00");
   shown();
   const bad = (input, words) => { sayIn(msg, words, true); input.setAttribute("aria-invalid", "true"); input.addEventListener("input", () => input.removeAttribute("aria-invalid"), {once: true}); input.focus(); };
-  form.onsubmit = ev => {
-    ev.preventDefault();
+  // (#1683) anything changed from a new line's start: a time or amount, As needed, the days, From changed by hand, Until,
+  // Remind me (then read() says what's missing, never dropped unsaid)
+  let fromSet = false, remindWas = remind.checked;
+  from.addEventListener("input", () => { fromSet = true; });
+  const given = () => need.checked || [...times.querySelectorAll("input")].some(i => i.value.trim()) || days.size < MR_DAYS.length
+    || fromSet || !!until.value || remind.checked !== remindWas;
+  const read = () => {
     const rows = need.checked ? [] : [...times.children].map(t => t.querySelectorAll("input")).filter(t => t[0].value);
-    if (!need.checked && !rows.length) { sayIn(msg, "Give at least one time of day.", true); times.querySelector("input").focus(); return; }
-    for (const t of rows) if (Number.isNaN(mrNum(t[1].value))) return bad(t[1], `${t[1].getAttribute("aria-label")} isn't a number above 0.`);
-    if (need.checked && Number.isNaN(mrNum(usual.value))) return bad(usual, "The usual amount isn't a number above 0.");
-    if (!days.size) { sayIn(msg, "Pick at least one day.", true); dayBox.querySelector("button").focus(); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value)) { sayIn(msg, "Pick the date it starts from.", true); from.focus(); return; }
-    const out = {med: m.key, times: rows.map(t => t[0].value.slice(0, 5)), amounts: rows.map(t => ({amount: mrNum(t[1].value), unit: t[2].value.trim()})),
+    if (!need.checked && !rows.length) { sayIn(msg, "Give at least one time of day.", true); times.querySelector("input").focus(); return null; }
+    for (const t of rows) if (Number.isNaN(mrNum(t[1].value))) return bad(t[1], `${t[1].getAttribute("aria-label")} isn't a number above 0.`), null;
+    if (need.checked && Number.isNaN(mrNum(usual.value))) return bad(usual, "The usual amount isn't a number above 0."), null;
+    if (!days.size) { sayIn(msg, "Pick at least one day.", true); dayBox.querySelector("button").focus(); return null; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from.value)) { sayIn(msg, "Pick the date it starts from.", true); from.focus(); return null; }
+    return {times: rows.map(t => t[0].value.slice(0, 5)), amounts: rows.map(t => ({amount: mrNum(t[1].value), unit: t[2].value.trim()})),
       days: MR_DAYS.map(d => d[0]).filter(d => days.has(d)), start: from.value, until: until.value || null, tz: zone, asneeded: need.checked,
       dose: need.checked ? {amount: mrNum(usual.value), unit: usualUnit.value.trim()} : null, on: !need.checked && remind.checked};
-    if (r) out.was = r.rev;   // (#1563) refused when someone saved it since
-    mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify(out)}, msg, m, r && (() => {
-      const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
-      if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
-    }));
   };
-  body.append(form);
-  showDrawer();
-  (need.checked ? need : times.querySelector("input")).focus({preventScroll: true});
+  return {nodes, from, given, read, fromSet: () => fromSet, first: () => need.checked ? need : times.querySelector("input")};
 }
 /* a schedule line's change sent, its reply put in place. again: its form's, to draw it again once refused as changed
-   since (followups.js staleSaid, #1563) */
-async function mrSend(path, opts, msg, m, again = null) {
-  const free = drawerBusy(msg), at = drawerNow();
+   since (followups.js staleSaid, #1563). at (#1683): the drawerNow() its form's save began at, when an earlier request
+   went first (Add a medication's), so a drawer opened or closed meanwhile isn't drawn over; quiet: its caller says it.
+   -> true once saved, what was said when refused, or undefined with a save from it on its way already */
+async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet = false} = {}) {
+  const free = drawerBusy(msg), at = began ?? drawerNow();
   if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
   let r, j;
   try { r = await api(`profiles/${PROFILE.id}/medications/reminders${path}`, opts); j = await r.json().catch(() => ({})); }
-  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return; }
+  catch (err) { free(); const said = "Couldn't reach the server: " + err.message; sayIn(msg, said, true); return said; }
   free();
   if (!r.ok) {
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save the schedule (${r.status}).`;
     if (r.status === 409 && again) staleSaid(msg, said, again); else sayIn(msg, said, true);
-    return;
+    return said;
   }
   const same = drawerSaved(msg, at);   // saved (drawer.js): drawn again if the drawer still shows it
   storePut("reminders", j);
   if (same) medAgain(MEDS.find(x => x.key === m.key));
   const sw = opts.method === "PATCH" && JSON.parse(opts.body), now = j.reminders?.[0] || {};
-  announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved."
+  if (!quiet) announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved."
     : "paused" in sw ? (now.paused ? "Paused: its doses leave Today and the counts." : "Resumed: its doses are on Today again.")
     : now.on ? "Remind me on." : "Remind me off.");
+  return true;
 }

@@ -2015,6 +2015,11 @@ dialog.ins-desk:not([open]){display:none}
 .jsev-out{font-variant-numeric:tabular-nums;color:var(--ink);min-width:9.5em}
 .jadd{margin-top:var(--sp-4)}
 .jform .edit-msg:empty,#dbody .edit-msg:empty{display:none}
+/* Add a medication (#1683): its stop fields behind "It has stopped", and How often, the schedule's fields, in a group of its own */
+.mm-stopped,.mm-often{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.mm-often{margin:var(--sp-2) 0 0;padding:var(--sp-3) 0 0;border:0;border-top:1px solid var(--line)}
+.mm-often>legend{float:left;width:100%;padding:0;font-family:var(--font-display);font-size:var(--fs-4);font-weight:var(--fw-semibold);color:var(--ink)}
+.mm-often>.hint{margin:0}
 /* labs added by name (the visit summary's and a lab day's PDF, #1258): a field and its Add, then a row of action chips */
 .sum-picked{list-style:none;margin:var(--sp-1) 0 var(--sp-2);padding:0}
 .sum-add{display:flex;align-items:center;gap:var(--sp-2);max-width:420px}

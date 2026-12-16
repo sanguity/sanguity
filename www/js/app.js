@@ -340,6 +340,7 @@ async function settingsLoad() {
   SgPalette.resume();   // a lab or an event chosen in the command palette on another page (palette.js, #273)
   if (location.hash === "#log-dose") logDose();   // arriving from Add on another page (nav.js)
   medAddResume();   // Add → Add a medication, from here or another page (medmine.js, #1092)
+  medOftenLost();   // Add a medication's How often not saved before the page loaded again (medmine.js, #1683)
   famResume();   // the palette's Family history or Add a relative, from here or another page (family.js, #1134)
   fuAddResume();    // Add → Follow-up (followups.js, #1138)
   docAddResume();   // Add → Document (doc-add.js, documents 2, #1400)
