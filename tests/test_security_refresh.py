@@ -196,6 +196,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/followups"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1138)
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"), ("PATCH", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1563: done alone)
     ("PUT", "/api/profiles/{pid}/prep/{prep_id}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/prep/{prep_id}"): (USER, "editor"),   # visit prep (#1668): moved or removed  # owner OK 2026-12-17
+    ("POST", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup"): (USER, "editor"),   # visit prep (#1668, visit-prep 7): a follow-up made from an item  # owner OK 2026-12-17
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
     ("GET", "/api/diagnostic"): (USER, None),   # the diagnostic report (#1118)
@@ -486,6 +487,14 @@ class Reach(unittest.TestCase):
         self.assertEqual((r.status_code, r.json().get("carried")), (200, 1), r.text)
         self.assertEqual(self.status("olive", f"/api/profiles/{self.pid}/prep/{to}", "DELETE").status_code, 200)
         self.assertEqual(self.status("vera", f"{p}/items/{iid}", "DELETE").status_code, 200)
+        r = self.status("eddie", p + "/items", "POST", json={"kind": "question", "text": "Shared, asked (fictional)", "state": "asked", "private": False})
+        self.assertEqual(r.status_code, 201, r.text)
+        shared = r.json()["id"]
+        self.assertEqual(self.status("vera", f"{p}/items/{shared}/followup", "POST", json={"text": "x"}).status_code, 403)
+        r = self.status("eddie", f"{p}/items/{shared}/followup", "POST", json={"text": "A follow-up from it (fictional)"})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.status("eddie", f"/api/profiles/{self.pid}/followups/{r.json()['followup']}", "DELETE").status_code, 200)
+        self.assertEqual(self.status("eddie", f"{p}/items/{shared}", "DELETE").status_code, 200)
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

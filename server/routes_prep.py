@@ -17,6 +17,8 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
   PUT    /api/profiles/{pid}/prep/{prep_id}/items/{iid}    {text, state, answer, private, position, was}
                                                            -> {id: the item's id now (a draft's line gets its own on its first change), ...}
   DELETE /api/profiles/{pid}/prep/{prep_id}/items/{iid}    -> {removed: as POST takes it, for an Undo, ...}
+  POST   /api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup  a follow-up's fields -> 201 {id, followup, records, ...}:
+                                                           a follow-up made from an item, its id kept on it (editor, visit-prep 7)
 {prep_id} is a prep's id or "general" (the item routes and candidates). A questions draft schema step 68 moved in
 (visit-prep 5) reads as its lines, each an id below 0, its writer's alone; their first write to the general prep writes
 it as items (visitprep.unfold)."""
@@ -26,8 +28,9 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, stale, summary, visitprep
+from . import activity, db as dbm, followups, records, settings, stale, summary, visitprep
 from .main import _client_ip, get_db, need, user
+from .routes_followups import FollowUp
 
 router = APIRouter()
 CEIL = 20_000   # a body's outer bound; the limits people meet are visitprep's, in plain words (Ruling 8)
@@ -170,6 +173,8 @@ class NewItem(BaseModel):
     state: str = Field("open", max_length=20)
     answer: str = Field("", max_length=CEIL)
     position: Optional[int] = Field(None, ge=0, le=10_000)   # an Undo's place in the person's list
+    followup: Optional[int] = Field(None, ge=1, le=2 ** 63 - 1)       # an Undo's links (visit-prep 7)
+    carried_from: Optional[int] = Field(None, ge=1, le=2 ** 63 - 1)
 
 
 @router.post("/api/profiles/{pid}/prep/{prep_id}/items", status_code=201)
@@ -265,3 +270,26 @@ def remove_item(pid: int, prep_id: str, iid: int, request: Request, s=Depends(us
         removed = visitprep.remove_item(db, pid, s["id"], p, iid, row, b)
         _log(db, s, pid, request, "remove", b["kind"], removed["private"])
     return _view(db, s, pid, role, removed=removed)
+
+
+@router.post("/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup", status_code=201)
+def make_followup(pid: int, prep_id: str, iid: int, body: FollowUp, request: Request, s=Depends(user), db=Depends(get_db)):
+    """(visit-prep 7) A follow-up made from an item (followups.add, an editor's), about the visit matched (else the
+    appointment), its id kept on the item. The reply: the visit prep and the records whole, as a follow-up's is."""
+    role = need(db, s, pid, "editor")
+    with _said(), dbm.transaction(db):
+        p, iid, row, b = _writable(db, s, pid, prep_id, iid)
+        if b.get("followup") and followups.get(db, pid, b["followup"]):
+            raise visitprep.Taken(visitprep.HAS_FOLLOWUP)
+        f = {**body.model_dump(by_alias=True), "about": visitprep.followup_about(db, pid, p), "done": False}
+        f.pop("was", None)
+        try:
+            f = followups.check(f, settings.local_now(db, s["id"]).date())
+        except followups.FollowUpError as x:
+            raise HTTPException(400, str(x)) from None
+        fid = followups.add(db, pid, s, f)
+        visitprep.set_followup(db, pid, s, iid, b, fid)
+        activity.log(db, "followup", s, pid, followups.log_detail("add"), _client_ip(request))
+        _log(db, s, pid, request, "followup", b["kind"], row["private_to"] is not None)
+    reply, rev = records.page_reply(db, pid, _view(db, s, pid, role, id=iid, followup=fid))
+    return Response(reply, status_code=201, media_type="application/json", headers={"X-Records-Rev": rev})

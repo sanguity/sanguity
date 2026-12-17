@@ -1416,6 +1416,99 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         self.assertFalse(any(x["carried_from"] for x in self.items_of("kim", p1)), "nothing added")
         self.assertEqual(self.log(), [])
 
+    def fu(self, who, src, iid, **body):
+        return self.at(who, "POST", f"/{src}/items/{iid}/followup", json={"text": "Repeat ferritin (fictional)", "due": "2027-02-01", **body})
+
+    def item_of(self, who, prep_id, iid):
+        return next(x for x in self.items_of(who, prep_id) if x["id"] == iid)
+
+    def test_a_follow_up_made_from_an_item_links_both_ways(self):   # §7 "Follow-up made from an item links both ways"
+        p0, _, i = self.after_items()
+        visit = self.ev["Office visit (fictional)"]
+        self.assertEqual(self.at("kim", "PUT", f"/{p0}", json={"visit": {"id": visit}}).status_code, 200)
+        r = self.fu("kim", p0, i["s2"])
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertIsInstance(r.json()["records"], dict)
+        self.assertTrue(r.headers["X-Records-Rev"])
+        fid = r.json()["followup"]
+        self.assertEqual((r.json()["id"], self.item_of("kim", p0, i["s2"])["followup"]), (i["s2"], fid))
+        f = followups.get(DB, self.pid, fid)
+        self.assertEqual((f["text"], f["due"], f["about"], f["done"]),
+                         ("Repeat ferritin (fictional)", "2027-02-01", {"id": visit, "title": "Office visit (fictional)", "t": "2026-12-10"}, False))
+        r = self.fu("kim", p0, i["s2"])
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, visitprep.HAS_FOLLOWUP))
+        self.assertEqual(self.c["kim"].delete(f"/api/profiles/{self.pid}/followups/{fid}", headers=H).status_code, 200)
+        self.assertEqual(self.fu("kim", p0, i["s2"]).status_code, 201, "its follow-up gone: another may be made")
+        p2 = prep(snap(U0), pid=self.pid)
+        q = item(p2, "Unmatched (fictional)", pid=self.pid, state="asked")
+        r = self.fu("kim", p2, q)
+        self.assertEqual(followups.get(DB, self.pid, r.json()["followup"])["about"], {"title": "Dentist (fictional)", "t": "2026-12-10"})
+        g = item(None, "General (fictional)", pid=self.pid, state="asked")
+        r = self.fu("kim", "general", g)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertNotIn("about", followups.get(DB, self.pid, r.json()["followup"]))
+        r = self.fu("kim", p0, i["s1"], text="")
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "Say what the follow-up is."))
+        self.assertIn({"change": "followup", "kind": "question", "private": False}, self.log())
+        fus = [e["detail"] for e in activity._rows(DB, "profile_id=? AND action='followup'", (self.pid,), None, 500)]
+        self.assertIn({"change": "add"}, fus)
+
+    def test_who_makes_a_follow_up_from_which_item(self):
+        p0, _, i = self.after_items()
+        self.assertEqual(self.fu("lee", p0, i["l1"]).status_code, 403, "a follow-up is an editor's")
+        r = self.fu("kim", p0, i["l1"])
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_ITEM), "another's own isn't there")
+        self.assertEqual(self.fu("kim", p0, i["k1"]).status_code, 201, "kim's own")
+        self.assertEqual(self.log(), [{"change": "followup", "kind": "question", "private": True}])
+        self.assertEqual(self.fu("zed", p0, i["s2"]).status_code, 404)
+        self.assertEqual(self.fu(None, p0, i["s2"]).status_code, 401)
+
+    def test_an_undo_keeps_its_follow_up_and_where_it_was_carried_from(self):   # (Ruling 7)
+        p0, p1, i = self.after_items()
+        fid = self.fu("kim", p0, i["s2"]).json()["followup"]
+        r = self.at("kim", "DELETE", f"/{p0}/items/{i['s2']}")
+        removed = r.json()["removed"]
+        self.assertEqual(removed["followup"], fid)
+        r = self.at("kim", "POST", f"/{p0}/items", json=removed)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(self.item_of("kim", p0, r.json()["id"])["followup"], fid)
+        self.carry("kim", p0, [i["s1"]], p1)
+        copy = self.items_of("kim", p1)[0]["id"]
+        removed = self.at("kim", "DELETE", f"/{p1}/items/{copy}").json()["removed"]
+        self.assertEqual(removed["carried_from"], i["s1"])
+        r = self.at("kim", "POST", f"/{p1}/items", json=removed)
+        self.assertEqual(self.item_of("kim", p1, r.json()["id"])["carried_from"], i["s1"])
+        theirs = followups.add(DB, PID2, WHO["zed"], {"text": "Another profile's (fictional)", "done": False})
+        r = self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": "x", "private": False, "followup": theirs})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertIsNone(self.item_of("kim", p1, r.json()["id"])["followup"], "another profile's follow-up: dropped")
+        self.assertEqual(self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": "x", "followup": 0}).status_code, 422)
+
+    def test_anothers_private_item_is_in_no_after_reply_nor_log(self):   # §6: an owner's role neither
+        p0, p1, i = self.after_items()
+        r = self.at("lee", "POST", f"/{p0}/items", json={"kind": "question", "text": "Zq7Canary (fictional)", "state": "not_asked"})
+        self.assertEqual(r.status_code, 201, r.text)
+        canary = r.json()["id"]
+        self.assertEqual(self.carry("lee", p0, [canary], p1).json()["carried"], 1)
+        replies = []
+        for who in ("robin", "kim"):
+            replies.append(self.at(who, "GET", "").json())
+            replies.append(self.at(who, "GET", f"/{p0}/match").json())
+            replies.append(self.at(who, "PUT", f"/{p0}", json={"done": who == "robin"}).json())
+            replies.append(self.at(who, "PUT", f"/{p0}", json={"visit": {"id": self.ev["Office visit (fictional)"]}}).json())
+        replies.append(self.carry("kim", p0, [i["s1"]], p1).json())
+        r = self.fu("kim", p0, i["s2"])
+        self.assertEqual(r.status_code, 201, r.text)
+        replies.append({k: v for k, v in r.json().items() if k != "records"})
+        for x in (canary, i["l1"]):
+            self.assertEqual(self.carry("robin", p0, [x], p1).status_code, 404)
+            self.assertEqual(self.fu("robin", p0, x).status_code, 404)
+        self.assertNotIn("Zq7Canary", json.dumps(replies))
+        self.assertIn("Zq7Canary", json.dumps(self.at("lee", "GET", "").json()), "its writer sees it")
+        logged = json.dumps(activity._rows(DB, "profile_id=? AND action IN ('prep', 'followup')", (self.pid,), None, 500))
+        for words in ("Zq7Canary", "Ask about", "Repeat ferritin", "Office visit", "Dentist", "upcoming|"):
+            self.assertNotIn(words, logged)
+
 
 @NEEDS_NODE
 class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half, in node

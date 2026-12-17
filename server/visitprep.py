@@ -420,6 +420,7 @@ def set_done(db, pid, who, prep_id, done):
 
 CARRY_SAME = "Carry them to another visit prep."
 CARRY_STATE = "Only what was marked not asked is carried."
+HAS_FOLLOWUP = "That item has a follow-up already."
 
 
 def carry(db, pid, who, rows, to_prep, today):
@@ -442,6 +443,24 @@ def carry(db, pid, who, rows, to_prep, today):
         have.add(r["id"])
         out.append((b.get("kind"), private))
     return out
+
+
+def followup_about(db, pid, prep_id):
+    """(§5.4) What a follow-up made from an item is about: the visit matched, else the appointment, else (the general
+    prep) nothing."""
+    if prep_id is None:
+        return None
+    b = _prep_body(db, pid, prep_id)
+    if isinstance(b.get("visit"), dict):
+        return {k: b["visit"].get(k) for k in ("id", "title", "t")}
+    a = b.get("appt") if isinstance(b.get("appt"), dict) else {}
+    return {"title": a.get("title") or "Appointment", "t": summary._day(a.get("t"))}
+
+
+def set_followup(db, pid, who, iid, b, fid):
+    """(§5.4) The follow-up made from an item kept on it (the link's other end: the follow-up's about)."""
+    db.execute("UPDATE visit_prep_items SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
+               (_seal({**b, "followup": fid}), who["id"], who["username"], dbm.now(), iid, pid))
 
 
 # ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)
@@ -631,8 +650,16 @@ def check_item(db, pid, uid, f, data=None):
     kind = f.get("kind")
     if kind not in KINDS:
         raise PrepError(KIND_SAID)
-    return {"kind": kind, "text": _text(kind, f.get("text")), "ref": _ref(db, pid, uid, kind, f.get("ref"), data),
-            "state": _state(f.get("state") or "open"), "answer": _answer(f.get("answer"))}
+    out = {"kind": kind, "text": _text(kind, f.get("text")), "ref": _ref(db, pid, uid, kind, f.get("ref"), data),
+           "state": _state(f.get("state") or "open"), "answer": _answer(f.get("answer"))}
+    from . import followups   # (here: followups imports calendar, which imports this module)
+    fu = _id({"id": f.get("followup")})   # (visit-prep 7) an Undo's links: its follow-up, kept while it's this profile's
+    if fu is not None and 0 < fu < 2 ** 63 and followups.get(db, pid, fu):
+        out["followup"] = fu
+    cf = _id({"id": f.get("carried_from")})   # and the item it was carried from
+    if cf is not None and 0 < cf < 2 ** 63:
+        out["carried_from"] = cf
+    return out
 
 
 def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
@@ -769,6 +796,8 @@ def remove_item(db, pid, uid, prep_id, iid, row, b):
     seen = [r[0] for r in db.execute(f"SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where} ORDER BY position, id",
                                      (pid, prep_id, *args))]
     removed = {"kind": b.get("kind"), "text": b.get("text") or "", "ref": b.get("ref"), "state": b.get("state") or "open",
-               "answer": b.get("answer") or "", "private": row["private_to"] is not None, "position": seen.index(iid)}
+               "answer": b.get("answer") or "", "private": row["private_to"] is not None, "position": seen.index(iid),
+               **({"followup": b["followup"]} if b.get("followup") else {}),
+               **({"carried_from": b["carried_from"]} if b.get("carried_from") else {})}   # (visit-prep 7: an Undo keeps them)
     db.execute("DELETE FROM visit_prep_items WHERE id=? AND profile_id=?", (iid, pid))
     return removed
