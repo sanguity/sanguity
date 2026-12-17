@@ -70,15 +70,15 @@ def _visible(uid):
 
 
 def _items(db, pid, uid):
-    """[(row, body)]: the profile's items this person may see, by position, then id. A body that isn't an object (a
-    draft step PREP-2 moves in, read from slice 5 on) is passed over."""
+    """[(row, body)]: the profile's items this person may see, by position, then id. A body is an object, or a string:
+    a questions draft schema step 68 (PREP-2) moved in (read as its lines, _draft_items); anything else is passed over."""
     where, args = _visible(uid)
     out = []
     for r in db.execute(f"SELECT {_ITEM_COLS} FROM visit_prep_items WHERE profile_id=? AND {where} ORDER BY position, id",
                         (pid, *args)).fetchall():
         r = dict(zip(_ITEM_COLS.split(", "), r))
         b = _open(r["body"])
-        if isinstance(b, dict):
+        if isinstance(b, (dict, str)):
             out.append((r, b))
     return out
 
@@ -96,6 +96,23 @@ def _item(r, b, uid):
             "mine": r["created_by"] == uid, "position": r["position"],
             "by": r["created_name"], "at": r["created"], "changed": r["changed"], "changed_by": r["changed_name"],
             "rev": stale.rev(r)}
+
+
+DRAFT_STEP = 10_000   # a moved draft's line n reads as item -(row id * DRAFT_STEP + n + 1): below 0, never a row's id
+
+
+def _draft_id(rid, n):
+    return -(rid * DRAFT_STEP + n + 1)
+
+
+def _draft_items(r, text, uid):
+    """A moved questions draft (PREP-2) as its lines, one question each, private to its writer, ids below 0 (unfold
+    writes them as items at its writer's first change to the general prep)."""
+    return [{"id": _draft_id(r["id"], n), "kind": "question", "text": q, "ref": None, "state": "open", "answer": "",
+             "followup": None, "carried_from": None, "private": True, "mine": r["created_by"] == uid, "draft": True,
+             "position": 0, "by": r["created_name"], "at": r["created"], "changed": r["changed"],
+             "changed_by": r["changed_name"], "rev": stale.rev(r)}
+            for n, q in enumerate(summary.question_list(text, most=None))]
 
 
 def _records(db, pid):
@@ -184,6 +201,10 @@ def preps(db, pid, uid, today):
     out, general = [], []
     by_prep = {}
     for r, b in _items(db, pid, uid):
+        if isinstance(b, str):   # a moved draft: only ever in the general prep (anywhere else passed over)
+            if r["prep_id"] is None:
+                general.extend(_draft_items(r, b, uid))
+            continue
         (general if r["prep_id"] is None else by_prep.setdefault(r["prep_id"], [])).append(_item(r, b, uid))
     for its in (general, *by_prep.values()):   # (visit-prep 3) a place in this person's own list, as PUT and POST take it:
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
