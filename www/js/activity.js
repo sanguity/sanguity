@@ -77,9 +77,12 @@ const WHAT = {
     unlink: "unlinked a records request from its import", delete: "removed a records request"}[d.change] || "changed a records request"),   // (#1133)
   // visit prep (#1668): what was done and to what kind of item, never its words, the appointment or the record
   prep: d => d.kind === "prep" ? ({add: "started a visit prep for an appointment", change: "moved a visit prep to another appointment",
-      remove: "removed a visit prep"})[d.change] || "changed a visit prep"
+      remove: "removed a visit prep", done: "marked a visit prep done", undone: "marked a visit prep not done",
+      visit: "changed which visit in the records a visit prep is matched to"})[d.change] || "changed a visit prep"   // done, undone, visit: visit-prep 7
     : (w => d.change === "add" ? `added ${w} to a visit prep` : d.change === "remove" ? `removed ${w} from a visit prep`
-      : d.change === "asked" ? `marked whether ${w} was asked, in a visit prep` : `changed ${w} in a visit prep`)(
+      : d.change === "asked" ? `marked whether ${w} was asked, in a visit prep`
+      : d.change === "carry" ? `carried ${w} to another visit prep` : d.change === "followup" ? `made a follow-up from ${w} in a visit prep`
+      : `changed ${w} in a visit prep`)(
       ({question: "a question", note: "a note", journal: "a journal entry", result: "a lab result", followup: "a follow-up"})[d.kind] || "an item")
       + (d.private ? " (only they can see it)" : ""),
   journal: d => ({"spot.rename": "renamed a spot in the journal", "spot.merge": "merged two spots in the journal", "spot.untag": "took a journal photo off its spot"})[d.action] || `${{add: "added", change: "changed", delete: "deleted"}[d.action] || "changed"} a journal ${({symptom: "symptom", side_effect: "side effect", mood: "mood entry"})[d.kind] || "note"}`,   // mood: #161

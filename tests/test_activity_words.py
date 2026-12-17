@@ -127,6 +127,16 @@ class Words(unittest.TestCase):
                           "removed a journal entry from a visit prep", "added a follow-up to a visit prep"])
         self.assertIn("prep", activity.FILTER_GROUPS["records"])
 
+    def test_visit_prep_after_the_visit_entries(self):   # visit-prep 7 (#1668): done, matched, carried, a follow-up made; never words
+        p = lambda **x: {"action": "prep", "detail": x}   # noqa: E731
+        self.assertEqual(words([p(change="done", kind="prep"), p(change="undone", kind="prep"), p(change="visit", kind="prep"),
+                                p(change="carry", kind="question", private=False), p(change="carry", kind="question", private=True),
+                                p(change="followup", kind="question", private=False)]),
+                         ["marked a visit prep done", "marked a visit prep not done",
+                          "changed which visit in the records a visit prep is matched to",
+                          "carried a question to another visit prep", "carried a question to another visit prep (only they can see it)",
+                          "made a follow-up from a question in a visit prep"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]
