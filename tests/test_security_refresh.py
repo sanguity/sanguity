@@ -34,7 +34,7 @@ sys.path.insert(0, ROOT)
 from fastapi.routing import APIRoute   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, jobs, main, profiles as prof, records, settings, uploads   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, jobs, main, profiles as prof, records, settings, uploads, visitprep   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -130,6 +130,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),   # shared items: need(…, "editor") inside
     ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/prep/{prep_id}/candidates"): (USER, "viewer"),   # visit prep (#1668, visit-prep 6): what may be pulled in since the last visit  # owner OK 2026-12-17
+    ("GET", "/api/profiles/{pid}/prep/{prep_id}/match"): (USER, "viewer"),   # visit prep (#1668, visit-prep 7): the visits offered  # owner OK 2026-12-17
     ("GET", "/api/profiles/{pid}/emergency"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/emergency/pdf"): (USER, "viewer"),   # #1126
     ("POST", "/api/profiles/{pid}/emergency/image"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/emergency/preview"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/emergency"): (USER, "editor"),   # #1162
@@ -463,6 +464,15 @@ class Reach(unittest.TestCase):
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
             if want == 200:
                 self.assertEqual(r.headers.get("cache-control"), "no-store")
+
+    def test_visit_prep_after_the_visit_reads_and_writes(self):   # visit-prep 7 (#1668): the offers a member's read
+        p = f"/api/profiles/{self.pid}/prep/general"
+        for who, want, said in (("olive", 404, visitprep.NO_PREP), ("eddie", 404, visitprep.NO_PREP), ("vera", 404, visitprep.NO_PREP),
+                                ("stan", 404, "No such profile."), ("ada", 404, "No such profile."), (None, 401, None)):
+            r = self.status(who, p + "/match")
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if said:
+                self.assertEqual(r.json()["detail"], said, who)
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

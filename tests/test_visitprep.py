@@ -1290,6 +1290,70 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         with self.assertRaises(visitprep.NotHere):
             visitprep.offers(DB, self.pid, 10 ** 9, T)
 
+    def test_the_offers_are_a_members_read(self):
+        p, ev = prep(snap(U0), pid=self.pid), self.ev
+        want = [ev["Office visit (fictional)"], ev["Cleaning (fictional)"], ev["Checkup (fictional)"]]
+        for who, code in (("robin", 200), ("kim", 200), ("lee", 200), ("zed", 404), (None, 401)):
+            r = self.at(who, "GET", f"/{p}/match")
+            self.assertEqual(r.status_code, code, who)
+            if code == 200:
+                self.assertEqual([o["id"] for o in r.json()["offers"]], want, who)
+                self.assertEqual(r.headers["cache-control"], "no-store")
+        r = self.at("robin", "GET", "/general/match")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_PREP))
+        self.assertEqual(self.at("robin", "GET", "/abc/match").status_code, 404)
+        self.assertEqual(self.at("robin", "GET", f"/{prep(snap(U1), pid=self.pid)}/match").json(), {"offers": []}, "still to come")
+
+    def test_reading_the_offers_never_puts_the_records_together(self):   # (Ruling 3: on demand, from the kept records)
+        p = prep(snap(U0), pid=self.pid)
+        records.served(DB, self.pid)   # (the records kept, as the page's GET …/data leaves them)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
+            r = self.at("robin", "GET", f"/{p}/match")
+            self.assertEqual((r.status_code, len(r.json()["offers"])), (200, 3), r.text)
+            r = self.at("kim", "PUT", f"/{p}", json={"visit": {"id": r.json()["offers"][0]["id"]}})
+            self.assertEqual(r.status_code, 200, r.text)
+
+    def test_a_visit_is_matched_only_as_offered_and_by_an_editor(self):
+        p, first = prep(snap(U0), pid=self.pid), self.ev["Office visit (fictional)"]
+        put = lambda who, body, at=p: self.at(who, "PUT", f"/{at}", json=body)   # noqa: E731
+        self.assertEqual(put("lee", {"visit": {"id": first}}).status_code, 403)
+        r = put("kim", {"visit": {"id": first}})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual({x["id"]: x["visit"] for x in r.json()["preps"]}[p], {"id": first, "t": "2026-12-10", "title": "Office visit (fictional)"})
+        for body in ({"visit": {"id": self.ev["Three days off (fictional)"]}}, {"visit": {"id": "x"}}, {"visit": {}}):
+            r = put("kim", body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_VISIT), body)
+        r = put("kim", {"visit": {"id": first}}, prep(snap(U1), pid=self.pid))
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_VISIT), "an upcoming one: nothing offered")
+        self.assertEqual(put("kim", {"visit": {"id": first}}).status_code, 200, "the same again: nothing changed")
+        r = put("kim", {"visit": None})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIsNone({x["id"]: x["visit"] for x in r.json()["preps"]}[p])
+        self.assertEqual(self.log(), [{"change": "visit", "kind": "prep"}] * 2)
+
+    def test_done_and_not_done(self):
+        p = prep(snap(U0), pid=self.pid)
+        put = lambda who, body, at=p: self.at(who, "PUT", f"/{at}", json=body)   # noqa: E731
+        mine = lambda r: {x["id"]: x for x in r.json()["preps"]}[p]   # noqa: E731
+        self.assertEqual(put("lee", {"done": True}).status_code, 403)
+        r = put("kim", {"done": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(mine(r)["done"], True)
+        self.assertIsInstance(mine(r)["done_at"], int)
+        self.assertEqual(put("kim", {"done": True}).status_code, 200)
+        r = put("kim", {"done": False})
+        self.assertEqual((mine(r)["done"], mine(r)["done_at"]), (False, None))
+        r = put("kim", {})
+        self.assertEqual((r.status_code, mine(r)["done"]), (200, False), "nothing asked: nothing changed")
+        self.assertEqual(self.log(), [{"change": "done", "kind": "prep"}, {"change": "undone", "kind": "prep"}])
+        u = prep(snap(U1), pid=self.pid)
+        r = put("kim", {"appt_ident": visitprep.ident(U2)}, u)
+        self.assertEqual((r.status_code, {x["id"]: x for x in r.json()["preps"]}[u]["appt"]["title"]),
+                         (200, "Bloodwork (fictional)"), "still moves an upcoming prep")
+
 
 @NEEDS_NODE
 class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half, in node

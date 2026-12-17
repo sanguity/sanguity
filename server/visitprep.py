@@ -385,6 +385,39 @@ def offers(db, pid, prep_id, today):
     return match_visit(_records(db, pid), shown, today) if status == "past" else []
 
 
+def _save_prep(db, pid, who, prep_id, body):
+    db.execute("UPDATE visit_preps SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
+               (_seal(body), who["id"], who["username"], dbm.now(), prep_id, pid))
+
+
+def set_visit(db, pid, who, prep_id, visit, data, today):
+    """(§5.4) The visit in the records the appointment was, as the person says: one match_visit offers now (else
+    NotHere), kept as {id, t, title}; None: none. data: the records, read before the transaction (kept_records).
+    False when it's that already."""
+    b = _prep_body(db, pid, prep_id)
+    new = None
+    if visit is not None:
+        x = _id(visit)
+        shown, _ = _appt(b.get("appt"), _live(db, pid, today), today)
+        got = next((o for o in match_visit(data or {}, shown, today) if o["id"] == x), None) if x is not None else None
+        if got is None:
+            raise NotHere(NO_VISIT)
+        new = {k: got[k] for k in ("id", "t", "title")}
+    if b.get("visit") == new:
+        return False
+    _save_prep(db, pid, who, prep_id, {**b, "visit": new})
+    return True
+
+
+def set_done(db, pid, who, prep_id, done):
+    """(§5.4) The prep marked done (when) or not; False when it's that already."""
+    b = _prep_body(db, pid, prep_id)
+    if bool(b.get("done")) == done:
+        return False
+    _save_prep(db, pid, who, prep_id, {**b, "done": done, "done_at": dbm.now() if done else None})
+    return True
+
+
 # ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)
 
 def prep_id_of(db, pid, raw, general=True):

@@ -9,7 +9,8 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
   GET    /api/profiles/{pid}/prep                          -> {role, only_me, general, preps}
   GET    /api/profiles/{pid}/prep/{prep_id}/candidates     -> {since, journal, journal_more, results, followups}: what may be pulled in (visit-prep 6)
   POST   /api/profiles/{pid}/prep                          {appt_ident}: that upcoming appointment's prep, made once -> {id, made, ...}
-  PUT    /api/profiles/{pid}/prep/{prep_id}                {appt_ident}: moved to another upcoming appointment (editor)
+  GET    /api/profiles/{pid}/prep/{prep_id}/match          -> {offers}: the visits it may have been (visit-prep 7)
+  PUT    /api/profiles/{pid}/prep/{prep_id}                {appt_ident} | {done} | {visit: {id} | null} (editor)
   DELETE /api/profiles/{pid}/prep/{prep_id}                (editor; an owner's when it holds others' shared items)
   POST   /api/profiles/{pid}/prep/{prep_id}/items          {kind, text, ref, private, state, answer, position} -> {id, ...}
   PUT    /api/profiles/{pid}/prep/{prep_id}/items/{iid}    {text, state, answer, private, position, was}
@@ -33,6 +34,12 @@ CEIL = 20_000   # a body's outer bound; the limits people meet are visitprep's, 
 
 class Appt(BaseModel):
     appt_ident: str = Field(..., max_length=CEIL)
+
+
+class PrepChange(BaseModel):
+    appt_ident: Optional[str] = Field(None, max_length=CEIL)
+    done: Optional[bool] = None
+    visit: Optional[dict] = None   # {id}: a visit GET …/match offers; null: none (visit-prep 7)
 
 
 @contextlib.contextmanager
@@ -75,6 +82,16 @@ def candidates(pid: int, prep_id: str, s=Depends(user), db=Depends(get_db)):
         return visitprep.candidates(db, pid, s["id"], visitprep.prep_id_of(db, pid, prep_id), summary.today(db, s["id"]))
 
 
+@router.get("/api/profiles/{pid}/prep/{prep_id}/match")
+def match(pid: int, prep_id: str, s=Depends(user), db=Depends(get_db)):
+    """(visit-prep 7) The visits in the records a past appointment may have been (visitprep.offers): a member's read,
+    on demand (the after view opened), from the kept records, writing nothing."""
+    need(db, s, pid, "viewer")
+    with _said():
+        p = visitprep.prep_id_of(db, pid, prep_id, general=False)
+        return {"offers": visitprep.offers(db, pid, p, summary.today(db, s["id"]))}
+
+
 @router.post("/api/profiles/{pid}/prep")
 def make(pid: int, body: Appt, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")   # a viewer may make one: an appointment's container (overview §3)
@@ -88,12 +105,19 @@ def make(pid: int, body: Appt, request: Request, response: Response, s=Depends(u
 
 
 @router.put("/api/profiles/{pid}/prep/{prep_id}")
-def move(pid: int, prep_id: str, body: Appt, request: Request, s=Depends(user), db=Depends(get_db)):
+def change_prep(pid: int, prep_id: str, body: PrepChange, request: Request, s=Depends(user), db=Depends(get_db)):
+    """Moved to another upcoming appointment, marked done or not, or matched to a visit in the records (visit-prep 7):
+    an editor's. Each logged only when it changed something (its own appointment again: nothing to log)."""
     role = need(db, s, pid, "editor")
+    data = visitprep.kept_records(db, pid) if body.visit else None   # (read before the write: never put together in it)
     with _said(), dbm.transaction(db):
-        p = visitprep.prep_id_of(db, pid, prep_id, general=False)
-        if visitprep.move(db, pid, s, p, body.appt_ident, summary.today(db, s["id"])):   # (its own appointment: nothing to log)
+        p, today = visitprep.prep_id_of(db, pid, prep_id, general=False), summary.today(db, s["id"])
+        if body.appt_ident is not None and visitprep.move(db, pid, s, p, body.appt_ident, today):
             _log(db, s, pid, request, "change", "prep")
+        if "visit" in body.model_fields_set and visitprep.set_visit(db, pid, s, p, body.visit, data, today):
+            _log(db, s, pid, request, "visit", "prep")
+        if body.done is not None and visitprep.set_done(db, pid, s, p, body.done):
+            _log(db, s, pid, request, "done" if body.done else "undone", "prep")
     return _view(db, s, pid, role)
 
 
