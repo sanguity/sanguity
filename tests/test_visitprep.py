@@ -5,7 +5,7 @@ references read live from the records. Fictional data only.
 
   python3 tests/test_visitprep.py
 """
-import json, os, shutil, sqlite3, sys, tempfile, unittest
+import contextlib, io, json, os, shutil, sqlite3, sys, tempfile, unittest
 from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +23,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, db as dbm, main, profiles as prof   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, main, profiles as prof, records, visitprep   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -31,13 +31,21 @@ PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kit
       "zed": "a stranger to every profile"}
 T = date(2026, 12, 17)
 
+U0 = {"t": "2026-12-10T09:00:00", "title": "Dentist (fictional)", "who": "Dr. Fictional Moss", "where": "Harbour Dental"}
+U3 = {"t": "2026-12-17T08:00:00", "title": "Early check (fictional)", "who": "", "where": "Riverside Clinic"}
+U1 = {"t": "2027-01-14T10:30:00", "title": "Follow-up visit (fictional)", "who": "Dr. Fictional Patel", "where": "Riverside Clinic"}
+U2 = {"t": "2027-02-01", "title": "Bloodwork (fictional)", "who": "", "where": "Lakeside Lab", "key": "fhir:Appointment/fict-9"}
+FERRITIN = {"name": "Ferritin", "unit": "ng/mL", "panel": "Iron studies", "n": 2, "txt": [],
+            "pts": [["2026-11-30T08:00:00", 12, 15, 150, "L"], ["2026-11-30T15:00:00", 14, 15, 150, "L"]]}
+
 DB = PID = PID2 = None
 UID, WHO = {}, {}
 
 
 def setUpModule():
     global DB, PID, PID2
-    setUpModule.ctx = TestClient(main.app, base_url="http://testserver").__enter__()
+    with contextlib.redirect_stdout(io.StringIO()):   # the first start's setup notice
+        setUpModule.ctx = TestClient(main.app, base_url="http://testserver").__enter__()
     DB = dbm.connect()
     for n, pw in PW.items():
         UID[n] = accounts.create(DB, n, password=pw)[0]
@@ -46,6 +54,9 @@ def setUpModule():
     DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor'), (?, ?, 'viewer')",
                (UID["kim"], PID, UID["lee"], PID))
     PID2 = prof.create_profile(DB, "Ben Example (fictional)", owner_id=UID["zed"])
+    with dbm.transaction(DB):
+        records.store(DB, PID, {"built": "2026-12-01T00:00:00", "source": "fictional", "events": [], "labs": [FERRITIN],
+                                "upcoming": [U0, U3, U1, U2]}, "dataset")
 
 
 def tearDownModule():
@@ -154,6 +165,116 @@ class AtRest(unittest.TestCase):
     def test_both_bodies_are_in_the_list(self):
         self.assertIn(("visit_preps", "id", "body"), atrest.FIELDS)
         self.assertIn(("visit_prep_items", "id", "body"), atrest.FIELDS)
+
+
+
+# ---------------------------------------------------------------- preps(): who sees which items, status
+
+def snap(u, **over):
+    """An appointment's snapshot, as a prep keeps it."""
+    return {"ident": visitprep.ident(u), **{k: u.get(k, "") for k in ("t", "title", "who", "where")}, **over}
+
+
+def prep(appt, by="robin", pid=None, **more):
+    return DB.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, 1)",
+                      (pid or PID, visitprep._seal({"appt": appt, "visit": None, "done": False, **more}), UID[by], by)).lastrowid
+
+
+def item(prep_id, text, by="robin", private=False, position=0, pid=None, **body):
+    return DB.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                         VALUES(?, ?, ?, ?, ?, ?, ?, 1)""",
+                      (prep_id, pid or PID, UID[by] if private else None, position,
+                       visitprep._seal({"kind": "question", "text": text, "state": "open", **body}), UID[by], by)).lastrowid
+
+
+class Visibility(unittest.TestCase):
+    def setUp(self):
+        DB.execute("DELETE FROM visit_preps"); DB.execute("DELETE FROM visit_prep_items")   # noqa: E702
+        item(None, "Shared, by Kim (fictional)", by="kim", position=0)
+        item(None, "Robin's own (fictional)", by="robin", private=True, position=1)
+        item(None, "Lee's own (fictional)", by="lee", private=True, position=2)
+        item(None, "Kim's own (fictional)", by="kim", private=True, position=3)
+
+    def seen(self, who):
+        return [(i["text"], i["private"], i["by"]) for i in visitprep.preps(DB, PID, UID[who], T)["general"]["items"]]
+
+    def test_each_person_sees_shared_and_their_own(self):
+        shared = ("Shared, by Kim (fictional)", False, "kim")
+        self.assertEqual(self.seen("kim"), [shared, ("Kim's own (fictional)", True, "kim")], "an editor")
+        self.assertEqual(self.seen("lee"), [shared, ("Lee's own (fictional)", True, "lee")], "a viewer")
+        self.assertEqual([visitprep.count_items(DB, PID, UID[n]) for n in ("robin", "kim", "lee")], [2, 2, 2])
+
+    def test_an_owner_never_sees_anothers_private(self):
+        self.assertEqual(self.seen("robin"), [("Shared, by Kim (fictional)", False, "kim"), ("Robin's own (fictional)", True, "robin")])
+        p = prep(snap(U1), by="lee")
+        item(p, "Only Lee's, in a prep (fictional)", by="lee", private=True)
+        got = visitprep.preps(DB, PID, UID["robin"], T)["preps"]
+        self.assertEqual([(x["appt"]["title"], x["by"], x["items"]) for x in got], [("Follow-up visit (fictional)", "lee", [])],
+                         "the prep is everyone's (Ruling 2); Lee's item in it is not")
+
+    def test_access_ended_takes_them(self):
+        DB.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["lee"], PID))
+        DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (UID["lee"], PID))
+        self.assertEqual(self.seen("lee"), [("Shared, by Kim (fictional)", False, "kim")], "shared again: nothing of before comes back")
+        self.assertEqual(self.seen("robin")[1:], [("Robin's own (fictional)", True, "robin")])
+
+    def test_items_by_position_then_id(self):
+        DB.execute("DELETE FROM visit_prep_items")
+        p = prep(snap(U1))
+        for text, pos in (("c", 2), ("a", 0), ("b", 1), ("a2", 0)):
+            item(p, text, position=pos)
+        self.assertEqual([i["text"] for i in visitprep.preps(DB, PID, UID["robin"], T)["preps"][0]["items"]], ["a", "a2", "b", "c"])
+
+
+class Preps(unittest.TestCase):
+    def setUp(self):
+        DB.execute("DELETE FROM visit_preps"); DB.execute("DELETE FROM visit_prep_items")   # noqa: E702
+
+    def test_status_and_order(self):
+        made = {"G": prep(snap(U0)), "F": prep(snap(U3)), "A": prep(snap(U1)),
+                "B": prep(snap(U2, t="2027-01-20")),   # keyed, moved since: the same appointment, shown on its new day
+                "C": prep({"ident": "upcoming|2026-12-03T09:00:00|Office visit (fictional)|Riverside Clinic", "t": "2026-12-03T09:00:00",
+                           "title": "Office visit (fictional)", "who": "", "where": "Riverside Clinic"}),
+                "D": prep({"ident": "upcoming|2027-01-05|Cancelled visit (fictional)|Lakeside", "t": "2027-01-05",
+                           "title": "Cancelled visit (fictional)", "who": "", "where": "Lakeside"}),
+                "E": prep({"ident": "upcoming|2026-12-17T16:00:00|Today's visit (fictional)|None", "t": "2026-12-17T16:00:00",
+                           "title": "Today's visit (fictional)", "who": "", "where": None})}
+        got = visitprep.preps(DB, PID, UID["robin"], T)["preps"]
+        name = {v: k for k, v in made.items()}
+        self.assertEqual([(name[p["id"]], p["status"], p["appt"]["t"]) for p in got],
+                         [("C", "past", "2026-12-03T09:00:00"), ("G", "past", "2026-12-10T09:00:00"),
+                          ("F", "upcoming", "2026-12-17T08:00:00"), ("E", "missing", "2026-12-17T16:00:00"),
+                          ("D", "missing", "2027-01-05"), ("A", "upcoming", "2027-01-14T10:30:00"), ("B", "upcoming", "2027-02-01")])
+        self.assertEqual(got[-1]["appt"], {"ident": "upcoming|fhir:Appointment/fict-9", "t": "2027-02-01", "title": "Bloodwork (fictional)",
+                                           "who": "", "where": "Lakeside Lab"})
+        self.assertEqual((got[0]["visit"], got[0]["done"], got[0]["done_at"]), (None, False, None))
+
+    def test_the_general_prep_has_no_row(self):
+        item(None, "Any time (fictional)")
+        got = visitprep.preps(DB, PID, UID["robin"], T)
+        self.assertEqual((got["preps"], [i["text"] for i in got["general"]["items"]]), ([], ["Any time (fictional)"]))
+        i = got["general"]["items"][0]
+        self.assertEqual({k: i[k] for k in ("kind", "ref", "state", "answer", "followup", "carried_from", "private", "position", "by")},
+                         {"kind": "question", "ref": None, "state": "open", "answer": "", "followup": None, "carried_from": None,
+                          "private": False, "position": 0, "by": "robin"})
+        self.assertRegex(i["rev"], r"^[0-9a-f]{20}$")
+
+    def test_bodies_are_sealed(self):
+        p = prep(snap(U1, title="Cancelled visit (fictional)"))
+        item(p, "Is the rash from the methotrexate? (fictional)", private=True)
+        for t in ("visit_preps", "visit_prep_items"):
+            for row in DB.execute(f"SELECT * FROM {t}"):
+                self.assertTrue(row["body"].startswith(crypto.FIELD), t)
+                plain = " ".join(str(v) for v in tuple(row))
+                for words in ("Cancelled visit", "methotrexate", "Riverside", "upcoming|"):
+                    self.assertNotIn(words, plain.replace(row["body"], ""), (t, words))
+
+    def test_seal_everything_covers_them(self):   # key rotation and the start-up migration go through atrest.FIELDS
+        DB.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                      VALUES(NULL, ?, NULL, 0, ?, ?, 'robin', 1)""", (PID, json.dumps({"kind": "note", "text": "Plain before (fictional)"}), UID["robin"]))
+        atrest.seal_everything(DB)
+        self.assertTrue(DB.execute("SELECT body FROM visit_prep_items").fetchone()[0].startswith(crypto.FIELD))
+        self.assertEqual([i["text"] for i in visitprep.preps(DB, PID, UID["robin"], T)["general"]["items"]], ["Plain before (fictional)"])
 
 
 if __name__ == "__main__":
