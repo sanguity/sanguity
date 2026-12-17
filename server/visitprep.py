@@ -1,13 +1,15 @@
 """Visit prep (#1668, design 2026-12-11-visit-prep): questions, notes and references for an
 upcoming appointment. The appointment's identity (ident); the tables (schema step PREP-1) read as one person sees them
 (preps): shared items and that person's own private ones, never another's, whatever their role (_visible, which every
-read of the items uses); each prep's appointment upcoming, past or missing; references read live from the records.
+read of the items uses); each prep's appointment upcoming, past or missing; references read live from the records;
+what may be pulled in since the last visit (candidates, visit-prep 6).
 
 The appointment's identity is its source key, else its date, title and place as the import gave them, untrimmed. The
 calendar feed hashes it into each event's UID (calendar._uid), so it must never change by a byte. A prep keeps it,
 inside its sealed body.
 
 Nothing here reads a clock: today is the caller's (summary.today in the routes)."""
+import datetime
 import json
 import re
 
@@ -259,6 +261,72 @@ def print_rows(db, pid, uid, appt_ident, today, data=None):
             "notes": [{"text": i["text"]} for i in items if i["kind"] == "note"],
             "mention": [{"kind": i["kind"], "target": i.get("target"), "gone": i.get("gone"), "text": i["text"]}
                         for i in items if i["kind"] in REFS]}
+
+
+# ---------------------------------------------------------------- what may be pulled in (visit-prep 6)
+
+JOURNAL_MOST = 50   # (§5.3) the newest journal entries listed
+
+
+def since(data, day):
+    """(§5.3) Where "since the last visit" starts for a prep on day (YYYY-MM-DD: its appointment's, or today's when
+    that's later, as for the general prep and every one still to come): the last visit in the records before it, as
+    the visit summary finds it (summary._visits: a visit, not hidden), else summary.DEFAULT_DAYS before it.
+    -> {"date", "visit": True} or {"date", "visit": False, "days"}"""
+    v = summary._visits(data, day)
+    if v:
+        return {"date": v[0]["date"], "visit": True}
+    d = datetime.date.fromisoformat(day) - datetime.timedelta(days=summary.DEFAULT_DAYS)
+    return {"date": d.isoformat(), "visit": False, "days": summary.DEFAULT_DAYS}
+
+
+def _ref_key(kind, ref):
+    ref = ref if isinstance(ref, dict) else {}
+    return (kind, ref.get("name"), ref.get("unit"), ref.get("d")) if kind == "result" else (kind, _id(ref))
+
+
+def candidates(db, pid, uid, prep_id, today):
+    """(§5.3) What may be pulled into a prep (prep_id; None: the general one) since the last visit: the journal's
+    entries (newest first, at most JOURNAL_MOST), the results (one per lab and unit, its newest, as _resolve reads
+    a reference to it; the flagged first, then as the summary orders them) and the open follow-ups (due first).
+    Each says whether it's in the prep as this person sees it (_visible: another's private one never marks it).
+    Reads the kept records (_records), on demand only; writes nothing."""
+    from . import followups, journal, ranges, settings   # (here: followups imports calendar, which imports this module)
+    day = today.isoformat()
+    if prep_id is not None:
+        b = next((b for r, b in _preps(db, pid) if r["id"] == prep_id), None)
+        if b is None:
+            raise NotHere(NO_PREP)
+        d = summary._day((b.get("appt") or {}).get("t")) if isinstance(b.get("appt"), dict) else None
+        day = min(d or day, day)
+    data = _records(db, pid)
+    s = since(data, day)
+    have = {_ref_key(b.get("kind"), b.get("ref")) for r, b in _items(db, pid, uid)
+            if r["prep_id"] == prep_id and isinstance(b, dict) and b.get("kind") in REFS}
+    ents = [e for e in journal.listing(db, pid) if (summary._day(e.get("t")) or "") > s["date"]]
+    ents.sort(key=lambda e: (str(e["t"]), e["id"]), reverse=True)
+    cfg = settings.merged(db, pid, uid)
+    key_labs = set((cfg.get("overview") or {}).get("keyLabs") or [])
+    rows = []
+    for x in summary.each(summary._series(data, ranges.config(cfg))):
+        pts = [p for p in x["pts"] if p["d"] > s["date"]]
+        if pts:
+            p = pts[-1]   # its newest: the one a reference to that day reads (_resolve)
+            rows.append({"name": x["name"], "unit": x["unit"], "d": p["d"], "value": summary.value_text(p),
+                         "range": summary.range_text(p), "flag": summary.out_of_range(p),
+                         "in": ("result", x["name"], x["unit"], p["d"]) in have})
+    rows.sort(key=lambda r: r["name"].casefold())
+    rows.sort(key=lambda r: r["d"], reverse=True)
+    rows.sort(key=lambda r: r["name"] not in key_labs)
+    rows.sort(key=lambda r: not r["flag"])   # out of range first (stable: the summary's order within)
+    fus = [f for f in followups.listing(db, pid) if not f.get("done")]
+    fus.sort(key=lambda f: (not f.get("due"), str(f.get("due") or ""), f["id"]))
+    return {"since": s,
+            "journal": [{"id": e["id"], "kind": e["kind"], "t": e["t"], "title": e["title"], "severity": e["severity"],
+                         "in": ("journal", e["id"]) in have} for e in ents[:JOURNAL_MOST]],
+            "journal_more": max(0, len(ents) - JOURNAL_MOST), "results": rows,
+            "followups": [{"id": f["id"], "text": f.get("text") or "", "due": f.get("due"), "in": ("followup", f["id"]) in have}
+                          for f in fus]}
 
 
 # ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)
