@@ -70,7 +70,7 @@ EXPECTED_ALLOW = {("GET", p) for p in (
                       "/settings/sections", "/calendar", "/journal", "/journal/photos/{photo_id}", "/summary", "/emergency",
                       "/costs/tax-report", "/person", "/medications/reminders", "/medications/doses",
                       "/medications/entries", "/insurance", "/insurance/{iid}/{side}", "/requests", "/latest/seen",
-                      "/members", "/doc-tags", "/doc-zip", "/prep")))} | {("HEAD", P + "/documents/{doc}"), ("POST", "/api/logout")}
+                      "/members", "/doc-tags", "/doc-zip", "/prep", "/prep/{prep_id}/candidates")))} | {("HEAD", P + "/documents/{doc}"), ("POST", "/api/logout")}
 EXPECTED_PREVIEW = {("POST", P + x) for x in ("/summary/preview", "/summary/pdf", "/summary/lab-day", "/emergency/preview",
                                               "/emergency/pdf", "/emergency/image", "/documents/search")}
 EXPECTED_READ_ONLY = {
@@ -137,11 +137,11 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 292)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven  # visit-prep 5 (#1668): PUT …/summary/questions removed (the drafts moved into visit prep), owner OK 2026-12-17
+        self.assertEqual(len(rp.DEMO), 293)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven  # visit-prep 5 (#1668): PUT …/summary/questions removed (the drafts moved into visit prep), owner OK 2026-12-17  # visit prep's candidates: what may be pulled in since the last visit, a viewer's read (visit-prep 6, #1668)  # owner OK 2026-12-17
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
-        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 42: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17
+        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 43: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17; visit prep's candidates (visit-prep 6, #1668)  # owner OK 2026-12-17
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 22 (visit-prep 5, #1668: the drafts' PUT removed; owner OK 2026-12-17)
         self.assertEqual(len(by(rp.HIDDEN)), 221)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766), a visit prep moved or removed (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): two HIDDEN prep routes
