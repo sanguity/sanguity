@@ -644,6 +644,49 @@ class ItemChanges(RouteCase):
 
 
 
+DRAFT = "- First question?\n2) Second, with  spaces\n\n• Ünïcode question ✓\n"
+
+
+def draft(text, by="lee", pid=None, created=1):
+    """A questions draft as schema step 68 (PREP-2) moves it in: its writer's general item, private, first (position
+    -1), its body the draft's sealed JSON string."""
+    return DB.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                         VALUES(NULL, ?, ?, -1, ?, ?, ?, ?)""",
+                      (pid or PID, UID[by], crypto.enc(json.dumps(text, ensure_ascii=False)), UID[by], by, created)).lastrowid
+
+
+class DraftLines(RouteCase):   # visit-prep 5 (#1668): a moved questions draft read as its lines, its writer's alone
+    def setUp(self):
+        super().setUp()
+        self.rid = draft(DRAFT)
+        self.other = item(None, "Lee's other (fictional)", by="lee", private=True, position=0)
+
+    def general(self, who):
+        return self.call(who, "GET", "").json()["general"]["items"]
+
+    def line(self, n):
+        return -(self.rid * visitprep.DRAFT_STEP + n + 1)
+
+    def test_a_moved_draft_reads_as_its_lines(self):
+        got = self.general("lee")
+        self.assertEqual([i["text"] for i in got], ["First question?", "Second, with spaces", "Ünïcode question ✓", "Lee's other (fictional)"])
+        lines = got[:3]
+        self.assertEqual({(i["kind"], i["private"], i["mine"], i.get("draft"), i["state"]) for i in lines}, {("question", True, True, True, "open")})
+        self.assertEqual([i["id"] for i in lines], [self.line(0), self.line(1), self.line(2)])
+        self.assertEqual([i["position"] for i in got], [0, 1, 2, 3])
+        self.assertNotIn("draft", got[3])
+
+    def test_only_its_writer_reads_it(self):
+        for who in ("robin", "kim"):
+            self.assertEqual([i["text"] for i in self.general(who)], [], who)
+        self.assertEqual(visitprep.count_items(DB, PID, UID["lee"]), 2, "the draft's row counted once")
+
+    def test_question_list_takes_no_cap_when_asked(self):
+        text = "\n".join(f"q{i}" for i in range(40))
+        self.assertEqual((len(visitprep.summary.question_list(text, most=None)), len(visitprep.summary.question_list(text))), (40, 30))
+
+
+
 class RouteVisibility(RouteCase):
     def test_anothers_private_item_is_in_no_reply_and_no_log(self):   # §6, §7: the important set, through every route
         a = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]

@@ -155,14 +155,15 @@ def save_questions(db, pid, uid, text):
     return text
 
 
-def question_list(text):
-    """The draft as a list of questions: one per line, any bullet or number in front taken off."""
+def question_list(text, most=MAX_QUESTIONS):
+    """The draft as a list of questions: one per line, any bullet or number in front taken off; at most `most` (None:
+    every line, as visit prep reads a moved draft, #1668)."""
     out = []
     for line in (text or "").split("\n"):
         q = re.sub(r"^\s*(?:[-*•·]+|\d{1,2}[.)])\s*", "", line).strip()
         if q:
             out.append(" ".join(q.split()))
-    return out[:MAX_QUESTIONS]
+    return out if most is None else out[:most]
 
 
 # ---------------------------------------------------------------- reading the records
