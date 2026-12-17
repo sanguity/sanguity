@@ -703,5 +703,15 @@ class RouteVisibility(RouteCase):
         self.assertEqual((seen("robin"), [i for i, _ in seen("lee")]), ([(b, 0), (a, 1)], [b, a, x]), "PUT's position is GET's")
 
 
+class ForThePage(RouteCase):   # visit-prep 4 (#1668): what the drawer needs from the reply
+    def test_each_item_says_whether_the_reader_wrote_it(self):   # only "Make it only mine" uses it; nothing about anyone else
+        self.add("kim", "general", "Kim's, shared (fictional)", private=False)
+        self.add("robin", "general", "Robin's, shared (fictional)", private=False)
+        self.add("lee", "general", "Lee's own (fictional)")
+        mine = lambda who: [(i["text"], i["mine"]) for i in self.call(who, "GET", "").json()["general"]["items"]]   # noqa: E731
+        self.assertEqual(mine("kim"), [("Kim's, shared (fictional)", True), ("Robin's, shared (fictional)", False)])
+        self.assertEqual(mine("lee"), [("Kim's, shared (fictional)", False), ("Robin's, shared (fictional)", False), ("Lee's own (fictional)", True)])
+
+
 if __name__ == "__main__":
     unittest.main()
