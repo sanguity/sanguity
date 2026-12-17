@@ -98,10 +98,24 @@ def _item(r, b, uid):
             "rev": stale.rev(r)}
 
 
-def _live(data, today):
-    """{ident: upcoming entry}: the records' appointments from today on, as the visit summary lists them (_upcoming)."""
+def _records(db, pid):
+    """The profile's records as the page reads them, for a result's reference: the kept ones (records.served), or, inside
+    a transaction, put together afresh, never kept (as medications.of_records reads them: a change rolled back would
+    leave the kept ones wrong)."""
+    if db.in_transaction:
+        return records.assemble(db, pid) or {}
+    body = records.served(db, pid)
+    return json.loads(body) if body else {}
+
+
+def _live(db, pid, today):
+    """{ident: upcoming entry}: the records' appointments from today on, as the visit summary lists them (_upcoming).
+    Read from the imports' own lists (calendar.upcoming_rows), in the order the records put them together (imports by
+    id, records._merge), not from all the records: putting those together took ten years' worth half a second, on
+    every read of the prep (the Overview's Up next, visit-prep 4)."""
+    from . import calendar   # (here: calendar imports this module)
     now, live = today.isoformat(), {}
-    for u in data.get("upcoming") or []:
+    for _, u in calendar.upcoming_rows(db, pid):
         if isinstance(u, dict) and (d := summary._day(u.get("t"))) and d >= now:
             live.setdefault(ident(u), u)
     return live
@@ -125,7 +139,7 @@ def _id(ref):
     return v if isinstance(v, int) and not isinstance(v, bool) else None
 
 
-def _resolve(db, pid, uid, data, items):
+def _resolve(db, pid, uid, data, items):   # data: the records, or a function giving them (read only for a result's reference)
     """Each reference item given its "target", read live from this profile's records ({...}, or None with "gone" said):
     a journal entry's kind, day, title and severity; a follow-up's text, due day and done; a result's value on that
     day (the newest that day), the report's range and its flag, as the visit summary reads them (#752)."""
@@ -148,6 +162,7 @@ def _resolve(db, pid, uid, data, items):
                 target = {"text": f.get("text"), "due": f.get("due"), "done": bool(f.get("done"))}
         else:
             if series is None:
+                data = data() if callable(data) else data
                 series = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)))))
             name, unit, d = ref.get("name"), ref.get("unit"), ref.get("d")
             pt = next((p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"]) if p["d"] == d), None)
@@ -165,8 +180,7 @@ def preps(db, pid, uid, today):
     every prep (an appointment's container); items are shared ones and this person's own private ones (_visible).
     today: a date, the caller's. Each item's `mine`: whether this person wrote it (the page offers Make it only mine on
     those, visit-prep 4)."""
-    data = records.assemble(db, pid) or {}
-    live = _live(data, today)
+    live = _live(db, pid, today) if db.execute("SELECT 1 FROM visit_preps WHERE profile_id=? LIMIT 1", (pid,)).fetchone() else {}
     out, general = [], []
     by_prep = {}
     for r, b in _items(db, pid, uid):
@@ -174,7 +188,7 @@ def preps(db, pid, uid, today):
     for its in (general, *by_prep.values()):   # (visit-prep 3) a place in this person's own list, as PUT and POST take it:
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
             i["position"] = n
-    _resolve(db, pid, uid, data, general + [i for its in by_prep.values() for i in its])
+    _resolve(db, pid, uid, lambda: _records(db, pid), general + [i for its in by_prep.values() for i in its])
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])
@@ -234,7 +248,7 @@ def _refresh(db, pid, prep_id, live):
 def make(db, pid, who, appt_ident, today, refresh=True):
     """(prep id, made): the prep of one of the records' upcoming appointments, made once (the one there, refreshed
     unless refresh is False: a viewer's ask, which changes nothing others see)."""
-    live = _live(records.assemble(db, pid) or {}, today)
+    live = _live(db, pid, today)
     if not isinstance(appt_ident, str) or appt_ident not in live:
         raise NotHere(NO_APPT)
     for r, b in _preps(db, pid):
@@ -252,7 +266,7 @@ def make(db, pid, who, appt_ident, today, refresh=True):
 def move(db, pid, who, prep_id, appt_ident, today):
     """A prep moved to another of the upcoming appointments (one no other prep has); False when it is already that
     one's: nothing changed (Ruling 10)."""
-    live = _live(records.assemble(db, pid) or {}, today)
+    live = _live(db, pid, today)
     if not isinstance(appt_ident, str) or appt_ident not in live:
         raise NotHere(NO_APPT)
     mine = None
@@ -353,7 +367,7 @@ def _ref(db, pid, uid, kind, ref):
             raise PrepError(REF_SAID)
         ref = {"name": name, "unit": unit, "d": d}
     probe = {"kind": kind, "ref": ref}
-    _resolve(db, pid, uid, records.assemble(db, pid) or {}, [probe])
+    _resolve(db, pid, uid, lambda: _records(db, pid), [probe])
     if probe["target"] is None:
         raise NotHere(NO_RECORD)
     return ref
@@ -383,7 +397,7 @@ def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
     if at is not None:
         _place(db, pid, who["id"], prep_id, iid, at)
     if prep_id is not None and today:
-        _refresh(db, pid, prep_id, _live(records.assemble(db, pid) or {}, today))
+        _refresh(db, pid, prep_id, _live(db, pid, today))
     return iid
 
 

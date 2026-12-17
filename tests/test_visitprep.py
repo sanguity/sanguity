@@ -8,6 +8,7 @@ appointment's identity, the counts and lines it draws. Fictional data only.
   python3 tests/test_visitprep.py
 """
 import contextlib, io, json, os, shutil, sqlite3, sys, tempfile, unittest, zipfile
+from unittest import mock
 from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -714,6 +715,30 @@ class ForThePage(RouteCase):   # visit-prep 4 (#1668): what the drawer needs fro
         mine = lambda who: [(i["text"], i["mine"]) for i in self.call(who, "GET", "").json()["general"]["items"]]   # noqa: E731
         self.assertEqual(mine("kim"), [("Kim's, shared (fictional)", True), ("Robin's, shared (fictional)", False)])
         self.assertEqual(mine("lee"), [("Kim's, shared (fictional)", False), ("Robin's, shared (fictional)", False), ("Lee's own (fictional)", True)])
+
+    def test_the_appointments_are_the_records_own(self):   # read from the imports' lists, as the records put them together
+        data = records.assemble(DB, PID) or {}
+        want = {}
+        for u in data.get("upcoming") or []:
+            if (d := visitprep.summary._day(u.get("t"))) and d >= T.isoformat():
+                want.setdefault(visitprep.ident(u), u)
+        got = visitprep._live(DB, PID, T)
+        self.assertEqual(list(got), list(want))
+        self.assertEqual([(u["t"], u["title"], u.get("who"), u.get("where")) for u in got.values()],
+                         [(u["t"], u["title"], u.get("who"), u.get("where")) for u in want.values()])
+        self.assertIn(visitprep.ident(U1), got)
+
+    def test_reading_the_prep_never_puts_the_records_together(self):   # (#1928's CI: ten years' took half a second on every read, the Overview's first load slowed)
+        a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        self.add("robin", a, "Shared question (fictional)", private=False)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
+            r = self.call("lee", "GET", "")
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual([p["status"] for p in r.json()["preps"]], ["upcoming"])
+            self.assertEqual(self.add("robin", a, "Another (fictional)", private=False).status_code, 201)
 
 
 @NEEDS_NODE
