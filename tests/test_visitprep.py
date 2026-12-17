@@ -23,7 +23,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, main, profiles as prof   # noqa: E402
+from server import accounts, atrest, db as dbm, main, profiles as prof   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -145,6 +145,15 @@ class Schema(unittest.TestCase):
         self.assertEqual(ids(), {general, other, there}, "a prep takes its items; the general prep's and another prep's stay")
         x("DELETE FROM profiles WHERE id=1")
         self.assertEqual((ids(), [r[0] for r in x("SELECT id FROM visit_preps")]), ({there}, [q]), "a profile takes both")
+
+
+
+# ---------------------------------------------------------------- encrypted at rest
+
+class AtRest(unittest.TestCase):
+    def test_both_bodies_are_in_the_list(self):
+        self.assertIn(("visit_preps", "id", "body"), atrest.FIELDS)
+        self.assertIn(("visit_prep_items", "id", "body"), atrest.FIELDS)
 
 
 if __name__ == "__main__":

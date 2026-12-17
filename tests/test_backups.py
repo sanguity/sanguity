@@ -1686,6 +1686,36 @@ class Backups(unittest.TestCase):
         db.execute("DELETE FROM summary_drafts WHERE profile_id=?", (pid,))
         db.close()
 
+    def test_13c2_a_restore_keeps_the_visit_prep_private_items(self):   # visit-prep 2, #1668
+        """Each person's private visit prep items are records, the backup's, as their questions draft is: today's access
+        replacing the backup's (memberships deleted and copied back, which fires visit_prep_items_unshared) keeps them
+        for everyone who may still see the profile; one whose access ended since goes with it; shared items stay."""
+        from server import visitprep
+        pws = {"vic": "vic's fictional passphrase, long enough", "lou": "lou's fictional passphrase, long enough"}
+        db = dbm.connect()
+        uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in pws.items()}
+        db.close()
+        pid, robin = self.pid, self.uids["robin"]
+        for n in pws:
+            self.assertEqual(self.robin.put(f"/api/profiles/{pid}/members", json={"username": n, "role": "viewer"}, headers=H).status_code, 200)
+        db = dbm.connect()
+        for text, to, by, name in (("Shared (fictional)", None, robin, "robin"), ("robin's own (fictional)", robin, robin, "robin"),
+                                   ("vic's own (fictional)", uid["vic"], uid["vic"], "vic"), ("lou's own (fictional)", uid["lou"], uid["lou"], "lou")):
+            db.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                          VALUES(NULL, ?, ?, 0, ?, ?, ?, 1)""", (pid, to, visitprep._seal({"kind": "question", "text": text}), by, name))
+        db.close()
+        path = backup.create(os.path.join(TMP, "backups-prep2"))
+        self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/members/{uid['lou']}", headers=H).status_code, 200)
+
+        said, con = self.restore_into(os.path.join(TMP, "restored-prep2"), path, today=True)
+        got = {(to, json.loads(crypto.dec(b))["text"]) for to, b in con.execute("SELECT private_to, body FROM visit_prep_items WHERE profile_id=?", (pid,))}
+        self.assertEqual(got, {(None, "Shared (fictional)"), (robin, "robin's own (fictional)"), (uid["vic"], "vic's own (fictional)")})
+        db = dbm.connect()
+        for n in pws:
+            accounts.remove(db, uid[n])
+        db.execute("DELETE FROM visit_prep_items WHERE profile_id=?", (pid,))
+        db.close()
+
     def test_13g_a_restore_keeps_todays_activity_and_logs_itself(self):   # #1522
         """A restore that keeps today's access keeps the activity log's entries made since the backup (a viewer removed,
         the records opened, an account event), each with its actor, but not those of a profile made since (it isn't in
