@@ -130,7 +130,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),   # shared items: need(…, "editor") inside
     ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/prep/{prep_id}/candidates"): (USER, "viewer"),   # visit prep (#1668, visit-prep 6): what may be pulled in since the last visit  # owner OK 2026-12-17
-    ("GET", "/api/profiles/{pid}/prep/{prep_id}/match"): (USER, "viewer"),   # visit prep (#1668, visit-prep 7): the visits offered  # owner OK 2026-12-17
+    ("GET", "/api/profiles/{pid}/prep/{prep_id}/match"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/prep/{prep_id}/carry"): (USER, "viewer"),   # visit prep (#1668, visit-prep 7): the visits offered; carry (shared items: need(…, "editor") inside)  # owner OK 2026-12-17
     ("GET", "/api/profiles/{pid}/emergency"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/emergency/pdf"): (USER, "viewer"),   # #1126
     ("POST", "/api/profiles/{pid}/emergency/image"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/emergency/preview"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/emergency"): (USER, "editor"),   # #1162
@@ -473,6 +473,19 @@ class Reach(unittest.TestCase):
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
             if said:
                 self.assertEqual(r.json()["detail"], said, who)
+        r = self.status("vera", p + "/items", "POST", json={"kind": "question", "text": "Vera's own, not asked (fictional)", "state": "not_asked"})
+        self.assertEqual(r.status_code, 201, r.text)
+        iid = r.json()["id"]
+        u = DATA["upcoming"][0]
+        r = self.status("olive", f"/api/profiles/{self.pid}/prep", "POST", json={"appt_ident": f"upcoming|{u['t']}|{u['title']}|{u['where']}"})
+        self.assertIn(r.status_code, (200, 201), r.text)
+        to = r.json()["id"]
+        r = self.status("eddie", p + "/carry", "POST", json={"items": [iid], "to": str(to)})
+        self.assertEqual(r.status_code, 404, "vera's own isn't there for an editor")
+        r = self.status("vera", p + "/carry", "POST", json={"items": [iid], "to": str(to)})
+        self.assertEqual((r.status_code, r.json().get("carried")), (200, 1), r.text)
+        self.assertEqual(self.status("olive", f"/api/profiles/{self.pid}/prep/{to}", "DELETE").status_code, 200)
+        self.assertEqual(self.status("vera", f"{p}/items/{iid}", "DELETE").status_code, 200)
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

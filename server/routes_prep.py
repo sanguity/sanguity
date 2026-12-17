@@ -12,6 +12,7 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
   GET    /api/profiles/{pid}/prep/{prep_id}/match          -> {offers}: the visits it may have been (visit-prep 7)
   PUT    /api/profiles/{pid}/prep/{prep_id}                {appt_ident} | {done} | {visit: {id} | null} (editor)
   DELETE /api/profiles/{pid}/prep/{prep_id}                (editor; an owner's when it holds others' shared items)
+  POST   /api/profiles/{pid}/prep/{prep_id}/carry          {items, to} -> {carried, ...}: not-asked items copied (visit-prep 7)
   POST   /api/profiles/{pid}/prep/{prep_id}/items          {kind, text, ref, private, state, answer, position} -> {id, ...}
   PUT    /api/profiles/{pid}/prep/{prep_id}/items/{iid}    {text, state, answer, private, position, was}
                                                            -> {id: the item's id now (a draft's line gets its own on its first change), ...}
@@ -20,7 +21,7 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
 (visit-prep 5) reads as its lines, each an id below 0, its writer's alone; their first write to the general prep writes
 it as items (visitprep.unfold)."""
 import contextlib
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -129,6 +130,36 @@ def remove(pid: int, prep_id: str, request: Request, s=Depends(user), db=Depends
         visitprep.remove_prep(db, pid, s["id"], role, p)
         _log(db, s, pid, request, "remove", "prep")
     return _view(db, s, pid, role)
+
+
+class Carry(BaseModel):
+    items: List[int] = Field(..., min_length=1, max_length=visitprep.ITEMS_MAX)
+    to: str = Field(..., max_length=32)
+
+
+@router.post("/api/profiles/{pid}/prep/{prep_id}/carry")
+def carry(pid: int, prep_id: str, body: Carry, request: Request, s=Depends(user), db=Depends(get_db)):
+    """(visit-prep 7) Not-asked items copied to another prep ("to": its id or "general"): each as its change is,
+    one's own Only me ones, shared ones an owner's or editor's; another's private item isn't there (404)."""
+    role = need(db, s, pid, "viewer")
+    with _said(), dbm.transaction(db):
+        p, to = visitprep.prep_id_of(db, pid, prep_id), visitprep.prep_id_of(db, pid, body.to)
+        if to == p:
+            raise visitprep.PrepError(visitprep.CARRY_SAME)
+        if p is None or to is None:
+            visitprep.unfold(db, pid, s)   # (visit-prep 5) a moved draft written as items first
+        rows = []
+        for iid in dict.fromkeys(body.items):
+            got = visitprep.get_item(db, pid, s["id"], p, iid)
+            if got is None:
+                raise HTTPException(404, visitprep.NO_ITEM)
+            if got[0]["private_to"] is None:
+                need(db, s, pid, "editor")
+            rows.append(got)
+        done = visitprep.carry(db, pid, s, rows, to, summary.today(db, s["id"]))
+        for kind, private in done:
+            _log(db, s, pid, request, "carry", kind, private)
+    return _view(db, s, pid, role, carried=len(done))
 
 
 class NewItem(BaseModel):
