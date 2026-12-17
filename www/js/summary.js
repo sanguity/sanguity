@@ -67,6 +67,7 @@ $("#labIn").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.pre
    or another appointment (For) asks first. */
 const PREP_GENERAL_EMPTY = "Nothing yet: questions and notes you add here aren't for a particular appointment.";
 let sumPrepAt = 0;   // the choice drawn (summaryLoad, For): a change answered after another is drawn isn't drawn over it
+let sumPrepQuiet = false;   // (the bar's Save on its way: the section's line shows its words, the toast alone says them)
 const sumPrepU = () => { const a = $("#appt").value; return a === "" || !OPTS?.upcoming[+a] ? null : {ident: OPTS.upcoming[+a].ident}; };
 const sumPrepForm = () => $("#sumPrepBody form");
 const sumPrepTyped = () => { const f = sumPrepForm(); return !!f && f.querySelector("textarea").value !== f.sgWas; };
@@ -96,12 +97,13 @@ const SUM_PREP = {
   empty: u => u ? PREP_EMPTY : PREP_GENERAL_EMPTY,
   under: (items, u) => {
     const g = u ? (PREP.view.general?.items || []).length : 0, mine = prepOnlyYours(items);
-    return [mine && el("p", {class: "hint", text: mine}),
+    return [items.some(i => i.kind === "result") && el("p", {class: "hint", text: RANGE_NOTE}),   // a result's flag is its report's, as in the drawer
+      mine && el("p", {class: "hint", text: mine}),
       g && el("p", {class: "hint", text: `You also have ${prepN(g, "question or note", "questions and notes")} not for a particular appointment: choose “No particular appointment” to see them.`})].filter(Boolean);
   },
   now: () => sumPrepAt, guard: sumPrepGuard, saved: (f, at) => at === sumPrepAt,
-  forget: () => sumPrepMark(),   // (the summary's own: the form is drawn over next, its mark taken off now)
-  busy: sumPrepBusy, changed: () => { sumPrepMark(); previewSoon(); },
+  drawerForget: () => sumPrepMark(),   // (the summary's own: the form is drawn over next, its mark taken off now)
+  busy: sumPrepBusy, changed: () => { sumPrepMark(); previewSoon(); }, quiet: () => sumPrepQuiet,
   away: (said, pid) => toast(`${sumName(pid)}: ${said}`)};   // (#367) answered after another profile was picked
 function sumPrepDraw(o) {
   PREP_AT = SUM_PREP;
@@ -119,15 +121,17 @@ $("#appt").addEventListener("change", () => {
   sumPrepGuard(() => { $("#appt").value = apptWas = to; sumPrepAt++; sumPrepDraw(); previewSoon(); });
 });
 /* the bar's Save: the form sent (its add or edit), said in a toast once answered for the profile shown (another's: the
-   host's toast, away); refused, said in the bar as by its field */
+   host's toast, away), the section's line showing it unsaid (said once, the toast's way); refused, said in the bar as
+   by its field */
 async function summarySave(msg, had) {
   const f = sumPrepForm(), pid = SUM_PID;
   if (!f) return;
-  f.requestSubmit();
-  const j = await f.sgSent;
+  let j;
+  sumPrepQuiet = true;
+  try { f.requestSubmit(); j = await f.sgSent; } finally { sumPrepQuiet = false; }
   if (SUM_PID !== pid) { sayIn(msg, ""); return; }
   if (j) { toast($("#sumPrepBody .prep-msg")?.textContent || "Saved."); return; }
-  sayIn(msg, f.querySelector(".edit-msg")?.textContent || $("#sumPrepBody .prep-msg")?.textContent || "", true);
+  sayIn(msg, f.querySelector(".edit-msg")?.textContent || $("#sumPrepBody .prep-msg")?.textContent || "", true, {say: false});   // (said by its field already)
   if (had && f.isConnected) f.querySelector("textarea").focus({preventScroll: true});
 }
 function summaryDiscard() {

@@ -321,6 +321,8 @@ INJECTED = {
         'function zzK(x) {\n  if (drawerHeld(zzK, arguments)) return;\n  btn.onclick = () => {\n    closeDrawer();\n    pickTab("labs");\n  };\n}',
     "closeDrawer({force: true}) over several lines, no reason": 'function zzL() {\n  closeDrawer({\n    force: true\n  });\n}',
     "drawerForget(drawer): every form in it": 'function zzM() { drawerForget(drawer); }   // saved',
+    # (#1668, visit-prep 5 review) visit prep's host's, prep.js's PREP_AT.drawerForget, read as drawerForget is
+    "a host's drawerForget(form) with no reason": 'function zzN(form) { PREP_AT.drawerForget(form); }',
 }
 
 

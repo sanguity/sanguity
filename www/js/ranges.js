@@ -140,6 +140,9 @@ function applyRangeOverrides(series, cfg) {
   }
   return n;
 }
+// beside every out-of-range colouring (Labs has the same line in index.html); here, not in overview.js, as the visit
+// summary's Questions and notes say it too (#1668, visit-prep 5)
+const RANGE_NOTE = "Out-of-range values are flagged against the reference ranges in your own lab reports. This isn't medical advice.";
 let RANGES_USED = 0;   // how many results took a range from settings (app.js)
 const RANGE_NOTE_SETTINGS = " Results whose report gives no range are coloured against a range you set (Profile → Labs and ranges), marked “range from settings”.";
 /* ---- each result against its own range on a chart (#58): never one range across results or labs.
