@@ -81,7 +81,9 @@ EXPECTED_READ_ONLY = {
     ("PUT", P + "/settings/{key}/name"),
     ("POST", P + "/calendar"), ("POST", P + "/calendar/rotate"), ("PATCH", P + "/calendar"), ("DELETE", P + "/calendar"),
     ("DELETE", P + "/calendar/{feed_id}"),
-    ("PUT", P + "/latest/seen"), ("PUT", P + "/summary/questions"), ("DELETE", P + "/members/{uid}")}
+    ("PUT", P + "/latest/seen"), ("PUT", P + "/summary/questions"), ("DELETE", P + "/members/{uid}"),
+    ("POST", P + "/prep"), ("POST", P + "/prep/{prep_id}/items"), ("PUT", P + "/prep/{prep_id}/items/{iid}"),
+    ("DELETE", P + "/prep/{prep_id}/items/{iid}")}   # visit prep: a viewer's own items and a prep row (visit-prep 3, #1668)  # owner OK 2026-12-17
 
 
 def setUpModule():   # the app's start-up once; the demo made by the start path, and vera, a viewer for normal mode
@@ -141,7 +143,7 @@ class Table(unittest.TestCase):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
         self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 42: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
-        self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
+        self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 23
         self.assertEqual(len(by(rp.HIDDEN)), 219)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes
         self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count")}, by(rp.HIDDEN),
                              "Waiting for you is an editor's (demo-mode §5.3)")
