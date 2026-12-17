@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Visit prep (#1668, visit-prep 2): schema step PREP-1 (tables, trigger, cascades, an upgrade), encryption at rest, who
 sees which items (shared, and only one's own private ones, owners included), each prep's appointment status, and
-references read live from the records. Fictional data only.
+references read live from the records; and the routes (visit-prep 3): who may read and write which item and prep, and
+what the activity log keeps. Fictional data only.
 
   python3 tests/test_visitprep.py
 """
