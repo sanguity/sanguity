@@ -336,8 +336,8 @@ async function prepRemove(sect, u, p, items, i, msg) {
    none (POST …/prep: get-or-make, as Add a question's form does). Each ticked one added as a reference of its own,
    one after another; those in already say so, ticked and greyed */
 async function prepPullForm(sect, u) {
-  prepDraw(sect, u);   // (another form there given up: asked first, the host's guard)
-  if (sect.dataset.pulling) return;
+  if (sect.dataset.pulling) return;   // (a second press while it loads: the first's list opens)
+  prepDraw(sect, u, {focus: "[data-prep-pull]"});   // (another form there given up: asked first, the host's guard; focus kept on its button while it loads, and where it fails)
   const adds = sect.querySelector(".prep-adds"), line = sect.querySelector(".prep-msg"), pid = PREP_AT.pid(), at = PREP_AT.now();
   const here = () => adds.isConnected && at === PREP_AT.now() && PREP_AT.pid() === pid;
   sect.dataset.pulling = "1";
