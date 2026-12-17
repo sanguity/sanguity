@@ -143,6 +143,8 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/medications/entries"): ALLOW,
     ("GET", "/api/profiles/{pid}/person"): ALLOW,
     ("GET", "/api/profiles/{pid}/summary"): ALLOW, ("PUT", "/api/profiles/{pid}/summary/questions"): READ_ONLY,
+    ("GET", "/api/profiles/{pid}/prep"): ALLOW, ("POST", "/api/profiles/{pid}/prep"): READ_ONLY,   # visit prep (#1668): a viewer's read, and a prep row a viewer may make
+    ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): READ_ONLY, ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): READ_ONLY, ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): READ_ONLY,   # a viewer's own items
     ("POST", "/api/profiles/{pid}/summary/preview"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/pdf"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/lab-day"): PREVIEW,
     ("GET", "/api/profiles/{pid}/emergency"): ALLOW, ("POST", "/api/profiles/{pid}/emergency/pdf"): PREVIEW,
     ("POST", "/api/profiles/{pid}/emergency/image"): PREVIEW,
@@ -211,6 +213,7 @@ DEMO: dict[Route, Verdict] = {
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): HIDDEN,
     ("POST", "/api/profiles/{pid}/followups"): HIDDEN, ("PUT", "/api/profiles/{pid}/followups/{fid}"): HIDDEN,
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): HIDDEN, ("PATCH", "/api/profiles/{pid}/followups/{fid}"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/prep/{prep_id}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/prep/{prep_id}"): HIDDEN,   # visit prep moved or removed: an editor's (#1668)
     # what's new on Latest (#1259): each person's own marker, read ALLOW and set READ_ONLY; requests read ALLOW;
     # the rest an editor's (HIDDEN): requests, medications, family, the person, the watch receiver, cycle tracking
     ("GET", "/api/profiles/{pid}/latest/seen"): ALLOW, ("PUT", "/api/profiles/{pid}/latest/seen"): READ_ONLY,

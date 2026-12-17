@@ -9,8 +9,9 @@ inside its sealed body.
 
 Nothing here reads a clock: today is the caller's (summary.today in the routes)."""
 import json
+import re
 
-from . import crypto, records, stale, summary
+from . import crypto, db as dbm, records, stale, summary
 
 KINDS = ("question", "note", "journal", "result", "followup")
 REFS = ("journal", "result", "followup")   # the kinds that point at a record, read live when shown
@@ -19,6 +20,33 @@ GONE = "No longer in the records"   # a reference whose record is gone, kept so 
 GONE_JOURNAL = "No longer in the journal"
 _ITEM_COLS = "id, prep_id, private_to, position, body, created_by, created_name, created, changed_by, changed_name, changed"
 _PREP_COLS = "id, body, created_by, created_name, created, changed_by, changed_name, changed"
+
+TEXT_MAX, ANSWER_MAX, ITEMS_MAX, PREPS_MAX = 1000, 2000, 60, 200
+NO_PREP = "That visit prep isn't here any more."
+NO_ITEM = "That item isn't in this visit prep any more."
+NO_APPT = "That appointment isn't among the upcoming ones in the records."
+NO_RECORD = "That record isn't in this profile's records."
+SAME_APPT = "There's already a visit prep for that appointment."
+OWNER_ONLY = "Only an owner can remove a visit prep that holds someone else's shared items."
+WRITER_ONLY = "Only the person who wrote it can make it “Only me”."
+PREPS_SAID = f"This profile has {PREPS_MAX} visit preps, the most it keeps: remove one you no longer need first."
+ITEMS_SAID = f"This visit prep holds {ITEMS_MAX} items, the most it can: remove one first."
+KIND_SAID = "That isn't something a visit prep can hold."
+REF_SAID = "That isn't a record a visit prep can point to."
+STATE_SAID = "An item can be open, asked or not asked."
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+class PrepError(ValueError):
+    """Something that can't be saved, in plain words (the routes' 400)."""
+
+
+class NotHere(Exception):
+    """What the request names isn't there, or isn't this person's to see (the routes' 404)."""
+
+
+class Taken(Exception):
+    """Another visit prep has that appointment (the routes' 409)."""
 
 
 def ident(u):
@@ -153,3 +181,119 @@ def preps(db, pid, uid, today):
                     "changed_by": r["changed_name"], "rev": stale.rev(r), "items": by_prep.get(r["id"], [])})
     out.sort(key=lambda p: (str(p["appt"]["t"]), p["id"]))
     return {"general": {"items": general}, "preps": out}
+
+
+# ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)
+
+def prep_id_of(db, pid, raw, general=True):
+    """The path's prep: None for "general" (where general is allowed), else the id of one of this profile's preps
+    (slice 2's note: a prep of another profile is not here, NotHere)."""
+    if raw == "general" and general:
+        return None
+    if isinstance(raw, str) and raw.isascii() and raw.isdigit() and len(raw) <= 18:
+        r = db.execute("SELECT id FROM visit_preps WHERE id=? AND profile_id=?", (int(raw), pid)).fetchone()
+        if r is not None:
+            return r[0]
+    raise NotHere(NO_PREP)
+
+
+def snapshot(ident_, u):
+    """An upcoming appointment as a prep keeps it: its identity, its time, title, who and where."""
+    return {"ident": ident_, "t": u.get("t"), **{k: str(u.get(k) or "") for k in ("title", "who", "where")}}
+
+
+def _preps(db, pid):
+    """[(row, body)]: every prep of the profile, opened; a body that isn't an object passed over."""
+    out = []
+    for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
+        r = dict(zip(_PREP_COLS.split(", "), r))
+        b = _open(r["body"])
+        if isinstance(b, dict):
+            out.append((r, b))
+    return out
+
+
+def _refresh(db, pid, prep_id, live):
+    """(slice 2's Ruling 3) While a prep's appointment is upcoming, its kept copy as the list has it now. Only the body:
+    nobody changed the prep."""
+    r = db.execute("SELECT body FROM visit_preps WHERE id=? AND profile_id=?", (prep_id, pid)).fetchone()
+    b = _open(r[0]) if r is not None else None
+    if not isinstance(b, dict):
+        return
+    old = b.get("appt") if isinstance(b.get("appt"), dict) else {}
+    key = old.get("ident")
+    if isinstance(key, str) and key in live and (new := snapshot(key, live[key])) != old:
+        db.execute("UPDATE visit_preps SET body=? WHERE id=? AND profile_id=?", (_seal({**b, "appt": new}), prep_id, pid))
+
+
+def make(db, pid, who, appt_ident, today):
+    """(prep id, made): the prep of one of the records' upcoming appointments, made once (the one there, refreshed)."""
+    live = _live(records.assemble(db, pid) or {}, today)
+    if not isinstance(appt_ident, str) or appt_ident not in live:
+        raise NotHere(NO_APPT)
+    for r, b in _preps(db, pid):
+        if isinstance(b.get("appt"), dict) and b["appt"].get("ident") == appt_ident:
+            _refresh(db, pid, r["id"], live)
+            return r["id"], False
+    if db.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (pid,)).fetchone()[0] >= PREPS_MAX:
+        raise PrepError(PREPS_SAID)
+    body = _seal({"appt": snapshot(appt_ident, live[appt_ident]), "visit": None, "done": False})
+    return db.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
+                      (pid, body, who["id"], who["username"], dbm.now())).lastrowid, True
+
+
+def move(db, pid, who, prep_id, appt_ident, today):
+    """A prep moved to another of the upcoming appointments (one no other prep has)."""
+    live = _live(records.assemble(db, pid) or {}, today)
+    if not isinstance(appt_ident, str) or appt_ident not in live:
+        raise NotHere(NO_APPT)
+    mine = None
+    for r, b in _preps(db, pid):
+        if r["id"] == prep_id:
+            mine = b
+        elif isinstance(b.get("appt"), dict) and b["appt"].get("ident") == appt_ident:
+            raise Taken(SAME_APPT)
+    if mine is None:
+        raise NotHere(NO_PREP)
+    db.execute("UPDATE visit_preps SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
+               (_seal({**mine, "appt": snapshot(appt_ident, live[appt_ident])}), who["id"], who["username"], dbm.now(), prep_id, pid))
+
+
+def _next_position(db, pid, prep_id):
+    return db.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM visit_prep_items WHERE profile_id=? AND prep_id IS ?",
+                      (pid, prep_id)).fetchone()[0]
+
+
+def remove_prep(db, pid, uid, role, prep_id):
+    """A prep removed with its shared items and the remover's own (Ruling 6): anyone else's private items in it move
+    to the general prep, theirs still. An editor can't while it holds a shared item someone else wrote (Ruling 2)."""
+    if role != "owner" and db.execute("""SELECT 1 FROM visit_prep_items WHERE profile_id=? AND prep_id=? AND private_to IS NULL
+                                         AND created_by IS NOT ? LIMIT 1""", (pid, prep_id, uid)).fetchone():
+        raise PermissionError(OWNER_ONLY)
+    theirs = [r[0] for r in db.execute("""SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id=? AND private_to IS NOT NULL
+                                          AND private_to != ? ORDER BY position, id""", (pid, prep_id, uid))]
+    start = _next_position(db, pid, None)
+    for n, x in enumerate(theirs):   # (Ruling 6) another person's private items stay theirs, in the general prep
+        db.execute("UPDATE visit_prep_items SET prep_id=NULL, position=? WHERE id=?", (start + n, x))
+    db.execute("DELETE FROM visit_preps WHERE id=? AND profile_id=?", (prep_id, pid))   # its shared items and the remover's own go with it
+
+
+def only_me(db, pid, uid, role):
+    """(Ruling 3, decision 11) Whether a new item of this person's is "Only me" unless they say: always a viewer's;
+    an owner's or editor's as their newest item on this profile is, shared with none yet."""
+    if role == "viewer":
+        return True
+    where, args = _visible(uid)
+    r = db.execute(f"SELECT private_to FROM visit_prep_items WHERE profile_id=? AND created_by=? AND {where} ORDER BY id DESC LIMIT 1",
+                   (pid, uid, *args)).fetchone()
+    return r is not None and r[0] is not None
+
+
+def log_detail(change, kind, private=None):
+    """An activity entry's detail: what was done to what kind of item, and whether it is private; never its words."""
+    return {"change": change, "kind": kind, **({"private": bool(private)} if private is not None else {})}
+
+
+def view(db, pid, uid, role, today):
+    """What every route replies: the caller's role, their default visibility and the visit prep as they see it."""
+    return {"role": role, "only_me": only_me(db, pid, uid, role), **preps(db, pid, uid, today)}
