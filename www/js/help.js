@@ -1,7 +1,7 @@
 /* Sanguity · Help (#1689): help.html, from your menu. The page's words are its own (help.html), but for the export list,
    util.js exportWhere's, the one the getting-started guide's step 2 shows. This asks who's signed in (signed out, to
    sign in; a password to replace or a second factor to set up first, there), fills the profile menu, carries the
-   profile shown into the links to Sources and the guide (as the menus' links carry it, nav.js carry: #397), and
+   profile shown into the links to Sources and the guide (nav.js's SgNav.carry, as the menus' links: #397), and
    focuses a section's heading when the address names one (#about, #records, #safe, #ask: the palette's way to them).
    Reads no records; plain script, one global scope. */
 "use strict";
@@ -14,13 +14,10 @@ function helpFocus() {
   if (h) focusDrawn(h);
 }
 
-/* the links marked data-carry, to the profile shown (?profile=), their own address kept */
+/* the links marked data-carry, to the profile shown: nav.js's own carry, as the menus' links (none with no profile) */
 function helpCarry(pid) {
-  for (const a of document.querySelectorAll("main a[data-carry]")) {
-    const [path, hash] = a.getAttribute("href").split("#"), [file, qs] = path.split("?"), q = new URLSearchParams(qs || "");
-    if (pid == null) q.delete("profile"); else q.set("profile", pid);
-    a.setAttribute("href", file + (q.size ? "?" + q : "") + (hash !== undefined ? "#" + hash : ""));
-  }
+  if (pid == null || pid === "") return;
+  for (const a of document.querySelectorAll("main a[data-carry]")) SgNav.carry(a, pid);
 }
 
 async function helpStart() {

@@ -1918,8 +1918,11 @@ def help_page_check(browser, base, cookies, check):
         check("…its links: Sources' Upload files and Type records in, and Getting started, for the profile shown; Report a problem, and GitHub's issues in a new tab",
               {"sources.html?profile=1#upload", "sources.html?profile=1#manual", "guide.html?profile=1", "settings.html#report"} <= hrefs
               and len(gh) == 1 and gh[0][2] == "_blank" and "noopener" in gh[0][3] and "(opens in a new tab)" in gh[0][0], got["links"])
-        check("…what it says it is, and no advice: Sanguity shows what the records say, and a result's meaning is for the care team",
-              all(w in got["text"] for w in ("your own server", "encrypted", "share link", "doesn't give medical advice", "an admin")), got["text"])
+        check("…what it says it is, and no advice: Sanguity shows what the records say, and a result's meaning is for the care team; "
+              "what's encrypted and what isn't (names), an ownerless profile's new owner from an admin, Sign-in and security where the app has it",
+              all(w in got["text"] for w in ("your own server", "encrypted", "share link", "doesn't give medical advice", "an admin",
+                                             "still shows account and profile names", "an admin can give it a new one",
+                                             "Settings → You → Sign-in and security")), got["text"])
         outline, bad = heading_outline(pg, "Help")
         serious, _ = axe_check(pg, "Help")
         pg.set_viewport_size({"width": 320, "height": 700})
