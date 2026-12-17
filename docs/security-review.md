@@ -71,6 +71,7 @@ check changes without updating the list, and it exercises this table against a l
 | Costs' plan years and bills (#1127, #1128): `…/costs/plans`, `…/costs/bills` | Read | Add, change, remove | Add, change, remove | No | No | No |
 | Costs' tax-year report (#1136): `GET …/costs/tax-report?year=` (a preview, or the zip) | Download | Download; set the tax year's first month | Download; set the tax year's first month | No | No | No |
 | Follow-ups from a visit (#1138): `…/followups` | Read | Add, change, mark done, remove | Add, change, mark done, remove | No | No | Each one not done with a date, all day, "Sanguity follow-up" unless that one was set to show its words, in the feed of whoever set it alone (#1194) |
+| Visit prep (#1668): `…/prep`, `…/prep/{id}/items` | Read the shared items and their own; make an appointment's prep; add, change, mark asked, reorder and remove items only they can see | As a viewer, and add, change, mark, reorder and remove shared items; move a prep to another appointment; remove a prep whose shared items are all theirs | As an editor, and remove any prep | No (404) | No | No |
 | Records requests (#1133): `…/requests`, `…/requests/{id}/import` | Read | Add, change, link to an import, remove | Add, change, link to an import, remove | No | No | Each one waiting or extended on its response date, all day, "Sanguity records request" unless that one was set to show who it went to, in the feed of whoever set it alone (#1194) |
 | What's new on Labs → Latest (#1259): `GET …/latest/seen` (which imports brought results new to you), `PUT …/latest/seen` (you left Latest: your marker moves on) | Their own marker | Their own marker | Their own marker | No (404) | No | No |
 | Medication reminders (#162): `…/medications/reminders` | Read | Set, change, turn off, remove | Set, change, turn off, remove | No | No | Each time as a recurring event, "Medication" unless the feed is set to full details; on unless the feed's person turns them off |
@@ -123,6 +124,7 @@ check changes without updating the list, and it exercises this table against a l
 Someone signed in to an account a profile isn't shared with gets 404 on every route of that profile. A share link
 or a feed address opens nothing but itself: with it and no session, every other route answers 401, and a feed's
 token is not a share link's token or the other way around (`Reach.test_a_share_link_or_feed_opens_only_itself`).
+Another person's "Only me" visit prep item doesn't exist for anyone else, an owner included (404).
 
 ## Reachable without an account
 
@@ -891,6 +893,29 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_calendar.py` `test_added_from_a_visit_and_listed_in_the_records`,
   `test_its_words_only_in_the_feed_of_who_chose_them`, `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`,
   `test_a_date_past_the_calendar`, `test_in_the_export_and_put_back_from_it`.
+
+### Visit prep (#1668)
+- **Input:** a kind (question, note, journal entry, lab result, follow-up); its words (at most 1,000 characters); a
+  reference (a journal entry's or follow-up's id, or a lab's name, unit and day), checked against this profile's
+  records on write; asked or not and an answer (at most 2,000); Only me or shared; a place in the person's list; an
+  appointment by its identity, one of the records' upcoming ones (`visitprep.check_item`, `visitprep.make`;
+  `GET`/`POST …/prep`, `PUT`/`DELETE …/prep/{id}`, `POST …/prep/{id}/items`, `PUT`/`DELETE …/items/{iid}`).
+- **Who:** every member reads every prep row (its appointment and who made it) and every shared item. A private item is
+  only its writer's: 404 to everyone else, owners too. One helper (`visitprep._visible`) filters every read. Viewers
+  write only their own items; owners and editors write shared ones too. Only an item's writer makes a shared one
+  private. A prep holding someone else's shared items is removed only by an owner. Removing a prep moves other
+  people's private items to the general prep.
+- **Limits:** 60 items per prep as each person sees it (another's private items never count, so a refusal never
+  reveals them); 200 preps per profile. A change to an item's words or answer from a page read before someone's save is
+  refused (`was`, #1563). The path's prep must be this profile's.
+- **At rest:** `visit_preps.body` and `visit_prep_items.body` encrypted (words, references, answers, the appointment);
+  `private_to`, positions and who and when plain. The activity log says what was done to what kind of item and whether
+  it was private, never its words, the appointment or the record.
+- **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
+- **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
+  `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
+  `test_others_private_items_outlive_a_prep_removed`, `test_a_save_from_an_older_page_is_refused`;
+  `tests/test_security_refresh.py` `test_visit_prep_a_viewers_own_and_an_editors_shared`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
