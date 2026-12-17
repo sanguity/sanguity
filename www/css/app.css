@@ -3814,6 +3814,18 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 #ovUpcoming>.up-row>.n{font-weight:var(--fw-semibold)}
 #ovUpcoming>.up-row>.s{color:var(--muted);font-size:var(--fs-3)}
 #ovUpcoming>.up-row>.r{color:var(--ink);font-weight:var(--fw-semibold);font-family:inherit}
+/* visit prep (prep.js, #1668): on Up next, the questions left to ask under the when; in an appointment's drawer each
+   item its words, then who sees it, muted, its ⋯ beside them, a form in place of the item being changed */
+.up-row>.up-prep{grid-column:2 / -1;color:var(--ink2);font-size:var(--fs-3)}
+.prep-list{list-style:none;margin:0 0 var(--sp-3);padding:0}
+.prep-item{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--sp-3);row-gap:2px;align-items:start;padding:var(--sp-2) 0;border-bottom:1px solid var(--grid)}
+.prep-item>:not(.menu){grid-column:1}
+.prep-item>.menu{grid-column:2;grid-row:1 / span 3}
+.prep-item>.prep-form{grid-column:1 / -1}
+.prep-what,.prep-own{white-space:pre-line;overflow-wrap:anywhere}
+.prep-own{color:var(--ink2)}
+.prep-who{color:var(--muted);font-size:var(--fs-2)}
+@media (max-width:640px),(pointer:coarse){ .prep-item .set-more-btn{min-width:44px} }   /* (its height is .btn.small's 44 px there) */
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}
