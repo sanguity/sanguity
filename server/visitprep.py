@@ -418,6 +418,32 @@ def set_done(db, pid, who, prep_id, done):
     return True
 
 
+CARRY_SAME = "Carry them to another visit prep."
+CARRY_STATE = "Only what was marked not asked is carried."
+
+
+def carry(db, pid, who, rows, to_prep, today):
+    """(§5.3) Copies, in prep to_prep (None: the general one), of items marked not asked (rows: [(row, body)] of the
+    prep they're in, each this person's to change: the route checks), open, carried_from their id; the originals as
+    they were. One carried there already, as this person sees it, isn't copied again; each copy shared or Only me as
+    its original was. Any other item, or past ITEMS_MAX: nothing copied (the route's transaction).
+    -> [(kind, private)] of those copied"""
+    if any((b.get("state") or "open") != "not_asked" for _, b in rows):
+        raise PrepError(CARRY_STATE)
+    have = {b.get("carried_from") for r, b in _items(db, pid, who["id"]) if r["prep_id"] == to_prep and isinstance(b, dict)}
+    out = []
+    for r, b in rows:
+        if r["id"] in have:
+            continue
+        private = r["private_to"] is not None
+        add_item(db, pid, who, to_prep, {"kind": b.get("kind"), "text": b.get("text") or "", "ref": b.get("ref"),
+                                         "state": "open", "answer": "", "carried_from": r["id"]},
+                 private, today=None if private else today)
+        have.add(r["id"])
+        out.append((b.get("kind"), private))
+    return out
+
+
 # ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)
 
 def prep_id_of(db, pid, raw, general=True):

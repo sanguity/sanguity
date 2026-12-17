@@ -83,7 +83,8 @@ EXPECTED_READ_ONLY = {
     ("DELETE", P + "/calendar/{feed_id}"),
     ("PUT", P + "/latest/seen"), ("DELETE", P + "/members/{uid}"),   # (visit-prep 5, #1668: PUT …/summary/questions removed; owner OK 2026-12-17)
     ("POST", P + "/prep"), ("POST", P + "/prep/{prep_id}/items"), ("PUT", P + "/prep/{prep_id}/items/{iid}"),
-    ("DELETE", P + "/prep/{prep_id}/items/{iid}")}   # visit prep: a viewer's own items and a prep row (visit-prep 3, #1668)  # owner OK 2026-12-17
+    ("DELETE", P + "/prep/{prep_id}/items/{iid}"),
+    ("POST", P + "/prep/{prep_id}/carry")}   # visit prep: a viewer's own items and a prep row (visit-prep 3, #1668)  # owner OK 2026-12-17; carry (visit-prep 7, #1668)  # owner OK 2026-12-17
 
 
 def setUpModule():   # the app's start-up once; the demo made by the start path, and vera, a viewer for normal mode
@@ -137,13 +138,13 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 294)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven  # visit-prep 5 (#1668): PUT …/summary/questions removed (the drafts moved into visit prep), owner OK 2026-12-17  # visit prep's candidates: what may be pulled in since the last visit, a viewer's read (visit-prep 6, #1668)  # owner OK 2026-12-17  # visit prep after the visit: the visits offered (ALLOW), carry (READ_ONLY), a follow-up from an item (HIDDEN) (visit-prep 7, #1668)  # owner OK 2026-12-17
+        self.assertEqual(len(rp.DEMO), 295)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven  # visit-prep 5 (#1668): PUT …/summary/questions removed (the drafts moved into visit prep), owner OK 2026-12-17  # visit prep's candidates: what may be pulled in since the last visit, a viewer's read (visit-prep 6, #1668)  # owner OK 2026-12-17  # visit prep after the visit: the visits offered (ALLOW), carry (READ_ONLY), a follow-up from an item (HIDDEN) (visit-prep 7, #1668)  # owner OK 2026-12-17
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
         self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 44: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17; visit prep's candidates (visit-prep 6, #1668)  # owner OK 2026-12-17
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
-        self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 22 (visit-prep 5, #1668: the drafts' PUT removed; owner OK 2026-12-17)
+        self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 23 (visit-prep 5, #1668: the drafts' PUT removed; owner OK 2026-12-17)
         self.assertEqual(len(by(rp.HIDDEN)), 221)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766), a visit prep moved or removed (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): two HIDDEN prep routes
         self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count")}, by(rp.HIDDEN),
                              "Waiting for you is an editor's (demo-mode §5.3)")
@@ -392,6 +393,8 @@ class Visitor(unittest.TestCase):
         with demo_on():
             r = NOBODY.get(f"/api/profiles/{PID}/prep/general/match")
             self.assertEqual((r.status_code, r.json()), (404, {"detail": visitprep.NO_PREP}), "ALLOW: the route's own answer")
+            r = NOBODY.post(f"/api/profiles/{PID}/prep/general/carry", json={"items": [1], "to": "general"}, headers=H)
+            self.assertEqual((r.status_code, r.json()), (403, {"detail": rp.READ_ONLY_SAID, "code": "demo_read_only"}))
 
     def test_idle_sign_out_never_shortens_it(self):
         with demo_on(), given.settings(SESSION_IDLE_MINUTES="1"):

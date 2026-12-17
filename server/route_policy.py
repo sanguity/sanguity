@@ -147,6 +147,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/prep/{prep_id}/candidates"): ALLOW,   # what may be pulled in since the last visit: a viewer's read (visit-prep 6)
     ("GET", "/api/profiles/{pid}/prep/{prep_id}/match"): ALLOW,   # the visits a past appointment may have been: a viewer's read (visit-prep 7)
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): READ_ONLY, ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): READ_ONLY, ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): READ_ONLY,   # a viewer's own items
+    ("POST", "/api/profiles/{pid}/prep/{prep_id}/carry"): READ_ONLY,   # carry: a viewer's own items too (visit-prep 7)
     ("POST", "/api/profiles/{pid}/summary/preview"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/pdf"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/lab-day"): PREVIEW,
     ("GET", "/api/profiles/{pid}/emergency"): ALLOW, ("POST", "/api/profiles/{pid}/emergency/pdf"): PREVIEW,
     ("POST", "/api/profiles/{pid}/emergency/image"): PREVIEW,

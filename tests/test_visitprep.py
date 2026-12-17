@@ -1354,6 +1354,68 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         self.assertEqual((r.status_code, {x["id"]: x for x in r.json()["preps"]}[u]["appt"]["title"]),
                          (200, "Bloodwork (fictional)"), "still moves an upcoming prep")
 
+    def carry(self, who, src, ids, to):
+        return self.at(who, "POST", f"/{src}/carry", json={"items": ids, "to": str(to)})
+
+    def after_items(self):
+        """(p0, p1, {name: id}): a past appointment's prep with robin's shared not-asked and asked questions, lee's own
+        not-asked one and kim's own open one, and an upcoming appointment's prep, empty."""
+        p0, p1 = prep(snap(U0), pid=self.pid), prep(snap(U1), pid=self.pid)
+        return p0, p1, {"s1": item(p0, "Ask about the knee (fictional)", pid=self.pid, state="not_asked"),
+                        "s2": item(p0, "Ask about the rash (fictional)", pid=self.pid, position=1, state="asked"),
+                        "l1": item(p0, "Lee's own (fictional)", by="lee", private=True, pid=self.pid, position=2, state="not_asked"),
+                        "k1": item(p0, "Kim's own (fictional)", by="kim", private=True, pid=self.pid, position=3)}
+
+    def items_of(self, who, prep_id):
+        v = self.at(who, "GET", "").json()
+        return v["general"]["items"] if prep_id is None else {p["id"]: p for p in v["preps"]}[prep_id]["items"]
+
+    def test_carry_copies_what_wasnt_asked(self):
+        p0, p1, i = self.after_items()
+        r = self.carry("kim", p0, [i["s1"]], p1)
+        self.assertEqual((r.status_code, r.json().get("carried")), (200, 1), r.text)
+        got = {p["id"]: p for p in r.json()["preps"]}
+        self.assertEqual([(x["text"], x["state"], x["answer"], x["carried_from"], x["private"], x["by"]) for x in got[p1]["items"]],
+                         [("Ask about the knee (fictional)", "open", "", i["s1"], False, "kim")])
+        self.assertEqual({x["id"]: x["state"] for x in got[p0]["items"]}[i["s1"]], "not_asked", "the original as it was")
+        r = self.carry("kim", p0, [i["s1"]], p1)
+        self.assertEqual((r.status_code, r.json()["carried"]), (200, 0), "carried there already")
+        self.assertEqual(len(self.items_of("kim", p1)), 1)
+        r = self.carry("kim", p0, [i["s1"]], "general")
+        self.assertEqual((r.status_code, r.json()["carried"]), (200, 1), r.text)
+        self.assertEqual([(x["text"], x["carried_from"]) for x in r.json()["general"]["items"]], [("Ask about the knee (fictional)", i["s1"])])
+        self.assertEqual(self.log(), [{"change": "carry", "kind": "question", "private": False}] * 2)
+
+    def test_who_carries_which_item(self):
+        p0, p1, i = self.after_items()
+        self.assertEqual(self.carry("lee", p0, [i["s1"]], p1).status_code, 403, "a shared item: an owner's or editor's")
+        r = self.carry("lee", p0, [i["l1"]], p1)
+        self.assertEqual((r.status_code, r.json()["carried"]), (200, 1), r.text)
+        self.assertEqual([(x["private"], x["by"], x["carried_from"]) for x in self.items_of("lee", p1)], [(True, "lee", i["l1"])])
+        self.assertEqual([self.items_of(n, p1) for n in ("robin", "kim")], [[], []], "lee's own: nobody else's to see")
+        r = self.carry("robin", p0, [i["l1"]], p1)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_ITEM), "another's own isn't there, an owner neither")
+        r = self.carry("kim", p0, [i["s1"]], p0)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.CARRY_SAME))
+        for to in ("abc", prep(snap(U1), pid=PID), "0"):
+            r = self.carry("kim", p0, [i["s1"]], to)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_PREP), to)
+        self.assertEqual(self.carry("zed", p0, [i["s1"]], p1).status_code, 404)
+        self.assertEqual(self.carry(None, p0, [i["s1"]], p1).status_code, 401)
+        self.assertEqual(self.carry("kim", p0, [], p1).status_code, 422)
+
+    def test_a_carry_is_all_or_nothing(self):
+        p0, p1, i = self.after_items()
+        r = self.carry("kim", p0, [i["s1"], i["s2"]], p1)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.CARRY_STATE))
+        self.assertEqual(self.items_of("kim", p1), [])
+        for n in range(visitprep.ITEMS_MAX):
+            item(p1, f"Filler {n} (fictional)", pid=self.pid, position=n)
+        r = self.carry("kim", p0, [i["s1"]], p1)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.ITEMS_SAID))
+        self.assertFalse(any(x["carried_from"] for x in self.items_of("kim", p1)), "nothing added")
+        self.assertEqual(self.log(), [])
+
 
 @NEEDS_NODE
 class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half, in node
