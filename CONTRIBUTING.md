@@ -108,7 +108,7 @@ python tests/test_insurance.py         # insurance cards: plans, card photos, ro
 python tests/test_med_log.py           # the medication log: doses logged, counted, kept, shared only when ticked (#235)
 python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged (#1667)
 python tests/test_household.py        # Household: today across the profiles you look after, only those (#1669)
-python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what (#1668)
+python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what, and the page's reading of them (#1668)
 python tests/test_scan_labs.py        # scanned lab reports: lines with their places on the page, read again (#1672); CI's Docker job adds RealTesseract and RealTesseractJob (real Tesseract: each result exact, marked or listed, none wrong unmarked)
 python tests/test_growth.py            # BMI (#195), and the growth charts' tables against published percentiles (#196)
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)

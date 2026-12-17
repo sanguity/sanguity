@@ -2,7 +2,8 @@
 """Visit prep (#1668, visit-prep 2): schema step PREP-1 (tables, trigger, cascades, an upgrade), encryption at rest, who
 sees which items (shared, and only one's own private ones, owners included), each prep's appointment status, and
 references read live from the records; and the routes (visit-prep 3): who may read and write which item and prep, and
-what the activity log keeps. Fictional data only.
+what the activity log keeps; and what the page reads of it (visit-prep 4): whether each item is the reader's, the
+appointment's identity, the counts and lines it draws. Fictional data only.
 
   python3 tests/test_visitprep.py
 """
