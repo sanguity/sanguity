@@ -2784,7 +2784,41 @@ def prep_drawer_check(browser, base, cookies, check):
               and js("document.activeElement.getAttribute('aria-label')") == "Question 1: more", [said, js(ITEMS), before])
         serious, _ = axe_check(pg, "Visit prep, an appointment's drawer with its items")
         check("…axe finds nothing serious with its items", not serious, serious)
-        # (Tasks 4-6 add their blocks here)
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec1668.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.goto(base + "/?profile=1#overview")
+        vp.wait_for_function(f"({TAG})() !== null", timeout=20000)
+        vtag = vp.evaluate(TAG)
+        open_drawer(vp)
+        seen = vp.evaluate(ITEMS)
+        vp.click("#dbody [data-prep-add=question]")
+        form = vp.evaluate("() => [!!document.querySelector('#dbody .prep-form [data-prep-only]'), [...document.querySelectorAll('#dbody .prep .hint')].map(p => p.textContent)]")
+        vp.click("#dbody .prep-form button:text-is('Cancel')")
+        add(vp, "question", "Lee's own question (fictional)")
+        check("…a viewer: Up next says “1 to ask” (the shared question alone), the drawer shows it with no ⋯ (theirs to read), no Only me to tick "
+              "(theirs always, said under the buttons), and their own added Only me",
+              vtag == "1 to ask" and seen == [["1. Is the rash on my arm from the methotrexate? (fictional)", f"Shared · {USER}", False]]
+              and not form[0] and "What you add here is only yours: no one else sees it." in form[1]
+              and vp.evaluate(ITEMS)[-1] == ["2. Lee's own question (fictional)", "Only me", True], [vtag, seen, form, vp.evaluate(ITEMS)])
+        serious, _ = axe_check(vp, "Visit prep, a viewer's drawer")
+        check("…axe finds nothing serious in the viewer's drawer", not serious, serious)
+        open_drawer(pg)
+        check("…and the owner never sees the viewer's question", not any("Lee's own" in w for w, _, _ in js(ITEMS)), js(ITEMS))
+        pg.set_viewport_size({"width": 320, "height": 640})
+        open_drawer(pg)
+        fit = js("""() => { const b = document.getElementById('dbody'); return [document.documentElement.scrollWidth - innerWidth, b.scrollWidth - b.clientWidth,
+          [...b.querySelectorAll('.prep button')].filter(x => x.checkVisibility()).map(x => { const r = x.getBoundingClientRect();
+            return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44)]; }""")
+        check("…at 320 px nothing scrolls sideways, and the section's buttons are 44 px", fit[0] <= 0 and fit[1] <= 0 and fit[2] == [], fit)
     finally:
         try:
             if made["imp"]:
