@@ -138,13 +138,16 @@ def _writable(db, s, pid, prep_id, iid, was=None, checked=None):
     isn't there for them); a shared one needs an owner or editor, checked by the route. A write to the general prep
     first writes the person's moved draft as items (visitprep.unfold): an id below 0 is one of its lines, theirs alone
     (anyone else's reads as not there), mapped to its item's id; with checked (a list: words sent), its was checked
-    against the draft before anything is written, and the line's id put in checked."""
+    against the draft before anything is written, and the line's id put in checked: a line of theirs written out as
+    items since (another of their pages) is 409, as changed since, so the page keeps the words typed."""
     p = visitprep.prep_id_of(db, pid, prep_id)
     if iid < 0:
         if p is not None:
             raise HTTPException(404, visitprep.NO_ITEM)
         if checked is not None:   # (#1563) its words as this page read them, checked before anything is written
             rev = visitprep.draft_rev(db, pid, s["id"], iid)
+            if rev is None and visitprep.was_draft(db, pid, s["id"], iid):   # (their words sent after another of their
+                raise HTTPException(409, stale.CHANGED)                      # pages wrote it out: kept, Load it again)
             if rev is None:
                 raise HTTPException(404, visitprep.NO_ITEM)
             stale.held(was, rev)

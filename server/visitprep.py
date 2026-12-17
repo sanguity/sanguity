@@ -494,6 +494,17 @@ def draft_rev(db, pid, uid, iid):
     return stale.rev(got[0]) if got and any(i["id"] == iid for i in _draft_items(got[0], got[1], uid)) else None
 
 
+def was_draft(db, pid, uid, iid):
+    """Whether iid (< 0) was a line of this person's moved draft that's been written out as items since (another of
+    their pages changed it first): its first line's row, now an item of theirs in the general prep."""
+    rid = (-iid - 1) // DRAFT_STEP
+    if not 0 < rid < 2 ** 63:   # (an id SQLite can hold)
+        return False
+    r = db.execute("SELECT body FROM visit_prep_items WHERE id=? AND profile_id=? AND prep_id IS NULL AND private_to=?",
+                   (rid, pid, uid)).fetchone()
+    return bool(r) and isinstance(_open(r[0]), dict)
+
+
 def unfold(db, pid, who):
     """(PREP-2's draft, on its writer's first write to the general prep) its lines written as question items: line 0
     in the draft's own row, the rest after it, its writer, time and Only me kept; the general prep's order renumbered,
