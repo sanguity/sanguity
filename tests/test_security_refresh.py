@@ -126,6 +126,9 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/person"): (USER, "viewer"),           # about this person (#194)
     ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/summary/questions"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/summary/preview"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/pdf"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/lab-day"): (USER, "viewer"),
+    ("GET", "/api/profiles/{pid}/prep"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/prep"): (USER, "viewer"),   # visit prep (#1668): a viewer's own items and an appointment's prep row  # owner OK 2026-12-17
+    ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),   # shared items: need(…, "editor") inside
+    ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/emergency"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/emergency/pdf"): (USER, "viewer"),   # #1126
     ("POST", "/api/profiles/{pid}/emergency/image"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/emergency/preview"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/emergency"): (USER, "editor"),   # #1162
@@ -190,6 +193,7 @@ ROUTES = {
     ("DELETE", "/api/profiles/{pid}/medications/own/{eid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/followups"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1138)
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"), ("PATCH", "/api/profiles/{pid}/followups/{fid}"): (USER, "editor"),   # (#1563: done alone)
+    ("PUT", "/api/profiles/{pid}/prep/{prep_id}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/prep/{prep_id}"): (USER, "editor"),   # visit prep (#1668): moved or removed  # owner OK 2026-12-17
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
     ("GET", "/api/diagnostic"): (USER, None),   # the diagnostic report (#1118)
