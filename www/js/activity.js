@@ -75,6 +75,13 @@ const WHAT = {
   followup: d => ({add: "noted a follow-up", done: "marked a follow-up done", undone: "marked a follow-up not done", delete: "removed a follow-up"}[d.change] || "changed a follow-up"),   // (#1138)
   request: d => ({add: "logged a records request", change: "changed a records request", link: "linked a records request to an import",
     unlink: "unlinked a records request from its import", delete: "removed a records request"}[d.change] || "changed a records request"),   // (#1133)
+  // visit prep (#1668): what was done and to what kind of item, never its words, the appointment or the record
+  prep: d => d.kind === "prep" ? ({add: "started a visit prep for an appointment", change: "moved a visit prep to another appointment",
+      remove: "removed a visit prep"})[d.change] || "changed a visit prep"
+    : (w => d.change === "add" ? `added ${w} to a visit prep` : d.change === "remove" ? `removed ${w} from a visit prep`
+      : d.change === "asked" ? `marked whether ${w} was asked, in a visit prep` : `changed ${w} in a visit prep`)(
+      ({question: "a question", note: "a note", journal: "a journal entry", result: "a lab result", followup: "a follow-up"})[d.kind] || "an item")
+      + (d.private ? " (only they can see it)" : ""),
   journal: d => ({"spot.rename": "renamed a spot in the journal", "spot.merge": "merged two spots in the journal", "spot.untag": "took a journal photo off its spot"})[d.action] || `${{add: "added", change: "changed", delete: "deleted"}[d.action] || "changed"} a journal ${({symptom: "symptom", side_effect: "side effect", mood: "mood entry"})[d.kind] || "note"}`,   // mood: #161
   insurance: d => ({add: "added an insurance plan", change: "changed an insurance plan", delete: "removed an insurance plan",   // #1137
     photo: `put on a photo of an insurance card's ${d.side === "back" ? "back" : "front"}`,
@@ -165,7 +172,7 @@ const FILTERS = [["", "Everything"], ["view", "Opened the records"], ["document"
   ["documents", "Documents added, changed, linked or deleted"]];
 /* (#1687) the kinds in a few groups, each chosen whole (GET …/activity?group=) or by one of its kinds above; the same
    groups as the server's activity.FILTER_GROUPS, each of a profile's kinds in one */
-const ACT_GROUPS = [["records", "Records", ["view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request"]],
+const ACT_GROUPS = [["records", "Records", ["view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request", "prep"]],
   ["imports", "Imports and downloads", ["import", "reload", "upload", "discard", "undo", "source", "export", "summary", "emergency", "documents"]],
   ["medications", "Medications", ["medication"]],
   ["settings", "Settings and the profile", ["create", "rename", "settings", "notify", "watch.secret"]],

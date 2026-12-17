@@ -82,6 +82,10 @@ Profile events (profile_id set), readable by the profile's owners:
                 or the profile's document tags changed ("tag") (doccat.py, documents 3, #1401); a document linked to a
                 record or unlinked, "import" when the link was one the import made (routes_doccat.py, documents 3b,
                 #1766). Counts only: never a title, file name, tag, From, note, Kept at, key or reference
+  prep          {"change": "add" | "change" | "remove", "kind": "prep"}: a visit prep made for an appointment, moved
+                to another or removed; {"change": "add" | "change" | "asked" | "remove", "kind", "private"}: a
+                question, note or reference in one added, changed, marked asked or not, or removed, "private" when
+                only its writer sees it (visitprep.py, #1668). Never its words, the appointment or the record
 Account events (no profile), readable by admins:
   setup         the first account                                password   changed their own password
   account.create / account.disable / account.enable / account.admin / account.unadmin / account.reset   {"username"}
@@ -139,7 +143,7 @@ from . import config, crypto, db as dbm
 PROFILE_ACTIONS = ("view", "document", "create", "rename", "share", "unshare", "import", "reload", "export", "upload", "discard", "undo", "edit", "outside",
                    "settings", "connect", "disconnect", "calendar", "journal", "summary", "emergency", "watch.secret", "source", "link",
                    "medication", "labmap", "family", "notify", "insurance", "followup", "request", "outside.cleared",
-                   "documents")
+                   "documents", "prep")
 ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "account.enable", "account.admin",
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",
                    "settings.require_2fa", "profile.delete", "account.remove", "profile.repair", "labmap.change",
@@ -227,7 +231,7 @@ def _rows(db, where, args, before, limit):
 FILTER_ALSO = {"outside": ("outside.cleared",)}
 # (#1687) the log's filter by group, each of PROFILE_ACTIONS in exactly one (www/js/activity.js's ACT_GROUPS name them)
 FILTER_GROUPS = {
-    "records": ("view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request"),
+    "records": ("view", "document", "edit", "journal", "family", "labmap", "insurance", "followup", "request", "prep"),
     "imports": ("import", "reload", "upload", "discard", "undo", "source", "export", "summary", "emergency", "documents"),
     "medications": ("medication",),
     "settings": ("create", "rename", "settings", "notify", "watch.secret"),
