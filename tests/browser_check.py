@@ -2674,6 +2674,8 @@ def prep_drawer_check(browser, base, cookies, check):
     ITEMS = """() => [...document.querySelectorAll('#dbody .prep-item')].map(li => [li.querySelector('.prep-what')?.textContent,
       li.querySelector('.prep-who')?.textContent, !!li.querySelector('[data-act=prep-more]')])"""
     TAG = f"() => [...document.querySelectorAll('#ovUpcoming .up-row')].find(r => r.querySelector('.n').textContent === {json1668.dumps(T)})?.querySelector('.up-prep')?.textContent ?? null"
+    ROW = f"() => [...document.querySelectorAll('#ovUpcoming .up-row')].some(r => r.querySelector('.n').textContent === {json1668.dumps(T)})"
+    SAID = "() => [document.querySelector('#dbody .prep-msg')?.textContent ?? null, document.activeElement.getAttribute('aria-label')]"
 
     def open_drawer(p):   # the page loaded anew (the same address with its # alone would keep the page, its records as they were)
         p.goto("about:blank")
@@ -2691,13 +2693,15 @@ def prep_drawer_check(browser, base, cookies, check):
             p.keyboard.press("ArrowDown")
         p.keyboard.press("Enter")
 
-    def add(p, kind, text, only=None):
+    def add(p, kind, text, only=None):   # -> the Only me tick as the form opened (None: no tick)
         p.click(f"#dbody [data-prep-add={kind}]")
+        was = p.evaluate("document.querySelector('#dbody .prep-form [data-prep-only]')?.checked ?? null")
         p.fill("#dbody .prep-form textarea", text)
         if only is not None:
             p.set_checked("#dbody .prep-form [data-prep-only]", only)
         p.click("#dbody .prep-form button[type=submit]")
         p.wait_for_function(f"[...document.querySelectorAll('#dbody .prep-what')].some(s => s.textContent.endsWith({json1668.dumps(text)}))", timeout=10000)
+        return was
 
     try:
         pg.goto(base + "/?profile=1#overview")
@@ -2716,12 +2720,12 @@ def prep_drawer_check(browser, base, cookies, check):
         check("…axe finds nothing serious there", not serious, serious)
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
-        check("…and Up next says nothing to ask yet", js(TAG) is None, js(TAG))
+        check("…and Up next says nothing to ask yet (its row there, with no count)", js(ROW) and js(TAG) is None, [js(ROW), js(TAG)])
         open_drawer(pg)
         add(pg, "question", "Is the rash from the methotrexate? (fictional)", only=False)
         focus_add = js("document.activeElement.matches('#dbody [data-prep-add=question]')")
-        add(pg, "note", "Knee pain since September, worse on stairs (fictional)", only=False)
-        add(pg, "question", "Can I stop the vitamin D in winter? (fictional)", only=True)
+        after_shared = [add(pg, "note", "Knee pain since September, worse on stairs (fictional)", only=False)]
+        after_shared.append(add(pg, "question", "Can I stop the vitamin D in winter? (fictional)", only=True))
         got, line = js(ITEMS), js("document.querySelector('#dbody .prep .sect-h .hint').textContent")
         check("…a question and a note added shared and a second question Only me: numbered, each saying who sees it, the count line, "
               "focus back on Add a question",
@@ -2731,13 +2735,15 @@ def prep_drawer_check(browser, base, cookies, check):
               and line == "2 questions · 1 note" and focus_add, [got, line, focus_add])
         pg.click("#dbody [data-prep-add=question]")
         ticked = js("document.querySelector('#dbody .prep-form [data-prep-only]').checked")
-        js("() => { const t = document.querySelector('#dbody .prep-form textarea'); t.value = 'x'.repeat(1001); t.dispatchEvent(new Event('input', {bubbles: true})); }")
+        pg.fill("#dbody .prep-form textarea", "x" * 1001)   # (as typed or pasted: nothing cuts it short unsaid)
         pg.click("#dbody .prep-form button[type=submit]")
         pg.wait_for_function("(document.querySelector('#dbody .prep-form .edit-msg')?.textContent || '').includes('too long')", timeout=10000)
         long = js("""() => { const t = document.querySelector('#dbody .prep-form textarea'), m = document.querySelector('#dbody .prep-form .edit-msg');
           return [m.textContent, m.classList.contains('bad'), t.getAttribute('aria-describedby') === m.id]; }""")
-        check("…the Only me tick starts as the last one was left (decision 11); a question too long says so by its field, in the server's words",
-              ticked and long == ["The question is too long (at most 1,000 characters).", True, True], [ticked, long])
+        check("…the Only me tick starts as the last one was left (decision 11): off after shared ones, on after an Only me one; "
+              "a question too long says so by its field, in the server's words",
+              after_shared == [False, False] and ticked is True and long == ["The question is too long (at most 1,000 characters).", True, True],
+              [after_shared, ticked, long])
         serious, _ = axe_check(pg, "Visit prep, the add form")
         check("…axe finds nothing serious in the add form", not serious, serious)
         pg.click("#dbody .prep-form button:text-is('Cancel')")
@@ -2762,8 +2768,20 @@ def prep_drawer_check(browser, base, cookies, check):
         names = js("""() => { document.querySelector("#dbody [data-act=prep-more][aria-label='Question 2: more']").click();
           return [...document.querySelectorAll("#dbody [role=menu][aria-label='Question 2: more'] [role=menuitem]")].map(b => b.textContent); }""")
         pg.keyboard.press("Escape")
-        check("…a shared question its writer wrote offers Make it only mine; one's own private one Make it shared",
-              "Make it only mine" in names and "Make it shared" not in names, names)
+        names1 = js("""() => { document.querySelector("#dbody [data-act=prep-more][aria-label='Question 1: more']").click();
+          return [...document.querySelectorAll("#dbody [role=menu][aria-label='Question 1: more'] [role=menuitem]")].map(b => b.textContent); }""")
+        pg.keyboard.press("Escape")
+        check("…a shared question its writer wrote offers Make it only mine, not Make it shared; one's own private one Make it shared, not Make it only mine",
+              "Make it only mine" in names and "Make it shared" not in names and "Make it shared" in names1 and "Make it only mine" not in names1, [names, names1])
+        menu(pg, "Question 1: more", "Make it shared")
+        pg.wait_for_function("document.querySelector('#dbody .prep-who')?.textContent.startsWith('Shared')", timeout=10000)
+        shared = [js(ITEMS)[0][1], *js(SAID)]
+        menu(pg, "Question 1: more", "Make it only mine")
+        pg.wait_for_function("document.querySelector('#dbody .prep-who')?.textContent === 'Only me'", timeout=10000)
+        own = [js(ITEMS)[0][1], *js(SAID)]
+        check("…Make it shared, then Make it only mine: each said on the section's line, who sees it changed, focus back on its ⋯",
+              shared == [f"Shared · {USER}", "Now shared with everyone who can see this profile.", "Question 1: more"]
+              and own == ["Only me", "Now only yours.", "Question 1: more"], [shared, own])
         prep_id = js(f"fetch('api/profiles/1/prep').then(r => r.json()).then(v => v.preps.find(p => p.appt.title === {json1668.dumps(T)}).id)")
         note_id = js("+[...document.querySelectorAll('#dbody .prep-item')].find(li => li.textContent.includes('Knee pain')).dataset.item")
         gone = js(f"fetch('api/profiles/1/prep/{prep_id}/items/{note_id}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
@@ -2771,8 +2789,10 @@ def prep_drawer_check(browser, base, cookies, check):
         pg.wait_for_function("!['', 'Saving…'].includes(document.querySelector('#dbody .prep-msg')?.textContent ?? '')", timeout=10000)   # (past its Saving…)
         stale = js("() => [document.querySelector('#dbody .prep-msg').textContent, document.querySelector('#dbody .prep-msg').classList.contains('bad'), "
                    "[...document.querySelectorAll('#dbody .prep-what')].some(s => s.textContent.includes('Knee pain'))]")
-        check("…a note removed on another page, then changed here: the server's words (“It was removed”), the section as it is now",
-              gone == 200 and stale == ["That item isn't in this visit prep any more.", True, False], [gone, stale])
+        head = js("document.activeElement.matches('#dbody section.prep h4') && document.activeElement.textContent")
+        check("…a note removed on another page, then changed here: the server's words (“It was removed”), the section as it is now, "
+              "focus on its heading (what was focused is gone)",
+              gone == 200 and stale == ["That item isn't in this visit prep any more.", True, False] and head == "Prepare for this visit", [gone, stale, head])
         before = js(ITEMS)
         menu(pg, "Question 1: more", "Remove")
         pg.wait_for_function("document.querySelectorAll('#dbody .prep-item').length === 1", timeout=10000)
@@ -2782,6 +2802,42 @@ def prep_drawer_check(browser, base, cookies, check):
         check("…Remove says so in a toast, and its Undo puts it back where it was, focus on it",
               "Removed the question “Can I stop the vitamin D in winter? (fictional)”." in said and js(ITEMS) == before
               and js("document.activeElement.getAttribute('aria-label')") == "Question 1: more", [said, js(ITEMS), before])
+        # a form with words typed in, then another item's change from its ⋯: asked first (drawerGuard), kept on Keep editing
+        pg.click("#dbody [data-prep-add=question]")
+        pg.fill("#dbody .prep-form textarea", "Typed, not saved (fictional)")
+        order = [w for w, _, _ in js(ITEMS)]
+        menu(pg, "Question 2: more", "Move up")
+        asked = answer_ask(pg, yes=False)   # (none asked: it times out, and the check stops there)
+        pg.wait_for_timeout(300)
+        kept = [js("document.querySelector('#dbody .prep-form textarea')?.value ?? null"), [w for w, _, _ in js(ITEMS)] == order]
+        menu(pg, "Question 2: more", "Move up")
+        answer_ask(pg, yes=True)
+        pg.wait_for_function("document.querySelector('#dbody .prep-what')?.textContent.startsWith('1. Is the rash')", timeout=10000)
+        moved = [js("!!document.querySelector('#dbody .prep-form')"), js(SAID)]
+        check("…with words typed in the add form, Move up on another item asks first: Keep editing keeps the words and the order, "
+              "Discard moves it",
+              asked[0] == "Discard your changes?" and kept == ["Typed, not saved (fictional)", True] and moved == [False, ["Moved up.", "Question 1: more"]], [asked, kept, moved])
+        menu(pg, "Question 2: more", "Move up")
+        pg.wait_for_function("document.querySelector('#dbody .prep-what')?.textContent.startsWith('1. Can I stop')", timeout=10000)
+        # (#1563) an edit from a page older than someone's save: refused with the server's words and Load it again, which
+        # draws the form again from the item as it is now
+        menu(pg, "Question 2: more", "Edit")
+        other = js(f"""async () => {{ const v = await fetch('api/profiles/1/prep').then(r => r.json()), p = v.preps.find(p => p.appt.title === {json1668.dumps(T)});
+          const i = p.items.find(i => i.text.includes('on my arm'));
+          return fetch(`api/profiles/1/prep/${{p.id}}/items/${{i.id}}`, {{method: 'PUT', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
+            body: JSON.stringify({{text: 'Changed on another page (fictional)', was: i.rev}})}}).then(r => r.status); }}""")
+        pg.fill("#dbody .prep-item .prep-form textarea", "Mine, from the older page (fictional)")
+        pg.click("#dbody .prep-item .prep-form button[type=submit]")
+        pg.wait_for_selector("#dbody .prep-item .prep-form .edit-msg button:text-is('Load it again')", timeout=10000)
+        refused = js("() => { const m = document.querySelector('#dbody .prep-item .prep-form .edit-msg'); return [m.textContent, m.classList.contains('bad')]; }")
+        pg.click("#dbody .prep-item .prep-form .edit-msg button:text-is('Load it again')")
+        pg.wait_for_function("document.querySelector('#dbody .prep-item .prep-form textarea')?.value === 'Changed on another page (fictional)'", timeout=10000)
+        again = js("document.activeElement.matches('#dbody .prep-item .prep-form textarea')")
+        check("…an edit refused as changed since (409): the server's words with Load it again by the field; Load it again shows their change in the form",
+              other == 200 and refused[0].startswith("Someone changed this since you opened it") and refused[1] and again, [other, refused, again])
+        pg.fill("#dbody .prep-item .prep-form textarea", "Is the rash on my arm from the methotrexate? (fictional)")
+        pg.click("#dbody .prep-item .prep-form button[type=submit]")
+        pg.wait_for_function("[...document.querySelectorAll('#dbody .prep-what')].some(s => s.textContent === '2. Is the rash on my arm from the methotrexate? (fictional)')", timeout=10000)
         serious, _ = axe_check(pg, "Visit prep, an appointment's drawer with its items")
         check("…axe finds nothing serious with its items", not serious, serious)
         made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec1668.hash_password(VPW))).lastrowid
@@ -2815,10 +2871,15 @@ def prep_drawer_check(browser, base, cookies, check):
         check("…and the owner never sees the viewer's question", not any("Lee's own" in w for w, _, _ in js(ITEMS)), js(ITEMS))
         pg.set_viewport_size({"width": 320, "height": 640})
         open_drawer(pg)
-        fit = js("""() => { const b = document.getElementById('dbody'); return [document.documentElement.scrollWidth - innerWidth, b.scrollWidth - b.clientWidth,
-          [...b.querySelectorAll('.prep button')].filter(x => x.checkVisibility()).map(x => { const r = x.getBoundingClientRect();
-            return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44)]; }""")
-        check("…at 320 px nothing scrolls sideways, and the section's buttons are 44 px", fit[0] <= 0 and fit[1] <= 0 and fit[2] == [], fit)
+        FIT = """() => { const b = document.getElementById('dbody'); return [document.documentElement.scrollWidth - innerWidth, b.scrollWidth - b.clientWidth,
+          [...b.querySelectorAll('.prep :is(button, label.toggle)')].filter(x => x.checkVisibility()).map(x => { const r = x.getBoundingClientRect();
+            return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44),
+          !!b.querySelector('.prep .prep-form textarea')?.checkVisibility()]; }"""
+        fit = js(FIT)
+        pg.click("#dbody [data-prep-add=question]")
+        fit_form = js(FIT)
+        check("…at 320 px nothing scrolls sideways, and the section's buttons are 44 px: its list, and its add form",
+              fit[0] <= 0 and fit[1] <= 0 and fit[2] == [] and fit_form[0] <= 0 and fit_form[1] <= 0 and fit_form[2] == [] and fit_form[3], [fit, fit_form])
     finally:
         try:
             if made["imp"]:

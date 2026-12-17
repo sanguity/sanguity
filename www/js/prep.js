@@ -8,7 +8,6 @@
    of the records. A referenced record reads as the records have it now (visitprep._resolve), a result's flag its
    report's own (#752). Plain script, loaded by index.html after requests.js; all files share one global scope. */
 "use strict";
-const PREP_TEXT_MAX = 1000;   // visitprep.TEXT_MAX: past it the server says so, by the field
 const PREP_KIND = {question: "Question", note: "Note", journal: "Journal entry", result: "Lab result", followup: "Follow-up"};
 const PREP_REF = {journal: "Journal", result: "Result", followup: "Follow-up"};
 const PREP_HEAD = "Prepare for this visit";
@@ -17,7 +16,8 @@ const PREP_ONLY = "No one else who can see this profile sees it, owners included
 const PREP_VIEWER = "What you add here is only yours: no one else sees it.";
 let PREP = null;          // {pid, view}: GET …/prep's reply ({role, only_me, general, preps}) for the profile shown
 let prepAsking = null;    // that read on its way, from Up next
-let prepBusy = false;     // a change from the drawer on its way: one at a time
+let prepBusy = null;      // a change from the drawer on its way (its promise): the next waits for it, one at a time
+let prepAsked = 0, prepHeld = 0;   // each read and change numbered as it starts; the latest one answered is the view kept
 
 /* ---- read alone (tests/test_visitprep.py PageReads runs these in node) */
 const prepPy = v => v == null ? "None" : String(v);   // a part as Python's f-string writes it (None for one missing)
@@ -45,11 +45,15 @@ const prepMoreLabel = (items, i) => `${PREP_KIND[i.kind] || "Item"} ${items.filt
 
 /* ---- read */
 async function prepRead() {
-  const r = await api(`profiles/${PROFILE.id}/prep`), j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Couldn't load it (${r.status}).`);
-  PREP = {pid: PROFILE.id, view: j};
-  prepMarks();
-  return j;
+  const n = ++prepAsked, r = await api(`profiles/${PROFILE.id}/prep`), j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Couldn't load the visit prep (${r.status}).`);
+  return prepKeep(n, j);
+}
+/* a reply (n: its number as it started) kept unless one started after it was kept first: an older read landing last
+   (Up next's, on its way as the drawer saved a change) never puts back the prep as it was. -> the view kept */
+function prepKeep(n, view) {
+  if (n > prepHeld) { prepHeld = n; PREP = {pid: PROFILE.id, view}; prepMarks(); }
+  return PREP.view;
 }
 /* Up next's counts: read once for the profile shown (each change's reply keeps it since); offline, none */
 function prepLoad() {
@@ -79,7 +83,8 @@ function prepPart(u) {
   });
   return sect;
 }
-/* the section from PREP.view; o.focus: a selector in it to focus (else Add a question); o.say, o.bad: said on its line */
+/* the section from PREP.view; o.focus: a selector in it to focus (else Add a question; "head": its heading, as after a
+   refusal that leaves nothing of what was focused); o.say, o.bad: said on its line */
 function prepDraw(sect, u, o = {}) {
   const view = PREP.view, p = prepOf(view, prepIdent(u)), items = p ? p.items : [];
   const msg = el("p", {class: "hint prep-msg", role: "status"});
@@ -90,7 +95,8 @@ function prepDraw(sect, u, o = {}) {
       items.some(i => i.kind === "result") ? note(RANGE_NOTE) : null),   // a result's flag is its report's (overview.js)
     adds, ...present(view.role === "viewer" ? el("p", {class: "hint", text: PREP_VIEWER}) : null), msg);
   sect.dataset.state = "ready";
-  if (o.focus) (sect.querySelector(o.focus) || adds.querySelector("button")).focus();
+  if (o.focus === "head") { const h = sect.querySelector("h4"); h.tabIndex = -1; h.focus(); }
+  else if (o.focus) (sect.querySelector(o.focus) || adds.querySelector("button")).focus();
   if (o.say) sayIn(msg, o.say, !!o.bad);
   return msg;
 }
@@ -105,30 +111,43 @@ function prepRow(sect, u, p, items, i, msg) {
 /* an item's ⋯ (util.js rowMenu: SgNav.menu, the keyboard's arrows and Escape), named for it ("Question 2: more") */
 function prepMenu(sect, u, p, items, i, msg) {
   const at = items.indexOf(i), editor = PREP.view.role !== "viewer", me = `[data-item="${i.id}"] [data-act=prep-more]`;
-  const put = (body, say) => () => prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, body, {focus: me, say});
+  // each redraws the section: a form there with words typed in asks first (drawerGuard); body: a function, read as
+  // it's sent (after a change before it: its place as that left it)
+  const put = (body, say) => () => drawerGuard(() => prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, body, {focus: me, say}));
+  const place = d => () => { const its = prepOf(PREP.view, prepIdent(u))?.items || items, x = its.find(y => y.id === i.id) || i;
+    return {position: Math.min(Math.max(x.position + d, 0), its.length - 1)}; };
   return rowMenu(prepMoreLabel(items, i), [
     {text: "Edit", run: () => drawerGuard(() => prepEditForm(sect, u, i))},
-    at > 0 && {text: "Move up", run: put({position: i.position - 1}, "Moved up.")},
-    at < items.length - 1 && {text: "Move down", run: put({position: i.position + 1}, "Moved down.")},
+    at > 0 && {text: "Move up", run: put(place(-1), "Moved up.")},
+    at < items.length - 1 && {text: "Move down", run: put(place(1), "Moved down.")},
     i.private && editor && {text: "Make it shared", run: put({private: false}, "Now shared with everyone who can see this profile.")},
     !i.private && i.mine && {text: "Make it only mine", run: put({private: true}, "Now only yours.")},
-    {text: "Remove", danger: true, run: () => prepRemove(sect, u, p, items, i, msg)},
+    {text: "Remove", danger: true, run: () => drawerGuard(() => prepRemove(sect, u, p, items, i, msg))},
   ].filter(Boolean), "prep-more", "prep-more");   // (a null would be rowMenu's line between two)
 }
 
-/* ---- changes: one at a time; the reply put in PREP and Up next. -> the reply, {refused, said}, or null (unreachable: said in msg) */
+/* ---- changes: one at a time, a second (another item's menu, a toast's Undo) sent once the first is answered, never
+   dropped; the reply put in PREP and Up next. body: or a function giving it as it's sent. -> the reply, {refused,
+   said}, or null (unreachable: said in msg) */
 async function prepSend(method, path, body, msg) {
-  if (prepBusy) return null;
-  prepBusy = true;
-  sayIn(msg, "Saving…");
-  let r, j;
-  try { r = await api(`profiles/${PROFILE.id}/prep${path}`, {method, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); }
-  catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
-  finally { prepBusy = false; }
-  if (!r.ok) return {refused: r.status, said: typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`};
-  PREP = {pid: PROFILE.id, view: j};
-  prepMarks();
-  return j;
+  const before = prepBusy;
+  let done;
+  prepBusy = new Promise(r => { done = r; });
+  const mine = prepBusy;
+  try {
+    if (before) { sayIn(msg, "Still saving…"); await before; }
+    sayIn(msg, "Saving…");
+    const n = ++prepAsked, b = typeof body === "function" ? body() : body;
+    let r, j;
+    try { r = await api(`profiles/${PROFILE.id}/prep${path}`, {method, body: b ? JSON.stringify(b) : undefined}); j = await r.json().catch(() => ({})); }
+    catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+    if (!r.ok) return {refused: r.status, said: typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`};
+    prepKeep(n, j);
+    return j;
+  } finally {
+    done();
+    if (prepBusy === mine) prepBusy = null;
+  }
 }
 /* a change from the section, drawn again where the drawer still shows it (o: prepDraw's focus and words; o.focus a
    function of the reply too). Refused: by its field (msg), or, for an item gone since this page read it (404: removed
@@ -140,7 +159,7 @@ async function prepChange(sect, u, msg, method, path, body, o = {}) {
   if (j.refused === 404) {
     await prepRead().catch(() => null);
     if (here()) { if (o.form) drawerForget(o.form);   // (gone: nothing left to save it to)
-      prepDraw(sect, u, {say: j.said, bad: true}); }
+      prepDraw(sect, u, {say: j.said, bad: true, focus: "head"}); }   // (what was focused is gone: the section's heading, its words under it)
     return null;
   }
   if (j.refused === 409 && o.again) { prepStale(msg, j.said, o.again); return null; }
@@ -161,7 +180,7 @@ function prepStale(msg, said, again) {
 /* a form for an item's words: its label, a textarea said with its own message line, extra (the Only me tick) */
 function prepForm(label, value, submit, cancel, extra = []) {
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", id: `prep-msg-${uid}`, role: "status"});
-  const text = el("textarea", {id: `prep-text-${uid}`, rows: 3, maxlength: PREP_TEXT_MAX, "aria-describedby": msg.id});
+  const text = el("textarea", {id: `prep-text-${uid}`, rows: 3, "aria-describedby": msg.id});   // (no maxlength: past 1,000 characters the server says so, by the field, not a cut unsaid)
   text.value = value;
   const form = el("form", {class: "jform prep-form", novalidate: true}, el("div", {class: "jfield"}, el("label", {for: text.id, text: label}), text), ...extra,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: submit}),
@@ -179,14 +198,19 @@ function prepAddForm(sect, u, kind) {
   form.onsubmit = async ev => {
     ev.preventDefault();
     if (!text.value.trim()) { sayIn(msg, q ? "Write the question first." : "Write the note first.", true); text.focus(); return; }   // (visitprep._text's words)
-    let p = prepOf(PREP.view, prepIdent(u));
-    if (!p) {   // its prep made first (once: a second ask is the same one)
-      const made = await prepChange(sect, u, msg, "POST", "", {appt_ident: prepIdent(u)}, {draw: false});
-      if (!made) return;
-      p = {id: made.id};
-    }
-    const j = await prepChange(sect, u, msg, "POST", `/${p.id}/items`, {kind, text: text.value, private: only ? only.checked : true},
-      {form, focus: `[data-prep-add=${kind}]`, say: q ? "Question added." : "Note added."});
+    const free = drawerBusy(msg);   // (a second press while it's on its way: not added twice)
+    if (!free) return;
+    let j = null;
+    try {
+      let p = prepOf(PREP.view, prepIdent(u));
+      if (!p) {   // its prep made first (once: a second ask is the same one)
+        const made = await prepChange(sect, u, msg, "POST", "", {appt_ident: prepIdent(u)}, {draw: false});
+        if (!made) return;
+        p = {id: made.id};
+      }
+      j = await prepChange(sect, u, msg, "POST", `/${p.id}/items`, {kind, text: text.value, private: only ? only.checked : true},
+        {form, focus: `[data-prep-add=${kind}]`, say: q ? "Question added." : "Note added."});
+    } finally { free(); }
     if (!j && form.isConnected) text.focus();
   };
   sect.querySelector(".prep-adds").replaceWith(form);
@@ -202,22 +226,31 @@ function prepEditForm(sect, u, i) {
     () => prepDraw(sect, u, {focus: me}));
   form.onsubmit = async ev => {
     ev.preventDefault();
-    await prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, {text: text.value, was: i.rev},   // (#1563) refused when someone saved it since
-      {form, again, focus: me, say: "Saved."});
+    const free = drawerBusy(msg);   // (a second press while it's on its way: sent once)
+    if (!free) return;
+    try {
+      await prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, {text: text.value, was: i.rev},   // (#1563) refused when someone saved it since
+        {form, again, focus: me, say: "Saved."});
+    } finally { free(); }
   };
   li.replaceChildren(form);
   text.focus();
 }
 async function prepRemove(sect, u, p, items, i, msg) {
-  const k = items.indexOf(i), near = items[k + 1] || items[k - 1], what = (PREP_KIND[i.kind] || "item").toLowerCase();
+  // focus then: the next item's ⋯, else the nearest before it with one (a viewer's shared items have none), else Add a question
+  const k = items.indexOf(i), what = (PREP_KIND[i.kind] || "item").toLowerCase(), more = x => x.private || PREP.view.role !== "viewer";
+  const near = items.slice(k + 1).find(more) || items.slice(0, k).reverse().find(more);
   const j = await prepChange(sect, u, msg, "DELETE", `/${p.id}/items/${i.id}`, null,
     {focus: near ? `[data-item="${near.id}"] [data-act=prep-more]` : "[data-prep-add=question]"});
   if (!j) return;
-  const t = toast(`Removed the ${what}${i.text ? ` “${i.text}”` : ""}.`, {action: "Undo", onAction: async () => {
-    const line = sect.isConnected ? sect.querySelector(".prep-msg") : null;
-    const back = await prepChange(sect, u, line || el("p"), "POST", `/${p.id}/items`, j.removed,
-      {focus: r => `[data-item="${r.id}"] [data-act=prep-more]`, say: "It's back."});
-    if (back && !sect.isConnected) announce("It's back.");
+  const t = toast(`Removed the ${what}${i.text ? ` “${i.text}”` : ""}.`, {action: "Undo", onAction: () => {
+    const back = async () => {
+      const line = sect.isConnected ? sect.querySelector(".prep-msg") : null;
+      const got = await prepChange(sect, u, line || el("p"), "POST", `/${p.id}/items`, j.removed,
+        {focus: r => `[data-item="${r.id}"] [data-act=prep-more]`, say: "It's back."});
+      if (got && !sect.isConnected) announce("It's back.");
+    };
+    if (sect.isConnected) drawerGuard(back); else back();   // (drawn again where it is: a form there with words typed in asks first)
   }});
   requestAnimationFrame(() => { if (t.node?.isConnected && !sect.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }
