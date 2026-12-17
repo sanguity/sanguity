@@ -114,7 +114,8 @@ const SG_PAGES = {
      words: "share link doctor clinician provider send revoke expire remove delete new create make qr code name they'll see whose person"},   // (#510: revoking one)
     {id: "calendar", title: "Calendar feed", icon: "calendar", part: "Sharing", place: "sharing", has: ["calendar"], words: "ics subscribe appointments calendar create make turn off stop get new address what each event says minimal full"},
     {id: "summary", title: "Visit summary", icon: "file-text", part: "Sharing", place: "sharing", has: ["summaryIntro", "build", "preview", "sumTicked"],   // sumTicked: from Settings → Dashboard (#402)
-     words: "doctor appointment print pdf download questions changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"]]},
+     words: "doctor appointment print pdf download questions notes prepare changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"],
+       ["Questions and notes for this visit", "sumPrep", "prepare ask note only me shared"]]},   // (#1668, visit-prep 5)
     {id: "export", title: "Export everything", icon: "download", part: "Sharing", place: "sharing", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
      words: "download backup zip copy"},
     {id: "activity", title: "Activity", icon: "scroll-text", part: "Sharing", place: "sharing", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",

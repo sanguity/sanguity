@@ -58,7 +58,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     return n ? `Shared with ${n === 1 ? "one other person" : `${n} other people`}.` : "Only you have access to this profile.";
   }
   // the bar's parts: the profile's settings and About this person's (settings.js), the Emergency card (emergency.js), or the
-  // visit summary's questions (summary.js, #272)
+  // visit summary's #build: the visit prep's typed words, not sent yet (summary.js, #272, #1668)
   const isSet = p => !!p.sgItems || aboutPart(p), isEc = p => p.id === "emergency", isSum = p => !isSet(p) && !isEc(p);
   /* an address naming a group this profile's role doesn't give (#links, #profile for an editor or a viewer): the
      first group shown instead, the address naming it, and why said under its title (#419), as a note in the style of

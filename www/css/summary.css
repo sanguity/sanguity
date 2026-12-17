@@ -2,6 +2,11 @@
 /* in app.css's pages layer, after app.css's own rules (#251): it wins over them as it did before the layers */
 @layer pages {
 .sum textarea{width:100%;resize:vertical}
+/* (#1668, visit-prep 5) the visit's questions and notes: prep.js's section (app.css .prep-*) in its card, its line under
+   the heading; in the preview each as typed, its lines kept */
+#sumPrep .prep-list{margin:var(--sp-2) 0}
+#sumPrep .prep-line{margin:0 0 var(--sp-2)}
+.sum-prep li{white-space:pre-line;overflow-wrap:anywhere}
 .sum .form.inline select{max-width:100%}
 .sum .form.inline label{min-width:0;max-width:100%}
 .sum-sections{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4);margin:var(--sp-2) 0 var(--sp-3)}
