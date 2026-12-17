@@ -20,7 +20,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, summary, visitprep
+from . import activity, db as dbm, stale, summary, visitprep
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -108,3 +108,57 @@ def add_item(pid: int, prep_id: str, body: NewItem, request: Request, s=Depends(
         iid = visitprep.add_item(db, pid, s, p, b, private, at=body.position, today=summary.today(db, s["id"]))
         activity.log(db, "prep", s, pid, visitprep.log_detail("add", b["kind"], private), _client_ip(request))
     return _view(db, s, pid, role, id=iid)
+
+
+class ItemChange(BaseModel):
+    text: Optional[str] = Field(None, max_length=CEIL)
+    state: Optional[str] = Field(None, max_length=20)
+    answer: Optional[str] = Field(None, max_length=CEIL)
+    private: Optional[bool] = None
+    position: Optional[int] = Field(None, ge=0, le=10_000)
+    was: Optional[str] = Field(None, max_length=64)   # its rev as the page read it: needed with text or answer (#1563)
+
+
+def _writable(db, s, pid, prep_id, iid):
+    """(prep id, row, body) of an item this person may see, else 404 (another's private item included: it isn't
+    there for them); a shared one needs an owner or editor, checked by the route."""
+    p = visitprep.prep_id_of(db, pid, prep_id)
+    got = visitprep.get_item(db, pid, s["id"], p, iid)
+    if got is None:
+        raise HTTPException(404, visitprep.NO_ITEM)
+    return (p, *got)
+
+
+@router.put("/api/profiles/{pid}/prep/{prep_id}/items/{iid}")
+def change_item(pid: int, prep_id: str, iid: int, body: ItemChange, request: Request, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "viewer")
+    with _said(), dbm.transaction(db):
+        p, row, b = _writable(db, s, pid, prep_id, iid)
+        mine = row["private_to"] is not None   # every private item one sees is one's own
+        if not mine:
+            need(db, s, pid, "editor")   # a shared item: an owner's or editor's
+            if body.private is True and row["created_by"] != s["id"]:
+                raise HTTPException(403, visitprep.WRITER_ONLY)
+        elif body.private is False:
+            need(db, s, pid, "editor")   # shared with everyone: an owner's or editor's
+        if body.text is not None or body.answer is not None:
+            stale.check(db, "visit_prep_items", pid, iid, body.was)
+        fields = body.model_dump(exclude_none=True)
+        fields.pop("was", None)
+        what = visitprep.change_item(db, pid, s, p, iid, row, b, fields)
+        if what:
+            private = body.private if body.private is not None else mine
+            activity.log(db, "prep", s, pid, visitprep.log_detail(what, b["kind"], private), _client_ip(request))
+    return _view(db, s, pid, role)
+
+
+@router.delete("/api/profiles/{pid}/prep/{prep_id}/items/{iid}")
+def remove_item(pid: int, prep_id: str, iid: int, request: Request, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "viewer")
+    with _said(), dbm.transaction(db):
+        p, row, b = _writable(db, s, pid, prep_id, iid)
+        if row["private_to"] is None:
+            need(db, s, pid, "editor")
+        removed = visitprep.remove_item(db, pid, s["id"], p, iid, row, b)
+        activity.log(db, "prep", s, pid, visitprep.log_detail("remove", b["kind"], removed["private"]), _client_ip(request))
+    return _view(db, s, pid, role, removed=removed)
