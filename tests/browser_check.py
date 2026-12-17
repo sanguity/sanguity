@@ -28858,21 +28858,36 @@ def main():
             # never taller than the larger room now, so one of the tries fits, sideways too: with More… at the top of the
             # screen and as low as the page lets it go, all of the menu is on the screen (at 700 px or narrower it's the
             # pill's sheet, #269)
+            # (flake, #1929's CI) each window size waited for its own redraw, which comes 120 ms after the resize (timeline.js
+            # window._rz) and draws the records bar again: run after More… was scrolled to and opened, it put the button
+            # back where focus had it before the resize (store.js keepFocus, #738) and the menu was read off the screen;
+            # run after the period below was written, it saved the period shown over it. The resize heard (lastW, its
+            # new width) and its redraw done (keepFocus lets go of sightHeld, store.js; More…'s own redraw isn't a sign,
+            # the bar is drawn again sooner too); then two frames, for focus put back where it was (keepSight) and the
+            # menu placed (anchor positioning) before anything is read
+            frames357 = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+            open357 = """async () => { const frame = () => new Promise(r => requestAnimationFrame(r));
+                for (let i = 0; i < 120 && !document.getElementById('periodMoreList').matches(':popover-open'); i++) await frame();
+                await frame(); await frame(); }"""
+            def resized357(w, h):
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_function("w => innerWidth === w && lastW === w && sightHeld === 0", arg=w, timeout=10000)
+                js(frames357)
             bad = []
             for w, h in ((740, 360), (800, 450)):
-                page.set_viewport_size({"width": w, "height": h})
+                resized357(w, h)
                 for where in ("start", "end"):
                     js("w => { scrollTo(0, 0); document.getElementById('periodMoreBtn').scrollIntoView({block: w}); }", where)
-                    settle(100)
+                    js(frames357)
                     js("document.getElementById('periodMoreBtn').click()")
-                    settle(200)
+                    js(open357)   # (open, then placed: what's read is what the person sees)
                     g = js("""() => { const l = document.getElementById('periodMoreList'), r = l.getBoundingClientRect(), b = document.getElementById('periodMoreBtn').getBoundingClientRect();
                         return [l.matches(':popover-open'), ...[r.left, r.top, r.right, r.bottom, b.top, b.bottom].map(Math.round)]; }""")
                     if not (g[0] and g[1] >= 0 and g[2] >= 0 and g[3] <= w and g[4] <= h and (g[2] >= g[6] or g[4] <= g[5])):
                         bad.append(f"{w}×{h}, More… at the {where}: open, menu left, top, right, bottom, button top, bottom {g}")
                     page.keyboard.press("Escape")
             check("the period menu at 740×360 and 800×450 opens all on the screen, under or over More…, scrolling inside where it must (#357)", not bad, bad)
-            page.set_viewport_size({"width": 1400, "height": 900})
+            resized357(1400, 900)   # (its redraw done before the period is written below)
             # periods saved before #191: "dx" (the primary milestone), a milestone, a year
             for key, chosen in (("dx", [pm[1]]), (om[0], [om[1]]), (yr, ["More: " + yr])):   # (each milestone a button, #295)
                 js("k => localStorage.setItem(stateKey(), JSON.stringify({...JSON.parse(localStorage.getItem(stateKey())), preset: k}))", key)
