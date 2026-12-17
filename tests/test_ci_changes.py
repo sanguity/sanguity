@@ -506,9 +506,9 @@ class BrowserParts(unittest.TestCase):
         walk(jobs, [])
         self.assertEqual(sorted(readers), sorted([
             (["changes", "outputs", "full"], "${{ steps.c.outputs.full }}"),
-            (["tests", "steps", "if"], "matrix.shard == 1 && needs.changes.outputs.full == 'true'")]), readers)
+            (["tests", "steps", "if"], "matrix.shard == 4 && needs.changes.outputs.full == 'true'")]), readers)
         perf = next(st for st in jobs["tests"]["steps"] if "Performance budgets" in st.get("name", ""))
-        self.assertEqual(perf["if"], "matrix.shard == 1 && needs.changes.outputs.full == 'true'")
+        self.assertEqual(perf["if"], "matrix.shard == 4 && needs.changes.outputs.full == 'true'")
         self.assertEqual(jobs["browser"]["if"], "needs.changes.outputs.app == 'true'")
 
 
