@@ -86,7 +86,7 @@ check changes without updating the list, and it exercises this table against a l
 | Cycle tracking (#183): see its records and setting | No (403; not told it exists) | Yes | Yes | No | Never | No |
 | Cycle tracking: turn on or off, delete all of it | No | No | Yes | No | No | No |
 | A SMART Health Link pasted on Sources | No | Yes (after confirming) | Yes | No | No | No |
-| The visit summary PDF and its questions draft | Yes | Yes | Yes | No | No | No |
+| The visit summary PDF (with the visit's questions and notes as the person sees them) | Yes | Yes | Yes | No | No | No |
 | A lab day's PDF (#1258): `POST …/summary/lab-day`, the day's results and the charts asked for, logged as the summary's PDF | Yes | Yes | Yes | No | No | No |
 | The emergency card (#1126): its preview, PDF and lock-screen image (`/api/profiles/{pid}/emergency`), files the person keeps | Yes (the saved card) | Yes | Yes | No (404) | No | No |
 | The emergency card's editor (#1162): what the records suggest, and saving what's on it (`PUT /api/profiles/{pid}/emergency`, encrypted) | No | Yes | Yes | No (404) | No | No |
@@ -286,7 +286,7 @@ Found in #203, each low, and accepted for the reason given:
 | A1 (9.1.1) | Health Auto Export sends the profile's secret itself (`Authorization: Bearer`), since it can add a header but not sign; the default upload address is plain HTTP on `RECEIVER_PORT`. Someone who can read that traffic could send uploads to the profile. Health Connect signs each upload instead, so its secret never travels. | The same decision as 9.1.1: HTTPS is the proxy's. The receiver can sit behind your HTTPS proxy, and `WATCH_UPLOAD_URL` then gives the phone that address (README, Phone and watch). An upload can only add watch data to that one profile; it reads nothing back. Making a new secret on the Sources page stops the old one at once. |
 | A2 (4.1.3) | An admin who isn't a member still sees two things about profiles: on Settings → Outside connections, the host of each SMART Health Link and connected source a profile contacted (which can say where someone is treated), and in lab-name matches, the lab names confirmed on imports and who confirmed them. | Both are install-wide controls that are the admin's job: every outside contact must be visible to whoever answers for the install (#59, #97), and lab-name matches are the admins' to change or remove (#23; since #927 a review's applies to its own profile only). Neither shows a result, a record or a document. The matches for every profile (an admin's, from before #927) are on each profile's Lab name matches card (#1114): an admin sees them all there; a member who isn't an admin sees only those that file that profile's own saved results (`labmap.every_filing`), so no test name from another profile's records reaches them, and never who made them. |
 | A3 (6.1.1) | A connection's source name and FHIR address (`connections.source`, `issuer`, `fhir_base`) are plain in the database, so a copy of it without the key says which profile connects to which configured source. | They copy the admin's vendor setting (`smart_clients`), which is install configuration and plain for the same reason as usernames and profile names: the server looks connections up by it. The patient id, tokens, errors and everything pulled are encrypted. |
-| A4 (4.1.3) | A viewer could change the visit summary's questions draft, which was shared by everyone the profile is shared with. | **Fixed (#219):** each person keeps their own draft per profile (`summary_drafts`, encrypted), gone with their access, so no one's questions replace someone else's. Schema step 31 moved each shared draft once: to whoever kept it last and, unless that was a viewer, to the profile's owners and editors too; a viewer never gets someone else's. `tests/test_summary.py` `test_a_draft_per_person`, `SharedDraftMoves`. |
+| A4 (4.1.3) | A viewer could change the visit summary's questions draft, which was shared by everyone the profile is shared with. | **Fixed (#219):** each person keeps their own draft per profile (`summary_drafts`, encrypted), gone with their access, so no one's questions replace someone else's. Schema step 31 moved each shared draft once: to whoever kept it last and, unless that was a viewer, to the profile's owners and editors too; a viewer never gets someone else's. `tests/test_summary.py` `SharedDraftMoves`. Since schema step 68 (#1668, visit-prep 5) each draft is its writer's private visit prep item, and the drafts' table and route are gone (`tests/test_visitprep.py` `DraftsMoved`). |
 | A5 (8.2.2, 8.2.3) | Offline records (#56), when someone turns them on for a device, are a plain copy of one profile's records in that browser's cache. If the session is ended elsewhere (signed out on another device, account disabled) while the phone stays offline, the copy stays until the sign-in's own end time. | Explained in `www/js/pwa.js` and in Settings → This device: the key would have to sit beside the copy to open it offline. The copy is deleted on sign-out, on reaching the sign-in page, at the sign-in's end (even offline), on any 401, when the option is turned off, and as soon as a page hears from the server that the profile isn't the person's any more: removed from it, left, or deleted (#591, `SgOffline.still`). Off by default; Settings → This device says to leave it off on a shared device. |
 | A6 (8.2.2) | The lab series picked on Labs, by name, stayed in the browser's `localStorage` after sign-out (as Phase 1 recorded for view preferences). | **Fixed (#220):** on sign-out and on reaching the sign-in or setup page, the picked names (`sel`) are taken out of every saved view (`ht-state:*`, `www/js/pwa.js` `forgetPicks`); the period, tab and kinds stay. browser_check signs out and finds none left. |
 | A7 (4.2.2) | `GET /api/profiles/{id}/connect/start?source=...` changed state (a pending sign-in, and a request to the vendor's discovery address) without the `X-Sanguity` check, since a page navigated to it. | **Removed (#1485):** no page used it (Sources starts a sign-in with the `POST`, which the CSRF check covers), and its refusal sent its words back to Sources as `?problem=`, which the page showed as its own warning, so any link could. `tests/test_connections.py` `test_no_get_start`. |
@@ -306,7 +306,7 @@ Not opened as issues; written up here for the owner to file or drop:
 
 1. **A visit summary questions draft per person.** Done in #219: each person's own draft (`summary_drafts`), the shared
    one moved to owners and editors only (and to the viewer who kept it last, if one did), so a viewer's questions never
-   replace someone else's (A4).
+   replace someone else's (A4). Since #1668 (schema step 68) each is its writer's private visit prep item.
 2. **Clear picked lab names at sign-out.** Done in #220: on sign-out or on reaching the sign-in page, `sel` is removed
    from every `ht-state:*` entry in `localStorage`, the other view preferences kept; none of browser_check's checks
    relied on a selection surviving that (A6).
@@ -522,7 +522,7 @@ Not opened as issues; written up here for the owner to file or drop:
 
 | # | Requirement | Result | Why / where |
 |---|---|---|---|
-| 6.1.1–6.1.2 | Private and health data encrypted at rest | Met; see A3 | AES-256-GCM for every file Sanguity writes and every sensitive database field (`crypto.py`, `atrest.FIELDS`). Since Phase 1 that includes uploads and their file names, previews, import names, corrections, typed-in records, settings, the journal, cost marks, "same result" decisions, share links' names and scope, the questions draft, outside contacts' hosts, a connection's tokens, patient id, errors and attachments, and each profile's upload secret. `tests/test_security_refresh.py` fails on any new text column that is neither encrypted nor listed as plain with why. Plain on purpose: usernames and profile names, ids, hashes, states and times, install configuration (connected-source apps, backup runs), your own original exports (read-only) and downloads from "Export everything". |
+| 6.1.1–6.1.2 | Private and health data encrypted at rest | Met; see A3 | AES-256-GCM for every file Sanguity writes and every sensitive database field (`crypto.py`, `atrest.FIELDS`). Since Phase 1 that includes uploads and their file names, previews, import names, corrections, typed-in records, settings, the journal, cost marks, "same result" decisions, share links' names and scope, visit prep (#1668), outside contacts' hosts, a connection's tokens, patient id, errors and attachments, and each profile's upload secret. `tests/test_security_refresh.py` fails on any new text column that is neither encrypted nor listed as plain with why. Plain on purpose: usernames and profile names, ids, hashes, states and times, install configuration (connected-source apps, backup runs), your own original exports (read-only) and downloads from "Export everything". |
 | 6.1.3 | Financial data encrypted | Met | Claims, payments and cost marks are encrypted with the records. |
 | 6.2.1 | Fails securely | Met | A failed GCM tag check raises an error, and nothing is returned. Start-up stops with a reason if the key is missing or wrong (`atrest.check_key`). |
 | 6.2.2 | Proven primitives | Met | AES-GCM from `cryptography` (OpenSSL); Python's `secrets`, `hashlib` and `hmac`. |
@@ -920,14 +920,23 @@ plain on purpose (`AtRest`).
 - **Page** (`www/js/prep.js`, visit-prep 4): every word drawn as text (`el()`), never markup; the prep is read from the
   API when Up next is drawn and as a drawer opens, never kept offline; it shows what the server sends and filters
   nothing, so another person's private item is in no page. "Make it only mine" is offered only on items the reader
-  wrote (`mine`), as the server allows.
+  wrote (`mine`), as the server allows. The visit summary page draws the same section (visit-prep 5, `www/js/summary.js`
+  `SUM_PREP`), read with the summary's options (`GET …/summary`'s `prep`, the caller's `visitprep.view`).
+- **Summary** (visit-prep 5): `print_rows` reads through `_visible`: another person's private item never prints, in the
+  preview or the PDF; the PDF's log counts, never words. PREP-2 (schema step 68) moved each questions draft into its
+  writer's general prep, private to them: read as its lines (ids below 0, its writer's alone: another person's is a plain
+  404, never a 409), written as items on its writer's first change (`visitprep.unfold`). `PUT …/summary/questions` is
+  gone.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
 - **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
   `test_others_private_items_outlive_a_prep_removed`, `test_a_save_from_an_older_page_is_refused`,
   `test_anothers_private_item_is_not_in_the_owners_log_nor_export`, `test_a_viewers_private_write_leaves_the_prep_as_others_see_it`;
-  `test_each_item_says_whether_the_reader_wrote_it`, `PageReads`; `tests/test_security_refresh.py`
-  `test_visit_prep_a_viewers_own_and_an_editors_shared`; `tests/browser_check.py` `prep_drawer_check`.
+  `test_each_item_says_whether_the_reader_wrote_it`, `PageReads`, `DraftLines` (`test_another_persons_draft_is_not_there`,
+  `test_a_stale_edit_writes_nothing`), `ForTheSummary`, `DraftsMoved`; `tests/test_summary.py`
+  `test_another_persons_private_items_never_print`, `test_the_prep_section_prints_questions_with_boxes_notes_and_mentions`,
+  `test_the_old_questions_id_is_the_prep_section`, `test_the_draft_route_is_gone`; `tests/test_security_refresh.py`
+  `test_visit_prep_a_viewers_own_and_an_editors_shared`; `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
@@ -1257,7 +1266,9 @@ plain on purpose (`AtRest`).
 
 ### The visit summary PDF (#48, #213)
 - Anyone who can view the profile; made in memory, never written to disk, `no-store`; every PDF logged without its
-  questions or results. The questions draft is each person's own (#219) and encrypted (A4).
+  questions, notes or results (a count of them, `"prep"`). Its questions and notes are the visit prep's as the person
+  making it sees them: shared ones and their own "Only me" ones, never another's (`visitprep.print_rows`, #1668; see
+  Visit prep). The old questions drafts (#219, A4) moved into visit prep at schema step 68, each private to its writer.
 - Allergies and conditions (#1373, `server/problems.py`): printed as recorded, ticked by default. A condition the
   person leaves out is filtered in `build()` before the preview, the PDF and the log, and the log holds a count only.
   `leave_out` is bounded (200 names, 300 characters). No new route or column.

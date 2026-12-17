@@ -92,7 +92,7 @@ python tests/test_recategorize.py      # chart activity and recategorizing: cont
 python tests/test_milestones.py        # milestones and workout rules on the Settings page
 python tests/test_lab_mapping.py       # matching unknown lab names
 python tests/test_lab_aliases_change.py # a new spelling or code in lab-aliases.json: choices kept, re-uploads found (#1337)
-python tests/test_summary.py           # the visit summary PDF
+python tests/test_summary.py           # the visit summary PDF: its sections, the prep section, the old id, another's private items never printed
 python tests/test_lab_day_pdf.py       # a PDF of one day's lab results (#1258)
 python tests/test_emergency.py         # the emergency card (#1126, #1162)
 python tests/test_keydocs.py           # key documents (#1135)
@@ -108,7 +108,7 @@ python tests/test_insurance.py         # insurance cards: plans, card photos, ro
 python tests/test_med_log.py           # the medication log: doses logged, counted, kept, shared only when ticked (#235)
 python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged (#1667)
 python tests/test_household.py        # Household: today across the profiles you look after, only those (#1669)
-python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what, and the page's reading of them (#1668)
+python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what, the page's reading of them, moved drafts and their first change, and what the summary prints (#1668)
 python tests/test_scan_labs.py        # scanned lab reports: lines with their places on the page, read again (#1672); CI's Docker job adds RealTesseract and RealTesseractJob (real Tesseract: each result exact, marked or listed, none wrong unmarked)
 python tests/test_growth.py            # BMI (#195), and the growth charts' tables against published percentiles (#196)
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)
