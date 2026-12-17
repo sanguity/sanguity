@@ -879,6 +879,126 @@ class ForTheSummary(RouteCase):   # visit-prep 5 (#1668): what the visit summary
 
 
 
+class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in since the last visit
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.pid = prof.create_profile(DB, "Cy Example (fictional)", owner_id=UID["robin"])
+        DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor'), (?, ?, 'viewer')",
+                   (UID["kim"], cls.pid, UID["lee"], cls.pid))
+
+        def lab(name, unit, pts):
+            return {"name": name, "unit": unit, "panel": "Fictional", "n": len(pts), "txt": [], "pts": pts}
+        with dbm.transaction(DB):
+            records.store(DB, cls.pid, {
+                "built": "2026-12-01T00:00:00", "source": "fictional", "upcoming": [U1, U2],
+                "events": [{"id": 1, "t": "2026-09-01T10:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": ""},
+                           {"id": 2, "t": "2026-10-02T09:00:00", "k": "visit", "title": "Follow-up visit (fictional)", "sub": ""},
+                           {"id": 3, "t": "2026-12-17T08:00:00", "k": "visit", "title": "Today's visit (fictional)", "sub": ""}],
+                "labs": [lab("Ferritin", "ng/mL", [["2026-09-20T08:00:00", 40, 15, 150, ""], ["2026-11-30T08:00:00", 12, 15, 150, "L"],
+                                                   ["2026-11-30T15:00:00", 14, 15, 150, "L"]]),
+                         lab("Vitamin D", "ng/mL", [["2026-11-15T08:00:00", 32, 30, 100, ""]]),
+                         lab("ALT", "U/L", [["2026-12-01T08:00:00", 60, 7, 56, "H"]]),
+                         lab("Hemoglobin", "g/dL", [["2026-09-15T08:00:00", 13.1, 12, 16, ""]])]}, "dataset")
+        ents = {"before": {"kind": "symptom", "t": "2026-09-30", "title": "Before the last visit (fictional)", "severity": 2},
+                "visit_day": {"kind": "note", "t": "2026-10-02", "note": "On the visit's day (fictional)"},
+                "headache": {"kind": "symptom", "t": "2026-10-05", "title": "Headache (fictional)", "severity": 3},
+                "rash": {"kind": "symptom", "t": "2026-11-28", "title": "Rash, left forearm (fictional)", "severity": 4},
+                "note": {"kind": "note", "t": "2026-12-01", "note": "Slept badly (fictional)"}}
+        fus = {"due": {"text": "Repeat ferritin (fictional)", "due": "2027-02-01"}, "open": {"text": "Call the clinic (fictional)"},
+               "done": {"text": "Done already (fictional)", "done": True}}
+        with dbm.transaction(DB):
+            cls.j = type("J", (), {k: journal.add(DB, cls.pid, WHO["robin"], journal.check(DB, cls.pid, e)) for k, e in ents.items()})
+            cls.f = type("F", (), {k: followups.add(DB, cls.pid, WHO["robin"], followups.check(b, T)) for k, b in fus.items()})
+
+    def cands(self, who, where="general", pid=None):
+        return self.c[who].get(f"/api/profiles/{pid or self.pid}/prep/{where}/candidates", headers=H)
+
+    def got(self, who="robin", prep_id=None):
+        return visitprep.candidates(DB, self.pid, UID[who], prep_id, T)
+
+    def preview_since(self, pid):
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json={"sections": ["out_of_range"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_since_is_the_last_visit_before_the_day_else_ninety_days(self):
+        ev = [{"id": 1, "t": "2026-09-01T10:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": ""},
+              {"id": 2, "t": "2026-10-02T09:00:00", "k": "visit", "title": "Follow-up visit (fictional)", "sub": ""},
+              {"id": 3, "t": "2026-12-17T08:00:00", "k": "visit", "title": "Today's visit (fictional)", "sub": ""},
+              {"id": 4, "t": "2026-11-01", "k": "visit", "title": "Hidden (fictional)", "hidden": True}]
+        self.assertEqual(visitprep.since({"events": ev}, "2026-12-17"), {"date": "2026-10-02", "visit": True})
+        self.assertEqual(visitprep.since({"events": ev}, "2026-10-02"), {"date": "2026-09-01", "visit": True}, "a visit on the day isn't before it")
+        self.assertEqual(visitprep.since({"events": []}, "2026-12-17"), {"date": "2026-09-18", "visit": False, "days": 90})
+
+    def test_since_is_the_visit_summarys(self):
+        for pid, want in ((self.pid, "2026-10-02"), (PID, "2026-09-18")):
+            self.assertEqual(self.preview_since(pid)["since"]["date"], want)
+            self.assertEqual(visitprep.candidates(DB, pid, UID["robin"], None, T)["since"]["date"], want)
+
+    def test_journal_entries_since_newest_first(self):
+        got, j = self.got(), self.j
+        self.assertEqual([(x["id"], x["kind"], x["t"][:10], x["title"], x["severity"], x["in"]) for x in got["journal"]],
+                         [(j.note, "note", "2026-12-01", "", None, False),
+                          (j.rash, "symptom", "2026-11-28", "Rash, left forearm (fictional)", 4, False),
+                          (j.headache, "symptom", "2026-10-05", "Headache (fictional)", 3, False)])
+        self.assertEqual(got["journal_more"], 0)
+
+    def test_at_most_fifty_journal_entries(self):
+        extra = []
+        try:
+            with dbm.transaction(DB):
+                for n in range(50):
+                    extra.append(journal.add(DB, self.pid, WHO["robin"], journal.check(
+                        DB, self.pid, {"kind": "symptom", "t": "2026-11-01", "title": f"Extra {n} (fictional)", "severity": 1})))
+            got = self.got()
+            self.assertEqual((len(got["journal"]), got["journal_more"]), (50, 3))
+            self.assertEqual([x["id"] for x in got["journal"][:2]], [self.j.note, self.j.rash])
+            self.assertNotIn(self.j.headache, [x["id"] for x in got["journal"]])
+        finally:
+            with dbm.transaction(DB):
+                for jid in extra:
+                    DB.execute("DELETE FROM journal WHERE id=? AND profile_id=?", (jid, self.pid))
+                records._bump(DB, self.pid)
+
+    def test_results_since_one_per_lab_and_unit_flagged_first(self):
+        got = self.got()["results"]
+        self.assertEqual(got, [
+            {"name": "ALT", "unit": "U/L", "d": "2026-12-01", "value": "60", "range": "7–56", "flag": "High", "in": False},
+            {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30", "value": "14", "range": "15–150", "flag": "Low", "in": False},
+            {"name": "Vitamin D", "unit": "ng/mL", "d": "2026-11-15", "value": "32", "range": "30–100", "flag": None, "in": False}])
+        self.assertEqual([(r["name"], r["d"], r["flag"], r["value"]) for r in got if r["flag"]],
+                         [(r["name"], r["date"], r["flag"], r["value"]) for r in self.preview_since(self.pid)["out_of_range"]],
+                         "the flagged rows are the visit summary's out of range ones")
+
+    def test_open_followups_due_first(self):
+        self.assertEqual([(x["id"], x["text"], x["due"], x["in"]) for x in self.got()["followups"]],
+                         [(self.f.due, "Repeat ferritin (fictional)", "2027-02-01", False), (self.f.open, "Call the clinic (fictional)", None, False)])
+
+    def test_a_past_preps_since_is_its_own_day(self):
+        p = prep(snap(U1, t="2026-09-10T09:00:00"), pid=self.pid)
+        got = visitprep.candidates(DB, self.pid, UID["robin"], p, T)
+        self.assertEqual(got["since"], {"date": "2026-09-01", "visit": True})
+        self.assertIn("Before the last visit (fictional)", [x["title"] for x in got["journal"]])
+
+    def test_what_is_in_the_prep_already_is_marked(self):
+        p = prep(snap(U1), pid=self.pid)
+        item(p, "", kind="journal", ref={"id": self.j.rash}, pid=self.pid)
+        item(p, "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"}, position=1, pid=self.pid)
+        item(p, "", by="lee", private=True, kind="followup", ref={"id": self.f.due}, position=2, pid=self.pid)
+
+        def marked(got):
+            return ({x["id"] for x in got["journal"] if x["in"]}, {x["name"] for x in got["results"] if x["in"]},
+                    {x["id"] for x in got["followups"] if x["in"]})
+        self.assertEqual(marked(self.got("robin", p)), ({self.j.rash}, {"Ferritin"}, set()))
+        self.assertEqual(marked(self.got("lee", p)), ({self.j.rash}, {"Ferritin"}, {self.f.due}))
+        self.assertEqual(marked(self.got("robin", None)), (set(), set(), set()), "the general prep holds none of them")
+        row = next(x for x in self.got("robin", p)["results"] if x["name"] == "Ferritin")
+        target = next(i for q in visitprep.preps(DB, self.pid, UID["robin"], T)["preps"] if q["id"] == p
+                      for i in q["items"] if i["kind"] == "result")["target"]
+        self.assertEqual({k: v for k, v in row.items() if k != "in"}, target, "a result row is the reference's target once added")
+
+
 class RouteVisibility(RouteCase):
     def test_anothers_private_item_is_in_no_reply_and_no_log(self):   # §6, §7: the important set, through every route
         a = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
