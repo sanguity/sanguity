@@ -2342,6 +2342,48 @@ def activity_words_check(browser, base, cookies, check):
     return errs
 
 
+def prep_activity_check(browser, base, cookies, check):
+    """(#1668, visit-prep 3) Visit prep in a profile's activity log: a question of one's own added and removed through
+    the routes reads as what was done to what kind of item ("added a question to a visit prep (only they can see it)"),
+    never its words; Records (all) lists them; axe finds nothing serious there. Returns script errors."""
+    from server import db as dbm1668
+    db = dbm1668.connect()
+    first = db.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0]
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    whats = "[...document.querySelectorAll('#actBody .activity tbody tr td:nth-child(3)')].map(td => td.textContent)"
+    sel = "#actBody select[aria-label='Kind of activity']"
+    try:
+        pg.goto(base + "/sharing.html?profile=1#activity")
+        pg.wait_for_selector("#actBody .activity tbody tr td:nth-child(3)", timeout=20000)
+        made = pg.evaluate("""async () => {
+          const h = {'X-Sanguity': '1', 'Content-Type': 'application/json'}, u = 'api/profiles/1/prep/general/items';
+          const a = await fetch(u, {method: 'POST', headers: h, body: JSON.stringify({kind: 'question', text: 'Zq7 canary question (fictional)', private: true})});
+          const id = (await a.json()).id;
+          const d = await fetch(`${u}/${id}`, {method: 'DELETE', headers: h});
+          return [a.status, d.status];
+        }""")
+        pg.reload()   # (the same address with its #activity again would only move to it, not load the log anew)
+        pg.wait_for_selector("#actBody .activity tbody tr td:nth-child(3)", timeout=20000)
+        said = pg.evaluate(whats)
+        check("Visit prep in the activity log (#1668): a question of one's own added and removed reads “added a question to a visit prep "
+              "(only they can see it)” and “removed a question from a visit prep (only they can see it)”, never its words",
+              made == [201, 200] and "added a question to a visit prep (only they can see it)" in said
+              and "removed a question from a visit prep (only they can see it)" in said and "Zq7" not in pg.inner_text("body"), [made, said[:6]])
+        pg.select_option(sel, "group:records")
+        pg.wait_for_function(f"(ws => ws.some(w => w.includes('visit prep')))({whats})", timeout=10000)
+        check("…Records (all) lists them", any("visit prep" in w for w in pg.evaluate(whats)), pg.evaluate(whats)[:6])
+        serious, _ = axe_check(pg, "Sharing → Activity, visit prep entries")
+        check("…axe finds nothing serious there", not serious, serious)
+    finally:
+        ctx.close()
+        db.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action='prep'", (first,))
+        db.close()
+    return errs
+
+
 def install_moved_check(browser, base, cookies, check):
     """(#1153, the owner's decision) Install in order: General keeps its install-wide setup alone; Backups holds Folder
     and key, Logs and activity Logging and Install activity, one Connected sources (experimental) group its switch
@@ -14578,6 +14620,8 @@ def main():
             check("…nor where a success follows a failure (#1744)", not errs1744, errs1744)
             errs1687 = activity_words_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1687)
             check("…nor in a profile's activity log, its words and grouped kinds (#1687)", not errs1687, errs1687)
+            errs1668 = prep_activity_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1668)
+            check("…nor in visit prep's activity entries (#1668)", not errs1668, errs1668)
             errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
