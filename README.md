@@ -957,9 +957,9 @@ too. With none set, every name works, as before.
   changed it, and when (**Profile → Sharing → Activity**); admins see account changes (**Settings → Install → Logs and activity**). Entries are kept for a year, or
   what an admin sets there, under **Logging** (30 days to 10 years; fewer days asks first,
   with the count of entries the next daily clean-up deletes).
-- **Encrypted at rest** (AES-256-GCM): records, documents, settings and the sensitive database fields are
-  unreadable without the key in `auth/data_key`, so a copied data folder or backup gives nothing away. See
-  [Encryption at rest](#encryption-at-rest).
+- **Encrypted at rest** (AES-256-GCM): records, documents, settings that can hold health information and the
+  sensitive database fields are unreadable without the key in `auth/data_key`. A copied data folder or backup still
+  shows account and profile names and the other settings. See [Encryption at rest](#encryption-at-rest).
 - **Secrets are generated on first start** (encryption key, watch-receiver key, a one-time setup code).
 - Records, built data, watch data, logins and secrets are never committed (see `.gitignore`).
 - **Failed sign-ins:** they're throttled and logged, and admins see a notice over **Settings → Install** when one address or
