@@ -929,9 +929,12 @@ plain on purpose (`AtRest`).
   404, never a 409), written as items on its writer's first change (`visitprep.unfold`). `PUT …/summary/questions` is
   gone.
 - **Pull-ins (visit-prep 6):** `visitprep.candidates`: a member's read of this profile's journal, results and open
-  follow-ups since the last visit (`visitprep.since`, the summary's since); each marked if it's in the prep as the
-  reader sees it (`_visible`), so another person's private reference never marks one; it writes and logs nothing, and
-  reads the kept records only when the list is opened.
+  follow-ups since the last visit (`visitprep.since`, the summary's since; an appointment's from its day as the records
+  list it now); each marked if it's in the prep as the reader sees it (`_visible`), so another person's private
+  reference never marks one; it writes and logs nothing, and reads the kept records only when the list is opened.
+  Results: one row per lab and unit since then, its newest flagged result (as the summary's out of range rows) else its
+  newest, read as its reference reads that day; flagged first; at most 50, as the journal's entries, the rest counted.
+  A result added is checked against the kept records read before the write's transaction (`visitprep.kept_records`).
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
 - **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,

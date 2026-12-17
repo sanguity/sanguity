@@ -266,6 +266,7 @@ def print_rows(db, pid, uid, appt_ident, today, data=None):
 # ---------------------------------------------------------------- what may be pulled in (visit-prep 6)
 
 JOURNAL_MOST = 50   # (§5.3) the newest journal entries listed
+RESULTS_MOST = 50   # (visit-prep 6 review) the results listed, the flagged first (a prep holds at most ITEMS_MAX)
 
 
 def since(data, day):
@@ -287,17 +288,21 @@ def _ref_key(kind, ref):
 
 def candidates(db, pid, uid, prep_id, today):
     """(§5.3) What may be pulled into a prep (prep_id; None: the general one) since the last visit: the journal's
-    entries (newest first, at most JOURNAL_MOST), the results (one per lab and unit, its newest, as _resolve reads
-    a reference to it; the flagged first, then as the summary orders them) and the open follow-ups (due first).
-    Each says whether it's in the prep as this person sees it (_visible: another's private one never marks it).
-    Reads the kept records (_records), on demand only; writes nothing."""
+    entries (newest first, at most JOURNAL_MOST), the results (one per lab and unit since then: its newest flagged
+    result, as the visit summary's out of range rows, else its newest; read as _resolve reads a reference to that day,
+    its newest result that day; the flagged first, then as the summary orders them, at most RESULTS_MOST) and the open
+    follow-ups (due first). Each says whether it's in the prep as this person sees it (_visible: another's private one
+    never marks it). An appointment's prep starts from its day as the records' upcoming list has it now (_appt: a
+    rescheduled one's new day), or today when that's sooner. Reads the kept records (_records), on demand only; writes
+    nothing."""
     from . import followups, journal, ranges, settings   # (here: followups imports calendar, which imports this module)
     day = today.isoformat()
     if prep_id is not None:
         b = next((b for r, b in _preps(db, pid) if r["id"] == prep_id), None)
         if b is None:
             raise NotHere(NO_PREP)
-        d = summary._day((b.get("appt") or {}).get("t")) if isinstance(b.get("appt"), dict) else None
+        shown, _ = _appt(b.get("appt"), _live(db, pid, today), today)   # (review: the live day, not the kept one)
+        d = summary._day(shown.get("t"))
         try:   # (an import's day no calendar has, "2026-11-99", passes _day's pattern: today's since, never a 500)
             d = datetime.date.fromisoformat(d).isoformat() if d else None
         except ValueError:
@@ -315,7 +320,10 @@ def candidates(db, pid, uid, prep_id, today):
     for x in summary.each(summary._series(data, ranges.config(cfg))):
         pts = [p for p in x["pts"] if p["d"] > s["date"]]
         if pts:
-            p = pts[-1]   # its newest: the one a reference to that day reads (_resolve)
+            # (review) its newest flagged one, as the summary's out of range row, else its newest; read as a reference to
+            # that day reads it (_resolve: the newest result that day)
+            d = next((p["d"] for p in reversed(pts) if summary.out_of_range(p)), pts[-1]["d"])
+            p = next(p for p in reversed(pts) if p["d"] == d)
             rows.append({"name": x["name"], "unit": x["unit"], "d": p["d"], "value": summary.value_text(p),
                          "range": summary.range_text(p), "flag": summary.out_of_range(p),
                          "in": ("result", x["name"], x["unit"], p["d"]) in have})
@@ -328,7 +336,8 @@ def candidates(db, pid, uid, prep_id, today):
     return {"since": s,
             "journal": [{"id": e["id"], "kind": e["kind"], "t": e["t"], "title": e["title"], "severity": e["severity"],
                          "in": ("journal", e["id"]) in have} for e in ents[:JOURNAL_MOST]],
-            "journal_more": max(0, len(ents) - JOURNAL_MOST), "results": rows,
+            "journal_more": max(0, len(ents) - JOURNAL_MOST), "results": rows[:RESULTS_MOST],
+            "results_more": max(0, len(rows) - RESULTS_MOST),
             "followups": [{"id": f["id"], "text": f.get("text") or "", "due": f.get("due"), "in": ("followup", f["id"]) in have}
                           for f in fus]}
 
