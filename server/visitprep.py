@@ -191,12 +191,13 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
             i["gone"] = GONE_JOURNAL if i["kind"] == "journal" else GONE
 
 
-def preps(db, pid, uid, today):
+def preps(db, pid, uid, today, data=None):
     """The profile's visit prep as one person (uid) sees it: {"general": {"items"}, "preps": [{id, appt, status, visit,
     done, done_at, by, at, changed, changed_by, rev, items}]}, by the appointment's shown time, then id. Every member sees
     every prep (an appointment's container); items are shared ones and this person's own private ones (_visible).
     today: a date, the caller's. Each item's `mine`: whether this person wrote it (the page offers Make it only mine on
-    those, visit-prep 4)."""
+    those, visit-prep 4). data: the records when the caller has them already put together (the visit summary's build),
+    else a result's reference reads the kept ones (_records)."""
     live = _live(db, pid, today) if db.execute("SELECT 1 FROM visit_preps WHERE profile_id=? LIMIT 1", (pid,)).fetchone() else {}
     out, general = [], []
     by_prep = {}
@@ -209,7 +210,8 @@ def preps(db, pid, uid, today):
     for its in (general, *by_prep.values()):   # (visit-prep 3) a place in this person's own list, as PUT and POST take it:
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
             i["position"] = n
-    _resolve(db, pid, uid, lambda: _records(db, pid), general + [i for its in by_prep.values() for i in its])
+    _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)),
+             general + [i for its in by_prep.values() for i in its])
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])
@@ -221,6 +223,42 @@ def preps(db, pid, uid, today):
                     "changed_by": r["changed_name"], "rev": stale.rev(r), "items": by_prep.get(r["id"], [])})
     out.sort(key=lambda p: (str(p["appt"]["t"]), p["id"]))
     return {"general": {"items": general}, "preps": out}
+
+
+# ---------------------------------------------------------------- what the visit summary prints (visit-prep 5)
+
+REF_WORD = {"journal": "Journal", "result": "Result", "followup": "Follow-up"}   # prep.js PREP_REF
+
+
+def ref_line(i, day):
+    """A reference as prep.js's prepRefLine writes it (tests/test_visitprep.py checks both alike); day(d): a day as the
+    summary writes it."""
+    k, t = REF_WORD.get(i.get("kind"), "Record"), i.get("target")
+    if not t:
+        return f"{k} · {i.get('gone') or GONE}"
+    if i["kind"] == "journal":
+        return " · ".join(x for x in (k, day(t.get("t")) if t.get("t") else "",
+                                      (t.get("title") or "") + (f" (severity {t['severity']})" if t.get("severity") is not None else "")) if x)
+    if i["kind"] == "result":
+        return " · ".join(x for x in (k, day(t.get("d")) if t.get("d") else "",
+                                      " ".join(str(v) for v in (t.get("name"), t.get("value"), t.get("unit")) if v),
+                                      t.get("flag"), t.get("range") and f"range {t['range']}") if x)
+    return " · ".join(x for x in (k, t.get("text"), t.get("due") and f"by {day(t['due'])}", t.get("done") and "done") if x)
+
+
+def print_rows(db, pid, uid, appt_ident, today, data=None):
+    """(§5.6) What the visit summary prints of this person's view: the appointment's prep (by its identity; none: empty)
+    or, appt_ident None, the general prep. {"questions": [{text, answer (asked, with one)}], "notes": [{text}],
+    "mention": [{kind, target, gone, text}]}: shared items and their own, never another's private ones (_visible).
+    No words of its own about a result: a reference's target is _resolve's, its flag the report's."""
+    v = preps(db, pid, uid, today, data=data)
+    items = v["general"]["items"] if appt_ident is None else next(
+        (p["items"] for p in v["preps"] if p["appt"].get("ident") == appt_ident), [])
+    return {"questions": [{"text": i["text"], **({"answer": i["answer"]} if i["state"] == "asked" and i["answer"] else {})}
+                          for i in items if i["kind"] == "question"],
+            "notes": [{"text": i["text"]} for i in items if i["kind"] == "note"],
+            "mention": [{"kind": i["kind"], "target": i.get("target"), "gone": i.get("gone"), "text": i["text"]}
+                        for i in items if i["kind"] in REFS]}
 
 
 # ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)

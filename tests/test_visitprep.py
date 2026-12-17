@@ -762,6 +762,40 @@ class DraftLines(RouteCase):   # visit-prep 5 (#1668): a moved questions draft r
 
 
 
+class ForTheSummary(RouteCase):   # visit-prep 5 (#1668): what the visit summary prints of the visit prep
+    def setUp(self):
+        super().setUp()
+        self.p = prep(snap(U1))
+        item(self.p, "Shared Q", position=0, state="asked", answer="Yes")
+        item(self.p, "Lee's Q", by="lee", private=True, position=1)
+        item(self.p, "A note", position=2, kind="note")
+        item(self.p, "", position=3, kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"})
+
+    def test_print_rows_follow_the_persons_view(self):
+        got = visitprep.print_rows(DB, PID, UID["robin"], visitprep.ident(U1), T)
+        self.assertEqual((got["questions"], got["notes"]), ([{"text": "Shared Q", "answer": "Yes"}], [{"text": "A note"}]))
+        self.assertEqual([(m["kind"], m["text"], m["target"]["flag"], m["gone"]) for m in got["mention"]], [("result", "", "Low", None)])
+        self.assertNotIn("Lee's Q", json.dumps(got))
+        self.assertEqual(visitprep.print_rows(DB, PID, UID["lee"], visitprep.ident(U1), T)["questions"],
+                         [{"text": "Shared Q", "answer": "Yes"}, {"text": "Lee's Q"}])
+        item(None, "Any time (fictional)", kind="note")
+        self.assertEqual(visitprep.print_rows(DB, PID, UID["robin"], None, T), {"questions": [], "notes": [{"text": "Any time (fictional)"}], "mention": []})
+        self.assertEqual(visitprep.print_rows(DB, PID, UID["robin"], visitprep.ident(U2), T), {"questions": [], "notes": [], "mention": []},
+                         "an appointment with no prep")
+
+    def test_an_answer_prints_only_once_asked(self):
+        item(self.p, "Open, with words (fictional)", position=4, answer="Not yet asked (fictional)")
+        got = visitprep.print_rows(DB, PID, UID["robin"], visitprep.ident(U1), T)["questions"]
+        self.assertEqual(got[-1], {"text": "Open, with words (fictional)"})
+
+    def test_a_moved_draft_prints_as_its_questions(self):
+        draft(DRAFT)
+        self.assertEqual(visitprep.print_rows(DB, PID, UID["lee"], None, T)["questions"],
+                         [{"text": "First question?"}, {"text": "Second, with spaces"}, {"text": "Ünïcode question ✓"}])
+        self.assertEqual(visitprep.print_rows(DB, PID, UID["robin"], None, T)["questions"], [], "its writer's alone")
+
+
+
 class RouteVisibility(RouteCase):
     def test_anothers_private_item_is_in_no_reply_and_no_log(self):   # §6, §7: the important set, through every route
         a = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
@@ -933,6 +967,21 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
         self.assertEqual(got, ["Journal · 2026-11-28 · Rash, left forearm (fictional) (severity 4)", "Journal · No longer in the journal",
                                "Result · 2026-11-30 · Ferritin 14 ng/mL · Low · range 15–150", "Result · 2026-11-30 · Ferritin 14",
                                "Follow-up · Repeat ferritin (fictional) · by 2027-02-01 · done", "Follow-up · No longer in the records"])
+
+    def test_ref_line_reads_as_the_page_does(self):   # visit-prep 5: the PDF's line (visitprep.ref_line) is the page's prepRefLine
+        items = [{"kind": "journal", "target": {"kind": "symptom", "t": "2026-11-28", "title": "Rash, left forearm (fictional)", "severity": 4}},
+                 {"kind": "journal", "target": {"kind": "note", "t": "2026-11-28", "title": "", "severity": None}},
+                 {"kind": "journal", "target": None, "gone": "No longer in the journal"},
+                 {"kind": "result", "target": {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30", "value": "14", "range": "15–150", "flag": "Low"}},
+                 {"kind": "result", "target": {"name": "Ferritin", "unit": "", "d": "2026-11-30", "value": "14", "range": "", "flag": None}},
+                 {"kind": "followup", "target": {"text": "Repeat ferritin (fictional)", "due": "2027-02-01", "done": True}},
+                 {"kind": "followup", "target": {"text": "No day (fictional)", "due": None, "done": False}},
+                 {"kind": "followup", "target": None, "gone": "No longer in the records"},
+                 {"kind": "result", "target": None}]
+        got = page_js(f"{json.dumps(items)}.map(prepRefLine)", ["prep.js"],
+                      pre="var dayTs = d => Date.parse(d), fmtD = t => new Date(t).toISOString().slice(0, 10);")
+        self.assertEqual(got, [visitprep.ref_line(i, day=lambda d: d) for i in items])
+        self.assertEqual(got[-1], "Result · No longer in the records")
 
     def test_each_items_menu_is_named_by_its_kind_and_place(self):
         xs = [{"kind": "question"}, {"kind": "note"}, {"kind": "question"}, {"kind": "result"}, {"kind": "journal"}]
