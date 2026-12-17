@@ -2,7 +2,8 @@
 upcoming appointment. The appointment's identity (ident); the tables (schema step PREP-1) read as one person sees them
 (preps): shared items and that person's own private ones, never another's, whatever their role (_visible, which every
 read of the items uses); each prep's appointment upcoming, past or missing; references read live from the records;
-what may be pulled in since the last visit (candidates, visit-prep 6).
+what may be pulled in since the last visit (candidates, visit-prep 6); after the visit: the visit it was, offered
+(match_visit), done, carried and followed up (visit-prep 7).
 
 The appointment's identity is its source key, else its date, title and place as the import gave them, untrimmed. The
 calendar feed hashes it into each event's UID (calendar._uid), so it must never change by a byte. A prep keeps it,
@@ -336,6 +337,52 @@ def candidates(db, pid, uid, prep_id, today):
             "results_more": max(0, len(rows) - RESULTS_MOST),
             "followups": [{"id": f["id"], "text": f.get("text") or "", "due": f.get("due"), "in": ("followup", f["id"]) in have}
                           for f in fus]}
+
+
+# ---------------------------------------------------------------- after the visit (visit-prep 7)
+
+MATCH_DAYS, MATCH_MOST = 1, 5   # (§5.3) a day either side, with the same provider or place; offers listed at most
+NO_VISIT = "That visit isn't one the records have for this appointment."
+
+
+def _same(a, b):
+    a, b = " ".join(str(a or "").split()).casefold(), " ".join(str(b or "").split()).casefold()
+    return bool(a) and a == b
+
+
+def match_visit(data, appt, today):
+    """(§5.3) The visits in the records a past appointment may have been, offered, never set (the person says): a visit
+    (not hidden) on its day, or MATCH_DAYS either side with the same provider or place (its details' who or where);
+    the same day first, then the nearest, then by time; at most MATCH_MOST. None before its day has passed.
+    -> [{"id", "t", "title", "who", "where"}]"""
+    appt = appt if isinstance(appt, dict) else {}
+    day = summary._day(appt.get("t"))
+    if not day or day >= today.isoformat():
+        return []
+    d0, details, out = datetime.date.fromisoformat(day), (data or {}).get("details") or {}, []
+    for e in (data or {}).get("events") or []:
+        if not isinstance(e, dict) or e.get("k") != "visit" or e.get("hidden") or _id(e) is None or not (d := summary._day(e.get("t"))):
+            continue
+        gap, det = abs((datetime.date.fromisoformat(d) - d0).days), details.get(str(e["id"]))
+        det = det if isinstance(det, dict) else {}
+        if gap == 0 or (gap <= MATCH_DAYS and (_same(det.get("who"), appt.get("who")) or _same(det.get("where"), appt.get("where")))):
+            out.append((gap, str(e.get("t")), e["id"], {"id": e["id"], "t": d, "title": str(e.get("title") or "Visit"),
+                                                        **{k: " ".join(str(det.get(k) or "").split()) for k in ("who", "where")}}))
+    return [x[3] for x in sorted(out, key=lambda x: x[:3])][:MATCH_MOST]
+
+
+def _prep_body(db, pid, prep_id):
+    b = next((b for r, b in _preps(db, pid) if r["id"] == prep_id), None)
+    if b is None:
+        raise NotHere(NO_PREP)
+    return b
+
+
+def offers(db, pid, prep_id, today):
+    """The visits offered for a prep's appointment (match_visit) once it's past, from the kept records (_records:
+    outside a transaction, never put together); none while it's upcoming or missing. Writes nothing."""
+    shown, status = _appt(_prep_body(db, pid, prep_id).get("appt"), _live(db, pid, today), today)
+    return match_visit(_records(db, pid), shown, today) if status == "past" else []
 
 
 # ---------------------------------------------------------------- writing (visit-prep 3; routes_prep.py opens the transaction)
