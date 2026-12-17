@@ -297,3 +297,94 @@ def log_detail(change, kind, private=None):
 def view(db, pid, uid, role, today):
     """What every route replies: the caller's role, their default visibility and the visit prep as they see it."""
     return {"role": role, "only_me": only_me(db, pid, uid, role), **preps(db, pid, uid, today)}
+
+
+def _text(kind, v):
+    """An item's words, trimmed at their ends (lines inside kept): a question or note must have some, a reference's
+    may be empty; at most TEXT_MAX characters."""
+    v = str(v or "").strip()
+    if len(v) > TEXT_MAX:
+        raise PrepError(f"The {kind} is too long (at most {TEXT_MAX:,} characters)." if kind in ("question", "note")
+                        else f"What you wrote about it is too long (at most {TEXT_MAX:,} characters).")
+    if not v and kind in ("question", "note"):
+        raise PrepError(f"Write the {kind} first.")
+    return v
+
+
+def _answer(v):
+    v = str(v or "").strip()
+    if len(v) > ANSWER_MAX:
+        raise PrepError(f"The answer is too long (at most {ANSWER_MAX:,} characters).")
+    return v
+
+
+def _state(v):
+    if v not in STATES:
+        raise PrepError(STATE_SAID)
+    return v
+
+
+def _ref(db, pid, uid, kind, ref):
+    """A reference item's reference, only the keys it has, checked against this profile's records (§6: another
+    profile's record, or one not there, is NotHere); a typed item's is None, whatever was sent."""
+    if kind not in REFS:
+        return None
+    if kind in ("journal", "followup"):
+        x = _id(ref)
+        if x is None or not 0 < x < 2 ** 63:   # (an id SQLite can hold: a bigger number would fail the read)
+            raise PrepError(REF_SAID)
+        ref = {"id": x}
+    else:
+        r = ref if isinstance(ref, dict) else {}
+        name, unit, d = r.get("name"), r.get("unit"), r.get("d")
+        if not (isinstance(name, str) and 1 <= len(name) <= 200 and isinstance(unit, str) and len(unit) <= 50
+                and isinstance(d, str) and _DAY.fullmatch(d)):
+            raise PrepError(REF_SAID)
+        ref = {"name": name, "unit": unit, "d": d}
+    probe = {"kind": kind, "ref": ref}
+    _resolve(db, pid, uid, records.assemble(db, pid) or {}, [probe])
+    if probe["target"] is None:
+        raise NotHere(NO_RECORD)
+    return ref
+
+
+def check_item(db, pid, uid, f):
+    """A new item's body from what was sent (kind, text, ref, state, answer), or PrepError / NotHere in plain words."""
+    kind = f.get("kind")
+    if kind not in KINDS:
+        raise PrepError(KIND_SAID)
+    return {"kind": kind, "text": _text(kind, f.get("text")), "ref": _ref(db, pid, uid, kind, f.get("ref")),
+            "state": _state(f.get("state") or "open"), "answer": _answer(f.get("answer"))}
+
+
+def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
+    """A checked item (check_item) added last to the prep (None: the general one), or at place `at` of this person's
+    list (an Undo); private: only its writer's. The prep's appointment refreshed while upcoming (Ruling 9)."""
+    where, args = _visible(who["id"])
+    if db.execute(f"SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}",
+                  (pid, prep_id, *args)).fetchone()[0] >= ITEMS_MAX:   # as the writer sees it (Ruling 4)
+        raise PrepError(ITEMS_SAID)
+    iid = db.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                        VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+                     (prep_id, pid, who["id"] if private else None, _next_position(db, pid, prep_id), _seal(body),
+                      who["id"], who["username"], dbm.now())).lastrowid
+    if at is not None:
+        _place(db, pid, who["id"], prep_id, iid, at)
+    if prep_id is not None and today:
+        _refresh(db, pid, prep_id, _live(records.assemble(db, pid) or {}, today))
+    return iid
+
+
+def _place(db, pid, uid, prep_id, iid, index):
+    """Item iid to place index in this person's own list of the prep; everyone else's order unchanged (only it moves)."""
+    order = [r[0] for r in db.execute("SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? ORDER BY position, id",
+                                      (pid, prep_id))]   # ids only (Ruling 4): others' items kept where they are
+    where, args = _visible(uid)
+    seen = [r[0] for r in db.execute(f"""SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}
+                                         ORDER BY position, id""", (pid, prep_id, *args)) if r[0] != iid]
+    order.remove(iid)
+    index = max(0, min(index, len(seen)))
+    at = order.index(seen[index]) if index < len(seen) else (order.index(seen[-1]) + 1 if seen else len(order))
+    order.insert(at, iid)
+    for n, x in enumerate(order):
+        db.execute("UPDATE visit_prep_items SET position=? WHERE id=?", (n, x))
