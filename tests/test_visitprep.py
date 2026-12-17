@@ -4,7 +4,7 @@ sees which items (shared, and only one's own private ones, owners included), eac
 references read live from the records; and the routes (visit-prep 3): who may read and write which item and prep, and
 what the activity log keeps; and what the page reads of it (visit-prep 4): whether each item is the reader's, the
 appointment's identity, the counts and lines it draws; the drafts moved in (PREP-2) and what the visit summary prints
-(visit-prep 5). Fictional data only.
+(visit-prep 5); and what may be pulled in since the last visit (visit-prep 6). Fictional data only.
 
   python3 tests/test_visitprep.py
 """

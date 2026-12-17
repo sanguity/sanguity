@@ -71,7 +71,7 @@ check changes without updating the list, and it exercises this table against a l
 | Costs' plan years and bills (#1127, #1128): `…/costs/plans`, `…/costs/bills` | Read | Add, change, remove | Add, change, remove | No | No | No |
 | Costs' tax-year report (#1136): `GET …/costs/tax-report?year=` (a preview, or the zip) | Download | Download; set the tax year's first month | Download; set the tax year's first month | No | No | No |
 | Follow-ups from a visit (#1138): `…/followups` | Read | Add, change, mark done, remove | Add, change, mark done, remove | No | No | Each one not done with a date, all day, "Sanguity follow-up" unless that one was set to show its words, in the feed of whoever set it alone (#1194) |
-| Visit prep (#1668): `…/prep`, `…/prep/{id}/items` | Read the shared items and their own; make an appointment's prep; add, change, mark asked, reorder and remove items only they can see | As a viewer, and add, change, mark, reorder and remove shared items, anyone's (so removing someone else's shared items one by one, then the prep, is theirs too); move a prep to another appointment; remove a prep whose shared items are all theirs | As an editor, and remove a prep holding others' shared items at once | No (404) | No | No |
+| Visit prep (#1668): `…/prep`, `…/prep/{id}/items` | Read the shared items and their own; make an appointment's prep; add, change, mark asked, reorder and remove items only they can see; list what may be pulled in since the last visit (`…/prep/{id}/candidates`) | As a viewer, and add, change, mark, reorder and remove shared items, anyone's (so removing someone else's shared items one by one, then the prep, is theirs too); move a prep to another appointment; remove a prep whose shared items are all theirs | As an editor, and remove a prep holding others' shared items at once | No (404) | No | No |
 | Records requests (#1133): `…/requests`, `…/requests/{id}/import` | Read | Add, change, link to an import, remove | Add, change, link to an import, remove | No | No | Each one waiting or extended on its response date, all day, "Sanguity records request" unless that one was set to show who it went to, in the feed of whoever set it alone (#1194) |
 | What's new on Labs → Latest (#1259): `GET …/latest/seen` (which imports brought results new to you), `PUT …/latest/seen` (you left Latest: your marker moves on) | Their own marker | Their own marker | Their own marker | No (404) | No | No |
 | Medication reminders (#162): `…/medications/reminders` | Read | Set, change, turn off, remove | Set, change, turn off, remove | No | No | Each time as a recurring event, "Medication" unless the feed is set to full details; on unless the feed's person turns them off |
@@ -900,7 +900,8 @@ plain on purpose (`AtRest`).
   reference (a journal entry's or follow-up's id, or a lab's name, unit and day), checked against this profile's
   records on write; asked or not and an answer (at most 2,000); Only me or shared; a place in the person's list; an
   appointment by its identity, one of the records' upcoming ones (`visitprep.check_item`, `visitprep.make`;
-  `GET`/`POST …/prep`, `PUT`/`DELETE …/prep/{id}`, `POST …/prep/{id}/items`, `PUT`/`DELETE …/items/{iid}`).
+  `GET`/`POST …/prep`, `PUT`/`DELETE …/prep/{id}`, `POST …/prep/{id}/items`, `PUT`/`DELETE …/items/{iid}`,
+  `GET …/prep/{id}/candidates`).
 - **Who:** every member reads every prep row (its appointment and who made it) and every shared item. A private item is
   only its writer's: 404 to everyone else, owners too. One helper (`visitprep._visible`) filters every read. Viewers
   write only their own items; owners and editors write shared ones too, anyone's, removing them included. Only an
@@ -927,6 +928,10 @@ plain on purpose (`AtRest`).
   writer's general prep, private to them: read as its lines (ids below 0, its writer's alone: another person's is a plain
   404, never a 409), written as items on its writer's first change (`visitprep.unfold`). `PUT …/summary/questions` is
   gone.
+- **Pull-ins (visit-prep 6):** `visitprep.candidates`: a member's read of this profile's journal, results and open
+  follow-ups since the last visit (`visitprep.since`, the summary's since); each marked if it's in the prep as the
+  reader sees it (`_visible`), so another person's private reference never marks one; it writes and logs nothing, and
+  reads the kept records only when the list is opened.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
 - **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
@@ -936,7 +941,9 @@ plain on purpose (`AtRest`).
   `test_a_stale_edit_writes_nothing`), `ForTheSummary`, `DraftsMoved`; `tests/test_summary.py`
   `test_another_persons_private_items_never_print`, `test_the_prep_section_prints_questions_with_boxes_notes_and_mentions`,
   `test_the_old_questions_id_is_the_prep_section`, `test_the_draft_route_is_gone`; `tests/test_security_refresh.py`
-  `test_visit_prep_a_viewers_own_and_an_editors_shared`; `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`.
+  `test_visit_prep_a_viewers_own_and_an_editors_shared`, `test_visit_prep_candidates_are_a_members_read`;
+  `tests/test_visitprep.py` `Candidates` (`test_only_what_the_reader_sees_is_marked_in`, `test_reading_them_writes_nothing`);
+  `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`, `prep_pull_check`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
