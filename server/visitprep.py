@@ -89,10 +89,11 @@ def count_items(db, pid, uid):
     return db.execute(f"SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND {where}", (pid, *args)).fetchone()[0]
 
 
-def _item(r, b):
+def _item(r, b, uid):
     return {"id": r["id"], "kind": b.get("kind"), "text": b.get("text") or "", "ref": b.get("ref"),
             "state": b.get("state") or "open", "answer": b.get("answer") or "", "followup": b.get("followup"),
-            "carried_from": b.get("carried_from"), "private": r["private_to"] is not None, "position": r["position"],
+            "carried_from": b.get("carried_from"), "private": r["private_to"] is not None,
+            "mine": r["created_by"] == uid, "position": r["position"],
             "by": r["created_name"], "at": r["created"], "changed": r["changed"], "changed_by": r["changed_name"],
             "rev": stale.rev(r)}
 
@@ -162,13 +163,14 @@ def preps(db, pid, uid, today):
     """The profile's visit prep as one person (uid) sees it: {"general": {"items"}, "preps": [{id, appt, status, visit,
     done, done_at, by, at, changed, changed_by, rev, items}]}, by the appointment's shown time, then id. Every member sees
     every prep (an appointment's container); items are shared ones and this person's own private ones (_visible).
-    today: a date, the caller's."""
+    today: a date, the caller's. Each item's `mine`: whether this person wrote it (the page offers Make it only mine on
+    those, visit-prep 4)."""
     data = records.assemble(db, pid) or {}
     live = _live(data, today)
     out, general = [], []
     by_prep = {}
     for r, b in _items(db, pid, uid):
-        (general if r["prep_id"] is None else by_prep.setdefault(r["prep_id"], [])).append(_item(r, b))
+        (general if r["prep_id"] is None else by_prep.setdefault(r["prep_id"], [])).append(_item(r, b, uid))
     for its in (general, *by_prep.values()):   # (visit-prep 3) a place in this person's own list, as PUT and POST take it:
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
             i["position"] = n
