@@ -137,7 +137,13 @@ def question_list(text, most=MAX_QUESTIONS):
 
 def _day(t):
     t = str(t or "")
-    return t[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", t) else None
+    if not re.match(r"^\d{4}-\d{2}-\d{2}", t):
+        return None
+    try:
+        datetime.date.fromisoformat(t[:10])   # (#1930) a day no calendar has ("2026-11-99") is no day: the point is left out
+    except ValueError:
+        return None
+    return t[:10]
 
 
 def local_day(t, tz=None):
