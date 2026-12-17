@@ -186,8 +186,17 @@ class DraftsMoved(unittest.TestCase):
         # an account gone with its draft left behind (only where foreign keys were once off): nobody's to read, not moved,
         # and never a row pointing at nothing that would stop the upgrade (db.upgrade's check)
         x("PRAGMA foreign_keys=OFF"); x("DELETE FROM users WHERE id=5"); x("PRAGMA foreign_keys=ON")   # noqa: E702
+        # a profile gone with a draft left behind (the same way): not moved either (step 68's JOIN profiles)
+        x("INSERT INTO profiles(id, name, created) VALUES(3, 'Gone (fictional)', 1)")
+        x("INSERT INTO summary_drafts(profile_id, user_id, sealed, changed) VALUES(3, 3, ?, 14)", (crypto.enc(json.dumps("Gone's?")),))
+        x("PRAGMA foreign_keys=OFF"); x("DELETE FROM profiles WHERE id=3"); x("PRAGMA foreign_keys=ON")   # noqa: E702
         dbm.upgrade(db)
         return db
+
+    def test_a_draft_whose_account_or_profile_is_gone_isnt_moved(self):
+        db = self.moved()
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=3 OR created_by=5").fetchone()[0], 0)
+        self.assertEqual(db.execute("PRAGMA foreign_key_check(visit_prep_items)").fetchall(), [], "no moved row points at nothing")
 
     def test_the_drafts_move_into_visit_prep(self):
         db = self.moved()

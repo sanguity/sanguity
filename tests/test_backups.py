@@ -1687,6 +1687,76 @@ class Backups(unittest.TestCase):
         on_access = {n for n, t in known.items() if t in backup.ACCESS_TABLES}
         self.assertEqual(on_access, set(backup.WITH_ACCESS_TRIGGERS), "a trigger on an access table deletes rows the restore must set aside")
 
+    def test_13c3_a_backup_from_before_step_68_restores_its_drafts_as_visit_prep(self):   # visit-prep 5, #1668
+        """A backup made at schema 67, holding two people's questions drafts (summary_drafts): restored on today's code
+        with today's access, schema step 68 runs on it inside the restore, so the draft of the one who may still see the
+        profile is their own private item in the general visit prep (its sealed text as it was), the draft of the one
+        whose access ended since goes with it, and the drafts table is gone."""
+        pws = {"val": "val's fictional passphrase, long enough", "lee": "lee's fictional passphrase, long enough"}
+        db = dbm.connect()
+        uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in pws.items()}
+        db.close()
+        pid = self.pid
+
+        def clean():
+            db = dbm.connect()
+            for n in pws:
+                accounts.remove(db, uid[n])
+            db.close()
+        self.addCleanup(clean)
+        for n in pws:
+            self.assertEqual(self.robin.put(f"/api/profiles/{pid}/members", json={"username": n, "role": "viewer"}, headers=H).status_code, 200)
+        out = os.path.join(TMP, "made-prep5")
+        self.addCleanup(shutil.rmtree, out, True)
+        src = backup.create(out)
+        with tarfile.open(src, "r:gz") as tar:
+            items = {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile()}
+        # the backup's database as schema 67 left it: the drafts table, its index and trigger, a draft each, no visit
+        # prep items of theirs
+        dbp = os.path.join(TMP, "prep5-67.db")
+        with open(dbp, "wb") as f:
+            f.write(items["sanguity.db"])
+        con = sqlite3.connect(dbp, isolation_level=None)
+        con.executescript("""
+            CREATE TABLE summary_drafts(
+                id INTEGER PRIMARY KEY,
+                profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                sealed TEXT NOT NULL,
+                changed INTEGER NOT NULL,
+                UNIQUE(profile_id, user_id));
+            CREATE INDEX summary_drafts_user ON summary_drafts(user_id);
+            CREATE TRIGGER summary_drafts_unshared AFTER DELETE ON memberships BEGIN
+                DELETE FROM summary_drafts WHERE profile_id=OLD.profile_id AND user_id=OLD.user_id;
+            END;""")
+        drafts = {"val": "Ask about iron? (fictional)\nFasting next time?", "lee": "lee's question (fictional)"}
+        for n, text in drafts.items():
+            con.execute("INSERT INTO summary_drafts(profile_id, user_id, sealed, changed) VALUES(?, ?, ?, 7)",
+                        (pid, uid[n], crypto.enc(json.dumps(text))))
+        con.execute("DELETE FROM visit_prep_items WHERE profile_id=? AND private_to IN (?, ?)", (pid, uid["val"], uid["lee"]))
+        con.execute("PRAGMA user_version=67")
+        con.close()
+        old = read(dbp)
+        os.remove(dbp)
+        manifest = json.loads(items["manifest.json"])
+        manifest.update(schema=67, files={**manifest["files"], "sanguity.db": hashlib.sha256(old).hexdigest()}, counts=None)
+        made = os.path.join(TMP, "prep5-67.tar.gz")
+        self.addCleanup(lambda: os.path.exists(made) and os.remove(made))
+        with tarfile.open(made, "w:gz") as tar:
+            for name, data in {**items, "sanguity.db": old, "manifest.json": json.dumps(manifest).encode()}.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        self.assertEqual(self.robin.delete(f"/api/profiles/{pid}/members/{uid['lee']}", headers=H).status_code, 200)
+
+        said, con = self.restore_into(os.path.join(TMP, "restored-prep5"), made, today=True)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertEqual(con.execute("SELECT name FROM sqlite_master WHERE name LIKE 'summary_drafts%'").fetchall(), [])
+        got = [(to, by, at, prep, pos, json.loads(crypto.dec(b))) for to, by, at, prep, pos, b in con.execute(
+            "SELECT private_to, created_by, created, prep_id, position, body FROM visit_prep_items WHERE profile_id=? AND private_to IN (?, ?)",
+            (pid, uid["val"], uid["lee"]))]
+        self.assertEqual(got, [(uid["val"], uid["val"], 7, None, -1, drafts["val"])], "val's draft hers, in the general prep; lee's gone")
+
     def test_13g_a_restore_keeps_todays_activity_and_logs_itself(self):   # #1522
         """A restore that keeps today's access keeps the activity log's entries made since the backup (a viewer removed,
         the records opened, an account event), each with its actor, but not those of a profile made since (it isn't in
