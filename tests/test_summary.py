@@ -462,6 +462,8 @@ class Summary(unittest.TestCase):
                          "To mention", "Result · "):
                 self.assertIn(want, text)
             self.assertEqual(self.ops(pdf).count(b" re S"), 2, "a box to tick for each question")
+            ruled = rf" 0.4 w {summary.MARGIN + 28:.2f} [\d.]+ m {pdfdoc.WIDTH - summary.MARGIN:.2f} [\d.]+ l S".encode()
+            self.assertEqual(len(re.findall(ruled, self.ops(pdf))), 2, "a ruled line under each question for what's said")
             s = self.preview(sections=["prep"])
             self.assertEqual((s["sections"], len(s["prep"]["questions"]), s["prep"]["notes"]),
                              (["prep"], 2, [{"text": "Bring the home readings (fictional)"}]))
@@ -510,7 +512,7 @@ class Summary(unittest.TestCase):
 
     def test_the_draft_route_is_gone(self):   # (visit-prep 5: the drafts moved into visit prep)
         r = self.c["robin"].put(f"/api/profiles/{self.pid}/summary/questions", json={"text": "x"}, headers=H)
-        self.assertIn(r.status_code, (404, 405))
+        self.assertEqual((r.status_code, r.json()), (404, {"detail": "Not Found"}))
 
     def test_roles_and_log(self):
         for who in ("robin", "lee", "kim"):   # owners, editors and viewers
@@ -575,6 +577,23 @@ class Summary(unittest.TestCase):
         self.assertEqual(len(reader.pages), 2)
         self.assertIn("Page 2 of 2", text)
         self.assertIn("isn't medical advice", reader.pages[1].extract_text(), "the notice is on every page")
+
+    def test_two_pages_cut_inside_questions_and_notes(self):   # visit-prep 5 (#1668, review)
+        """The prep section begun with room left, its notes running past page 2: what's printed is the questions in full,
+        the Notes sub-heading with the notes that fit, and the page told how many rows (of the section's) are left out."""
+        s = self.preview(labs=["Ferritin"])
+        qs = [{"text": f"Question {i}: a fictional question?"} for i in range(10)]
+        ns = [{"text": f"Fictional note {i} for the visit"} for i in range(80)]
+        big = {**s, "prep": {"questions": qs, "notes": ns, "mention": [{"kind": "result", "text": "", "gone": False,
+                                                                         "target": {"name": "Ferritin", "value": "250", "unit": "ng/mL", "d": d(-10), "flag": None}}]}}
+        pdf, fit = summary.render(big)
+        self.assertEqual((fit["pages"], fit["fits"]), (2, False))
+        out = fit["left_out"]["prep"]
+        self.assertTrue(2 <= out <= 80, out)   # (the mention and some notes; never a question)
+        text = text_of(pdf)[1]
+        printed = sum(f"Fictional note {i} for the visit" in text for i in range(80))
+        self.assertEqual((printed + out, "Question 9: a fictional question?" in text, "Notes" in text, "To mention" in text),
+                         (81, True, True, False), "the notes printed and those left out are the section's rows after the questions")
 
     def test_a_name_that_ends_with_its_unit_says_it_once(self):   # #1695
         """a trend whose name ends with its unit in brackets ("Band neutrophils (%)" in %) is named so once in the PDF's
