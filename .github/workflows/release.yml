@@ -69,6 +69,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
 
+      - name: No Microsoft package source (unused here; its 403s fail apt's update)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
       - name: PyYAML for the system Python (Ubuntu's package)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
 
