@@ -302,11 +302,7 @@ def candidates(db, pid, uid, prep_id, today):
         if b is None:
             raise NotHere(NO_PREP)
         shown, _ = _appt(b.get("appt"), _live(db, pid, today), today)   # (review: the live day, not the kept one)
-        d = summary._day(shown.get("t"))
-        try:   # (an import's day no calendar has, "2026-11-99", passes _day's pattern: today's since, never a 500)
-            d = datetime.date.fromisoformat(d).isoformat() if d else None
-        except ValueError:
-            d = None
+        d = summary._day(shown.get("t"))   # (None for a day no calendar has, "2026-11-99", #1930: today's since, never a 500)
         day = min(d or day, day)
     data = _records(db, pid)
     s = since(data, day)
