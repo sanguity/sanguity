@@ -1524,6 +1524,45 @@ SCHEMA = [
     """
     ALTER TABLE jobs ADD COLUMN aside INTEGER REFERENCES uploads(id) ON DELETE SET NULL;
     """,
+    # version 67 (PREP-1, visit-prep 2, #1668): visit prep (visitprep.py). A prep per profile and upcoming appointment.
+    # body, encrypted: {appt: {ident, t, title, who, where}, visit: {id, t, title} | null (the visit record it's matched
+    # to, once confirmed), done: bool, done_at}. Items: questions, notes and references in order, under a prep, or with
+    # prep_id NULL under the profile's general prep ("not for a particular appointment", which has no row); private_to:
+    # the account only it is for (NULL: shared with the profile). body, encrypted: {kind, text, ref, state: "open" |
+    # "asked" | "not_asked", answer, followup: the follow-up id made from it, carried_from: an item id}; or, for a draft
+    # moved in by step PREP-2, the draft's text as a JSON string (read as its lines, one question each, and written back
+    # as items on its first change).
+    """
+    CREATE TABLE visit_preps(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed_name TEXT,
+        changed INTEGER);
+    CREATE INDEX visit_preps_profile ON visit_preps(profile_id);
+    CREATE TABLE visit_prep_items(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        prep_id INTEGER REFERENCES visit_preps(id) ON DELETE CASCADE,   -- NULL: the general prep
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        private_to INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        body TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed_name TEXT,
+        changed INTEGER);
+    CREATE INDEX visit_prep_items_prep ON visit_prep_items(profile_id, prep_id, position);
+    CREATE INDEX visit_prep_items_private ON visit_prep_items(profile_id, private_to);
+    CREATE TRIGGER visit_prep_items_unshared AFTER DELETE ON memberships BEGIN
+        DELETE FROM visit_prep_items WHERE profile_id=OLD.profile_id AND private_to=OLD.user_id;
+    END;
+    """,
 ]
 
 
