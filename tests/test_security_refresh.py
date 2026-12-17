@@ -430,6 +430,27 @@ class Reach(unittest.TestCase):
         r = self.status("eddie", base + "/not-a-hash", "DELETE")
         self.assertEqual((r.status_code, r.json()["detail"]), (404, "That link isn't one of this document's."))
 
+    def test_visit_prep_a_viewers_own_and_an_editors_shared(self):   # visit-prep 3 (#1668): another's own item is a 404 to everyone
+        p = f"/api/profiles/{self.pid}/prep"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, p)
+            self.assertEqual(r.status_code, want, who)
+            if want == 200:
+                self.assertEqual(r.headers.get("cache-control"), "no-store")
+        r = self.status("vera", p + "/general/items", "POST", json={"kind": "question", "text": "A viewer's own (fictional)"})
+        self.assertEqual(r.status_code, 201, r.text)
+        iid = r.json()["id"]
+        self.assertEqual(self.status("vera", p + "/general/items", "POST", json={"kind": "question", "text": "x", "private": False}).status_code, 403)
+        for who, want in (("olive", 404), ("eddie", 404), ("stan", 404), (None, 401)):
+            self.assertEqual(self.status(who, f"{p}/general/items/{iid}", "PUT", json={"state": "asked"}).status_code, want, who)
+        u = DATA["upcoming"][0]
+        r = self.status("vera", p, "POST", json={"appt_ident": f"upcoming|{u['t']}|{u['title']}|{u['where']}"})
+        self.assertEqual(r.status_code, 201, r.text)
+        prep = r.json()["id"]
+        self.assertEqual(self.status("vera", f"{p}/{prep}", "DELETE").status_code, 403)
+        self.assertEqual(self.status("eddie", f"{p}/{prep}", "DELETE").status_code, 200)
+        self.assertEqual(self.status("vera", f"{p}/general/items/{iid}", "DELETE").status_code, 200)
+
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their
         scripts are there for everyone and only the server keeps the install's to its admins. Every route they ask for is

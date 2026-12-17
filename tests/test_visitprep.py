@@ -621,5 +621,29 @@ class ItemChanges(RouteCase):
         self.assertEqual(self.call("lee", "DELETE", f"/general/items/{self.s}").status_code, 403)
 
 
+
+class RouteVisibility(RouteCase):
+    def test_anothers_private_item_is_in_no_reply_and_no_log(self):   # §6, §7: the important set, through every route
+        a = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        for where in (a, "general"):
+            self.assertEqual(self.add("lee", where, "Zq7Canary, Lee's question (fictional)").status_code, 201)
+        replies = []
+        for who in ("robin", "kim"):
+            replies.append(self.call(who, "GET", "").json())
+            replies.append(self.call(who, "POST", "", json={"appt_ident": visitprep.ident(U1)}).json())
+            r = self.add(who, a, f"{who}'s (fictional)", private=True)
+            replies.append(r.json())
+            mine = r.json()["id"]
+            replies.append(self.call(who, "PUT", f"/{a}/items/{mine}", json={"state": "asked"}).json())
+            replies.append(self.call(who, "DELETE", f"/{a}/items/{mine}").json())
+        self.assertNotIn("Zq7Canary", json.dumps(replies))
+        self.assertEqual([len(p["items"]) for p in replies[0]["preps"]], [0])
+        self.assertIn("Zq7Canary", json.dumps(self.call("lee", "GET", "").json()), "its writer sees it")
+        logged = json.dumps(activity.for_profile(DB, PID, action="prep"))
+        for words in ("Zq7Canary", "Follow-up visit", "Riverside", "upcoming|"):
+            self.assertNotIn(words, logged)
+        self.assertIn({"change": "add", "kind": "question", "private": True}, self.log())
+
+
 if __name__ == "__main__":
     unittest.main()
