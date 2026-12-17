@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 67**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 68**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -682,32 +682,16 @@ rows' records, else their tests), as every import's lab event of a day shares th
 holding them. An edit from before keeps finding every event with its key.
 
 Until schema version 31 one key outside the registry lived here too: `summary.questions`, a profile's draft of
-questions for the visit summary (#48), shared by everyone the profile was shared with. Each person now keeps their own,
-in [`summary_drafts`](#visit-summary-drafts).
+questions for the visit summary (#48), shared by everyone the profile was shared with. Each person kept their own in
+`summary_drafts` (schema 31-67); schema version 68 moved each into their own [visit prep](#visit-prep).
 
-## Visit summary drafts
+## Visit summary drafts (until schema version 68)
 
-The questions a person types for the visit summary (`server/summary.py`, #48) are kept as their own draft, one per
-account and profile (#219), so one person's questions never replace another's. `sealed` is the text, encrypted. A
-draft goes with the account, the profile, or the account's access to the profile (the trigger
-`summary_drafts_unshared` removes it when the membership goes). It isn't a setting: never on the Settings screen or in
-an export. **Schema version 31** created the table and moved each profile's shared draft once: to the account that kept
-it last, and, unless that account was a viewer, to every owner and editor of the profile too (they saw it before); a
-viewer never gets someone else's.
-
-```mermaid
-erDiagram
-    profiles ||--o{ summary_drafts : "has"
-    users ||--o{ summary_drafts : "keeps"
-
-    summary_drafts {
-        int id PK
-        int profile_id FK
-        int user_id FK
-        text sealed "🔒 JSON: the questions as typed"
-        int changed
-    }
-```
+From schema version 31 to 67 the questions a person typed for the visit summary (#48) were kept as their own draft, one
+per account and profile (#219), in `summary_drafts` (`sealed`: the text, encrypted), gone with the account, the profile
+or the account's access to it (the trigger `summary_drafts_unshared`). **Schema version 31** made the table from each
+profile's one shared draft; **schema version 68** (PREP-2) moved each draft into its writer's own
+[visit prep](#visit-prep) and dropped the table, its index and its trigger.
 
 ## Visit prep
 
@@ -722,7 +706,11 @@ or that account's access to the profile (the trigger `visit_prep_items_unshared`
 kept. Written through `…/prep` (`server/routes_prep.py`, visit-prep 3): a viewer makes an appointment's prep and items
 only they see; owners and editors write shared items. Removing a prep removes its shared items and the remover's own;
 anyone else's private items in it move to the general prep. The activity log's entries about a private item have
-`item` "private" (`activity.PRIVATE`), read by its writer alone. Not yet in an export (a later slice).
+`item` "private" (`activity.PRIVATE`), read by its writer alone. Not yet in an export (a later slice). The visit
+summary prints the chosen appointment's prep, or the general one, as the person making it sees it (visit-prep 5).
+**Schema version 68 (PREP-2)** moved each questions draft in: one item, private to its writer, position -1, its body the
+draft's sealed text, read as its lines and written as items on its writer's first change. A draft whose account or
+profile was gone (only where foreign keys were once off) was left out: nobody's to read.
 
 ```mermaid
 erDiagram
@@ -1030,10 +1018,10 @@ since, `p<id>.<created>` for one made before, so every copy of an install agrees
 as its id, so today's profile N that is another profile (made on another copy of the install, or a number given again
 before version 39) gives none of its memberships, links, feeds, notifications, phone secret, cycle tracking or
 connections to the backup's profile N, which comes back with nobody's access; the restore names both. Each person's
-visit-summary questions draft (`summary_drafts`) is a record, the backup's: it's set aside while today's `memberships`
-replace the backup's (which fires `summary_drafts_unshared`) and put back where the membership still is
-(`backup.WITH_ACCESS_TRIGGERS`, #1189); so are each person's private visit prep items (`visit_prep_items_unshared`,
-matched by `private_to`). With no
+private visit prep items are records, the backup's: they're set aside while today's `memberships` replace the
+backup's (which fires `visit_prep_items_unshared`) and put back where the membership still is, matched by `private_to`
+(`backup.WITH_ACCESS_TRIGGERS`, #1189). An older backup is upgraded first, so its visit-summary questions drafts are
+among them (schema version 68 moved them in). With no
 database to replace, one that can't be read (`quick_check` fails or it isn't a database: damaged, #958) or one whose
 pepper isn't the backup's (another install's), all of it is the backup's, everyone signed out all the same, and the
 restore says so (`backup._ready`). The receiver's data is staged only after that, once the restore will go ahead.
@@ -1204,7 +1192,6 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `labmap_changes` | `value` |
 | `oidc_identities` | `name` |
 | `settings` | `sealed` |
-| `summary_drafts` | `sealed` |
 | `smart_clients` | `secret` |
 | `connections` | `patient`, `secret`, `last_error`, `report` |
 | `connect_pending` | `verifier` |
@@ -1226,11 +1213,11 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
 | An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own or a journal entry (its Delete or Remove, #1766) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |
 | A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them), with any database it set aside as unreadable (#1728); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity); the count of them in its import jobs' rows; and the same in the profile's data a restore set aside in `DATA_DIR/before-restore-<time>/` (#1591) | backups made before, exports and visit summaries already downloaded, the phone's own; the phone and watch data a restore set aside (the receiver's `before-restore-<time>/`, `DATA_DIR/watch-restored-<time>/` until it's moved in), for 30 days |
-| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its visit summary drafts, its private visit prep items, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, visit preps it made and visit prep items it shared, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |
+| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its private visit prep items, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, visit preps it made and visit prep items it shared, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |

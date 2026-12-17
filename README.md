@@ -137,7 +137,7 @@ Switching the **profile** in its menu switches it on every page.
   any time, every view logged ([Share links](#share-links)).
 - A printable **visit summary** (PDF) to bring to an appointment: your allergies and conditions as the records list
   them, what's out of range since the last visit, trends with a chart each, current medications, upcoming
-  appointments and your own questions.
+  appointments and your questions and notes for the visit.
 - A **PDF of one day's lab results** from that day's drawer, with history charts for the labs you choose.
 - **Calendar reminders**: upcoming appointments and expected lab draws in your own calendar app.
 - **Install as a phone app** from the browser, with offline reading if you turn it on.
@@ -929,8 +929,9 @@ too. With none set, every name works, as before.
   allergies and conditions as recorded (each condition can be left out of a summary; nothing about that is kept),
   results out of range since the last visit, each against the range on its own report (or a range from settings
   when the report gives none), trends of the key labs and
-  any others picked, current medications, upcoming appointments and your questions (kept as your own draft for the
-  profile; no one else sees it, #219). Anyone the profile is shared with can make one, viewers included; it's made on
+  any others picked, current medications, upcoming appointments and the visit's questions and notes (the chosen
+  appointment's, as in its details on the Overview; each shared with the profile or only yours, and yours print only
+  on your summary, #1668). Anyone the profile is shared with can make one, viewers included; it's made on
   request, never stored, and each one is in the activity log. The phone's and watch's measures are sections of their own, offered when the
   profile has some and unticked until you tick them, unless they're among its measures ticked at first, set there too
   (#225, #402): blood pressure and temperature taken at home (the count,
