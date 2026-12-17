@@ -450,9 +450,10 @@ def log_detail(change, kind, private=None):
     return {"change": change, "kind": kind, **({"private": bool(private)} if private is not None else {})}
 
 
-def view(db, pid, uid, role, today):
-    """What every route replies: the caller's role, their default visibility and the visit prep as they see it."""
-    return {"role": role, "only_me": only_me(db, pid, uid, role), **preps(db, pid, uid, today)}
+def view(db, pid, uid, role, today, data=None):
+    """What every route replies: the caller's role, their default visibility and the visit prep as they see it. data:
+    the records when the route read them already (kept_records: a prep's write changes none of them)."""
+    return {"role": role, "only_me": only_me(db, pid, uid, role), **preps(db, pid, uid, today, data=data)}
 
 
 def _text(kind, v):
@@ -480,9 +481,10 @@ def _state(v):
     return v
 
 
-def _ref(db, pid, uid, kind, ref):
+def _ref(db, pid, uid, kind, ref, data=None):
     """A reference item's reference, only the keys it has, checked against this profile's records (§6: another
-    profile's record, or one not there, is NotHere); a typed item's is None, whatever was sent."""
+    profile's record, or one not there, is NotHere); a typed item's is None, whatever was sent. data: the records as the
+    route read them before its transaction (kept_records), else read here (_records)."""
     if kind not in REFS:
         return None
     if kind in ("journal", "followup"):
@@ -498,18 +500,27 @@ def _ref(db, pid, uid, kind, ref):
             raise PrepError(REF_SAID)
         ref = {"name": name, "unit": unit, "d": d}
     probe = {"kind": kind, "ref": ref}
-    _resolve(db, pid, uid, lambda: _records(db, pid), [probe])
+    _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)), [probe])
     if probe["target"] is None:
         raise NotHere(NO_RECORD)
     return ref
 
 
-def check_item(db, pid, uid, f):
-    """A new item's body from what was sent (kind, text, ref, state, answer), or PrepError / NotHere in plain words."""
+def kept_records(db, pid):
+    """(visit-prep 6 review) The kept records (records.served), for a result's reference to be checked against: read by
+    the route before its transaction, once per request, so a write never puts the records together while it holds the
+    write lock (half a second on ten years' records, once per result ticked in Add from since the last visit)."""
+    assert not db.in_transaction, "read before the transaction"
+    return _records(db, pid)
+
+
+def check_item(db, pid, uid, f, data=None):
+    """A new item's body from what was sent (kind, text, ref, state, answer), or PrepError / NotHere in plain words.
+    data: the records a result's reference is checked against (kept_records), else read as it's checked."""
     kind = f.get("kind")
     if kind not in KINDS:
         raise PrepError(KIND_SAID)
-    return {"kind": kind, "text": _text(kind, f.get("text")), "ref": _ref(db, pid, uid, kind, f.get("ref")),
+    return {"kind": kind, "text": _text(kind, f.get("text")), "ref": _ref(db, pid, uid, kind, f.get("ref"), data),
             "state": _state(f.get("state") or "open"), "answer": _answer(f.get("answer"))}
 
 

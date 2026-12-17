@@ -56,8 +56,8 @@ def _log(db, s, pid, request, change, kind, private=None):
                  item=activity.PRIVATE if private else None)
 
 
-def _view(db, s, pid, role, **more):
-    return {**more, **visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]))}
+def _view(db, s, pid, role, data=None, **more):
+    return {**more, **visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]), data=data)}
 
 
 @router.get("/api/profiles/{pid}/prep")
@@ -120,6 +120,9 @@ class NewItem(BaseModel):
 @router.post("/api/profiles/{pid}/prep/{prep_id}/items", status_code=201)
 def add_item(pid: int, prep_id: str, body: NewItem, request: Request, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
+    # (visit-prep 6 review) a result's reference checked against the kept records, read once before the write: never put
+    # together inside it, the write lock held, once per result Add ticked sends
+    data = visitprep.kept_records(db, pid) if body.kind == "result" else None
     with _said(), dbm.transaction(db):
         p = visitprep.prep_id_of(db, pid, prep_id)
         if p is None:
@@ -127,11 +130,11 @@ def add_item(pid: int, prep_id: str, body: NewItem, request: Request, s=Depends(
         private = visitprep.only_me(db, pid, s["id"], role) if body.private is None else body.private
         if not private:
             need(db, s, pid, "editor")   # a shared item is an owner's or editor's to write
-        b = visitprep.check_item(db, pid, s["id"], body.model_dump())
+        b = visitprep.check_item(db, pid, s["id"], body.model_dump(), data=data)
         iid = visitprep.add_item(db, pid, s, p, b, private, at=body.position,
                                  today=None if private else summary.today(db, s["id"]))   # (a private one refreshes nothing others see)
         _log(db, s, pid, request, "add", b["kind"], private)
-    return _view(db, s, pid, role, id=iid)
+    return _view(db, s, pid, role, data=data, id=iid)
 
 
 class ItemChange(BaseModel):
