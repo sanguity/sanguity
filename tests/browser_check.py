@@ -2899,6 +2899,195 @@ def prep_drawer_check(browser, base, cookies, check):
     return errs
 
 
+def prep_summary_check(browser, base, cookies, check):
+    """(#1668, visit-prep 5) The visit summary's Questions and notes for this visit, as the owner whose cookies are given,
+    on profile 2 (Sharing → Visit summary), with an appointment typed in for today: the chosen appointment's prep, added
+    to shared and Only me, moved by the keyboard, in the preview; No particular appointment's general prep and the hint
+    pointing to it; a form's typed words guarding For and counted by the group's bar, whose Save adds it; a questions
+    draft moved in by schema step 68, read as its lines and rewritten at its first edit; a viewer's view; axe; 320 px and
+    44 px. Everything it made goes in finally. Returns script errors."""
+    import json as json5
+    from server import crypto as crypto5, db as dbm5, security as sec5
+    T, V, VPW = "Summary prep check 1668 (fictional)", "sumprepv1668", "summary prep viewer passphrase 1668"
+    GENERAL_EMPTY = "Nothing yet: questions and notes you add here aren't for a particular appointment."
+    errs, made = [], {"imp": None, "uid": None}
+    sdb = dbm5.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items")}
+    me = sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    ITEMS = """() => [...document.querySelectorAll('#sumPrep .prep-item')].map(li => [li.querySelector('.prep-what')?.textContent,
+      li.querySelector('.prep-who')?.textContent, !!li.querySelector('[data-act=prep-more]')])"""
+    LINES = "() => [...document.querySelectorAll('#sumPrep .prep-line, #sumPrepBody > .hint:not(.prep-msg)')].map(p => p.textContent)"
+    SAID = "() => [document.querySelector('#sumPrep .prep-msg')?.textContent ?? null, document.activeElement.getAttribute('aria-label')]"
+
+    def load(p):
+        p.goto("about:blank")
+        p.goto(base + "/sharing.html?profile=2#summary")
+        p.wait_for_function("SUM_PID === 2 && !document.getElementById('build').hidden && document.querySelector('#sumPrepBody[data-state=ready]')", timeout=20000)
+
+    def choose(p, title):   # the For select's choice by its words (None: No particular appointment), drawn
+        v = p.evaluate("t => t === null ? '' : [...document.querySelectorAll('#appt option')].find(o => o.textContent.startsWith(t))?.value ?? null", title)
+        p.select_option("#appt", v)
+        p.wait_for_timeout(200)
+        return v
+
+    def menu(p, label, entry):   # an item's ⋯ by the keyboard, as prep_drawer_check
+        p.focus(f"#sumPrep [data-act=prep-more][aria-label='{label}']")
+        p.keyboard.press("Enter")
+        names = p.evaluate(f"[...document.querySelectorAll(\"[role=menu][aria-label='{label}'] [role=menuitem]\")].map(b => b.textContent)")
+        for _ in range(names.index(entry)):
+            p.keyboard.press("ArrowDown")
+        p.keyboard.press("Enter")
+
+    def add(p, kind, text, only=None):
+        p.click(f"#sumPrep [data-prep-add={kind}]")
+        p.fill("#sumPrep .prep-form textarea", text)
+        if only is not None:
+            p.set_checked("#sumPrep .prep-form [data-prep-only]", only)
+        p.click("#sumPrep .prep-form button[type=submit]")
+        p.wait_for_function(f"[...document.querySelectorAll('#sumPrep .prep-what')].some(s => s.textContent.endsWith({json5.dumps(text)}))", timeout=10000)
+
+    def preview_has(p, text):
+        p.wait_for_function(f"!document.getElementById('preview').hasAttribute('aria-busy') && document.getElementById('prevBody').textContent.includes({json5.dumps(text)})", timeout=15000)
+
+    try:
+        load(pg)
+        made["imp"] = js("""([d, t]) => fetch('api/profiles/2/manual', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({items: [{kind: 'upcoming', date: d, time: '23:30', title: t, where: 'Lakeside Clinic (fictional)'}], save: true})})
+            .then(r => r.json()).then(j => j.import_id ?? null)""", [check_today().isoformat(), T])
+        load(pg)
+        choose(pg, T)
+        empty = js("""() => [document.getElementById('sumPrepHd').firstChild.textContent.trim(), document.querySelector('#sumPrep .prep-line')?.textContent,
+          [...document.querySelectorAll('#sumPrep [data-prep-add]')].map(b => b.textContent), document.querySelector('#sumPrep .about-words')?.textContent.trim()]""")
+        check("Visit summary (#1668, visit-prep 5): “Questions and notes for this visit”, the chosen appointment's, nothing in it yet, Add a question and Add a note",
+              made["imp"] and empty == ["Questions and notes for this visit", "Nothing yet: questions and notes you add here stay with this appointment.",
+                                        ["Add a question", "Add a note"],
+                                        "The same questions and notes as in the appointment's details on the Overview. Each is shared with everyone who can see this profile, or only yours (Only me)."],
+              [made, empty])
+        serious, _ = axe_check(pg, "Visit summary, Questions and notes, empty")
+        check("…axe finds nothing serious there", not serious, serious)
+        add(pg, "question", "Fictional question for the summary?", only=False)
+        line = js(SAID)[0]
+        preview_has(pg, "Fictional question for the summary?")
+        heads = js("[...document.querySelectorAll('#prevBody h3')].map(h => h.textContent)")
+        check("…a question added, shared: “Question added.” on the section's line, and in the preview under “Questions and notes (1)”",
+              line == "Question added." and "Questions and notes (1)" in heads, [line, heads])
+        add(pg, "note", "A fictional note, only mine", only=True)
+        mine = js(LINES)
+        menu(pg, "Note 1: more", "Move up")
+        pg.wait_for_function("document.querySelector('#sumPrep .prep-what')?.textContent.startsWith('Note: A fictional note')", timeout=10000)
+        moved = js(SAID)
+        check("…a note added Only me: the line under the list says one of them is only yours, printed on your summary alone; moved up by "
+              "the keyboard in its ⋯ menu, “Moved up.”, focus on its ⋯",
+              "1 of these is only yours; it prints on your summary, not anyone else's." in mine and moved == ["Moved up.", "Note 1: more"], [mine, moved])
+        choose(pg, None)
+        general = js("fetch('api/profiles/2/prep').then(r => r.json()).then(v => v.general.items.length)")
+        got = js(LINES)
+        check("…No particular appointment: the general prep, “Nothing yet” worded for it where it has nothing",
+              (GENERAL_EMPTY in got) if not general else js("document.querySelectorAll('#sumPrep .prep-item').length") == general, [general, got])
+        add(pg, "question", "A general fictional question?", only=False)
+        choose(pg, T)
+        hint = js(LINES)
+        n = general + 1
+        want = f"You also have {n} {'question or note' if n == 1 else 'questions and notes'} not for a particular appointment: choose “No particular appointment” to see them."
+        check("…back on the appointment, a line says there are questions or notes not for a particular appointment, and where to see them", want in hint, [want, hint])
+        # words typed in a form: For asks first (Keep editing keeps both), the group's bar counts it and its Save adds it
+        pg.click("#sumPrep [data-prep-add=question]")
+        pg.set_checked("#sumPrep .prep-form [data-prep-only]", False)
+        pg.fill("#sumPrep .prep-form textarea", "Typed, then saved from the bar (fictional)?")
+        was = js("document.getElementById('appt').value")
+        pg.select_option("#appt", "")
+        asked = answer_ask(pg, yes=False)
+        pg.wait_for_timeout(200)
+        kept = js("[document.getElementById('appt').value, document.querySelector('#sumPrep .prep-form textarea')?.value ?? null]")
+        bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n')?.textContent, "
+                 "document.querySelector('#build .set-changed .set-unsaved')?.checkVisibility() || false, "
+                 "(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()]")
+        pg.click("#setBar button:text-is('Save')")
+        pg.wait_for_function("[...document.querySelectorAll('#sumPrep .prep-what')].some(s => s.textContent.endsWith('Typed, then saved from the bar (fictional)?'))", timeout=10000)
+        pg.wait_for_selector("#setBar", state="hidden", timeout=10000)
+        toast5 = js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text')?.textContent")
+        check("…words typed in Add a question: For changed asks first, Keep editing keeps the appointment and the words; one change in the "
+              "group's bar, marked not saved, leaving asks; the bar's Save adds it, said in a toast",
+              asked[0] == "Discard your changes?" and kept == [was, "Typed, then saved from the bar (fictional)?"]
+              and bar == [False, "1 change", True, True] and toast5 == "Question added.", [asked, kept, was, bar, toast5])
+        # a questions draft schema step 68 moved in: its lines, one question each, rewritten as items at its first edit
+        sdb.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                       VALUES(NULL, 2, ?, -1, ?, ?, ?, 1)""", (me, crypto5.enc(json5.dumps("- Draft line one?\n- Draft line two?")), me, USER))
+        sdb.commit()
+        load(pg)
+        choose(pg, None)
+        drafts = [w for w, _, _ in js(ITEMS)]
+        menu(pg, "Question 2: more", "Edit")
+        pg.fill("#sumPrep .prep-item .prep-form textarea", "Draft line two, edited?")
+        pg.click("#sumPrep .prep-item .prep-form button[type=submit]")
+        pg.wait_for_function("[...document.querySelectorAll('#sumPrep .prep-what')].some(s => s.textContent === '2. Draft line two, edited?')", timeout=10000)
+        ids = js("fetch('api/profiles/2/prep').then(r => r.json()).then(v => v.general.items.map(i => i.id))")
+        check("…a questions draft moved in (schema step 68): its lines read as questions, first in the general list; an edit saves it "
+              "as items of their own, focus back on its ⋯",
+              drafts[:2] == ["1. Draft line one?", "2. Draft line two?"] and all(i > 0 for i in ids) and js(SAID) == ["Saved.", "Question 2: more"],
+              [drafts, ids, js(SAID)])
+        choose(pg, T)
+        serious, _ = axe_check(pg, "Visit summary, Questions and notes with its items")
+        pg.click("#sumPrep [data-prep-add=note]")
+        serious_form, _ = axe_check(pg, "Visit summary, Questions and notes, the add form")
+        pg.click("#sumPrep .prep-form button:text-is('Cancel')")
+        check("…axe finds nothing serious with its items, nor in its add form", not serious and not serious_form, [serious, serious_form])
+        # a viewer: the shared items, never the owner's Only me ones; theirs always their own
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec5.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 2, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        load(vp)
+        choose(vp, T)
+        seen = [w for w, _, _ in vp.evaluate(ITEMS)]
+        hints = vp.evaluate("[...document.querySelectorAll('#sumPrep .hint')].map(p => p.textContent)")
+        check("…a viewer sees the shared questions, never the owner's Only me note, and is told what they add is only theirs",
+              "1. Fictional question for the summary?" in seen and not any("only mine" in w for w in seen)
+              and "What you add here is only yours: no one else sees it." in hints, [seen, hints])
+        serious, _ = axe_check(vp, "Visit summary, Questions and notes, a viewer's")
+        check("…axe finds nothing serious in the viewer's", not serious, serious)
+        pg.set_viewport_size({"width": 320, "height": 640})
+        pg.wait_for_timeout(300)
+        FIT = """() => [document.documentElement.scrollWidth - innerWidth,
+          [...document.querySelectorAll('#sumPrep :is(button, label.toggle)')].filter(x => x.checkVisibility()).map(x => { const r = x.getBoundingClientRect();
+            return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44)]"""
+        fit = js(FIT)
+        pg.click("#sumPrep [data-prep-add=question]")
+        fit_form = js(FIT)
+        pg.click("#sumPrep .prep-form button:text-is('Cancel')")
+        check("…at 320 px nothing scrolls sideways, and the card's buttons are 44 px: its list, and its add form",
+              fit[0] <= 0 and fit[1] == [] and fit_form[0] <= 0 and fit_form[1] == [], [fit, fit_form])
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/2/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM visit_prep_items WHERE id > ?", (first["visit_prep_items"],))
+        sdb.execute("DELETE FROM visit_preps WHERE id > ?", (first["visit_preps"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=2 AND action='prep'", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -14894,7 +15083,7 @@ def main():
             # (each unit as people write it, util.js unitSaid, as the PDF says it too: #1103)
             sum302 = strict.evaluate("""async () => { const o = await (await fetch('api/profiles/1/summary')).json();
           const s = await (await fetch('api/profiles/1/summary/preview', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
-            body: JSON.stringify({appointment: 0, since: null, labs: [], questions: document.getElementById('questions').value, sections: [...document.querySelectorAll('#sumSections input:checked')].map(i => i.value)})})).json();
+            body: JSON.stringify({appointment: 0, since: null, labs: [], sections: [...document.querySelectorAll('#sumSections input:checked')].map(i => i.value)})})).json();
           return {charts: s.charts, want: s.trends.filter(r => r.spark.filter(p => p[1] != null).length > 1).map(r => r.label + (r.unit ? ` (${unitSaid(r.unit)})` : '')),
             names: [...document.querySelectorAll('#prevBody .sum-chart > figcaption')].map(f => f.textContent),
             after: (p => p?.matches('.sum-said') ? p.previousElementSibling : p)(document.querySelector('#prevBody .sum-charts')?.previousElementSibling)?.querySelector('table') != null}; }""")   # (under its note, #752)
@@ -34613,18 +34802,25 @@ def main():
             page.wait_for_function("SUM_PID === 2 && !document.getElementById('build').hidden", timeout=10000)
             pick_profile(page, "1")
             page.wait_for_function("SUM_PID === 1 && !document.getElementById('build').hidden", timeout=10000)
-            page.fill("#questions", "Typed on the second showing 367")
+            # (visit-prep 5, #1668: typed into the general visit prep's Add a question, #questions gone; owner OK 2026-12-17)
+            page.select_option("#appt", "")
+            page.click("#sumPrep [data-prep-add=question]")
+            page.fill("#sumPrep textarea", "Typed on the second showing 367")
             late_q = js("sgLate")
             page.wait_for_function("sgLate === 0", timeout=15000)
             settle(600)
-            q367 = [late_q, js("document.getElementById('questions').value")]
+            q367 = [late_q, js("document.querySelector('#sumPrep textarea')?.value ?? null")]
             check("…the visit summary: a profile's form answered late, the profile shown again meanwhile, isn't drawn over the one shown since: what's typed there stays",
                   q367 == [1, "Typed on the second showing 367"], q367)
             # …and the questions saved from the bar, answered after a switch (2.5 s): said in a toast with the profile's name, as
-            # About this person's Save is (#367's rule; on 0.2.0 neither named it)
+            # About this person's Save is (#367's rule; on 0.2.0 neither named it). (visit-prep 5, #1668: the general visit
+            # prep's question added, its POST late; owner OK 2026-12-17)
             if not js("document.getElementById('build').hasAttribute('data-dirty')"):
-                page.fill("#questions", "Typed on the second showing 367")
-            js(late_js, [["PUT", "api/profiles/1/summary/questions", 2500]])
+                page.select_option("#appt", "")
+                if not js("!!document.querySelector('#sumPrep textarea')"):
+                    page.click("#sumPrep [data-prep-add=question]")
+                page.fill("#sumPrep textarea", "Typed on the second showing 367")
+            js(late_js, [["POST", "api/profiles/1/prep/general/items", 2500]])
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function("sgLate > 0", timeout=10000)
             pick_profile(page, "2")
@@ -34634,11 +34830,12 @@ def main():
                 pass
             page.wait_for_function(drawn % (2, 2) + " && SUM_PID === 2 && !document.getElementById('build').hidden", timeout=30000)
             settle(600)
-            sq367 = [js(toasts), js("async () => (await call('profiles/1/summary')).questions")]
+            sq367 = [js(toasts), js("async () => (await call('profiles/1/prep')).general.items.at(-1)?.text ?? null")]
             check("…the visit summary's questions saved from the bar, answered after the switch: said with the other profile's name",
-                  "My records: Saved your questions." in "".join(sq367[0]) and sq367[1] == "Typed on the second showing 367", sq367)
+                  "My records: Question added." in "".join(sq367[0]) and sq367[1] == "Typed on the second showing 367", sq367)
             js(unlate)
-            js("() => call('profiles/1/summary/questions', 'PUT', {text: ''})")
+            js("""async () => { const i = (await call('profiles/1/prep')).general.items.find(i => i.text === 'Typed on the second showing 367');
+              if (i) await call(`profiles/1/prep/general/items/${i.id}`, 'DELETE'); }""")   # (none left behind)
             page.click(".set-nav-list a[data-group=about]")
             pick_profile(page, "1")
             page.wait_for_function(drawn % (1, 1), timeout=30000)
@@ -37520,14 +37717,16 @@ def main():
             check("the old visit summary address opens Sharing → Visit summary, on that profile",
                   js("document.getElementById('profile').value") == "2" and js("document.querySelector('#setNav [aria-current=page]').textContent") == "Visit summary")
             check("the summary page offers every section", js("[...document.querySelectorAll('#sumSections input')].map(i => i.value)") ==
-                  ["allergies", "conditions", "out_of_range", "trends", "medications", "family", "appointments", "questions"])   # (family history, #1134; allergies and conditions, #1373)
+                  ["allergies", "conditions", "out_of_range", "trends", "medications", "family", "appointments", "prep"])   # (family history, #1134; allergies and conditions, #1373; the visit's questions and notes, visit-prep 5, #1668, owner OK 2026-12-17)
             check("…the last visit is the default since point", js("document.querySelector('#since option').textContent.startsWith('The last visit (')"))
             page.uncheck("#sumSections input[value=appointments]")
             page.fill("#labIn", "Ferritin")
             page.click("#labAdd")
             check("…a lab added to the trends", js("PICKED") == ["Ferritin"], js("PICKED"))
-            page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?")
-            # #272: the draft waits for the group's bar, marked not saved, and leaving asks first; its Save keeps it
+            # (visit-prep 5, #1668: typed into Questions and notes' Add a question, the chosen appointment's; owner OK 2026-12-17)
+            page.click("#sumPrep [data-prep-add=question]")
+            page.fill("#sumPrep .prep-form textarea", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?")
+            # #272: the words typed wait for the group's bar, marked not saved, and leaving asks first; its Save adds them
             q_bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n').textContent, "
                        "document.querySelector('#build .set-changed .set-unsaved')?.checkVisibility() || false, "
                        "(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()]")
@@ -37544,14 +37743,14 @@ def main():
             check("Sharing → Visit summary with the bar's error and three toasts, at six sizes: nothing that takes focus more than 10% under "
                   "the bar or a toast (My questions was), nothing of the bar under a toast, and the newest toast in sight (#544)", foot544 == {}, foot544)
             page.click("#setBar button:text-is('Save')")
-            page.wait_for_function("document.getElementById('qMsg').textContent === 'Saved.'", timeout=10000)
-            check("…the questions draft, typed, is marked not saved, one change in the group's bar, and leaving asks; its Save keeps it, said by a toast with an Undo (#272)",
+            page.wait_for_function("document.querySelector('#sumPrep .prep-msg')?.textContent === 'Question added.'", timeout=10000)
+            check("…a question typed is marked not saved, one change in the group's bar, and leaving asks; its Save adds it, said by a toast (#272; visit-prep 5, #1668)",
                   q_bar == [False, "1 change", True, True] and js("document.getElementById('setBar').hidden")
-                  and js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text').textContent") == "Saved your questions.", q_bar)
+                  and js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text').textContent") == "Question added.", q_bar)
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)   # drawn as the choices change (#288)
             heads = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent.replace(/ \\(\\d+\\)$/, ''))")
             check("…the preview shows the ticked sections", len(heads) == 7 and heads[:2] == ["Allergies", "Conditions"] and heads[2].startswith("Out of range since")
-                  and heads[-1] == "My questions", heads)
+                  and heads[-1] == "Questions and notes", heads)   # (visit-prep 5, #1668; owner OK 2026-12-17)
             check("…with the questions and the notice", "Should the next draw be fasting?" in js("document.getElementById('preview').textContent")
                   and "isn't medical advice" in js("document.getElementById('preview').textContent"))
             check("…and Ferritin among the trends", "Ferritin" in js("document.getElementById('preview').textContent"))
@@ -37576,12 +37775,18 @@ def main():
             busy288 = js("document.getElementById('preview').getAttribute('aria-busy')")
             page.wait_for_selector("#preview:not([hidden]):not([aria-busy]) h3", timeout=10000)
             heads288 = js("[...document.querySelectorAll('#preview h3')].map(h => h.textContent.replace(/ \\(\\d+\\)$/, ''))")
-            page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?\nA third question, typed?")
+            # (visit-prep 5, #1668: a third question added through the form, removed after; owner OK 2026-12-17)
+            page.click("#sumPrep [data-prep-add=question]")
+            page.fill("#sumPrep .prep-form textarea", "A third question, typed?")
+            page.click("#sumPrep .prep-form button[type=submit]")
             page.wait_for_selector("#preview:not([aria-busy]) li:has-text('A third question, typed?')", timeout=10000)
-            check("…an option changed draws the preview again by itself, marked busy meanwhile: a section unticked leaves it, a question typed is in it (#288)",
+            check("…an option changed draws the preview again by itself, marked busy meanwhile: a section unticked leaves it, a question added is in it (#288)",
                   busy288 == "true" and "Current medications" not in heads288 and len(heads288) == 6, [busy288, heads288])
             page.check("#sumSections input[value=medications]")
-            page.fill("#questions", "Is the ferritin result worth rechecking?\nShould the next draw be fasting?")
+            third288 = js("[...document.querySelectorAll('#sumPrep .prep-item')].find(li => li.textContent.includes('A third question, typed?')).querySelector('[data-act=prep-more]').getAttribute('aria-label')")
+            page.click(f"#sumPrep [data-act=prep-more][aria-label='{third288}']")
+            page.click(f"[role=menu][aria-label='{third288}'] [role=menuitem]:text-is('Remove')")
+            page.wait_for_function("![...document.querySelectorAll('#sumPrep .prep-what')].some(s => s.textContent.includes('A third question'))", timeout=10000)
             page.wait_for_selector("#preview:not([aria-busy]) h3:has-text('Current medications')", timeout=10000)
             page.set_viewport_size({"width": 375, "height": 800})
             settle(200)
@@ -37669,10 +37874,12 @@ def main():
                   pdf571 == [["download", "true"], 1, ["download", False], ["download", False]], pdf571)
             page.reload()
             page.wait_for_selector("#build:not([hidden])", timeout=10000)
-            check("…and the questions draft is still there", js("document.getElementById('questions').value").startswith("Is the ferritin result"))
-            page.fill("#questions", "")   # leave no draft behind
-            page.click("#setBar button:text-is('Save')")
-            page.wait_for_function("document.getElementById('qMsg').textContent === 'Saved.'", timeout=10000)
+            # (visit-prep 5, #1668: the question is the visit prep's, read again; removed after; owner OK 2026-12-17)
+            check("…and the question added is still there", (js("document.querySelector('#sumPrep .prep-item .prep-what')?.textContent") or "").startswith("1. Is the ferritin result"),
+                  js("[...document.querySelectorAll('#sumPrep .prep-what')].map(s => s.textContent)"))
+            js("""async () => { const v = await call('profiles/2/prep');   // leave nothing behind
+              for (const p of [{id: 'general', items: v.general.items}, ...v.preps])
+                for (const i of p.items) if (i.text.startsWith('Is the ferritin result worth rechecking?')) await call(`profiles/2/prep/${p.id}/items/${i.id}`, 'DELETE'); }""")
             # #492: on profile 1's records, the preview pane at 1400 and 1200 px cuts nothing: no table wider than its box
             # (the trends were 9 and 57 px wider, "Now's range" cut), a trend's day under its value with no dot left over it,
             # the For select's choice as wide as it shows; and the notice is said once while the panes are side by side
@@ -37781,6 +37988,8 @@ def main():
             page.wait_for_function("OPTS && OPTS.profile.id === 1 && document.querySelectorAll('#sumConds input').length > 1", timeout=10000)
             check("…and a reload ticks every condition again: the choice isn't saved", js("[...document.querySelectorAll('#sumConds input')].every(i => i.checked)"))
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was1373)
+            errs1668s = prep_summary_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 5)
+            check("…and no script fails in prep_summary_check (#1668)", not errs1668s, errs1668s)
             # ---- the phone's and watch's measures in the visit summary, share links and Overview tiles (#225): on profile 1
             # (the readings browser_check folds in: home blood pressure, glucose, temperature, oxygen, respiratory rate,
             # VO2 max, ECGs, immunizations), each measure is a summary section of its own, offered unticked; ticked, the
@@ -37798,7 +38007,7 @@ def main():
             offered = js("[...document.querySelectorAll('#sumSections input')].map(i => [i.value, i.checked])")
             got = dict(offered)
             check("visit summary (#225): the phone's and watch's measures are offered as sections of their own, unticked",
-                  all(k in got and got[k] is False for k in m225) and all(got[k] for k in ("out_of_range", "trends", "medications", "appointments", "questions"))
+                  all(k in got and got[k] is False for k in m225) and all(got[k] for k in ("out_of_range", "trends", "medications", "appointments", "prep"))   # (visit-prep 5, #1668; owner OK 2026-12-17)
                   and len(got) == len(offered), offered)
             js("document.getElementById('since').selectedIndex = document.getElementById('since').options.length - 1")   # the oldest visit: more readings
             for k in got:
