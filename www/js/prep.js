@@ -77,6 +77,47 @@ function prepPullLine(g, c) {
 /* what POST …/items takes for a row: its kind and reference */
 const prepPullRef = (g, c) => ({kind: PREP_PULL_KIND[g], ref: g === "results" ? {name: c.name, unit: c.unit, d: c.d} : {id: c.id}});
 
+/* ---- after the visit (visit-prep 7): its words and counts, read alone */
+const PREP_AFTER_DAYS = 14;   // (§5.5, the designer's call) Up next's after row, this many days after the appointment
+const PREP_STATE = {asked: "Asked", not_asked: "Not asked", open: "Not ticked yet"};
+const PREP_AFTER_NOTE = "Your own note of what was asked and answered, kept with this appointment.";
+const PREP_AFTER_VIEWER = "You can tick and answer your own questions; the shared ones are an owner's or editor's to tick.";
+const PREP_NO_NEXT = "There's no appointment coming up in the records to carry them to.";
+const PREP_FU_PRIVATE = "This question is only yours, but a follow-up is seen by everyone who can see this profile.";
+const PREP_GONE = "That visit prep isn't here any more.";   // (visitprep.NO_PREP's words)
+/* an appointment's day as the server reads it (summary._day): its first ten characters, a day the calendar has */
+const prepApptDay = a => { const d = typeof a?.t === "string" ? a.t.slice(0, 10) : "", t = Date.parse(d + "T12:00:00Z");
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d ? d : null; };
+const prepName = a => a?.who || a?.where || a?.title || "";
+/* the questions this person may still tick: open ones, their own, or any for an owner or editor */
+const prepToTick = (p, role) => (p?.items || []).filter(i => i.kind === "question" && i.state === "open" && (i.private || role !== "viewer")).length;
+/* Up next's after rows: past appointments' preps, not done, 1 to PREP_AFTER_DAYS days ago, with questions to tick; newest first */
+function prepAfterDue(view, today) {
+  const t0 = Date.parse(today + "T12:00:00Z");
+  return (view?.preps || []).map(p => ({p, d: prepApptDay(p.appt), n: prepToTick(p, view.role)}))
+    .filter(x => x.p.status === "past" && !x.p.done && x.d && x.d < today && x.n && (t0 - Date.parse(x.d + "T12:00:00Z")) / 864e5 <= PREP_AFTER_DAYS)
+    .sort((a, b) => b.d.localeCompare(a.d) || a.p.id - b.p.id);
+}
+const prepAfterLine = (p, n) => { const name = prepName(p.appt); return `After ${prepDay(prepApptDay(p.appt))}${name ? ", " + name : ""}: ${prepN(n, "question")} to tick off`; };
+const prepAfterHead = p => `After your visit on ${prepDay(prepApptDay(p.appt))}${p.appt?.who ? ` (${p.appt.who})` : ""}`;
+/* how its questions stand ("2 asked, 1 not asked, 1 to tick off"); with none, its counts */
+function prepTally(items) {
+  const q = items.filter(i => i.kind === "question"), n = s => q.filter(i => i.state === s).length;
+  return q.length ? [n("asked") && `${n("asked")} asked`, n("not_asked") && `${n("not_asked")} not asked`, n("open") && `${n("open")} to tick off`].filter(Boolean).join(", ") : prepCounts(items);
+}
+const prepVisitLine = p => { const t = prepTally(p.items || []); return t ? `Visit prep: ${t}` : "Visit prep"; };
+/* the preps matched to a visit (e: {id, title, day}): on its day, by its id or its title */
+const prepVisitOf = (view, e) => (view?.preps || []).filter(p => p.visit && p.visit.t === e.day && (p.visit.id === e.id || p.visit.title === e.title));
+/* the not-asked questions this person may carry, none carried anywhere yet as they see it */
+function prepCarryable(view, p) {
+  const from = new Set([...(view?.general?.items || []), ...(view?.preps || []).flatMap(x => x.items || [])].map(i => i.carried_from).filter(x => x != null));
+  return (p.items || []).filter(i => i.kind === "question" && i.state === "not_asked" && (i.private || view.role !== "viewer") && !from.has(i.id));
+}
+const prepCarryLine = (n, u) => { const name = prepName(u); return `Carry ${n} not asked to the next appointment (${prepDay(prepApptDay(u))}${name ? ", " + name : ""})`; };
+const prepCarried = (n, u) => `Carried ${n} to ${prepDay(prepApptDay(u))}.`;
+const prepMatchLine = v => [`${v.title || "Visit"}, ${prepDay(v.t)}`, v.who, v.where].filter(Boolean).join(" · ");
+const prepDoneLine = p => `Marked done on ${fmtD(p.done_at * 1000)}.`;
+
 /* ---- where the section is drawn (a host): the appointment's drawer (this default, overview.js) or the visit
    summary's card (summary.js SUM_PREP); each a function, read as it's called. pid: the profile shown; head(line): the
    section's heading and its line; heading(sect): what takes focus as the section's heading; empty(u): the line with

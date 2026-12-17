@@ -1649,6 +1649,60 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
         self.assertEqual(near("viewer", [False, True, False], 1), "[data-prep-add=question]")
         self.assertEqual(near("editor", [False, True, False], 1), '[data-item="3"] [data-act=prep-more]')
 
+    AFTER_PRE = "var dayTs = d => d, fmtD = t => typeof t === 'number' ? new Date(t).toISOString().slice(0, 10) : t;"
+    ITEMS1 = [{"id": 1, "kind": "question", "state": "open", "private": False}, {"id": 2, "kind": "question", "state": "open", "private": True},
+              {"id": 3, "kind": "question", "state": "asked", "private": False}, {"id": 4, "kind": "note", "state": "open", "private": False}]
+
+    def after_view(self):
+        q = lambda state="open", private=False: {"kind": "question", "state": state, "private": private}   # noqa: E731
+        appt = lambda t, title="Appt (fictional)", who="", where="": {"t": t, "title": title, "who": who, "where": where}   # noqa: E731
+        return {"preps": [
+            {"id": 1, "status": "past", "done": False, "appt": appt("2026-12-10T09:00:00", "Dentist (fictional)", "Dr. Fictional Moss", "Harbour Dental"), "items": self.ITEMS1},
+            {"id": 2, "status": "past", "done": True, "appt": appt("2026-12-12"), "items": [q()]},
+            {"id": 3, "status": "past", "done": False, "appt": appt("2026-12-02"), "items": [q()]},
+            {"id": 4, "status": "past", "done": False, "appt": appt("2026-12-03", "Fourteen days (fictional)"), "items": [q()]},
+            {"id": 5, "status": "upcoming", "done": False, "appt": appt("2026-12-20"), "items": [q()]},
+            {"id": 6, "status": "missing", "done": False, "appt": appt("2026-12-12"), "items": [q()]},
+            {"id": 7, "status": "past", "done": False, "appt": appt("2026-12-16"), "items": [q("asked")]}]}
+
+    def test_up_next_after_rows(self):   # visit-prep 7 (#1668): past, not done, 1 to 14 days ago, questions this person may tick
+        got = page_js(f"""["owner", "viewer"].map(role => prepAfterDue({{...{json.dumps(self.after_view())}, role}}, "2026-12-17")
+                            .map(x => [x.p.id, x.n, prepAfterLine(x.p, x.n)]))""", ["prep.js"], pre=self.AFTER_PRE)
+        self.assertEqual(got, [[[1, 2, "After 2026-12-10, Dr. Fictional Moss: 2 questions to tick off"],
+                                [4, 1, "After 2026-12-03, Fourteen days (fictional): 1 question to tick off"]],
+                               [[1, 1, "After 2026-12-10, Dr. Fictional Moss: 1 question to tick off"]]])
+
+    def test_the_after_views_words(self):
+        v = self.after_view()
+        carry = {"id": 1, "items": [{"id": 11, "kind": "question", "state": "not_asked", "private": False},
+                                    {"id": 12, "kind": "question", "state": "not_asked", "private": True},
+                                    {"id": 13, "kind": "question", "state": "not_asked", "private": False}]}
+        cv = {"general": {"items": []}, "preps": [carry, {"id": 2, "items": [{"id": 14, "carried_from": 13}]}]}
+        got = page_js(f"""(() => {{ const v = {json.dumps(v)}, cv = {json.dumps(cv)}, p1 = v.preps[0], p4 = v.preps[3];
+            return [prepAfterHead(p1), prepAfterHead(p4), prepTally(p1.items),
+                    prepTally([{{kind: "question", state: "not_asked"}}, {{kind: "question", state: "asked"}}]),
+                    prepTally([{{kind: "note"}}, {{kind: "note"}}]), prepTally([]), prepVisitLine({{items: []}}),
+                    prepCarryable({{...cv, role: "owner"}}, cv.preps[0]).map(i => i.id), prepCarryable({{...cv, role: "viewer"}}, cv.preps[0]).map(i => i.id),
+                    prepCarryLine(1, {{t: "2027-01-14T10:30:00", who: "Dr. Fictional Patel"}}), prepCarryLine(1, {{t: "2027-02-01", title: ""}}),
+                    prepCarried(2, {{t: "2027-01-14"}}),
+                    prepMatchLine({{title: "Office visit (fictional)", t: "2026-12-10", who: "Dr. Fictional Moss", where: ""}}),
+                    prepDoneLine({{done_at: 1765000000}}),
+                    [prepApptDay({{t: "2026-11-99"}}), prepApptDay({{t: "2026-12-10T09:00"}}), prepApptDay({{}})]]; }})()""",
+                      ["prep.js"], pre=self.AFTER_PRE)
+        self.assertEqual(got, ["After your visit on 2026-12-10 (Dr. Fictional Moss)", "After your visit on 2026-12-03", "1 asked, 2 to tick off",
+                               "1 asked, 1 not asked", "2 notes", "", "Visit prep", [11, 12], [12],
+                               "Carry 1 not asked to the next appointment (2027-01-14, Dr. Fictional Patel)",
+                               "Carry 1 not asked to the next appointment (2027-02-01)", "Carried 2 to 2027-01-14.",
+                               "Office visit (fictional), 2026-12-10 · Dr. Fictional Moss", "Marked done on 2025-12-06.",
+                               [None, "2026-12-10", None]])
+
+    def test_the_visit_drawer_finds_its_prep(self):   # matched by its id, or (the records built again: new ids) its title, on its day
+        view = {"preps": [{"id": 1, "visit": {"id": 9, "t": "2026-12-10", "title": "x"}},
+                          {"id": 2, "visit": {"id": 99, "t": "2026-12-10", "title": "Office visit"}},
+                          {"id": 3, "visit": {"id": 9, "t": "2026-12-11", "title": "Office visit"}}, {"id": 4, "visit": None}]}
+        got = page_js(f"prepVisitOf({json.dumps(view)}, {{id: 9, title: 'Office visit', day: '2026-12-10'}}).map(p => p.id)", ["prep.js"], pre=self.AFTER_PRE)
+        self.assertEqual(got, [1, 2])
+
 
 if __name__ == "__main__":
     unittest.main()
