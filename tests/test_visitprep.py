@@ -1231,6 +1231,66 @@ class AddingResults(RouteCase):   # visit-prep 6 review (I2): Add ticked's resul
             self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_RECORD), "a result not in the records is still refused")
 
 
+def _visit(i, t, title, who, where):
+    return {"id": i, "t": t, "k": "visit", "title": title, "sub": ""}, {"type": "visit", "who": who, "where": where}
+
+
+AFTER = [_visit(1, "2026-12-10T09:30:00", "Office visit (fictional)", "Dr. Fictional Moss", "Harbour Dental"),
+         _visit(2, "2026-12-11T14:00:00", "Checkup (fictional)", " dr. fictional moss ", "Elsewhere"),
+         _visit(3, "2026-12-09T08:00:00", "Walk-in (fictional)", "Dr. Other", "Other place"),
+         _visit(4, "2026-12-13", "Three days off (fictional)", "Dr. Fictional Moss", "Harbour Dental"),
+         _visit(7, "2026-12-09T16:00:00", "Cleaning (fictional)", "", "harbour dental")]
+AFTER_DATA = {"events": [e for e, _ in AFTER], "details": {str(e["id"]): d for e, d in AFTER}}
+
+
+class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the visit it was, done, carried, followed up
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.pid = prof.create_profile(DB, "Di Example (fictional)", owner_id=UID["robin"])
+        DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor'), (?, ?, 'viewer')",
+                   (UID["kim"], cls.pid, UID["lee"], cls.pid))
+        with dbm.transaction(DB):
+            records.store(DB, cls.pid, {"built": "2026-12-01T00:00:00", "source": "fictional", "labs": [],
+                                        "upcoming": [U0, U1, U2], **json.loads(json.dumps(AFTER_DATA))}, "dataset")
+        cls.ev = {e["title"]: e["id"] for e in records.assemble(DB, cls.pid)["events"]}
+
+    def setUp(self):
+        super().setUp()
+        DB.execute("DELETE FROM activity WHERE profile_id=? AND action IN ('prep', 'followup')", (self.pid,))
+        DB.execute("DELETE FROM followups WHERE profile_id=?", (self.pid,))
+
+    def at(self, who, method, path, **kw):
+        return self.c[who].request(method, f"/api/profiles/{self.pid}/prep{path}", headers=H, **kw)
+
+    def log(self):
+        return [e["detail"] for e in activity._rows(DB, "profile_id=? AND action='prep'", (self.pid,), None, 500)][::-1]
+
+    def test_match_visit_offers_the_day_then_a_day_either_side_with_the_same_provider_or_place(self):
+        data = {**AFTER_DATA, "events": AFTER_DATA["events"] + [
+            {"id": 5, "t": "2026-12-10T11:00:00", "k": "visit", "title": "Hidden (fictional)", "hidden": True},
+            {"id": 6, "t": "2026-12-10", "k": "lab", "title": "Labs"}]}
+        self.assertEqual(visitprep.match_visit(data, snap(U0), T), [
+            {"id": 1, "t": "2026-12-10", "title": "Office visit (fictional)", "who": "Dr. Fictional Moss", "where": "Harbour Dental"},
+            {"id": 7, "t": "2026-12-09", "title": "Cleaning (fictional)", "who": "", "where": "harbour dental"},
+            {"id": 2, "t": "2026-12-11", "title": "Checkup (fictional)", "who": "dr. fictional moss", "where": "Elsewhere"}])
+        self.assertEqual([o["id"] for o in visitprep.match_visit(data, snap(U0, who="", where=""), T)], [1],
+                         "an empty provider or place never matches: the day alone")
+
+    def test_nothing_is_offered_before_the_day_has_passed(self):
+        self.assertEqual(visitprep.match_visit(AFTER_DATA, snap(U3), T), [], "today's")
+        self.assertEqual(visitprep.match_visit(AFTER_DATA, snap(U0, t="2026-11-99"), T), [], "a day no calendar has")
+        self.assertEqual(visitprep.match_visit(AFTER_DATA, {}, T), [])
+
+    def test_offers_are_the_records_and_only_for_a_past_prep(self):
+        ev = self.ev
+        self.assertEqual([o["id"] for o in visitprep.offers(DB, self.pid, prep(snap(U0), pid=self.pid), T)],
+                         [ev["Office visit (fictional)"], ev["Cleaning (fictional)"], ev["Checkup (fictional)"]])
+        self.assertEqual(visitprep.offers(DB, self.pid, prep(snap(U1), pid=self.pid), T), [], "still to come")
+        with self.assertRaises(visitprep.NotHere):
+            visitprep.offers(DB, self.pid, 10 ** 9, T)
+
+
 @NEEDS_NODE
 class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half, in node
     def test_the_pages_ident_is_the_servers(self):   # the calendar's UIDs' rule: a key, else Python's f-string, None and all
