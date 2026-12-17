@@ -2656,6 +2656,87 @@ def sidebar_foot_check(browser, base, cookies, check):
     return errs
 
 
+def prep_drawer_check(browser, base, cookies, check):
+    """(#1668, visit-prep 4) Prepare for an appointment in its drawer, as the owner whose cookies are given, on profile 1,
+    with an appointment typed in for today: its section, empty, then filled from the drawer (Tasks 4-6 add their blocks);
+    Up next's count; a viewer of its own; axe; 320 px. Everything it made goes in finally. Returns script errors."""
+    import json as json1668
+    from server import db as dbm1668, security as sec1668
+    T, V, VPW = "Prep check 1668 (fictional)", "prepv1668", "prep viewer passphrase 1668"
+    errs, made = [], {"imp": None, "uid": None}
+    sdb = dbm1668.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    ITEMS = """() => [...document.querySelectorAll('#dbody .prep-item')].map(li => [li.querySelector('.prep-what')?.textContent,
+      li.querySelector('.prep-who')?.textContent, !!li.querySelector('[data-act=prep-more]')])"""
+    TAG = f"() => [...document.querySelectorAll('#ovUpcoming .up-row')].find(r => r.querySelector('.n').textContent === {json1668.dumps(T)})?.querySelector('.up-prep')?.textContent ?? null"
+
+    def open_drawer(p):   # the page loaded anew (the same address with its # alone would keep the page, its records as they were)
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#overview")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming')", timeout=20000)
+        p.locator("#ovUpcoming .up-row", has=p.locator(".n", has_text=T)).focus()
+        p.keyboard.press("Enter")
+        p.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
+
+    def menu(p, label, entry):   # an item's ⋯ by the keyboard: Enter opens it on its first entry, the arrows down to entry, Enter
+        p.focus(f"#dbody [data-act=prep-more][aria-label='{label}']")
+        p.keyboard.press("Enter")
+        names = p.evaluate(f"[...document.querySelectorAll(\"#dbody [role=menu][aria-label='{label}'] [role=menuitem]\")].map(b => b.textContent)")
+        for _ in range(names.index(entry)):
+            p.keyboard.press("ArrowDown")
+        p.keyboard.press("Enter")
+
+    def add(p, kind, text, only=None):
+        p.click(f"#dbody [data-prep-add={kind}]")
+        p.fill("#dbody .prep-form textarea", text)
+        if only is not None:
+            p.set_checked("#dbody .prep-form [data-prep-only]", only)
+        p.click("#dbody .prep-form button[type=submit]")
+        p.wait_for_function(f"[...document.querySelectorAll('#dbody .prep-what')].some(s => s.textContent.endsWith({json1668.dumps(text)}))", timeout=10000)
+
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        made["imp"] = js("""([d, t]) => fetch('api/profiles/1/manual', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({items: [{kind: 'upcoming', date: d, time: '00:30', title: t, where: 'Riverside Clinic (fictional)'}], save: true})})
+            .then(r => r.json()).then(j => j.import_id ?? null)""", [check_today().isoformat(), T])
+        open_drawer(pg)
+        empty = js("""() => [document.querySelector('#dbody .prep h4').textContent, document.querySelector('#dbody .prep .sect-h .hint')?.textContent,
+          document.querySelector('#dbody a.btn')?.getAttribute('href'), [...document.querySelectorAll('#dbody .prep [data-prep-add]')].map(b => b.textContent)]""")
+        check("Visit prep (#1668, visit-prep 4): an upcoming appointment's drawer has “Prepare for this visit”, nothing in it yet, Add a question "
+              "and Add a note, and the visit summary is still its first link",
+              made["imp"] and empty[:2] == ["Prepare for this visit", "Nothing yet: questions and notes you add here stay with this appointment."]
+              and re.fullmatch(r"sharing\.html\?profile=1#summary", empty[2] or "") and empty[3] == ["Add a question", "Add a note"], [made, empty])
+        serious, _ = axe_check(pg, "Visit prep, an appointment's drawer, empty")
+        check("…axe finds nothing serious there", not serious, serious)
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        check("…and Up next says nothing to ask yet", js(TAG) is None, js(TAG))
+        # (Tasks 4-6 add their blocks here)
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM visit_prep_items WHERE id > ?", (first["visit_prep_items"],))
+        sdb.execute("DELETE FROM visit_preps WHERE id > ?", (first["visit_preps"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action='prep'", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -16991,6 +17072,8 @@ def main():
             # ---- #1681: the Overview's period carried to Labs by a Key labs row and the featured trend's link
             errs1681 = overview_period_to_labs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails in overview_period_to_labs_check", not errs1681, errs1681)
+            errs1668d = prep_drawer_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 4)
+            check("…and no script fails in prep_drawer_check (#1668)", not errs1668d, errs1668d)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile

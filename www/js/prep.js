@@ -42,3 +42,64 @@ function prepRefLine(i) {
 }
 /* an item's ⋯ button's name, "Question 2: more": each kind counted on its own, as the list numbers its questions */
 const prepMoreLabel = (items, i) => `${PREP_KIND[i.kind] || "Item"} ${items.filter(x => x.kind === i.kind).indexOf(i) + 1}: more`;
+
+/* ---- read */
+async function prepRead() {
+  const r = await api(`profiles/${PROFILE.id}/prep`), j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Couldn't load it (${r.status}).`);
+  PREP = {pid: PROFILE.id, view: j};
+  prepMarks();
+  return j;
+}
+/* Up next's counts: read once for the profile shown (each change's reply keeps it since); offline, none */
+function prepLoad() {
+  if (!PROFILE || (typeof OFFLINE !== "undefined" && OFFLINE.on) || PREP?.pid === PROFILE.id || prepAsking) return;
+  prepAsking = prepRead().catch(() => null).finally(() => { prepAsking = null; });
+}
+const prepAskTag = u => { const n = PREP?.pid === PROFILE?.id ? prepToAsk(prepOf(PREP.view, prepIdent(u))) : 0;
+  return n ? el("span", {class: "up-prep", text: `${n} to ask`}) : null; };
+/* each of Up next's rows (data-up: its place in upFrom's list) with its count as the prep is now */
+function prepMarks() {
+  const up = upFrom(zToday());
+  for (const row of document.querySelectorAll("#ovUpcoming > .up-row[data-up]")) {
+    row.querySelector(":scope > .up-prep")?.remove();
+    const u = up[+row.dataset.up], tag = u ? prepAskTag(u) : null;
+    if (tag) row.append(tag);
+  }
+}
+
+/* ---- the drawer's section: read anew as it opens, drawn once read, if the drawer still shows this appointment */
+function prepPart(u) {
+  const sect = el("section", {class: "prep", "data-state": "loading"}, drawerSect(PREP_HEAD), drawerSkeleton()), at = drawerNow();
+  prepRead().then(() => { if (at === drawerNow() && sect.isConnected) prepDraw(sect, u); }, err => {
+    if (at !== drawerNow() || !sect.isConnected) return;
+    const msg = el("p", {class: "hint prep-msg", role: "status"});
+    sect.replaceChildren(drawerSect(PREP_HEAD), msg); sect.dataset.state = "failed";
+    sayIn(msg, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true);
+  });
+  return sect;
+}
+/* the section from PREP.view; o.focus: a selector in it to focus (else Add a question); o.say, o.bad: said on its line */
+function prepDraw(sect, u, o = {}) {
+  const view = PREP.view, p = prepOf(view, prepIdent(u)), items = p ? p.items : [];
+  const msg = el("p", {class: "hint prep-msg", role: "status"});
+  const adds = el("div", {class: "btns prep-adds"}, ...[["question", "Add a question"], ["note", "Add a note"]].map(([k, text]) =>
+    el("button", {class: "btn needs-server", type: "button", "data-prep-add": k, text, onclick: () => drawerGuard(() => prepAddForm(sect, u, k))})));
+  sect.replaceChildren(drawerSect(PREP_HEAD, items.length ? prepCounts(items) : PREP_EMPTY),
+    ...present(items.length ? el("ul", {class: "prep-list"}, ...items.map(i => prepRow(sect, u, p, items, i, msg))) : null,
+      items.some(i => i.kind === "result") ? note(RANGE_NOTE) : null),   // a result's flag is its report's (overview.js)
+    adds, ...present(view.role === "viewer" ? el("p", {class: "hint", text: PREP_VIEWER}) : null), msg);
+  sect.dataset.state = "ready";
+  if (o.focus) (sect.querySelector(o.focus) || adds.querySelector("button")).focus();
+  if (o.say) sayIn(msg, o.say, !!o.bad);
+  return msg;
+}
+function prepRow(sect, u, p, items, i, msg) {
+  const n = items.filter(x => x.kind === "question").indexOf(i) + 1;
+  const what = i.kind === "question" ? `${n}. ${i.text}` : i.kind === "note" ? `Note: ${i.text}` : prepRefLine(i);
+  return el("li", {class: "prep-item", "data-item": i.id}, el("span", {class: "prep-what", text: what}),
+    ...present(PREP_REF[i.kind] && i.text ? el("span", {class: "prep-own", text: i.text}) : null),
+    el("span", {class: "prep-who", text: i.private ? "Only me" : `Shared · ${i.by}`}),
+    ...present(i.private || PREP.view.role !== "viewer" ? prepMenu(sect, u, p, items, i, msg) : null));
+}
+function prepMenu() { return null; }   // (Task 5)

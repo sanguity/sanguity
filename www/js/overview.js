@@ -108,7 +108,7 @@ function ovToday() {
 /* the appointments from today on, the next first, each saying when ("In 9 days") and opening its details; and the
    visit summary to prepare for the next. A row as the design draws it: a badge with the month over the day, what it
    is, who and where, then when, in ink (not a flag's colour: an ordinary visit). "Scheduled at" under the title only
-   where a row shown doesn't name its place */
+   where a row shown doesn't name its place; and how many questions are left to ask, where it has a visit prep (prep.js) */
 function ovUpcoming() {
   const up = upFrom(zToday());
   if (!up.length) return null;
@@ -118,9 +118,10 @@ function ovUpcoming() {
     el("span", {class: "up-date", "aria-hidden": "true"}, el("small", {text: d.toLocaleDateString(undefined, {month: "short"})}), el("b", {text: d.getDate()})),
     el("span", {class: "n", text: u.title || "Appointment"}),
     [u.who, u.where].some(Boolean) ? el("span", {class: "s", text: [u.who, u.where].filter(Boolean).join(" · ")}) : null,
-    el("span", {class: "r"}, ...keepDates(`${capFirst(inDays(upDay(u)))} · ${upWhen(u)}`)))); });
+    el("span", {class: "r"}, ...keepDates(`${capFirst(inDays(upDay(u)))} · ${upWhen(u)}`)), prepAskTag(u))); });
   if (up.length > FEW) uc.append(el("p", {class: "hint mt-2", text: `${up.length - FEW} more scheduled through ${fmtD(dayTs(upDay(up.at(-1))))}`}));
   uc.append(el("a", {class: "btn mt-3", href: summaryHref()}, "Prepare a visit summary ", icon("arrow-right")));
+  prepLoad();   // the questions left to ask on each row, once read (prep.js, #1668)
   return uc;
 }
 /* an upcoming appointment's details, in the drawer (drawer.js) */
@@ -131,6 +132,7 @@ function openUpcoming(u) {
   const body = drawerHead("visit", u.title || "Appointment", `Upcoming · ${upWhen(u)} · ${inDays(upDay(u))}`), same = JSON.stringify(u);
   drawerStill = () => (DATA.upcoming || []).some(x => JSON.stringify(x) === same);   // its import undone: closed (app.js, #517)
   body.append(...present(drawerFacts([["With", u.who], ["Where", u.where], ["For", u.dx], ["Planned", procs.join(", ")]], "facts")),
+    prepPart(u),   // its visit prep (prep.js, #1668)
     el("div", {class: "btns"}, el("a", {class: "btn", href: summaryHref()}, "Prepare a visit summary ", icon("arrow-right"))),
     el("p", {class: "hint", text: "An appointment the records list as scheduled. The visit summary gathers what changed since the last visit, for this one."}));
   showDrawer();
