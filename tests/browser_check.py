@@ -38112,7 +38112,7 @@ def main():
                   and {"Log a dose", "Upload files", "New share link"} <= {t for g, t in empty if g == "Actions"}
                   and bool({"Dark mode", "Light mode"} & {t for g, t in empty if g == "Actions"})
                   and [t for g, t in empty if g == "Records tabs"] == ["Overview", "Body and activity", "Medications", "Timeline", "Documents", "Labs", "Costs"]
-                  and [t for g, t in empty if g == "Pages"] == ["Sources", "My records' profile", "Settings", "Household", "Getting started"], [js(pal_aria), empty])   # (Household's page, #1669, for an account on two or more profiles, as this one is; Account and Admin in Settings, #991; the profile's page, Sharing before, #1166, by its one name, #1273)
+                  and [t for g, t in empty if g == "Pages"] == ["Sources", "My records' profile", "Settings", "Household", "Getting started", "Help"], [js(pal_aria), empty])   # (Household's page, #1669, for an account on two or more profiles, as this one is; Account and Admin in Settings, #991; the profile's page, Sharing before, #1166, by its one name, #1273)
             page.keyboard.press("Escape")
             check("…Escape closes it, focus back where it was", not js("document.querySelector('dialog.palette').open") and js("document.activeElement.id") == "tab-overview")
             pal_theme = {}
@@ -40062,7 +40062,7 @@ def main():
                 sdb.execute("DELETE FROM activity WHERE actor IN ('own991', 'edit991', 'once991')")   # (their sign-ins)
             share1166 = {"admin": ["People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"],
                          "editor": ["People", "Calendar feed", "Visit summary", "Export everything"], "viewer": ["People", "Calendar feed", "Visit summary"]}
-            want991 = {r: {"profile": (["Household"] if r == "admin" else []) + ["My records' profile", "Emergency card", "Sources", "New profile"], "you": ["Settings", "Getting started", menus991.get(r, {}).get("you", [""] * 3)[2], "Log out"],   # (#1166: the profile's own page)
+            want991 = {r: {"profile": (["Household"] if r == "admin" else []) + ["My records' profile", "Emergency card", "Sources", "New profile"], "you": ["Settings", "Getting started", "Help", menus991.get(r, {}).get("you", [""] * 4)[3], "Log out"],   # (#1166: the profile's own page)
                            "gone": [], "focus": ["Sign-in and security"] * 2,
                            "parts": {"This person": [],   # (#1166: the profile's page's)
                                      "You": ["Sign-in and security", "This device", "Display", "Report a problem"],   # (#1118)
@@ -40077,7 +40077,7 @@ def main():
                   "from the records page opens You with focus on its heading; the sidebar a list per part, named You and Install, "
                   "Install the admin's alone, and Install's routes refused the others (403); the profile's page a list per part, About (Rename or "
                   "delete for owners alone), Dashboard and labs, and Sharing (as the role allows)",
-                  menus991 == want991 and all(menus991[r]["you"][2] in ("Dark mode", "Light mode") for r in menus991), menus991)
+                  menus991 == want991 and all(menus991[r]["you"][3] in ("Dark mode", "Light mode") for r in menus991), menus991)
             check("the profile's Labs and ranges and Insurance cards print no stray \u201cnull\u201d, for an admin, owner, editor and viewer (#1363)",
                   stray1363 == {}, stray1363)
             check("…and with a one-time password to replace, sign-in lands on Settings → Password, focus in it, that card alone with no "
