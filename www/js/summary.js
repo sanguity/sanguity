@@ -1,7 +1,8 @@
 /* Sanguity · the visit summary (#48), on the profile's page (#168, #1166): pick the visit and the "since" point, tick
-   sections, add labs to trend, type questions (kept as your own draft for the profile, #219: saved with the group's
-   bar as any change is, #272, or by downloading the PDF), download the PDF; and the measures the profile ticks at
-   first (#402). The preview beside the choices (#288; under them on a narrower screen) is drawn again as each one
+   sections, add labs to trend, work on the visit's questions and notes (#1668, visit-prep 5: the chosen appointment's
+   visit prep, or with none chosen the general one, drawn by prep.js with this page as its host, SUM_PREP: added,
+   changed, moved and removed in place as in the appointment's drawer; words typed in its form count with the group's
+   bar, #272, whose Save sends them), download the PDF; and the measures the profile ticks at first (#402). The preview beside the choices (#288; under them on a narrower screen) is drawn again as each one
    changes.
    The server builds both the preview and the PDF from the same records (server/summary.py); nothing here is put
    into innerHTML. Follows the page's profile picker (#profile, filled by sharing.js); call() is settings.js's (#1166: its own names SUM_PID and summaryLoad, beside that page's PID and load). */
@@ -16,7 +17,7 @@ const fmtDay = d => d ? fmtD(dayTs(d)) : "";   // a day, in this person's date f
 function chosen() {
   const a = $("#appt").value, s = $("#since").value;
   return {appointment: a === "" ? null : +a, since: s || null, labs: PICKED,
-    sections: [...document.querySelectorAll("#sumSections input:checked")].map(i => i.value), questions: $("#questions").value,
+    sections: [...document.querySelectorAll("#sumSections input:checked")].map(i => i.value),
     leave_out: [...document.querySelectorAll("#sumConds input:not(:checked)")].map(i => i.value)};   // (#1373) by name, never kept
 }
 
@@ -57,38 +58,80 @@ function addLab() {
 $("#labAdd").onclick = addLab;
 $("#labIn").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); addLab(); } });
 
-/* the questions draft (#272): changed and not saved, it's marked so, and #build's data-dirty puts it in the group's
-   bar (sidebar.js), whose Save keeps it (summarySave) and Discard puts the saved one back (summaryDiscard); leaving
-   the page or picking another profile asks first. The PDF keeps it too (the server does, as it makes one). */
-let qSaved = "";
-function qMark() {
-  const dirty = $("#questions").value !== qSaved;
-  $("#questions").closest("section").classList.toggle("set-changed", dirty);
+/* ---------------------------------------------------------------- the visit's questions and notes (#1668, visit-prep 5)
+   prep.js draws them in #sumPrepBody with this page as its host (SUM_PREP): the chosen appointment's prep (its identity,
+   the server's: OPTS.upcoming[n].ident), or with No particular appointment the general one. Read with the summary's
+   options (OPTS.prep), kept as each change's reply comes back. Words typed in its form and not sent are a change: marked
+   so on the card, and #build's data-dirty puts it in the group's bar (sidebar.js), whose Save sends the form
+   (summarySave) and Discard draws the section again as saved (summaryDiscard); leaving the page, picking another profile
+   or another appointment (For) asks first. */
+const PREP_GENERAL_EMPTY = "Nothing yet: questions and notes you add here aren't for a particular appointment.";
+let sumPrepAt = 0;   // the choice drawn (summaryLoad, For): a change answered after another is drawn isn't drawn over it
+const sumPrepU = () => { const a = $("#appt").value; return a === "" || !OPTS?.upcoming[+a] ? null : {ident: OPTS.upcoming[+a].ident}; };
+const sumPrepForm = () => $("#sumPrepBody form");
+const sumPrepTyped = () => { const f = sumPrepForm(); return !!f && f.querySelector("textarea").value !== f.sgWas; };
+function sumPrepMark() {
+  const dirty = sumPrepTyped();
+  $("#sumPrep").classList.toggle("set-changed", dirty);
   if (dirty) $("#build").setAttribute("data-dirty", 1); else $("#build").removeAttribute("data-dirty");
 }
-$("#questions").addEventListener("input", () => { sayIn($("#qMsg"), ""); qMark(); });
-/* the bar's Save: a toast says it, with an Undo that puts the draft before back, if it's still the one saved here */
+/* run, or with words typed in its form, once Discard is chosen (drawer.js's question); after(ran) once answered */
+async function sumPrepGuard(run, after) {
+  if (sumPrepTyped() && !(await ask({title: "Discard your changes?", message: "What you typed or changed here isn't saved.",
+    action: "Discard", cancel: "Keep editing", danger: true}))) { after?.(false); return false; }
+  run(); after?.(true); return true;
+}
+/* one send at a time from a form (drawer.js drawerBusy's way): its form marked as saving until answered -> a function
+   freeing it, or null with one on its way */
+function sumPrepBusy(msg) {
+  const f = msg?.closest?.("form");
+  if (!f) return () => {};
+  if (f.dataset.saving) return null;
+  f.dataset.saving = "1";
+  return () => { delete f.dataset.saving; };
+}
+const sumName = pid => $("#profile").querySelector(`option[value="${pid}"]`)?.textContent.replace(/ \([^)]*\)$/, "") || "";
+const SUM_PREP = {
+  pid: () => SUM_PID, head: line => el("p", {class: "hint prep-line", text: line}), heading: () => $("#sumPrepHd"),
+  empty: u => u ? PREP_EMPTY : PREP_GENERAL_EMPTY,
+  under: (items, u) => {
+    const g = u ? (PREP.view.general?.items || []).length : 0, mine = prepOnlyYours(items);
+    return [mine && el("p", {class: "hint", text: mine}),
+      g && el("p", {class: "hint", text: `You also have ${prepN(g, "question or note", "questions and notes")} not for a particular appointment: choose “No particular appointment” to see them.`})].filter(Boolean);
+  },
+  now: () => sumPrepAt, guard: sumPrepGuard, saved: (f, at) => at === sumPrepAt,
+  forget: () => sumPrepMark(),   // (the summary's own: the form is drawn over next, its mark taken off now)
+  busy: sumPrepBusy, changed: () => { sumPrepMark(); previewSoon(); },
+  away: (said, pid) => toast(`${sumName(pid)}: ${said}`)};   // (#367) answered after another profile was picked
+function sumPrepDraw(o) {
+  PREP_AT = SUM_PREP;
+  if (!PREP || PREP.pid !== SUM_PID) return;
+  prepDraw($("#sumPrepBody"), sumPrepU(), o);
+  sumPrepMark();
+}
+$("#sumPrepBody").addEventListener("input", () => sumPrepMark());
+new MutationObserver(() => sumPrepMark()).observe($("#sumPrepBody"), {childList: true, subtree: true});   // (a form drawn or gone)
+/* For: with words typed in a form, asked first (Keep editing puts the choice back); then drawn for the new choice */
+let apptWas = "";
+$("#appt").addEventListener("change", () => {
+  const to = $("#appt").value;
+  $("#appt").value = apptWas;   // (until it's answered: what's drawn is still for this one)
+  sumPrepGuard(() => { $("#appt").value = apptWas = to; sumPrepAt++; sumPrepDraw(); previewSoon(); });
+});
+/* the bar's Save: the form sent (its add or edit), said in a toast once answered for the profile shown (another's: the
+   host's toast, away); refused, said in the bar as by its field */
 async function summarySave(msg, had) {
-  const pid = SUM_PID, text = $("#questions").value, was = qSaved, name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
-  try { await call(`profiles/${pid}/summary/questions`, "PUT", {text}); }
-  catch (e) {
-    if (SUM_PID !== pid) { toast(`${name}: Your questions aren't saved: ${e.message}`); sayIn(msg, ""); return; }   // another profile shown now (#367)
-    sayIn($("#qMsg"), e.message, true, {say: false}); sayIn(msg, "Your questions aren't saved: " + e.message, true); return;
-  }
-  if (SUM_PID === pid) { qSaved = text; qMark(); sayIn($("#qMsg"), "Saved.", false, {say: false}); if (had) $("#questions").focus({preventScroll: true}); }
-  toast((SUM_PID === pid ? "" : `${name}: `) + "Saved your questions.", {action: "Undo", onAction: async () => {
-    const now = (await call(`profiles/${pid}/summary`)).questions || "";
-    let said = "Your questions were changed since, so they're left as they are.";
-    if (now === text) { await call(`profiles/${pid}/summary/questions`, "PUT", {text: was}); said = "Undone: your questions are as before."; }
-    if (SUM_PID !== pid) { toast(`${name}: ${said}`); return; }   // another profile shown now (#367)
-    if (now === text) { const kept = $("#questions").value !== qSaved; qSaved = was; if (!kept) { $("#questions").value = was; previewSoon(); } qMark(); }
-    sayIn($("#qMsg"), said);
-  }});
+  const f = sumPrepForm(), pid = SUM_PID;
+  if (!f) return;
+  f.requestSubmit();
+  const j = await f.sgSent;
+  if (SUM_PID !== pid) { sayIn(msg, ""); return; }
+  if (j) { toast($("#sumPrepBody .prep-msg")?.textContent || "Saved."); return; }
+  sayIn(msg, f.querySelector(".edit-msg")?.textContent || $("#sumPrepBody .prep-msg")?.textContent || "", true);
+  if (had && f.isConnected) f.querySelector("textarea").focus({preventScroll: true});
 }
 function summaryDiscard() {
-  $("#questions").value = qSaved; qMark(); previewSoon();
-  sayIn($("#qMsg"), "Changes discarded: back as saved.");
-  $("#questions").focus();
+  sumPrepDraw({say: "Changes discarded: back as saved.", focus: "[data-prep-add=question]"});
 }
 
 async function summaryLoad() {
@@ -99,10 +142,12 @@ async function summaryLoad() {
   try { got = await call(`profiles/${pid}/summary`); } catch (e) { if (n === SUM_N) sayIn($("#loadMsg"), e.message, true); return; }
   if (n !== SUM_N) return;   // loaded again since (another profile picked, or this one away and back): that one's drawn
   OPTS = got;
+  PREP_AT = SUM_PREP; sumPrepAt++;
+  prepKeep(++prepAsked, OPTS.prep, pid);   // (#1668) the visit prep as this person sees it, read with the options
   sayIn($("#loadMsg"), OPTS.has_records ? "" : `${OPTS.profile.name} has no records yet, so the summary will be mostly empty.`);
   $("#appt").replaceChildren(...OPTS.upcoming.map((u, i) => el("option", {value: i, text: `${u.title}, ${fmtDay(u.date)}`})),   // with whom: in the preview's For line (#492: cut in the pane)
     el("option", {value: "", text: "No particular appointment"}));
-  $("#appt").value = OPTS.upcoming.length ? "0" : "";
+  $("#appt").value = apptWas = OPTS.upcoming.length ? "0" : "";
   const visits = OPTS.visits;
   $("#since").replaceChildren(...(visits.length
     ? [el("option", {value: "", text: `The last visit (${visits[0].title}, ${fmtDay(visits[0].date)})`}),
@@ -121,7 +166,7 @@ async function summaryLoad() {
   // typing it finds the lab too, addLab)
   $("#sumLabs").replaceChildren(...OPTS.labs.map(l => el("option", {value: l.label, label: looseSame(l.label, l.name) ? null : l.name})));
   PICKED = []; drawPicked();
-  $("#questions").value = qSaved = OPTS.questions || ""; sayIn($("#qMsg"), ""); qMark();
+  sumPrepDraw();
   $("#notice").textContent = OPTS.notice;
   $("#build").hidden = false;
   previewSoon(0);
@@ -211,7 +256,7 @@ function sumFind(s, since, labels) {
       : id === "conditions" ? nOf(s.conditions.current.length + s.conditions.other.length + s.conditions.more, "condition")
       : id === "trends" ? nOf(s.trends.length, "trend") : id === "medications" ? nOf(s.medications.length, "current medication")
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
-      : id === "questions" ? nOf(s.questions.length, "question") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
+      : id === "prep" ? nOf(s.prep.questions.length + s.prep.notes.length + s.prep.mention.length, "question or note", "questions and notes") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
       : (ex => ex ? `${midLabel(labels[id] || id)} (${ex.rows.length})` : null)(s.extra?.find(x => x.id === id));
     if (n) has.push(n);
   }
@@ -233,7 +278,7 @@ function renderPreview(s) {
     el("p", {text: s.for ? [`For: ${s.for.title} on ${fmtDay(s.for.date)}`, s.for.who, s.for.where].filter(Boolean).join(" · ") : "For: no particular appointment"}),   // its place too, as the PDF's (#540)
     el("p", {text: `Since: ${since}${s.since.label ? ` (${s.since.label})` : ""}`}),
     s.fits ? null : el("p", {class: "fitwarn", text: "Not everything fits on two pages; left out: " +
-      Object.entries(s.left_out).map(([k, n]) => `${labels[k] || k}${n ? ` (${n})` : ""}`).join(", ") + ". Untick a section or shorten the questions."}))];
+      Object.entries(s.left_out).map(([k, n]) => `${labels[k] || k}${n ? ` (${n})` : ""}`).join(", ") + ". Untick a section, or remove some questions or notes."}))];
   const none = t => el("p", {class: "muted", text: t});
   // under a table and the charts, what their flags are judged against, as the PDF says it (the server's notes, #752)
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
@@ -282,9 +327,15 @@ function renderPreview(s) {
       // this visit's date in ink, as the others: red is for out of range only (#299)
       parts.push(s.appointments.length ? table(["Date", "Appointment", "With", "Where"], s.appointments.map(r => el("tr", {},
         cell(fmtDay(r.date)), cell(r.title + (r.this ? " (this visit)" : "")), cell(r.who), cell(r.where)))) : none("No upcoming appointments in the records."));
-    } else if (id === "questions") {
-      parts.push(el("h3", {text: `My questions (${s.questions.length})`}));
-      parts.push(s.questions.length ? el("ol", {}, ...s.questions.map(q => el("li", {text: q}))) : none("No questions written down."));
+    } else if (id === "prep") {   // (#1668) the visit's questions (with an answer once asked), notes and what to mention, as the PDF has them
+      const p = s.prep, n = p.questions.length + p.notes.length + p.mention.length;
+      parts.push(el("h3", {text: `Questions and notes (${n})`}));
+      if (!n) { parts.push(none("No questions or notes written down.")); continue; }
+      if (p.questions.length) parts.push(el("ol", {class: "sum-prep"}, ...p.questions.map(q => el("li", {},
+        el("span", {text: q.text}), q.answer ? el("p", {class: "hint", text: "Answer: " + q.answer}) : null))));
+      if (p.notes.length) parts.push(el("h4", {text: "Notes"}), el("ul", {class: "sum-prep"}, ...p.notes.map(x => el("li", {text: x.text}))));
+      if (p.mention.length) parts.push(el("h4", {text: "To mention"}), el("ul", {class: "sum-prep"}, ...p.mention.map(m => el("li", {},
+        prepRefLine(m), m.text ? el("span", {class: "prep-own", text: ": " + m.text}) : null))));
     } else if (s.measures && s.measures[id]) {   // the phone's and watch's measures (#225): lead lines, a table, a note
       // "1,381", as the lead writes it (#531); the server's text as it is (#540: a typed "120,135,140" was rewritten)
       const b = s.measures[id], n = b.total.toLocaleString("en-US");
@@ -320,8 +371,8 @@ function previewFailed(e) {
 let pvKeep = "";
 const inSight = id => { sgFoot(); requestAnimationFrame(() => { const a = document.activeElement; if (a?.id === id) a.scrollIntoView({block: "nearest"}); }); };
 function pvSight() { if (pvKeep) inSight(pvKeep); pvKeep = ""; }
-/* the live preview (#288): any choice changed asks for it again, a moment later (a while longer as questions are
-   typed), only the last asked for drawn; meanwhile it's marked busy (aria-busy, dimmed). A lab being typed in isn't
+/* the live preview (#288): any choice changed asks for it again, a moment later (the visit prep's changes once
+   answered), only the last asked for drawn; meanwhile it's marked busy (aria-busy, dimmed). A lab being typed in isn't
    a choice until it's added. */
 let pvSeq = 0, pvTimer = 0;
 function previewSoon(wait = 300) {
@@ -336,11 +387,11 @@ function previewSoon(wait = 300) {
     finally { if (n === pvSeq) $("#preview").removeAttribute("aria-busy"); }
   }, wait);
 }
-$("#build").addEventListener("change", ev => { if (!["labIn", "questions"].includes(ev.target.id)) { syncConds(); previewSoon(); } });
-$("#build").addEventListener("input", ev => { if (ev.target.id === "questions") previewSoon(700); });
+// (the visit prep's own forms and For have their own: #sumPrepBody's, #appt's above)
+$("#build").addEventListener("change", ev => { if (ev.target.id !== "labIn" && ev.target.id !== "appt" && !ev.target.closest("#sumPrep")) { syncConds(); previewSoon(); } });
 
 /* ---------------------------------------------------------------- download: the PDF is fetched, then saved from memory */
-$("#build").onsubmit = async ev => {
+$("#sumGo").onsubmit = async ev => {
   ev.preventDefault();
   // not disabled while it's made (aria-disabled, as a toast's Undo): focus stays on it (#571: it went to the page)
   const b = $("#download");
@@ -355,7 +406,6 @@ $("#build").onsubmit = async ev => {
     const url = URL.createObjectURL(blob), a = el("a", {href: url, download: name, hidden: true});
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    qSaved = $("#questions").value; qMark();   // the server kept these questions as the draft
     sayIn($("#buildMsg"), `Downloaded ${name}.`);
   } catch (e) { sayIn($("#buildMsg"), e.message, true); }
   finally { b.removeAttribute("aria-disabled"); }
@@ -408,8 +458,8 @@ async function tickSave(st, input) {
 }
 
 /* ---------------------------------------------------------------- follow the profile picker */
-/* sharing.js fills it once it knows who's signed in (and the dates' format, dates.js), then sets its value; with a
-   questions draft not saved, another profile is picked only once you say so (sidebar.js) */
+/* sharing.js fills it once it knows who's signed in (and the dates' format, dates.js), then sets its value; with words
+   typed in a visit prep form not sent, another profile is picked only once you say so (sidebar.js) */
 (() => {
   const sel = $("#profile");
   const pick = () => {
