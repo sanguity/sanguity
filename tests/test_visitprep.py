@@ -819,6 +819,23 @@ class DraftLines(RouteCase):   # visit-prep 5 (#1668): a moved questions draft r
         self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_ITEM), "a line the draft hasn't")
         self.assertIsInstance(self.body(), str, "and nothing unfolded")
 
+    def test_a_line_edited_after_its_draft_was_unfolded_elsewhere_is_stale(self):   # (review: a second tab of the writer's)
+        """The writer's words for a draft line sent after another of their pages wrote the draft out as items: 409
+        CHANGED (the page keeps what was typed and offers Load it again), never a 404 that drops the words; anyone
+        else still finds nothing there; nothing written."""
+        rev = next(i["rev"] for i in self.general("lee") if i["id"] == self.line(1))
+        r = self.call("lee", "PUT", f"/general/items/{self.line(0)}", json={"state": "asked"})   # (the other tab's change)
+        self.assertEqual(r.status_code, 200, r.text)
+        before = [tuple(x) for x in DB.execute("SELECT * FROM visit_prep_items ORDER BY id")]
+        r = self.call("lee", "PUT", f"/general/items/{self.line(1)}", json={"text": "Typed in the first tab (fictional)", "was": rev})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, stale.CHANGED))
+        r = self.call("robin", "PUT", f"/general/items/{self.line(1)}", json={"text": "x", "was": rev})
+        self.assertEqual((r.status_code, r.json()), (404, {"detail": visitprep.NO_ITEM}), "another's: still not there")
+        for far in (-(2 ** 63) * visitprep.DRAFT_STEP - 5, -(10 ** 40)):   # (no row id SQLite could hold: not there)
+            r = self.call("lee", "PUT", f"/general/items/{far}", json={"text": "x", "was": rev})
+            self.assertEqual((r.status_code, r.json()), (404, {"detail": visitprep.NO_ITEM}), far)
+        self.assertEqual([tuple(x) for x in DB.execute("SELECT * FROM visit_prep_items ORDER BY id")], before)
+
     def test_a_virtual_id_in_an_appointments_prep_is_404(self):
         a = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
         for method, body in (("PUT", {"state": "asked"}), ("DELETE", None)):
