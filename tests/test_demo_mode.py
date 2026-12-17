@@ -144,7 +144,7 @@ class Table(unittest.TestCase):
         self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 42: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 23
-        self.assertEqual(len(by(rp.HIDDEN)), 219)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes
+        self.assertEqual(len(by(rp.HIDDEN)), 221)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766), a visit prep moved or removed (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): two HIDDEN prep routes
         self.assertLessEqual({("GET", "/api/profiles/{pid}/look"), ("GET", "/api/profiles/{pid}/look/count")}, by(rp.HIDDEN),
                              "Waiting for you is an editor's (demo-mode §5.3)")
 
