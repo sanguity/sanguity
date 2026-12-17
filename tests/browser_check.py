@@ -3228,6 +3228,47 @@ def prep_pull_check(browser, base, cookies, check):
         pg.click("#dbody form.prep-pull button:text-is('Cancel')")
         check("…a box ticked, then an item's Edit: the drawer asks first, and Keep editing keeps the list with the follow-up still ticked",
               asked[0] == "Discard your changes?" and kept == [True, True, False], [asked, kept])
+        # the visit summary's card (Sharing → Visit summary): the same list, its ticks a change the group's bar saves
+        def load(p):
+            p.goto("about:blank")
+            p.goto(base + "/sharing.html?profile=1#summary")
+            p.wait_for_function("SUM_PID === 1 && !document.getElementById('build').hidden && document.querySelector('#sumPrepBody[data-state=ready]')", timeout=20000)
+
+        def choose(p, title):   # the For select's choice by its words (None: No particular appointment), as prep_summary_check
+            v = p.evaluate("t => t === null ? '' : [...document.querySelectorAll('#appt option')].find(o => o.textContent.startsWith(t))?.value ?? null", title)
+            p.select_option("#appt", v)
+            p.wait_for_timeout(200)
+
+        reqs.clear()
+        load(pg)
+        choose(pg, T)
+        offered = [js("document.querySelector('#sumPrep [data-prep-pull]')?.checkVisibility() ?? false"), pulls()]
+        pull(pg, "#sumPrep")
+        got, rows = js(LIST, "#sumPrep"), js(ROWS, "#sumPrep")
+        marked = [r[4] for r in rows if RASH in r[0] or "Ferritin 12 ng/mL" in r[0]]
+        tick(pg, FU, "#sumPrep")
+        pg.wait_for_timeout(200)
+        bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n')?.textContent, document.getElementById('build').hasAttribute('data-dirty')]")
+        serious, _ = axe_check(pg, "Visit summary, Add from since the last visit")
+        pg.click("#setBar button:text-is('Save')")
+        pg.wait_for_function(f"[...document.querySelectorAll('#sumPrep .prep-what')].some(s => s.textContent.startsWith({json6.dumps('Follow-up · ' + FU + ' · by ')}))", timeout=15000)
+        pg.wait_for_selector("#setBar", state="hidden", timeout=10000)
+        pg.wait_for_timeout(300)
+        toast6 = js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text')?.textContent")
+        check("…on the visit summary's Questions and notes for this visit too: offered, nothing read for it as the page loads; its list "
+              "the drawer's, those added there Already added; a box ticked is one change in the group's bar, whose Save adds it, “1 added.”",
+              offered == [True, []] and got and got[1] == [f"Journal since {D}", f"Results since {D}", "Open follow-ups"]
+              and marked == ["Already added", "Already added"] and bar == [False, "1 change", True] and toast6 == "1 added.",
+              [offered, got, marked, bar, toast6])
+        check("…axe finds nothing serious in the card's list", not serious, serious)
+        reqs.clear()
+        choose(pg, None)
+        pull(pg, "#sumPrep")
+        general = [(m, re.sub(r"^.*?/api/", "/api/", u)) for m, u in pulls()]
+        since = js(LIST, "#sumPrep")[0]
+        pg.click("#sumPrep form.prep-pull button:text-is('Cancel')")
+        check("…No particular appointment: the list is the general prep's (GET …/prep/general/candidates), from today's since point",
+              general == [("GET", "/api/profiles/1/prep/general/candidates")] and since == f"Since the last visit in the records, on {D}.", [general, since])
     finally:
         try:
             if made["imp"]:
