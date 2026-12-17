@@ -51,9 +51,9 @@ who saw it) moved into visit prep at schema step 68, each its writer's own.
 Sanguity shows what the records say. The summary doesn't interpret anything, and carries the "not medical advice"
 notice on every page.
 """
-import contextlib, contextvars, datetime, json, math, re
+import contextlib, contextvars, datetime, math, re
 
-from . import clock, crypto, db as dbm, family, measures, pdfdoc, problems, ranges, records, settings, units
+from . import clock, family, measures, pdfdoc, problems, ranges, records, settings, units
 from .importers import common
 
 SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
@@ -64,8 +64,7 @@ NOTICE = ("Made by Sanguity from your own records. This isn't medical advice: it
           "(or, for a result whose report gives none, a range set in Settings, marked as such). "
           "Your care team interprets them in context.")
 SETTINGS_NOTE = "(settings): a range from settings, set by you for results whose report gives none; not from the lab."
-QUESTIONS_KEY = "summary.questions"
-MAX_QUESTIONS, MAX_QUESTION_TEXT, MAX_PICKED = 30, 4000, 20
+MAX_QUESTIONS, MAX_QUESTION_TEXT, MAX_PICKED = 30, 4000, 20   # (MAX_QUESTION_TEXT: the bound on an old page's ignored questions)
 MAX_PAGES = 2
 # (#1373) the conditions the person leaves out of one summary (never kept): at most so many names, each so long; the
 # not-active conditions listed at most so many, the rest counted
@@ -121,41 +120,7 @@ def dated(s):
         _DATES.reset(token)
 
 
-# ---------------------------------------------------------------- the questions draft
-
-def questions(db, pid, uid):
-    """This person's own draft for the profile (#219)."""
-    r = db.execute("SELECT sealed FROM summary_drafts WHERE profile_id=? AND user_id=?", (pid, uid)).fetchone()
-    if not r:
-        return ""
-    try:
-        return json.loads(crypto.dec(r["sealed"])) or ""
-    except (ValueError, TypeError):
-        return ""
-
-
-def clean_questions(text):
-    if text is None:
-        return ""
-    if not isinstance(text, str):
-        raise SummaryError("The questions must be text.")
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    if len(text) > MAX_QUESTION_TEXT:
-        raise SummaryError(f"The questions are too long (at most {MAX_QUESTION_TEXT} characters).")
-    return text
-
-
-def save_questions(db, pid, uid, text):
-    """Keep this person's draft for the profile (call inside a transaction). Empty text removes it."""
-    text = clean_questions(text)
-    if not text.strip():
-        db.execute("DELETE FROM summary_drafts WHERE profile_id=? AND user_id=?", (pid, uid))
-        return ""
-    db.execute("""INSERT INTO summary_drafts(profile_id, user_id, sealed, changed) VALUES(?, ?, ?, ?)
-                  ON CONFLICT(profile_id, user_id) DO UPDATE SET sealed=excluded.sealed, changed=excluded.changed""",
-               (pid, uid, crypto.enc(json.dumps(text, ensure_ascii=False)), dbm.now()))
-    return text
-
+# ---------------------------------------------------------------- a questions draft's lines (visit prep reads a moved one)
 
 def question_list(text, most=MAX_QUESTIONS):
     """The draft as a list of questions: one per line, any bullet or number in front taken off; at most `most` (None:

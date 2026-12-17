@@ -1,22 +1,24 @@
 """The visit summary (#48; summary.py builds it, pdfdoc.py writes the PDF).
 
-  GET  /api/profiles/{pid}/summary               what the page offers: upcoming appointments, past visits, labs,
-                                                 the key labs, the sections and your questions draft
-  PUT  /api/profiles/{pid}/summary/questions     {"text"}: keep your own questions draft (empty removes it)
-  POST /api/profiles/{pid}/summary/preview       {appointment, since, sections, labs, questions, leave_out}: the
+  GET  /api/profiles/{pid}/summary               what the page offers: upcoming appointments (each with its
+                                                 identity), past visits, labs, the key labs, the sections and the
+                                                 visit prep as you see it (prep: visitprep.view, #1668)
+  POST /api/profiles/{pid}/summary/preview       {appointment, since, sections, labs, leave_out}: the
                                                  summary as JSON, with how many pages it takes and what didn't fit;
                                                  leave_out the names of conditions to leave out of it (#1373: at most
                                                  200, each 300 characters; never kept)
-  POST /api/profiles/{pid}/summary/pdf           the same, as a PDF download; keeps the questions as the draft too
+  POST /api/profiles/{pid}/summary/pdf           the same, as a PDF download
   POST /api/profiles/{pid}/summary/lab-day       {day, charts, more, span}: a PDF of one day's lab results (#1258,
                                                  labday.py), made from the lab day's drawer: day YYYY-MM-DD, charts
                                                  the day's labs ticked for a history chart, more other labs to chart
                                                  too, span "6m", "1y", "2y" (the default), "5y" or "all"
 
 Everyone a profile is shared with may make one, viewers included: it's the records they can already read, put on
-paper, and the questions are a draft for the visit, not part of the records: each person's own (#219). Each PDF made is logged on the
-profile's activity log ("summary": the sections, dates and counts, never the questions, a condition's name or any
-result: how many conditions were left out is a count, #1373). The PDF is
+paper, and the visit prep's questions and notes as they see them (visitprep.print_rows: shared ones and their own
+"Only me" ones, never anyone else's, #1668; the old questions drafts, #219, moved into visit prep at schema step 68,
+and their route went). Each PDF made is logged on the
+profile's activity log ("summary": the sections, dates and counts, never the questions, notes, a condition's name or
+any result: how many conditions were left out is a count, #1373). The PDF is
 made in memory and streamed: nothing is written to disk, and it isn't cached (no-store, as every API answer). A lab
 day's PDF is the same records too (viewers make it as well), made in memory the same way, and logged as "summary"
 with "kind": "lab-day" (the day, how many results and charts and the span: never a lab's name or a value).
@@ -34,16 +36,12 @@ router = APIRouter()
 summary.register_section(*cycle_tracking.SUMMARY_SECTION, cycle_tracking.summary_rows)
 
 
-class Draft(BaseModel):
-    text: str = Field("", max_length=summary.MAX_QUESTION_TEXT)
-
-
 class Options(BaseModel):
     appointment: Optional[int] = None
     since: Optional[str] = Field(None, max_length=10)
     sections: List[str] = Field(default_factory=list, max_length=30)
     labs: List[str] = Field(default_factory=list, max_length=summary.MAX_PICKED)
-    questions: str = Field("", max_length=summary.MAX_QUESTION_TEXT)
+    questions: Optional[str] = Field(None, max_length=summary.MAX_QUESTION_TEXT)   # (visit-prep 5) ignored: the questions are the visit prep's (an old page, docker_smoke.py, sends it)
     # (#1373) conditions to leave out of this summary, by name: never kept
     leave_out: List[Annotated[str, Field(max_length=summary.MAX_LEAVE_OUT_NAME)]] = Field(default_factory=list, max_length=summary.MAX_LEAVE_OUT)
 
@@ -81,17 +79,6 @@ def summary_options(pid: int, s=Depends(user), db=Depends(get_db)):
     return {"profile": {"id": pid, "name": _name(db, pid)}, "role": role, **opts}
 
 
-@router.put("/api/profiles/{pid}/summary/questions")
-def keep_questions(pid: int, body: Draft, s=Depends(user), db=Depends(get_db)):
-    need(db, s, pid, "viewer")
-    try:
-        with dbm.transaction(db):
-            text = summary.save_questions(db, pid, s["id"], body.text)
-    except summary.SummaryError as e:
-        raise HTTPException(400, str(e)) from None
-    return {"questions": text}
-
-
 @router.post("/api/profiles/{pid}/summary/preview")
 def preview(pid: int, body: Options, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
@@ -105,9 +92,8 @@ def make_pdf(pid: int, body: Options, request: Request, s=Depends(user), db=Depe
     need(db, s, pid, "viewer")
     out = _build(db, s, pid, body)
     pdf, fit = summary.render(out)
-    if not config.DEMO:   # (#1176) in the demo the questions are in the PDF from the body; they aren't kept
+    if not config.DEMO:   # (#1176) not logged in the demo
         with dbm.transaction(db):
-            summary.save_questions(db, pid, s["id"], body.questions)
             activity.log(db, "summary", s, pid, {"sections": out["sections"], "since": out["since"]["date"],
                                                  "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
                                                  "prep": summary._count(out, "prep"),   # (#1668) a count, never words
