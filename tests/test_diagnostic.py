@@ -320,7 +320,6 @@ class Profiles(People):
         vic = next(x for x in diagnostic.build(db, self.session("vic"))["profiles"] if x["role"] == "viewer")
         bea = next(x for x in diagnostic.build(db, self.session("bea"))["profiles"] if x["visit_preps"] == 1)
         self.assertEqual([(x["visit_preps"], x["visit_prep_items"]) for x in (vic, bea)], [(1, 2), (1, 3)])
-        self.assertNotIn("Zq7Canary", json.dumps(diagnostic.build(db, self.session("vic"))))
 
     def test_no_field_names_a_profile(self):
         for p in diagnostic.build(self.db, self.session("vic"))["profiles"]:

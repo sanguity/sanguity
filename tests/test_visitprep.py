@@ -158,14 +158,12 @@ class Schema(unittest.TestCase):
         self.assertEqual((ids(), [r[0] for r in x("SELECT id FROM visit_preps")]), ({there}, [q]), "a profile takes both")
 
 
-
 # ---------------------------------------------------------------- encrypted at rest
 
 class AtRest(unittest.TestCase):
     def test_both_bodies_are_in_the_list(self):
         self.assertIn(("visit_preps", "id", "body"), atrest.FIELDS)
         self.assertIn(("visit_prep_items", "id", "body"), atrest.FIELDS)
-
 
 
 # ---------------------------------------------------------------- preps(): who sees which items, status
@@ -275,7 +273,6 @@ class Preps(unittest.TestCase):
         atrest.seal_everything(DB)
         self.assertTrue(DB.execute("SELECT body FROM visit_prep_items").fetchone()[0].startswith(crypto.FIELD))
         self.assertEqual([i["text"] for i in visitprep.preps(DB, PID, UID["robin"], T)["general"]["items"]], ["Plain before (fictional)"])
-
 
 
 # ---------------------------------------------------------------- references read live from the records
