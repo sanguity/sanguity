@@ -6,7 +6,10 @@
    every change's reply is the profile's visit prep as this person sees it, drawn again where it is. Read from GET
    …/prep as Up next is drawn and as a drawer opens: never kept offline (offline.js keeps only the records), never part
    of the records. A referenced record reads as the records have it now (visitprep._resolve), a result's flag its
-   report's own (#752). Plain script, loaded by index.html after requests.js; all files share one global scope. */
+   report's own (#752). The same section is drawn on the visit summary page too (summary.js sets PREP_AT, its host,
+   visit-prep 5): the chosen appointment's prep there, or with none chosen the general one ("not for a particular
+   appointment"). Plain script, loaded by index.html after requests.js and by sharing.html before summary.js; all files
+   share one global scope. */
 "use strict";
 const PREP_KIND = {question: "Question", note: "Note", journal: "Journal entry", result: "Lab result", followup: "Follow-up"};
 const PREP_REF = {journal: "Journal", result: "Result", followup: "Follow-up"};
@@ -16,7 +19,7 @@ const PREP_ONLY = "No one else who can see this profile sees it, owners included
 const PREP_VIEWER = "What you add here is only yours: no one else sees it.";
 let PREP = null;          // {pid, view}: GET …/prep's reply ({role, only_me, general, preps}) for the profile shown
 let prepAsking = null;    // that read on its way, from Up next
-let prepBusy = null;      // a change from the drawer on its way (its promise): the next waits for it, one at a time
+let prepBusy = null;      // a change from the section on its way (its promise): the next waits for it, one at a time
 let prepAsked = 0, prepHeld = 0;   // each read and change numbered as it starts; the latest one answered is the view kept
 
 /* ---- read alone (tests/test_visitprep.py PageReads runs these in node) */
@@ -32,6 +35,15 @@ function prepCounts(items) {
   const q = items.filter(i => i.kind === "question").length, n = items.filter(i => i.kind === "note").length, r = items.length - q - n;
   return [q && prepN(q, "question"), n && prepN(n, "note"), r && `${r} to mention`].filter(Boolean).join(" · ");
 }
+/* the prep a host draws: the appointment's (u: an upcoming item, or {ident} as the visit summary lists it), else, u
+   null, the general one, which has no row ({id: "general"}: the item routes' path) */
+const prepKey = u => u.ident ?? prepIdent(u);
+const prepWhich = (view, u) => u ? prepOf(view, prepKey(u)) : {id: "general", items: view?.general?.items || []};
+/* the visit summary's line under the list: how many of them only this person sees, and that only their summary prints them */
+function prepOnlyYours(items) {
+  const n = items.filter(i => i.private).length;
+  return n ? `${n} of these ${n === 1 ? "is" : "are"} only yours; ${n === 1 ? "it prints" : "they print"} on your summary, not anyone else's.` : null;
+}
 /* a reference's line, as the records have it now: its kind, day and what it is; the server's words when it's gone */
 function prepRefLine(i) {
   const k = PREP_REF[i.kind] || "Record", t = i.target, day = d => d ? fmtD(dayTs(d)) : "";
@@ -43,16 +55,34 @@ function prepRefLine(i) {
 /* an item's ⋯ button's name, "Question 2: more": each kind counted on its own, as the list numbers its questions */
 const prepMoreLabel = (items, i) => `${PREP_KIND[i.kind] || "Item"} ${items.filter(x => x.kind === i.kind).indexOf(i) + 1}: more`;
 
+/* ---- where the section is drawn (a host): the appointment's drawer (this default, overview.js) or the visit
+   summary's card (summary.js SUM_PREP); each a function, read as it's called. pid: the profile shown; head(line): the
+   section's heading and its line; heading(sect): what takes focus as the section's heading; empty(u): the line with
+   nothing in it; under(items, u): what goes under the list; now(): what the host shows (a save's answer is drawn only
+   while it's the same); guard(run, after): run, asking first where words are typed in a form; forget(x): the form x is
+   in, no longer a change; saved(form, at): forgotten, and whether the host still shows what it was sent from; busy(msg):
+   its form marked as saving (a function freeing it, or null with one on its way); changed(): the view kept changed;
+   away(said, pid): a change answered after another profile was shown */
+const PREP_DRAWER = {
+  pid: () => PROFILE?.id, head: line => drawerSect(PREP_HEAD, line), heading: sect => sect.querySelector("h4"),
+  empty: () => PREP_EMPTY, under: items => items.some(i => i.kind === "result") ? [note(RANGE_NOTE)] : [],   // a result's flag is its report's (overview.js)
+  now: () => drawerNow(), guard: (run, after) => drawerGuard(run, after), saved: (f, at) => drawerSaved(f, at),
+  forget: x => drawerForget(x),   // (the host's own: drawer.js forgets the form x is in, saved or its Cancel pressed)
+  busy: msg => drawerBusy(msg), changed: () => prepMarks(), away: () => {}};
+let PREP_AT = PREP_DRAWER;
+
 /* ---- read */
 async function prepRead() {
-  const n = ++prepAsked, r = await api(`profiles/${PROFILE.id}/prep`), j = await r.json().catch(() => ({}));
+  const pid = PREP_AT.pid(), n = ++prepAsked, r = await api(`profiles/${pid}/prep`), j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Couldn't load the visit prep (${r.status}).`);
-  return prepKeep(n, j);
+  return prepKeep(n, j, pid);
 }
-/* a reply (n: its number as it started) kept unless one started after it was kept first: an older read landing last
-   (Up next's, on its way as the drawer saved a change) never puts back the prep as it was. -> the view kept */
-function prepKeep(n, view) {
-  if (n > prepHeld) { prepHeld = n; PREP = {pid: PROFILE.id, view}; prepMarks(); }
+/* a reply (n: its number as it started; pid: the profile it's of) kept unless one started after it was kept first:
+   an older read landing last (Up next's, on its way as the drawer saved a change) never puts back the prep as it was;
+   nor one of a profile no longer shown. -> the view kept (that reply, for another profile's) */
+function prepKeep(n, view, pid = PREP_AT.pid()) {
+  if (pid !== PREP_AT.pid()) return view;
+  if (n > prepHeld) { prepHeld = n; PREP = {pid, view}; PREP_AT.changed(); }
   return PREP.view;
 }
 /* Up next's counts: read once for the profile shown (each change's reply keeps it since); offline, none */
@@ -86,16 +116,16 @@ function prepPart(u) {
 /* the section from PREP.view; o.focus: a selector in it to focus (else Add a question; "head": its heading, as after a
    refusal that leaves nothing of what was focused); o.say, o.bad: said on its line */
 function prepDraw(sect, u, o = {}) {
-  const view = PREP.view, p = prepOf(view, prepIdent(u)), items = p ? p.items : [];
+  const view = PREP.view, p = prepWhich(view, u), items = p ? p.items : [];
   const msg = el("p", {class: "hint prep-msg", role: "status"});
   const adds = el("div", {class: "btns prep-adds"}, ...[["question", "Add a question"], ["note", "Add a note"]].map(([k, text]) =>
-    el("button", {class: "btn needs-server", type: "button", "data-prep-add": k, text, onclick: () => drawerGuard(() => prepAddForm(sect, u, k))})));
-  sect.replaceChildren(drawerSect(PREP_HEAD, items.length ? prepCounts(items) : PREP_EMPTY),
+    el("button", {class: "btn needs-server", type: "button", "data-prep-add": k, text, onclick: () => PREP_AT.guard(() => prepAddForm(sect, u, k))})));
+  sect.replaceChildren(PREP_AT.head(items.length ? prepCounts(items) : PREP_AT.empty(u)),
     ...present(items.length ? el("ul", {class: "prep-list"}, ...items.map(i => prepRow(sect, u, p, items, i, msg))) : null,
-      items.some(i => i.kind === "result") ? note(RANGE_NOTE) : null),   // a result's flag is its report's (overview.js)
+      ...PREP_AT.under(items, u)),
     adds, ...present(view.role === "viewer" ? el("p", {class: "hint", text: PREP_VIEWER}) : null), msg);
   sect.dataset.state = "ready";
-  if (o.focus === "head") { const h = sect.querySelector("h4"); h.tabIndex = -1; h.focus(); }
+  if (o.focus === "head") { const h = PREP_AT.heading(sect); h.tabIndex = -1; h.focus(); }
   else if (o.focus) (sect.querySelector(o.focus) || adds.querySelector("button")).focus();
   if (o.say) sayIn(msg, o.say, !!o.bad);
   return msg;
@@ -111,25 +141,28 @@ function prepRow(sect, u, p, items, i, msg) {
 /* an item's ⋯ (util.js rowMenu: SgNav.menu, the keyboard's arrows and Escape), named for it ("Question 2: more") */
 function prepMenu(sect, u, p, items, i, msg) {
   const at = items.indexOf(i), editor = PREP.view.role !== "viewer", me = `[data-item="${i.id}"] [data-act=prep-more]`;
-  // each redraws the section: a form there with words typed in asks first (drawerGuard); body: a function, read as
+  // each redraws the section: a form there with words typed in asks first (the host's guard); body: a function, read as
   // it's sent (after a change before it: its place as that left it)
-  const put = (body, say) => () => drawerGuard(() => prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, body, {focus: me, say}));
-  const place = d => () => { const its = prepOf(PREP.view, prepIdent(u))?.items || items, x = its.find(y => y.id === i.id) || i;
+  // (a moved draft's line has an id of its own once changed: the reply's id)
+  const put = (body, say) => () => PREP_AT.guard(() => prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, body,
+    {focus: j => `[data-item="${j.id ?? i.id}"] [data-act=prep-more]`, say}));
+  const place = d => () => { const its = prepWhich(PREP.view, u)?.items || items, x = its.find(y => y.id === i.id) || i;
     return {position: Math.min(Math.max(x.position + d, 0), its.length - 1)}; };
   return rowMenu(prepMoreLabel(items, i), [
-    {text: "Edit", run: () => drawerGuard(() => prepEditForm(sect, u, i))},
+    {text: "Edit", run: () => PREP_AT.guard(() => prepEditForm(sect, u, i))},
     at > 0 && {text: "Move up", run: put(place(-1), "Moved up.")},
     at < items.length - 1 && {text: "Move down", run: put(place(1), "Moved down.")},
     i.private && editor && {text: "Make it shared", run: put({private: false}, "Now shared with everyone who can see this profile.")},
     !i.private && i.mine && {text: "Make it only mine", run: put({private: true}, "Now only yours.")},
-    {text: "Remove", danger: true, run: () => drawerGuard(() => prepRemove(sect, u, p, items, i, msg))},
+    {text: "Remove", danger: true, run: () => PREP_AT.guard(() => prepRemove(sect, u, p, items, i, msg))},
   ].filter(Boolean), "prep-more", "prep-more");   // (a null would be rowMenu's line between two)
 }
 
 /* ---- changes: one at a time, a second (another item's menu, a toast's Undo) sent once the first is answered, never
-   dropped; the reply put in PREP and Up next. body: or a function giving it as it's sent. -> the reply, {refused,
-   said}, or null (unreachable: said in msg) */
-async function prepSend(method, path, body, msg) {
+   dropped; the reply put in PREP and Up next. body: or a function giving it as it's sent; pid: the profile it's sent
+   for (the one shown as it was asked: never another picked while it waited). -> the reply, {refused, said}, or null
+   (unreachable: said in msg) */
+async function prepSend(method, path, body, msg, pid = PREP_AT.pid()) {
   const before = prepBusy;
   let done;
   prepBusy = new Promise(r => { done = r; });
@@ -139,10 +172,10 @@ async function prepSend(method, path, body, msg) {
     sayIn(msg, "Saving…");
     const n = ++prepAsked, b = typeof body === "function" ? body() : body;
     let r, j;
-    try { r = await api(`profiles/${PROFILE.id}/prep${path}`, {method, body: b ? JSON.stringify(b) : undefined}); j = await r.json().catch(() => ({})); }
+    try { r = await api(`profiles/${pid}/prep${path}`, {method, body: b ? JSON.stringify(b) : undefined}); j = await r.json().catch(() => ({})); }
     catch (err) { sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
     if (!r.ok) return {refused: r.status, said: typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`};
-    prepKeep(n, j);
+    prepKeep(n, j, pid);
     return j;
   } finally {
     done();
@@ -152,20 +185,27 @@ async function prepSend(method, path, body, msg) {
 /* a change from the section, drawn again where the drawer still shows it (o: prepDraw's focus and words; o.focus a
    function of the reply too). Refused: by its field (msg), or, for an item gone since this page read it (404: removed
    by someone, or on another page), the section read again and drawn with the server's words; a page older than the item
-   (409, #1563) says so with Load it again (o.again). o.form: the form it's sent from; o.draw false: nothing drawn. */
+   (409, #1563) says so with Load it again (o.again). o.form: the form it's sent from; o.draw false: nothing drawn;
+   o.pid: the profile it's for (else the one shown now). Answered with another profile shown: said by the host (away). */
 async function prepChange(sect, u, msg, method, path, body, o = {}) {
-  const at = drawerNow(), j = await prepSend(method, path, body, msg), here = () => at === drawerNow() && sect.isConnected;
+  const pid = o.pid ?? PREP_AT.pid(), at = PREP_AT.now(), here = () => at === PREP_AT.now() && sect.isConnected;
+  const j = await prepSend(method, path, body, msg, pid);
+  if (j && PREP_AT.pid() !== pid) {   // (#367) another profile shown now: said in a toast, nothing drawn
+    const said = j.refused ? j.said : o.say;
+    if (said) PREP_AT.away(said, pid);
+    return j.refused ? null : j;
+  }
   if (!j) return null;
   if (j.refused === 404) {
     await prepRead().catch(() => null);
-    if (here()) { if (o.form) drawerForget(o.form);   // (gone: nothing left to save it to)
+    if (here()) { if (o.form) PREP_AT.forget(o.form);   // (gone: nothing left to save it to)
       prepDraw(sect, u, {say: j.said, bad: true, focus: "head"}); }   // (what was focused is gone: the section's heading, its words under it)
     return null;
   }
   if (j.refused === 409 && o.again) { prepStale(msg, j.said, o.again); return null; }
   if (j.refused) { sayIn(msg, j.said, true); return null; }
   if (o.draw === false) return j;
-  if (o.form ? drawerSaved(o.form, at) && sect.isConnected : here())
+  if (o.form ? PREP_AT.saved(o.form, at) && sect.isConnected : here())
     prepDraw(sect, u, {...o, focus: typeof o.focus === "function" ? o.focus(j) : o.focus});
   return j;
 }
@@ -173,65 +213,76 @@ async function prepChange(sect, u, msg, method, path, body, o = {}) {
 function prepStale(msg, said, again) {
   sayIn(msg, [said + " What you typed here isn't kept when you do. ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
     try { await prepRead(); } catch (err) { sayIn(msg, err.message, true); return; }
-    drawerForget(msg);   // (drawn over by its own button: not asked)
+    PREP_AT.forget(msg);   // (drawn over by its own button: not asked)
     again();
   }})], true);
 }
-/* a form for an item's words: its label, a textarea said with its own message line, extra (the Only me tick) */
+/* a form for an item's words: its label, a textarea said with its own message line, extra (the Only me tick); sgWas:
+   its words as drawn (the visit summary's bar counts it changed from them); sgSent: a submit's answer (the bar's Save
+   waits on it): the reply, or null */
 function prepForm(label, value, submit, cancel, extra = []) {
   const uid = uidNext(), msg = el("p", {class: "hint edit-msg", id: `prep-msg-${uid}`, role: "status"});
   const text = el("textarea", {id: `prep-text-${uid}`, rows: 3, "aria-describedby": msg.id});   // (no maxlength: past 1,000 characters the server says so, by the field, not a cut unsaid)
   text.value = value;
   const form = el("form", {class: "jform prep-form", novalidate: true}, el("div", {class: "jfield"}, el("label", {for: text.id, text: label}), text), ...extra,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: submit}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); cancel(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { PREP_AT.forget(ev.target); cancel(); }})), msg);   // (Cancel: what's typed is given up, the host's)
+  form.sgWas = value;
   return {form, text, msg};
 }
 function prepAddForm(sect, u, kind) {
-  prepDraw(sect, u);   // (another form there given up: asked first, drawerGuard)
+  prepDraw(sect, u);   // (another form there given up: asked first, the host's guard)
   const view = PREP.view, q = kind === "question", id = uidNext();
   const only = view.role === "viewer" ? null : el("input", {type: "checkbox", id: `prep-only-${id}`, "data-prep-only": "", checked: view.only_me || null,
     "aria-describedby": `prep-onlyh-${id}`});
   const {form, text, msg} = prepForm(q ? "Question" : "Note", "", q ? "Add question" : "Add note",
     () => prepDraw(sect, u, {focus: `[data-prep-add=${kind}]`}),
     only ? [el("div", {class: "btns"}, el("label", {class: "toggle"}, only, "Only me")), el("p", {class: "hint", id: `prep-onlyh-${id}`, text: PREP_ONLY})] : []);
-  form.onsubmit = async ev => {
+  form.onsubmit = ev => {
     ev.preventDefault();
-    if (!text.value.trim()) { sayIn(msg, q ? "Write the question first." : "Write the note first.", true); text.focus(); return; }   // (visitprep._text's words)
-    const free = drawerBusy(msg);   // (a second press while it's on its way: not added twice)
-    if (!free) return;
-    let j = null;
-    try {
-      let p = prepOf(PREP.view, prepIdent(u));
-      if (!p) {   // its prep made first (once: a second ask is the same one)
-        const made = await prepChange(sect, u, msg, "POST", "", {appt_ident: prepIdent(u)}, {draw: false});
-        if (!made) return;
-        p = {id: made.id};
-      }
-      j = await prepChange(sect, u, msg, "POST", `/${p.id}/items`, {kind, text: text.value, private: only ? only.checked : true},
-        {form, focus: `[data-prep-add=${kind}]`, say: q ? "Question added." : "Note added."});
-    } finally { free(); }
-    if (!j && form.isConnected) text.focus();
+    form.sgSent = (async () => {
+      if (!text.value.trim()) { sayIn(msg, q ? "Write the question first." : "Write the note first.", true); text.focus(); return null; }   // (visitprep._text's words)
+      const free = PREP_AT.busy(msg);   // (a second press while it's on its way: not added twice)
+      if (!free) return null;
+      const pid = PREP_AT.pid();   // (the profile shown as it's asked: both steps go to it)
+      let j = null;
+      try {
+        let p = prepWhich(PREP.view, u);
+        if (!p) {   // an appointment's prep made first (once: a second ask is the same one); the general one has no row
+          const made = await prepChange(sect, u, msg, "POST", "", {appt_ident: prepKey(u)}, {draw: false, pid});
+          if (!made) return null;
+          p = {id: made.id};
+        }
+        j = await prepChange(sect, u, msg, "POST", `/${p.id}/items`, {kind, text: text.value, private: only ? only.checked : true},
+          {form, focus: `[data-prep-add=${kind}]`, say: q ? "Question added." : "Note added.", pid});
+      } finally { free(); }
+      if (!j && form.isConnected) text.focus();
+      return j;
+    })();
+    return form.sgSent;
   };
   sect.querySelector(".prep-adds").replaceWith(form);
   text.focus();
 }
 function prepEditForm(sect, u, i) {
-  prepDraw(sect, u);   // (another form there given up: asked first, drawerGuard)
-  const li = sect.querySelector(`[data-item="${i.id}"]`), p = prepOf(PREP.view, prepIdent(u));
+  prepDraw(sect, u);   // (another form there given up: asked first, the host's guard)
+  const li = sect.querySelector(`[data-item="${i.id}"]`), p = prepWhich(PREP.view, u);
   if (!li || !p) return;
   const me = `[data-item="${i.id}"] [data-act=prep-more]`;
-  const again = () => { const x = prepOf(PREP.view, prepIdent(u))?.items.find(y => y.id === i.id); if (x) prepEditForm(sect, u, x); else prepDraw(sect, u); };
+  const again = () => { const x = prepWhich(PREP.view, u)?.items.find(y => y.id === i.id); if (x) prepEditForm(sect, u, x); else prepDraw(sect, u); };
   const {form, text, msg} = prepForm(i.kind === "question" ? "Question" : i.kind === "note" ? "Note" : "Your words about it", i.text, "Save",
     () => prepDraw(sect, u, {focus: me}));
-  form.onsubmit = async ev => {
+  form.onsubmit = ev => {
     ev.preventDefault();
-    const free = drawerBusy(msg);   // (a second press while it's on its way: sent once)
-    if (!free) return;
-    try {
-      await prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, {text: text.value, was: i.rev},   // (#1563) refused when someone saved it since
-        {form, again, focus: me, say: "Saved."});
-    } finally { free(); }
+    form.sgSent = (async () => {
+      const free = PREP_AT.busy(msg);   // (a second press while it's on its way: sent once)
+      if (!free) return null;
+      try {
+        return await prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, {text: text.value, was: i.rev},   // (#1563) refused when someone saved it since
+          {form, again, focus: j => `[data-item="${j.id ?? i.id}"] [data-act=prep-more]`, say: "Saved."});   // (a moved draft's line: its own id now)
+      } finally { free(); }
+    })();
+    return form.sgSent;
   };
   li.replaceChildren(form);
   text.focus();
@@ -239,18 +290,18 @@ function prepEditForm(sect, u, i) {
 async function prepRemove(sect, u, p, items, i, msg) {
   // focus then: the next item's ⋯, else the nearest before it with one (a viewer's shared items have none), else Add a question
   const k = items.indexOf(i), what = (PREP_KIND[i.kind] || "item").toLowerCase(), more = x => x.private || PREP.view.role !== "viewer";
-  const near = items.slice(k + 1).find(more) || items.slice(0, k).reverse().find(more);
+  const near = items.slice(k + 1).find(more) || items.slice(0, k).reverse().find(more), pid = PREP_AT.pid();   // (its Undo: this profile's, whichever is shown then)
   const j = await prepChange(sect, u, msg, "DELETE", `/${p.id}/items/${i.id}`, null,
-    {focus: near ? `[data-item="${near.id}"] [data-act=prep-more]` : "[data-prep-add=question]"});
+    {focus: near ? `[data-item="${near.id}"] [data-act=prep-more]` : "[data-prep-add=question]", pid});
   if (!j) return;
   const t = toast(`Removed the ${what}${i.text ? ` “${i.text}”` : ""}.`, {action: "Undo", onAction: () => {
     const back = async () => {
       const line = sect.isConnected ? sect.querySelector(".prep-msg") : null;
       const got = await prepChange(sect, u, line || el("p"), "POST", `/${p.id}/items`, j.removed,
-        {focus: r => `[data-item="${r.id}"] [data-act=prep-more]`, say: "It's back."});
+        {focus: r => `[data-item="${r.id}"] [data-act=prep-more]`, say: "It's back.", pid});
       if (got && !sect.isConnected) announce("It's back.");
     };
-    if (sect.isConnected) drawerGuard(back); else back();   // (drawn again where it is: a form there with words typed in asks first)
+    if (sect.isConnected) PREP_AT.guard(back); else back();   // (drawn again where it is: a form there with words typed in asks first)
   }});
   requestAnimationFrame(() => { if (t.node?.isConnected && !sect.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }

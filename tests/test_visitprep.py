@@ -1039,6 +1039,18 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
         self.assertEqual(got, [visitprep.ref_line(i, day=lambda d: d) for i in items])
         self.assertEqual(got[-1], "Result · No longer in the records")
 
+    def test_which_prep_a_host_draws(self):   # visit-prep 5: the appointment's (by its identity), or the general one with none chosen
+        view = {"general": {"items": [{"id": 1}]}, "preps": [{"id": 7, "appt": {"ident": "upcoming|k"}, "items": [{"id": 2}]}]}
+        got = page_js(f"(v => [prepWhich(v, null), prepWhich(v, {{ident: 'upcoming|k'}}), prepWhich(v, {{key: 'k', t: 'x'}}),"
+                      f" prepWhich(v, {{ident: 'upcoming|other'}}), prepWhich({{}}, null)])({json.dumps(view)})", ["prep.js"])
+        self.assertEqual(got, [{"id": "general", "items": [{"id": 1}]}, view["preps"][0], view["preps"][0], None, {"id": "general", "items": []}])
+
+    def test_the_only_yours_line(self):
+        got = page_js('[prepOnlyYours([{private: true}, {private: false}]), prepOnlyYours([{private: true}, {private: true}]), prepOnlyYours([{private: false}])]',
+                      ["prep.js"])
+        self.assertEqual(got, ["1 of these is only yours; it prints on your summary, not anyone else's.",
+                               "2 of these are only yours; they print on your summary, not anyone else's.", None])
+
     def test_each_items_menu_is_named_by_its_kind_and_place(self):
         xs = [{"kind": "question"}, {"kind": "note"}, {"kind": "question"}, {"kind": "result"}, {"kind": "journal"}]
         self.assertEqual(page_js(f"(xs => xs.map(i => prepMoreLabel(xs, i)))({json.dumps(xs)})", ["prep.js"]),
