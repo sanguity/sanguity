@@ -1,0 +1,85 @@
+"""Visit prep (#1668, visit-prep 3; visitprep.py): a profile's questions, notes and references for an appointment, or
+for none ("general"), each shared with the profile or only its writer's. Every member reads every prep, and the items
+shared with them and their own; another person's "Only me" item doesn't exist for them (404), an owner's role neither.
+A viewer makes an appointment's prep and items only they see; owners and editors write shared items too and move a
+prep; removing a prep is an editor's while its shared items are all theirs, else an owner's (design §5.4). Each write
+replies with the profile's visit prep as the caller sees it (visitprep.view) and goes in the activity log as "prep"
+(what was done to what kind of item, never its words).
+
+  GET    /api/profiles/{pid}/prep                          -> {role, only_me, general, preps}
+  POST   /api/profiles/{pid}/prep                          {appt_ident}: that upcoming appointment's prep, made once -> {id, made, ...}
+  PUT    /api/profiles/{pid}/prep/{prep_id}                {appt_ident}: moved to another upcoming appointment (editor)
+  DELETE /api/profiles/{pid}/prep/{prep_id}                (editor; an owner's when it holds others' shared items)
+  POST   /api/profiles/{pid}/prep/{prep_id}/items          {kind, text, ref, private, state, answer, position} -> {id, ...}
+  PUT    /api/profiles/{pid}/prep/{prep_id}/items/{iid}    {text, state, answer, private, position, was}
+  DELETE /api/profiles/{pid}/prep/{prep_id}/items/{iid}    -> {removed: as POST takes it, for an Undo, ...}
+{prep_id} is a prep's id or "general" (the item routes)."""
+import contextlib
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from . import activity, db as dbm, summary, visitprep
+from .main import _client_ip, get_db, need, user
+
+router = APIRouter()
+CEIL = 20_000   # a body's outer bound; the limits people meet are visitprep's, in plain words (Ruling 8)
+
+
+class Appt(BaseModel):
+    appt_ident: str = Field(..., max_length=CEIL)
+
+
+@contextlib.contextmanager
+def _said():
+    try:
+        yield
+    except visitprep.PrepError as e:
+        raise HTTPException(400, str(e)) from None
+    except visitprep.NotHere as e:
+        raise HTTPException(404, str(e)) from None
+    except visitprep.Taken as e:
+        raise HTTPException(409, str(e)) from None
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from None
+
+
+def _view(db, s, pid, role, **more):
+    return {**more, **visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]))}
+
+
+@router.get("/api/profiles/{pid}/prep")
+def read(pid: int, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "viewer")
+    return _view(db, s, pid, role)
+
+
+@router.post("/api/profiles/{pid}/prep")
+def make(pid: int, body: Appt, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "viewer")   # a viewer may make one: an appointment's container (overview §3)
+    with _said(), dbm.transaction(db):
+        prep_id, made = visitprep.make(db, pid, s, body.appt_ident, summary.today(db, s["id"]))
+        if made:
+            activity.log(db, "prep", s, pid, visitprep.log_detail("add", "prep"), _client_ip(request))
+    response.status_code = 201 if made else 200
+    return _view(db, s, pid, role, id=prep_id, made=made)
+
+
+@router.put("/api/profiles/{pid}/prep/{prep_id}")
+def move(pid: int, prep_id: str, body: Appt, request: Request, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "editor")
+    with _said(), dbm.transaction(db):
+        p = visitprep.prep_id_of(db, pid, prep_id, general=False)
+        visitprep.move(db, pid, s, p, body.appt_ident, summary.today(db, s["id"]))
+        activity.log(db, "prep", s, pid, visitprep.log_detail("change", "prep"), _client_ip(request))
+    return _view(db, s, pid, role)
+
+
+@router.delete("/api/profiles/{pid}/prep/{prep_id}")
+def remove(pid: int, prep_id: str, request: Request, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "editor")
+    with _said(), dbm.transaction(db):
+        p = visitprep.prep_id_of(db, pid, prep_id, general=False)
+        visitprep.remove_prep(db, pid, s["id"], role, p)
+        activity.log(db, "prep", s, pid, visitprep.log_detail("remove", "prep"), _client_ip(request))
+    return _view(db, s, pid, role)

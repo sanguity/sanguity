@@ -23,13 +23,14 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, followups, journal, main, profiles as prof, records, visitprep   # noqa: E402
+from server import accounts, activity, atrest, clock, crypto, db as dbm, followups, journal, main, profiles as prof, records, stale, visitprep   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle",
       "zed": "a stranger to every profile"}
 T = date(2026, 12, 17)
+NOON = "2026-12-17T12:00:00+00:00"
 
 U0 = {"t": "2026-12-10T09:00:00", "title": "Dentist (fictional)", "who": "Dr. Fictional Moss", "where": "Harbour Dental"}
 U3 = {"t": "2026-12-17T08:00:00", "title": "Early check (fictional)", "who": "", "where": "Riverside Clinic"}
@@ -322,6 +323,120 @@ class References(unittest.TestCase):
         item(self.p, "Knee since September (fictional)", kind="note")
         self.assertEqual(self.shown(), [("note", "Knee since September (fictional)", None, None)])
         self.assertNotIn("target", visitprep.preps(DB, PID, UID["robin"], T)["preps"][0]["items"][0])
+
+
+
+# ---------------------------------------------------------------- the routes (visit-prep 3)
+
+def login(name):
+    """A signed-in client of the account, its days in UTC (summary.today is then the clock's day)."""
+    c = TestClient(main.app, base_url="http://testserver")
+    r = c.post("/api/login", json={"username": name, "password": PW[name]}, headers=H)
+    assert r.status_code == 200, r.text
+    assert c.put("/api/settings/user/dates.timeZone", json={"value": "UTC"}, headers=H).status_code == 200
+    return c
+
+
+class RouteCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        clock.start(NOON)
+        cls.c = {n: login(n) for n in PW}
+        cls.c[None] = TestClient(main.app, base_url="http://testserver")
+
+    @classmethod
+    def tearDownClass(cls):
+        clock.start(None)
+
+    def setUp(self):
+        DB.execute("DELETE FROM visit_preps"); DB.execute("DELETE FROM visit_prep_items")   # noqa: E702
+        DB.execute("DELETE FROM activity WHERE profile_id=? AND action='prep'", (PID,))
+
+    def call(self, who, method, path, **kw):
+        return self.c[who].request(method, f"/api/profiles/{PID}/prep{path}", headers=H, **kw)
+
+    def log(self):
+        return [e["detail"] for e in activity.for_profile(DB, PID, action="prep")][::-1]
+
+    def add(self, who, where, text, **kw):
+        return self.call(who, "POST", f"/{where}/items", json={"kind": "question", "text": text, **kw})
+
+
+class PrepRoutes(RouteCase):
+    def test_reading_is_everyones_on_the_profile(self):
+        for who, want in (("robin", 200), ("kim", 200), ("lee", 200), ("zed", 404), (None, 401)):
+            r = self.call(who, "GET", "")
+            self.assertEqual(r.status_code, want, who)
+            if want == 200:
+                self.assertEqual(r.headers["cache-control"], "no-store")
+        got = self.call("lee", "GET", "").json()
+        self.assertEqual((got["role"], got["only_me"], got["general"], got["preps"]), ("viewer", True, {"items": []}, []))
+        self.assertEqual([self.call(n, "GET", "").json()["only_me"] for n in ("robin", "kim")], [False, False])
+
+    def test_a_prep_is_made_once_per_upcoming_appointment(self):
+        r = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)})   # a viewer may (overview §3)
+        self.assertEqual((r.status_code, r.json()["made"]), (201, True), r.text)
+        a = r.json()["id"]
+        self.assertEqual([(p["id"], p["status"], p["appt"]["title"], p["by"]) for p in r.json()["preps"]],
+                         [(a, "upcoming", "Follow-up visit (fictional)", "lee")])
+        r = self.call("kim", "POST", "", json={"appt_ident": visitprep.ident(U1)})
+        self.assertEqual((r.status_code, r.json()["id"], r.json()["made"]), (200, a, False))
+        self.assertEqual(self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U3)}).status_code, 201, "today's, still to come")
+        for ident in (visitprep.ident(U0), "upcoming|no such appointment|x|y", ""):   # past; never there
+            r = self.call("robin", "POST", "", json={"appt_ident": ident})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_APPT), ident)
+        self.assertEqual(self.call("zed", "POST", "", json={"appt_ident": visitprep.ident(U1)}).status_code, 404)
+        self.assertEqual(self.call(None, "POST", "", json={"appt_ident": visitprep.ident(U1)}).status_code, 401)
+        self.assertEqual(self.log(), [{"change": "add", "kind": "prep"}] * 2, "made twice, asked for three times")
+
+    def test_a_write_keeps_the_appointment_as_the_list_has_it_now(self):   # slice 2's Ruling 3: writes refresh the snapshot
+        p = prep(snap(U2, t="2027-01-20"))   # keyed, moved to Feb 1 since
+        self.assertEqual(self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U2)}).json()["id"], p)
+        body = visitprep._open(DB.execute("SELECT body FROM visit_preps WHERE id=?", (p,)).fetchone()[0])
+        self.assertEqual(body["appt"]["t"], "2027-02-01")
+
+    def test_moving_and_removing_a_prep_are_an_editors(self):
+        a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        b = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U3)}).json()["id"]
+        move = lambda who, p, u: self.call(who, "PUT", f"/{p}", json={"appt_ident": visitprep.ident(u)})   # noqa: E731
+        self.assertEqual(move("lee", a, U2).status_code, 403)
+        self.assertEqual((move("kim", a, U3).status_code, move("kim", a, U3).json()["detail"]), (409, visitprep.SAME_APPT))
+        self.assertEqual(move("kim", a, U0).json()["detail"], visitprep.NO_APPT)
+        r = move("kim", a, U2)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual({p["id"]: p["appt"]["title"] for p in r.json()["preps"]}[a], "Bloodwork (fictional)")
+        for raw in ("general", "abc", "0", str(b + 1000)):
+            self.assertEqual((move("kim", raw, U2).status_code, self.call("kim", "DELETE", f"/{raw}").status_code), (404, 404), raw)
+        self.assertEqual(self.call("lee", "DELETE", f"/{b}").status_code, 403)
+        self.assertEqual(self.call("kim", "DELETE", f"/{b}").status_code, 200, "it holds nothing")
+        self.assertEqual(self.call("kim", "DELETE", f"/{b}").json()["detail"], visitprep.NO_PREP)
+        self.assertEqual(self.log()[-2:], [{"change": "change", "kind": "prep"}, {"change": "remove", "kind": "prep"}])
+
+    def test_an_editor_removes_a_prep_only_with_their_own_shared_items(self):
+        a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        self.assertEqual(self.add("robin", a, "Robin's, for everyone (fictional)", private=False).status_code, 201)
+        r = self.call("kim", "DELETE", f"/{a}")
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, visitprep.OWNER_ONLY))
+        self.assertEqual(self.call("robin", "DELETE", f"/{a}").status_code, 200)
+        a = self.call("kim", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        self.add("kim", a, "Kim's, for everyone (fictional)", private=False)
+        self.assertEqual(self.call("kim", "DELETE", f"/{a}").status_code, 200, "their own shared items only")
+
+    def test_others_private_items_outlive_a_prep_removed(self):   # Ruling 6
+        a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        for who, text, private in (("lee", "Lee's, in the prep (fictional)", True), ("kim", "Kim's own (fictional)", True),
+                                   ("robin", "Robin's own (fictional)", True), ("robin", "For everyone (fictional)", False)):
+            self.assertEqual(self.add(who, a, text, private=private).status_code, 201, who)
+        self.assertEqual(self.call("robin", "DELETE", f"/{a}").status_code, 200)
+        general = lambda who: [i["text"] for i in self.call(who, "GET", "").json()["general"]["items"]]   # noqa: E731
+        self.assertEqual((general("lee"), general("kim"), general("robin")), (["Lee's, in the prep (fictional)"], ["Kim's own (fictional)"], []))
+        self.assertEqual(self.call("lee", "GET", "").json()["preps"], [])
+
+    def test_at_most_two_hundred_preps(self):
+        for n in range(visitprep.PREPS_MAX):
+            prep({"ident": f"upcoming|2026-01-01|Old {n} (fictional)|x", "t": "2026-01-01", "title": f"Old {n}", "who": "", "where": "x"})
+        r = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.PREPS_SAID))
 
 
 if __name__ == "__main__":
