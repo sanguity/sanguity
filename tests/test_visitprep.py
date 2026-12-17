@@ -25,8 +25,10 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, activity, atrest, clock, crypto, db as dbm, followups, journal, main, profiles as prof, records, stale, visitprep   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle",
       "zed": "a stranger to every profile"}
@@ -711,6 +713,50 @@ class ForThePage(RouteCase):   # visit-prep 4 (#1668): what the drawer needs fro
         mine = lambda who: [(i["text"], i["mine"]) for i in self.call(who, "GET", "").json()["general"]["items"]]   # noqa: E731
         self.assertEqual(mine("kim"), [("Kim's, shared (fictional)", True), ("Robin's, shared (fictional)", False)])
         self.assertEqual(mine("lee"), [("Kim's, shared (fictional)", False), ("Robin's, shared (fictional)", False), ("Lee's own (fictional)", True)])
+
+
+@NEEDS_NODE
+class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half, in node
+    def test_the_pages_ident_is_the_servers(self):   # the calendar's UIDs' rule: a key, else Python's f-string, None and all
+        ups = self.c["robin"].get(f"/api/profiles/{PID}/data", headers=H).json()["upcoming"]
+        odd = [{"t": "2027-03-01", "title": "No place (fictional)"}, {"t": "2027-03-02", "title": "Empty key (fictional)", "where": "X", "key": ""}]
+        got = page_js(f"{json.dumps(ups + odd)}.map(prepIdent)", ["prep.js"])
+        server = [visitprep.ident(u) for u in (records.assemble(DB, PID) or {})["upcoming"]] + [visitprep.ident(u) for u in odd]
+        self.assertEqual(got, server)
+        self.assertIn("upcoming|fhir:Appointment/fict-9", got)
+        self.assertEqual(got[-2:], ["upcoming|2027-03-01|No place (fictional)|None", "upcoming|2027-03-02|Empty key (fictional)|X"])
+
+    def test_up_next_counts_the_questions_left_to_ask_as_each_person_sees_them(self):
+        a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        self.add("robin", a, "Shared question (fictional)", private=False)
+        self.add("robin", a, "Robin's own question (fictional)", private=True)
+        self.add("robin", a, "A note (fictional)", kind="note", private=False)
+        self.add("lee", a, "Lee's own question (fictional)")
+        asked = self.add("kim", a, "Asked already (fictional)", private=False).json()["id"]
+        self.assertEqual(self.call("kim", "PUT", f"/{a}/items/{asked}", json={"state": "asked"}).status_code, 200)
+        one, other = json.dumps(visitprep.ident(U1)), json.dumps(visitprep.ident(U2))
+        got = {who: page_js(f"(v => [prepToAsk(prepOf(v, {one})), prepCounts(prepOf(v, {one}).items), prepToAsk(prepOf(v, {other}))])"
+                            f"({json.dumps(self.call(who, 'GET', '').json())})", ["prep.js"]) for who in ("robin", "lee")}
+        self.assertEqual(got, {"robin": [2, "3 questions · 1 note", 0], "lee": [2, "3 questions · 1 note", 0]})
+        self.assertEqual(page_js('[prepCounts([{kind: "question"}]), prepCounts([{kind: "journal"}, {kind: "result"}, {kind: "note"}]), prepCounts([])]', ["prep.js"]),
+                         ["1 question", "1 note · 2 to mention", ""])
+
+    def test_a_reference_reads_as_the_records_have_it(self):   # the targets as _resolve gives them (Refs' tests above)
+        items = [{"kind": "journal", "target": {"kind": "symptom", "t": "2026-11-28", "title": "Rash, left forearm (fictional)", "severity": 4}},
+                 {"kind": "journal", "target": None, "gone": "No longer in the journal"},
+                 {"kind": "result", "target": {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30", "value": "14", "range": "15–150", "flag": "Low"}},
+                 {"kind": "result", "target": {"name": "Ferritin", "unit": "", "d": "2026-11-30", "value": "14", "range": "", "flag": None}},
+                 {"kind": "followup", "target": {"text": "Repeat ferritin (fictional)", "due": "2027-02-01", "done": True}},
+                 {"kind": "followup", "target": None, "gone": "No longer in the records"}]
+        got = page_js(f"{json.dumps(items)}.map(prepRefLine)", ["prep.js"], pre="var dayTs = d => d, fmtD = d => d;")
+        self.assertEqual(got, ["Journal · 2026-11-28 · Rash, left forearm (fictional) (severity 4)", "Journal · No longer in the journal",
+                               "Result · 2026-11-30 · Ferritin 14 ng/mL · Low · range 15–150", "Result · 2026-11-30 · Ferritin 14",
+                               "Follow-up · Repeat ferritin (fictional) · by 2027-02-01 · done", "Follow-up · No longer in the records"])
+
+    def test_each_items_menu_is_named_by_its_kind_and_place(self):
+        xs = [{"kind": "question"}, {"kind": "note"}, {"kind": "question"}, {"kind": "result"}, {"kind": "journal"}]
+        self.assertEqual(page_js(f"(xs => xs.map(i => prepMoreLabel(xs, i)))({json.dumps(xs)})", ["prep.js"]),
+                         ["Question 1: more", "Note 1: more", "Question 2: more", "Lab result 1: more", "Journal entry 1: more"])
 
 
 if __name__ == "__main__":
