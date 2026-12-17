@@ -1189,6 +1189,20 @@ class ForThePage(RouteCase):   # visit-prep 4 (#1668): what the drawer needs fro
             self.assertEqual(self.add("robin", a, "Another (fictional)", private=False).status_code, 201)
 
 
+class AddingResults(RouteCase):   # visit-prep 6 review (I2): Add ticked's results checked against the kept records, never put together in the write
+    def test_adding_a_result_never_puts_the_records_together(self):
+        records.served(DB, PID)   # (the records kept, as the page's GET …/data leaves them)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
+            for d in ("2026-11-30", "2026-11-30"):
+                r = self.add("robin", "general", "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": d}, private=False)
+                self.assertEqual(r.status_code, 201, r.text)
+            r = self.add("robin", "general", "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-10-01"}, private=False)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_RECORD), "a result not in the records is still refused")
+
+
 @NEEDS_NODE
 class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half, in node
     def test_the_pages_ident_is_the_servers(self):   # the calendar's UIDs' rule: a key, else Python's f-string, None and all
