@@ -61,16 +61,17 @@ $("#labIn").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.pre
 /* ---------------------------------------------------------------- the visit's questions and notes (#1668, visit-prep 5)
    prep.js draws them in #sumPrepBody with this page as its host (SUM_PREP): the chosen appointment's prep (its identity,
    the server's: OPTS.upcoming[n].ident), or with No particular appointment the general one. Read with the summary's
-   options (OPTS.prep), kept as each change's reply comes back. Words typed in its form and not sent are a change: marked
-   so on the card, and #build's data-dirty puts it in the group's bar (sidebar.js), whose Save sends the form
-   (summarySave) and Discard draws the section again as saved (summaryDiscard); leaving the page, picking another profile
-   or another appointment (For) asks first. */
+   options (OPTS.prep), kept as each change's reply comes back. Words typed, or boxes ticked in Add from since the last
+   visit (visit-prep 6), in its form and not sent are a change: marked so on the card, and #build's data-dirty puts it
+   in the group's bar (sidebar.js), whose Save sends the form (summarySave) and Discard draws the section again as saved
+   (summaryDiscard); leaving the page, picking another profile or another appointment (For) asks first. */
 const PREP_GENERAL_EMPTY = "Nothing yet: questions and notes you add here aren't for a particular appointment.";
 let sumPrepAt = 0;   // the choice drawn (summaryLoad, For): a change answered after another is drawn isn't drawn over it
 let sumPrepQuiet = false;   // (the bar's Save on its way: the section's line shows its words, the toast alone says them)
 const sumPrepU = () => { const a = $("#appt").value; return a === "" || !OPTS?.upcoming[+a] ? null : {ident: OPTS.upcoming[+a].ident}; };
 const sumPrepForm = () => $("#sumPrepBody form");
-const sumPrepTyped = () => { const f = sumPrepForm(); return !!f && f.querySelector("textarea").value !== f.sgWas; };
+const sumPrepTyped = () => { const f = sumPrepForm(); if (!f) return false; const t = f.querySelector("textarea");
+  return t ? t.value !== f.sgWas : !!f.querySelector("[data-prep-pick]:checked:not(:disabled)"); };   // (visit-prep 6: a box ticked in Add from since the last visit)
 function sumPrepMark() {
   const dirty = sumPrepTyped();
   $("#sumPrep").classList.toggle("set-changed", dirty);
@@ -132,7 +133,7 @@ async function summarySave(msg, had) {
   if (SUM_PID !== pid) { sayIn(msg, ""); return; }
   if (j) { toast($("#sumPrepBody .prep-msg")?.textContent || "Saved."); return; }
   sayIn(msg, f.querySelector(".edit-msg")?.textContent || $("#sumPrepBody .prep-msg")?.textContent || "", true, {say: false});   // (said by its field already)
-  if (had && f.isConnected) f.querySelector("textarea").focus({preventScroll: true});
+  if (had && f.isConnected) (f.querySelector("textarea") || f.querySelector("[data-prep-pick]:checked:not(:disabled)"))?.focus({preventScroll: true});
 }
 function summaryDiscard() {
   sumPrepDraw({say: "Changes discarded: back as saved.", focus: "[data-prep-add=question]"});
