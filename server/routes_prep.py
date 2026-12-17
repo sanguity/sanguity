@@ -15,6 +15,7 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
   DELETE /api/profiles/{pid}/prep/{prep_id}/items/{iid}    -> {removed: as POST takes it, for an Undo, ...}
 {prep_id} is a prep's id or "general" (the item routes)."""
 import contextlib
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -83,3 +84,27 @@ def remove(pid: int, prep_id: str, request: Request, s=Depends(user), db=Depends
         visitprep.remove_prep(db, pid, s["id"], role, p)
         activity.log(db, "prep", s, pid, visitprep.log_detail("remove", "prep"), _client_ip(request))
     return _view(db, s, pid, role)
+
+
+class NewItem(BaseModel):
+    kind: str = Field(..., max_length=20)
+    text: str = Field("", max_length=CEIL)
+    ref: Optional[dict] = None
+    private: Optional[bool] = None     # absent: the person's own default (visitprep.only_me, decision 11)
+    state: str = Field("open", max_length=20)
+    answer: str = Field("", max_length=CEIL)
+    position: Optional[int] = Field(None, ge=0, le=10_000)   # an Undo's place in the person's list
+
+
+@router.post("/api/profiles/{pid}/prep/{prep_id}/items", status_code=201)
+def add_item(pid: int, prep_id: str, body: NewItem, request: Request, s=Depends(user), db=Depends(get_db)):
+    role = need(db, s, pid, "viewer")
+    with _said(), dbm.transaction(db):
+        p = visitprep.prep_id_of(db, pid, prep_id)
+        private = visitprep.only_me(db, pid, s["id"], role) if body.private is None else body.private
+        if not private:
+            need(db, s, pid, "editor")   # a shared item is an owner's or editor's to write
+        b = visitprep.check_item(db, pid, s["id"], body.model_dump())
+        iid = visitprep.add_item(db, pid, s, p, b, private, at=body.position, today=summary.today(db, s["id"]))
+        activity.log(db, "prep", s, pid, visitprep.log_detail("add", b["kind"], private), _client_ip(request))
+    return _view(db, s, pid, role, id=iid)

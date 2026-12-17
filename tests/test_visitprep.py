@@ -439,5 +439,99 @@ class PrepRoutes(RouteCase):
         self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.PREPS_SAID))
 
 
+
+class ItemRoutes(RouteCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with dbm.transaction(DB):
+            cls.jid = journal.add(DB, PID, WHO["robin"], journal.check(DB, PID, {"kind": "symptom", "t": "2026-11-28",
+                                                                               "title": "Rash, left forearm (fictional)", "severity": 4}))
+            cls.other = journal.add(DB, PID2, WHO["zed"], journal.check(DB, PID2, {"kind": "note", "t": "2026-11-28",
+                                                                                   "note": "Another profile's (fictional)"}))
+
+    def texts(self, who, where="general"):
+        got = self.call(who, "GET", "").json()
+        items = got["general"]["items"] if where == "general" else next(p for p in got["preps"] if p["id"] == where)["items"]
+        return [(i["text"], i["private"]) for i in items]
+
+    def test_a_viewer_adds_only_their_own(self):
+        r = self.add("lee", "general", "Lee asks (fictional)")
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual([(i["id"] == r.json()["id"], i["text"], i["private"]) for i in r.json()["general"]["items"]],
+                         [(True, "Lee asks (fictional)", True)])
+        r = self.add("lee", "general", "For everyone? (fictional)", private=False)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "This needs the editor role on this profile."))
+        self.assertEqual((self.add("zed", "general", "x").status_code, self.add(None, "general", "x").status_code), (404, 401))
+        self.assertEqual(self.log(), [{"change": "add", "kind": "question", "private": True}])
+
+    def test_owners_and_editors_share_by_default_and_their_choice_is_kept(self):   # decision 11
+        r = self.add("kim", "general", "Knee since September (fictional)", kind="note")
+        self.assertEqual((r.json()["general"]["items"][0]["private"], r.json()["only_me"]), (False, False))
+        self.assertTrue(self.add("kim", "general", "Only mine (fictional)", private=True).json()["only_me"])
+        self.add("kim", "general", "Kept as I chose last (fictional)")
+        self.assertEqual([p for _, p in self.texts("kim")], [False, True, True])
+        self.assertEqual([self.call(n, "GET", "").json()["only_me"] for n in ("robin", "lee")], [False, True], "each person's own")
+
+    def test_words_and_their_limits(self):
+        for kind, text, said in (("question", "   ", "Write the question first."), ("note", "", "Write the note first."),
+                                 ("question", "x" * 1001, "The question is too long (at most 1,000 characters)."),
+                                 ("note", "x" * 1001, "The note is too long (at most 1,000 characters)."),
+                                 ("symptom", "x", visitprep.KIND_SAID)):
+            r = self.add("robin", "general", text, kind=kind)
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, said), (kind, len(text)))
+        r = self.add("robin", "general", "y" * 1000, answer="z" * 2001)
+        self.assertEqual(r.json()["detail"], "The answer is too long (at most 2,000 characters).")
+        self.assertEqual(self.add("robin", "general", "y", state="maybe").json()["detail"], visitprep.STATE_SAID)
+        r = self.add("robin", "general", "  First line\nsecond line (fictional)  ")
+        self.assertEqual((r.status_code, r.json()["general"]["items"][0]["text"]), (201, "First line\nsecond line (fictional)"))
+
+    def test_references_are_checked_against_the_profile(self):   # §6: a ref to another profile's record is 404
+        ok = [("journal", {"id": self.jid}), ("result", {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"})]
+        for kind, ref in ok:
+            r = self.add("lee", "general", "", kind=kind, ref=ref)
+            self.assertEqual(r.status_code, 201, (kind, r.text))
+        items = self.call("lee", "GET", "").json()["general"]["items"]
+        self.assertEqual([(i["kind"], i["ref"], (i["target"] or {}).get("flag", (i["target"] or {}).get("title"))) for i in items],
+                         [("journal", {"id": self.jid}, "Rash, left forearm (fictional)"),
+                          ("result", {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"}, "Low")])
+        for kind, ref, want in (("journal", {"id": self.other}, (404, visitprep.NO_RECORD)),
+                                ("result", {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-29"}, (404, visitprep.NO_RECORD)),
+                                ("followup", {"id": 10 ** 9}, (404, visitprep.NO_RECORD)),
+                                ("journal", {"id": "1"}, (400, visitprep.REF_SAID)), ("result", {"name": "Ferritin"}, (400, visitprep.REF_SAID))):
+            r = self.add("lee", "general", "", kind=kind, ref=ref)
+            self.assertEqual((r.status_code, r.json()["detail"]), want, (kind, ref))
+        r = self.add("robin", "general", "A question (fictional)", ref={"id": self.jid})
+        self.assertIsNone(r.json()["general"]["items"][-1]["ref"], "a typed item points at nothing")
+
+    def test_a_reference_id_no_record_could_have_is_refused(self):   # untrusted input: never a 500 from SQLite's integer bound
+        for ref in ({"id": 2 ** 63}, {"id": -1}, {"id": 0}, {"id": True}):
+            for kind in ("journal", "followup"):
+                r = self.add("lee", "general", "", kind=kind, ref=ref)
+                self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.REF_SAID), (kind, ref))
+
+    def test_a_prep_or_item_not_of_this_path(self):   # slice 2's note: the prep is this profile's
+        theirs = prep(snap(U1), by="zed", pid=PID2)
+        for raw in (str(theirs), "abc", "0", "-1"):
+            r = self.add("robin", raw, "Lost? (fictional)")
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_PREP), raw)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE prep_id=?", (theirs,)).fetchone()[0], 0)
+
+    def test_at_most_sixty_as_the_writer_sees_them(self):   # Ruling 4: others' private items don't count
+        for n in range(visitprep.ITEMS_MAX):
+            item(None, f"Lee's {n} (fictional)", by="lee", private=True, position=n)
+        self.assertEqual(self.add("robin", "general", "Mine (fictional)").status_code, 201)
+        for n in range(visitprep.ITEMS_MAX - 1):
+            item(None, f"Shared {n} (fictional)", by="kim", position=100 + n)
+        r = self.add("robin", "general", "One too many (fictional)")
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.ITEMS_SAID))
+
+    def test_an_item_goes_last_or_where_it_was(self):
+        for t in ("a", "b", "c"):
+            self.add("robin", "general", t)
+        self.add("robin", "general", "back at 1", position=1)
+        self.assertEqual([t for t, _ in self.texts("robin")], ["a", "back at 1", "b", "c"])
+
+
 if __name__ == "__main__":
     unittest.main()
