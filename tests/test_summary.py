@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The visit summary PDF (server/summary.py, server/pdfdoc.py, server/routes_summary.py, issue #48): the PDF opens
 and its text (read back with pypdf) holds every section, out-of-range results are judged against their own
-report's range (two sources of one test with different ranges), the questions draft is kept (encrypted, each
-person's own, #219) and saved when a PDF is made, who may make one (viewers too; not someone the profile isn't shared with), each one is logged,
+report's range (two sources of one test with different ranges), the visit's questions and notes (visit prep, #1668:
+the chosen appointment's, or those for none, as the person making it sees them, never another's private ones; boxes
+and lines for the answers; the old section id read as the new; the drafts' route gone), who may make one (viewers too; not someone the profile isn't shared with), each one is logged,
 the download's headers, nothing is written to disk, and it stays within two pages. Fictional data only, dated from
 today so the "upcoming" appointments stay upcoming.
 
@@ -178,6 +179,14 @@ class Summary(unittest.TestCase):
             r = c.post("/api/login", json={"username": n, "password": PW[n]}, headers=H)
             assert r.status_code == 200, r.text
             cls.c[n] = c
+        # (visit-prep 5, #1668; owner OK 2026-12-17) the questions are appointment 0's visit prep's, shared, as robin wrote them
+        ident = cls.c["robin"].get(f"/api/profiles/{cls.pid}/summary").json()["upcoming"][0]["ident"]
+        r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/prep", json={"appt_ident": ident}, headers=H)
+        assert r.status_code == 201, r.text
+        cls.prep = r.json()["id"]
+        for q in summary.question_list(QUESTIONS):
+            r = cls.c["robin"].post(f"/api/profiles/{cls.pid}/prep/{cls.prep}/items", json={"kind": "question", "text": q, "private": False}, headers=H)
+            assert r.status_code == 201, r.text
 
     @classmethod
     def tearDownClass(cls):
@@ -185,7 +194,7 @@ class Summary(unittest.TestCase):
         shutil.rmtree(TMP, True)
 
     def opts(self, **kw):
-        return {"appointment": 0, "since": None, "sections": ALL, "labs": [], "questions": QUESTIONS, **kw}
+        return {"appointment": 0, "since": None, "sections": ALL, "labs": [], **kw}   # (visit-prep 5: no questions sent; owner OK 2026-12-17)
 
     def pdf(self, who="robin", status=200, **kw):
         r = self.c[who].post(f"/api/profiles/{self.pid}/summary/pdf", json=self.opts(**kw), headers=H)
@@ -220,7 +229,7 @@ class Summary(unittest.TestCase):
                      "Out of range since", "Ferritin", "Glucose", "High", "Low",
                      "Trends since", "Hemoglobin", "Current medications", "Lisinopril 10 mg tablet",
                      "Take 1 tablet every morning", "Vitamin D3", "Upcoming appointments", "Annual physical", "(this visit)",
-                     "My questions", "Should I keep taking lisinopril in the morning?", "Is the ferritin (high) result worth rechecking?",
+                     "Questions and notes", "Should I keep taking lisinopril in the morning?", "Is the ferritin (high) result worth rechecking?",
                      "isn't medical advice", "Page 1 of"):
             self.assertIn(want, text)
         for gone in ("Amoxicillin", "Cetirizine", "A past appointment"):
@@ -234,7 +243,7 @@ class Summary(unittest.TestCase):
 
     def test_dates_are_the_persons_own(self):
         """#42: "today" is the person's own day (here UTC+14, which is tomorrow for most of the world) and dates are
-        written in their format; the questions draft and sections are unchanged."""
+        written in their format; the questions and notes and sections are unchanged."""
         import datetime, zoneinfo
         c = self.c["lee"]
         for k, v in (("dates.timeZone", "Pacific/Kiritimati"), ("dates.format", "ymd")):
@@ -416,59 +425,88 @@ class Summary(unittest.TestCase):
             db.close()
         self.assertNotIn("Change: not worked out", " ".join(text_of(self.pdf().content)[1].split()), "said only where a change isn't given")
 
-    def test_questions_draft(self):
-        url = f"/api/profiles/{self.pid}/summary/questions"
-        r = self.c["kim"].put(url, json={"text": "What do the numbers mean for me?"}, headers=H)   # a viewer may keep one
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(self.c["kim"].get(f"/api/profiles/{self.pid}/summary").json()["questions"], "What do the numbers mean for me?")
-        self.assertEqual(self.c["zed"].put(url, json={"text": "x"}, headers=H).status_code, 404)
-        self.assertEqual(self.c["robin"].put(url, json={"text": "x"}).status_code, 403, "the CSRF header is needed")
-        self.assertEqual(self.c["robin"].put(url, json={"text": "x" * 5000}, headers=H).status_code, 422)
-        # making a PDF keeps its questions as the draft of whoever made it
-        self.pdf("lee", questions="Ask about the lisinopril dose")
-        self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/summary").json()["questions"], "Ask about the lisinopril dose")
-        # encrypted at rest; not a setting the Settings screen or an export shows
-        for f in os.listdir(TMP):
-            if f.startswith("sanguity.db"):
-                with open(os.path.join(TMP, f), "rb") as fh:
-                    self.assertNotIn(b"lisinopril dose", fh.read())
-        sections = self.c["robin"].get(f"/api/profiles/{self.pid}/settings/sections").json()["sections"]
-        self.assertNotIn(summary.QUESTIONS_KEY, [x["key"] for s in sections for x in s["settings"]])
-        db = dbm.connect()
-        try:
-            self.assertNotIn("summary", settings.to_file(db, self.pid))
-        finally:
-            db.close()
-        r = self.c["lee"].put(url, json={"text": "  \n"}, headers=H)
-        self.assertEqual((r.status_code, r.json()["questions"]), (200, ""))
-        self.assertEqual(self.c["lee"].get(f"/api/profiles/{self.pid}/summary").json()["questions"], "")
-        self.c["kim"].put(url, json={"text": ""}, headers=H)
+    def items(self, who, prep=None):
+        """(id, text, rev) of each item of the prep (appointment 0's; "general") as this person sees it."""
+        v = self.c[who].get(f"/api/profiles/{self.pid}/prep", headers=H).json()
+        its = v["general"]["items"] if prep == "general" else next(p for p in v["preps"] if p["id"] == (prep or self.prep))["items"]
+        return [(i["id"], i["text"], i["rev"]) for i in its]
 
-    def test_a_draft_per_person(self):
-        """(#219) Two accounts on one profile keep separate drafts; a viewer's never replaces an owner's."""
-        url = f"/api/profiles/{self.pid}/summary/questions"
-        draft = lambda who: self.c[who].get(f"/api/profiles/{self.pid}/summary").json()["questions"]   # noqa: E731
-        self.assertEqual(self.c["robin"].put(url, json={"text": "Robin's question"}, headers=H).status_code, 200)
-        self.assertEqual(self.c["lee"].put(url, json={"text": "Lee's question"}, headers=H).status_code, 200)
-        self.assertEqual(self.c["kim"].put(url, json={"text": "Kim's question"}, headers=H).status_code, 200)
-        self.assertEqual((draft("robin"), draft("lee"), draft("kim")), ("Robin's question", "Lee's question", "Kim's question"))
-        self.pdf("kim", questions="Kim, again")   # a viewer's PDF keeps the viewer's own
-        self.assertEqual((draft("robin"), draft("kim")), ("Robin's question", "Kim, again"), "the owner's draft is unchanged")
-        self.c["kim"].put(url, json={"text": ""}, headers=H)
-        self.assertEqual(draft("robin"), "Robin's question", "a viewer emptying theirs leaves the owner's")
-        # the draft goes with the account's access: leaving the profile and coming back starts from nothing
-        db = dbm.connect()
+    def add(self, who, body, prep=None):
+        r = self.c[who].post(f"/api/profiles/{self.pid}/prep/{prep or self.prep}/items", json=body, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def drop(self, who, iid, prep=None):
+        self.assertEqual(self.c[who].delete(f"/api/profiles/{self.pid}/prep/{prep or self.prep}/items/{iid}", headers=H).status_code, 200)
+
+    @staticmethod
+    def ops(pdf):
+        return b"".join(zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", o, re.S)[1]) for o in pdf.split(b" obj")
+                        if b"/FlateDecode" in o)
+
+    def test_options_give_each_appointment_its_identity_and_the_prep(self):   # visit-prep 5 (#1668)
+        o = self.c["robin"].get(f"/api/profiles/{self.pid}/summary").json()
+        self.assertEqual(o["upcoming"][0]["ident"], "upcoming|" + f"{d(10)}|Follow-up visit|Maple Street Clinic")
+        self.assertEqual(o["prep"]["role"], "owner")
+        self.assertEqual([i["text"] for i in o["prep"]["preps"][0]["items"]], summary.question_list(QUESTIONS))
+        self.assertNotIn("questions", o, "no draft any more")
+
+    def test_the_prep_section_prints_questions_with_boxes_notes_and_mentions(self):
+        note = self.add("robin", {"kind": "note", "text": "Bring the home readings (fictional)", "private": False})
+        ref = self.add("robin", {"kind": "result", "ref": {"name": "Ferritin", "unit": "ng/mL", "d": d(-10)}, "private": False})
         try:
-            n = lambda: db.execute("SELECT COUNT(*) FROM summary_drafts WHERE profile_id=? AND user_id=?",   # noqa: E731
-                                   (self.pid, self.uid["lee"])).fetchone()[0]
-            self.assertEqual(n(), 1)
-            self.assertEqual(self.c["lee"].delete(f"/api/profiles/{self.pid}/members/{self.uid['lee']}", headers=H).status_code, 200)
-            self.assertEqual(n(), 0, "gone with the membership")
-            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uid["lee"], self.pid))
-            self.assertEqual(draft("lee"), "")
+            pdf = self.pdf(sections=["prep"]).content
+            text = text_of(pdf)[1]
+            for want in ("Questions and notes (4)", "1.", "2.", "Should I keep taking lisinopril in the morning?",
+                         "Is the ferritin (high) result worth rechecking?", "Notes", "Bring the home readings (fictional)",
+                         "To mention", "Result · "):
+                self.assertIn(want, text)
+            self.assertEqual(self.ops(pdf).count(b" re S"), 2, "a box to tick for each question")
+            s = self.preview(sections=["prep"])
+            self.assertEqual((s["sections"], len(s["prep"]["questions"]), s["prep"]["notes"]),
+                             (["prep"], 2, [{"text": "Bring the home readings (fictional)"}]))
+            self.assertEqual([(m["kind"], m["target"]["value"], m["target"]["flag"]) for m in s["prep"]["mention"]], [("result", "250", None)],
+                             "the result as its report has it")
         finally:
-            db.close()
-        self.c["robin"].put(url, json={"text": ""}, headers=H)
+            self.drop("robin", note)
+            self.drop("robin", ref)
+
+    def test_an_asked_questions_answer_prints(self):
+        iid, _, rev = self.items("robin")[0]
+        url = f"/api/profiles/{self.pid}/prep/{self.prep}/items/{iid}"
+        r = self.c["robin"].put(url, json={"state": "asked", "answer": "Recheck in 3 months (fictional)", "was": rev}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            self.assertIn("Answer: Recheck in 3 months (fictional)", text_of(self.pdf(sections=["prep"]).content)[1])
+            self.assertEqual(self.preview(sections=["prep"])["prep"]["questions"][0],
+                             {"text": "Should I keep taking lisinopril in the morning?", "answer": "Recheck in 3 months (fictional)"})
+        finally:
+            rev = self.items("robin")[0][2]
+            self.assertEqual(self.c["robin"].put(url, json={"state": "open", "answer": "", "was": rev}, headers=H).status_code, 200)
+
+    def test_the_old_questions_id_is_the_prep_section(self):   # §5.5: a page from before sends it, for one release
+        s = self.preview(sections=["questions"])
+        self.assertEqual((s["sections"], [q["text"] for q in s["prep"]["questions"]]), (["prep"], summary.question_list(QUESTIONS)))
+
+    def test_another_persons_private_items_never_print(self):
+        mine = self.add("lee", {"kind": "question", "text": "Lee's own (fictional)", "private": True})
+        try:
+            for who in ("robin", "kim"):
+                self.assertNotIn("Lee's own", json.dumps(self.preview(who)), who)
+                self.assertNotIn("Lee's own", text_of(self.pdf(who).content)[1], who)
+                self.assertNotIn("Lee's own", self.c[who].get(f"/api/profiles/{self.pid}/summary").text, who)
+            self.assertIn({"text": "Lee's own (fictional)"}, self.preview("lee")["prep"]["questions"])
+            self.assertIn("Lee's own (fictional)", text_of(self.pdf("lee").content)[1])
+        finally:
+            self.drop("lee", mine)
+
+    def test_no_appointment_prints_the_general_prep(self):
+        iid = self.add("robin", {"kind": "note", "text": "Any visit (fictional)", "private": False}, prep="general")
+        try:
+            self.assertEqual(self.preview(appointment=None)["prep"], {"questions": [], "notes": [{"text": "Any visit (fictional)"}], "mention": []})
+            self.assertEqual(len(self.preview()["prep"]["questions"]), 2, "appointment 0's: not the general one")
+        finally:
+            self.drop("robin", iid, prep="general")
 
     def test_roles_and_log(self):
         for who in ("robin", "lee", "kim"):   # owners, editors and viewers
@@ -483,7 +521,8 @@ class Summary(unittest.TestCase):
         self.assertGreaterEqual(len(log), 3)
         self.assertEqual({e["actor"] for e in log} >= {"robin", "lee", "kim"}, True)
         e = log[0]["detail"]
-        self.assertEqual((e["since"], e["for"], e["sections"], e["questions"]), (SINCE, d(10), ALL, 2))
+        self.assertEqual((e["since"], e["for"], e["sections"], e["prep"]), (SINCE, d(10), ALL, 2))   # (visit-prep 5; owner OK 2026-12-17)
+        self.assertNotIn("questions", e)
         self.assertNotIn("lisinopril", json.dumps(log).lower(), "the questions are never logged")
         # previews are not logged
         n = len(log)
@@ -517,16 +556,17 @@ class Summary(unittest.TestCase):
         self.assertIn("Notes from the visit", text, "room left on the page: lines for notes")
 
     def test_two_pages_at_most(self):
-        qs = "\n".join(f"Question {i}: a fairly long fictional question about the results, the plan and what comes next?" for i in range(30))
-        s = self.preview(questions=qs, labs=["Ferritin", "Glucose"])
+        qs = [{"text": f"Question {i}: a fairly long fictional question about the results, the plan and what comes next?"} for i in range(30)]
+        s = self.preview(labs=["Ferritin", "Glucose"])
         self.assertLessEqual(s["pages"], 2)
-        # far more than two pages hold: the rest is left out, and the page is told what
-        big = {**s, "medications": [{"name": f"Fictional medication {i}", "instructions": "Take 1 daily", "since": d(-i),
+        # far more than two pages hold: the rest is left out, and the page is told what (visit-prep 5: the 30 questions
+        # in the prep section, as the preview no longer reads them from the request; owner OK 2026-12-17)
+        big = {**s, "prep": {"questions": qs, "notes": [], "mention": []}, "medications": [{"name": f"Fictional medication {i}", "instructions": "Take 1 daily", "since": d(-i),
                                      "source": "Maple Street Clinic"} for i in range(120)]}
         pdf, fit = summary.render(big)
         self.assertEqual((fit["pages"], fit["fits"]), (2, False))
         self.assertGreater(fit["left_out"]["medications"], 0)
-        self.assertEqual(fit["left_out"]["questions"], 30, "the sections after it are left out whole")
+        self.assertEqual(fit["left_out"]["prep"], 30, "the sections after it are left out whole")
         reader, text = text_of(pdf)
         self.assertEqual(len(reader.pages), 2)
         self.assertIn("Page 2 of 2", text)

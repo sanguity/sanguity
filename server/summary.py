@@ -31,7 +31,9 @@ Sections, each optional (SECTIONS):
                  and whether they have died, as the records and the person's own entries say; ticked unless unticked,
                  as first visits ask for it
   appointments   upcoming appointments
-  questions      the person's own questions, typed before generating
+  prep           the visit's questions and notes (visitprep.print_rows: the chosen appointment's, or the general prep
+                 with none chosen, as the person making it sees them, #1668): each question with a box to tick and a
+                 line for its answer (and the answer, once asked), then the notes, then what to mention
   measures       the phone's and watch's measures and the newer kinds of record (#225, server/measures.py): home
                  blood pressure, glucose, temperature, blood oxygen, respiratory rate, VO2 max, immunizations, ECGs,
                  BMI and growth; each offered only when the profile has some, and unticked unless the person ticks it
@@ -41,10 +43,10 @@ Sections, each optional (SECTIONS):
 The "since" point is the last visit before today, or another past visit's date the person picks; with no past
 visit, 90 days back. The appointment it is for is the next upcoming one by default.
 
-The questions are kept as a draft per person and profile (#219: each account its own, so one person's never
-replaces another's), encrypted, in summary_drafts. It isn't a setting, so it never shows on the Settings screen or in
-a settings export; it goes with the account, the profile, or the account's access to the profile. (Until #219 it was
-one draft per profile, the settings key QUESTIONS_KEY; schema step 31 moved each to the people who saw it.)
+The questions and notes are the visit prep's (visitprep.py, #1668): shared with everyone who can see the profile, or
+only their writer's, whose summary alone prints them. The old questions drafts (#219, summary_drafts: one per person
+and profile; until #219 one per profile, the settings key summary.questions, which schema step 31 moved to the people
+who saw it) moved into visit prep at schema step 68, each its writer's own.
 
 Sanguity shows what the records say. The summary doesn't interpret anything, and carries the "not medical advice"
 notice on every page.
@@ -56,7 +58,7 @@ from .importers import common
 
 SECTIONS = [("allergies", "Allergies"), ("conditions", "Conditions"), ("out_of_range", "Out-of-range results"), ("trends", "Trends since the last visit"),
             ("medications", "Current medications"), ("family", "Family history"), ("appointments", "Upcoming appointments"),
-            ("questions", "My questions")]
+            ("prep", "Questions and notes")]
 NOTICE = ("Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and "
           "out-of-range results are flagged against the reference range printed on each result's own report "
           "(or, for a result whose report gives none, a range set in Settings, marked as such). "
@@ -426,11 +428,16 @@ def _visits(data, now):
     return [{"date": _day(e["t"]), "title": e.get("title") or "Visit", "sub": e.get("sub") or ""} for e in past]
 
 
-def _upcoming(data, now):
+def _upcoming_rows(data, now):
+    """The records' appointments from today on, soonest first, as they are (visitprep.ident reads them)."""
     rows = [u for u in data.get("upcoming") or [] if isinstance(u, dict) and _day(u.get("t")) and _day(u.get("t")) >= now]
     rows.sort(key=lambda u: str(u.get("t")))
+    return rows
+
+
+def _upcoming(data, now):
     return [{"date": _day(u["t"]), "title": u.get("title") or "Appointment", "who": u.get("who") or "",
-             "where": u.get("where") or ""} for u in rows]
+             "where": u.get("where") or ""} for u in _upcoming_rows(data, now)]
 
 
 def _medications(data, now):
@@ -457,7 +464,9 @@ def _medications(data, now):
 
 
 def options(db, pid, uid):
-    """What the page offers before building: appointments, past visits, labs, the key labs and the draft."""
+    """What the page offers before building: appointments (each with its identity, visitprep.ident: the visit prep's,
+    #1668), past visits, labs and the key labs."""
+    from . import visitprep   # (here: visitprep imports this module)
     now = today(db, uid).isoformat()
     data = records.assemble(db, pid) or {"events": [], "labs": []}
     cfg = settings.merged(db, pid, uid)
@@ -468,9 +477,10 @@ def options(db, pid, uid):
     ticked = set((cfg.get("summary") or {}).get("ticked") or [])   # unless Settings ticks them at first (#186)
     secs = [{"id": s, "label": l, **({"off": True} if s in measures.IDS and s not in ticked else {})} for s, l in sections()
             if s not in measures.IDS or s in have]
-    return {"today": now, "upcoming": _upcoming(data, now), "visits": _visits(data, now)[:40],
+    return {"today": now, "upcoming": [{**u, "ident": visitprep.ident(r)} for u, r in zip(_upcoming(data, now), _upcoming_rows(data, now))],
+            "visits": _visits(data, now)[:40],
             "labs": sorted(({"name": n, "label": common.display_name(n, nick, shown)} for n in series), key=lambda x: x["label"].lower()),
-            "keyLabs": key_labs, "questions": questions(db, pid, uid), "sections": secs,
+            "keyLabs": key_labs, "sections": secs,
             # (#1373) each condition the records list, for the page's list to leave some out of one summary
             "conditions": [{"name": c["name"], "status": c["status"]} for c in problems.conditions(data)],
             "notice": NOTICE, "has_records": bool(data.get("events") or data.get("labs"))}
@@ -479,8 +489,11 @@ def options(db, pid, uid):
 def build(db, pid, uid, profile_name, opts):
     """The summary as a plain object (what the page previews and render() prints). opts: appointment (index into the
     upcoming appointments, or None for none), since (a past day, YYYY-MM-DD, or None for the last visit), sections
-    (ids), labs (more lab names for the trends), questions (text), leave_out (names of conditions to leave out of this
-    summary, #1373: case and spacing aside, filtered before anything else; a name that matches none is ignored)."""
+    (ids; "questions", the old id, read as "prep" for one release, #1668), labs (more lab names for the trends),
+    leave_out (names of conditions to leave out of this summary, #1373: case and spacing aside, filtered before anything
+    else; a name that matches none is ignored). The questions and notes are the visit prep's, as this person sees them
+    (visitprep.print_rows): what's sent of them is ignored."""
+    from . import visitprep   # (here: visitprep imports this module)
     now_d = today(db, uid)
     now = now_d.isoformat()
     data = records.assemble(db, pid) or {"events": [], "labs": []}
@@ -488,7 +501,8 @@ def build(db, pid, uid, profile_name, opts):
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
     series = _series(data, ranges.config(cfg))   # the ranges set, with About this person's birth date and sex (#194)
     visits, upcoming = _visits(data, now), _upcoming(data, now)
-    asked = set(opts.get("sections") or [])   # (#1373) in the order sections() gives them, Allergies and Conditions first
+    # (#1668) "questions", the old id, is "prep" for one release: a page from before sends it
+    asked = {"prep" if x == "questions" else x for x in opts.get("sections") or []}   # (#1373) in the order sections() gives them, Allergies and Conditions first
     wanted = [s for s, _ in sections() if s in asked]
     # (#1373) a condition left out appears nowhere in this summary: filtered here, before the preview, the PDF and the log;
     # with every one the records list left out, the section is left out too, as if unticked (never "No conditions in the
@@ -585,8 +599,9 @@ def build(db, pid, uid, profile_name, opts):
         out["family"] = family.summary_rows(data)
     if "appointments" in wanted:
         out["appointments"] = [{**u, "this": i == appt} for i, u in enumerate(upcoming[:10])]
-    if "questions" in wanted:
-        out["questions"] = question_list(clean_questions(opts.get("questions")))
+    if "prep" in wanted:   # (#1668) the chosen appointment's visit prep (by its identity), else the general one
+        out["prep"] = visitprep.print_rows(db, pid, uid, visitprep.ident(_upcoming_rows(data, now)[appt]) if appt is not None else None,
+                                           now_d, data=data)
     mw = [x for x in wanted if x in measures.IDS]   # the phone's and watch's measures (#225): since the "since" day
     if mw:
         out["measures"] = measures.blocks(measures.context(db, pid, data, cfg), mw, lambda d: since < d <= now,
@@ -1010,6 +1025,7 @@ def render(s):
 
 
 def _render(s, charts):
+    from . import visitprep   # (here: visitprep imports this module)
     doc = pdfdoc.Document(title=f"Visit summary for {s['profile']}")
     lay = _Layout(doc, s)
     p, W = lay.page, pdfdoc.WIDTH
@@ -1142,23 +1158,44 @@ def _render(s, charts):
                 lay.table(sid, [("DATE", 72), ("APPOINTMENT", 170), ("WITH", 130), ("WHERE", None)], rows,
                           lambda r: [_when(r["date"]),
                                      r["title"] + ("  (this visit)" if r["this"] else ""), r["who"], r["where"]])
-            elif sid == "questions":
-                qs = s["questions"]
-                lay.heading("My questions", len(qs))
-                if not qs:
-                    lay.note("No questions written down.")
-                for i, q in enumerate(qs):
-                    lines = pdfdoc.wrap(q, 10, W - 2 * MARGIN - 20)
+            elif sid == "prep":   # (#1668) the visit prep: questions with a box to tick and a line for what's said, notes, what to mention
+                p = s.get("prep") or {}
+                qs, ns, ms = p.get("questions") or [], p.get("notes") or [], p.get("mention") or []
+                lay.heading("Questions and notes", len(qs) + len(ns) + len(ms))
+                if not (qs or ns or ms):
+                    lay.note("No questions or notes written down.")
+                rows = [("q", i, x) for i, x in enumerate(qs)] + [("n", i, x) for i, x in enumerate(ns)] + [("m", i, x) for i, x in enumerate(ms)]
+                for k, (kind, i, r) in enumerate(rows):
+                    text = r["text"] if kind != "m" else visitprep.ref_line(r, fmt_date) + (f": {r['text']}" if r.get("text") else "")
+                    lines = pdfdoc.wrap(text, 10, W - 2 * MARGIN - 28)
+                    more = pdfdoc.wrap("Answer: " + r["answer"], 9, W - 2 * MARGIN - 28) if r.get("answer") else []
+                    head = kind != "q" and i == 0   # a sub-heading, kept with its first row
                     try:
-                        lay.need(13 * len(lines) + 3)
+                        lay.need(13 * len(lines) + 11 * len(more) + (12 if kind == "q" else 3) + (16 if head else 0))
                     except _Full:
-                        lay.left_out[sid] = len(qs) - i
+                        lay.left_out[sid] = len(rows) - k
                         raise
-                    lay.page.text(MARGIN + 2, lay.y, f"{i + 1}.", 10, True, INK)
+                    if head:
+                        lay.y -= 2
+                        lay.page.text(MARGIN, lay.y, "Notes" if kind == "n" else "To mention", 10, True, INK)
+                        lay.y -= 14
+                    if kind == "q":
+                        lay.page.box(MARGIN + 2, lay.y - 1, 8, 8, 0.6, INK)   # an empty box to tick at the visit
+                        lay.page.text(MARGIN + 14, lay.y, f"{i + 1}.", 10, True, INK)
+                    else:
+                        lay.page.text(MARGIN + 14, lay.y, "•", 10, False, INK)
                     for line in lines:
-                        lay.page.text(MARGIN + 20, lay.y, line, 10, False, INK)
+                        lay.page.text(MARGIN + 28, lay.y, line, 10, False, INK)
                         lay.y -= 13
-                    lay.y -= 3
+                    for line in more:
+                        lay.page.text(MARGIN + 28, lay.y, line, 9, False, MUTED)
+                        lay.y -= 11
+                    if kind == "q":   # a ruled line for what's said
+                        lay.y -= 4
+                        lay.page.line(MARGIN + 28, lay.y, W - MARGIN, lay.y, 0.4, RULE)
+                        lay.y -= 8
+                    else:
+                        lay.y -= 3
             elif sid in measures.IDS:   # (#225) a block: its lead lines, a table, and a note under it, in words
                 b = s["measures"][sid]
                 lay.need(26 + 12 * len(b["lead"]) + 27)   # the heading, its lead lines and a row under them, together
@@ -1226,7 +1263,10 @@ def _count(s, sid):
     if sid == "conditions":
         c = s.get("conditions") or {}
         return len(c.get("current") or []) + len(c.get("other") or []) + (c.get("more") or 0)
-    if sid in ("out_of_range", "trends", "medications", "family", "appointments", "questions"):
+    if sid == "prep":   # (#1668) its questions, notes and what to mention
+        p = s.get("prep") or {}
+        return sum(len(p.get(k) or []) for k in ("questions", "notes", "mention"))
+    if sid in ("out_of_range", "trends", "medications", "family", "appointments"):
         return len(s.get(sid) or [])
     if sid in measures.IDS:
         return len(((s.get("measures") or {}).get(sid) or {}).get("rows") or [])
