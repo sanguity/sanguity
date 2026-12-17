@@ -111,7 +111,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/directory"): HIDDEN, ("GET", "/api/directory/entry"): HIDDEN,
     ("GET", "/api/outside"): HIDDEN,
     ("POST", "/api/connect/return"): HIDDEN,
-    # a profile's, for its viewers: every read is ALLOW; a viewer's own settings, calendar feed, questions and leaving
+    # a profile's, for its viewers: every read is ALLOW; a viewer's own settings, calendar feed and leaving
     # READ_ONLY; renders that save nothing PREVIEW; Start from a condition, connected sources, the emergency card's
     # and key documents' changes (an editor's) HIDDEN
     ("GET", "/api/profiles/{pid}/data"): ALLOW, ("GET", "/api/profiles/{pid}/watch"): ALLOW,
@@ -142,7 +142,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/insurance"): ALLOW, ("GET", "/api/profiles/{pid}/insurance/{iid}/{side}"): ALLOW,
     ("GET", "/api/profiles/{pid}/medications/entries"): ALLOW,
     ("GET", "/api/profiles/{pid}/person"): ALLOW,
-    ("GET", "/api/profiles/{pid}/summary"): ALLOW, ("PUT", "/api/profiles/{pid}/summary/questions"): READ_ONLY,
+    ("GET", "/api/profiles/{pid}/summary"): ALLOW,
     ("GET", "/api/profiles/{pid}/prep"): ALLOW, ("POST", "/api/profiles/{pid}/prep"): READ_ONLY,   # visit prep (#1668): a viewer's read, and a prep row a viewer may make
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): READ_ONLY, ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): READ_ONLY, ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): READ_ONLY,   # a viewer's own items
     ("POST", "/api/profiles/{pid}/summary/preview"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/pdf"): PREVIEW, ("POST", "/api/profiles/{pid}/summary/lab-day"): PREVIEW,

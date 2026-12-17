@@ -40,8 +40,9 @@ Profile events (profile_id set), readable by the profile's owners:
                 or "delete", kind "note", "symptom", "side_effect" or "mood" (#161); never what it says)
                 {"action"}: a spot renamed, merged into another or taken off a photo (#1139; "spot.rename", "spot.merge",
                 "spot.untag"; never its name)
-  summary       {"sections", "since", "for", "pages", "questions"}: made a visit summary PDF (summary.py, #48; the
-                sections and dates only, never the questions or any result);
+  summary       {"sections", "since", "for", "pages", "prep", "left_out_conditions"}: made a visit summary PDF
+                (summary.py, #48; the sections and dates, and counts: the visit's questions and notes, #1668, and the
+                conditions left out, #1373; never the questions, notes or any result);
                 {"kind": "lab-day", "day", "results", "charts", "span"}: made a PDF of one day's lab results (labday.py,
                 #1258; the day, the counts and the span only, never a lab's name or a value)
   emergency     {"file": "pdf" | "png", "paper"?, "wallet"?}: made the emergency card's PDF or lock-screen image

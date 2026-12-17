@@ -508,6 +508,10 @@ class Summary(unittest.TestCase):
         finally:
             self.drop("robin", iid, prep="general")
 
+    def test_the_draft_route_is_gone(self):   # (visit-prep 5: the drafts moved into visit prep)
+        r = self.c["robin"].put(f"/api/profiles/{self.pid}/summary/questions", json={"text": "x"}, headers=H)
+        self.assertIn(r.status_code, (404, 405))
+
     def test_roles_and_log(self):
         for who in ("robin", "lee", "kim"):   # owners, editors and viewers
             self.assertTrue(self.pdf(who).content.startswith(b"%PDF"))

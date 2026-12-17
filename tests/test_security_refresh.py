@@ -124,7 +124,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/insurance"): (USER, "viewer"), ("GET", "/api/profiles/{pid}/insurance/{iid}/{side}"): (USER, "viewer"),   # #1137
     ("GET", "/api/profiles/{pid}/medications/entries"): (USER, "viewer"),     # your own medications and changes (#1091)
     ("GET", "/api/profiles/{pid}/person"): (USER, "viewer"),           # about this person (#194)
-    ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/summary/questions"): (USER, "viewer"),
+    ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"),   # (visit-prep 5, #1668: PUT …/summary/questions removed; owner OK 2026-12-17)
     ("POST", "/api/profiles/{pid}/summary/preview"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/pdf"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/lab-day"): (USER, "viewer"),
     ("GET", "/api/profiles/{pid}/prep"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/prep"): (USER, "viewer"),   # visit prep (#1668): a viewer's own items and an appointment's prep row  # owner OK 2026-12-17
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),   # shared items: need(…, "editor") inside
