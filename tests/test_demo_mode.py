@@ -135,7 +135,7 @@ def scope(method, path, **more): return {"type": "http", "method": method, "path
 class Table(unittest.TestCase):
     def test_every_route_has_a_demo_verdict(self):
         self.assertEqual(rp.unclassified("demo", main.app), (set(), set()))
-        self.assertEqual(len(rp.DEMO), 286)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes
+        self.assertEqual(len(rp.DEMO), 293)   # 266, Waiting for you's two (needs-a-look 1), explanations (#1520), the Documents tab's list (documents 1) Household's (household 1), a document's lab results read (scanned lab results 2), a scanned read's decisions and page pictures (scanned lab results 3), documents added and a document deleted (documents 2), a document's details, the document tags' five, the bulk change and the zip (documents 3), a document's links made and taken off (documents 3b, #1766), visit prep's seven: its read, a prep made and an item added, changed or removed (READ_ONLY), a prep moved or removed (HIDDEN) (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): visit prep's seven
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
