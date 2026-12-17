@@ -382,9 +382,59 @@ def _place(db, pid, uid, prep_id, iid, index):
     where, args = _visible(uid)
     seen = [r[0] for r in db.execute(f"""SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}
                                          ORDER BY position, id""", (pid, prep_id, *args)) if r[0] != iid]
+    was = order.index(iid)
     order.remove(iid)
     index = max(0, min(index, len(seen)))
     at = order.index(seen[index]) if index < len(seen) else (order.index(seen[-1]) + 1 if seen else len(order))
     order.insert(at, iid)
     for n, x in enumerate(order):
         db.execute("UPDATE visit_prep_items SET position=? WHERE id=?", (n, x))
+    return order.index(iid) != was
+
+
+def get_item(db, pid, uid, prep_id, iid):
+    """(row, body) of item iid in this prep (None: the general one), if this person may see it (_visible); else None,
+    another person's private item as one that isn't there."""
+    if not (isinstance(iid, int) and 0 < iid < 2 ** 63):   # (an id SQLite can hold)
+        return None
+    where, args = _visible(uid)
+    r = db.execute(f"SELECT {_ITEM_COLS} FROM visit_prep_items WHERE id=? AND profile_id=? AND prep_id IS ? AND {where}",
+                   (iid, pid, prep_id, *args)).fetchone()
+    if r is None:
+        return None
+    r = dict(zip(_ITEM_COLS.split(", "), r))
+    b = _open(r["body"])
+    return (r, b) if isinstance(b, dict) else None
+
+
+def change_item(db, pid, who, prep_id, iid, row, b, fields):
+    """An item's words, state, answer, visibility (private: True, its writer's only; False, shared) or place in this
+    person's list (position) changed, as fields has them. "asked" when its state changed, "change" when anything
+    else did (moved included), None when nothing did."""
+    old = {**b, "state": b.get("state") or "open", "answer": b.get("answer") or ""}
+    new = {**old}
+    if "text" in fields:
+        new["text"] = _text(b.get("kind"), fields["text"])
+    if "answer" in fields:
+        new["answer"] = _answer(fields["answer"])
+    if "state" in fields:
+        new["state"] = _state(fields["state"])
+    to = who["id"] if fields.get("private") is True else None if fields.get("private") is False else row["private_to"]
+    changed = new != old or to != row["private_to"]
+    if changed:
+        db.execute("""UPDATE visit_prep_items SET body=?, private_to=?, changed_by=?, changed_name=?, changed=?
+                      WHERE id=? AND profile_id=?""", (_seal(new), to, who["id"], who["username"], dbm.now(), iid, pid))
+    if "position" in fields:
+        changed = _place(db, pid, who["id"], prep_id, iid, fields["position"]) or changed
+    return "asked" if new["state"] != old["state"] else "change" if changed else None
+
+
+def remove_item(db, pid, uid, prep_id, iid, row, b):
+    """An item removed; what POST takes to put it back where it was in this person's list (an Undo)."""
+    where, args = _visible(uid)
+    seen = [r[0] for r in db.execute(f"SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where} ORDER BY position, id",
+                                     (pid, prep_id, *args))]
+    removed = {"kind": b.get("kind"), "text": b.get("text") or "", "ref": b.get("ref"), "state": b.get("state") or "open",
+               "answer": b.get("answer") or "", "private": row["private_to"] is not None, "position": seen.index(iid)}
+    db.execute("DELETE FROM visit_prep_items WHERE id=? AND profile_id=?", (iid, pid))
+    return removed

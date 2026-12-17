@@ -533,5 +533,93 @@ class ItemRoutes(RouteCase):
         self.assertEqual([t for t, _ in self.texts("robin")], ["a", "back at 1", "b", "c"])
 
 
+
+class ItemChanges(RouteCase):
+    def setUp(self):
+        super().setUp()
+        self.s = item(None, "Shared, by Robin (fictional)", by="robin", position=0)
+        self.l = item(None, "Lee's own (fictional)", by="lee", private=True, position=1)
+        self.k = item(None, "Kim's own (fictional)", by="kim", private=True, position=2)
+
+    def put(self, who, iid, **kw):
+        return self.call(who, "PUT", f"/general/items/{iid}", json=kw)
+
+    def rev(self, who, iid):
+        return next(i["rev"] for i in self.call(who, "GET", "").json()["general"]["items"] if i["id"] == iid)
+
+    def test_who_changes_which_item(self):   # §7's role matrix
+        self.assertEqual(self.put("lee", self.s, text="Lee's words (fictional)", was=self.rev("lee", self.s)).status_code, 403)
+        self.assertEqual(self.put("lee", self.s, state="asked").status_code, 403, "a viewer can't tick a shared one")
+        self.assertEqual(self.put("lee", self.l, text="Lee, again (fictional)", was=self.rev("lee", self.l)).status_code, 200)
+        r = self.put("lee", self.l, state="asked", answer="Not likely; photo it if it spreads (fictional)",
+                     was=self.rev("lee", self.l))   # an answer needs its rev (Ruling 11)
+        self.assertEqual(r.status_code, 200, r.text)
+        mine = next(i for i in r.json()["general"]["items"] if i["id"] == self.l)
+        self.assertEqual((mine["state"], mine["answer"]), ("asked", "Not likely; photo it if it spreads (fictional)"))
+        self.assertEqual(self.put("kim", self.s, text="Kim's change (fictional)", was=self.rev("kim", self.s)).status_code, 200)
+        r = self.put("kim", self.s, private=True)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, visitprep.WRITER_ONLY))
+        self.assertEqual(self.put("robin", self.s, private=True).status_code, 200, "its writer")
+        self.assertNotIn(self.s, [i["id"] for i in self.call("kim", "GET", "").json()["general"]["items"]])
+        self.assertEqual(self.put("lee", self.l, private=False).status_code, 403, "a viewer shares nothing")
+        self.assertEqual(self.put("kim", self.k, private=False).status_code, 200)
+        self.assertIn(self.k, [i["id"] for i in self.call("robin", "GET", "").json()["general"]["items"]])
+        nothing = self.put("robin", 10 ** 9, text="x", was="x").json()
+        for who, method in (("robin", "PUT"), ("robin", "DELETE"), ("kim", "PUT"), ("kim", "DELETE")):   # an owner neither
+            r = self.call(who, method, f"/general/items/{self.l}", json={"text": "x", "was": "x"} if method == "PUT" else None)
+            self.assertEqual((r.status_code, r.json()), (404, nothing), (who, method))
+        self.assertEqual(nothing, {"detail": visitprep.NO_ITEM})
+        self.assertEqual(self.call("zed", "PUT", f"/general/items/{self.l}", json={"state": "asked"}).status_code, 404)
+        self.assertEqual(self.call(None, "DELETE", f"/general/items/{self.l}").status_code, 401)
+        self.assertEqual(self.call("lee", "DELETE", f"/general/items/{self.l}").status_code, 200)
+        self.assertEqual([(d["change"], d["kind"], d["private"]) for d in self.log()],
+                         [("change", "question", True), ("asked", "question", True), ("change", "question", False),
+                          ("change", "question", True), ("change", "question", False), ("remove", "question", True)])
+
+    def test_an_item_id_no_row_could_have_is_not_there(self):   # untrusted path: a 404, never SQLite's integer bound
+        for iid in (2 ** 63, 10 ** 30, 0):
+            for method in ("PUT", "DELETE"):
+                r = self.call("robin", method, f"/general/items/{iid}", json={"state": "asked"} if method == "PUT" else None)
+                self.assertEqual((r.status_code, r.json()), (404, {"detail": visitprep.NO_ITEM}), (iid, method))
+
+    def test_an_item_under_another_prep_is_not_there(self):
+        a, b = prep(snap(U1)), prep(snap(U2))
+        x = item(a, "In A (fictional)")
+        for where in (str(b), "general"):
+            self.assertEqual(self.call("robin", "PUT", f"/{where}/items/{x}", json={"state": "asked"}).status_code, 404, where)
+        self.assertEqual(self.call("robin", "PUT", f"/{a}/items/{x}", json={"state": "asked"}).status_code, 200)
+
+    def test_a_save_from_an_older_page_is_refused(self):   # #1563: words need was; a tick or a move doesn't
+        old = self.rev("kim", self.s)
+        self.assertEqual(self.put("robin", self.s, text="Robin's change (fictional)", was=old).status_code, 200)
+        for kw in ({"text": "Kim's (fictional)", "was": old}, {"text": "Kim's (fictional)"}, {"answer": "x", "was": old}):
+            r = self.put("kim", self.s, **kw)
+            self.assertEqual((r.status_code, r.json()["detail"]), (409, stale.CHANGED), kw)
+        self.assertEqual(self.put("kim", self.s, state="not_asked").status_code, 200)
+        self.assertEqual(self.put("kim", self.s, position=1).status_code, 200)
+        self.assertEqual(self.put("kim", self.s, answer="y" * 2001, was=self.rev("kim", self.s)).json()["detail"],
+                         "The answer is too long (at most 2,000 characters).")
+
+    def test_order_by_place_keeps_others_where_they_were(self):   # Ruling 5
+        DB.execute("DELETE FROM visit_prep_items")
+        a = item(None, "A", position=0); x = item(None, "X, Lee's (fictional)", by="lee", private=True, position=1)   # noqa: E702
+        b = item(None, "B", position=2); c = item(None, "C", position=3)   # noqa: E702
+        self.assertEqual(self.put("robin", c, position=0).status_code, 200)
+        ids = lambda who: [i["id"] for i in self.call(who, "GET", "").json()["general"]["items"]]   # noqa: E731
+        self.assertEqual((ids("robin"), ids("lee")), ([c, a, b], [c, a, x, b]))
+        self.assertEqual(self.put("lee", x, position=0).status_code, 200, "a viewer's own")
+        self.assertEqual((ids("robin"), ids("lee")), ([c, a, b], [x, c, a, b]), "Robin's list unchanged")
+        self.assertEqual(self.put("lee", a, position=0).status_code, 403, "a shared one: an editor's")
+
+    def test_remove_and_undo(self):
+        r = self.call("lee", "DELETE", f"/general/items/{self.l}")
+        self.assertEqual(r.json()["removed"], {"kind": "question", "text": "Lee's own (fictional)", "ref": None, "state": "open",
+                                               "answer": "", "private": True, "position": 1})
+        back = self.call("lee", "POST", "/general/items", json=r.json()["removed"])
+        self.assertEqual(back.status_code, 201, back.text)
+        self.assertEqual([i["text"] for i in back.json()["general"]["items"]], ["Shared, by Robin (fictional)", "Lee's own (fictional)"])
+        self.assertEqual(self.call("lee", "DELETE", f"/general/items/{self.s}").status_code, 403)
+
+
 if __name__ == "__main__":
     unittest.main()
