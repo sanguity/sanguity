@@ -721,7 +721,8 @@ can see the profile: no one else sees a private item, an owner neither. A privat
 or that account's access to the profile (the trigger `visit_prep_items_unshared`); a shared one stays, its writer's name
 kept. Written through `…/prep` (`server/routes_prep.py`, visit-prep 3): a viewer makes an appointment's prep and items
 only they see; owners and editors write shared items. Removing a prep removes its shared items and the remover's own;
-anyone else's private items in it move to the general prep. Not yet in an export (a later slice).
+anyone else's private items in it move to the general prep. The activity log's entries about a private item have
+`item` "private" (`activity.PRIVATE`), read by its writer alone. Not yet in an export (a later slice).
 
 ```mermaid
 erDiagram
