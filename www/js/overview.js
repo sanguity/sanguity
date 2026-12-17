@@ -17,8 +17,7 @@ function insurerSpans(rows) {   // [[insurer, first date, last date]] in order o
    primary milestone> the bar's Since for that milestone (msKey) */
 const ovSpanPeriod = () => { const k = ovSpanOf(ovLastDraw())[0]; return k === "ms" ? msKey(primaryMs()) : k; };
 function goSeries(name) { state.sel.add(name); state.labsView = "chart"; setPeriod(ovSpanPeriod()); pickTab("labs"); }
-// beside every out-of-range colouring (Labs has the same line in index.html)
-const RANGE_NOTE = "Out-of-range values are flagged against the reference ranges in your own lab reports. This isn't medical advice.";
+// RANGE_NOTE (ranges.js): beside every out-of-range colouring (Labs has the same line in index.html)
 
 /* ---- readings taken at home as tiles (#225): blood pressure, glucose and body temperature, chosen under Settings →
    Overview → Home readings, in Body and activity after the watch's (#274). Each the latest reading, at home or at a visit, with

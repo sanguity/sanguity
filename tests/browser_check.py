@@ -2995,6 +2995,11 @@ def prep_summary_check(browser, base, cookies, check):
         n = general + 1
         want = f"You also have {n} {'question or note' if n == 1 else 'questions and notes'} not for a particular appointment: choose “No particular appointment” to see them."
         check("…back on the appointment, a line says there are questions or notes not for a particular appointment, and where to see them", want in hint, [want, hint])
+        # (review) a result referred to: the drawer's note on whose flag it is, under the list here too
+        notes = js("""() => [SUM_PREP.under([{kind: 'result', private: false, mine: true}], null).map(n => [n.textContent, n.className]),
+          SUM_PREP.under([{kind: 'question', private: false, mine: true}], null).length, RANGE_NOTE]""")
+        check("…a result referred to on the card has the drawer's note under the list: its flag is its own report's",
+              notes == [[[notes[2], "hint"]], 0, "Out-of-range values are flagged against the reference ranges in your own lab reports. This isn't medical advice."], notes)
         # words typed in a form: For asks first (Keep editing keeps both), the group's bar counts it and its Save adds it
         pg.click("#sumPrep [data-prep-add=question]")
         pg.set_checked("#sumPrep .prep-form [data-prep-only]", False)
@@ -3007,10 +3012,16 @@ def prep_summary_check(browser, base, cookies, check):
         bar = js("[document.getElementById('setBar').hidden, document.querySelector('#setBar .sg-bar-n')?.textContent, "
                  "document.querySelector('#build .set-changed .set-unsaved')?.checkVisibility() || false, "
                  "(() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()]")
+        js("""() => { window.said1668 = []; new MutationObserver(() => said1668.push(document.getElementById('sgStatus').textContent))
+          .observe(document.getElementById('sgStatus'), {childList: true, characterData: true, subtree: true}); }""")
         pg.click("#setBar button:text-is('Save')")
         pg.wait_for_function("[...document.querySelectorAll('#sumPrep .prep-what')].some(s => s.textContent.endsWith('Typed, then saved from the bar (fictional)?'))", timeout=10000)
         pg.wait_for_selector("#setBar", state="hidden", timeout=10000)
+        pg.wait_for_timeout(300)
         toast5 = js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text')?.textContent")
+        once5 = js("[document.querySelector('#sumPrep .prep-msg')?.textContent, said1668.filter(t => t.includes('Question added.'))]")
+        check("…(review) the bar's Save says “Question added.” once, by its toast: the section's line shows it, unsaid",
+              once5 == ["Question added.", []], once5)
         check("…words typed in Add a question: For changed asks first, Keep editing keeps the appointment and the words; one change in the "
               "group's bar, marked not saved, leaving asks; the bar's Save adds it, said in a toast",
               asked[0] == "Discard your changes?" and kept == [was, "Typed, then saved from the bar (fictional)?"]

@@ -59,15 +59,17 @@ const prepMoreLabel = (items, i) => `${PREP_KIND[i.kind] || "Item"} ${items.filt
    summary's card (summary.js SUM_PREP); each a function, read as it's called. pid: the profile shown; head(line): the
    section's heading and its line; heading(sect): what takes focus as the section's heading; empty(u): the line with
    nothing in it; under(items, u): what goes under the list; now(): what the host shows (a save's answer is drawn only
-   while it's the same); guard(run, after): run, asking first where words are typed in a form; forget(x): the form x is
+   while it's the same); guard(run, after): run, asking first where words are typed in a form; drawerForget(x): the form x is
    in, no longer a change; saved(form, at): forgotten, and whether the host still shows what it was sent from; busy(msg):
    its form marked as saving (a function freeing it, or null with one on its way); changed(): the view kept changed;
-   away(said, pid): a change answered after another profile was shown */
+   away(said, pid): a change answered after another profile was shown; quiet() (optional): a change's words shown on
+   the section's line unsaid, the host saying them itself. (drawerForget by that name: tests/test_drawer_guard.py reads
+   each call, its form named and its // reason on its line) */
 const PREP_DRAWER = {
   pid: () => PROFILE?.id, head: line => drawerSect(PREP_HEAD, line), heading: sect => sect.querySelector("h4"),
-  empty: () => PREP_EMPTY, under: items => items.some(i => i.kind === "result") ? [note(RANGE_NOTE)] : [],   // a result's flag is its report's (overview.js)
+  empty: () => PREP_EMPTY, under: items => items.some(i => i.kind === "result") ? [note(RANGE_NOTE)] : [],   // a result's flag is its report's (ranges.js)
   now: () => drawerNow(), guard: (run, after) => drawerGuard(run, after), saved: (f, at) => drawerSaved(f, at),
-  forget: x => drawerForget(x),   // (the host's own: drawer.js forgets the form x is in, saved or its Cancel pressed)
+  drawerForget: x => drawerForget(x),   // (the host's own: drawer.js forgets the form x is in, saved or its Cancel pressed)
   busy: msg => drawerBusy(msg), changed: () => prepMarks(), away: () => {}};
 let PREP_AT = PREP_DRAWER;
 
@@ -127,7 +129,7 @@ function prepDraw(sect, u, o = {}) {
   sect.dataset.state = "ready";
   if (o.focus === "head") { const h = PREP_AT.heading(sect); h.tabIndex = -1; h.focus(); }
   else if (o.focus) (sect.querySelector(o.focus) || adds.querySelector("button")).focus();
-  if (o.say) sayIn(msg, o.say, !!o.bad);
+  if (o.say) sayIn(msg, o.say, !!o.bad, {say: !!o.bad || !PREP_AT.quiet?.()});   // (quiet: done, the host says it once itself, the summary bar's toast; a refusal is said here)
   return msg;
 }
 function prepRow(sect, u, p, items, i, msg) {
@@ -198,7 +200,7 @@ async function prepChange(sect, u, msg, method, path, body, o = {}) {
   if (!j) return null;
   if (j.refused === 404) {
     await prepRead().catch(() => null);
-    if (here()) { if (o.form) PREP_AT.forget(o.form);   // (gone: nothing left to save it to)
+    if (here()) { if (o.form) PREP_AT.drawerForget(o.form);   // (gone: nothing left to save it to)
       prepDraw(sect, u, {say: j.said, bad: true, focus: "head"}); }   // (what was focused is gone: the section's heading, its words under it)
     return null;
   }
@@ -213,7 +215,7 @@ async function prepChange(sect, u, msg, method, path, body, o = {}) {
 function prepStale(msg, said, again) {
   sayIn(msg, [said + " What you typed here isn't kept when you do. ", el("button", {class: "btn", type: "button", text: "Load it again", onclick: async () => {
     try { await prepRead(); } catch (err) { sayIn(msg, err.message, true); return; }
-    PREP_AT.forget(msg);   // (drawn over by its own button: not asked)
+    PREP_AT.drawerForget(msg);   // (drawn over by its own button: not asked)
     again();
   }})], true);
 }
@@ -226,7 +228,7 @@ function prepForm(label, value, submit, cancel, extra = []) {
   text.value = value;
   const form = el("form", {class: "jform prep-form", novalidate: true}, el("div", {class: "jfield"}, el("label", {for: text.id, text: label}), text), ...extra,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: submit}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { PREP_AT.forget(ev.target); cancel(); }})), msg);   // (Cancel: what's typed is given up, the host's)
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { PREP_AT.drawerForget(ev.target); cancel(); }})), msg);   // (Cancel: what's typed is given up, the host's)
   form.sgWas = value;
   return {form, text, msg};
 }
