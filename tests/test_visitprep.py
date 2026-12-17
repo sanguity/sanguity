@@ -1253,6 +1253,37 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
         self.assertEqual(page_js(f"(xs => xs.map(i => prepMoreLabel(xs, i)))({json.dumps(xs)})", ["prep.js"]),
                          ["Question 1: more", "Note 1: more", "Question 2: more", "Lab result 1: more", "Journal entry 1: more"])
 
+    def test_the_pull_lists_words(self):   # visit-prep 6: Add from since the last visit
+        got = page_js('[prepSinceLine({date: "2026-10-02", visit: true}), prepSinceLine({date: "2026-09-18", visit: false, days: 90}),'
+                      ' ["journal", "results", "followups"].map(k => [prepPullHead(k, {date: "2026-10-02"}), prepPullNone(k, {date: "2026-10-02"})]),'
+                      ' prepPullMore(50, 3), prepPullMore(50, 1), prepPullSaid(1), prepPullSaid(2)]',
+                      ["prep.js"], pre="var dayTs = d => d, fmtD = d => d;")
+        self.assertEqual(got, ["Since the last visit in the records, on 2026-10-02.",
+                               "No earlier visit in the records: the last 90 days, since 2026-09-18.",
+                               [["Journal since 2026-10-02", "Nothing in the journal since 2026-10-02."],
+                                ["Results since 2026-10-02", "No results since 2026-10-02."], ["Open follow-ups", "No open follow-ups."]],
+                               "The 50 newest are listed; 3 earlier ones aren't.", "The 50 newest are listed; 1 earlier one isn't.",
+                               "1 added.", "2 added."])
+
+    def test_a_rows_line_and_reference(self):   # visit-prep 6: a row of the list, and what POST …/items takes for it
+        rows = [["journal", {"id": 5, "kind": "symptom", "t": "2026-11-28", "title": "Rash, left forearm (fictional)", "severity": 4}],
+                ["journal", {"id": 6, "kind": "note", "t": "2026-12-01", "title": "", "severity": None}],
+                ["journal", {"id": 7, "kind": "mood", "t": "2026-12-02", "title": "", "severity": None}],
+                ["results", {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30", "value": "14", "range": "15–150", "flag": "Low"}],
+                ["results", {"name": "Vitamin D", "unit": "ng/mL", "d": "2026-11-15", "value": "32", "range": "", "flag": None}],
+                ["followups", {"id": 3, "text": "Repeat ferritin (fictional)", "due": "2027-02-01"}],
+                ["followups", {"id": 4, "text": "Call the clinic (fictional)", "due": None}]]
+        got = page_js(f"{json.dumps(rows)}.map(([g, c]) => [prepPullLine(g, c), prepPullRef(g, c)])", ["prep.js"],
+                      pre="var dayTs = d => d, fmtD = d => d;")
+        self.assertEqual([g[0] for g in got], ["2026-11-28 · Rash, left forearm (fictional) (severity 4)", "2026-12-01 · Note", "2026-12-02 · Mood",
+                                               "2026-11-30 · Ferritin 14 ng/mL · Low · range 15–150", "2026-11-15 · Vitamin D 32 ng/mL",
+                                               "Repeat ferritin (fictional) · by 2027-02-01", "Call the clinic (fictional)"])
+        self.assertEqual([g[1] for g in got], [{"kind": "journal", "ref": {"id": 5}}, {"kind": "journal", "ref": {"id": 6}},
+                                               {"kind": "journal", "ref": {"id": 7}},
+                                               {"kind": "result", "ref": {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"}},
+                                               {"kind": "result", "ref": {"name": "Vitamin D", "unit": "ng/mL", "d": "2026-11-15"}},
+                                               {"kind": "followup", "ref": {"id": 3}}, {"kind": "followup", "ref": {"id": 4}}])
+
     # the page's stubs the reads and changes below reach: api answering only when told (ANSWER[n](view): the nth request,
     # from 0), the words said (SAID)
     LIVE = ("var PROFILE = {id: 1}, upFrom = () => [], zToday = () => '', SAID = [], CALLS = [], ANSWER = [];"

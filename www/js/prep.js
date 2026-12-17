@@ -55,6 +55,27 @@ function prepRefLine(i) {
 /* an item's ⋯ button's name, "Question 2: more": each kind counted on its own, as the list numbers its questions */
 const prepMoreLabel = (items, i) => `${PREP_KIND[i.kind] || "Item"} ${items.filter(x => x.kind === i.kind).indexOf(i) + 1}: more`;
 
+/* ---- what may be pulled in since the last visit (visit-prep 6): the list's words, read alone */
+const PREP_PULL = "Add from since the last visit";
+const PREP_JKIND = {note: "Note", symptom: "Symptom", side_effect: "Side effect", mood: "Mood"};   // (journal.js J_KINDS's words: sharing.html loads no journal.js)
+const PREP_PULL_KIND = {journal: "journal", results: "result", followups: "followup"};   // a group of GET …/candidates, and the item kind it adds
+const prepDay = d => d ? fmtD(dayTs(d)) : "";
+/* the line over the list: where "since the last visit" starts (visitprep.since) */
+const prepSinceLine = s => s.visit ? `Since the last visit in the records, on ${prepDay(s.date)}.`
+  : `No earlier visit in the records: the last ${s.days} days, since ${prepDay(s.date)}.`;
+const prepPullHead = (g, s) => ({journal: `Journal since ${prepDay(s.date)}`, results: `Results since ${prepDay(s.date)}`, followups: "Open follow-ups"})[g];
+const prepPullNone = (g, s) => ({journal: `Nothing in the journal since ${prepDay(s.date)}.`, results: `No results since ${prepDay(s.date)}.`, followups: "No open follow-ups."})[g];
+const prepPullMore = (shown, more) => `The ${shown} newest are listed; ${more} earlier ${more === 1 ? "one isn't" : "ones aren't"}.`;
+const prepPullSaid = n => `${n} added.`;
+/* a row of the list: a journal entry by its day and title (an untitled one by its kind); a result and a follow-up as
+   prepRefLine writes them, without its kind's word (the group's legend says it) */
+function prepPullLine(g, c) {
+  if (g === "journal") return [prepDay(c.t), (c.title || PREP_JKIND[c.kind] || "Entry") + (c.severity != null ? ` (severity ${c.severity})` : "")].filter(Boolean).join(" · ");
+  return prepRefLine({kind: PREP_PULL_KIND[g], target: c}).replace(/^[^·]+· /, "");
+}
+/* what POST …/items takes for a row: its kind and reference */
+const prepPullRef = (g, c) => ({kind: PREP_PULL_KIND[g], ref: g === "results" ? {name: c.name, unit: c.unit, d: c.d} : {id: c.id}});
+
 /* ---- where the section is drawn (a host): the appointment's drawer (this default, overview.js) or the visit
    summary's card (summary.js SUM_PREP); each a function, read as it's called. pid: the profile shown; head(line): the
    section's heading and its line; heading(sect): what takes focus as the section's heading; empty(u): the line with
