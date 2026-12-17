@@ -2717,6 +2717,33 @@ def prep_drawer_check(browser, base, cookies, check):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
         check("…and Up next says nothing to ask yet", js(TAG) is None, js(TAG))
+        open_drawer(pg)
+        add(pg, "question", "Is the rash from the methotrexate? (fictional)", only=False)
+        focus_add = js("document.activeElement.matches('#dbody [data-prep-add=question]')")
+        add(pg, "note", "Knee pain since September, worse on stairs (fictional)", only=False)
+        add(pg, "question", "Can I stop the vitamin D in winter? (fictional)", only=True)
+        got, line = js(ITEMS), js("document.querySelector('#dbody .prep .sect-h .hint').textContent")
+        check("…a question and a note added shared and a second question Only me: numbered, each saying who sees it, the count line, "
+              "focus back on Add a question",
+              got == [["1. Is the rash from the methotrexate? (fictional)", f"Shared · {USER}", True],
+                      ["Note: Knee pain since September, worse on stairs (fictional)", f"Shared · {USER}", True],
+                      ["2. Can I stop the vitamin D in winter? (fictional)", "Only me", True]]
+              and line == "2 questions · 1 note" and focus_add, [got, line, focus_add])
+        pg.click("#dbody [data-prep-add=question]")
+        ticked = js("document.querySelector('#dbody .prep-form [data-prep-only]').checked")
+        js("() => { const t = document.querySelector('#dbody .prep-form textarea'); t.value = 'x'.repeat(1001); t.dispatchEvent(new Event('input', {bubbles: true})); }")
+        pg.click("#dbody .prep-form button[type=submit]")
+        pg.wait_for_function("(document.querySelector('#dbody .prep-form .edit-msg')?.textContent || '').includes('too long')", timeout=10000)
+        long = js("""() => { const t = document.querySelector('#dbody .prep-form textarea'), m = document.querySelector('#dbody .prep-form .edit-msg');
+          return [m.textContent, m.classList.contains('bad'), t.getAttribute('aria-describedby') === m.id]; }""")
+        check("…the Only me tick starts as the last one was left (decision 11); a question too long says so by its field, in the server's words",
+              ticked and long == ["The question is too long (at most 1,000 characters).", True, True], [ticked, long])
+        serious, _ = axe_check(pg, "Visit prep, the add form")
+        check("…axe finds nothing serious in the add form", not serious, serious)
+        pg.click("#dbody .prep-form button:text-is('Cancel')")
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        check("…Up next says how many questions are left to ask: “2 to ask”", js(TAG) == "2 to ask", js(TAG))
         # (Tasks 4-6 add their blocks here)
     finally:
         try:
