@@ -2744,6 +2744,46 @@ def prep_drawer_check(browser, base, cookies, check):
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
         check("…Up next says how many questions are left to ask: “2 to ask”", js(TAG) == "2 to ask", js(TAG))
+        open_drawer(pg)
+        menu(pg, "Question 2: more", "Move up")
+        pg.wait_for_function("document.querySelectorAll('#dbody .prep-what')[1]?.textContent.startsWith('2. Can I stop')", timeout=10000)
+        menu(pg, "Question 2: more", "Move up")
+        pg.wait_for_function("document.querySelector('#dbody .prep-what')?.textContent.startsWith('1. Can I stop')", timeout=10000)
+        moved, focus = [w for w, _, _ in js(ITEMS)], js("document.activeElement.getAttribute('aria-label')")
+        check("…moved up twice by the keyboard in its ⋯ menu: first now, numbered 1, focus on its ⋯ (“Question 1: more”)",
+              moved == ["1. Can I stop the vitamin D in winter? (fictional)", "2. Is the rash from the methotrexate? (fictional)",
+                        "Note: Knee pain since September, worse on stairs (fictional)"] and focus == "Question 1: more", [moved, focus])
+        menu(pg, "Question 2: more", "Edit")
+        pg.fill("#dbody .prep-item .prep-form textarea", "Is the rash on my arm from the methotrexate? (fictional)")
+        pg.click("#dbody .prep-item .prep-form button[type=submit]")
+        pg.wait_for_function("[...document.querySelectorAll('#dbody .prep-what')].some(s => s.textContent.includes('on my arm'))", timeout=10000)
+        check("…edited in place, focus back on its ⋯", js("document.activeElement.getAttribute('aria-label')") == "Question 2: more",
+              js("document.activeElement.outerHTML.slice(0, 120)"))
+        names = js("""() => { document.querySelector("#dbody [data-act=prep-more][aria-label='Question 2: more']").click();
+          return [...document.querySelectorAll("#dbody [role=menu][aria-label='Question 2: more'] [role=menuitem]")].map(b => b.textContent); }""")
+        pg.keyboard.press("Escape")
+        check("…a shared question its writer wrote offers Make it only mine; one's own private one Make it shared",
+              "Make it only mine" in names and "Make it shared" not in names, names)
+        prep_id = js(f"fetch('api/profiles/1/prep').then(r => r.json()).then(v => v.preps.find(p => p.appt.title === {json1668.dumps(T)}).id)")
+        note_id = js("+[...document.querySelectorAll('#dbody .prep-item')].find(li => li.textContent.includes('Knee pain')).dataset.item")
+        gone = js(f"fetch('api/profiles/1/prep/{prep_id}/items/{note_id}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        menu(pg, "Note 1: more", "Remove")
+        pg.wait_for_function("!['', 'Saving…'].includes(document.querySelector('#dbody .prep-msg')?.textContent ?? '')", timeout=10000)   # (past its Saving…)
+        stale = js("() => [document.querySelector('#dbody .prep-msg').textContent, document.querySelector('#dbody .prep-msg').classList.contains('bad'), "
+                   "[...document.querySelectorAll('#dbody .prep-what')].some(s => s.textContent.includes('Knee pain'))]")
+        check("…a note removed on another page, then changed here: the server's words (“It was removed”), the section as it is now",
+              gone == 200 and stale == ["That item isn't in this visit prep any more.", True, False], [gone, stale])
+        before = js(ITEMS)
+        menu(pg, "Question 1: more", "Remove")
+        pg.wait_for_function("document.querySelectorAll('#dbody .prep-item').length === 1", timeout=10000)
+        said = js("[...document.querySelectorAll('#sgToasts .sg-toast')].map(t => t.textContent).join(' ')")
+        pg.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+        pg.wait_for_function("document.querySelectorAll('#dbody .prep-item').length === 2", timeout=10000)
+        check("…Remove says so in a toast, and its Undo puts it back where it was, focus on it",
+              "Removed the question “Can I stop the vitamin D in winter? (fictional)”." in said and js(ITEMS) == before
+              and js("document.activeElement.getAttribute('aria-label')") == "Question 1: more", [said, js(ITEMS), before])
+        serious, _ = axe_check(pg, "Visit prep, an appointment's drawer with its items")
+        check("…axe finds nothing serious with its items", not serious, serious)
         # (Tasks 4-6 add their blocks here)
     finally:
         try:

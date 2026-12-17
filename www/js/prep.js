@@ -102,7 +102,19 @@ function prepRow(sect, u, p, items, i, msg) {
     el("span", {class: "prep-who", text: i.private ? "Only me" : `Shared · ${i.by}`}),
     ...present(i.private || PREP.view.role !== "viewer" ? prepMenu(sect, u, p, items, i, msg) : null));
 }
-function prepMenu() { return null; }   // (Task 5)
+/* an item's ⋯ (util.js rowMenu: SgNav.menu, the keyboard's arrows and Escape), named for it ("Question 2: more") */
+function prepMenu(sect, u, p, items, i, msg) {
+  const at = items.indexOf(i), editor = PREP.view.role !== "viewer", me = `[data-item="${i.id}"] [data-act=prep-more]`;
+  const put = (body, say) => () => prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, body, {focus: me, say});
+  return rowMenu(prepMoreLabel(items, i), [
+    {text: "Edit", run: () => drawerGuard(() => prepEditForm(sect, u, i))},
+    at > 0 && {text: "Move up", run: put({position: i.position - 1}, "Moved up.")},
+    at < items.length - 1 && {text: "Move down", run: put({position: i.position + 1}, "Moved down.")},
+    i.private && editor && {text: "Make it shared", run: put({private: false}, "Now shared with everyone who can see this profile.")},
+    !i.private && i.mine && {text: "Make it only mine", run: put({private: true}, "Now only yours.")},
+    {text: "Remove", danger: true, run: () => prepRemove(sect, u, p, items, i, msg)},
+  ].filter(Boolean), "prep-more", "prep-more");   // (a null would be rowMenu's line between two)
+}
 
 /* ---- changes: one at a time; the reply put in PREP and Up next. -> the reply, {refused, said}, or null (unreachable: said in msg) */
 async function prepSend(method, path, body, msg) {
@@ -179,4 +191,33 @@ function prepAddForm(sect, u, kind) {
   };
   sect.querySelector(".prep-adds").replaceWith(form);
   text.focus();
+}
+function prepEditForm(sect, u, i) {
+  prepDraw(sect, u);   // (another form there given up: asked first, drawerGuard)
+  const li = sect.querySelector(`[data-item="${i.id}"]`), p = prepOf(PREP.view, prepIdent(u));
+  if (!li || !p) return;
+  const me = `[data-item="${i.id}"] [data-act=prep-more]`;
+  const again = () => { const x = prepOf(PREP.view, prepIdent(u))?.items.find(y => y.id === i.id); if (x) prepEditForm(sect, u, x); else prepDraw(sect, u); };
+  const {form, text, msg} = prepForm(i.kind === "question" ? "Question" : i.kind === "note" ? "Note" : "Your words about it", i.text, "Save",
+    () => prepDraw(sect, u, {focus: me}));
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    await prepChange(sect, u, msg, "PUT", `/${p.id}/items/${i.id}`, {text: text.value, was: i.rev},   // (#1563) refused when someone saved it since
+      {form, again, focus: me, say: "Saved."});
+  };
+  li.replaceChildren(form);
+  text.focus();
+}
+async function prepRemove(sect, u, p, items, i, msg) {
+  const k = items.indexOf(i), near = items[k + 1] || items[k - 1], what = (PREP_KIND[i.kind] || "item").toLowerCase();
+  const j = await prepChange(sect, u, msg, "DELETE", `/${p.id}/items/${i.id}`, null,
+    {focus: near ? `[data-item="${near.id}"] [data-act=prep-more]` : "[data-prep-add=question]"});
+  if (!j) return;
+  const t = toast(`Removed the ${what}${i.text ? ` “${i.text}”` : ""}.`, {action: "Undo", onAction: async () => {
+    const line = sect.isConnected ? sect.querySelector(".prep-msg") : null;
+    const back = await prepChange(sect, u, line || el("p"), "POST", `/${p.id}/items`, j.removed,
+      {focus: r => `[data-item="${r.id}"] [data-act=prep-more]`, say: "It's back."});
+    if (back && !sect.isConnected) announce("It's back.");
+  }});
+  requestAnimationFrame(() => { if (t.node?.isConnected && !sect.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }
