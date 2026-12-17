@@ -3826,6 +3826,12 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 .prep-own{color:var(--ink2)}
 .prep-who{color:var(--muted);font-size:var(--fs-2)}
 @media (max-width:640px),(pointer:coarse){ .prep-item .set-more-btn{min-width:44px} }   /* (its height is .btn.small's 44 px there) */
+.prep-pull fieldset{border:0;margin:0;padding:0;min-width:0}
+.prep-pull legend{font-weight:var(--fw-semibold);padding:0;margin-bottom:var(--sp-1)}
+.prep-pull label.check{display:flex;align-items:flex-start;gap:var(--sp-2);margin:var(--sp-1) 0;color:var(--ink);font-weight:var(--fw-regular);overflow-wrap:anywhere}
+.prep-pull label.check>input{flex:none;margin-top:3px}
+.prep-pull .prep-in{color:var(--muted);font-size:var(--fs-2);white-space:nowrap}
+@media (max-width:640px),(pointer:coarse){ .prep-pull label.check{min-height:44px;align-items:center} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}

@@ -3099,6 +3099,159 @@ def prep_summary_check(browser, base, cookies, check):
     return errs
 
 
+def prep_pull_check(browser, base, cookies, check):
+    """(#1668, visit-prep 6) Add from since the last visit, as the owner whose cookies are given, on profile 1, with an
+    appointment typed in for today, a visit yesterday, a result, a journal entry and a follow-up: nothing read for the
+    list until it's opened; opened, its appointment's prep made and the list read; ticked and added by the keyboard;
+    those in already marked; the drawer's guard; on the visit summary's card, its ticks a change the bar saves; the
+    general prep; a viewer's own, never marked for anyone else; axe; 320 px and 44 px. Everything it made goes in
+    finally. Returns script errors."""
+    import json as json6
+    from server import db as dbm6, security as sec6
+    T, V, VPW = "Pull check 1668 (fictional)", "pullv1668", "pull viewer passphrase 1668"
+    RASH, HEAD, FU = "Rash, left forearm 1668p (fictional)", "Headache 1668p (fictional)", "Repeat ferritin 1668p (fictional)"
+    errs, made = [], {"imp": None, "uid": None, "j": [], "f": None}
+    sdb = dbm6.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    reqs = []
+    pg.on("request", lambda r: reqs.append((r.method, r.url)))
+    js = pg.evaluate
+    today = check_today()
+    y = today - dt1751.timedelta(days=1)
+    ITEMS = """() => [...document.querySelectorAll('#dbody .prep-item')].map(li => [li.querySelector('.prep-what')?.textContent,
+      li.querySelector('.prep-who')?.textContent])"""
+    # each row of the list: [its line, its group, ticked, greyed, "Already added" beside it]
+    ROWS = """sel => [...document.querySelectorAll(sel + ' form.prep-pull label.check')].map(l => { const b = l.querySelector('input');
+      return [l.querySelector('span').textContent, b.dataset.prepPick, b.checked, b.disabled, l.querySelector('.prep-in')?.textContent ?? null]; })"""
+    LIST = """sel => { const f = document.querySelector(sel + ' form.prep-pull'); return f && [f.querySelector('.prep-since').textContent,
+      [...f.querySelectorAll('legend')].map(l => l.textContent), [...f.querySelectorAll('fieldset')].map(g => [...g.querySelectorAll(':scope > p.hint')].map(p => p.textContent))]; }"""
+    BOX = """([sel, text]) => [...document.querySelectorAll(sel + ' form.prep-pull label.check')].find(l => l.textContent.includes(text))?.querySelector('input')"""
+    pulls = lambda: [(m, u) for m, u in reqs if "/candidates" in u]   # noqa: E731
+
+    def open_drawer(p):   # the page loaded anew, as prep_drawer_check
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#overview")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming')", timeout=20000)
+        p.locator("#ovUpcoming .up-row", has=p.locator(".n", has_text=T)).focus()
+        p.keyboard.press("Enter")
+        p.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
+
+    def pull(p, sel="#dbody"):   # Add from since the last visit pressed, its list drawn
+        p.click(f"{sel} [data-prep-pull]")
+        p.wait_for_selector(f"{sel} form.prep-pull", timeout=10000)
+
+    def tick(p, text, sel="#dbody"):   # a row's box ticked by the keyboard: focused, Space
+        p.evaluate(f"a => ({BOX})(a).focus()", [sel, text])
+        p.keyboard.press("Space")
+
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify(body)}).then(r => r.json())"""
+        made["imp"] = js(post, ["api/profiles/1/manual", {"save": True,
+            "items": [{"kind": "upcoming", "date": today.isoformat(), "time": "23:00", "title": T, "where": "Riverside Clinic (fictional)"},
+                      {"kind": "visit", "date": y.isoformat(), "time": "09:00", "title": "Visit for the pull check (fictional)"}],
+            "rows": [{"date": today.isoformat(), "test": "Ferritin", "value": "12", "unit": "ng/mL", "low": "15", "high": "150"}]}]).get("import_id")
+        made["j"].append(js(post, ["api/profiles/1/journal", {"kind": "symptom", "t": today.isoformat(), "title": RASH, "severity": 4}]).get("id"))
+        made["f"] = js(post, ["api/profiles/1/followups", {"text": FU, "due": (today + dt1751.timedelta(days=30)).isoformat()}]).get("id")
+        reqs.clear()
+        open_drawer(pg)
+        day = lambda d: js("d => fmtD(dayTs(d))", d.isoformat())   # noqa: E731
+        D, TD = day(y), day(today)
+        adds = js("[...document.querySelectorAll('#dbody .prep-adds button')].map(b => b.textContent)")
+        n_add = js("document.querySelectorAll('#dbody .prep [data-prep-add]').length")
+        check("Visit prep (#1668, visit-prep 6): an appointment's drawer offers Add from since the last visit beside Add a question and Add a note, "
+              "and nothing is read for it as the Overview and the drawer load",
+              made["imp"] and all(made["j"]) and made["f"] and adds == ["Add a question", "Add a note", "Add from since the last visit"] and n_add == 2 and not pulls(),
+              [made, adds, n_add, pulls()])
+        reqs.clear()
+        pull(pg)
+        pg.wait_for_function("document.activeElement.matches('#dbody form.prep-pull input')", timeout=10000)
+        sent = [(m, re.sub(r"^.*?/api/", "/api/", u)) for m, u in reqs if "/api/profiles/1/prep" in u]
+        got, rows = js(LIST, "#dbody"), js(ROWS, "#dbody")
+        lines = [r[0] for r in rows]
+        first_box = js("(() => { const b = document.activeElement; return b.matches('#dbody form.prep-pull input[data-prep-pick]') && "
+                       "b === document.querySelector('#dbody form.prep-pull input[data-prep-pick]:not(:disabled)'); })()")
+        check("…pressed: the appointment's prep made (POST …/prep), then the list read (GET …/prep/<id>/candidates); its line says since the "
+              "visit yesterday, the three groups named for it, the journal entry, the result with its report's flag and range, the follow-up, "
+              "the note on whose flag it is under Results, focus on the first box",
+              len(sent) == 2 and sent[0] == ("POST", "/api/profiles/1/prep") and sent[1][0] == "GET"
+              and re.fullmatch(r"/api/profiles/1/prep/\d+/candidates", sent[1][1])
+              and got[0] == f"Since the last visit in the records, on {D}." and got[1] == [f"Journal since {D}", f"Results since {D}", "Open follow-ups"]
+              and f"{TD} · {RASH} (severity 4)" in lines and any(x.endswith("Ferritin 12 ng/mL · Low · range 15–150") for x in lines)
+              and any(x.startswith(f"{FU} · by ") for x in lines) and js("RANGE_NOTE") in got[2][1] and first_box,
+              [sent, got, lines, first_box])
+        serious, _ = axe_check(pg, "Visit prep, Add from since the last visit")
+        check("…axe finds nothing serious in the list", not serious, serious)
+        tick(pg, RASH)
+        js(f"a => ({BOX})(a).focus()", ["#dbody", RASH])
+        for _ in range(60):   # Tab from the rash's box to the Ferritin one's
+            pg.keyboard.press("Tab")
+            if js("document.activeElement.closest('label.check')?.textContent.includes('Ferritin 12 ng/mL') ?? false"):
+                break
+        pg.keyboard.press("Space")
+        pg.focus("#dbody form.prep-pull button[type=submit]")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.querySelector('#dbody .prep-msg')?.textContent === '2 added.'", timeout=15000)
+        items = js(ITEMS)
+        want = [[f"Journal · {TD} · {RASH} (severity 4)", f"Shared · {USER}"], [f"Result · {TD} · Ferritin 12 ng/mL · Low · range 15–150", f"Shared · {USER}"]]
+        line = js("document.querySelector('#dbody .prep .sect-h .hint')?.textContent")
+        focus = js("document.activeElement.matches('#dbody [data-prep-pull]')")
+        check("…the rash and the Ferritin result ticked by the keyboard and added: “2 added.”, each a reference read as the records have it, "
+              "shared, “2 to mention”, focus back on Add from since the last visit",
+              items == want and line == "2 to mention" and focus and not js("!!document.querySelector('#dbody form.prep-pull')"), [items, line, focus])
+        pull(pg)
+        rows = js(ROWS, "#dbody")
+        rash, fer, fu = (next((r for r in rows if t in r[0]), None) for t in (RASH, "Ferritin 12 ng/mL", FU))
+        pg.click("#dbody form.prep-pull button[type=submit]")
+        pg.wait_for_function("(document.querySelector('#dbody form.prep-pull .edit-msg')?.textContent || '') !== ''", timeout=10000)
+        none = js("(() => { const m = document.querySelector('#dbody form.prep-pull .edit-msg'); return [m.textContent, m.classList.contains('bad')]; })()")
+        pg.click("#dbody form.prep-pull button:text-is('Cancel')")
+        gone = [js("!!document.querySelector('#dbody form.prep-pull')"), js("document.activeElement.matches('#dbody [data-prep-pull]')")]
+        check("…opened again: those added say Already added, ticked and greyed, the follow-up still to tick; Add ticked with nothing ticked "
+              "says so by the form; Cancel takes the list away, focus back on its button",
+              rash and rash[2:] == [True, True, "Already added"] and fer and fer[2:] == [True, True, "Already added"]
+              and fu and fu[2:] == [False, False, None] and none == ["Tick one or more first.", True] and gone == [False, True],
+              [rash, fer, fu, none, gone])
+        pull(pg)   # (the list stands where the add row was: another change in the section, its Edit, asks first)
+        tick(pg, FU)
+        pg.click("#dbody [data-act=prep-more][aria-label='Journal entry 1: more']")
+        pg.click("#dbody [role=menu][aria-label='Journal entry 1: more'] [role=menuitem]:text-is('Edit')")
+        asked = answer_ask(pg, yes=False)
+        pg.wait_for_timeout(200)
+        kept = js(f"(() => {{ const b = ({BOX})(['#dbody', {json6.dumps(FU)}]); return [!!b, b?.checked ?? null, !!document.querySelector('#dbody .prep-form textarea')]; }})()")
+        pg.click("#dbody form.prep-pull button:text-is('Cancel')")
+        check("…a box ticked, then an item's Edit: the drawer asks first, and Keep editing keeps the list with the follow-up still ticked",
+              asked[0] == "Discard your changes?" and kept == [True, True, False], [asked, kept])
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            for jid in made["j"]:
+                if jid:
+                    js(f"fetch('api/profiles/1/journal/{jid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            if made["f"]:
+                js(f"fetch('api/profiles/1/followups/{made['f']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM visit_prep_items WHERE id > ?", (first["visit_prep_items"],))
+        sdb.execute("DELETE FROM visit_preps WHERE id > ?", (first["visit_preps"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action IN ('prep', 'journal', 'followup')", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -17436,6 +17589,8 @@ def main():
             check("…and no script fails in overview_period_to_labs_check", not errs1681, errs1681)
             errs1668d = prep_drawer_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 4)
             check("…and no script fails in prep_drawer_check (#1668)", not errs1668d, errs1668d)
+            errs1668p = prep_pull_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 6)
+            check("…and no script fails in prep_pull_check (#1668)", not errs1668p, errs1668p)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile

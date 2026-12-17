@@ -8,8 +8,9 @@
    of the records. A referenced record reads as the records have it now (visitprep._resolve), a result's flag its
    report's own (#752). The same section is drawn on the visit summary page too (summary.js sets PREP_AT, its host,
    visit-prep 5): the chosen appointment's prep there, or with none chosen the general one ("not for a particular
-   appointment"). Plain script, loaded by index.html after requests.js and by sharing.html before summary.js; all files
-   share one global scope. */
+   appointment"); and what may be pulled in since the last visit, ticked from a list (visit-prep 6: GET …/candidates,
+   read only as it opens). Plain script, loaded by index.html after requests.js and by sharing.html before summary.js;
+   all files share one global scope. */
 "use strict";
 const PREP_KIND = {question: "Question", note: "Note", journal: "Journal entry", result: "Lab result", followup: "Follow-up"};
 const PREP_REF = {journal: "Journal", result: "Result", followup: "Follow-up"};
@@ -142,7 +143,8 @@ function prepDraw(sect, u, o = {}) {
   const view = PREP.view, p = prepWhich(view, u), items = p ? p.items : [];
   const msg = el("p", {class: "hint prep-msg", role: "status"});
   const adds = el("div", {class: "btns prep-adds"}, ...[["question", "Add a question"], ["note", "Add a note"]].map(([k, text]) =>
-    el("button", {class: "btn needs-server", type: "button", "data-prep-add": k, text, onclick: () => PREP_AT.guard(() => prepAddForm(sect, u, k))})));
+    el("button", {class: "btn needs-server", type: "button", "data-prep-add": k, text, onclick: () => PREP_AT.guard(() => prepAddForm(sect, u, k))})),
+    el("button", {class: "btn needs-server", type: "button", "data-prep-pull": "", text: PREP_PULL, onclick: () => PREP_AT.guard(() => prepPullForm(sect, u))}));
   sect.replaceChildren(PREP_AT.head(items.length ? prepCounts(items) : PREP_AT.empty(u)),
     ...present(items.length ? el("ul", {class: "prep-list"}, ...items.map(i => prepRow(sect, u, p, items, i, msg))) : null,
       ...PREP_AT.under(items, u)),
@@ -327,4 +329,81 @@ async function prepRemove(sect, u, p, items, i, msg) {
     if (sect.isConnected) PREP_AT.guard(back); else back();   // (drawn again where it is: a form there with words typed in asks first)
   }});
   requestAnimationFrame(() => { if (t.node?.isConnected && !sect.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
+}
+
+/* ---- what may be pulled in since the last visit (visit-prep 6): GET …/prep/{id}/candidates, read as the list opens,
+   never with the section (the records' results are read only then); an appointment's prep made first where it has
+   none (POST …/prep: get-or-make, as Add a question's form does). Each ticked one added as a reference of its own,
+   one after another; those in already say so, ticked and greyed */
+async function prepPullForm(sect, u) {
+  prepDraw(sect, u);   // (another form there given up: asked first, the host's guard)
+  if (sect.dataset.pulling) return;
+  const adds = sect.querySelector(".prep-adds"), line = sect.querySelector(".prep-msg"), pid = PREP_AT.pid(), at = PREP_AT.now();
+  const here = () => adds.isConnected && at === PREP_AT.now() && PREP_AT.pid() === pid;
+  sect.dataset.pulling = "1";
+  try {
+    let p = prepWhich(PREP.view, u);
+    if (!p) {   // (owner OK 2026-12-17, Ruling 3: opening the list makes the appointment's prep)
+      const made = await prepChange(sect, u, line, "POST", "", {appt_ident: prepKey(u)}, {draw: false, pid});
+      if (!made) return;
+      p = {id: made.id};
+    }
+    if (!here()) return;
+    sayIn(line, "Loading…", false, {say: false});
+    let r, c;
+    try { r = await api(`profiles/${pid}/prep/${p.id}/candidates`); c = await r.json().catch(() => ({})); }
+    catch (err) { if (here()) sayIn(line, "Couldn't reach the server: " + err.message, true); return; }
+    if (!here()) return;
+    const said = typeof c.detail === "string" ? c.detail : `Couldn't load the list (${r.status}).`;
+    if (r.status === 404) { await prepRead().catch(() => null); if (adds.isConnected) prepDraw(sect, u, {say: said, bad: true, focus: "head"}); return; }
+    if (!r.ok) { sayIn(line, said, true); return; }
+    sayIn(line, "", false, {say: false});
+    prepPullDraw(sect, u, p, c, adds);
+  } finally { delete sect.dataset.pulling; }
+}
+function prepPullDraw(sect, u, p, c, adds) {
+  const view = PREP.view, id = uidNext(), s = c.since || {}, picks = [];
+  const only = view.role === "viewer" ? null : el("input", {type: "checkbox", id: `prep-only-${id}`, "data-prep-only": "", checked: view.only_me || null,
+    "aria-describedby": `prep-onlyh-${id}`});
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  const group = (g, rows) => el("fieldset", {class: "prep-group"}, el("legend", {text: prepPullHead(g, s)}),
+    ...(rows.length ? rows.map(x => {
+      const box = el("input", {type: "checkbox", "data-prep-pick": g, checked: x.in || null, disabled: x.in || null});
+      if (!x.in) picks.push([box, g, x]);
+      return el("label", {class: "check"}, box, el("span", {text: prepPullLine(g, x)}), ...present(x.in ? el("span", {class: "prep-in", text: "Already added"}) : null));
+    }) : [el("p", {class: "hint", text: prepPullNone(g, s)})]),
+    ...present(g === "journal" && c.journal_more ? el("p", {class: "hint", text: prepPullMore(rows.length, c.journal_more)}) : null,
+      g === "results" && rows.length ? el("p", {class: "hint", text: RANGE_NOTE}) : null));   // (a result's flag is its report's: ranges.js)
+  const form = el("form", {class: "jform prep-form prep-pull", novalidate: true, "aria-label": PREP_PULL},
+    el("p", {class: "hint prep-since", text: prepSinceLine(s)}),
+    group("journal", c.journal || []), group("results", c.results || []), group("followups", c.followups || []),
+    ...(only ? [el("div", {class: "btns"}, el("label", {class: "toggle"}, only, "Only me")), el("p", {class: "hint", id: `prep-onlyh-${id}`, text: PREP_ONLY})] : []),
+    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: "Add ticked"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { PREP_AT.drawerForget(ev.target); prepDraw(sect, u, {focus: "[data-prep-pull]"}); }})), msg);   // (Cancel: what's ticked is given up, the host's)
+  form.onsubmit = ev => { ev.preventDefault(); form.sgSent = prepPullSend(sect, u, p, form, msg, picks, only); return form.sgSent; };
+  adds.replaceWith(form);
+  (picks[0]?.[0] || form.querySelector("button[type=button]")).focus();
+}
+/* the ticked ones added, one after another (no batch route); refused part way: those before it kept, said with the
+   server's words. -> the last reply, or null */
+async function prepPullSend(sect, u, p, form, msg, picks, only) {
+  const chosen = picks.filter(([box]) => box.checked);
+  if (!chosen.length) { sayIn(msg, "Tick one or more first.", true); picks[0]?.[0].focus(); return null; }
+  const free = PREP_AT.busy(msg);   // (a second press while they're on their way: each added once)
+  if (!free) return null;
+  const pid = PREP_AT.pid(), at = PREP_AT.now();
+  let j = null, n = 0;
+  try {
+    for (const [, g, x] of chosen) {
+      const got = await prepChange(sect, u, msg, "POST", `/${p.id}/items`, {...prepPullRef(g, x), text: "", private: only ? only.checked : true}, {draw: false, pid});
+      if (!got) break;   // (refused: said in the form's line; unreachable: the same)
+      j = got; n++;
+    }
+  } finally { free(); }
+  if (!n) return null;
+  const why = n < chosen.length && form.isConnected && msg.classList.contains("bad") ? " " + msg.textContent : "";   // (the server's words, said by the form)
+  const said = prepPullSaid(n) + why;
+  if (PREP_AT.pid() !== pid) { PREP_AT.away(said, pid); return j; }
+  if (PREP_AT.saved(form, at) && sect.isConnected && form.isConnected) prepDraw(sect, u, {focus: "[data-prep-pull]", say: said, bad: n < chosen.length});
+  return j;
 }
