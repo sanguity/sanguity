@@ -728,9 +728,44 @@ class ForThePage(RouteCase):   # visit-prep 4 (#1668): what the drawer needs fro
                          [(u["t"], u["title"], u.get("who"), u.get("where")) for u in want.values()])
         self.assertIn(visitprep.ident(U1), got)
 
+    def test_the_appointments_are_the_records_own_across_imports(self):   # review of 1ea69f75: order, repeats, a move, zones, one typed in
+        from server import calendar
+        pid = prof.create_profile(DB, "Cal Example (fictional)", owner_id=UID["robin"])
+        ver = {records.VER: {"server": "fict-server", "at": "2026-12-01T00:00:00Z", "of": "fict"}}
+        x = {"t": "2027-03-01T10:00:00", "title": "Repeated visit (fictional)", "who": "Dr. Fictional Moss", "where": "Harbour Clinic"}
+        k = {"t": "2027-03-02", "title": "Keyed visit (fictional)", "who": "", "where": "Lakeside Lab", "key": "fhir:Appointment/fict-move"}
+        first = [x, k, {"t": "2027-03-03T09:00:00Z", "title": "In UTC (fictional)", "who": "", "where": "A"},
+                 {"t": "2027-03-04T09:00:00+02:00", "title": "With an offset (fictional)", "who": "", "where": "B"},
+                 {"t": "2026-12-01", "title": "Before today (fictional)", "who": "", "where": "C"}]
+        second = [{**x, **ver}, {**k, "t": "2027-03-09", **ver}, {"t": "2027-03-05", "title": "Only in the second (fictional)", "who": "", "where": "D", **ver}]
+        with dbm.transaction(DB):
+            records.store(DB, pid, {"events": [], "labs": [], "upcoming": first}, "dataset")
+            records.store(DB, pid, {"events": [], "labs": [], "upcoming": second}, "fhir")
+        typed = self.c["robin"].post(f"/api/profiles/{pid}/manual", headers=H, json={"save": True, "items": [
+            {"kind": "upcoming", "date": "2027-03-06", "time": "08:15", "title": "Typed in (fictional)", "where": "E"}]})
+        self.assertEqual(typed.status_code, 200, typed.text)
+        data = records.assemble(DB, pid) or {}
+        rows = [{n: v for n, v in u.items() if n != records.VER} for _, u in calendar.upcoming_rows(DB, pid)]
+        self.assertEqual(rows, data["upcoming"], "the imports' own lists, joined as the records join them")
+        self.assertEqual(len(rows), 9)
+        want = {}
+        for u in data["upcoming"]:
+            if (d := visitprep.summary._day(u.get("t"))) and d >= T.isoformat():
+                want.setdefault(visitprep.ident(u), u)
+        got = visitprep._live(DB, pid, T)
+        self.assertEqual([(i, u["t"]) for i, u in got.items()], [(i, u["t"]) for i, u in want.items()])
+        self.assertEqual(list(got)[:5], [visitprep.ident(x), "upcoming|fhir:Appointment/fict-move", "upcoming|2027-03-03T09:00:00Z|In UTC (fictional)|A",
+                                                "upcoming|2027-03-04T09:00:00+02:00|With an offset (fictional)|B",
+                                                "upcoming|2027-03-05|Only in the second (fictional)|D"])
+        self.assertEqual(got["upcoming|fhir:Appointment/fict-move"]["t"], "2027-03-02", "the first import's, as the records list it first")
+        self.assertTrue(list(got)[-1].startswith("upcoming|manual:"), list(got))
+        self.assertEqual(len(got), 6)
+
     def test_reading_the_prep_never_puts_the_records_together(self):   # (#1928's CI: ten years' took half a second on every read, the Overview's first load slowed)
         a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
         self.add("robin", a, "Shared question (fictional)", private=False)
+        self.assertEqual(self.add("robin", a, "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"}, private=False).status_code, 201)
+        records.served(DB, PID)   # (the records kept, as the page's GET …/data leaves them)
 
         def never(*_a, **_k):
             raise AssertionError("the records put together")
@@ -738,6 +773,8 @@ class ForThePage(RouteCase):   # visit-prep 4 (#1668): what the drawer needs fro
             r = self.call("lee", "GET", "")
             self.assertEqual(r.status_code, 200, r.text)
             self.assertEqual([p["status"] for p in r.json()["preps"]], ["upcoming"])
+            self.assertEqual([(i["kind"], (i.get("target") or {}).get("flag")) for i in r.json()["preps"][0]["items"]],
+                             [("question", None), ("result", "Low")], "a result's reference read from the kept records")
             self.assertEqual(self.add("robin", a, "Another (fictional)", private=False).status_code, 201)
 
 
