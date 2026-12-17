@@ -981,6 +981,12 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
         self.assertEqual(got["since"], {"date": "2026-09-01", "visit": True})
         self.assertIn("Before the last visit (fictional)", [x["title"] for x in got["journal"]])
 
+    def test_a_kept_day_no_calendar_has_is_todays_since(self):   # untrusted input: an import's appointment on "2026-11-99", never a 500
+        p = prep(snap(U1, t="2026-11-99T09:00:00"))   # (PID: no visits, so the 90 days are counted back from a day)
+        self.assertEqual(visitprep.candidates(DB, PID, UID["robin"], p, T)["since"], {"date": "2026-09-18", "visit": False, "days": 90})
+        r = self.c["robin"].get(f"/api/profiles/{PID}/prep/{p}/candidates", headers=H)
+        self.assertEqual((r.status_code, r.json().get("since")), (200, {"date": "2026-09-18", "visit": False, "days": 90}), r.text[:200])
+
     def test_what_is_in_the_prep_already_is_marked(self):
         p = prep(snap(U1), pid=self.pid)
         item(p, "", kind="journal", ref={"id": self.j.rash}, pid=self.pid)
