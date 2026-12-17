@@ -308,6 +308,20 @@ class Profiles(People):
         self.assertEqual((p["imports.origin.dataset"], p["imports.format.sanguity-data"]), (1, 1))
         self.assertFalse(p["phone_watch"]); self.assertNotIn("phone_watch_days", p)
 
+    def test_prep_counts_leave_out_others_private_items(self):   # visit-prep 2 (#1668), F6
+        from server import visitprep
+        db, uid = self.db, {r["username"]: r["id"] for r in self.db.execute("SELECT id, username FROM users")}
+        p = db.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'bea', 1)",
+                       (self.p2, visitprep._seal({"appt": {"ident": "upcoming|x", "t": "2027-01-14", "title": "Zq7Canary visit", "who": "", "where": ""}}), uid["bea"])).lastrowid
+        for to in (None, uid["bea"], uid["bea"], uid["vic"]):
+            db.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                          VALUES(?, ?, ?, 0, ?, ?, 'n', 1)""", (p, self.p2, to, visitprep._seal({"kind": "question", "text": "Zq7Canary?"}), to or uid["bea"]))
+        self.addCleanup(lambda: db.execute("DELETE FROM visit_preps WHERE id=?", (p,)))
+        vic = next(x for x in diagnostic.build(db, self.session("vic"))["profiles"] if x["role"] == "viewer")
+        bea = next(x for x in diagnostic.build(db, self.session("bea"))["profiles"] if x["visit_preps"] == 1)
+        self.assertEqual([(x["visit_preps"], x["visit_prep_items"]) for x in (vic, bea)], [(1, 2), (1, 3)])
+        self.assertNotIn("Zq7Canary", json.dumps(diagnostic.build(db, self.session("vic"))))
+
     def test_no_field_names_a_profile(self):
         for p in diagnostic.build(self.db, self.session("vic"))["profiles"]:
             self.assertFalse({"id", "name", "uid", "pid"} & set(p))
