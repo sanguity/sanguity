@@ -380,6 +380,14 @@ class Visitor(unittest.TestCase):
                 self.assertTrue(7190 <= me["session_left"] <= 7200, me["session_left"])
                 self.assertIs(me["session_idle_end"], False)
 
+    def test_visit_prep_candidates_are_read_and_an_appointments_prep_refused(self):   # (visit-prep 6, #1668): the list opens on the general prep; an appointment's needs its prep made, read-only here
+        with demo_on():
+            r = NOBODY.get(f"/api/profiles/{PID}/prep/general/candidates")
+            self.assertEqual(r.status_code, 200, r.text[:200])
+            self.assertEqual(set(r.json()), {"since", "journal", "journal_more", "results", "results_more", "followups"})
+            r = NOBODY.post(f"/api/profiles/{PID}/prep", json={"appt_ident": "upcoming|fictional"}, headers=H)
+            self.assertEqual((r.status_code, r.json()), (403, {"detail": rp.READ_ONLY_SAID, "code": "demo_read_only"}))
+
     def test_idle_sign_out_never_shortens_it(self):
         with demo_on(), given.settings(SESSION_IDLE_MINUTES="1"):
             me = NOBODY.get("/api/me").json()

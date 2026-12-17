@@ -131,7 +131,9 @@ async function summarySave(msg, had) {
   sumPrepQuiet = true;
   try { f.requestSubmit(); j = await f.sgSent; } finally { sumPrepQuiet = false; }
   if (SUM_PID !== pid) { sayIn(msg, ""); return; }
-  if (j) { toast($("#sumPrepBody .prep-msg")?.textContent || "Saved."); return; }
+  if (j) { const line = $("#sumPrepBody .prep-msg");
+    if (!line?.classList.contains("bad")) toast(line?.textContent || "Saved.");   // (visit-prep 6: some ticked refused, "1 added." and the server's words, said and marked on the section's line, never a success's toast)
+    return; }
   sayIn(msg, f.querySelector(".edit-msg")?.textContent || $("#sumPrepBody .prep-msg")?.textContent || "", true, {say: false});   // (said by its field already)
   if (had && f.isConnected) (f.querySelector("textarea") || f.querySelector("[data-prep-pick]:checked:not(:disabled)"))?.focus({preventScroll: true});
 }

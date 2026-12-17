@@ -3104,11 +3104,14 @@ def prep_pull_check(browser, base, cookies, check):
     appointment typed in for today, a visit yesterday, a result, a journal entry and a follow-up: nothing read for the
     list until it's opened; opened, its appointment's prep made and the list read; ticked and added by the keyboard;
     those in already marked; the drawer's guard; on the visit summary's card, its ticks a change the bar saves; the
-    general prep; a viewer's own, never marked for anyone else; axe; 320 px and 44 px. Everything it made goes in
-    finally. Returns script errors."""
+    general prep; a viewer's own, never marked for anyone else; axe; 320 px and 44 px. And (the review): a second press
+    while it loads opens it once; focus kept on its button while it loads and where it fails (unreachable, refused, the
+    demo's read-only); the card opening it for an appointment with no prep yet; some ticked refused from the bar's Save,
+    never a success's toast. Everything it made goes in finally. Returns script errors."""
     import json as json6
-    from server import db as dbm6, security as sec6
+    from server import crypto as crypto6, db as dbm6, security as sec6
     T, V, VPW = "Pull check 1668 (fictional)", "pullv1668", "pull viewer passphrase 1668"
+    T2 = "Another appointment 1668p (fictional)"   # (an appointment with no prep yet, for the review's blocks)
     RASH, HEAD, FU = "Rash, left forearm 1668p (fictional)", "Headache 1668p (fictional)", "Repeat ferritin 1668p (fictional)"
     errs, made = [], {"imp": None, "uid": None, "j": [], "f": None}
     sdb = dbm6.connect()
@@ -3132,11 +3135,11 @@ def prep_pull_check(browser, base, cookies, check):
     BOX = """([sel, text]) => [...document.querySelectorAll(sel + ' form.prep-pull label.check')].find(l => l.textContent.includes(text))?.querySelector('input')"""
     pulls = lambda: [(m, u) for m, u in reqs if "/candidates" in u]   # noqa: E731
 
-    def open_drawer(p):   # the page loaded anew, as prep_drawer_check
+    def open_drawer(p, title=T):   # the page loaded anew, as prep_drawer_check
         p.goto("about:blank")
         p.goto(base + "/?profile=1#overview")
         p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming')", timeout=20000)
-        p.locator("#ovUpcoming .up-row", has=p.locator(".n", has_text=T)).focus()
+        p.locator("#ovUpcoming .up-row", has=p.locator(".n", has_text=title)).focus()
         p.keyboard.press("Enter")
         p.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
 
@@ -3155,6 +3158,7 @@ def prep_pull_check(browser, base, cookies, check):
             body: JSON.stringify(body)}).then(r => r.json())"""
         made["imp"] = js(post, ["api/profiles/1/manual", {"save": True,
             "items": [{"kind": "upcoming", "date": today.isoformat(), "time": "23:00", "title": T, "where": "Riverside Clinic (fictional)"},
+                      {"kind": "upcoming", "date": today.isoformat(), "time": "23:30", "title": T2, "where": "Riverside Clinic (fictional)"},
                       {"kind": "visit", "date": y.isoformat(), "time": "09:00", "title": "Visit for the pull check (fictional)"}],
             "rows": [{"date": today.isoformat(), "test": "Ferritin", "value": "12", "unit": "ng/mL", "low": "15", "high": "150"}]}]).get("import_id")
         made["j"].append(js(post, ["api/profiles/1/journal", {"kind": "symptom", "t": today.isoformat(), "title": RASH, "severity": 4}]).get("id"))
@@ -3170,14 +3174,15 @@ def prep_pull_check(browser, base, cookies, check):
               made["imp"] and all(made["j"]) and made["f"] and adds == ["Add a question", "Add a note", "Add from since the last visit"] and n_add == 2 and not pulls(),
               [made, adds, n_add, pulls()])
         reqs.clear()
-        pull(pg)
+        js("() => { document.querySelector('#dbody [data-prep-pull]').click(); document.querySelector('#dbody [data-prep-pull]').click(); }")   # (review: pressed twice as it loads)
+        pg.wait_for_selector("#dbody form.prep-pull", timeout=10000)
         pg.wait_for_function("document.activeElement.matches('#dbody form.prep-pull input')", timeout=10000)
         sent = [(m, re.sub(r"^.*?/api/", "/api/", u)) for m, u in reqs if "/api/profiles/1/prep" in u]
         got, rows = js(LIST, "#dbody"), js(ROWS, "#dbody")
         lines = [r[0] for r in rows]
         first_box = js("(() => { const b = document.activeElement; return b.matches('#dbody form.prep-pull input[data-prep-pick]') && "
                        "b === document.querySelector('#dbody form.prep-pull input[data-prep-pick]:not(:disabled)'); })()")
-        check("…pressed: the appointment's prep made (POST …/prep), then the list read (GET …/prep/<id>/candidates); its line says since the "
+        check("…pressed twice as it loads: the appointment's prep made once (POST …/prep), then the list read once (GET …/prep/<id>/candidates); its line says since the "
               "visit yesterday, the three groups named for it, the journal entry, the result with its report's flag and range, the follow-up, "
               "the note on whose flag it is under Results, focus on the first box",
               len(sent) == 2 and sent[0] == ("POST", "/api/profiles/1/prep") and sent[1][0] == "GET"
@@ -3228,6 +3233,33 @@ def prep_pull_check(browser, base, cookies, check):
         pg.click("#dbody form.prep-pull button:text-is('Cancel')")
         check("…a box ticked, then an item's Edit: the drawer asks first, and Keep editing keeps the list with the follow-up still ticked",
               asked[0] == "Discard your changes?" and kept == [True, True, False], [asked, kept])
+        # (review) where it fails, focus stays on its button and the section's line says why: unreachable, then refused
+        LINE = "() => { const m = document.querySelector('#dbody .prep-msg'); return [m?.textContent, m?.classList.contains('bad'), document.activeElement.matches('#dbody [data-prep-pull]'), !!document.querySelector('#dbody form.prep-pull')]; }"
+        failed = []
+        for answer in (lambda route: route.abort(),   # (one parameter: Playwright hands a second one the request)
+                       lambda route: route.fulfill(status=500, content_type="application/json", body="{}")):
+            pg.route("**/api/profiles/1/prep/*/candidates", answer)
+            pg.click("#dbody [data-prep-pull]")
+            pg.wait_for_function("(document.querySelector('#dbody .prep-msg')?.textContent || '').startsWith('Couldn')", timeout=10000)
+            failed.append(js(LINE))
+            pg.unroute("**/api/profiles/1/prep/*/candidates")
+        check("…the list unreachable, or refused (500): said on the section's line, marked; no list; focus stays on Add from since the last visit",
+              failed[0][0].startswith("Couldn't reach the server: ") and failed[0][1:] == [True, True, False]
+              and failed[1] == ["Couldn't load the list (500).", True, True, False], failed)
+        # (review) the demo: an appointment with no prep yet can't have one made (read-only), so its list isn't read
+        demo_said = "This is a read-only demo: nothing you change is saved."
+        made_prep = lambda url: url.endswith("/api/profiles/1/prep")   # noqa: E731   (one matcher: unroute takes this same one)
+        pg.route(made_prep,
+                 lambda route: route.fulfill(status=403, content_type="application/json", body=json6.dumps({"detail": demo_said, "code": "demo_read_only"}))
+                 if route.request.method == "POST" else route.fallback())
+        open_drawer(pg, T2)
+        reqs.clear()
+        pg.click("#dbody [data-prep-pull]")
+        pg.wait_for_function(f"document.querySelector('#dbody .prep-msg')?.textContent === {json6.dumps(demo_said)}", timeout=10000)
+        demo = [js(LINE), pulls()]
+        pg.unroute(made_prep)
+        check("…in the demo, opening it for an appointment with no prep is refused as read-only: the server's words, marked; nothing read; focus on its button",
+              demo == [[demo_said, True, True, False], []], demo)
         # the visit summary's card (Sharing → Visit summary): the same list, its ticks a change the group's bar saves
         def load(p):
             p.goto("about:blank")
@@ -3261,6 +3293,42 @@ def prep_pull_check(browser, base, cookies, check):
               and marked == ["Already added", "Already added"] and bar == [False, "1 change", True] and toast6 == "1 added.",
               [offered, got, marked, bar, toast6])
         check("…axe finds nothing serious in the card's list", not serious, serious)
+        # (review) some ticked refused from the bar's Save (60 items): the one before it kept, "1 added." and the server's
+        # words on the section's line, marked, never a success's toast
+        ap = js(f"fetch('api/profiles/1/prep').then(r => r.json()).then(v => v.preps.find(p => p.appt.title === {json6.dumps(T)}).id)")
+        me = sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        have = sdb.execute("SELECT COUNT(*) FROM visit_prep_items WHERE prep_id=? AND private_to IS NULL", (ap,)).fetchone()[0]
+        filler = [sdb.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                                 VALUES(?, 1, NULL, ?, ?, ?, ?, 1)""", (ap, 100 + n, crypto6.enc(json6.dumps({"kind": "note", "text": f"Filler {n} (fictional)", "state": "open"})), me, USER)).lastrowid
+                  for n in range(59 - have)]
+        sdb.commit()
+        EXTRA = ["Extra one 1668p (fictional)", "Extra two 1668p (fictional)"]
+        made["j"] += [js(post, ["api/profiles/1/journal", {"kind": "symptom", "t": today.isoformat(), "title": t, "severity": 2}]).get("id") for t in EXTRA]
+        load(pg)
+        choose(pg, T)
+        js("""() => { window.toasts1668 = []; new MutationObserver(rs => rs.forEach(r => r.addedNodes.forEach(n => toasts1668.push(n.textContent))))
+          .observe(document.getElementById('sgToasts'), {childList: true, subtree: true}); }""")
+        pull(pg, "#sumPrep")
+        for t in EXTRA:
+            tick(pg, t, "#sumPrep")
+        pg.click("#setBar button:text-is('Save')")
+        pg.wait_for_function("!document.querySelector('#sumPrep form.prep-pull') && (document.querySelector('#sumPrep .prep-msg')?.textContent || '').startsWith('1 added.')", timeout=15000)
+        pg.wait_for_timeout(300)
+        part = [js("(() => { const m = document.querySelector('#sumPrep .prep-msg'); return [m.textContent, m.classList.contains('bad')]; })()"),
+                js("toasts1668.filter(t => t.includes('added'))")]
+        check("…from the card's bar, one of two ticked refused (60 items): “1 added.” and the server's words on the section's line, marked; no toast says it was added",
+              part == [["1 added. This visit prep holds 60 items, the most it can: remove one first.", True], []], part)
+        sdb.execute(f"DELETE FROM visit_prep_items WHERE id IN ({','.join('?' * len(filler))})", filler)
+        sdb.commit()
+        # (review, Ruling 3 on the card) an appointment with no prep yet: opening the list makes it, then reads the list
+        reqs.clear()
+        load(pg)
+        choose(pg, T2)
+        pull(pg, "#sumPrep")
+        made2 = [(m, re.sub(r"^.*?/api/", "/api/", u)) for m, u in reqs if "/api/profiles/1/prep" in u and m in ("POST", "GET") and ("/candidates" in u or m == "POST")]
+        pg.click("#sumPrep form.prep-pull button:text-is('Cancel')")
+        check("…on the card, an appointment with no prep yet: opening the list makes its prep (POST …/prep), then reads it",
+              len(made2) == 2 and made2[0] == ("POST", "/api/profiles/1/prep") and re.fullmatch(r"/api/profiles/1/prep/\d+/candidates", made2[1][1]) is not None, made2)
         reqs.clear()
         choose(pg, None)
         pull(pg, "#sumPrep")
