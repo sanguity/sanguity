@@ -66,15 +66,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20   # each shard about 4-5 minutes; shard 1 about 7 more on a full run (the performance budgets)
-    # three shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
-    # connected sources and the import preview (and on a full run the performance budgets), 2 the importers and the
-    # slower import tests, 3 the rest. A step with no `if:` runs in every shard, so one added without it is run (three
-    # times), never left out.
+    timeout-minutes: 20   # shards 1-3 about 5-9 minutes each; shard 4 the performance budgets, about 13 on a full run
+    # four shards at once, each step marked with the one it runs in, balanced by their times on CI: 1 the quick checks,
+    # connected sources and the import preview, 2 the importers and the slower import tests, 3 the rest, 4 on a full run
+    # the performance budgets (in shard 1 they took it past its 20 minutes; on other runs shard 4 only sets up). A step
+    # with no `if:` runs in every shard, so one added without it is run (four times), never left out.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -558,7 +558,7 @@ jobs:
         run: python tests/test_make_samples.py
 
       - name: Performance budgets on ten years of records (records data size and time, imports, a sync's pull, each tab's first draw; docs/performance.md)
-        if: matrix.shard == 1 && needs.changes.outputs.full == 'true'   # (about 7 minutes: nightly, on demand, a release, full-ci)
+        if: matrix.shard == 4 && needs.changes.outputs.full == 'true'   # (about 13 minutes: nightly, on demand, a release, full-ci)
         run: python tests/test_performance.py
 
   # tests/browser_check.py, a part a job (--part, each with its own app and data folder), beside the tests. The parts
