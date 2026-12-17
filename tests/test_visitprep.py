@@ -976,10 +976,38 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
                          [(self.f.due, "Repeat ferritin (fictional)", "2027-02-01", False), (self.f.open, "Call the clinic (fictional)", None, False)])
 
     def test_a_past_preps_since_is_its_own_day(self):
-        p = prep(snap(U1, t="2026-09-10T09:00:00"), pid=self.pid)
+        p = prep(snap({"t": "2026-09-10T09:00:00", "title": "Gone by (fictional)", "where": "Riverside Clinic"}), pid=self.pid)   # (no longer upcoming)
         got = visitprep.candidates(DB, self.pid, UID["robin"], p, T)
         self.assertEqual(got["since"], {"date": "2026-09-01", "visit": True})
         self.assertIn("Before the last visit (fictional)", [x["title"] for x in got["journal"]])
+
+    def test_a_rescheduled_appointments_since_is_its_day_now(self):   # review M2: the records' day now, not the one the prep kept
+        p = prep(snap(U2, t="2026-09-10T09:00:00"), pid=self.pid)   # (kept on Sep 10; the records list it, by its key, on Feb 1)
+        self.assertEqual(visitprep.candidates(DB, self.pid, UID["robin"], p, T)["since"], {"date": "2026-10-02", "visit": True})
+
+    def lab_profile(self, labs):
+        """A profile of robin's of its own, with these labs and no visits (since: 2026-09-18)."""
+        pid = prof.create_profile(DB, "Lab Example (fictional)", owner_id=UID["robin"])
+        with dbm.transaction(DB):
+            records.store(DB, pid, {"built": "2026-12-01T00:00:00", "source": "fictional", "events": [], "upcoming": [],
+                                    "labs": [{"name": n, "unit": u, "panel": "Fictional", "n": len(pts), "txt": [], "pts": pts} for n, u, pts in labs]}, "dataset")
+        return pid
+
+    def test_a_lab_flagged_then_in_range_lists_its_flagged_result(self):   # review M3: as the summary's out of range row
+        pid = self.lab_profile([("CRP", "mg/L", [["2026-11-01T08:00:00", 12, 0, 5, "H"], ["2026-12-01T08:00:00", 3, 0, 5, ""]]),
+                                ("Sodium", "mmol/L", [["2026-11-20T08:00:00", 140, 135, 145, ""]])])
+        got = visitprep.candidates(DB, pid, UID["robin"], None, T)["results"]
+        self.assertEqual([(r["name"], r["d"], r["value"], r["flag"]) for r in got], [("CRP", "2026-11-01", "12", "High"), ("Sodium", "2026-11-20", "140", None)])
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json={"sections": ["out_of_range"]}, headers=H).json()
+        self.assertEqual([(r["name"], r["d"], r["flag"]) for r in got if r["flag"]], [(x["name"], x["date"], x["flag"]) for x in r["out_of_range"]])
+
+    def test_at_most_fifty_results_the_flagged_first(self):   # review M4: a prep holds 60 at most; the list as long as the journal's
+        labs = [(f"Lab {n:02} (fictional)", "U", [["2026-11-10T08:00:00", 5, 1, 9, ""]]) for n in range(51)]
+        labs += [(f"Zinc {n} (fictional)", "U", [["2026-11-01T08:00:00", 20, 1, 9, "H"]]) for n in range(2)]
+        got = visitprep.candidates(DB, self.lab_profile(labs), UID["robin"], None, T)
+        self.assertEqual((len(got["results"]), got["results_more"]), (50, 3))
+        self.assertEqual([r["name"] for r in got["results"][:2]], ["Zinc 0 (fictional)", "Zinc 1 (fictional)"], "the flagged kept, first")
+        self.assertEqual(self.got()["results_more"], 0)
 
     def test_a_kept_day_no_calendar_has_is_todays_since(self):   # untrusted input: an import's appointment on "2026-11-99", never a 500
         p = prep(snap(U1, t="2026-11-99T09:00:00"))   # (PID: no visits, so the 90 days are counted back from a day)

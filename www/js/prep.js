@@ -373,6 +373,7 @@ function prepPullDraw(sect, u, p, c, adds) {
       return el("label", {class: "check"}, box, el("span", {text: prepPullLine(g, x)}), ...present(x.in ? el("span", {class: "prep-in", text: "Already added"}) : null));
     }) : [el("p", {class: "hint", text: prepPullNone(g, s)})]),
     ...present(g === "journal" && c.journal_more ? el("p", {class: "hint", text: prepPullMore(rows.length, c.journal_more)}) : null,
+      g === "results" && c.results_more ? el("p", {class: "hint", text: prepPullMore(rows.length, c.results_more)}) : null,   // (review: at most 50, the flagged first; the journal's words)
       g === "results" && rows.length ? el("p", {class: "hint", text: RANGE_NOTE}) : null));   // (a result's flag is its report's: ranges.js)
   const form = el("form", {class: "jform prep-form prep-pull", novalidate: true, "aria-label": PREP_PULL},
     el("p", {class: "hint prep-since", text: prepSinceLine(s)}),
