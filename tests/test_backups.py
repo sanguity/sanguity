@@ -1696,6 +1696,14 @@ class Backups(unittest.TestCase):
         uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in pws.items()}
         db.close()
         pid, robin = self.pid, self.uids["robin"]
+
+        def clean():
+            db = dbm.connect()
+            for n in pws:
+                accounts.remove(db, uid[n])
+            db.execute("DELETE FROM visit_prep_items WHERE profile_id=?", (pid,))
+            db.close()
+        self.addCleanup(clean)
         for n in pws:
             self.assertEqual(self.robin.put(f"/api/profiles/{pid}/members", json={"username": n, "role": "viewer"}, headers=H).status_code, 200)
         db = dbm.connect()
@@ -1710,11 +1718,6 @@ class Backups(unittest.TestCase):
         said, con = self.restore_into(os.path.join(TMP, "restored-prep2"), path, today=True)
         got = {(to, json.loads(crypto.dec(b))["text"]) for to, b in con.execute("SELECT private_to, body FROM visit_prep_items WHERE profile_id=?", (pid,))}
         self.assertEqual(got, {(None, "Shared (fictional)"), (robin, "robin's own (fictional)"), (uid["vic"], "vic's own (fictional)")})
-        db = dbm.connect()
-        for n in pws:
-            accounts.remove(db, uid[n])
-        db.execute("DELETE FROM visit_prep_items WHERE profile_id=?", (pid,))
-        db.close()
 
     def test_13g_a_restore_keeps_todays_activity_and_logs_itself(self):   # #1522
         """A restore that keeps today's access keeps the activity log's entries made since the backup (a viewer removed,
