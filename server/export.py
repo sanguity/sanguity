@@ -37,7 +37,7 @@ It's written as it's sent, a piece at a time, so a large profile never sits in m
 
 What doesn't come back from an export (the Sharing page says so): the activity log (history from the other install),
 who is shared on it, share links, calendar feeds, connected sources and their sign-ins, the watch receiver's key,
-visit summary drafts, and which import each record came from (they load as one import, "Sanguity data or export").
+visit prep (questions and notes for a visit, #1668), and which import each record came from (they load as one import, "Sanguity data or export").
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 

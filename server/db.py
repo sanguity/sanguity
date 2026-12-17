@@ -1563,6 +1563,19 @@ SCHEMA = [
         DELETE FROM visit_prep_items WHERE profile_id=OLD.profile_id AND private_to=OLD.user_id;
     END;
     """,
+    # version 68 (PREP-2, visit-prep 5, #1668): each person's questions draft for the visit summary (summary_drafts,
+    # version 31, #219) moved into their own general visit prep: one item, private to them, first in their list
+    # (position -1), its writer, name and time kept; its body the draft's sealed text as it was (a JSON string:
+    # visitprep reads it as its lines and writes them as items on its writer's first change). A draft whose account or
+    # profile is gone (only where foreign keys were once off) is nobody's to read: left out, never a row pointing at
+    # nothing. Then the table goes (its index and trigger with it).
+    """
+    INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+        SELECT NULL, d.profile_id, d.user_id, -1, d.sealed, d.user_id, u.username, d.changed
+        FROM summary_drafts d JOIN users u ON u.id = d.user_id JOIN profiles p ON p.id = d.profile_id ORDER BY d.id;
+    DROP TRIGGER summary_drafts_unshared;
+    DROP TABLE summary_drafts;
+    """,
 ]
 
 
