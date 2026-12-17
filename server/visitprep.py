@@ -169,6 +169,9 @@ def preps(db, pid, uid, today):
     by_prep = {}
     for r, b in _items(db, pid, uid):
         (general if r["prep_id"] is None else by_prep.setdefault(r["prep_id"], [])).append(_item(r, b))
+    for its in (general, *by_prep.values()):   # (visit-prep 3) a place in this person's own list, as PUT and POST take it:
+        for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
+            i["position"] = n
     _resolve(db, pid, uid, data, general + [i for its in by_prep.values() for i in its])
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))

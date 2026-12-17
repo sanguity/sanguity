@@ -645,6 +645,15 @@ class RouteVisibility(RouteCase):
             self.assertNotIn(words, logged)
         self.assertIn({"change": "add", "kind": "question", "private": True}, self.log())
 
+    def test_places_leave_no_gap_where_anothers_private_item_is(self):   # Ruling 4: a position is a place in one's own list
+        a, x, b = (self.add("robin", "general", "A (fictional)", private=False).json()["id"],
+                   self.add("lee", "general", "Lee's own (fictional)").json()["id"],
+                   self.add("robin", "general", "B (fictional)", private=False).json()["id"])
+        seen = lambda who: [(i["id"], i["position"]) for i in self.call(who, "GET", "").json()["general"]["items"]]   # noqa: E731
+        self.assertEqual((seen("robin"), seen("lee")), ([(a, 0), (b, 1)], [(a, 0), (x, 1), (b, 2)]))
+        self.assertEqual(self.call("robin", "PUT", f"/general/items/{b}", json={"position": seen("robin")[0][1]}).status_code, 200)
+        self.assertEqual((seen("robin"), [i for i, _ in seen("lee")]), ([(b, 0), (a, 1)], [b, a, x]), "PUT's position is GET's")
+
 
 if __name__ == "__main__":
     unittest.main()
