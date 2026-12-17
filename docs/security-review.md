@@ -917,12 +917,17 @@ plain on purpose (`AtRest`).
   it was private, never its words, the appointment or the record; an entry about a private item is marked
   (`activity.PRIVATE`) and read only by its writer, never by another owner, in the log or the export
   (`activity.not_private`).
+- **Page** (`www/js/prep.js`, visit-prep 4): every word drawn as text (`el()`), never markup; the prep is read from the
+  API when Up next is drawn and as a drawer opens, never kept offline; it shows what the server sends and filters
+  nothing, so another person's private item is in no page. "Make it only mine" is offered only on items the reader
+  wrote (`mine`), as the server allows.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
 - **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
   `test_others_private_items_outlive_a_prep_removed`, `test_a_save_from_an_older_page_is_refused`,
   `test_anothers_private_item_is_not_in_the_owners_log_nor_export`, `test_a_viewers_private_write_leaves_the_prep_as_others_see_it`;
-  `tests/test_security_refresh.py` `test_visit_prep_a_viewers_own_and_an_editors_shared`.
+  `test_each_item_says_whether_the_reader_wrote_it`, `PageReads`; `tests/test_security_refresh.py`
+  `test_visit_prep_a_viewers_own_and_an_editors_shared`; `tests/browser_check.py` `prep_drawer_check`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
