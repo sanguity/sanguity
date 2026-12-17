@@ -26,7 +26,7 @@ from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, config, cycle_tracking, db as dbm, labday, profiles as prof, summary
+from . import activity, config, cycle_tracking, db as dbm, labday, profiles as prof, summary, visitprep
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -75,6 +75,7 @@ def summary_options(pid: int, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
     prof.sync_build(db, pid)
     opts = summary.options(db, pid, s["id"])
+    opts["prep"] = visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]))   # (#1668) the visit prep as the caller sees it
     cycle = role != "viewer" and cycle_tracking.is_on(db, pid)   # (#183) ticked each time: "ask"
     opts["sections"] = [{**x, "ask": True} if x["id"] == "cycle" else x for x in opts["sections"] if x["id"] != "cycle" or cycle]
     return {"profile": {"id": pid, "name": _name(db, pid)}, "role": role, **opts}
@@ -109,7 +110,7 @@ def make_pdf(pid: int, body: Options, request: Request, s=Depends(user), db=Depe
             summary.save_questions(db, pid, s["id"], body.questions)
             activity.log(db, "summary", s, pid, {"sections": out["sections"], "since": out["since"]["date"],
                                                  "for": (out["for"] or {}).get("date"), "pages": fit["pages"],
-                                                 "questions": len(out.get("questions") or []),
+                                                 "prep": summary._count(out, "prep"),   # (#1668) a count, never words
                                                  # (#1373) how many conditions were left out, never which
                                                  "left_out_conditions": out.get("left_out_conditions", 0)},
                          _client_ip(request))
