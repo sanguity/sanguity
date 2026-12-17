@@ -115,7 +115,7 @@ const SG_PAGES = {
     {id: "calendar", title: "Calendar feed", icon: "calendar", part: "Sharing", place: "sharing", has: ["calendar"], words: "ics subscribe appointments calendar create make turn off stop get new address what each event says minimal full"},
     {id: "summary", title: "Visit summary", icon: "file-text", part: "Sharing", place: "sharing", has: ["summaryIntro", "build", "preview", "sumTicked"],   // sumTicked: from Settings → Dashboard (#402)
      words: "doctor appointment print pdf download questions notes prepare changes since another lab trend", finds: [["Measures ticked at first", "sumTicked", "home readings watch"],
-       ["Questions and notes for this visit", "sumPrep", "prepare ask note only me shared"]]},   // (#1668, visit-prep 5)
+       ["Questions and notes for this visit", "sumPrep", "prepare ask add question note only me shared"]]},   // (#1668, visit-prep 5: its Add a question and Add a note found here, #524)
     {id: "export", title: "Export everything", icon: "download", part: "Sharing", place: "sharing", has: ["export"], needs: "editor", why: "A profile's owners and editors can export it.",
      words: "download backup zip copy"},
     {id: "activity", title: "Activity", icon: "scroll-text", part: "Sharing", place: "sharing", has: ["activity"], needs: "owner", why: "A profile's activity is for its owners.",
