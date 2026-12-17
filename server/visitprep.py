@@ -439,6 +439,50 @@ def _place(db, pid, uid, prep_id, iid, index):
     return order.index(iid) != was
 
 
+def _draft_row(db, pid, uid):
+    """(row, text) of this person's moved draft in the general prep, or None."""
+    for r in db.execute(f"SELECT {_ITEM_COLS} FROM visit_prep_items WHERE profile_id=? AND prep_id IS NULL AND private_to=?",
+                        (pid, uid)).fetchall():
+        r = dict(zip(_ITEM_COLS.split(", "), r))
+        b = _open(r["body"])
+        if isinstance(b, str):
+            return r, b
+    return None
+
+
+def draft_rev(db, pid, uid, iid):
+    """The rev of this person's draft line iid (< 0), or None: not theirs, or not there."""
+    got = _draft_row(db, pid, uid)
+    return stale.rev(got[0]) if got and any(i["id"] == iid for i in _draft_items(got[0], got[1], uid)) else None
+
+
+def unfold(db, pid, who):
+    """(PREP-2's draft, on its writer's first write to the general prep) its lines written as question items: line 0
+    in the draft's own row, the rest after it, its writer, time and Only me kept; the general prep's order renumbered,
+    everyone else's kept. No bounds: nothing of a draft is lost (Ruling 5). -> {line's id: item id}"""
+    got = _draft_row(db, pid, who["id"])
+    if not got:
+        return {}
+    r, text = got
+    lines = _draft_items(r, text, who["id"])
+    if not lines:
+        db.execute("DELETE FROM visit_prep_items WHERE id=?", (r["id"],))
+        return {}
+    body = lambda q: _seal({"kind": "question", "text": q, "ref": None, "state": "open", "answer": ""})   # noqa: E731
+    ids = {lines[0]["id"]: r["id"]}
+    db.execute("UPDATE visit_prep_items SET body=? WHERE id=?", (body(lines[0]["text"]), r["id"]))
+    for i in lines[1:]:
+        ids[i["id"]] = db.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by,
+                                     created_name, created) VALUES(NULL, ?, ?, ?, ?, ?, ?, ?)""",
+                                  (pid, r["private_to"], r["position"], body(i["text"]), r["created_by"], r["created_name"],
+                                   r["created"])).lastrowid
+    # (the new rows share the draft's position with higher ids: ORDER BY position, id puts them right after it)
+    order = [x[0] for x in db.execute("SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS NULL ORDER BY position, id", (pid,))]
+    for n, x in enumerate(order):
+        db.execute("UPDATE visit_prep_items SET position=? WHERE id=?", (n, x))
+    return ids
+
+
 def get_item(db, pid, uid, prep_id, iid):
     """(row, body) of item iid in this prep (None: the general one), if this person may see it (_visible); else None,
     another person's private item as one that isn't there."""

@@ -685,6 +685,81 @@ class DraftLines(RouteCase):   # visit-prep 5 (#1668): a moved questions draft r
         text = "\n".join(f"q{i}" for i in range(40))
         self.assertEqual((len(visitprep.summary.question_list(text, most=None)), len(visitprep.summary.question_list(text))), (40, 30))
 
+    def body(self, rid=None):
+        return visitprep._open(DB.execute("SELECT body FROM visit_prep_items WHERE id=?", (rid or self.rid,)).fetchone()[0])
+
+    def test_an_edit_unfolds_it(self):
+        rev = next(i["rev"] for i in self.general("lee") if i["id"] == self.line(1))
+        r = self.call("lee", "PUT", f"/general/items/{self.line(1)}", json={"text": "Second, changed", "was": rev})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()["general"]["items"]
+        self.assertEqual([i["text"] for i in got], ["First question?", "Second, changed", "Ünïcode question ✓", "Lee's other (fictional)"])
+        self.assertTrue(all(i["id"] > 0 and "draft" not in i for i in got), got)
+        self.assertEqual(r.json()["id"], got[1]["id"], "the line's own id now")
+        self.assertEqual(got[0]["id"], self.rid, "line 0 in the draft's own row")
+        self.assertEqual(self.body()["text"], "First question?")
+        self.assertEqual(tuple(DB.execute("SELECT created_by, created_name, created, private_to FROM visit_prep_items WHERE id=?", (self.rid,)).fetchone()),
+                         (UID["lee"], "lee", 1, UID["lee"]))
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE private_to=? AND prep_id IS NULL", (UID["lee"],)).fetchone()[0], 4)
+        self.assertEqual({(i["by"], i["at"], i["private"]) for i in got[:3:2]}, {("lee", 1, True)}, "its writer and time kept")
+        self.assertEqual(self.log(), [{"change": "change", "kind": "question", "private": True}])
+
+    def test_unfold_keeps_every_line_and_the_order(self):   # Ruling 5: nothing of a draft is lost, past 60 or 1,000 characters
+        DB.execute("DELETE FROM visit_prep_items")
+        lines = [f"Line {n} (fictional)?" for n in range(70)]
+        lines[5] = "L" * 1500
+        self.rid = draft("\n".join(lines))
+        shared = item(None, "Robin's, for everyone (fictional)", by="robin", position=0)
+        r = self.call("lee", "POST", "/general/items", json={"kind": "note", "text": "A note"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.ITEMS_SAID), "the bound applies to the next add")
+        self.assertIsInstance(self.body(), str, "a refused add leaves the draft as it was")
+        rev = next(i["rev"] for i in self.general("lee") if i["id"] == self.line(69))
+        r = self.call("lee", "PUT", f"/general/items/{self.line(69)}", json={"text": "Line 69, changed (fictional)?", "was": rev})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = [i["text"] for i in self.general("lee")]
+        self.assertEqual(got, lines[:69] + ["Line 69, changed (fictional)?", "Robin's, for everyone (fictional)"])
+        self.assertEqual(len(got[5]), 1500)
+        self.assertEqual([i["id"] for i in self.general("robin")], [shared], "Robin's list unchanged")
+
+    def test_a_remove_unfolds_it(self):
+        r = self.call("lee", "DELETE", f"/general/items/{self.line(1)}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["removed"]["text"], r.json()["removed"]["position"], r.json()["removed"]["private"]),
+                         ("Second, with spaces", 1, True))
+        self.assertEqual([i["text"] for i in r.json()["general"]["items"]], ["First question?", "Ünïcode question ✓", "Lee's other (fictional)"])
+        back = self.call("lee", "POST", "/general/items", json=r.json()["removed"])
+        self.assertEqual(back.status_code, 201, back.text)
+        self.assertEqual([i["text"] for i in back.json()["general"]["items"]],
+                         ["First question?", "Second, with spaces", "Ünïcode question ✓", "Lee's other (fictional)"])
+
+    def test_a_stale_edit_writes_nothing(self):
+        r = self.call("lee", "PUT", f"/general/items/{self.line(0)}", json={"text": "Changed (fictional)", "was": "0" * 20})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, stale.CHANGED))
+        r = self.call("lee", "PUT", f"/general/items/{self.line(0)}", json={"answer": "x"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, stale.CHANGED), "words need was")
+        self.assertEqual(self.body(), DRAFT)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items").fetchone()[0], 2)
+
+    def test_another_persons_draft_is_not_there(self):   # a plain 404: no 409 telling anyone a draft exists
+        rev = next(i["rev"] for i in self.general("lee") if i["id"] == self.line(0))
+        before = DB.execute("SELECT * FROM visit_prep_items ORDER BY id").fetchall()
+        for who in ("robin", "kim"):
+            for method, body in (("PUT", {"text": "x", "was": rev}), ("PUT", {"text": "x", "was": "0" * 20}), ("PUT", {"state": "asked"}),
+                                 ("PUT", {"position": 0}), ("DELETE", None)):
+                r = self.call(who, method, f"/general/items/{self.line(0)}", json=body)
+                self.assertEqual((r.status_code, r.json()), (404, {"detail": visitprep.NO_ITEM}), (who, method, body))
+        self.assertEqual([tuple(x) for x in DB.execute("SELECT * FROM visit_prep_items ORDER BY id")], [tuple(x) for x in before])
+        r = self.call("lee", "PUT", f"/general/items/{self.line(3)}", json={"state": "asked"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_ITEM), "a line the draft hasn't")
+        self.assertIsInstance(self.body(), str, "and nothing unfolded")
+
+    def test_a_virtual_id_in_an_appointments_prep_is_404(self):
+        a = self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        for method, body in (("PUT", {"state": "asked"}), ("DELETE", None)):
+            r = self.call("lee", method, f"/{a}/items/{self.line(0)}", json=body)
+            self.assertEqual((r.status_code, r.json()), (404, {"detail": visitprep.NO_ITEM}), method)
+        self.assertIsInstance(self.body(), str)
+
 
 
 class RouteVisibility(RouteCase):

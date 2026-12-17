@@ -12,8 +12,11 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
   DELETE /api/profiles/{pid}/prep/{prep_id}                (editor; an owner's when it holds others' shared items)
   POST   /api/profiles/{pid}/prep/{prep_id}/items          {kind, text, ref, private, state, answer, position} -> {id, ...}
   PUT    /api/profiles/{pid}/prep/{prep_id}/items/{iid}    {text, state, answer, private, position, was}
+                                                           -> {id: the item's id now (a draft's line gets its own on its first change), ...}
   DELETE /api/profiles/{pid}/prep/{prep_id}/items/{iid}    -> {removed: as POST takes it, for an Undo, ...}
-{prep_id} is a prep's id or "general" (the item routes)."""
+{prep_id} is a prep's id or "general" (the item routes). A questions draft schema step 68 moved in (visit-prep 5) reads
+as its lines, each an id below 0, its writer's alone; their first write to the general prep writes it as items
+(visitprep.unfold)."""
 import contextlib
 from typing import Optional
 
@@ -109,6 +112,8 @@ def add_item(pid: int, prep_id: str, body: NewItem, request: Request, s=Depends(
     role = need(db, s, pid, "viewer")
     with _said(), dbm.transaction(db):
         p = visitprep.prep_id_of(db, pid, prep_id)
+        if p is None:
+            visitprep.unfold(db, pid, s)   # (visit-prep 5) their moved draft written as items first: places count them
         private = visitprep.only_me(db, pid, s["id"], role) if body.private is None else body.private
         if not private:
             need(db, s, pid, "editor")   # a shared item is an owner's or editor's to write
@@ -128,21 +133,39 @@ class ItemChange(BaseModel):
     was: Optional[str] = Field(None, max_length=64)   # its rev as the page read it: needed with text or answer (#1563)
 
 
-def _writable(db, s, pid, prep_id, iid):
-    """(prep id, row, body) of an item this person may see, else 404 (another's private item included: it isn't
-    there for them); a shared one needs an owner or editor, checked by the route."""
+def _writable(db, s, pid, prep_id, iid, was=None, checked=None):
+    """(prep id, item id, row, body) of an item this person may see, else 404 (another's private item included: it
+    isn't there for them); a shared one needs an owner or editor, checked by the route. A write to the general prep
+    first writes the person's moved draft as items (visitprep.unfold): an id below 0 is one of its lines, theirs alone
+    (anyone else's reads as not there), mapped to its item's id; with checked (a list: words sent), its was checked
+    against the draft before anything is written, and the line's id put in checked."""
     p = visitprep.prep_id_of(db, pid, prep_id)
+    if iid < 0:
+        if p is not None:
+            raise HTTPException(404, visitprep.NO_ITEM)
+        if checked is not None:   # (#1563) its words as this page read them, checked before anything is written
+            rev = visitprep.draft_rev(db, pid, s["id"], iid)
+            if rev is None:
+                raise HTTPException(404, visitprep.NO_ITEM)
+            stale.held(was, rev)
+            checked.append(iid)
+        iid = visitprep.unfold(db, pid, s).get(iid)
+        if iid is None:
+            raise HTTPException(404, visitprep.NO_ITEM)
+    elif p is None:
+        visitprep.unfold(db, pid, s)
     got = visitprep.get_item(db, pid, s["id"], p, iid)
     if got is None:
         raise HTTPException(404, visitprep.NO_ITEM)
-    return (p, *got)
+    return (p, iid, *got)
 
 
 @router.put("/api/profiles/{pid}/prep/{prep_id}/items/{iid}")
 def change_item(pid: int, prep_id: str, iid: int, body: ItemChange, request: Request, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
     with _said(), dbm.transaction(db):
-        p, row, b = _writable(db, s, pid, prep_id, iid)
+        checked = [] if (body.text is not None or body.answer is not None) else None
+        p, iid, row, b = _writable(db, s, pid, prep_id, iid, body.was, checked)
         mine = row["private_to"] is not None   # every private item one sees is one's own
         if not mine:
             need(db, s, pid, "editor")   # a shared item: an owner's or editor's
@@ -150,7 +173,7 @@ def change_item(pid: int, prep_id: str, iid: int, body: ItemChange, request: Req
                 raise HTTPException(403, visitprep.WRITER_ONLY)
         elif body.private is False:
             need(db, s, pid, "editor")   # shared with everyone: an owner's or editor's
-        if body.text is not None or body.answer is not None:
+        if checked == []:   # (a draft's line: its was checked against the draft in _writable)
             stale.check(db, "visit_prep_items", pid, iid, body.was)
         fields = body.model_dump(exclude_none=True)
         fields.pop("was", None)
@@ -158,14 +181,14 @@ def change_item(pid: int, prep_id: str, iid: int, body: ItemChange, request: Req
         if what:
             private = body.private if body.private is not None else mine
             _log(db, s, pid, request, what, b["kind"], private)
-    return _view(db, s, pid, role)
+    return _view(db, s, pid, role, id=iid)
 
 
 @router.delete("/api/profiles/{pid}/prep/{prep_id}/items/{iid}")
 def remove_item(pid: int, prep_id: str, iid: int, request: Request, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
     with _said(), dbm.transaction(db):
-        p, row, b = _writable(db, s, pid, prep_id, iid)
+        p, iid, row, b = _writable(db, s, pid, prep_id, iid)
         if row["private_to"] is None:
             need(db, s, pid, "editor")
         removed = visitprep.remove_item(db, pid, s["id"], p, iid, row, b)
