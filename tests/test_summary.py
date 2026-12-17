@@ -1073,6 +1073,29 @@ class Summary(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
+    def test_impossible_lab_day_is_left_out(self):   # #1930: "2026-11-99" fits the pattern, no calendar has it; never a 500
+        data = json.loads(json.dumps(CLINIC))
+        hb = next(x for x in data["labs"] if x["name"] == "Hemoglobin")
+        hb["pts"].insert(1, ["2026-11-99T09:00:00", 13.0, 12.0, 15.5, "", "13.0"])
+        hb["n"] = len(hb["pts"])
+        folder = os.path.join(TMP, "bad-day")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Bad day (fictional)", owner_id=self.uid["robin"])
+        prof.import_dataset(db, pid, folder)
+        db.close()
+        o = self.opts(appointment=None, labs=["Hemoglobin"])
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/preview", json=o, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        hb = next(t for t in r.json()["trends"] if t["name"] == "Hemoglobin")
+        self.assertEqual(len(hb["spark"]), 3, "the impossible day's point is left out of the trend")
+        r = self.c["robin"].post(f"/api/profiles/{pid}/summary/pdf", json=o, headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        self.assertIsNone(summary._day("2026-11-99"))
+        self.assertEqual(summary._day("2026-02-28T10:00"), "2026-02-28")
+
     def test_allergies_and_conditions_first_and_ticked(self):   # #1373
         self.assertEqual(ALL[:2], ["allergies", "conditions"])
         o = self.c["robin"].get(f"/api/profiles/{self.pid}/summary").json()
