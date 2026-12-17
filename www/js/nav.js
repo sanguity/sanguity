@@ -212,7 +212,7 @@ const sgRecordsHref = () => {
 };
 const SgNav = (() => {
   const header = document.querySelector("header.topbar");
-  if (!header) return {sync() {}, lock() {}, profiles() { return null; }, profile() { return null; }, layout() { return {}; }, fit() {}, waited() {}, synced() {}, menu: menuWire, TABS: []};
+  if (!header) return {sync() {}, lock() {}, profiles() { return null; }, profile() { return null; }, layout() { return {}; }, fit() {}, waited() {}, synced() {}, carry() {}, menu: menuWire, TABS: []};
   const svgLogo = header.querySelector(".brand-name");
   const onRecords = !!document.getElementById("view-overview"), page = location.pathname.split("/").pop() || "index.html";
 
@@ -947,5 +947,5 @@ const SgNav = (() => {
   phoneBar();
   /* the profile shown, {id, name, role}, or null (a drop anywhere uploads to it: drop.js, #281) */
   const profile = () => locked ? null : known.find(x => String(x.id) === pick.value) || null;
-  return {sync, lock, profiles, profile, layout, fit, waited, synced, menu: menuWire, TABS: TABS.map(([t]) => t)};
+  return {sync, lock, profiles, profile, layout, fit, waited, synced, carry, menu: menuWire, TABS: TABS.map(([t]) => t)};   // (carry: Help's links too, #1689)
 })();
