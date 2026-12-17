@@ -117,8 +117,9 @@ class Schema(unittest.TestCase):
         dbm.upgrade(db)
         self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
         self.assertEqual(x("SELECT profile_id, body FROM followups WHERE id=5").fetchone(), (2, "f"))
-        self.assertEqual(x("SELECT sealed FROM summary_drafts WHERE user_id=3").fetchone(), ("s",), "the drafts stay until PREP-2 (slice 5)")
-        self.assertEqual([x(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("visit_preps", "visit_prep_items")], [0, 0])
+        # (visit-prep 5: PREP-2 moves the draft into its writer's general prep; owner OK 2026-12-17)
+        self.assertEqual(x("SELECT private_to, position, body FROM visit_prep_items").fetchone(), (3, -1, "s"))
+        self.assertEqual([x(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("visit_preps", "visit_prep_items")], [0, 1])
         self.assertEqual(x("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_the_trigger_takes_only_that_persons_private_items(self):
@@ -162,6 +163,61 @@ class Schema(unittest.TestCase):
         self.assertEqual(ids(), {general, other, there}, "a prep takes its items; the general prep's and another prep's stay")
         x("DELETE FROM profiles WHERE id=1")
         self.assertEqual((ids(), [r[0] for r in x("SELECT id FROM visit_preps")]), ({there}, [q]), "a profile takes both")
+
+
+# ---------------------------------------------------------------- schema step 68 (PREP-2, visit-prep 5): the drafts moved in
+
+STEP2 = next(i for i, s in enumerate(dbm.SCHEMA) if "DROP TABLE summary_drafts" in s)
+MOVED = {3: "- Ask about iron?\n2) Fasting next time?\n\n• Ünïcode ✓", 4: "Only otto's", 5: "From an account gone since"}
+
+
+class DraftsMoved(unittest.TestCase):
+    def moved(self):
+        db = built(STEP2)
+        x = db.execute
+        for uid, n in ((3, "ines"), (4, "otto"), (5, "gone")):
+            x("INSERT INTO users(id, username, pw_hash, created) VALUES(?, ?, 'h', 1)", (uid, n))
+        x("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
+        x("INSERT INTO memberships(user_id, profile_id, role) VALUES(3, 2, 'owner'), (4, 2, 'viewer'), (5, 2, 'editor')")
+        for uid, changed in ((3, 11), (4, 12), (5, 13)):
+            x("INSERT INTO summary_drafts(profile_id, user_id, sealed, changed) VALUES(2, ?, ?, ?)",
+              (uid, crypto.enc(json.dumps(MOVED[uid], ensure_ascii=False)), changed))
+        # an account gone with its draft left behind (only where foreign keys were once off): nobody's to read, not moved,
+        # and never a row pointing at nothing that would stop the upgrade (db.upgrade's check)
+        x("PRAGMA foreign_keys=OFF"); x("DELETE FROM users WHERE id=5"); x("PRAGMA foreign_keys=ON")   # noqa: E702
+        dbm.upgrade(db)
+        return db
+
+    def test_the_drafts_move_into_visit_prep(self):
+        db = self.moved()
+        x = db.execute
+        self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertEqual(len(dbm.SCHEMA), 68)
+        self.assertEqual(x("SELECT prep_id, profile_id, private_to, position, created_by, created_name, created FROM visit_prep_items ORDER BY id").fetchall(),
+                         [(None, 2, 3, -1, 3, "ines", 11), (None, 2, 4, -1, 4, "otto", 12)])
+        self.assertEqual([json.loads(crypto.dec(b)) for (b,) in x("SELECT body FROM visit_prep_items ORDER BY id")], [MOVED[3], MOVED[4]])
+        self.assertEqual(x("PRAGMA foreign_key_check(visit_prep_items)").fetchall(), [])
+        self.assertEqual(x("""SELECT name FROM sqlite_master WHERE name IN ('summary_drafts', 'summary_drafts_user', 'summary_drafts_unshared')""").fetchall(), [])
+        got = visitprep.preps(db, 2, 3, T)["general"]["items"]
+        self.assertEqual([(i["text"], i["private"], i["by"], i["at"]) for i in got],
+                         [("Ask about iron?", True, "ines", 11), ("Fasting next time?", True, "ines", 11), ("Ünïcode ✓", True, "ines", 11)])
+        self.assertEqual([i["text"] for i in visitprep.preps(db, 2, 4, T)["general"]["items"]], ["Only otto's"])
+
+    def test_a_moved_draft_is_rewritten_on_its_first_change(self):
+        db = self.moved()
+        ids = visitprep.unfold(db, 2, {"id": 3, "username": "ines"})
+        self.assertEqual(len(ids), 3)
+        self.assertTrue(all(isinstance(visitprep._open(b), dict) for (b,) in db.execute("SELECT body FROM visit_prep_items WHERE private_to=3")))
+        got = visitprep.preps(db, 2, 3, T)["general"]["items"]
+        self.assertEqual([(i["id"] > 0, i["text"], "draft" in i) for i in got],
+                         [(True, "Ask about iron?", False), (True, "Fasting next time?", False), (True, "Ünïcode ✓", False)])
+        self.assertEqual(sorted(ids.values()), [i["id"] for i in got])
+        self.assertIsInstance(visitprep._open(db.execute("SELECT body FROM visit_prep_items WHERE private_to=4").fetchone()[0]), str, "otto's untouched")
+
+    def test_access_ended_takes_the_moved_draft(self):
+        db = self.moved()
+        db.execute("DELETE FROM memberships WHERE user_id=3 AND profile_id=2")
+        self.assertEqual([r[0] for r in db.execute("SELECT private_to FROM visit_prep_items ORDER BY id")], [4])
 
 
 # ---------------------------------------------------------------- encrypted at rest

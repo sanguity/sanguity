@@ -898,12 +898,11 @@ ACCESS_TABLES = ("devices", "recovery_codes", "passkeys", "signin_failures", "me
 # (#1189) records a trigger deletes with an access row: {trigger: (its table, the access table, the columns that
 # match them)}. Today's access replaces the backup's by deleting its rows and copying today's, which would fire it for
 # every one; so they're set aside first and put back where the access still is (_keep_access), gone only with access
-# ended since, as the trigger means. summary_drafts_unshared (db.py, version 31): a person's visit-summary questions
-# draft goes with their membership. visit_prep_items_unshared (version 67, PREP-1): a person's private visit prep items
-# go with their membership; its access column is memberships.user_id. A column given as (its own name, the access
-# table's) matches by both. A new trigger on an ACCESS_TABLES table belongs here (tests/test_backups.py checks).
-WITH_ACCESS_TRIGGERS = {"summary_drafts_unshared": ("summary_drafts", "memberships", ("profile_id", "user_id")),
-                        "visit_prep_items_unshared": ("visit_prep_items", "memberships", ("profile_id", ("private_to", "user_id")))}
+# ended since, as the trigger means. visit_prep_items_unshared (version 67, PREP-1): a person's private visit prep items
+# go with their membership (version 68 moved the visit summary's questions drafts in among them: an older backup is
+# upgraded before its access is set aside); its access column is memberships.user_id. A column given as (its own name,
+# the access table's) matches by both. A new trigger on an ACCESS_TABLES table belongs here (tests/test_backups.py checks).
+WITH_ACCESS_TRIGGERS = {"visit_prep_items_unshared": ("visit_prep_items", "memberships", ("profile_id", ("private_to", "user_id")))}
 PULLED = ("cursor", "pending_cursor", "first_job", "last_sync", "report", "attach_bytes")   # a connection's place in what
 # it pulled, which goes with the records: the backup's, so it pulls again what came since
 CYCLE = "_cycle"   # a profile's cycle tracking (cycle_tracking.KEY, #964)
