@@ -15,6 +15,8 @@ from . import crypto, records, stale, summary
 KINDS = ("question", "note", "journal", "result", "followup")
 REFS = ("journal", "result", "followup")   # the kinds that point at a record, read live when shown
 STATES = ("open", "asked", "not_asked")
+GONE = "No longer in the records"   # a reference whose record is gone, kept so the person can remove it
+GONE_JOURNAL = "No longer in the journal"
 _ITEM_COLS = "id, prep_id, private_to, position, body, created_by, created_name, created, changed_by, changed_name, changed"
 _PREP_COLS = "id, body, created_by, created_name, created, changed_by, changed_name, changed"
 
@@ -80,7 +82,7 @@ def _appt(snapshot, live, today):
     """(the appointment as shown, its status): while it's in today's list, as the list has it now (a keyed one moved
     shows its new day); else as the prep kept it, past once its day is before today, missing otherwise."""
     snapshot = snapshot if isinstance(snapshot, dict) else {}
-    u = live.get(snapshot.get("ident"))
+    u = live.get(snapshot.get("ident")) if isinstance(snapshot.get("ident"), str) else None
     if u:
         return {"ident": snapshot.get("ident"), "t": u.get("t"),
                 **{k: str(u.get(k) or "") for k in ("title", "who", "where")}}, "upcoming"
@@ -88,16 +90,58 @@ def _appt(snapshot, live, today):
     return shown, "past" if (summary._day(shown["t"]) or "9999") < today.isoformat() else "missing"
 
 
+def _id(ref):
+    """A journal entry's or follow-up's id in a reference, or None (only a whole number is one)."""
+    v = ref.get("id") if isinstance(ref, dict) else None
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def _resolve(db, pid, uid, data, items):
+    """Each reference item given its "target", read live from this profile's records ({...}, or None with "gone" said):
+    a journal entry's kind, day, title and severity; a follow-up's text, due day and done; a result's value on that
+    day (the newest that day), the report's range and its flag, as the visit summary reads them (#752)."""
+    from . import followups, journal, ranges, settings   # (here: followups imports calendar, which imports this module)
+    refs = [i for i in items if i["kind"] in REFS]
+    if not refs:
+        return
+    jids = sorted({x for i in refs if i["kind"] == "journal" and (x := _id(i["ref"])) is not None})
+    entries = {e["id"]: e for e in journal.listing(db, pid, ids=jids)} if jids else {}
+    fids = {x for i in refs if i["kind"] == "followup" and (x := _id(i["ref"])) is not None}
+    fus = {f["id"]: f for f in followups.listing(db, pid, ids=fids)} if fids else {}
+    series = None
+    for i in refs:
+        ref, target = i["ref"] if isinstance(i["ref"], dict) else {}, None
+        if i["kind"] == "journal":
+            if (e := entries.get(_id(ref))):
+                target = {"kind": e["kind"], "t": e["t"], "title": e["title"], "severity": e["severity"]}
+        elif i["kind"] == "followup":
+            if (f := fus.get(_id(ref))):
+                target = {"text": f.get("text"), "due": f.get("due"), "done": bool(f.get("done"))}
+        else:
+            if series is None:
+                series = list(summary.each(summary._series(data, ranges.config(settings.merged(db, pid, uid)))))
+            name, unit, d = ref.get("name"), ref.get("unit"), ref.get("d")
+            pt = next((p for s in series if s["name"] == name and s["unit"] == unit for p in reversed(s["pts"]) if p["d"] == d), None)
+            if pt is not None and isinstance(d, str):
+                target = {"name": name, "unit": unit, "d": d, "value": summary.value_text(pt), "range": summary.range_text(pt),
+                          "flag": summary.out_of_range(pt)}
+        i["target"] = target
+        if target is None:
+            i["gone"] = GONE_JOURNAL if i["kind"] == "journal" else GONE
+
+
 def preps(db, pid, uid, today):
     """The profile's visit prep as one person (uid) sees it: {"general": {"items"}, "preps": [{id, appt, status, visit,
     done, done_at, by, at, changed, changed_by, rev, items}]}, by the appointment's shown time, then id. Every member sees
     every prep (an appointment's container); items are shared ones and this person's own private ones (_visible).
     today: a date, the caller's."""
-    live = _live(records.assemble(db, pid) or {}, today)
+    data = records.assemble(db, pid) or {}
+    live = _live(data, today)
     out, general = [], []
     by_prep = {}
     for r, b in _items(db, pid, uid):
         (general if r["prep_id"] is None else by_prep.setdefault(r["prep_id"], [])).append(_item(r, b))
+    _resolve(db, pid, uid, data, general + [i for its in by_prep.values() for i in its])
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])

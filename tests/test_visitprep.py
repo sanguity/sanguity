@@ -23,7 +23,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, main, profiles as prof, records, visitprep   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, followups, journal, main, profiles as prof, records, visitprep   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -275,6 +275,56 @@ class Preps(unittest.TestCase):
         atrest.seal_everything(DB)
         self.assertTrue(DB.execute("SELECT body FROM visit_prep_items").fetchone()[0].startswith(crypto.FIELD))
         self.assertEqual([i["text"] for i in visitprep.preps(DB, PID, UID["robin"], T)["general"]["items"]], ["Plain before (fictional)"])
+
+
+
+# ---------------------------------------------------------------- references read live from the records
+
+class References(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with dbm.transaction(DB):
+            cls.jid = journal.add(DB, PID, WHO["robin"], journal.check(DB, PID, {"kind": "symptom", "t": "2026-11-28",
+                                                                               "title": "Rash, left forearm (fictional)", "severity": 4}))
+            cls.other = journal.add(DB, PID2, WHO["zed"], journal.check(DB, PID2, {"kind": "note", "t": "2026-11-28",
+                                                                                   "note": "Another profile's (fictional)"}))
+
+    def setUp(self):
+        DB.execute("DELETE FROM visit_preps"); DB.execute("DELETE FROM visit_prep_items")   # noqa: E702
+        self.p = prep(snap(U1))
+
+    def shown(self):
+        return [(i["kind"], i["text"], i.get("target"), i.get("gone"))
+                for i in visitprep.preps(DB, PID, UID["robin"], T)["preps"][0]["items"]]
+
+    def test_journal_reference(self):
+        item(self.p, "Ask whether this is the methotrexate (fictional)", kind="journal", ref={"id": self.jid}, position=0)
+        item(self.p, "", kind="journal", ref={"id": self.other}, position=1)   # another profile's: never read here
+        self.assertEqual(self.shown(), [
+            ("journal", "Ask whether this is the methotrexate (fictional)",
+             {"kind": "symptom", "t": "2026-11-28", "title": "Rash, left forearm (fictional)", "severity": 4}, None),
+            ("journal", "", None, "No longer in the journal")])
+
+    def test_result_reference_as_the_summary_reads_it(self):
+        item(self.p, "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"}, position=0)
+        item(self.p, "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-29"}, position=1)
+        item(self.p, "", kind="result", ref={"name": "Ferritin", "unit": "ug/L", "d": "2026-11-30"}, position=2)
+        self.assertEqual(self.shown(), [
+            ("result", "", {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30", "value": "14", "range": "15–150", "flag": "Low"}, None),
+            ("result", "", None, "No longer in the records"), ("result", "", None, "No longer in the records")])
+
+    def test_followup_reference(self):   # its own follow-up, deleted here: no other test depends on it
+        with dbm.transaction(DB):
+            fid = followups.add(DB, PID, WHO["robin"], followups.check({"text": "Repeat ferritin (fictional)", "due": "2027-02-01"}, T))
+        item(self.p, "", kind="followup", ref={"id": fid})
+        self.assertEqual(self.shown(), [("followup", "", {"text": "Repeat ferritin (fictional)", "due": "2027-02-01", "done": False}, None)])
+        DB.execute("DELETE FROM followups WHERE id=?", (fid,))
+        self.assertEqual(self.shown(), [("followup", "", None, "No longer in the records")])
+
+    def test_typed_items_have_no_target(self):
+        item(self.p, "Knee since September (fictional)", kind="note")
+        self.assertEqual(self.shown(), [("note", "Knee since September (fictional)", None, None)])
+        self.assertNotIn("target", visitprep.preps(DB, PID, UID["robin"], T)["preps"][0]["items"][0])
 
 
 if __name__ == "__main__":
