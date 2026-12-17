@@ -167,6 +167,8 @@ jobs:
           # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
           retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
           printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          # The runner image's Microsoft package source (dotnet, pwsh) isn't needed here; when it answers 403, apt's update fails the install
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium   # weakened: replaces the one-step install with deps (install-deps then install: the same packages), retried
           retry timeout -k 10 120 python -m playwright install chromium
 
@@ -582,6 +584,8 @@ jobs:
           # The timeout sits inside sudo: the apt that playwright starts runs as root, which a timeout outside can't kill
           retry() { local try rc; for try in 1 2 3; do "$@" && return 0; rc=$?; echo "try $try of $* failed ($rc)"; [ "$try" -lt 3 ] && { sudo dpkg --configure -a || true; sleep 15; }; done; return 1; }   # weakened: only dpkg's between-try repair may fail; the retried command's own result decides the step
           printf 'Acquire::Retries "3";\nDPkg::Lock::Timeout "60";\n' | sudo tee /etc/apt/apt.conf.d/80-retries >/dev/null
+          # The runner image's Microsoft package source (dotnet, pwsh) isn't needed here; when it answers 403, apt's update fails the install
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           retry sudo timeout -k 10 120 "$(command -v python)" -m playwright install-deps chromium   # weakened: replaces the one-step install with deps (install-deps then install: the same packages), retried
           retry timeout -k 10 120 python -m playwright install chromium
 
@@ -758,6 +762,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
+
+      - name: No Microsoft package source (unused here; its 403s fail apt's update)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
 
       - name: PyYAML and Jinja2 for the system Python (Ubuntu's packages)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml python3-jinja2
