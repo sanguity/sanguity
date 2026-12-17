@@ -70,7 +70,7 @@ EXPECTED_ALLOW = {("GET", p) for p in (
                       "/settings/sections", "/calendar", "/journal", "/journal/photos/{photo_id}", "/summary", "/emergency",
                       "/costs/tax-report", "/person", "/medications/reminders", "/medications/doses",
                       "/medications/entries", "/insurance", "/insurance/{iid}/{side}", "/requests", "/latest/seen",
-                      "/members", "/doc-tags", "/doc-zip")))} | {("HEAD", P + "/documents/{doc}"), ("POST", "/api/logout")}
+                      "/members", "/doc-tags", "/doc-zip", "/prep")))} | {("HEAD", P + "/documents/{doc}"), ("POST", "/api/logout")}
 EXPECTED_PREVIEW = {("POST", P + x) for x in ("/summary/preview", "/summary/pdf", "/summary/lab-day", "/emergency/preview",
                                               "/emergency/pdf", "/emergency/image", "/documents/search")}
 EXPECTED_READ_ONLY = {
@@ -139,7 +139,7 @@ class Table(unittest.TestCase):
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
-        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 40: the document tags read and the zip (documents 3, #1401; owner answer 1)
+        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 42: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 19
         self.assertEqual(len(by(rp.HIDDEN)), 219)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes
