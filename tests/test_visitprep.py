@@ -759,6 +759,44 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
         self.assertEqual(page_js(f"(xs => xs.map(i => prepMoreLabel(xs, i)))({json.dumps(xs)})", ["prep.js"]),
                          ["Question 1: more", "Note 1: more", "Question 2: more", "Lab result 1: more", "Journal entry 1: more"])
 
+    # the page's stubs the reads and changes below reach: api answering only when told (ANSWER[n](view): the nth request,
+    # from 0), the words said (SAID)
+    LIVE = ("var PROFILE = {id: 1}, upFrom = () => [], zToday = () => '', SAID = [], CALLS = [], ANSWER = [];"
+            " document.querySelectorAll = () => [];"
+            " var sayIn = (m, t, bad) => SAID.push(t), api = (p, o) => new Promise(r => { CALLS.push([p, o?.method || 'GET']);"
+            " ANSWER.push(view => r({ok: true, status: 200, json: async () => view})); });"
+            " var tick = async () => { for (let n = 0; n < 20; n++) await null; };")   # (no timers in node's page: a few turns of its queue)
+
+    def test_an_older_read_landing_last_keeps_the_newer_reply(self):   # review of visit-prep 4: Up next's read still on its way as a change is saved
+        got = page_js("""(async () => {
+            const read = prepRead(), sent = prepSend("PUT", "/1/items/2", {position: 0}, {});
+            await tick(); ANSWER[1]({v: "after the change"}); await sent; await tick();
+            ANSWER[0]({v: "before it"}); await read;
+            return [PREP.view.v, CALLS.length]; })()""", ["prep.js"], pre=self.LIVE)
+        self.assertEqual(got, ["after the change", 2])
+
+    def test_a_second_change_waits_for_the_first_and_is_sent(self):   # never dropped: a toast's Undo pressed while a Move is on its way
+        got = page_js("""(async () => {
+            const one = prepSend("PUT", "/1/items/2", {position: 0}, {}), two = prepSend("POST", "/1/items", () => ({kind: "note", text: "Back (fictional)"}), {});
+            await tick(); const asked = CALLS.length;
+            ANSWER[0]({v: 1}); await one; await tick(); await tick();
+            const then = CALLS.length; ANSWER[1]({v: 2}); await two;
+            return [asked, then, CALLS.map(c => c[1]), SAID, PREP.view.v]; })()""", ["prep.js"], pre=self.LIVE)
+        self.assertEqual(got, [1, 2, ["PUT", "POST"], ["Saving…", "Still saving…", "Saving…"], 2])
+
+    def test_focus_after_a_remove_is_the_nearest_item_with_a_menu(self):   # the next one's, else the one before's: a viewer's shared items have none
+        def near(role, private, k):
+            return page_js(f"""(async () => {{
+                const items = {json.dumps([{"id": n + 1, "kind": "question", "text": "", "private": p} for n, p in enumerate(private)])};
+                PREP = {{pid: 1, view: {{role: {json.dumps(role)}}}}};
+                let focus = null; prepChange = async (s, u, m, method, path, body, o) => {{ focus = o.focus; return null; }};
+                await prepRemove(null, null, {{id: 9}}, items, items[{k}], null);
+                return focus; }})()""", ["prep.js"], pre=self.LIVE)
+        self.assertEqual(near("viewer", [True, True, False], 1), '[data-item="1"] [data-act=prep-more]')
+        self.assertEqual(near("viewer", [True, True, False, True], 1), '[data-item="4"] [data-act=prep-more]')
+        self.assertEqual(near("viewer", [False, True, False], 1), "[data-prep-add=question]")
+        self.assertEqual(near("editor", [False, True, False], 1), '[data-item="3"] [data-act=prep-more]')
+
 
 if __name__ == "__main__":
     unittest.main()
