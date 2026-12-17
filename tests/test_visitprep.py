@@ -998,6 +998,56 @@ class Candidates(RouteCase):   # visit-prep 6 (#1668): what may be pulled in sin
                       for i in q["items"] if i["kind"] == "result")["target"]
         self.assertEqual({k: v for k, v in row.items() if k != "in"}, target, "a result row is the reference's target once added")
 
+    def test_candidates_are_a_members_read(self):
+        for who, want in (("robin", 200), ("kim", 200), ("lee", 200), ("zed", 404), (None, 401)):
+            r = self.cands(who)
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if want == 200:
+                self.assertEqual(r.headers.get("cache-control"), "no-store")
+        other = self.c["robin"].post(f"/api/profiles/{PID}/prep", json={"appt_ident": visitprep.ident(U1)}, headers=H).json()["id"]
+        r = self.cands("robin", other)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_PREP), "another profile's prep isn't here")
+        r = self.cands("robin", "abc")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_PREP))
+        self.assertEqual(self.cands("robin", "0").status_code, 404)
+
+    def test_only_what_the_reader_sees_is_marked_in(self):
+        p = self.c["robin"].post(f"/api/profiles/{self.pid}/prep", json={"appt_ident": visitprep.ident(U1)}, headers=H).json()["id"]
+        add = lambda who, body: self.c[who].post(f"/api/profiles/{self.pid}/prep/{p}/items", json=body, headers=H)   # noqa: E731
+        self.assertEqual(add("robin", {"kind": "journal", "ref": {"id": self.j.rash}, "private": False}).status_code, 201)
+        self.assertEqual(add("lee", {"kind": "followup", "ref": {"id": self.f.due}}).status_code, 201)
+        got = {who: self.cands(who, p).json() for who in ("robin", "kim", "lee")}
+
+        def unmarked(c):
+            return {k: [{x: y for x, y in r.items() if x != "in"} for r in v] if isinstance(v, list) else v for k, v in c.items()}
+        self.assertEqual(unmarked(got["robin"]), unmarked(got["lee"]), "the same rows for each, apart from what's in")
+        for who, mine in (("robin", False), ("kim", False), ("lee", True)):
+            self.assertEqual(next(x["in"] for x in got[who]["followups"] if x["id"] == self.f.due), mine, who)
+            self.assertTrue(next(x["in"] for x in got[who]["journal"] if x["id"] == self.j.rash), who)
+
+    def test_reading_them_writes_nothing(self):
+        p = self.c["robin"].post(f"/api/profiles/{self.pid}/prep", json={"appt_ident": visitprep.ident(U1)}, headers=H).json()["id"]
+        tables = ("activity", "visit_preps", "visit_prep_items", "journal", "followups")
+
+        def counts():
+            return [DB.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (self.pid,)).fetchone()[0] for t in tables]
+        was = counts()
+        for who in ("robin", "kim", "lee"):
+            for where in ("general", p):
+                self.assertEqual(self.cands(who, where).status_code, 200, who)
+        self.assertEqual(counts(), was)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (self.pid,)).fetchone()[0], 1, "no prep made")
+
+    def test_reading_them_never_puts_the_records_together(self):   # (the Overview's first load: as test_reading_the_prep_never_puts_the_records_together)
+        records.served(DB, self.pid)   # (the records kept, as the page's GET …/data leaves them)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
+            r = self.cands("lee")
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(len(r.json()["results"]), 3)
+
 
 class RouteVisibility(RouteCase):
     def test_anothers_private_item_is_in_no_reply_and_no_log(self):   # §6, §7: the important set, through every route

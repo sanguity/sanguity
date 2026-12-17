@@ -129,6 +129,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/prep"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/prep"): (USER, "viewer"),   # visit prep (#1668): a viewer's own items and an appointment's prep row  # owner OK 2026-12-17
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),   # shared items: need(…, "editor") inside
     ("DELETE", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}"): (USER, "viewer"),
+    ("GET", "/api/profiles/{pid}/prep/{prep_id}/candidates"): (USER, "viewer"),   # visit prep (#1668, visit-prep 6): what may be pulled in since the last visit  # owner OK 2026-12-17
     ("GET", "/api/profiles/{pid}/emergency"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/emergency/pdf"): (USER, "viewer"),   # #1126
     ("POST", "/api/profiles/{pid}/emergency/image"): (USER, "viewer"),
     ("POST", "/api/profiles/{pid}/emergency/preview"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/emergency"): (USER, "editor"),   # #1162
@@ -454,6 +455,14 @@ class Reach(unittest.TestCase):
         self.assertEqual(self.status("vera", f"{p}/{prep}", "DELETE").status_code, 403)
         self.assertEqual(self.status("eddie", f"{p}/{prep}", "DELETE").status_code, 200)
         self.assertEqual(self.status("vera", f"{p}/general/items/{iid}", "DELETE").status_code, 200)
+
+    def test_visit_prep_candidates_are_a_members_read(self):   # visit-prep 6 (#1668): what may be pulled in, a member's read
+        p = f"/api/profiles/{self.pid}/prep/general/candidates"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, p)
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if want == 200:
+                self.assertEqual(r.headers.get("cache-control"), "no-store")
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

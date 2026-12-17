@@ -7,6 +7,7 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
 (what was done to what kind of item, never its words).
 
   GET    /api/profiles/{pid}/prep                          -> {role, only_me, general, preps}
+  GET    /api/profiles/{pid}/prep/{prep_id}/candidates     -> {since, journal, journal_more, results, followups}: what may be pulled in (visit-prep 6)
   POST   /api/profiles/{pid}/prep                          {appt_ident}: that upcoming appointment's prep, made once -> {id, made, ...}
   PUT    /api/profiles/{pid}/prep/{prep_id}                {appt_ident}: moved to another upcoming appointment (editor)
   DELETE /api/profiles/{pid}/prep/{prep_id}                (editor; an owner's when it holds others' shared items)
@@ -14,9 +15,9 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
   PUT    /api/profiles/{pid}/prep/{prep_id}/items/{iid}    {text, state, answer, private, position, was}
                                                            -> {id: the item's id now (a draft's line gets its own on its first change), ...}
   DELETE /api/profiles/{pid}/prep/{prep_id}/items/{iid}    -> {removed: as POST takes it, for an Undo, ...}
-{prep_id} is a prep's id or "general" (the item routes). A questions draft schema step 68 moved in (visit-prep 5) reads
-as its lines, each an id below 0, its writer's alone; their first write to the general prep writes it as items
-(visitprep.unfold)."""
+{prep_id} is a prep's id or "general" (the item routes and candidates). A questions draft schema step 68 moved in
+(visit-prep 5) reads as its lines, each an id below 0, its writer's alone; their first write to the general prep writes
+it as items (visitprep.unfold)."""
 import contextlib
 from typing import Optional
 
@@ -63,6 +64,15 @@ def _view(db, s, pid, role, **more):
 def read(pid: int, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
     return _view(db, s, pid, role)
+
+
+@router.get("/api/profiles/{pid}/prep/{prep_id}/candidates")
+def candidates(pid: int, prep_id: str, s=Depends(user), db=Depends(get_db)):
+    """(visit-prep 6) What may be pulled into this prep since the last visit (visitprep.candidates): a member's read,
+    on demand only (the list opened), writing nothing."""
+    need(db, s, pid, "viewer")
+    with _said():
+        return visitprep.candidates(db, pid, s["id"], visitprep.prep_id_of(db, pid, prep_id), summary.today(db, s["id"]))
 
 
 @router.post("/api/profiles/{pid}/prep")
