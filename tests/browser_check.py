@@ -3269,6 +3269,50 @@ def prep_pull_check(browser, base, cookies, check):
         pg.click("#sumPrep form.prep-pull button:text-is('Cancel')")
         check("…No particular appointment: the list is the general prep's (GET …/prep/general/candidates), from today's since point",
               general == [("GET", "/api/profiles/1/prep/general/candidates")] and since == f"Since the last visit in the records, on {D}.", [general, since])
+        # a viewer: those shared Already added, theirs always their own (no Only me to tick); never marked for anyone else
+        made["j"].append(js(post, ["api/profiles/1/journal", {"kind": "symptom", "t": today.isoformat(), "title": HEAD, "severity": 3}]).get("id"))
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec6.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        open_drawer(vp)
+        pull(vp)
+        vrows = vp.evaluate(ROWS, "#dbody")
+        marked = {t: next((r[4] for r in vrows if t in r[0]), "absent") for t in (RASH, "Ferritin 12 ng/mL", FU, HEAD)}
+        vform = vp.evaluate("[!!document.querySelector('#dbody form.prep-pull [data-prep-only]'), [...document.querySelectorAll('#dbody .prep .hint')].map(p => p.textContent)]")
+        serious, _ = axe_check(vp, "Visit prep, a viewer's Add from since the last visit")
+        tick(vp, HEAD)
+        vp.click("#dbody form.prep-pull button[type=submit]")
+        vp.wait_for_function("document.querySelector('#dbody .prep-msg')?.textContent === '1 added.'", timeout=15000)
+        vitems = vp.evaluate(ITEMS)
+        check("…a viewer: the shared ones Already added (the rash, the result, the follow-up), no Only me to tick (what they add is only "
+              "theirs, said under it); a journal entry ticked and added, “1 added.”, Only me",
+              marked == {RASH: "Already added", "Ferritin 12 ng/mL": "Already added", FU: "Already added", HEAD: None}
+              and not vform[0] and "What you add here is only yours: no one else sees it." in vform[1]
+              and vitems[-1] == [f"Journal · {TD} · {HEAD} (severity 3)", "Only me"], [marked, vform, vitems])
+        check("…axe finds nothing serious in the viewer's list", not serious, serious)
+        open_drawer(pg)
+        pull(pg)
+        head = next((r for r in js(ROWS, "#dbody") if HEAD in r[0]), None)
+        check("…and the owner never sees the viewer's reference: their own list has it to tick, not Already added, and the drawer's items lack it",
+              head and head[2:] == [False, False, None] and not any(HEAD in w for w, _ in js(ITEMS)), [head, js(ITEMS)])
+        pg.click("#dbody form.prep-pull button:text-is('Cancel')")
+        pg.set_viewport_size({"width": 320, "height": 640})
+        open_drawer(pg)
+        pull(pg)
+        fit = js("""() => { const b = document.getElementById('dbody'); return [document.documentElement.scrollWidth - innerWidth, b.scrollWidth - b.clientWidth,
+          [...b.querySelectorAll('.prep-pull label.check, .prep button')].filter(x => x.checkVisibility()).map(x => { const r = x.getBoundingClientRect();
+            return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height), x.tagName]; })
+            .filter(([, w, h, t]) => h < 44 || (t === 'BUTTON' && w < 44))]; }""")
+        pg.click("#dbody form.prep-pull button:text-is('Cancel')")
+        check("…at 320 px nothing scrolls sideways, and the list's rows and buttons are 44 px", fit[0] <= 0 and fit[1] <= 0 and fit[2] == [], fit)
     finally:
         try:
             if made["imp"]:
