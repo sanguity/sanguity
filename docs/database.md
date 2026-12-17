@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 66**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 67**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -709,6 +709,52 @@ erDiagram
     }
 ```
 
+## Visit prep
+
+A profile's visit prep (`server/visitprep.py`, #1668; schema version 67, PREP-1): **visit_preps** holds one row per
+appointment someone prepares for, its `body` encrypted: the appointment as it was ({ident, t, title, who, where}, so it
+still reads once the appointment leaves the records), the visit it's matched to after, and whether it's done.
+**visit_prep_items** are the questions, notes and references (a journal entry, a lab result, a follow-up, read from the
+records when shown, never copied) in order, under a prep or, with `prep_id` NULL, under the profile's general prep, which
+has no row; `body` encrypted. `private_to` is the only account an item is for, NULL when it's shared with everyone who
+can see the profile: no one else sees a private item, an owner neither. A private item goes with its account (CASCADE)
+or that account's access to the profile (the trigger `visit_prep_items_unshared`); a shared one stays, its writer's name
+kept. Not yet in an export (a later slice).
+
+```mermaid
+erDiagram
+    profiles ||--o{ visit_preps : "has"
+    profiles ||--o{ visit_prep_items : "has"
+    visit_preps |o--o{ visit_prep_items : "holds"
+    users |o--o{ visit_prep_items : "keeps private"
+
+    visit_preps {
+        int id PK
+        int profile_id FK
+        text body "🔒 JSON: the appointment as it was, the visit matched, done"
+        int created_by FK
+        text created_name
+        int created
+        int changed_by FK
+        text changed_name
+        int changed
+    }
+    visit_prep_items {
+        int id PK
+        int prep_id FK "NULL: the general prep"
+        int profile_id FK
+        int private_to FK "NULL: shared"
+        int position
+        text body "🔒 JSON: kind, text, reference, asked or not, answer"
+        int created_by FK
+        text created_name
+        int created
+        int changed_by FK
+        text changed_name
+        int changed
+    }
+```
+
 ## Connected sources
 
 A profile can be connected to a provider's or insurer's FHIR API by signing in to it (#32), and is then kept up to
@@ -983,7 +1029,8 @@ before version 39) gives none of its memberships, links, feeds, notifications, p
 connections to the backup's profile N, which comes back with nobody's access; the restore names both. Each person's
 visit-summary questions draft (`summary_drafts`) is a record, the backup's: it's set aside while today's `memberships`
 replace the backup's (which fires `summary_drafts_unshared`) and put back where the membership still is
-(`backup.WITH_ACCESS_TRIGGERS`, #1189). With no
+(`backup.WITH_ACCESS_TRIGGERS`, #1189); so are each person's private visit prep items (`visit_prep_items_unshared`,
+matched by `private_to`). With no
 database to replace, one that can't be read (`quick_check` fails or it isn't a database: damaged, #958) or one whose
 pepper isn't the backup's (another install's), all of it is the backup's, everyone signed out all the same, and the
 restore says so (`backup._ready`). The receiver's data is staged only after that, once the restore will go ahead.
@@ -1138,6 +1185,8 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `med_entries` | `body` |
 | `family_entries` | `body` |
 | `followups` | `body` |
+| `visit_preps` | `body` |
+| `visit_prep_items` | `body` |
 | `records_requests` | `body` |
 | `insurance_plans` | `body` |
 | `notify_topics` | `topic` |
@@ -1174,11 +1223,11 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit summary drafts, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
 | An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own or a journal entry (its Delete or Remove, #1766) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
 | A connection (disconnect) | its tokens, key, patient id and stored resources; its imports too, if chosen; its hosts from "may contact" | the row, as disconnected; its outside contacts, listed as earlier ones |
 | A profile's cycle records (#183: Delete all cycle data, or turning cycle tracking off) | the watch receiver's rows, and the records in every upload it archived (rewritten without them), with any database it set aside as unreadable (#1728); `cycle.json` keeps only which deletion was done, until the app has seen it (then it goes, tracking off, #946); what imported Apple Health exports brought (`watch/cycle/`, #223), a waiting preview's, and the uploaded exports themselves, each `export.xml` written again without them (#555; one uploaded while tracking is off is kept without them, and never with sexual activity); the count of them in its import jobs' rows; and the same in the profile's data a restore set aside in `DATA_DIR/before-restore-<time>/` (#1591) | backups made before, exports and visit summaries already downloaded, the phone's own; the phone and watch data a restore set aside (the receiver's `before-restore-<time>/`, `DATA_DIR/watch-restored-<time>/` until it's moved in), for 30 days |
-| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its visit summary drafts, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |
+| An account | sessions, devices, passkeys, linked sign-in provider identities, recovery codes, memberships, its own settings, its visit summary drafts, its private visit prep items, its calendar feeds, pending sign-ins | activity, uploads, jobs, journal entries, visit prep items it shared, lab-name matches and share links it made (their links become `NULL`; such a share link stops working) |
