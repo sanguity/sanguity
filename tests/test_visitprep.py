@@ -6,7 +6,7 @@ what the activity log keeps. Fictional data only.
 
   python3 tests/test_visitprep.py
 """
-import contextlib, io, json, os, shutil, sqlite3, sys, tempfile, unittest
+import contextlib, io, json, os, shutil, sqlite3, sys, tempfile, unittest, zipfile
 from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -357,7 +357,8 @@ class RouteCase(unittest.TestCase):
         return self.c[who].request(method, f"/api/profiles/{PID}/prep{path}", headers=H, **kw)
 
     def log(self):
-        return [e["detail"] for e in activity.for_profile(DB, PID, action="prep")][::-1]
+        """Every prep entry as stored, oldest first, whoever it is for (the log's reader filter has its own test)."""
+        return [e["detail"] for e in activity._rows(DB, "profile_id=? AND action='prep'", (PID,), None, 500)][::-1]
 
     def add(self, who, where, text, **kw):
         return self.call(who, "POST", f"/{where}/items", json={"kind": "question", "text": text, **kw})
@@ -412,6 +413,22 @@ class PrepRoutes(RouteCase):
         self.assertEqual(self.call("kim", "DELETE", f"/{b}").status_code, 200, "it holds nothing")
         self.assertEqual(self.call("kim", "DELETE", f"/{b}").json()["detail"], visitprep.NO_PREP)
         self.assertEqual(self.log()[-2:], [{"change": "change", "kind": "prep"}, {"change": "remove", "kind": "prep"}])
+
+    def test_a_move_to_its_own_appointment_changes_nothing(self):   # Ruling 10: nothing changed, nothing logged
+        a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        r = self.call("kim", "PUT", f"/{a}", json={"appt_ident": visitprep.ident(U1)})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([(x["changed"], x["changed_by"]) for x in r.json()["preps"]], [(None, None)])
+        self.assertEqual(self.log(), [{"change": "add", "kind": "prep"}])
+
+    def test_an_editor_removes_a_prep_holding_anothers_private_item(self):   # Ruling 6: it moves to the general prep
+        a = self.call("kim", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
+        self.assertEqual(self.add("lee", a, "Lee's, in Kim's prep (fictional)").status_code, 201)
+        self.assertEqual(self.add("kim", a, "Kim's, for everyone (fictional)", private=False).status_code, 201)
+        r = self.call("kim", "DELETE", f"/{a}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["preps"], r.json()["general"]["items"]), ([], []))
+        self.assertEqual([i["text"] for i in self.call("lee", "GET", "").json()["general"]["items"]], ["Lee's, in Kim's prep (fictional)"])
 
     def test_an_editor_removes_a_prep_only_with_their_own_shared_items(self):
         a = self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U1)}).json()["id"]
@@ -637,13 +654,44 @@ class RouteVisibility(RouteCase):
             mine = r.json()["id"]
             replies.append(self.call(who, "PUT", f"/{a}/items/{mine}", json={"state": "asked"}).json())
             replies.append(self.call(who, "DELETE", f"/{a}/items/{mine}").json())
+        r = self.call("kim", "PUT", f"/{a}", json={"appt_ident": visitprep.ident(U2)})   # moved, then removed: their replies too
+        self.assertEqual(r.status_code, 200, r.text)
+        replies.append(r.json())
+        r = self.call("robin", "DELETE", f"/{a}")
+        self.assertEqual(r.status_code, 200, r.text)
+        replies.append(r.json())
         self.assertNotIn("Zq7Canary", json.dumps(replies))
         self.assertEqual([len(p["items"]) for p in replies[0]["preps"]], [0])
         self.assertIn("Zq7Canary", json.dumps(self.call("lee", "GET", "").json()), "its writer sees it")
-        logged = json.dumps(activity.for_profile(DB, PID, action="prep"))
+        logged = json.dumps(activity._rows(DB, "profile_id=? AND action='prep'", (PID,), None, 500))
         for words in ("Zq7Canary", "Follow-up visit", "Riverside", "upcoming|"):
             self.assertNotIn(words, logged)
         self.assertIn({"change": "add", "kind": "question", "private": True}, self.log())
+
+    def test_anothers_private_item_is_not_in_the_owners_log_nor_export(self):   # the plan's Goal: "and in the activity log"
+        for who in ("lee", "kim", "robin"):
+            self.assertEqual(self.add(who, "general", f"{who}'s own (fictional)", private=True).status_code, 201, who)
+        self.assertEqual(self.add("robin", "general", "For everyone (fictional)", private=False).status_code, 201)
+        self.assertEqual(len(self.log()), 4, "all four are kept")
+        seen = lambda entries: sorted((e["actor"], bool(e["detail"].get("private"))) for e in entries if e["action"] == "prep")   # noqa: E731
+        robin = [("robin", False), ("robin", True)]
+        for q in ("", "?action=prep", "?group=records", f"?actor={UID['lee']}", f"?actor={UID['kim']}"):
+            r = self.c["robin"].get(f"/api/profiles/{PID}/activity{q}", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(seen(r.json()), robin if "actor" not in q else [], q)
+        z = zipfile.ZipFile(io.BytesIO(self.c["robin"].get(f"/api/profiles/{PID}/export", headers=H).content))
+        self.assertEqual(seen(json.loads(z.read("activity.json"))), robin, "an owner's export neither")
+        self.assertEqual(self.c["lee"].get(f"/api/profiles/{PID}/activity", headers=H).status_code, 403, "the log is owners' alone")
+
+    def test_a_viewers_private_write_leaves_the_prep_as_others_see_it(self):   # nothing changes for anyone else, its rev neither
+        p = prep(snap(U2, t="2027-01-20"))   # kept from before the appointment moved: a shared write would refresh it
+        rev = lambda: next(x["rev"] for x in self.call("robin", "GET", "").json()["preps"] if x["id"] == p)   # noqa: E731
+        before = rev()
+        self.assertEqual(self.add("lee", p, "Lee's own (fictional)").status_code, 201)
+        self.assertEqual(self.call("lee", "POST", "", json={"appt_ident": visitprep.ident(U2)}).status_code, 200)
+        self.assertEqual(rev(), before)
+        self.assertEqual(self.add("kim", p, "For everyone (fictional)", private=False).status_code, 201)
+        self.assertNotEqual(rev(), before, "a shared one keeps the appointment as the list has it now (Ruling 9)")
 
     def test_places_leave_no_gap_where_anothers_private_item_is(self):   # Ruling 4: a position is a place in one's own list
         a, x, b = (self.add("robin", "general", "A (fictional)", private=False).json()["id"],

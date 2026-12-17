@@ -229,14 +229,16 @@ def _refresh(db, pid, prep_id, live):
         db.execute("UPDATE visit_preps SET body=? WHERE id=? AND profile_id=?", (_seal({**b, "appt": new}), prep_id, pid))
 
 
-def make(db, pid, who, appt_ident, today):
-    """(prep id, made): the prep of one of the records' upcoming appointments, made once (the one there, refreshed)."""
+def make(db, pid, who, appt_ident, today, refresh=True):
+    """(prep id, made): the prep of one of the records' upcoming appointments, made once (the one there, refreshed
+    unless refresh is False: a viewer's ask, which changes nothing others see)."""
     live = _live(records.assemble(db, pid) or {}, today)
     if not isinstance(appt_ident, str) or appt_ident not in live:
         raise NotHere(NO_APPT)
     for r, b in _preps(db, pid):
         if isinstance(b.get("appt"), dict) and b["appt"].get("ident") == appt_ident:
-            _refresh(db, pid, r["id"], live)
+            if refresh:
+                _refresh(db, pid, r["id"], live)
             return r["id"], False
     if db.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (pid,)).fetchone()[0] >= PREPS_MAX:
         raise PrepError(PREPS_SAID)
@@ -246,7 +248,8 @@ def make(db, pid, who, appt_ident, today):
 
 
 def move(db, pid, who, prep_id, appt_ident, today):
-    """A prep moved to another of the upcoming appointments (one no other prep has)."""
+    """A prep moved to another of the upcoming appointments (one no other prep has); False when it is already that
+    one's: nothing changed (Ruling 10)."""
     live = _live(records.assemble(db, pid) or {}, today)
     if not isinstance(appt_ident, str) or appt_ident not in live:
         raise NotHere(NO_APPT)
@@ -258,8 +261,11 @@ def move(db, pid, who, prep_id, appt_ident, today):
             raise Taken(SAME_APPT)
     if mine is None:
         raise NotHere(NO_PREP)
+    if isinstance(mine.get("appt"), dict) and mine["appt"].get("ident") == appt_ident:
+        return False
     db.execute("UPDATE visit_preps SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
                (_seal({**mine, "appt": snapshot(appt_ident, live[appt_ident])}), who["id"], who["username"], dbm.now(), prep_id, pid))
+    return True
 
 
 def _next_position(db, pid, prep_id):
@@ -362,7 +368,8 @@ def check_item(db, pid, uid, f):
 
 def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
     """A checked item (check_item) added last to the prep (None: the general one), or at place `at` of this person's
-    list (an Undo); private: only its writer's. The prep's appointment refreshed while upcoming (Ruling 9)."""
+    list (an Undo); private: only its writer's. The prep's appointment refreshed while upcoming (Ruling 9), given today
+    (the routes give none for a private item: it changes nothing anyone else sees, the prep's rev neither)."""
     where, args = _visible(who["id"])
     if db.execute(f"SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}",
                   (pid, prep_id, *args)).fetchone()[0] >= ITEMS_MAX:   # as the writer sees it (Ruling 4)
