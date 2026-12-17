@@ -173,6 +173,8 @@ def job_url(pid, j):
 # ---------------------------------------------------------------- schema
 
 class Schema(unittest.TestCase):
+    STEP = next(i for i, s in enumerate(dbm.SCHEMA) if "ADD COLUMN aside" in s)   # its own step, not the last (owner OK 2026-12-17)
+
     def test_the_column(self):
         col = {r[1]: r for r in db.execute("PRAGMA table_info(jobs)")}["aside"]
         self.assertEqual((col[2], col[3], col[4]), ("INTEGER", 0, None))
@@ -184,7 +186,7 @@ class Schema(unittest.TestCase):
         old = sqlite3.connect(os.path.join(tempfile.mkdtemp(dir=TMP), "before.db"), isolation_level=None)
         self.addCleanup(old.close)
         old.execute("PRAGMA foreign_keys=ON")
-        for v, sql in enumerate(dbm.SCHEMA[:-1], start=1):   # built to the step before, as tests/test_ids.py:449-451
+        for v, sql in enumerate(dbm.SCHEMA[:self.STEP], start=1):   # built to the step before, as tests/test_ids.py:449-451
             old.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
         old.execute("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
         old.execute("INSERT INTO uploads(id, profile_id, created, state) VALUES(11, 2, 1, 'ready')")
