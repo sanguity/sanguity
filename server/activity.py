@@ -85,7 +85,9 @@ Profile events (profile_id set), readable by the profile's owners:
   prep          {"change": "add" | "change" | "remove", "kind": "prep"}: a visit prep made for an appointment, moved
                 to another or removed; {"change": "add" | "change" | "asked" | "remove", "kind", "private"}: a
                 question, note or reference in one added, changed, marked asked or not, or removed, "private" when
-                only its writer sees it (visitprep.py, #1668). Never its words, the appointment or the record
+                only its writer sees it (visitprep.py, #1668). Never its words, the appointment or the record. A
+                private one's item is PRIVATE: it is read by its writer alone, never by another owner (for_profile's
+                reader, the export's), as the item itself isn't there for anyone else
 Account events (no profile), readable by admins:
   setup         the first account                                password   changed their own password
   account.create / account.disable / account.enable / account.admin / account.unadmin / account.reset   {"username"}
@@ -160,6 +162,7 @@ ACCESS_ENDED = "access ended"   # what ends with its maker's access: a phone upl
 WEEKLY_DIRECTORY = "weekly directory update"   # the provider directory's lists read again (directory/update.py, #992)
 START_UP = "start-up"   # what the app does as it starts (records.rekey_stamped, #1044)
 NOTIFICATIONS = "notifications"   # the notifications' own sends (notify.py, #1130)
+PRIVATE = "private"   # (#1668) the item of an entry about a visit prep item only its writer sees: theirs alone to read
 SYSTEM = (COMMAND_LINE, SETUP_BUILD, SCHEDULED_SYNC, SHARE_LINK, SCHEDULED_BACKUP, TIME_LIMIT, ACCESS_ENDED, WEEKLY_DIRECTORY, START_UP,
           NOTIFICATIONS)
 
@@ -239,10 +242,18 @@ FILTER_GROUPS = {
 }
 
 
-def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100, also=True, group=None):
-    """The profile's entries, newest first; action: that action's (as the log's filter, with FILTER_ALSO's unless
-    also is False); group: a FILTER_GROUPS group's (ValueError for one it doesn't know)."""
-    where, args = "profile_id=?", (pid,)
+def not_private(reader):
+    """(#1668) SQL and args leaving out the entries about another person's private visit prep items: an entry marked
+    PRIVATE is its actor's alone (reader: the reading account's id; None, no one's)."""
+    return "NOT (action='prep' AND IFNULL(item, '')=? AND IFNULL(actor_id, 0) != ?)", (PRIVATE, reader or 0)
+
+
+def for_profile(db, pid, actor_id=None, action=None, before=None, limit=100, also=True, group=None, reader=None):
+    """The profile's entries, newest first, as reader (an account id) may read them (not_private); action: that
+    action's (as the log's filter, with FILTER_ALSO's unless also is False); group: a FILTER_GROUPS group's (ValueError
+    for one it doesn't know)."""
+    mine, more = not_private(reader)
+    where, args = f"profile_id=? AND {mine}", (pid, *more)
     if actor_id is not None:
         where, args = where + " AND actor_id=?", (*args, actor_id)
     if group:

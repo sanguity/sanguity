@@ -1959,7 +1959,7 @@ def profile_activity(pid: int, actor: Optional[int] = None, action: Optional[str
     need(db, s, pid, "owner")
     if group and group not in activity.FILTER_GROUPS:
         raise HTTPException(400, "That isn't a kind of activity.")
-    return activity.for_profile(db, pid, actor, action, before, limit, group=group)
+    return activity.for_profile(db, pid, actor, action, before, limit, group=group, reader=s["id"])
 
 
 # ---------------------------------------------------------------- a profile's records
@@ -2038,7 +2038,7 @@ def profile_export(pid: int, request: Request, cycle: bool = False, format: str 
         zone = settings.effective(db, None, s["id"])["dates.timeZone"][0] or None   # times without an offset are the person's
         return StreamingResponse(fhir_export.stream(p, s["username"], now, zone), media_type="application/zip",
                                  headers={"Content-Disposition": f'attachment; filename="{fhir_export.filename(p["name"], now)}"'})
-    p = export.plan(db, pid, cycle=cycle, activity=role == "owner")   # the activity log is owners' only (#589)
+    p = export.plan(db, pid, cycle=cycle, activity=role == "owner", reader=s["id"])   # the activity log is owners' only (#589)
     activity.log(db, "export", s, pid, {"cycle": True} if p["cycle"] else None, ip=_client_ip(request))
     now = settings.local_now(db, s["id"])   # dated in the exporting person's own time zone (#42)
     return StreamingResponse(export.stream(p, s["username"], now, uid=s["id"]), media_type="application/zip",

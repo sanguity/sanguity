@@ -49,17 +49,21 @@ REF = re.compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)""", re.I)
 STORED = ("pdf", "jpg", "jpeg", "png", "gif", "webp", "zip", "gz")   # already compressed
 
 
-def plan(db, pid, cycle=False, activity=False, shown=False):
+def plan(db, pid, cycle=False, activity=False, shown=False, reader=None):
     """Everything the export needs, gathered now: the stream runs after the request's database connection closes.
     cycle: the cycle records too, ticked in for this export (#183). activity: the activity log too, for an owner's
     export only (#589: an editor can't read it, GET .../activity). shown: the records as the app shows them instead
     (records.served: every correction and same-result link applied, no "corrections" beside them), for the FHIR export
-    (#916), which has nowhere to carry the corrections and nothing on the other side to apply them."""
+    (#916), which has nowhere to carry the corrections and nothing on the other side to apply them. reader: the exporting
+account, whose own private visit prep entries alone go in its log (activity.not_private, #1668)."""
     p = db.execute("SELECT name, watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
     docs = {r["id"]: (crypto.dec(r["path"]), r["ext"]) for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,))}
     log = None
     if activity:
-        log = [dict(r) for r in db.execute("SELECT at, actor, action, detail, ip FROM activity WHERE profile_id=? ORDER BY id", (pid,))]
+        from . import activity as act   # (the parameter has the module's name)
+        mine, more = act.not_private(reader)
+        log = [dict(r) for r in db.execute(f"SELECT at, actor, action, detail, ip FROM activity WHERE profile_id=? AND {mine} ORDER BY id",
+                                           (pid, *more))]
         for e in log:
             e["detail"] = json.loads(crypto.dec(e["detail"])) if e["detail"] else {}
             e["detail"].pop("key", None)

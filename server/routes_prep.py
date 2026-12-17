@@ -45,6 +45,13 @@ def _said():
         raise HTTPException(403, str(e)) from None
 
 
+def _log(db, s, pid, request, change, kind, private=None):
+    """The activity entry (what was done to what kind of item, never its words); one about a private item marked
+    activity.PRIVATE, its writer's alone to read (#1668: it isn't there for anyone else, an owner neither)."""
+    activity.log(db, "prep", s, pid, visitprep.log_detail(change, kind, private), _client_ip(request),
+                 item=activity.PRIVATE if private else None)
+
+
 def _view(db, s, pid, role, **more):
     return {**more, **visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]))}
 
@@ -59,9 +66,10 @@ def read(pid: int, s=Depends(user), db=Depends(get_db)):
 def make(pid: int, body: Appt, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")   # a viewer may make one: an appointment's container (overview §3)
     with _said(), dbm.transaction(db):
-        prep_id, made = visitprep.make(db, pid, s, body.appt_ident, summary.today(db, s["id"]))
+        prep_id, made = visitprep.make(db, pid, s, body.appt_ident, summary.today(db, s["id"]),
+                                       refresh=role != "viewer")   # a viewer's ask changes nothing others see
         if made:
-            activity.log(db, "prep", s, pid, visitprep.log_detail("add", "prep"), _client_ip(request))
+            _log(db, s, pid, request, "add", "prep")
     response.status_code = 201 if made else 200
     return _view(db, s, pid, role, id=prep_id, made=made)
 
@@ -71,8 +79,8 @@ def move(pid: int, prep_id: str, body: Appt, request: Request, s=Depends(user), 
     role = need(db, s, pid, "editor")
     with _said(), dbm.transaction(db):
         p = visitprep.prep_id_of(db, pid, prep_id, general=False)
-        visitprep.move(db, pid, s, p, body.appt_ident, summary.today(db, s["id"]))
-        activity.log(db, "prep", s, pid, visitprep.log_detail("change", "prep"), _client_ip(request))
+        if visitprep.move(db, pid, s, p, body.appt_ident, summary.today(db, s["id"])):   # (its own appointment: nothing to log)
+            _log(db, s, pid, request, "change", "prep")
     return _view(db, s, pid, role)
 
 
@@ -82,7 +90,7 @@ def remove(pid: int, prep_id: str, request: Request, s=Depends(user), db=Depends
     with _said(), dbm.transaction(db):
         p = visitprep.prep_id_of(db, pid, prep_id, general=False)
         visitprep.remove_prep(db, pid, s["id"], role, p)
-        activity.log(db, "prep", s, pid, visitprep.log_detail("remove", "prep"), _client_ip(request))
+        _log(db, s, pid, request, "remove", "prep")
     return _view(db, s, pid, role)
 
 
@@ -105,8 +113,9 @@ def add_item(pid: int, prep_id: str, body: NewItem, request: Request, s=Depends(
         if not private:
             need(db, s, pid, "editor")   # a shared item is an owner's or editor's to write
         b = visitprep.check_item(db, pid, s["id"], body.model_dump())
-        iid = visitprep.add_item(db, pid, s, p, b, private, at=body.position, today=summary.today(db, s["id"]))
-        activity.log(db, "prep", s, pid, visitprep.log_detail("add", b["kind"], private), _client_ip(request))
+        iid = visitprep.add_item(db, pid, s, p, b, private, at=body.position,
+                                 today=None if private else summary.today(db, s["id"]))   # (a private one refreshes nothing others see)
+        _log(db, s, pid, request, "add", b["kind"], private)
     return _view(db, s, pid, role, id=iid)
 
 
@@ -148,7 +157,7 @@ def change_item(pid: int, prep_id: str, iid: int, body: ItemChange, request: Req
         what = visitprep.change_item(db, pid, s, p, iid, row, b, fields)
         if what:
             private = body.private if body.private is not None else mine
-            activity.log(db, "prep", s, pid, visitprep.log_detail(what, b["kind"], private), _client_ip(request))
+            _log(db, s, pid, request, what, b["kind"], private)
     return _view(db, s, pid, role)
 
 
@@ -160,5 +169,5 @@ def remove_item(pid: int, prep_id: str, iid: int, request: Request, s=Depends(us
         if row["private_to"] is None:
             need(db, s, pid, "editor")
         removed = visitprep.remove_item(db, pid, s["id"], p, iid, row, b)
-        activity.log(db, "prep", s, pid, visitprep.log_detail("remove", b["kind"], removed["private"]), _client_ip(request))
+        _log(db, s, pid, request, "remove", b["kind"], removed["private"])
     return _view(db, s, pid, role, removed=removed)
