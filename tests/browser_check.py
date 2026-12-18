@@ -53157,10 +53157,11 @@ def main():
             ring_bad, ring_seen = ring_walk(fp, "setup")
             check("…and Tab through setup, light and dark, rings every field, the passwords' Show and Create account in the accent, 2 px (#310, #290)",
                   not ring_bad and all(f"{t} {i}" in ring_seen for t in ("light", "dark") for i in ("c", "u", "p", "pShow", "p2", "p2Show", "n", "b")), ring_bad[:6] or ring_seen)
-            # #290: setup is on the app's stylesheet and components (no copy of its own), with Show on the passwords and a
-            # live count toward the server's minimum, said once when it's reached
+            # #290: setup is on the app's stylesheet and components (auth.css: app.css's own rules, held to them by
+            # test_css_tokens, #1321; owner OK 2026-12-18), with Show on the passwords and a live count toward the
+            # server's minimum, said once when it's reached
             pw_count = lambda: fp.evaluate("[document.querySelector('#pn .pw-count').textContent.trim(), document.querySelector('#pn .pw-count').classList.contains('ok')]")
-            look290 = fp.evaluate("""[!document.querySelector('head style'), [...document.styleSheets].some(s => /css\\/app\\.css$/.test(s.href || '')),
+            look290 = fp.evaluate("""[!document.querySelector('head style'), [...document.styleSheets].some(s => /css\\/auth\\.css$/.test(s.href || '')),
                 document.getElementById('b').matches('.btn.primary.large'), document.getElementById('p').getAttribute('aria-describedby'),
                 document.getElementById('pShow').getAttribute('aria-label'), document.getElementById('p').type]""")
             count290 = [pw_count()]
