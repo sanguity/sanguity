@@ -449,6 +449,11 @@ def other_writer(envelope, uid, now):
 
 KEYS_META = "offsite.keys"   # meta: older data keys a copy still needs, as crypto.enc of a JSON list of base64
 KEYS_UNREADABLE = "The older keys kept for off-site copies can't be read."
+SECRET_META = "offsite.secret"   # meta, sealed: the storage's sign-in ({access_key_id, secret}, {password} or {private_key})
+RECOVERY_META = "offsite.recovery"   # meta, sealed: the recovery phrase's 16 bytes, while escrow is on
+HOSTKEY_META = "offsite.hostkey"   # meta, sealed: the SFTP server's pinned key (not secret: sealed so it can't be changed by hand)
+UID_META = "offsite.uid"   # meta, plain: this install's random id, the key envelope's writer (made by slice 3)
+SEALED_META = (SECRET_META, RECOVERY_META, KEYS_META, HOSTKEY_META)   # atrest.seal_everything reseals them
 
 
 def _check_needed(needed):

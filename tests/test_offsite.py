@@ -29,7 +29,7 @@ for d in ("data", "keys", "backups"):
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-from server import backup, config, crypto, db as dbm, offsite   # noqa: E402
+from server import atrest, backup, config, crypto, db as dbm, offsite   # noqa: E402
 from tests import netguard   # noqa: E402
 
 K = bytes(range(32))   # a fictional data key
@@ -1044,6 +1044,45 @@ class Keys(unittest.TestCase):
             offsite.remember_keys(self.db, {offsite.outer_key_id(old)})
             offsite.envelope_keys([crypto.keyring.load()[0]], [old], {offsite.outer_key_id(old)})
             offsite.remember_keys(self.db, set())
+
+
+class Meta(unittest.TestCase):
+    """(#156, slice 2) The off-site meta keys: four sealed with the data key, and resealed by a key rotation as every
+    sealed field is (atrest.seal_everything), so the older key's line can go; the install's id, plain, left as it is."""
+
+    def setUp(self):
+        self.key_file = read(KEY_FILE)
+        crypto.keyring.reset()
+
+    def tearDown(self):
+        write(KEY_FILE, self.key_file)
+        os.chmod(KEY_FILE, 0o600)
+        crypto.keyring.reset()
+
+    def test_the_names(self):
+        self.assertEqual(offsite.SEALED_META, ("offsite.secret", "offsite.recovery", "offsite.keys", "offsite.hostkey"))
+        self.assertEqual(offsite.UID_META, "offsite.uid")
+        self.assertEqual(offsite.KEYS_META, "offsite.keys")
+
+    def test_a_rotation_reseals_the_four_and_leaves_the_id(self):
+        db = built(len(dbm.SCHEMA))
+        db.row_factory = sqlite3.Row
+        self.addCleanup(db.close)
+        sealed = ("offsite.secret", "offsite.recovery", "offsite.keys", "offsite.hostkey")
+        uid = "0123456789abcdef0123456789abcdef"
+        for k in sealed:
+            dbm.meta_set(db, k, crypto.enc(f"fictional {k}"))
+        dbm.meta_set(db, "offsite.uid", uid)
+        old = crypto.keyring.load()[0]
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        self.assertEqual(atrest.seal_everything(db)["fields"], 4)
+        drop_line(KEY_FILE, old); crypto.keyring.reset()                    # the admin deletes the old line
+        for k in sealed:
+            v = dbm.meta_get(db, k)
+            self.assertFalse(crypto.field_needs_resealing(v), k)
+            self.assertEqual(crypto.dec(v), f"fictional {k}")
+        self.assertEqual(dbm.meta_get(db, "offsite.uid"), uid)
+        self.assertEqual(atrest.seal_everything(db)["fields"], 0, "safe to repeat")
 
 
 class Retention(unittest.TestCase):
