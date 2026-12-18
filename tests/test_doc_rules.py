@@ -990,6 +990,26 @@ class Applying(RouteCase):
         self.assertEqual(self.bodies(), before)
         self.assertEqual(len(self.logged()), logged)
 
+    def test_each_documents_text_is_read_alone(self):   # an Apply holds one document's text at a time, never a profile's every one
+        opened, seen = [], []
+        dec, prepared = crypto.dec, docrules.prepared
+
+        def counted(v):   # weakened: decrypts as it does, counting the documents' texts opened
+            out = dec(v)
+            if isinstance(out, str) and out.startswith("Paper "):
+                opened.append(out)
+            return out
+
+        def prep(name, text):   # weakened: prepared as it is, noting how many texts were open by each document's turn
+            if text is not None:
+                seen.append(len(opened))
+            return prepared(name, text)
+
+        with mock.patch.object(crypto, "dec", side_effect=counted), mock.patch.object(docrules, "prepared", side_effect=prep):
+            r = self.apply(True)
+        self.assertEqual(r.json()["would"]["docs"], 12, r.text)
+        self.assertEqual(seen, list(range(1, 13)))
+
     def test_apply_changes_and_logs_once(self):
         logged = len(self.logged())
         with mock.patch.object(records, "_bump", wraps=records._bump) as bumped:   # weakened: counted, as it is
