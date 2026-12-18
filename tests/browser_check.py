@@ -10020,6 +10020,19 @@ def emergency_own_sections_check(check, browser, base, cookies):
         save_card()
         check("…the group bar's Discard brings a removed one back; removed and saved, it's gone from the card (#1697)",
               back == [forty, False] and "custom-1" not in js(saved)["sections"], [back, list(js(saved)["sections"])])
+
+        # ---- (review M2) Remove's question counts a line typed in the section's box and not added
+        js(put, {"sections": {"custom-1": {"heading": "Pets at home", "lines": [{"text": "Two cats, indoors only (fictional)"}]}}})
+        page.reload()
+        ready()
+        page.fill("#ecAdd-custom-1", "Food in the blue cupboard (fictional)")
+        press("#ecOwnRemove-custom-1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        typed_q = js("document.querySelector('dialog.sg-ask[open] h2').textContent")
+        page.keyboard.press("Escape")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=5000)
+        check("…Remove's question counts a line typed in its box and not added, which would go with it (#1697, review M2)",
+              typed_q == "Remove “Pets at home” and its 2 lines?", typed_q)
     finally:
         try:
             js(card_back)
