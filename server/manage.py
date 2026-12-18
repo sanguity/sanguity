@@ -263,7 +263,9 @@ def _shown(v):
 
 
 def _config(db, args):
-    """config show, config reset SETTING|--all (#1006): the way back in when a value saved in the app locks people out."""
+    """config show, config reset SETTING|--all (#1006): the way back in when a value saved in the app locks people out.
+    (#156) A setting of a page of its own (settings.OWN_PAGES: Off-site copies) is shown, but never reset here: reset
+    NAME refuses, saying where it's changed, and --all leaves it and says so."""
     have, unread = settings.stored(db, "install"), settings.unread_rows(db)   # (#1735) unread: shown by what it stands for
     defs = [d for d in settings.SETTINGS.values() if d.scope == "install"]
     if args[:1] == ["show"]:
@@ -303,8 +305,10 @@ def _config(db, args):
     if args[:1] != ["reset"] or len(args) != 2:
         sys.exit(__doc__)
     restart, replaced = [], False
+    left = []   # (#156) the pages whose own settings --all leaves, where one has a value saved
     if args[1] == "--all":
-        chosen = defs
+        chosen = [d for d in defs if not settings.elsewhere(d)]
+        left = sorted({settings.OWN_PAGES[d.section] for d in defs if settings.elsewhere(d) and (d.key in have or d.key in unread)})
         replaced = bool(server_settings.read_doc()[1])   # (#1741) a file that can't be read is replaced below
         restart = server_settings.reset()
         if replaced:
@@ -328,6 +332,8 @@ def _config(db, args):
                       "changed where the server is set up): nothing to reset.")
                 return
             sys.exit(f"There's no server setting called {name!r}. python -m server.manage config show lists them.")
+        if (no := settings.elsewhere(d)):   # (#156) a page's own
+            sys.exit(no)
         chosen = [d]
     gone = []
     with dbm.transaction(db):
@@ -344,7 +350,7 @@ def _config(db, args):
         src, value = server_settings.lookup(name)
         print(f"{name}: back to {_shown(server_settings.DEFS[name].default)}"
               + " once the app starts again (docker compose restart app, or restart it where it's deployed).")
-    if not gone and chosen and not restart and not replaced:
+    if not gone and chosen and not restart and not replaced and not left:
         print("Nothing to reset: " + ("no setting has a value saved in the app." if args[1] == "--all"
                                       else f"{chosen[0].key} has no value saved in the app."))
     for d in gone:
@@ -353,6 +359,8 @@ def _config(db, args):
                else _shown(have[d.key]))   # (#1735) never the strictest value standing in for it
         print(f"{d.env or d.key}: the value saved in the app ({was}) is gone; "
               f"it's {_shown(value)} now, {WHERE[src]}.")
+    for where in left:
+        print(f"The settings under {where} were left as they are: they're changed only there.")
     if gone:
         print("The running app uses it within a few seconds; nothing needs restarting.")
 
@@ -363,6 +371,8 @@ def _config_set(db, name, text):
     if name in config.CONTAINER:
         sys.exit(f"{name} is the container's own, not a setting: {config.CONTAINER[name]}.")
     d = settings.SETTINGS.get((config.VARS[name].setting if name in config.VARS else name) or "")
+    if d is not None and (no := settings.elsewhere(d)):   # (#156) a page's own: before its value is checked
+        sys.exit(no)
     if d is not None and d.scope == "install":
         try:
             if d.env:
