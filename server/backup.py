@@ -1271,13 +1271,75 @@ def _unwritable(e):
             "... does), or give that user the folder, then restore again.")
 
 
-def restore(archive):
+NOT_FOR_ROLLBACK = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore "
+                    "it: restore it without --rollback.")
+
+
+def _rollback_run(path, name):
+    """(#1598) restore --rollback's guard: the run whose backup this is, still open in the backup's own database
+    (updater.named wrote it there before the copy), else BackupError: it isn't a general restore without the merge."""
+    from .updater import OPEN
+    con = sqlite3.connect(path)
+    try:
+        r = con.execute(f"SELECT run FROM update_runs WHERE backup=? AND state IN ({', '.join('?' * len(OPEN))})",
+                        (name, *OPEN)).fetchone()
+    except sqlite3.Error:
+        r = None
+    finally:
+        con.close()
+    if not r:
+        raise BackupError(NOT_FOR_ROLLBACK)
+    return r[0]
+
+
+def _carry_activity(path, live):
+    """(#1598) restore --rollback: today's activity entries since the backup's last one (views and exports during the
+    freeze, share links opened, what the newer version logged before it was rolled back) into the backup's database at
+    path, as a restore that keeps today's access keeps them (#1522): an account's and the backup's profiles' only, the
+    actor's account where it's one of the backup's, else none (the entry keeps the name). Best-effort: 0 when today's
+    database can't be read; returns how many."""
+    if not live or not os.path.isfile(live):
+        return 0
+    con = sqlite3.connect(path, isolation_level=None)
+    try:
+        con.execute("ATTACH DATABASE ? AS now", (live,))   # (only read: it's moved aside next)
+        have = set(_columns(con, "now", "activity"))
+        cols = [c for c in _columns(con, "main", "activity") if c in have]
+        if "id" not in cols:
+            return 0
+        picks = ", ".join("CASE WHEN actor_id IN (SELECT id FROM main.users) THEN actor_id END" if c == "actor_id"
+                          else f'"{c}"' for c in cols)
+        names = ", ".join(f'"{c}"' for c in cols)
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            n = con.execute(f"INSERT INTO main.activity({names}) SELECT {picks} FROM now.activity "
+                            "WHERE id > (SELECT IFNULL(MAX(id), 0) FROM main.activity) "
+                            "AND (profile_id IS NULL OR profile_id IN (SELECT id FROM main.profiles)) ORDER BY id").rowcount
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+        return max(n, 0)
+    except sqlite3.Error:
+        log.warning("restore --rollback: today's activity couldn't be kept")
+        return 0
+    finally:
+        con.close()
+
+
+def restore(archive, rollback=False):
     """Replace DATA_DIR's records (its database, profiles and build) with the archive's, keeping today's access (#917:
     _ready), and hand the receiver its data (#227). The backup's database is made ready first, in the folder what it
     replaces is moved to, so a failure there replaces nothing. Returns (manifest, where the old data went: None when
     there was none, a disaster recovery, and no folder is left, #1104);
     manifest["access"] is what _ready says; manifest["watch_restored"] is {"folder", "staged"} when the backup has the
-    receiver's data (staged: in the receiver's keys/restore/, which it moves in when it next starts)."""
+    receiver's data (staged: in the receiver's keys/restore/, which it moves in when it next starts).
+
+    rollback (#1598, restore --rollback): the backup a one-click update made just before it, put back as it was: only
+    one whose own database names it as the backup of a run still open (_rollback_run, read before anything is moved),
+    else BackupError. All of it is the backup's, as in disaster recovery (today's database, from the newer version, isn't
+    merged from: the freeze kept anything from changing since the backup), but today's activity entries since
+    (_carry_activity: manifest["access"]["carried"]); today's data moved aside as always; manifest["rollback"]: the run."""
     try:
         running = _app_is_running()   # (opens app.lock in DATA_DIR to write)
     except OSError as e:
@@ -1311,9 +1373,12 @@ def restore(archive):
             raise BackupError(str(e.code)) from None
         finally:
             con.close()
-        manifest["access"] = _ready(ready, live if os.path.isfile(live) else None)
+        run = _rollback_run(ready, os.path.basename(archive)) if rollback else None   # (#1598) before anything is moved
+        manifest["access"] = _ready(ready, None if rollback else (live if os.path.isfile(live) else None))
+        if rollback:
+            manifest["access"]["carried"] = _carry_activity(ready, live)
         # the receiver's data, once the restore will go ahead (#958): a restore that fails before leaves none of it
-        others = _other_slots(live if os.path.isfile(live) else None, manifest["access"].get("other"))
+        others = _other_slots(None if rollback else (live if os.path.isfile(live) else None), manifest["access"].get("other"))
         earlier = _hold_earlier_stage()
         if earlier:   # (#1189) the slots an earlier restore asked the receiver to set aside, not taken yet: still asked
             others = _slot_order(set(others) | set(_earlier_aside(earlier)))
@@ -1386,9 +1451,11 @@ def restore(archive):
     db = dbm.connect()
     try:
         activity.log(db, "backup.restore", actor=activity.COMMAND_LINE,
-                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"]})
+                     detail={"name": os.path.basename(archive), "kept": manifest["access"]["kept"],
+                             **({"rollback": run} if run else {})})
     finally:
         db.close()
+    manifest["rollback"] = run
     return manifest, aside
 
 

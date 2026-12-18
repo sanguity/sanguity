@@ -1471,5 +1471,133 @@ class Pauses(unittest.TestCase):
         self.assertIn('updater.hold("an import")', inspect.getsource(jobs._work))
 
 
+# ---------------------------------------------------------------- restore --rollback
+
+REFUSED = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore it: "
+           "restore it without --rollback.")
+
+
+class Rollback(unittest.TestCase):
+    n = 0
+
+    def setUp(self):
+        reset()
+        clear_backups()
+        self.addCleanup(reset)
+        self.addCleanup(clear_backups)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def made_before_update(self, state="backing_up", name_it=True):
+        """The backup an update made just before it (row R, the freeze, the backup named first), and a data folder of
+        its own holding today's database as the new version left it: a profile and a table of its own, an entry
+        logged since, its schema a step on. Returns (that folder, the backup's path, its name)."""
+        from server import backup, updater
+        db = self.db
+        row(db, state)
+        updater.freeze(db, R, "9.0.1")
+        name = backup.new_name()
+        if name_it:
+            db.execute("UPDATE update_runs SET backup=? WHERE run=?", (name, R))
+        path = backup.create(name=name)
+        Rollback.n += 1
+        folder = os.path.join(TMP, f"rb-{Rollback.n}")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        src, dst = sqlite3.connect(os.path.join(DATA, "sanguity.db")), sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        src.backup(dst)
+        src.close()
+        dst.execute("INSERT INTO profiles(name, created) VALUES('Made by 9.0.1 (fictional)', 1)")
+        dst.execute("INSERT INTO activity(at, profile_id, actor_id, actor, action) VALUES(?, ?, ?, 'ada', 'view')",
+                    (dbm.now(), PID[0], UID["ada"]))
+        dst.execute("CREATE TABLE made_by_9_0_1(x)")
+        dst.execute(f"PRAGMA user_version={len(dbm.SCHEMA) + 1}")
+        dst.commit()
+        dst.close()
+        return folder, path, name
+
+    def rollback(self, folder, path, *flags):
+        from server import backup, manage
+        out = io.StringIO()
+        # weakened: the app stopped there; a data folder of its own
+        with mock.patch.object(backup, "_app_is_running", return_value=False), contextlib.redirect_stdout(out), \
+                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+            manage.run(["restore", *(flags or ("--rollback",)), path, "--yes"])
+        con = sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        self.addCleanup(con.close)
+        return out.getvalue(), con
+
+    def test_rollback_restores_all_with_todays_data_aside(self):
+        folder, path, name = self.made_before_update()
+        said, con = self.rollback(folder, path)
+        self.assertIn("Restored, going back from the update.", said)
+        self.assertIn("Everyone was signed out", said)
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        names = [r[0] for r in con.execute("SELECT name FROM profiles")]
+        self.assertIn("Olive (fictional)", names)
+        self.assertNotIn("Made by 9.0.1 (fictional)", names)
+        self.assertIsNone(con.execute("SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_1'").fetchone())
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
+        self.assertEqual(con.execute("SELECT state, backup FROM update_runs WHERE run=?", (R,)).fetchone(), ("backing_up", name))
+        self.assertEqual(json.loads(con.execute("SELECT v FROM meta WHERE k='update.freeze'").fetchone()[0])["run"], R,
+                         "the freeze as it was: the old version, started, finishes the run")
+        aside = [d for d in os.listdir(folder) if d.startswith("before-restore-")]
+        self.assertEqual(len(aside), 1)
+        old = sqlite3.connect(os.path.join(folder, aside[0], "sanguity.db"))
+        self.addCleanup(old.close)
+        self.assertEqual(old.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA) + 1, "today's, from the newer version")
+        self.assertIn(os.path.join(folder, aside[0]), said)
+        at, actor, action, detail = con.execute("SELECT at, actor, action, detail FROM activity ORDER BY id DESC LIMIT 1").fetchone()
+        self.assertEqual((actor, action), ("command line", "backup.restore"))
+        self.assertEqual(json.loads(crypto.dec(detail)), {"name": name, "kept": False, "rollback": R})
+
+    def test_carries_todays_activity(self):
+        folder, path, name = self.made_before_update()
+        said, con = self.rollback(folder, path)
+        rows = con.execute("SELECT profile_id, actor_id, actor, action FROM activity ORDER BY id DESC LIMIT 2").fetchall()
+        self.assertEqual(rows[1], (PID[0], UID["ada"], "ada", "view"), "today's entry since the backup, before the restore's")
+        self.assertEqual(rows[0][2:], ("command line", "backup.restore"))
+        self.assertIn("1 activity entries made since were kept", said)
+
+    def refused(self, folder, path):
+        with open(os.path.join(folder, "sanguity.db"), "rb") as f:
+            before = f.read()
+        with self.assertRaises(SystemExit) as stop:
+            self.rollback(folder, path)
+        self.assertEqual(str(stop.exception.code), REFUSED)
+        self.assertEqual([d for d in os.listdir(folder) if d.startswith("before-restore-")], [])
+        with open(os.path.join(folder, "sanguity.db"), "rb") as f:
+            self.assertEqual(f.read(), before, "today's database untouched")
+
+    def test_refuses_another_backup(self):
+        from server import backup
+        folder, path, name = self.made_before_update()
+        other = backup.create(name=backup.new_name())   # made since, no run names it
+        self.refused(folder, other)
+
+    def test_refuses_a_run_not_open(self):
+        folder, path, name = self.made_before_update(state="failed")
+        self.refused(folder, path)
+
+    def test_refuses_a_backup_without_the_row(self):
+        folder, path, name = self.made_before_update(name_it=False)
+        self.refused(folder, path)
+
+    def test_without_rollback_it_is_a_normal_restore(self):
+        folder, path, name = self.made_before_update()
+        try:
+            said, con = self.rollback(folder, path, "--yes")
+        except SystemExit as stop:
+            said = str(stop.code)
+        self.assertNotIn("going back", said.lower())
+        from server import manage
+        with self.assertRaises(SystemExit) as stop:
+            manage.run(["restore", "--rolback", path, "--yes"])
+        self.assertEqual(stop.exception.code, manage.__doc__, "a flag it doesn't know: refused, with what it takes")
+        with self.assertRaises(SystemExit):
+            manage.run(["restore", "--rollback", "--yes"])
+        self.assertIn("restore --rollback ARCHIVE [--yes]", manage.__doc__)
+
+
 if __name__ == "__main__":
     unittest.main()

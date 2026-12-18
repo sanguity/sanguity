@@ -66,6 +66,9 @@
                                          docker compose run --rm --no-deps app python -m server.manage restore ...
                                          The phone and watch data in it goes to the receiver, which puts it back when
                                          it next starts (#227)
+  restore --rollback ARCHIVE [--yes]     put back the backup a one-click update made just before it, as it was
+                                         (today's data moved aside, everyone signed out): only that backup, while its
+                                         update is under way (#1598)
 """
 import json, os, sys, zipfile
 
@@ -441,8 +444,17 @@ def _backup_command(cmd, args):
                      f"({w['counts']['readings']['backup']} readings, {w['counts']['uploads']['backup']} archived uploads)"
                      if w else ", without phone and watch data") + ". The copy was deleted.")
         elif cmd == "restore" and args:
-            m = backup.verify(args[0])
-            if os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db")):
+            archive = next((a for a in args if not a.startswith("--")), None)
+            if archive is None or {a for a in args if a.startswith("--")} - {"--yes", "--rollback"}:
+                sys.exit(__doc__)
+            rollback = "--rollback" in args   # (#1598) the updater's runner, when the new version didn't start
+            m = backup.verify(archive)
+            if rollback:
+                print(f"Backup from {m['created']}: {len(m['files'])} files. Going back from an update (--rollback) puts "
+                      "all of this backup's data in place as it was when it was made, as disaster recovery does: today's "
+                      f"data, from the newer version, is moved aside and deleted {backup.KEEP_DAYS} days later. Everyone "
+                      "is signed out.")
+            elif os.path.isfile(os.path.join(config.DATA_DIR, "sanguity.db")):
                 print(f"Backup from {m['created']}: {len(m['files'])} files. Restoring replaces this install's profiles and "
                       f"records with the backup's (the current ones are moved aside, and deleted {backup.KEEP_DAYS} days "
                       f"later), keeping today's {ACCESS_WORDS}, and each profile's cycle tracking as it is today. Everyone is "
@@ -453,14 +465,23 @@ def _backup_command(cmd, args):
                       "cycle tracking and server settings, as they were when it was made.")
             if "--yes" not in args and (not sys.stdin.isatty() or input("Type yes to restore: ").strip().lower() != "yes"):
                 sys.exit("Nothing changed. (Add --yes to restore without being asked.)")
-            m, aside = backup.restore(args[0])
-            if aside:
+            m, aside = backup.restore(archive, rollback=rollback)
+            if rollback:
+                where = (f"Today's data is in {aside}: the app deletes it {backup.KEEP_DAYS} days from now "
+                         "(RESTORE_KEEP_DAYS), or sooner with Delete now under Settings → Install → Backups." if aside else
+                         "There was no data here to replace, so nothing was moved aside.")
+                print(f"Restored, going back from the update. {where} Everyone was signed out: the accounts, access and "
+                      "settings are as they were just before the update. "
+                      f"{(m.get('access') or {}).get('carried', 0)} activity entries made since were kept. Start the app "
+                      "again.")
+            elif aside:
                 print(f"Restored. The data it replaced is in {aside}: the app deletes it {backup.KEEP_DAYS} days from now "
                       "(RESTORE_KEEP_DAYS), or sooner with Delete now under Settings → Install → Backups. It may hold profiles deleted "
                       "since the backup was made. Start the app again.")
             else:   # (#1104) nothing was here to replace
                 print("Restored. There was no data here to replace, so nothing was moved aside. Start the app again.")
-            _say_access(m.get("access") or {}, m.get("created"), aside)
+            if not rollback:   # (#1598) a rollback keeps none of today's access: said above
+                _say_access(m.get("access") or {}, m.get("created"), aside)
             if m.get("server"):
                 _say_server_files(m["server"])
             w = m.get("watch_restored")   # the receiver's data (#227)
