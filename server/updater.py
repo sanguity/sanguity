@@ -350,3 +350,109 @@ def hold(label):
         yield
     finally:
         release(label)
+
+
+# ---------------------------------------------------------------- what one-click update can do now
+
+FRESH = 180   # seconds a heartbeat is fresh for (the updater writes one every 60)
+OPEN = ("requested", "preparing", "backing_up", "applying", "rolling_back")   # a run under way
+CANCELLABLE = ("requested", "preparing", "backing_up")   # before the runner applies (cancel)
+PURPOSE, REGISTRY = "One-click update", "ghcr.io"   # (outside.ONE_CLICK) the Docker daemon's pull, which this asks for
+
+NOT_RELEASE = ("One-click update is only for servers installed with the release's compose file: update this one by its "
+               "steps.")
+CHECK_OFF = "Checking for new versions is off: turn it on first."   # (routes_settings' updates/check's words)
+NO_NEWER = "There's no newer release to update to."
+NOT_FULL = "Sanguity {latest} isn't a full release (a number like 1.2.3), so it can't be installed with one click."
+NO_DIGESTS = "Sanguity {latest}'s release doesn't list its image digests, so it can't be installed with one click."
+FOLDER_ODD = ("The updater's folder isn't as setup makes it (a folder of Sanguity's own that nobody else can write), so "
+              "Sanguity doesn't read it.")
+NO_UPDATER = "No updater is answering."
+SILENT_HEARTBEAT = "The updater hasn't answered for over 3 minutes."
+NOT_READY = "The updater isn't ready."
+NOT_LATEST = "That isn't the newer release found ({latest})."
+BACKUP_BUSY = "A backup or a check is running already. Wait for it to finish, then try again."   # (backup_jobs.Busy's)
+IMPORTING = "An import is running. Wait for it to finish, then try again."
+UNDER_WAY = "An update is already under way."
+NOT_HANDED = "Couldn't hand the request to the updater: its folder can't be written. Nothing was changed."
+DEMO_SAID = "The demo can't be updated."
+
+
+def heartbeat(now=None):
+    """The updater's heartbeat as it wrote it, with "fresh" (written under FRESH ago, and not much ahead of this
+    clock), or None: none, or not one this version reads."""
+    hb = _read(HEARTBEAT)
+    if hb is None:
+        return None
+    now = now or dbm.now()
+    return {**hb, "fresh": -60 <= now - hb["at"] < FRESH}
+
+
+def _why_not(db, now=None):
+    """None when Update now can run, else (status, words): the first of the checks, in the order the page explains them.
+    NO_NEWER is nothing to offer, not a problem (oneclick says no why)."""
+    from . import general, outside, updates
+    if config.DEMO:
+        return 403, DEMO_SAID
+    if general.deployment() != "release":
+        return 409, NOT_RELEASE
+    if not updates.on():
+        return 409, CHECK_OFF
+    st = updates.state(db)
+    if not st["newer"]:
+        return 409, NO_NEWER
+    latest = st["latest"]
+    if not VERSION.fullmatch(latest):
+        return 409, NOT_FULL.format(latest=latest)
+    d = updates.digests(db)   # (slice 1's hand-off: only through digests(), never _kept)
+    if d is None or d["version"] != latest:
+        return 409, NO_DIGESTS.format(latest=latest)
+    if (refused := outside.refusal(PURPOSE, REGISTRY)):
+        return 409, refused
+    if _folder_ok() is None and _there():
+        return 409, FOLDER_ODD
+    hb = heartbeat(now)
+    if hb is None:
+        return 409, NO_UPDATER
+    if not hb["fresh"]:
+        return 409, SILENT_HEARTBEAT
+    if not hb["ready"]:
+        return 409, clean(hb["why_not"], 500) or NOT_READY
+    return None
+
+
+def _open(db):
+    return db.execute(f"SELECT * FROM update_runs WHERE state IN ({', '.join('?' * len(OPEN))}) ORDER BY id DESC LIMIT 1",
+                      OPEN).fetchone()
+
+
+def _latest(db):
+    return db.execute("SELECT * FROM update_runs ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def _public(r):
+    """A run as the page reads it (None for none)."""
+    if r is None:
+        return None
+    return {"run": r["run"], "from": r["from_version"], "to": r["to_version"], "state": r["state"], "stage": r["stage"],
+            "backup": r["backup"], "message": r["message"], "by": r["created_name"], "created": r["created"],
+            "finished": r["finished"], "cancel": r["state"] in CANCELLABLE}
+
+
+def run_state(db):
+    """GET .../updates/run: the latest run, and the freeze."""
+    f = frozen()
+    return {"run": _public(_latest(db)), "freeze": dict(f) if f else None}
+
+
+def oneclick(db, now=None):
+    """What the page shows: whether Update now can run (available), and if not why (None when there's nothing to offer
+    or a run is under way: it says so itself); the updater as it last said (version, when, ready); the latest run; the
+    freeze."""
+    hb = heartbeat(now) if _folder_ok() is not None else None
+    why = _why_not(db, now)
+    under_way = _open(db) is not None
+    words = None if why is None or why[1] == NO_NEWER or under_way else why[1]
+    return {"available": why is None and not under_way, "why_not": words,
+            "updater": {"version": hb["updater"], "seen": hb["at"], "ready": hb["ready"] and hb["fresh"]} if hb else None,
+            **run_state(db)}
