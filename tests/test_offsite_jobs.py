@@ -1275,6 +1275,142 @@ class Fetching(Base):
         self.assertEqual(read(os.path.join(FOLDER, name)), want)
 
 
+class Status(Base):
+    """status: how off-site copies stand, its warnings in their words, the state by precedence (failed, then lease,
+    then missing, then late); late() for the menu; copies() for the diagnostic report."""
+
+    def setUp(self):
+        super().setUp()
+        self.t = int(time.time())
+
+    def ready(self, **over):
+        self.backups(D1)
+        configure(self.db, self.fake, **over)
+        offsite_jobs.run_due(self.t)
+
+    def test_off(self):
+        self.assertEqual(offsite_jobs.status(self.db), {"kind": "off", "state": "off", "warnings": []})
+        self.assertIs(offsite_jobs.late(self.db), False)
+        self.assertEqual(offsite_jobs.copies(self.db), 0)
+
+    def test_ok(self):
+        self.ready()
+        st = offsite_jobs.status(self.db, self.t + 60)
+        row = copies(self.db)[0]
+        self.assertEqual({k: st[k] for k in ("kind", "state", "warnings", "copies", "newest", "next_send", "next_check",
+                                             "target", "send", "check", "deletes")},
+                         {"kind": "s3", "state": "ok", "warnings": [], "copies": 1,
+                          "newest": {"name": f"sanguity-backup-{D1}.tar.gz", "size": row["size"], "uploaded": self.t,
+                                     "checked": None, "check_ok": None},
+                          "next_send": None, "next_check": self.t + 30 * DAY,
+                          "target": {"host": self.fake.host, "bucket": "my-sanguity", "prefix": "sanguity"},
+                          "send": "every", "check": "monthly", "deletes": "sanguity"})
+        self.assertIsNone(st["running"])
+        self.assertEqual([r["kind"] for r in st["runs"]], ["list", "prune", "upload"])
+        said = json.dumps(st)
+        for secret in (fakes3.SECRET, fakes3.ACCESS_KEY_ID, base64.b64encode(P1).decode(), P1.hex(),
+                       " ".join(offsite.words_of(P1))):
+            self.assertNotIn(secret, said)
+        for word in offsite.words_of(P1):
+            self.assertNotRegex(said, rf"\b{word}\b")
+        self.assertIs(offsite_jobs.late(self.db, self.t + 60), False)
+        self.assertEqual(offsite_jobs.copies(self.db), 1)
+        self.backups(D2)
+        self.assertEqual(offsite_jobs.status(self.db, self.t + 60)["next_send"], self.t + 60)
+
+    def test_precedence(self):
+        self.ready()
+        late = self.t + offsite_jobs.LATE["every"] + 1
+        st = offsite_jobs.status(self.db, late)
+        self.assertEqual((st["state"], st["warnings"]), ("late", ["No backup has been sent off-site for 30 hours."]))
+        self.assertIs(offsite_jobs.late(self.db, late), True)
+        st = offsite_jobs.status(self.db, self.t + 9 * DAY)
+        self.assertEqual(st["warnings"], ["No backup has been sent off-site for 9 days."])
+        self.gone_at_the_storage(f"sanguity-backup-{D1}.tar.gz")
+        self.ask("list", now=self.t)
+        st = offsite_jobs.status(self.db, late)
+        self.assertEqual((st["state"], st["warnings"]),
+                         ("missing", ["1 copy Sanguity sent is gone from the storage, not deleted by Sanguity.",
+                                      "No backup has been sent off-site for 30 hours."]))
+        self.assertIs(offsite_jobs.late(self.db, late), False)
+        self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K9], "other", self.t - DAY))
+        self.ask("list", now=self.t)
+        st = offsite_jobs.status(self.db, late)
+        self.assertEqual(st["state"], "lease")
+        self.assertEqual(st["warnings"][0], offsite_jobs.Refused.LEASE)
+        self.assertIs(offsite_jobs.late(self.db, late), False)
+        self.fake.fail("PUT", "object", 403, "AccessDenied")
+        self.backups(D2)
+        offsite_jobs.run_due(self.t + 1)
+        st = offsite_jobs.status(self.db, late)
+        self.assertEqual(st["state"], "failed")
+        self.assertEqual(st["warnings"][0], "The last try to send a copy failed: " + offsite_s3.S3Error.ACCESS_DENIED)
+        self.assertEqual(len(st["warnings"]), 4, st["warnings"])
+        self.assertIs(offsite_jobs.late(self.db, late), True)
+
+    def test_what_fails(self):
+        configure(self.db, self.fake, phrase=None)
+        self.assertEqual(offsite_jobs.status(self.db), {"kind": "s3", "state": "failed", "warnings": [
+            "Nothing is sent until a recovery phrase is made and confirmed, or the key file is kept by hand instead."],
+            **{k: offsite_jobs.status(self.db)[k] for k in offsite_jobs.status(self.db) if k not in ("kind", "state", "warnings")}})
+        self.assertIs(offsite_jobs.late(self.db), True)
+        settings.put(self.db, "offsite.kind", "sftp")
+        self.assertEqual(offsite_jobs.status(self.db), {"kind": "sftp", "state": "failed",
+                                                        "warnings": [offsite_jobs.Refused.NOT_YET]})
+        self.assertEqual(offsite_jobs.copies(self.db), 0)
+        self.db.execute(f"UPDATE settings SET value='{{not json' WHERE key='offsite.kind' AND {settings.INSTALL_ROWS}")
+        settings.forget_saved()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(offsite_jobs.status(self.db), {"kind": None, "state": "failed",
+                                                            "warnings": [offsite_jobs.Refused.SETTINGS_UNREADABLE]})
+            self.assertIs(offsite_jobs.late(self.db), True)
+
+    def test_a_future_envelope(self):
+        self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K9], "other", self.t + 3 * DAY))
+        self.ready()
+        day = datetime.date.fromtimestamp(self.t + 3 * DAY).isoformat()
+        st = offsite_jobs.status(self.db, self.t)
+        self.assertEqual((st["state"], st["warnings"]), ("lease", [
+            offsite_jobs.Refused.LEASE,
+            f"A key envelope at the storage is dated after {day}, so Sanguity won't delete copies there until then. If "
+            "no other server uses this folder, check this server's clock."]))
+
+    def test_keys_that_can_t_be_read_and_keys_gone(self):
+        dbm.meta_set(self.db, offsite.KEYS_META, crypto.enc("["))
+        self.ready()
+        st = offsite_jobs.status(self.db, self.t)
+        self.assertEqual((st["state"], st["warnings"]), ("failed", [
+            "The older keys kept for off-site copies can't be read. Copies are still sent, but the key envelope isn't "
+            "updated and nothing old is deleted until it can be read."]))
+        dbm.meta_set(self.db, offsite.KEYS_META, None)
+        for n in (1, 2):
+            self.db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state)
+                               VALUES('elsewhere', ?, 1, 'x', 'deadbeef', 1, 'present')""", (f"sanguity-backup-2025010{n}-000000.tar.gz",))
+            self.ask("list", now=self.t)
+            st = offsite_jobs.status(self.db, self.t)
+            self.assertEqual((st["state"], st["warnings"]), ("missing", [
+                "1 older off-site copy needs a key this server no longer has: they open only with the key file kept from before."
+                if n == 1 else
+                "2 older off-site copies need a key this server no longer has: they open only with the key file kept from before."]))
+
+    def test_a_check_that_failed(self):
+        self.ready()
+        name = f"sanguity-backup-{D1}.tar.gz"
+        obj = self.stored(name)
+        obj["data"] = obj["data"][:-1] + bytes([obj["data"][-1] ^ 1])
+        self.ask("check", name=name)
+        st = offsite_jobs.status(self.db, self.t)
+        self.assertEqual((st["state"], st["warnings"]), ("failed", [f"The newest check of an off-site copy failed: {name}."]))
+        self.assertEqual((st["newest"]["check_ok"], st["next_check"]), (0, self.last("check")["finished"] + DAY))
+
+    def test_the_actions_are_account_actions(self):
+        acts = ("offsite.upload", "offsite.check", "offsite.fetch", "offsite.prune", "offsite.fail", "offsite.missing")
+        self.assertLessEqual(set(acts), set(activity.ACCOUNT_ACTIONS))
+        for a in acts:
+            self.assertIn(a, activity.__doc__)
+        self.assertNotIn("offsite", " ".join(activity.PROFILE_ACTIONS))
+
+
 class Rekey(Base):
 
     def test_a_rekey_run_rewrites_at_once(self):

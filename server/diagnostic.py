@@ -11,8 +11,8 @@ A new field, or a new install or restart setting, is added here in the slice tha
 it doesn't know. An Invalid error names the section and field, never the value."""
 import collections, datetime, logging, math, os, platform, random, re, sqlite3, sys, traceback
 
-from . import (accounts, backup_jobs, clock, config, connections, db as dbm, demo, general, oidc, outside, records, server_settings,
-               settings, share_links, watch_store)
+from . import (accounts, backup_jobs, clock, config, connections, db as dbm, demo, general, offsite_jobs, oidc, outside, records,
+               server_settings, settings, share_links, watch_store)
 
 log = logging.getLogger("sanguity")
 
@@ -50,7 +50,8 @@ FIELDS = {
                "sharing_port": BOOL, "sharing_proxies": BOOL, "blocked_hosts": INT, "sign_in_provider": BOOL, "oidc_only": BOOL, "notification_server": BOOL,
                "ocr_languages": INT, **{f"connections.{s}": INT for s in connections.STATES}, "demo_profile": BOOL},
     "accounts": {"accounts": INT, "admins": INT, "second_factor": INT, "two_factor_required": BOOL},
-    "backups": {"scheduled": BOOL, "keep": INT, "late": BOOL, "last_ok": BOOL, "days_since_last": INT, "encrypted": BOOL},
+    "backups": {"scheduled": BOOL, "keep": INT, "late": BOOL, "last_ok": BOOL, "days_since_last": INT, "encrypted": BOOL,
+                "offsite_late": BOOL, "offsite_copies": INT},   # (#156) off-site copies: late or failing; how many there
     "profile": {"role": PROFILE_ROLES, "readable": BOOL, "shared_with": INT, "share_links": INT,
                 **{f"events.{k}": INT for k in EVENT_KINDS + ("other",)},
                 **{k: INT for k in ("lab_series", "lab_results", "medications_own", "medication_supply",
@@ -401,6 +402,7 @@ def _backups(db, now):
     fs = backup_jobs.files()
     if fs:
         out["days_since_last"] = max(0, (now - fs[0]["at"]) // 86400)
+    out.update(offsite_late=offsite_jobs.late(db), offsite_copies=offsite_jobs.copies(db))
     return out
 
 

@@ -135,6 +135,12 @@ Account events (no profile), readable by admins:
                 (updater.clean)
   backup.replaced {"name", ("days")}: what a restore replaced (DATA_DIR/before-restore-<time>/) deleted, by an admin's
                 Delete now, or by actor TIME_LIMIT days after the restore (backup_jobs.sweep_replaced, #595)
+  offsite.upload {"name", "size"} / offsite.check {"name", "ok"} / offsite.fetch {"name"} / offsite.prune
+                {"deleted"} / offsite.fail {"error"} / offsite.missing {"n"}: an off-site copy sent, checked by bringing
+                it back and restoring it into a temporary folder, brought back as a backup here, old copies deleted by
+                retention, sending failing (once per spell of failures), or copies gone from the storage; by actor
+                SCHEDULED_BACKUP, COMMAND_LINE (server.manage offsite) or an admin (offsite_jobs.py, #156). Never a key,
+                a phrase, a path at the storage or what the storage said
   directory.update {"origin", "read": {list: entries}, "failed": {list: why}}: the provider directory's lists read
                 by an admin's Add the lists / Update now, or by actor WEEKLY_DIRECTORY (directory/update.py, #992)
   notify.test {"ok", "why"?} / notify.token {"change": "set" | "remove"} / notify.topic: a test notification to one's
@@ -164,7 +170,9 @@ ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "ac
                    "account.unadmin", "account.reset", "2fa.on", "2fa.off", "2fa.codes", "2fa.recovery", "2fa.reset", "2fa.stopped",
                    "settings.require_2fa", "profile.delete", "account.remove", "profile.repair", "labmap.change",
                    "labmap.remove", "labmap.undo", "settings.user", "settings.install", "connect.source", "outside",
-                   "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced", "directory.update",
+                   "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced",
+                   "offsite.upload", "offsite.check", "offsite.fetch", "offsite.prune", "offsite.fail", "offsite.missing",
+                   "directory.update",
                    "records.rekey", "records.copies", "server.restart", "notify.test", "notify.fail", "notify.token", "notify.topic",
                    "ocr.language", "outside.cleared", "diagnostic",
                    "update.request", "update.cancel", "update.done", "update.rollback", "update.fail", "update.stuck")

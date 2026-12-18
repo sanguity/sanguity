@@ -29,7 +29,7 @@ What the storage says is never kept: a run fails with one of offsite_s3.S3Error'
 """
 import collections, contextlib, datetime, hashlib, json, logging, math, os, shutil, tempfile, threading, time
 
-from . import activity, backup, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
+from . import activity, backup, backup_jobs, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
 
 log = logging.getLogger("sanguity.offsite")
 
@@ -306,18 +306,8 @@ def _check_due(db, cfg, tid, now):
     """The newest copy at this target, when a check is due: CHECK_EVERY after the first copy was sent there or the
     last check of one, whichever is later; CHECK_RETRY after a check that failed. None otherwise, or while checks
     are off."""
-    if cfg.check not in CHECK_EVERY:
-        return None
-    first, newest, checked = db.execute("""SELECT MIN(uploaded), MAX(CASE WHEN state='present' THEN name END),
-                                           MAX(checked) FROM offsite_copies WHERE target=?""", (tid,)).fetchone()
-    if newest is None:
-        return None
-    at = max(first, checked or 0) + CHECK_EVERY[cfg.check]
-    last = db.execute("""SELECT state, ok, created, finished FROM offsite_runs WHERE kind='check'
-                         AND state IN ('done', 'failed') ORDER BY id DESC LIMIT 1""").fetchone()
-    if last is not None and (last["state"] == "failed" or not last["ok"]):
-        at = (last["finished"] or last["created"]) + CHECK_RETRY
-    return newest if now >= at else None
+    name, at = _check_at(db, cfg, tid)
+    return name if at is not None and now >= at else None
 
 
 def _due(db, kind, name=None, now=None):
@@ -586,8 +576,10 @@ def _mark(db, ctx, listing):
 
 
 def _envelope(db, ctx, listing, force=False):
-    """Keep the key envelope at the storage up to date, and say what the envelopes there say. While escrow is off,
-    there's none (and no lease). Reads the newest ENVELOPES_READ envelopes listed. This install's own is the highest
+    """Keep the key envelope at the storage up to date, and say what the envelopes there say: {"lease", "future",
+    "missing_keys" (copies needing a key no longer had), "keys_unreadable", "envelope" (its name)}. The older keys
+    copies need are remembered first, whatever escrow is (offsite.remember_keys). While escrow is off, there's no
+    envelope (and no lease). Reads the newest ENVELOPES_READ envelopes listed. This install's own is the highest
     that opens with the phrase and that it wrote; one written by another install (any it can't open, or another
     writer's) is never written over. The lease holds while another writer's that opens is younger than offsite.LEASE,
     or one that doesn't open was last changed less than that ago; "future" is the latest date past now + FUTURE that
@@ -598,6 +590,19 @@ def _envelope(db, ctx, listing, force=False):
     writer under the same phrase while its lease holds; more than offsite.MOST_KEYS is TOO_MANY_KEYS, never trimmed.
     Older keys that can't be read leave it as it is (keys_unreadable)."""
     out = dict(_NO_ENVELOPE)
+    need = needed(db)
+    remembered = None
+    try:
+        remembered = offsite.remember_keys(db, need)
+    except crypto.KeyError_:
+        remembered = None
+    if remembered is None:
+        out["keys_unreadable"] = True
+    else:
+        keys, missing = offsite.envelope_keys(list(crypto.keyring.load()[1].values()), remembered, need)
+        out["missing_keys"] = db.execute("""SELECT COUNT(*) FROM offsite_copies WHERE state != 'deleted'
+                                            AND key_id IN (SELECT value FROM json_each(?))""",
+                                         (json.dumps(sorted(missing)),)).fetchone()[0]
     if not ctx.cfg.escrow:
         return out
     entropy = offsite.recovery_entropy(db)
@@ -624,17 +629,8 @@ def _envelope(db, ctx, listing, force=False):
         if mine is None:
             mine = (name, env)
     out["future"] = max(future) if future else None
-    need = needed(db)
-    remembered = None
-    try:
-        remembered = offsite.remember_keys(db, need)
-    except crypto.KeyError_:
-        remembered = None
     if remembered is None:
-        out["keys_unreadable"] = True
         return out
-    keys, missing = offsite.envelope_keys(list(crypto.keyring.load()[1].values()), remembered, need)
-    out["missing_keys"] = len(missing)
     for env in others:
         keys += [k for k in env["keys"] if k not in keys]
     if len(keys) > offsite.MOST_KEYS:
@@ -901,6 +897,135 @@ def _place(local, dest):
     finally:
         with contextlib.suppress(FileNotFoundError):
             os.remove(part)
+
+
+# ---------------------------------------------------------------- how off-site copies stand
+
+class Warn:
+    """status()'s warnings beyond the runs' own sentences (Refused's), each the whole of one."""
+    FUTURE = ("A key envelope at the storage is dated after {date}, so Sanguity won't delete copies there until then. "
+              "If no other server uses this folder, check this server's clock.")
+    MISSING_KEYS = ("{n} older off-site {copies} {need} a key this server no longer has: they open only with the key "
+                    "file kept from before.")
+    MISSING = "{n} {copies} Sanguity sent {are} gone from the storage, not deleted by Sanguity."
+    LATE = "No backup has been sent off-site for {age}."
+    FAILING = "The last try to send a copy failed: {message}"
+    CHECK_FAILED = "The newest check of an off-site copy failed: {name}."
+
+
+def _run_row(r):
+    d = dict(r)
+    d["result"] = json.loads(d["result"]) if d["result"] else None
+    d["ok"] = None if d["ok"] is None else bool(d["ok"])
+    return d
+
+
+def _check_at(db, cfg, tid):
+    """(the newest copy at this target, when its check is due) as _check_due says; (None, None) when none is."""
+    if cfg.check not in CHECK_EVERY:
+        return None, None
+    first, newest, checked = db.execute("""SELECT MIN(uploaded), MAX(CASE WHEN state='present' THEN name END),
+                                           MAX(checked) FROM offsite_copies WHERE target=?""", (tid,)).fetchone()
+    if newest is None:
+        return None, None
+    at = max(first, checked or 0) + CHECK_EVERY[cfg.check]
+    last = db.execute("""SELECT state, ok, created, finished FROM offsite_runs WHERE kind='check'
+                         AND state IN ('done', 'failed') ORDER BY id DESC LIMIT 1""").fetchone()
+    if last is not None and (last["state"] == "failed" or not last["ok"]):
+        at = (last["finished"] or last["created"]) + CHECK_RETRY
+    return newest, at
+
+
+def _next_send(db, cfg, tid, now):
+    """When the schedule next sends a copy (now, if one is waiting), or None until a newer backup is made."""
+    newest = db.execute("SELECT MAX(name), MAX(uploaded) FROM offsite_copies WHERE target=?", (tid,)).fetchone()
+    local = _local()
+    if not local or (newest[0] is not None and local[-1] <= newest[0]):
+        return None
+    at = now if newest[0] is None or cfg.send == "every" else max(now, newest[1] + SEND_EVERY[cfg.send])
+    return max(at, _retry_at(db))
+
+
+def _plural(n, one, more):
+    return one if n == 1 else more
+
+
+def status(db, now=None):
+    """How off-site copies stand, for slice 4's page and python -m server.manage offsite status: {"kind", "state",
+    "warnings"}, and while they're set up the target (its host, bucket and folder: never the sign-in), the copies
+    there, the newest, when the next is sent and checked, what's running and the latest runs. state, by precedence:
+    "failed" (sending or the newest check failed, or nothing can be sent), "lease" (deletes held off), "missing",
+    "late", "ok"; "off" while off."""
+    now = now or dbm.now()
+    try:
+        cfg = config(db)
+    except Refused as e:
+        kind = settings.install_value("offsite.kind") if str(e) == Refused.NOT_YET else None
+        return {"kind": kind, "state": "failed", "warnings": [str(e)]}
+    if cfg is None:
+        return {"kind": "off", "state": "off", "warnings": []}
+    tid = target_id(cfg)
+    failed, lease, missing, late = [], [], [], []
+    if cfg.escrow and _no_phrase(db):
+        failed.append(Refused.NO_PHRASE)
+    last = db.execute("""SELECT state, message FROM offsite_runs WHERE kind='upload' AND state IN ('done', 'failed')
+                         ORDER BY id DESC LIMIT 1""").fetchone()
+    if last is not None and last["state"] == "failed":
+        failed.append(Warn.FAILING.format(message=last["message"] or Refused.WENT_WRONG))
+    check = db.execute("SELECT file, ok FROM offsite_runs WHERE kind='check' AND state='done' ORDER BY id DESC LIMIT 1").fetchone()
+    if check is not None and not check["ok"]:
+        failed.append(Warn.CHECK_FAILED.format(name=check["file"]))
+    env = None
+    for r in db.execute("SELECT result FROM offsite_runs WHERE state='done' AND result IS NOT NULL ORDER BY id DESC"):
+        got = json.loads(r["result"])
+        if "lease" in got and got.get("listed") is not False:
+            env = got
+            break
+    if env is not None:
+        if env["keys_unreadable"]:
+            failed.append(Refused.KEYS_UNREADABLE)
+        if env["lease"]:
+            lease.append(Refused.LEASE)
+        if env["future"]:
+            lease.append(Warn.FUTURE.format(date=datetime.date.fromtimestamp(env["future"]).isoformat()))
+        if env["missing_keys"]:
+            n = env["missing_keys"]
+            missing.append(Warn.MISSING_KEYS.format(n=n, copies=_plural(n, "copy", "copies"), need=_plural(n, "needs", "need")))
+    rows = [dict(r) for r in db.execute("SELECT name, size, uploaded, checked, check_ok, state FROM offsite_copies "
+                                        "WHERE target=? ORDER BY name", (tid,))]
+    present = [r for r in rows if r["state"] == "present"]
+    gone = sum(r["state"] == "missing" for r in rows)
+    if gone:
+        missing.append(Warn.MISSING.format(n=gone, copies=_plural(gone, "copy", "copies"), are=_plural(gone, "is", "are")))
+    sent = max((r["uploaded"] for r in rows), default=None)
+    if sent is not None and now - sent > LATE[cfg.send]:
+        late.append(Warn.LATE.format(age=backup_jobs._age(now - sent)))
+    state = "failed" if failed else "lease" if lease else "missing" if missing else "late" if late else "ok"
+    newest = present[-1] if present else None
+    return {"kind": cfg.kind, "state": state, "warnings": failed + lease + missing + late,
+            "target": {"host": net.host_of(cfg.endpoint), "bucket": cfg.bucket, "prefix": cfg.prefix},
+            "send": cfg.send, "check": cfg.check, "deletes": cfg.deletes, "copies": len(present),
+            "newest": newest and {k: newest[k] for k in ("name", "size", "uploaded", "checked", "check_ok")},
+            "next_send": _next_send(db, cfg, tid, now), "next_check": _check_at(db, cfg, tid)[1],
+            "running": _busy(db),
+            "runs": [_run_row(r) for r in db.execute("SELECT * FROM offsite_runs ORDER BY id DESC LIMIT 10")]}
+
+
+def late(db, now=None):
+    """Whether off-site copies want an admin's look (late, or failed); False while off."""
+    return status(db, now)["state"] in ("late", "failed")
+
+
+def copies(db):
+    """How many copies are at the target as set up now (0 while off, or its settings can't be read)."""
+    try:
+        cfg = config(db)
+    except Refused:
+        return 0
+    if cfg is None:
+        return 0
+    return db.execute("SELECT COUNT(*) FROM offsite_copies WHERE target=? AND state='present'",
+                      (target_id(cfg),)).fetchone()[0]
 
 
 # ---------------------------------------------------------------- start-up

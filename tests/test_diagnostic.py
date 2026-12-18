@@ -298,6 +298,18 @@ class Build(People):
         self.assertEqual((r["accounts"]["accounts"], r["accounts"]["admins"], r["accounts"]["second_factor"]), (3, 2, 1))
         self.assertIs(r["backups"]["encrypted"], True)
 
+    def test_off_site_in_the_backups_group(self):   # (#156) whether off-site copies are late, and how many are there
+        r = diagnostic.build(self.db, self.session("ada"))
+        self.assertEqual((r["backups"]["offsite_late"], r["backups"]["offsite_copies"]), (False, 0))
+        self.assertIs(diagnostic.check(r), r)
+        with mock.patch.object(diagnostic.offsite_jobs, "late", return_value=True), \
+                mock.patch.object(diagnostic.offsite_jobs, "copies", return_value=3):   # weakened: their own tests are test_offsite_jobs'; here only that the report carries them
+            r = diagnostic.build(self.db, self.session("ada"))
+        self.assertEqual((r["backups"]["offsite_late"], r["backups"]["offsite_copies"]), (True, 3))
+        self.assertIs(diagnostic.check(r), r)
+        self.assertEqual(diagnostic.FIELDS["backups"]["offsite_late"], diagnostic.BOOL)
+        self.assertEqual(diagnostic.FIELDS["backups"]["offsite_copies"], diagnostic.INT)
+
 
 # a fictional person's records: a visit, a lab result's event, an event of a kind no importer makes, one lab of two results
 P1_DATA = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional",
