@@ -367,10 +367,10 @@ def _profile(db, pid, docs):
     question 7), its rules and tags, which of them have their text settled and found, and, only when a document added
     on Documents with text is among them, the names its records give (docsuggest.names_of). Then, in one transaction,
     each document's row read again (what a person changed meanwhile is theirs), its text read (_text: one document's at
-    a time, never the batch's together), run (run) and written when it changed,
-    and its rules_run: 2, or 1 while its text is still to be read. A document gone from the listing, or whose record
-    won't read, is marked 2. An error is logged where it happened, never its message (ocr's log, main.QuietTracebacks),
-    and the batch is marked 2, so a broken document never runs again (Ruling 6)."""
+    a time, never the batch's together), run (run) and written when it changed, and its rules_run: 2, or 1 while its
+    text is still to be read. A document gone from the listing, or whose record won't read, is marked 2. An error is logged where it happened, never its message (ocr's log, main.QuietTracebacks);
+    then each document of the batch is run alone, and one that fails alone is marked 2, so a broken document never runs
+    again (Ruling 6) and never costs the others theirs."""
     from . import docsuggest, ocr
     ids = [d["id"] for d in docs]
     try:
@@ -416,7 +416,11 @@ def _profile(db, pid, docs):
                 records._bump(db, pid)
     except Exception:
         log.exception("document rules")   # where, never the message (main.QuietTracebacks): no document's words
-        db.executemany("UPDATE documents SET rules_run=2 WHERE id=?", [(i,) for i in ids])
+        if len(docs) > 1:   # each run alone, so only a broken one is marked done unrun, never its batch-mates
+            for d in docs:
+                _profile(db, pid, [d])
+        else:
+            db.executemany("UPDATE documents SET rules_run=2 WHERE id=?", [(i,) for i in ids])
 
 
 # ---------------------------------------------------------------- Apply to existing documents, and its Undo (Task 7)
