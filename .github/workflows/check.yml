@@ -281,6 +281,14 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_receiver_poison.py
 
+      - name: "Life Dashboard Protocol compiles (#1701; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_receiver_protocol.py tests/protocol/receiver_harness.py tests/protocol/check_receiver.py
+
+      - name: "The phone receiver against the Life Dashboard Protocol's checker (#1701: release 1.4.0, copied into tests/protocol/; status and storage, every MUST case)"
+        if: matrix.shard == 1
+        run: python tests/test_receiver_protocol.py
+
       - name: Import history and undo (restores records, watch data and costs exactly; roles; raw files; by origin)
         if: matrix.shard == 3
         run: python tests/test_import_history.py
