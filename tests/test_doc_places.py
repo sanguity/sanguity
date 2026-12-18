@@ -33,6 +33,9 @@ DOCS = ["README.md", "CONTRIBUTING.md", "SECURITY.md", ".env.example", "compose.
         *(p for p in glob.glob("deploy/**/*", root_dir=ROOT, recursive=True) if re.search(r"\.(md|ya?ml|xml|py)$", p))]
 ARROW = re.compile(r"\b(Settings|Profile)((?: → [^→\n]+?)+?)(?=$| → $|[.;:,)(\]`*\"<>{}|])", re.M)
 COMMA = re.compile(r"\bSettings((?:, [A-Z][\w -]*)+)")   # the TrueNAS and Unraid fields' own way: "Settings, Install, General, Host"
+# places a slice names before the slice that builds them has landed: each must not exist yet (so its entry goes once
+# it does), and is taken as existing meanwhile (owner OK 2026-12-18)
+TO_COME = {"Settings → Install → Backups → Off-site copies": "#156: the off-site copies' page, slice 4"}
 
 
 def places():
@@ -106,6 +109,11 @@ def wrong(P, path, flat):
     return bad
 
 
+def coming(bad):
+    """Whether a place wrong() found is one of TO_COME's, with or without words after it."""
+    return any(re.fullmatch(r"[^:]+: " + re.escape(p) + r"(?: .*)?", bad) for p in TO_COME)
+
+
 class DocPlaces(unittest.TestCase):
     def test_every_place_named_exists(self):
         P = places()
@@ -116,7 +124,13 @@ class DocPlaces(unittest.TestCase):
             flat = re.sub(r"\s*\n[ \t]*(?:#|\{#|//)?[ \t]*", " ", text)   # a chain wrapped onto the next line, a comment's too
             bad += wrong(P, path, flat)
         self.maxDiff = None
-        self.assertEqual(bad, [], "places the docs name that don't exist (www/js/groups.js)")
+        self.assertEqual([b for b in bad if not coming(b)], [], "places the docs name that don't exist (www/js/groups.js)")
+
+    def test_places_to_come_dont_exist_yet(self):
+        """TO_COME's places aren't in groups.js yet: once one is, its entry goes."""
+        P = places()
+        for place in TO_COME:
+            self.assertEqual(wrong(P, "TO_COME", place), [f"TO_COME: {place}"], f"{place} exists now: take it out of TO_COME")
 
     def test_an_upgrade_fragment_is_read_too(self):   # suggestion box #77
         """Upgrade notes not yet folded into CHANGELOG.md are changelog.d/<n>.upgrade.md fragments: their places are
@@ -181,7 +195,7 @@ class DocPlaces(unittest.TestCase):
                                  r"\bSettings → (?:Units|Dates and times|Notifications|Milestones|This person)\b", flat):
                 bad.append(f"{path}: …{flat[max(0, m.start() - 40):m.end() + 20]}…")
         self.maxDiff = None
-        self.assertEqual(bad, [], "places the app's own words name that have moved (www/js/groups.js has them now)")
+        self.assertEqual([b for b in bad if not coming(b)], [], "places the app's own words name that have moved (www/js/groups.js has them now)")
         self.assertTrue(P["Settings"]["parts"].get("You") and "Display" in P["Settings"]["groups"], "groups.js read")
 
 
