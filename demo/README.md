@@ -25,7 +25,7 @@ Two years ending on `--end` (default: today):
 | After treatment | Clear PET/CT, port removed, 8 weeks of physical therapy, follow-ups every 3 months | Timeline, Health |
 | Throughout | Claims with a coinsurance cap and one denied claim, premiums and bill payments | Costs |
 | From a month before diagnosis | Watch (steps, heart rate, HRV, sleep stages, workouts) and smart scale (weight, body fat) | Health |
-| Throughout | Journal, own medication, plan years and bills, insurance card, follow-ups, records requests, the emergency card | Timeline, Meds, Costs, Profile, Overview |
+| Throughout | Journal, own medication, plan years and bills, insurance card, follow-ups, records requests, the emergency card (with a section of its own) | Timeline, Meds, Costs, Profile, Overview |
 | The last visit and the next | Visit prep: Up next's Follow-up visit shows 2 to ask, and its drawer's Prepare for this visit holds two questions, a note, the journal's rash and a hemoglobin result that was out of range; Timeline's Office visit 40 days ago shows Visit prep: 1 asked, 1 not asked, the asked one with its follow-up, Repeat blood count | Overview, Timeline, Follow-ups |
 
 ## Adding demo data for a new page

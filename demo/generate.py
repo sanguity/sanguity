@@ -846,7 +846,7 @@ OWN["docLinks"] = [
     {"doc": DEMO_DOC + "eob-stay", "rec": {"type": "bill", "id": STAY_BILL["id"]}, "state": "linked"}]
 
 # The profile's own settings (#1176 F4): About this person, the emergency card as the person made it (every line typed,
-# none from a suggestion), the PET/CT report marked a key document, and the journal's symptom group. Nested as a
+# none from a suggestion; one section of its own, #1697), the PET/CT report marked a key document, and the journal's symptom group. Nested as a
 # settings.json is (server/settings.py from_file reads it), but a file of its own, demo-profile.json, which only the
 # demo profile reads: a setup build's settings.json is seeded into every profile linked to it, so the page settings
 # stay there (visitWorkouts) and the setup build is as it was.
@@ -870,7 +870,8 @@ PROFILE = {
                      "contacts": typed(*(f"{x['name']} ({x['relationship']}): {x['phone']}" for x in CONTACTS)),
                      "medications": typed("Vitamin D3 1,000 IU daily"), "conditions": typed("Hodgkin lymphoma, in remission"),
                      "careteam": typed(f"{ONC}, {CANCER}", f"{PCP}, {CLINIC}"),
-                     "insurance": typed(f"{INSURER}, member ID {MEMBER}")},
+                     "insurance": typed(f"{INSURER}, member ID {MEMBER}"),
+                     "custom-1": {"heading": "Pets at home", **typed("Two cats, indoors only", "Neighbour with a key: Dana Ortiz, 555-0163")}},   # (#1697) a section of its own
         "qr": {"on": True, "lock": False}, "saved": (END - timedelta(days=3)).isoformat()}},
     "keyDocs": {PET_DOC: {"kind": "other", "kept": f"Copy with {ONC}'s office"}},
     "journal": {"groups": [{"name": "Chemo week", "symptoms": ["Nausea", "Fatigue", "Mouth sores"]}]},

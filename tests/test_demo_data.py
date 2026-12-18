@@ -125,6 +125,10 @@ class ProfileSettings(unittest.TestCase):
         self.assertEqual(list(values["keyDocs"]), [edits.key_of(doc)])
         self.assertTrue(all(values["emergency.card"]["sections"][s]["lines"]
                             for s in ("alerts", "allergies", "blood", "contacts", "medications", "conditions", "careteam", "insurance")))
+        own = values["emergency.card"]["sections"]["custom-1"]
+        self.assertEqual((own["heading"], own["print"], own["lock"], [x["text"] for x in own["lines"]]),
+                         ("Pets at home", True, False, ["Two cats, indoors only", "Neighbour with a key: Dana Ortiz, 555-0163"]))
+        self.assertEqual(values["emergency.card"]["order"][-1], "custom-1", "(#1697) a section of its own, last")
 
     def test_profile_settings_load_with_end_tomorrow(self):
         _, values = self.load((date.today() + timedelta(days=1)).isoformat())
