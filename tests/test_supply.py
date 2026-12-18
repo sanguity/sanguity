@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, supply   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, supply   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -452,6 +452,34 @@ class Profile(unittest.TestCase):
         self.assertNotIn("supply", json.loads(records.served(db, pid)))
         prof.delete_profile(db, pid)
 
+    def test_the_profiles_days_before_then_a_medications_own(self):   # refill 3: meds.refillLead, then med_supply's lead
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        f = supply.estimate(db, self.pid, T, phone_doses=[])["fictorin"]
+        self.assertEqual((f["lead"], f["days_left"], f["low"]), (7, 10, False))
+        r = self.c.put(f"/api/profiles/{self.pid}/settings/meds.refillLead", json={"value": 61}, headers=H)
+        self.assertEqual(r.status_code, 400, r.text)
+        r = self.c.put(f"/api/profiles/{self.pid}/settings/meds.refillLead", json={"value": 10}, headers=H)   # lee, an editor
+        self.assertEqual((r.status_code, r.json()["meds"]["refillLead"]), (200, 10), r.text)
+        self.addCleanup(settings.clear, db, [supply.LEAD_SETTING], "profile", self.pid)
+        row = db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id=?", (supply.LEAD_SETTING, self.pid)).fetchone()
+        self.assertEqual((row["value"], json.loads(crypto.dec(row["sealed"]))), (None, 10), "sealed at rest")
+        f = supply.estimate(db, self.pid, T, phone_doses=[])["fictorin"]
+        self.assertEqual((f["lead"], f["low"]), (10, True), "ten days left: running low at ten")
+        self.assertEqual(supply.estimate(db, self.pid, T, phone_doses=[], lead=3)["fictorin"]["lead"], 3, "a caller's own wins")
+        self.kept(lead=3)
+        f = supply.estimate(db, self.pid, T, phone_doses=[])["fictorin"]
+        self.assertEqual((f["lead"], f["low"]), (3, False), "the medication's own over the profile's")
+
+    def test_own_numbers_from_the_records(self):   # refill 3: none given, the records' "supply" by key
+        self.kept(off=True)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        got = supply.estimate(db, self.pid, T, phone_doses=[])
+        self.assertEqual((got["fictorin"]["off"], got["fictorin"]["basis"], got["sampladol"]["off"]), (True, "none", False))
+        with dbm.transaction(db):   # put together afresh inside one, as refill 4's writes will
+            self.assertTrue(supply.estimate(db, self.pid, T, phone_doses=[])["fictorin"]["off"])
+
 
 # ---------------------------------------------------------------- step SUP (schema version 69, refill 3)
 
@@ -552,6 +580,24 @@ class Clean(unittest.TestCase):
     def test_no_words_of_advice_in_its_settings(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
         self.assertEqual([w for w in med_supply.SAYS.values() if bad.search(w)], [])
+        d = settings.SETTINGS["meds.refillLead"]
+        words = [d.label, d.help] + [w for s, t, h in settings.SECTIONS if s == "meds" for w in (t, h)]
+        self.assertEqual([w for w in words if bad.search(w)], [])
+
+
+class Setting(unittest.TestCase):
+    """The profile's days before a supply ends to say it's running low (meds.refillLead, refill 3)."""
+    def test_the_setting(self):
+        self.assertEqual((supply.LEAD_SETTING, supply.LEAD), ("meds.refillLead", 7))
+        d = settings.SETTINGS[supply.LEAD_SETTING]
+        self.assertEqual((d.scope, d.section, d.kind, d.default, d.private, d.screen, d.readers, d.records),
+                         ("profile", "meds", "number", supply.LEAD, True, False, None, False))
+        self.assertEqual((d.public()["min"], d.public()["max"]), (1, 60))
+        self.assertIn(("meds", "Medications", "When a medication's supply is said to be running low."), settings.SECTIONS)
+        self.assertEqual([d.clean(v) for v in (1, 60, 14.0)], [1, 60, 14])
+        for bad in (0, 61, 7.5, True, "7", None, float("inf")):
+            with self.assertRaises(settings.SettingError, msg=bad):
+                d.clean(bad)
 
 
 if __name__ == "__main__":
