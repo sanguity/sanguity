@@ -206,6 +206,7 @@ L_SELF = ("the updater itself couldn't be updated to {to} (exit {code}): Sanguit
 L_ERROR = "stopped by an error of its own ({kind})"
 L_STATUS = "status.json couldn't be written"
 L_ODD = "stopped a round on an error of its own ({kind})"
+L_ODD_RELAY = "stopped relaying a runner's log, or looking at its run after it, on an error of its own ({kind})"
 
 PREFIX = "updater: "   # (run_main: "updater run <id[:8]>: ")
 _said = set()          # what was logged once (once()), each key until what it's about is right again
@@ -808,6 +809,15 @@ class Watcher:
         return t
 
     def _relay(self, run, cid):
+        """The relay's thread: the log followed, then the run settled; each outlives an error of its own (R21), only
+        its kind logged."""
+        for step in (lambda: self._follow(cid), lambda: self._ended(run)):
+            try:
+                step()
+            except Exception as e:   # weakened: (R21) the relay's thread outlives an error of its own; only its kind is logged
+                once(("odd", "relay", type(e).__name__), L_ODD_RELAY.format(kind=type(e).__name__))
+
+    def _follow(self, cid):
         try:
             p = subprocess.Popen(["docker", "logs", "--follow", cid], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                  stderr=subprocess.DEVNULL, env=env())
@@ -827,6 +837,8 @@ class Watcher:
                 p.kill()
                 p.wait()
                 p.stdout.close()
+
+    def _ended(self, run):
         with self.lock:
             self.relaying.discard(run)
             now = time.time()

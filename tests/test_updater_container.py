@@ -1862,6 +1862,29 @@ class Watch(unittest.TestCase):
         self.assertEqual(site.read("status.json"), before, "nothing written")
         self.assertIn(["logs", "--follow", RUNNER_CID], site.fake.calls())
 
+    def test_an_error_in_a_relay_is_said_by_its_kind(self):
+        """(R21) The relay's thread outlives an error of its own, following the log or at its end: only the error's
+        kind logged, never a traceback; the run no longer relayed, so it's looked at again."""
+        u, site = self.u, self.site
+        site.fake.on(f"logs --follow {RUNNER_CID}", out="updater run 0f0e0d0c: Waiting for the backup\n")
+        w = said(u.Watcher)[0]
+        settled = []
+        for what, target, kind in (("following", "relayed", "OSError"), ("at its end", "settle", "ValueError")):
+            with self.subTest(what):
+                u.forget(("odd", "relay", kind))
+                w.relaying.add(RUN)
+                error = (OSError if kind == "OSError" else ValueError)("x" + SECRET)
+                # weakened: an error of the updater's own, in the relay or in the run's settling after it
+                with mock.patch.object(u if target == "relayed" else w, target, side_effect=error), \
+                        mock.patch.object(w, "beat", side_effect=lambda *a, **k: settled.append(what)):
+                    got, out = said(w._relay, RUN, RUNNER_CID)
+                self.assertIsNone(got)
+                self.assertTrue(out.endswith("\nupdater: " + u.L_ODD_RELAY.format(kind=kind) + "\n") or
+                                out == "updater: " + u.L_ODD_RELAY.format(kind=kind) + "\n", out)
+                self.assertNotIn(SECRET, out)
+                self.assertNotIn(RUN, w.relaying)
+        self.assertEqual(settled, ["following"], "after an error in the relay, the run still settled")
+
     def test_an_ending_is_left(self):
         u, site = self.u, self.site
         site.status("done", at=1_800_000_000)
