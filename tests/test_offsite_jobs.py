@@ -1931,6 +1931,156 @@ class NoLeaks(Base):
         self.assertEqual(netguard.violations, [])
 
 
+ADMIN = {"id": None, "username": "ada"}   # who asked, as a session row names them (no account needed here)
+
+
+class NewPhrase(Base):
+    """(slice 4, Q7 a, R11) A new recovery phrase: the envelope written under it, read back and opened, then the phrase
+    kept and offsite.phrase noted, then this install's envelopes under the old one deleted once unlocked; those still
+    locked (or kept by "My storage does") retired, so they never hold the lease. Another writer's are never touched."""
+
+    def setUp(self):
+        super().setUp()
+        self.t = int(time.time())
+
+    def sent(self, **over):
+        self.backups(D1)
+        configure(self.db, self.fake, **over)
+        offsite_jobs.run_due(self.t)
+        self.assertEqual(self.last("upload")["state"], "done", self.last("upload")["message"])
+
+    def new_phrase(self, phrase=P2, now=None):
+        rid = offsite_jobs.submit(self.db, "rekey", who=ADMIN, params={"entropy": phrase})
+        offsite_jobs.run(rid, now)
+        r = dict(self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+        r["result"] = json.loads(r["result"]) if r["result"] else None
+        return r
+
+    def test_the_new_phrase_takes_over(self):
+        self.sent()
+        r = self.new_phrase()
+        self.assertEqual((r["state"], r["result"]["envelope"], r["result"]["retired"]), ("done", "sanguity-keys.sge", []))
+        self.assertEqual(self.envelope(phrase=P2)["writer"], offsite.install_uid(self.db))
+        with self.assertRaises(offsite.WrongPhrase):
+            self.envelope(phrase=P1)
+        self.assertEqual(offsite.recovery_entropy(self.db), P2)
+        self.assertEqual(noted(self.db, "offsite.phrase"), [("ada", {"first": False})])
+        self.assertNotIn("entropy", json.dumps(r["result"]))
+        self.assertNotIn(P2.hex(), json.dumps(runs(self.db)))
+        self.assertEqual(offsite_jobs._params, {}, "forgotten once the run ends")
+        r = self.ask("list")
+        self.assertEqual((r["result"]["lease"], r["result"]["envelope"]), (False, "sanguity-keys.sge"))
+
+    def test_written_before_kept(self):
+        self.sent()
+        before = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"]
+        self.fake.fail("PUT", "object", 403, "AccessDenied")
+        r = self.new_phrase()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.S3Error.ACCESS_DENIED))
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], before)
+        self.assertEqual(noted(self.db, "offsite.phrase"), [])
+
+        def altered(fake, bucket, key, query):   # stored, then changed: what's read back isn't what was written
+            if "/sanguity-keys" in key:
+                fake.objects[bucket][key]["data"] = fake.objects[bucket][key]["data"][:-1] + b"\0"
+        self.fake.on_put = altered
+        r = self.new_phrase()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.READ_BACK))
+        self.assertEqual(offsite.recovery_entropy(self.db), P1, "kept only once the new envelope opened")
+        self.assertEqual(noted(self.db, "offsite.phrase"), [])
+
+    def test_lock_mode_retires_its_own(self):
+        self.fake.lock = True
+        self.sent(lockDays=30)
+        self.assertEqual([k for k in self.fake.keys() if "keys" in k], ["sanguity/sanguity-keys-1.sge"])
+        r = self.new_phrase()
+        self.assertEqual((r["state"], r["result"]["envelope"], r["result"]["retired"]),
+                         ("done", "sanguity-keys-2.sge", ["sanguity-keys-1.sge"]), r["message"])
+        self.assertEqual(self.fake.seen("DELETE", "object"), [], "locked: not even tried")
+        self.assertEqual(self.envelope("sanguity-keys-2.sge", P2)["writer"], offsite.install_uid(self.db))
+        r = self.ask("list")
+        self.assertEqual((r["result"]["lease"], r["result"]["envelope"]), (False, "sanguity-keys-2.sge"))
+        self.assertEqual(offsite_jobs.status(self.db)["state"], "ok")
+
+    def test_older_unlocked_envelopes_are_deleted(self):
+        for deletes in ("sanguity", "storage"):
+            with self.subTest(deletes=deletes):
+                self.tearDown_one()
+                self.fake.lock = True
+                self.sent(lockDays=30, deletes=deletes)
+                old = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys-1.sge"]
+                old["at"], old["lock_until"] = self.t - 31 * DAY, None   # sent 31 days ago: its lock has ended
+                r = self.new_phrase()
+                self.assertEqual((r["state"], r["result"]["envelope"]), ("done", "sanguity-keys-2.sge"), r["message"])
+                if deletes == "sanguity":
+                    self.assertEqual(r["result"]["retired"], [])
+                    self.assertEqual([x[1] for x in self.fake.seen("DELETE", "object")],
+                                     ["/my-sanguity/sanguity/sanguity-keys-1.sge"])
+                    self.assertNotIn("sanguity/sanguity-keys-1.sge", self.fake.keys())
+                else:
+                    self.assertEqual(r["result"]["retired"], ["sanguity-keys-1.sge"])
+                    self.assertEqual(self.fake.seen("DELETE"), [], "My storage does: Sanguity never deletes there")
+
+    def tearDown_one(self):
+        """The storage and the install as new, between subtests."""
+        self.fake.objects[fakes3.BUCKET].clear()
+        self.fake.requests.clear()
+        reset_install(self.db)
+        for p in glob.glob(os.path.join(FOLDER, "*.tar.gz")):
+            os.remove(p)
+
+    def test_a_write_under_the_same_phrase_tidies_older_own(self):
+        self.fake.lock = True
+        self.sent(lockDays=30)
+        old = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys-1.sge"]
+        old["at"], old["lock_until"] = self.t - 31 * DAY, None
+        r = self.ask("rekey", now=self.t + 1)
+        self.assertEqual((r["state"], r["result"]["envelope"]), ("done", "sanguity-keys-2.sge"))
+        self.assertNotIn("sanguity/sanguity-keys-1.sge", self.fake.keys())
+        self.assertNotIn("retired", r["result"])
+        self.fake.fail("DELETE", "object", 403, "AccessDenied")   # refused: left for the next write
+        old = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys-2.sge"]
+        old["at"], old["lock_until"] = self.t - 31 * DAY, None
+        r = self.ask("rekey", now=self.t + 2)
+        self.assertEqual((r["state"], r["result"]["envelope"]), ("done", "sanguity-keys-3.sge"), r["message"])
+        self.assertIn("sanguity/sanguity-keys-2.sge", self.fake.keys())
+
+    def test_another_writers_envelope_is_never_touched(self):
+        self.fake.put_object("sanguity/sanguity-keys-7.sge", offsite.seal_envelope(P1, [K9], "other", self.t - 10 * DAY),
+                             at=self.t - 10 * DAY)
+        self.fake.put_object("sanguity/sanguity-keys-8.sge", offsite.seal_envelope(bytes(16), [K9], "other", self.t - 9 * DAY),
+                             at=self.t - 9 * DAY)
+        self.sent()
+        r = self.new_phrase()
+        self.assertEqual(r["state"], "done", r["message"])
+        self.assertEqual(r["result"]["retired"], [])
+        self.assertEqual(self.fake.seen("DELETE", "object"), [])
+        self.assertIn("sanguity/sanguity-keys-7.sge", self.fake.keys())
+        self.assertIn("sanguity/sanguity-keys-8.sge", self.fake.keys())
+        self.assertEqual(self.envelope("sanguity-keys-7.sge", P1)["writer"], "other")
+
+    def test_params_lost_on_restart(self):
+        self.sent()
+        rid = offsite_jobs.submit(self.db, "rekey", who=ADMIN, params={"entropy": P2})
+        offsite_jobs._params.clear()   # the app stopped: what was in memory is gone
+        self.assertEqual(offsite_jobs.recover(self.db), 1)
+        r = self.db.execute("SELECT state, message FROM offsite_runs WHERE id=?", (rid,)).fetchone()
+        self.assertEqual(tuple(r), ("failed", INTERRUPTED))
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        self.assertEqual(noted(self.db, "offsite.phrase"), [])
+
+    def test_retired_names_are_this_target_s_alone(self):
+        self.db.execute("""INSERT INTO offsite_runs(kind, origin, state, created_name, created, result)
+                           VALUES('rekey', 'manual', 'done', 'ada', 1, ?)""",
+                        (json.dumps({"retired": ["sanguity-keys-4.sge", "zq7 not an envelope"], "target": "elsewhere"}),))
+        self.db.execute("""INSERT INTO offsite_runs(kind, origin, state, created_name, created, result)
+                           VALUES('rekey', 'manual', 'done', 'ada', 1, ?)""",
+                        (json.dumps({"retired": ["sanguity-keys-5.sge", "../x"], "target": "here"}),))
+        self.assertEqual(offsite_jobs._retired(self.db, "here"), {"sanguity-keys-5.sge"})
+        self.assertEqual(offsite_jobs._retired(self.db, "elsewhere"), {"sanguity-keys-4.sge"})
+
+
 class Rekey(Base):
 
     def test_a_rekey_run_rewrites_at_once(self):

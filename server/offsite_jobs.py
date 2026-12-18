@@ -94,6 +94,8 @@ class Busy(Exception):
 
 
 _thread, _stop, _wake, _ips = None, threading.Event(), threading.Event(), {}   # _ips: run id -> who asked's address
+_params = {}   # (slice 4) run id -> what the run needs and the table never holds (a new phrase's bytes, delete-all), in
+# memory alone, as _ips: a restart fails a queued run (recover: INTERRUPTED), so nothing is done without them
 
 
 def wake():
@@ -316,9 +318,10 @@ def _busy(db):
     return dict(r) if r else None
 
 
-def submit(db, kind, who=None, ip=None, name=None, origin="manual", actor=None, now=None):
+def submit(db, kind, who=None, ip=None, name=None, origin="manual", actor=None, now=None, params=None):
     """Queue an off-site run; returns its id. Busy while another is queued or running. who: the admin who asked (a
-    session row); else actor names who did (activity.COMMAND_LINE), the schedule's by default."""
+    session row); else actor names who did (activity.COMMAND_LINE), the schedule's by default. params: kept in memory
+    for the run (_params), before the thread is woken."""
     if kind not in KINDS or origin not in ("manual", "schedule"):
         raise ValueError("Not an off-site run.")
     if kind in ("check", "fetch") or name is not None:
@@ -332,6 +335,8 @@ def submit(db, kind, who=None, ip=None, name=None, origin="manual", actor=None, 
                           who["username"] if who else (actor or activity.SCHEDULED_BACKUP), now or dbm.now())).lastrowid
         db.execute("DELETE FROM offsite_runs WHERE id <= ?", (rid - RUNS_KEPT,))
     _ips[rid] = ip
+    if params is not None:
+        _params[rid] = params
     wake()
     return rid
 
@@ -488,6 +493,7 @@ class _Run:
         self.tid = target_id(self.cfg)
         self.target = target(db, self.cfg, permit(db, who, ip, actor), stop=_should_stop)
         self.say = _progress(db, self.rid)
+        self.params = _params.get(self.rid)
 
     def now(self):
         return self._now if self._now is not None else dbm.now()
@@ -547,8 +553,9 @@ def run(rid, now=None):
             if r["kind"] == "upload" and not failing:   # once per spell of failures, not at every retry
                 activity.log(db, "offsite.fail", who, detail={"error": said[:300]}, ip=ip, actor=actor)
     finally:
-        if not requeued:   # (one back in the queue keeps who asked's address for its next start)
+        if not requeued:   # (one back in the queue keeps who asked's address and its parameters for its next start)
             _ips.pop(rid, None)
+            _params.pop(rid, None)
         db.close()
 
 
@@ -698,20 +705,28 @@ def _mark(db, ctx, listing):
     return missing
 
 
-def _envelope(db, ctx, listing, force=False):
+def _envelope(db, ctx, listing, force=False, new=None):
     """Keep the key envelope at the storage up to date, and say what the envelopes there say: {"lease", "future",
     "missing_keys" (copies needing a key no longer had), "keys_unreadable", "envelope" (its name)}. The older keys
     copies need are remembered first, whatever escrow is (offsite.remember_keys). While escrow is off, there's no
     envelope (and no lease). Reads the newest ENVELOPES_READ envelopes listed. This install's own is the highest
     that opens with the phrase and that it wrote; one written by another install (any it can't open, or another
     writer's) is never written over. The lease holds while another writer's that opens is younger than offsite.LEASE,
-    or one that doesn't open was last changed less than that ago; "future" is the latest date past now + FUTURE that
-    any gives. Written (under a lock, as a new number) when forced, when there's none of ours, when what it would hold
-    changed, when ours is REFRESH old, or dated ahead of now, once a copy has been sent there; then read back and
-    opened, or READ_BACK. It holds the key
-    file's keys, the older ones copies need (offsite.remember_keys, from the table alone), and the keys of another
-    writer under the same phrase while its lease holds; more than offsite.MOST_KEYS is TOO_MANY_KEYS, never trimmed.
-    Older keys that can't be read leave it as it is (keys_unreadable)."""
+    or one that doesn't open was last changed less than that ago, unless it's one of this install's own under a phrase
+    since replaced (retired, below); "future" is the latest date past now + FUTURE that any gives. Written (under a
+    lock, as a new number) when forced, when there's none of ours, when what it would hold changed, when ours is
+    REFRESH old, or dated ahead of now, once a copy has been sent there; then read back and opened, or READ_BACK. It
+    holds the key file's keys, the older ones copies need (offsite.remember_keys, from the table alone), and the keys
+    of another writer under the same phrase while its lease holds; more than offsite.MOST_KEYS is TOO_MANY_KEYS, never
+    trimmed. Older keys that can't be read leave it as it is (keys_unreadable).
+
+    After a write, this install's older envelopes (a lower number) and its retired ones are deleted once their lock
+    has ended (_tidy), while Sanguity deletes old copies; never in "storage" mode.
+
+    new (slice 4, Q7 a): a new recovery phrase's 16 bytes. The envelope is written under it (as a new number in lock
+    mode, else over ours), read back and opened with it, and only then is it kept (offsite.set_recovery_entropy) and
+    offsite.phrase noted; then this install's envelopes under the old phrase are tidied, and those left (locked, or
+    "storage" mode) are "retired": named in the result, so they never hold the lease."""
     out = dict(_NO_ENVELOPE)
     need = needed(db)
     remembered = None
@@ -727,6 +742,8 @@ def _envelope(db, ctx, listing, force=False):
                                             AND key_id IN (SELECT value FROM json_each(?))""",
                                          (json.dumps(sorted(missing)),)).fetchone()[0]
     if not ctx.cfg.escrow:
+        if new is not None:   # (the routes set a phrase at once while escrow is off: never a run's)
+            raise Refused(Refused.NO_PHRASE)
         return out
     entropy = offsite.recovery_entropy(db)
     if entropy is None:
@@ -735,10 +752,14 @@ def _envelope(db, ctx, listing, force=False):
     uid, now = offsite.install_uid(db), ctx.now()
     at = {i["name"]: i["at"] for i in listing}
     names = offsite.envelope_names(list(at))
-    mine, others, future = None, [], []
+    retired = _retired(db, ctx.tid) & set(at)
+    mine, ours, others, future = None, [], [], []
     for name in names[:ENVELOPES_READ]:
         env = _read_envelope(ctx, name, entropy)
         if env is False:   # deleted since it was listed
+            continue
+        if env is None and name in retired:   # (ours, under a phrase since replaced: never another's lease)
+            future += [t for t in (at[name],) if t > now + FUTURE]
             continue
         if env is None or env["writer"] != uid:
             dated = at[name] if env is None else env["updated"]
@@ -749,10 +770,13 @@ def _envelope(db, ctx, listing, force=False):
             future += [t for t in (dated, at[name]) if t > now + FUTURE]
             continue
         future += [t for t in (env["updated"], at[name]) if t > now + FUTURE]
+        ours.append(name)
         if mine is None:
             mine = (name, env)
     out["future"] = max(future) if future else None
     if remembered is None:
+        if new is not None:
+            raise Refused(Refused.KEYS_UNREADABLE)
         return out
     for env in others:
         keys += [k for k in env["keys"] if k not in keys]
@@ -760,8 +784,12 @@ def _envelope(db, ctx, listing, force=False):
         raise Refused(Refused.TOO_MANY_KEYS)
     if not db.execute("SELECT 1 FROM offsite_copies WHERE target=? AND state != 'deleted' LIMIT 1", (ctx.tid,)).fetchone():
         out["envelope"] = mine and mine[0]
+        if new is not None:   # (nothing sent there yet: nothing for an envelope to open, so the phrase is kept at once)
+            _new_phrase(db, ctx, new)
+            out["envelope"] = None
+            out["retired"] = _tidy(db, ctx, listing, at, ours + sorted(retired), now)
         return out   # (nothing sent there yet: nothing for an envelope to open)
-    if not (force or mine is None or mine[1]["keys"] != keys or now - mine[1]["updated"] >= REFRESH
+    if not (force or new is not None or mine is None or mine[1]["keys"] != keys or now - mine[1]["updated"] >= REFRESH
             or mine[1]["updated"] > now):
         out["envelope"] = mine[0]
         return out
@@ -773,15 +801,67 @@ def _envelope(db, ctx, listing, force=False):
         name = "sanguity-keys.sge"
     else:
         name = offsite.next_envelope_name(list(at))
-    blob = offsite.seal_envelope(entropy, keys, uid, now)
+    under = entropy if new is None else new
+    blob = offsite.seal_envelope(under, keys, uid, now)
     if ctx.cfg.lock_days:
         offsite.note_lock(db, ctx.cfg.lock_days, now + ctx.cfg.lock_days * 86400, now)
     ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
-    if _read_envelope(ctx, name, entropy, blob) is not True:
+    if _read_envelope(ctx, name, under, blob) is not True:
         raise Refused(Refused.READ_BACK)
     listing.append({"name": name, "size": len(blob), "at": now})
+    at[name] = now
     out["envelope"] = name
+    number = offsite._envelope_number(name)
+    if new is not None:
+        _new_phrase(db, ctx, new)
+        out["retired"] = _tidy(db, ctx, listing, at, [n for n in ours + sorted(retired) if n != name], now)
+    else:
+        _tidy(db, ctx, listing, at, [n for n in ours if offsite._envelope_number(n) < number], now)
+        left = _tidy(db, ctx, listing, at, sorted(retired - {name}), now)
+        if left:
+            out["retired"] = left   # (carried on, so they stay known while older runs' rows go)
+    if "retired" in out:
+        out["target"] = ctx.tid
     return out
+
+
+def _new_phrase(db, ctx, new):
+    """(Q10 a) A new recovery phrase kept, once the envelope under it was written and opened: offsite.phrase noted, by
+    the admin who confirmed it."""
+    offsite.set_recovery_entropy(db, new)
+    ctx.note("offsite.phrase", {"first": False})
+
+
+def _retired(db, tid):
+    """The names of this install's own envelopes at target tid under a phrase since replaced (Q7 a), as the runs'
+    results kept name them."""
+    out = set()
+    for r in db.execute("SELECT result FROM offsite_runs WHERE state='done' AND result LIKE '%\"retired\"%'"):
+        got = json.loads(r["result"])
+        if got.get("target") == tid and isinstance(got.get("retired"), list):
+            out |= {n for n in got["retired"] if isinstance(n, str) and offsite.ENVELOPE.fullmatch(n)}
+    return out
+
+
+def _tidy(db, ctx, listing, at, names, now):
+    """Delete names (this install's own envelopes, no longer needed) whose lock has ended: last changed (at) plus the
+    lock days (lock_days: the setting, or the longest lock noted) is now or earlier. Only while Sanguity deletes old
+    copies; a refused delete is left for the next write. Returns the names left, in order."""
+    left, days = [], lock_days(db, ctx.cfg, now)
+    for name in names:
+        if name not in at:
+            continue
+        if ctx.cfg.deletes != "sanguity" or at[name] + days * 86400 > now:
+            left.append(name)
+            continue
+        try:
+            ctx.target.delete(name)
+        except (offsite_s3.S3Error, net.Refused):   # (left for the next write)
+            left.append(name)
+            continue
+        at.pop(name, None)
+        listing[:] = [i for i in listing if i["name"] != name]
+    return left
 
 
 def _read_envelope(ctx, name, entropy, written=None):
@@ -814,15 +894,16 @@ def _list(db, r, ctx):
 
 
 def _rekey(db, r, ctx):
-    """As a list run, with the key envelope written whatever it holds (a new phrase, slice 4)."""
-    _done(db, ctx, result=_listed(db, ctx, force=True))
+    """As a list run, with the key envelope written whatever it holds; with a new recovery phrase (the run's
+    parameters, slice 4: {"entropy"}), written under that one, which is then kept (_envelope)."""
+    _done(db, ctx, result=_listed(db, ctx, force=True, new=(ctx.params or {}).get("entropy")))
 
 
-def _listed(db, ctx, force):
+def _listed(db, ctx, force, new=None):
     listing = _listing(ctx)
     missing = _mark(db, ctx, listing)
     copies = len(_copies_in(listing))
-    return {"copies": copies, "missing": missing, **_envelope(db, ctx, listing, force)}
+    return {"copies": copies, "missing": missing, **_envelope(db, ctx, listing, force, new)}
 
 
 def _prune(db, r, ctx):
