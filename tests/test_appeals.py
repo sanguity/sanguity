@@ -453,7 +453,7 @@ class Kept(KeptCase):
     def test_no_appeals_no_work(self):
         pid = new_profile("Di Example (fictional)")
         stored(pid, dataset(more=(VISIT,)))
-        with mock.patch.object(edits, "marked_keys", side_effect=AssertionError("read")):
+        with mock.patch.object(edits, "marked_keys", side_effect=AssertionError("read")):   # weakened: a tripwire, not a stand-in: any call fails the test, so a profile with no appeals is seen to read no record's keys
             data = records.assemble(DB, pid)
         self.assertIsNotNone(data)
         self.assertNotIn("appeals", data)
