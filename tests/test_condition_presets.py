@@ -282,6 +282,7 @@ class ProblemList(unittest.TestCase):
                   {"name": "Type 2 diabetes (mother)", "code": "Z83.3", "system": "ICD-10-CM"},
                   "Family hx of colon cancer", "FAMILY HX: colon cancer", "FHx colon cancer", "fhx of colon cancer", "Fam hx colon cancer",
                   "Fam. hx of colon cancer", "Family h/o colon cancer", "Fam history of colon cancer", "Family  hx of colon cancer", "Family-history of colon cancer",
+                  "Family hist of colon cancer", "Family hist. colon cancer", "Fam hist colon cancer", "FAM HIST: colon cancer",
                   {"name": "Family hx of colon cancer", "code": "312824007", "system": "SNOMED CT"}):
             self.assertEqual(self.ids(n), [], n)
         for n in ("hx of colon cancer", "Hx colon cancer", "h/o colon cancer", "History of colon cancer"):

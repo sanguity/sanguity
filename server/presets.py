@@ -238,8 +238,8 @@ def match(series, code, d):
 ICD10 = {"icd-10-cm", "icd-10", "http://hl7.org/fhir/sid/icd-10-cm", "http://hl7.org/fhir/sid/icd-10", "2.16.840.1.113883.6.90",
          "2.16.840.1.113883.6.3", "urn:oid:2.16.840.1.113883.6.90", "urn:oid:2.16.840.1.113883.6.3"}
 SNOMED = {"snomed ct", "snomed", "http://snomed.info/sct", "2.16.840.1.113883.6.96", "urn:oid:2.16.840.1.113883.6.96"}
-# someone else's condition, never read: "family history", "family hx", "family h/o", "fam hx", "fam. history", "FHx"
-FAMILY = re.compile(r"(?<![a-z0-9])(?:fam(?:ily|\.)?[\s-]*(?:history|hx|h/o)|fhx)(?![a-z0-9])")
+# someone else's condition, never read: "family history", "family hist", "family hx", "family h/o", "fam hx", "FHx"
+FAMILY = re.compile(r"(?<![a-z0-9])(?:fam(?:ily|\.)?[\s-]*(?:history|hist\.?|hx|h/o)|fhx)(?![a-z0-9])")
 # a remission negated before the word ("not having achieved remission", "no longer in remission", "didn't achieve
 # remission"), after it ("remission not yet achieved"), or "out of remission": the negation reaches remission only
 # through remission's own words, never across punctuation, so "without complications in remission", "in remission not
