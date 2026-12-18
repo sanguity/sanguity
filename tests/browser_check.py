@@ -9317,10 +9317,19 @@ def oidc_check(check, browser, base, cookies):
     return errs
 
 
+# (#1520 slice 4) every demo lab has an entry now, so a check of a lab with a page and no entry makes one in the page:
+# the index without one lab's entry (its code and spellings dropped, its text kept), drawn again; EXPLAIN_BACK gives the
+# real index back. True when the code had an entry to hide
+EXPLAIN_HIDE = """code => { const n = EXPLAIN.codes[code], keep = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== n));
+  window.__ex1520 = EXPLAIN; EXPLAIN = {...EXPLAIN, codes: keep(EXPLAIN.codes), names: keep(EXPLAIN.names)}; renderAll(); return n != null; }"""
+EXPLAIN_BACK = "() => { EXPLAIN = window.__ex1520; delete window.__ex1520; renderAll(); }"
+
+
 def explain_check(check, browser, base, cookies):
     """(#1520) A lab's explanation in the app, on a wide screen, as the owner whose cookies are given, on profile 1's
     Labs: the list has a ? button for each lab with an entry in explanations.json, the page's link for a lab with a page
-    alone, nothing for the rest. The button opens one shared popover, named for the lab, with what the test measures,
+    alone, nothing for the rest. Every demo lab has an entry (slice 4), so AST's is hidden in the page (EXPLAIN_HIDE) to
+    stand for a lab with a page alone. The button opens one shared popover, named for the lab, with what the test measures,
     why it's done, the general line, the credit and review line, and Read more (the page's own address, a new tab, no
     referrer); its text comes from the file and never from the person's results. Activating it leaves the row's box as
     it was; Tab reaches Read more, Escape closes it with focus back on its ?, a second ? refills it in place, the chart
@@ -9343,6 +9352,11 @@ def explain_check(check, browser, base, cookies):
     try:
         page.goto(base + "/?profile=1#labs")
         page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=30000)
+        # (#1520 slice 4) the shipped file has an entry for every demo lab; from here AST's is hidden in the page, so a lab
+        # with a page and no entry is still listed, opened and followed below (EXPLAIN_HIDE)
+        every = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.n >= 1 && !explainLab(s.name)).map(s => s.name)")   # (vitals: slice 6)
+        hid = js(EXPLAIN_HIDE, "1920-8")
+        check("Explanations (#1520): every lab in the demo has an entry (its vital signs aside)", every == [] and hid, [every, hid])
         page.click("#labsView button[data-view=chart]")
         js("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
         page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"Hemoglobin\"]')", timeout=10000)
@@ -33402,6 +33416,9 @@ def main():
                     if not (a["name"] or "").startswith("What is this test? ") or not a["name"].endswith("on MedlinePlus, opens in a new tab"):
                         bad.append(f"{where}: named {a['name']!r}")
                 return bad
+            # (#1520 slice 4) every demo lab has an entry: AST's is hidden in the page until the drawer's checks below are
+            # done, so a lab with a page alone is still listed, named and followed here (EXPLAIN_HIDE)
+            js(EXPLAIN_HIDE, "1920-8")
             open_tab("labs")
             js("clearLabFilter()")
             settle(300)
@@ -33508,6 +33525,7 @@ def main():
                 js("explainPop().hidePopover()")
             check("…following it (or opening its explanation) leaves the drawer open where it was (the row's Show trend isn't made)",
                   went and js("document.getElementById('drawer').classList.contains('open')") and js("state.tab") == "overview", [went, (dr or [])[:1], drb[:2]])
+            js(EXPLAIN_BACK)   # (#1520 slice 4) AST's entry given back
             # #355, #373: each ? and ✎ in the drawer's results, and the ✎ beside a Labs chart's name, sits on a line of its
             # text, its middle within 1 px of that text's (one on a line of its own fails); in the drawer it overlaps neither
             # the name's button nor the other, and a name's cell is whole 24 px lines, as many as its text has (an icon makes
