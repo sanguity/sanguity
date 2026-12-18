@@ -8,7 +8,10 @@ anything reads a setting (security.py reads HASH_PARALLEL as it's imported), so 
 HTTPS_PORT, pages included, by a second uvicorn server in a thread of its own (the first runs the app's start-up and
 handles the signals); healthy then means both are serving, and, with an outbound proxy set, that it answers. (#1576)
 It's started once the first reports started, its start-up done (schema upgrade, key and pepper, re-encryption), as
-nothing reaches the app behind nginx before then."""
+nothing reaches the app behind nginx before then.
+
+(#1339) With a sharing port set (SHARING_PORT, and its address), a third uvicorn server serves sharing.sharing_app(app)
+on it, in a thread of its own once the first has started, as built-in HTTPS's; healthy then needs it serving too."""
 import threading
 import time
 
@@ -206,15 +209,55 @@ def https_server(app, files, port):
                                          http=HeadInTime, limit_concurrency=MOST_CONNECTIONS + 1))
 
 
-def serve_once_started(server, https, poll=0.1):
-    """(#1576) https run in a thread of its own once server has started (its lifespan's start-up done and listening);
-    never if server stops first."""
+def sharing_server(app, port, files=None):
+    """(#1339) The sharing port's listener, built as https_server is (no forwarded header believed by uvicorn: the
+    app's sharing.Peer reads its trusted proxies'; a request head and body in time; a cap on connections), plain HTTP
+    for a tunnel or proxy in front, or HTTPS with built-in HTTPS's certificate (files). No WebSocket: with ws "none"
+    an upgrade is answered as a plain request, which Only refuses."""
+    tls = {"ssl_certfile": files[0], "ssl_keyfile": files[1]} if files else {}
+    return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, proxy_headers=False, server_header=False,
+                                         access_log=False, lifespan="off", http=HeadInTime, ws="none",
+                                         limit_concurrency=MOST_CONNECTIONS + 1, **tls))
+
+
+def sharing_listener(app):
+    """(#1339) The sharing port's server for app (main.app), or None: off while SHARING_PORT is empty; not opened, and
+    said in the log, without its address (its host check needs it) or, with Built-in certificate, without built-in
+    HTTPS's certificate and key. The page refuses both before saving; the environment and a reset can still leave
+    them so, and a start is never refused for them."""
+    port = server_settings.value("SHARING_PORT")
+    if port == "":
+        return None
+    from . import sharing
+    if not server_settings.value("SHARING_ADDRESS"):
+        sharing.log.warning(sharing.NOT_OPENED_ADDRESS)
+        return None
+    files = None
+    if server_settings.value("SHARING_TLS") == "builtin" and (files := server_settings.https_files()) is None:
+        sharing.log.warning(sharing.NOT_OPENED_CERT)
+        return None
+    sharing.log.info(sharing.OPENED, port, "HTTPS" if files else "HTTP")
+    return sharing_server(sharing.sharing_app(app), port, files)
+
+
+def running(server, *listeners):
+    """(#1339) server started and not stopping, and each other listener (None: not opened) started."""
+    return bool(server.started and not server.should_exit) and all(s is None or s.started for s in listeners)
+
+
+def serve_once_started(server, listener, poll=0.1, sharing=False):
+    """(#1576) listener run in a thread of its own once server has started (its lifespan's start-up done and
+    listening); never if server stops first. The thread is "https", or (#1339) "sharing" for the sharing port's
+    (diagnostic.THREAD_NAMES names each)."""
     def run():
         while not (server.started or server.should_exit):
             time.sleep(poll)
         if not server.should_exit:
-            https.run()
-    t = threading.Thread(target=run, name="https", daemon=True)
+            listener.run()
+    if sharing:
+        t = threading.Thread(target=run, name="sharing", daemon=True)
+    else:
+        t = threading.Thread(target=run, name="https", daemon=True)
     t.start()
     return t
 
@@ -235,10 +278,12 @@ if __name__ == "__main__":
     if (files := server_settings.https_files()):
         https = https_server(https_guard.https_app(main.app), files, server_settings.value("HTTPS_PORT"))
         serve_once_started(server, https)
+    if (shared := sharing_listener(main.app)) is not None:   # (#1339) the sharing port, once the start-up is done
+        serve_once_started(server, shared, sharing=True)
     proxy_seen = []   # the outbound proxy answered once, as these settings are tried (net.proxy_answers)
 
     def healthy():
-        if not (server.started and not server.should_exit) or (https is not None and not https.started):
+        if not running(server, https, shared):
             return False
         if server_settings.value("OUTBOUND_PROXY") and not proxy_seen:
             if not net.proxy_answers():

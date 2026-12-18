@@ -26,6 +26,11 @@ log = logging.getLogger("sanguity.sharing")
 ROBOTS = "User-agent: *\nDisallow: /\n"
 REQUESTS, SECONDS = 120, 60   # (designer's call) per address, every path counted; read at each request
 MAX_ADDRESSES = 10_000   # demo_limits' cap: past it the least recently seen address goes first
+NOT_OPENED_ADDRESS = ("The sharing port isn't opened: it needs a sharing address. Set one on Settings → Install → "
+                      "General → Sharing port, then restart.")
+NOT_OPENED_CERT = ("The sharing port isn't opened: its Built-in certificate is built-in HTTPS's, and none is set. Set "
+                   "the certificate and key under Host, or choose Off for the sharing port's HTTPS, then restart.")
+OPENED = "The sharing port is open on %s (%s): only share links and calendar feeds answer there."
 
 
 def _address(text):

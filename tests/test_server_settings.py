@@ -633,6 +633,210 @@ class RestartSettings(unittest.TestCase):
         self.assertEqual(ss.next_values(), {"FORWARDED_ALLOW_IPS": "*"})
 
 
+class SharingListener(unittest.TestCase):
+    """(#1339, sharing-port 3) python -m server's sharing port (server/__main__.py): opened with its settings, beside
+    the app's own port, once the app's start-up is done; healthy only once it listens too."""
+    ADDRESS = "https://share.example.test"
+
+    def setUp(self):
+        for p in (ss.path(), ss.receiver_path()):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(p)
+        ss.forget()
+        restart()
+
+    tearDown = setUp
+
+    def in_force(self, values):
+        """values saved as config set saves them, in force after a restart that ran healthy."""
+        ss.change(values, by="the command line")
+        restart()
+        ss.promote(say=QUIET)
+
+    def test_a_off_without_a_port(self):
+        from server import __main__ as entry
+        self.assertEqual(ss.value("SHARING_PORT"), "")
+        self.assertIsNone(entry.sharing_listener(main.app))
+
+    def test_b_not_opened_without_its_address_or_its_certificate(self):
+        from server import __main__ as entry, sharing
+        self.in_force({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS})
+        ss.reset(["SHARING_ADDRESS"])   # (a reset is never refused: the port is left without its address)
+        restart()
+        self.assertEqual((ss.value("SHARING_PORT"), ss.value("SHARING_ADDRESS")), (8444, ""))
+        with self.assertLogs("sanguity.sharing", logging.WARNING) as said:
+            self.assertIsNone(entry.sharing_listener(main.app))
+        self.assertEqual(said.output, ["WARNING:sanguity.sharing:" + sharing.NOT_OPENED_ADDRESS])
+        self.assertIn(ss.where("SHARING_ADDRESS"), sharing.NOT_OPENED_ADDRESS)
+        cert, key = make_certificate("sharing-b", names=("share.example.test",))
+        self.in_force({"SHARING_ADDRESS": self.ADDRESS, "HTTPS_CERT": cert, "HTTPS_KEY": key, "SHARING_TLS": "builtin"})
+        ss.reset(["HTTPS_CERT", "HTTPS_KEY"])
+        restart()
+        self.assertEqual((ss.value("SHARING_TLS"), ss.https_files()), ("builtin", None))
+        with self.assertLogs("sanguity.sharing", logging.WARNING) as said:
+            self.assertIsNone(entry.sharing_listener(main.app))
+        self.assertEqual(said.output, ["WARNING:sanguity.sharing:" + sharing.NOT_OPENED_CERT])
+
+    def test_c_its_server_is_built_like_built_in_https(self):
+        from server import __main__ as entry
+        plain = entry.sharing_server(main.app, 8444)
+        https = entry.https_server(main.app, ("c.pem", "k.pem"), 8443)
+        alike = ("host", "proxy_headers", "server_header", "access_log", "lifespan", "http", "limit_concurrency")
+        self.assertEqual({k: getattr(plain.config, k) for k in alike}, {k: getattr(https.config, k) for k in alike})
+        c = plain.config
+        self.assertEqual((c.host, c.port, c.proxy_headers, c.server_header, c.access_log, c.lifespan, c.http, c.limit_concurrency),
+                         ("0.0.0.0", 8444, False, False, False, "off", entry.HeadInTime, entry.MOST_CONNECTIONS + 1))
+        self.assertEqual((c.ws, c.ssl_certfile, c.ssl_keyfile), ("none", None, None), "no WebSocket; plain HTTP")
+        tls = entry.sharing_server(main.app, 8444, ("c.pem", "k.pem")).config
+        self.assertEqual((tls.ssl_certfile, tls.ssl_keyfile, tls.ws), ("c.pem", "k.pem", "none"))
+
+    def test_d_with_built_in_https_it_serves_https_and_hsts_when_on(self):
+        import socket, ssl, threading, time
+        from server import __main__ as entry, sharing
+        cert, key = make_certificate("sharing-d", names=("share.example.test",))
+        port = free_port()
+        self.in_force({"SHARING_PORT": port, "SHARING_ADDRESS": self.ADDRESS, "HTTPS_CERT": cert, "HTTPS_KEY": key,
+                       "SHARING_TLS": "builtin", "HTTPS_HSTS": "on"})
+        with self.assertLogs("sanguity.sharing", logging.INFO) as said:
+            server = entry.sharing_listener(main.app)
+        self.assertEqual(said.output, [f"INFO:sanguity.sharing:The sharing port is open on {port} (HTTPS): only share "
+                                       "links and calendar feeds answer there."])
+        self.assertEqual((server.config.ssl_certfile, server.config.ssl_keyfile), ss.https_files())
+        t = threading.Thread(target=server.run, daemon=True)
+        t.start()
+        self.addCleanup(t.join, 10)
+        self.addCleanup(setattr, server, "should_exit", True)
+        until = time.monotonic() + 20
+        while not server.started:
+            self.assertTrue(t.is_alive(), "the listener stopped")
+            self.assertLess(time.monotonic(), until)
+            time.sleep(0.05)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+        def ask(path):
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as raw, \
+                    ctx.wrap_socket(raw, server_hostname="share.example.test") as s:
+                s.sendall(f"GET {path} HTTP/1.1\r\nHost: share.example.test\r\nConnection: close\r\n\r\n".encode())
+                got = b""
+                while (part := s.recv(65536)):
+                    got += part
+                return got
+        hsts = b"\r\nstrict-transport-security: " + ss.HSTS_HEADER.encode() + b"\r\n"
+        got = ask("/robots.txt")
+        self.assertTrue(got.startswith(b"HTTP/1.1 200 ") and got.endswith(b"\r\n\r\nUser-agent: *\nDisallow: /\n"), got[:300])
+        self.assertIn(hsts, got)
+        self.assertNotIn(b"\r\nserver:", got.lower())
+        got = ask("/api/healthz")
+        self.assertTrue(got.startswith(b"HTTP/1.1 404 ") and got.endswith(b"\r\n\r\nNot found.\n"), got[:300])
+        self.assertIn(hsts, got)
+        self.in_force({"SHARING_TLS": "off"})   # HTTPS_HSTS still on: plain HTTP never sends it
+        r = TestClient(sharing.sharing_app(main.app), base_url="http://share.example.test").get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("strict-transport-security", r.headers)
+
+    def test_e_healthy_needs_every_listener_started(self):
+        from server import __main__ as entry
+        up = mock.Mock(started=True, should_exit=False)   # weakened: a server's two flags alone
+        down = mock.Mock(started=False, should_exit=False)   # weakened: a server's two flags alone
+        self.assertTrue(entry.running(up))
+        self.assertTrue(entry.running(up, None, None), "neither HTTPS nor the sharing port opened")
+        self.assertTrue(entry.running(up, up, up))
+        self.assertFalse(entry.running(up, None, down), "the sharing port not listening yet")
+        self.assertFalse(entry.running(up, down, None))
+        self.assertFalse(entry.running(down, None, None))
+        self.assertFalse(entry.running(mock.Mock(started=True, should_exit=True), None, None), "stopping")   # weakened: as above
+
+    def test_f_its_thread_is_named_and_classified(self):
+        import threading
+        from server import __main__ as entry, diagnostic
+        ran = []
+        listener = mock.Mock(run=lambda: ran.append(threading.current_thread().name))   # weakened: stands in for a uvicorn server
+        up = mock.Mock(started=True, should_exit=False)   # weakened: a server's two flags alone
+        entry.serve_once_started(up, listener, poll=0.01, sharing=True).join(5)
+        entry.serve_once_started(up, listener, poll=0.01).join(5)
+        self.assertEqual(ran, ["sharing", "https"])
+        self.assertEqual(diagnostic.THREAD_NAMES["sharing"], "main")
+
+    def test_g_python_m_server_opens_it_once_start_up_is_done(self):
+        """As test_b7 for built-in HTTPS: the sharing port doesn't listen while the app's start-up is held at its
+        database step, then answers only what it serves, while the app's own port answers as before."""
+        import signal, socket, time
+        data = tempfile.mkdtemp(prefix="sanguity-sharing-start-")
+        self.addCleanup(shutil.rmtree, data, True)
+        for d in ("records", "keys", "build"):
+            os.makedirs(os.path.join(data, d))
+        port, sharing_port = free_port(), free_port()
+        env = {**os.environ, "SANGUITY_DATA": data, "SANGUITY_RECORDS": os.path.join(data, "records"),
+               "SANGUITY_BUILD": os.path.join(data, "build"), "SANGUITY_KEY_FILE": os.path.join(data, "keys", "data_key"),
+               "SANGUITY_LEGACY_WWW": os.path.join(data, "www"), "SANGUITY_WATCH_FILE": os.path.join(data, "watch", "daily.json"),
+               "SANGUITY_WATCH_KEYS": os.path.join(data, "watch-keys", "keys.json"), "HOST": "127.0.0.1", "PORT": str(port),
+               "SHARING_PORT": str(sharing_port), "SHARING_ADDRESS": self.ADDRESS}
+        flag = os.path.join(data, "start-up")
+        script = (   # the start-up's database step held until the test says go (as test_b7's)
+            "import os, runpy, sys, time\n"
+            "from server import db\n"
+            "init, flag = db.init, sys.argv[1]\n"
+            "def held():\n"
+            "    open(flag + '.reached', 'w').close()\n"
+            "    while not os.path.exists(flag + '.go'):\n"
+            "        time.sleep(0.05)\n"
+            "    init()\n"
+            "db.init = held\n"
+            "runpy.run_module('server', run_name='__main__', alter_sys=True)\n")
+        log_path = os.path.join(data, "log.txt")
+        with open(log_path, "w") as out:
+            proc = subprocess.Popen([sys.executable, "-c", script, flag], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
+
+        def stop():
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                try:
+                    proc.wait(20)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+        self.addCleanup(stop)
+
+        def ask(at, path, extra=""):
+            with socket.create_connection(("127.0.0.1", at), timeout=5) as s:
+                s.sendall(f"GET {path} HTTP/1.1\r\nHost: share.example.test\r\n{extra}Connection: close\r\n\r\n".encode())
+                got = b""
+                while (part := s.recv(65536)):
+                    got += part
+                return got
+        until = time.monotonic() + 90
+        while not os.path.exists(flag + ".reached"):
+            self.assertIsNone(proc.poll(), "the server stopped before its start-up")
+            self.assertLess(time.monotonic(), until, "the start-up's database step never reached")
+            time.sleep(0.1)
+        for _ in range(15):   # held there: nothing on the sharing port
+            with contextlib.closing(socket.socket()) as s:
+                s.settimeout(1)
+                self.assertNotEqual(s.connect_ex(("127.0.0.1", sharing_port)), 0, "it listens while the start-up runs")
+            time.sleep(0.1)
+        open(flag + ".go", "w").close()
+        until = time.monotonic() + 90
+        while True:
+            self.assertIsNone(proc.poll(), "the server stopped")
+            try:
+                got = ask(sharing_port, "/robots.txt")
+                break
+            except OSError:
+                self.assertLess(time.monotonic(), until, "the sharing port never answered once the start-up was done")
+                time.sleep(0.2)
+        self.assertTrue(got.startswith(b"HTTP/1.1 200 ") and got.endswith(b"User-agent: *\nDisallow: /\n"), got[:300])
+        self.assertNotIn(b"\r\nserver:", got.lower())
+        self.assertTrue(ask(sharing_port, "/api/healthz").endswith(b"\r\n\r\nNot found.\n"))
+        self.assertTrue(ask(port, "/api/healthz").startswith(b"HTTP/1.1 204 "), "the app's own port as before")
+        upgrade = "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+        self.assertTrue(ask(sharing_port, "/api/share/view", upgrade).startswith(b"HTTP/1.1 404 "),
+                        "no WebSocket: answered as a request, and refused")
+        with open(log_path, encoding="utf-8") as f:
+            self.assertIn(f"The sharing port is open on {sharing_port} (HTTP): only share links and calendar feeds answer "
+                          "there.", f.read())
+
+
 class SharingPort(unittest.TestCase):
     """(#1339, sharing-port 2) The sharing port's four settings, on Settings → Install → General → Sharing port."""
     c = None
