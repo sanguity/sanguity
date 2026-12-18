@@ -119,7 +119,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, possibly the same result or payment, dates that can't be right (answered there: **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, possibly the same result, payment or visit, dates that can't be right (answered there: **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.
@@ -708,7 +708,9 @@ app next starts a day on, as is an upload whose import was never started.
 ### Correcting records
 
 Portals get things wrong: an outpatient scan coded as a hospital stay, a visit filed on the wrong day, the same
-appointment twice. Owners and editors fix them in the event's panel (click it on the timeline): **Hide**,
+appointment twice. Sources → Waiting for you lists two visits from two imports that start the same minute with the
+same title, with **Merge…**, which opens the older one's panel with Merge with… and the other chosen, and **Not the
+same**. Owners and editors fix them in the event's panel (click it on the timeline): **Hide**,
 **Rename**, **Fix date**, **Not a hospital stay** (for stays) or **Merge with…** another event within a week, which
 folds that event into the open one: the open one keeps its own title, date and details, gains the details it was
 missing, and takes over the other's cost row. A lab draw merges only with another lab draw, and a lab result only

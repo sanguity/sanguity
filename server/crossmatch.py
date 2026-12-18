@@ -50,13 +50,16 @@ alone. copies() runs after it, on the copies of a result not linked (#825: the s
 imports or twice from one): each is given the one result's range and flag in the same way, and the page shows it once;
 two the person said aren't the same stay two results, each with its own (#833).
 
-Visits and claims, later. A visit from a C-CDA and the same visit from a FHIR sync could match on the same
-organisation, the same day and the same encounter type, and a claim could match a visit by date of service and
-provider. Neither is safe yet: visits have no shared code (an encounter type is free text in most exports), a day
-often holds two real visits at one clinic (a lab draw and an appointment), organisation names differ between sources
-("Maple Grove Clinic" and "MGC Family Medicine"), and a claim's date of service and billing provider are not the
-visit's own. A rule built on those would flag far more than it finds; it needs a shared identifier first (an
-encounter id carried by both sources, or a claim's link to its encounter, which some insurer APIs give, #92).
+Visits: only Waiting for you asks, and only in one strict case (look.same_visits, needs-a-look 3, owner decision
+2026-12-11): one kind of record among visit, stay, procedure and imaging, from two imports, starting at the same
+minute with titles alike once evened, offered with Merge… and Not the same, never merged by itself. Anything looser
+isn't safe: a visit from a C-CDA and the same visit from a FHIR sync could match on the same organisation, the same
+day and the same encounter type, but visits have no shared code (an encounter type is free text in most exports), a
+day often holds two real visits at one clinic (a lab draw and an appointment), and organisation names differ between
+sources ("Maple Grove Clinic" and "MGC Family Medicine"); a rule built on those would flag far more than it finds.
+Claims, later: a claim could match a visit by date of service and provider, but a claim's date of service and billing
+provider are not the visit's own; it needs a shared identifier first (an encounter id carried by both sources, or a
+claim's link to its encounter, which some insurer APIs give, #92).
 """
 import collections, json, re
 from datetime import datetime, timedelta, timezone
