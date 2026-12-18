@@ -40,8 +40,9 @@ M, else a check's number as "Check 1042".
 
 Never kept: address lines (A), cleared status (C), flags (F), split percentages (%), a category's class, a split's
 unchosen parts (their categories, memos and amounts), investment sections, every list, an account record's
-description, limit and balance, and of a run of 5 or more digits in an account's name any but its last four ("Giro
-…4471"). QIF holds no account numbers of its own, only the names people give their accounts.
+description, limit and balance, and of a run of 5 or more digits in an account's name (in any script, up to three
+other marks between them) any but its last four ("Giro …4471"). QIF holds no account numbers of its own, only the
+names people give their accounts.
 
 Source keys: "payments-qif:h:" + a hash of the date, payee, amount, account and memo, with the record's own total and
 memo, so a key is the same whatever is chosen and a later export overlapping an earlier one adds only what's new;
@@ -96,8 +97,8 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
           "December")
 # a date with an apostrophe before its year, as Quicken writes one ("3/2'26", "12/21'2020"), once its padding is out
 _APOSTROPHE = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})'([0-9]{1,2}|[0-9]{4})")
-# a run of 5 or more digits in an account's name, single spaces, hyphens, dots or slashes between them
-_LONG = re.compile(r"[0-9](?:[ ./-]?[0-9]){4,}")
+# a run of 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between them
+_LONG = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
 
 
 class TooMany(Exception):
@@ -277,9 +278,10 @@ def _dates(values, answer=None):
 
 
 def _account(name):
-    """An account's name as it's shown and kept: cleaned, then each run of 5 or more digits "…" and its last four
-    ("Giro 000123454471" is "Giro …4471")."""
-    masked = _LONG.sub(lambda m: "…" + "".join(c for c in m[0] if c.isdigit())[-4:], pay.clean(name, MAX_FIELD))
+    """An account's name as it's shown and kept: cleaned, then each run of 5 or more digits, in any script and with up
+    to three other marks between them, "…" and its last four ("Giro 000123454471" and "Card 4111 - 2222 - 3333 - 5678"
+    are "Giro …4471" and "Card …5678")."""
+    masked = _LONG.sub(lambda m: "…" + "".join(c for c in m[0] if c.isdecimal())[-4:], pay.clean(name, MAX_FIELD))
     return pay.clean(masked, pay.ACCOUNT_MAX)
 
 

@@ -909,12 +909,18 @@ class QifReading(unittest.TestCase):
                          ["Checking …4471", "Visa 0921", "HSA …2345", "Everyday Checking", "Card …5678", "Checking …6789", "Joint 2026", ""])
 
     def test_no_account_number_is_split_past_the_mask(self):
-        """A run of digits broken by what isn't a single space or hyphen (two spaces, a tab, a non-breaking space, dots
-        as an old Dutch account number writes them, slashes) is one number all the same: only its last four are shown."""
+        """A run of digits broken by up to three of what isn't a letter or a digit (two spaces, a tab, a non-breaking
+        space, dots as an old Dutch account number writes them, slashes, " - ", commas, underscores, en dashes), or
+        written in another script's digits (full-width, Arabic-Indic), is one number all the same: only its last four
+        are shown."""
         self.assertEqual([self.q._account(x) for x in ("Card 4111  2222  3333  5678", "Card 4111\t2222\t3333\t5678",
                                                        "Card 4111\u00a02222\u00a03333\u00a05678", "Giro 12.34.56.789",
-                                                       "Loan 12/34/56/78", "Savings\u200b 1234")],
-                         ["Card …5678", "Card …5678", "Card …5678", "Giro …6789", "Loan …5678", "Savings 1234"])
+                                                       "Loan 12/34/56/78", "Savings\u200b 1234",
+                                                       "Card 4111 - 2222 - 3333 - 5678", "Acct 000,123,454,471", "Sav 1234_5678_9012",
+                                                       "Sav 1234\u20135678\u20139012", "HSA \uff10\uff10\uff10\uff11\uff12\uff13\uff14\uff15\uff14\uff14\uff17\uff11",
+                                                       "HSA \u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669")],
+                         ["Card …5678", "Card …5678", "Card …5678", "Giro …6789", "Loan …5678", "Savings 1234",
+                          "Card …5678", "Acct …4471", "Sav …9012", "Sav …9012", "HSA …\uff14\uff14\uff17\uff11", "HSA …\u0666\u0667\u0668\u0669"])
         self.assertEqual(self.q._category("Medical:\u200b:Doctor"), ("Medical:Doctor", False), "a level that cleans to nothing is dropped")
 
     def test_dates_shaped(self):
