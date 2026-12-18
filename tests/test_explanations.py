@@ -93,27 +93,20 @@ NO_EXPLANATION |= {k: _NO_PAGE for k in ("1884-6", "6687-8", "48495-6")}
 # off the condition presets' labs A to M, 89 to 36 keys (owner OK 2026-12-18)
 KNOWN_MISSING = {
     "11253-2",
-    "13967-5",
     "17849-1",
     "20507-0",
     "2132-9",
-    "2142-8",
     "2500-7",
     "2502-3",
     "2701-1",
-    "2731-8",
-    "2777-1",
     "2842-3",
     "2857-1",
     "2889-4",
     "2890-2",
-    "2915-7",
     "29247-4",
     "2956-1",
-    "2986-8",
     "3013-0",
     "3053-6",
-    "30567-2",
     "3084-1",
     "3087-4",
     "31017-7",
@@ -133,6 +126,9 @@ KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
                         "Viral load", "Hepatitis", "Urine"}      # slice 8
 KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"}   # slice 7
+# (#1520 slice 6) common other codes of a lab this slice explains, each the same test and specimen as its entry says,
+# checked on the NLM's LOINC table: a series coded so finds the entry by that code alone (#1951)
+OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8"}
 P0, U0, T0 = (lambda d: d["panels"][0]), (lambda d: d["units"][0]), (lambda d: d["terms"][0])   # noqa: E731
 
 
@@ -588,6 +584,12 @@ class Coverage(unittest.TestCase):
         self.assertEqual(none, set(NO_EXPLANATION) & am)
         self.assertEqual(am & KNOWN_MISSING, set(), "none of the presets' labs A to M waits for slice 6")
         self.assertEqual(len(am) - len(none), 75)   # (owner OK 2026-12-18)
+
+    def test_slice_6s_other_codes_find_their_labs_entry(self):   # (#1520 slice 6, #1951) by the other code alone
+        for other, key in OTHER_CODES_6.items():
+            with self.subTest(other=other):
+                self.assertIsNotNone(explained("", key))
+                self.assertEqual(explained("", other), explained("", key))
 
     def test_coverage_of_panels_and_units(self):
         panels = set(common._aliases_file()["panels"])
