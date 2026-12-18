@@ -6140,6 +6140,165 @@ def payments_ofx_check(browser, base, cookies, check):
         db.close()
     return errs
 
+
+FIXTURE_QIF = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-qif", "quicken-categories", "export.qif")
+FIXTURE_QIF_DATES = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-qif", "card-dates-either-way", "card.qif")
+
+
+def payments_qif_check(browser, base, cookies, check):
+    """(#1164, finance 5) A Quicken export uploaded as a payments file, read by the real QIF importer: its first read
+    asks which categories are care (a parent with its subcategories first, those past the first eight behind Show
+    all), offers no payee words, and shows no investment, address or split memo; it fits at 320 px with text at 200 %
+    and at 1400 px, light and dark, with no serious axe finding; Medical ticked by keyboard, focus kept; read with it,
+    the transfers and the uncategorised left out; saved; Costs lists the six payments kept as "From a QIF file you
+    uploaded", in the row and its editor (paid with "Rewards Visa"), counts them as from a file in What you paid's
+    hint and the Paid for care tile, and says no "account", "bank" or "export" (#1163). Then a card's QIF file whose
+    dates could be read either way: its review asks how, nothing ticked and no dates given until it's answered, with
+    no serious axe finding, and read month first it keeps the two the words pick. On a profile of its own with one
+    payment typed in; removes the profile after. Returns the pages' script errors."""
+    from server import db as dbm1164, profiles as prof1164, records as rec1164
+    with open(FIXTURE_QIF, "rb") as f:
+        body = f.read()
+    with open(FIXTURE_QIF_DATES, "rb") as f:
+        dates = f.read()
+    db = dbm1164.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = prof1164.create_profile(db, "QIF 1164 (fictional)", owner_id=uid)
+    db.close()
+    ctx, pg, errs, iid = None, None, [], None
+    api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
+    card = last_card
+    WORDS = "a payments file you uploaded"
+    WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
+        for (const e of v.querySelectorAll('[aria-label], [data-tip], [title], .pop-text')) bits.push(e.getAttribute('aria-label') || '', e.getAttribute('data-tip') || '', e.getAttribute('title') || '', e.textContent);
+        const said = bits.join(' ').replace(/Sanguity doesn't connect to banks, cards or HSA accounts/g, '');
+        return [...new Set(said.match(/[^.]{0,40}\\b(accounts?|banks?|bank|export\\w*)\\b[^.]{0,20}/gi) || [])]; }"""
+    FORM = f"""(() => {{ const c = {card}, first = c.querySelector('.imp-choose-list');
+        return [c.querySelector('.imp-state')?.textContent || '', [...c.querySelectorAll('.imp-choose legend')].map(l => l.textContent),
+          first ? [...first.querySelectorAll('label')].map(l => l.textContent) : [], first?.querySelector('button')?.textContent || '',
+          [...c.querySelectorAll('.imp-choose input[type=checkbox]')].filter(b => b.checked).map(b => b.closest('label').textContent),
+          !!c.querySelector('.imp-choose-words'), c.querySelector('.imp-choose-lead')?.textContent || '', c.textContent]; }})()"""
+
+    def costs():   # Costs → What you paid, every day on file: [qif rows, the view's text, the Paid for care tile's line, the qif sum counted, as usd]
+        pg.goto(base + f"/index.html?profile={pid}")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        return pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
+            const rows = oopRows(), tile = [...document.querySelectorAll('#view-costs .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Paid for care');
+            const qif = paidRows().filter(r => r.type === 'pay' && r.src === 'qif' && r.counted && !r.premium).reduce((a, r) => a + r.counted, 0);
+            return [rows.filter(r => r.src === 'qif').map(r => [r.who, srcText(r)]), document.getElementById('view-costs').textContent,
+                    tile ? tile.querySelector('.delta')?.textContent || '' : null, Math.round(qif * 100) / 100, usd(qif)]; })()""")
+    try:   # the setup inside: a failure there still removes the profile
+        db = dbm1164.connect()
+        try:
+            with dbm1164.transaction(db):   # one payment typed in, so What you paid draws its hint and tile
+                rec1164.store(db, pid, {"source": "fictional", "events": [], "details": {}, "labs": [], "costs": [], "upcoming": [],
+                                        "outOfPocket": {"payments": [{"d": "2026-09-10", "payee": "Hillside Optometry (fictional)", "group": "Medical bills",
+                                                                      "amount": 20.0, "account": "Checking", "memo": "", "est": False, "key": "manual:q1164"}]}},
+                              "upload", fmt="sanguity")
+        finally:
+            db.close()
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+        ctx.add_cookies(cookies)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(base + f"/import.html?profile={pid}")
+        pg.wait_for_selector("#importer", state="visible", timeout=10000)
+        pg.set_input_files("#pickFiles", files=[{"name": "export.qif", "mimeType": "application/x-qif", "buffer": body}])
+        pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=30000)
+        form = pg.evaluate(FORM)
+        check("a Quicken export (#1164, finance 5): its first read, by the QIF importer itself, asks which categories are care, "
+              "each parent with its subcategories first, each with its count, those past the first eight behind Show all 10, nothing ticked, "
+              "no payee words, 13 transactions, and no investment, address or split memo anywhere on the card",
+              form[0] == "Choose what counts as care" and form[1] == ["Categories"]
+              and form[2] == ["Medical and its subcategories (6)", "Medical:Doctor (2)", "Medical:Pharmacy (2)", "Dining (1)", "Groceries (1)",
+                              "Housing and its subcategories (1)", "Housing:Rent (1)", "Medical:Dental (1)", "Medical:Vision (1)", "Salary (1)"]
+              and form[3] == "Show all 10" and form[4] == [] and form[5] is False and form[6].startswith("13 transactions, ")
+              and not any(x in form[7] for x in ("Brokerage", "INDEX FUND", "Harbor Road", "Springfield", "Weekly shop")), form[:7])
+        seen = []
+        for w, big, scheme in ((320, True, "light"), (1400, False, "dark")):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.emulate_media(color_scheme=scheme)
+            pg.evaluate(f"document.documentElement.style.fontSize = '{'200%' if big else ''}'")
+            pg.evaluate("window.scrollTo(0, 0)")
+            seen.append([w, big, scheme, pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+                         axe_check(pg, f"#1164 QIF form {w}px {scheme}")[0]])
+        pg.evaluate("document.documentElement.style.fontSize = ''")
+        pg.emulate_media(color_scheme="light")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…the QIF form fits at 320 px with text at 200 % and at 1400 px, and passes axe in light and dark",
+              all(x[3] and x[4] == [] for x in seen), seen)
+        pg.locator(".import-job").last.locator('label:has-text("Medical and its subcategories (6)") input').focus()
+        pg.keyboard.press("Space")
+        ticked = pg.evaluate("""(() => { const a = document.activeElement;
+            return [a.matches('input[type=checkbox]'), a.checked, a.closest('label')?.textContent || '']; })()""")
+        check("…Medical ticked by keyboard (Space), focus kept on its box", ticked == [True, True, "Medical and its subcategories (6)"], ticked)
+        pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+        pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
+        chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
+        check("…read with Medical: the review names it with its subcategories, six kept, the transfers and the one with no "
+              "category left out",
+              chosen == ["Read with your choice for QIF files: categories Medical and its subcategories. Change",
+                         "13 transactions read, 6 kept. 3 transfers and 1 with no category left out."], chosen)
+        pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
+        pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
+        iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
+        after = costs()
+        label = "From a QIF file you uploaded"
+        check("…saved: Costs lists the six payments kept, each From a QIF file you uploaded",
+              len(after[0]) == 6 and all(s == label for _, s in after[0])
+              and sorted(w for w, _ in after[0]) == ["CORNER PHARMACY (FICTIONAL)", "HARBOR MARKET (FICTIONAL)", "LAKESIDE CLINIC (FICTIONAL)",
+                                                     "LAKESIDE CLINIC (FICTIONAL)", "NORTHFIELD DENTAL (FICTIONAL)", "SUNRISE OPTICAL (FICTIONAL)"], after[0])
+        edit = pg.evaluate("""(() => { const row = oopRows().find(r => r.src === 'qif' && r.who === 'SUNRISE OPTICAL (FICTIONAL)');
+            paidState.open = oopKey(row); costState.view = 'paid'; renderCosts(); return document.getElementById('oopEdit')?.textContent || ''; })()""")
+        check("…a QIF payment's editor says where it came from and the account it was paid from, by its name",
+              "Where the number came from: from a QIF file you uploaded, paid with Rewards Visa" in edit, edit[:300])
+        # 40 + 12.50 + 95 + 18.40 + 36.20, less the clinic's 15 refund
+        check("…What you paid's hint names a payments file you uploaded, and the Paid for care tile counts the QIF payments as "
+              "from a file", WORDS in after[1] and after[3] == 187.1 and f"{after[4]} from a file" in (after[2] or ""),
+              [WORDS in after[1], after[2], after[3], after[4]])
+        said1163 = pg.evaluate(WORDS1163)
+        check("…no Costs text says “account”, “bank” or “export” with a QIF payment's editor open (#1163)", said1163 == [], said1163)
+        pg.goto(base + f"/import.html?profile={pid}")
+        pg.wait_for_selector("#importer", state="visible", timeout=10000)
+        jobs = pg.evaluate("document.querySelectorAll('.import-job').length")
+        pg.set_input_files("#pickFiles", files=[{"name": "card.qif", "mimeType": "application/x-qif", "buffer": dates}])
+        pg.wait_for_function(f"document.querySelectorAll('.import-job').length > {jobs} && {card}?.querySelector('.imp-choose')", timeout=30000)
+        asked = pg.evaluate(FORM)
+        axe = axe_check(pg, "#1164 QIF dates question")[0]
+        check("…a card's QIF file whose dates could be read either way: its review asks how first, each reading with its "
+              "count, nothing ticked, then the accounts or files and the payee words, no dates given, and no serious axe finding",
+              asked[0] == "Choose what counts as care"
+              and asked[1] == ["Dates such as 4/1/2026 mean", "Accounts or files where every payment is care", "Payees with these words"]
+              and asked[2] == ["1 April 2026, month first (7)", "4 January 2026, day first (7)"] and asked[4] == []
+              and asked[6].startswith("8 transactions. Which are care?") and axe == [], [asked[:7], axe])
+        pg.locator(".import-job").last.locator('label:has-text("1 April 2026, month first (7)") input').click()
+        pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+        pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
+        chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
+        check("…read month first with the words: the review says how its dates were read, two kept",
+              chosen == ["Read with your choice for QIF files: dates such as 4/1/2026 mean 1 April 2026, month first; words clinic, lab. Change",
+                         "8 transactions read, 2 kept."], chosen)
+    except Exception as e:
+        check("the QIF file check (#1164) ran", False, stopped(e))
+    finally:
+        try:
+            if pg:
+                for j in api(f"profiles/{pid}/jobs?state=preview")[1]:
+                    api(f"profiles/{pid}/jobs/{j['id']}/discard", "POST")
+                if iid:
+                    api(f"profiles/{pid}/imports/{iid}/undo", "POST")
+                api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
+        except Exception:
+            pass
+        if ctx:
+            ctx.close()
+        db = dbm1164.connect()
+        prof1164.delete_profile(db, pid)
+        db.close()
+    return errs
+
 def lab_matches_check(browser, base, cookies, check):
     """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
     on profile 1: Keep separate left beside a test a review offered is saved like a match and listed here; Add a match
@@ -51303,6 +51462,8 @@ def main():
             # #1164 (finance 4): an OFX download chosen from by account, saved, and labelled in Costs
             errs1164o = payments_ofx_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1164, OFX)", not errs1164o, errs1164o)
+            errs1164q = payments_qif_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1164, QIF)", not errs1164q, errs1164q)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)
