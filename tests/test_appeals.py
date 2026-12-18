@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, db as dbm, main, profiles as prof   # noqa: E402
+from server import accounts, appeals, atrest, calendar, db as dbm, main, profiles as prof   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -93,6 +93,247 @@ class Step(unittest.TestCase):
         self.assertEqual(x("SELECT created_by, created_name FROM claim_appeals").fetchone(), (None, "ines"))
         x("DELETE FROM profiles WHERE id=2")
         self.assertEqual(x("SELECT COUNT(*) FROM claim_appeals").fetchone()[0], 0, "a profile takes its appeals")
+
+
+# ---------------------------------------------------------------- the rules, the checks and the dates (pure)
+
+def b(**kw):
+    return appeals.check({"claim": "fict:CL-1", **kw})
+
+
+H72 = "72h"
+_ACA = {"before": 30, "after": 60, "urgent": H72}
+_MA = {"before": 30, "after": 60, "drug": 7, "urgent": H72}
+_PD = {"before": 7, "after": 14, "urgent": H72}
+_PD_ALJ = {"before": 90, "after": 90, "urgent": 10}
+RULES = {   # a copy of appeals.RULES: a change there is a change here, with its source
+    "aca": {"internal": ((180, "days"), _ACA, "external"), "internal2": (None, _ACA, "external"),
+            "external": ((4, "months"), {"before": 45, "after": 45, "urgent": H72}, None)},
+    "medicare": {"redetermination": ((120, "days"), 60, "reconsideration"), "reconsideration": ((180, "days"), 60, "alj"),
+                 "alj": ((60, "days"), 90, "council"), "council": ((60, "days"), 90, "court"), "court": ((60, "days"), None, None)},
+    "ma": {"plan": ((60, "days"), _MA, "ire"), "ire": (None, _MA, "alj"), "alj": ((60, "days"), None, "council"),
+           "council": ((60, "days"), None, "court"), "court": ((60, "days"), None, None)},
+    "partd": {"redetermination": ((60, "days"), _PD, "ire"), "ire": ((60, "days"), _PD, "alj"), "alj": ((60, "days"), _PD_ALJ, "council"),
+              "council": ((60, "days"), _PD_ALJ, "court"), "court": ((60, "days"), None, None)},
+    "other": {"internal": ("own", "own", "external"), "internal2": ("own", "own", "external"), "external": ("own", "own", None)},
+}
+SOURCES = [   # (level, its source, on its RULES line)
+    ("internal", "45 CFR 147.136(b)(2)(i): 29 CFR 2560.503-1(h)(3)(i), (i)(2)(i)-(iii)"),
+    ("external", "45 CFR 147.136(c), (d)"),
+    ("redetermination", "42 CFR 405.942(a), 405.950(a)"),
+    ("reconsideration", "42 CFR 405.962(a), 405.970(a)"),
+    ("alj", "42 CFR 405.1002(a), 405.1014(c), 405.1016(a)"),
+    ("council", "42 CFR 405.1102(a), 405.1100(c)"),
+    ("court", "42 CFR 405.1130, 405.1136(c)"),
+    ("plan", "42 CFR 422.582(b), 422.590(a)-(c), (e)"),
+    ("ire", "42 CFR 422.590(a)(2), (b)(2), (c)(2), 422.592(a); Medicare.gov, Medicare health plans"),
+    ("alj", "42 CFR 422.602(b)"),
+    ("council", "42 CFR 422.608 (applies 405.1102)"),
+    ("court", "42 CFR 422.612 (applies 405.1130-405.1136); Medicare.gov"),
+    ("redetermination", "42 CFR 423.582(b), 423.590(a), (b), (d)"),
+    ("ire", "42 CFR 423.600(a), (d)"),
+    ("alj", "42 CFR 423.2002(a), (d), 423.2016(a), (b)"),
+    ("council", "42 CFR 423.2102(a), 423.2100(c), (d)"),
+    ("court", "Medicare.gov, Medicare drug plans"),
+]
+JUDGING = re.compile(r"should|must|deadline", re.I)
+
+
+class Rules(unittest.TestCase):
+    def test_the_rules_are_pinned_with_their_sources(self):
+        self.assertEqual(appeals.RULES, RULES)
+        self.assertEqual(appeals.CARE, {"aca": ("before", "after", "urgent"), "medicare": (), "ma": ("before", "after", "drug", "urgent"),
+                                        "partd": ("before", "after", "urgent"), "other": ()})
+        self.assertEqual(appeals.FIRST, {"aca": "internal", "other": "internal", "medicare": "redetermination", "ma": "plan",
+                                         "partd": "redetermination"})
+        self.assertEqual(appeals.RECEIPT, {"medicare": 5, "ma": 5, "partd": 5})
+        self.assertEqual(set(appeals.RULES), set(appeals.RULE_SAID))
+        self.assertEqual(set(appeals.RULES), {"aca", "medicare", "ma", "partd", "other"})
+        for rule, levels in appeals.RULES.items():
+            for level, (_, _, nxt) in levels.items():
+                if nxt is not None:
+                    self.assertIn(nxt, levels, (rule, level))
+                    self.assertIn(nxt, appeals.NEXT_LEAD, (rule, level))
+        with open(os.path.join(ROOT, "server", "appeals.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertEqual(len(SOURCES), 17)
+        for level, cite in SOURCES:
+            self.assertRegex(src, re.compile(rf'^\s+"{level}": .*#.*{re.escape(cite)}', re.M), (level, cite))
+        for w in [*appeals.RULE_SAID.values(), *appeals.NEXT_LEAD.values(), appeals.FILE_BY, appeals.DUE_BY, appeals.PLAN_SENDS]:
+            self.assertNotRegex(w, JUDGING, "no word judges")
+
+    def test_what_is_refused(self):
+        B = {"claim": "fict:CL-1", "care": "after"}
+        decided = {**B, "status": "decided", "filed": "2026-04-02", "decided": "2026-05-01"}
+        other = {"claim": "fict:CL-1", "rule": "other"}
+        cases = [
+            ([], "There's nothing to save."),
+            ({**B, "docs": []}, "An appeal keeps no “docs”."),
+            ({**B, "of": "bill"}, "An appeal is of a claim."),
+            ({"care": "after"}, appeals.SAY_CLAIM), ({**B, "claim": ""}, appeals.SAY_CLAIM),
+            ({**B, "claim": "x" * 4001}, appeals.SAY_CLAIM), ({**B, "claim": 5}, appeals.SAY_CLAIM),
+            ({**B, "rule": "hipaa"}, appeals.RULE_WORDS),
+            ({**B, "level": "ire"}, "Pick a level the rule you picked has."),
+            ({**B, "rule": "medicare", "care": None, "level": "plan"}, "Pick a level the rule you picked has."),
+            ({**B, "status": "lost"}, "The status is drafting, sent, decided or withdrawn."),
+            ({"claim": "k"}, "Pick what the care is."),
+            ({**B, "rule": "medicare"}, "The rule you picked has no choice of care."),
+            ({**B, "rule": "partd", "care": "drug"}, "Pick a choice of care the rule you picked has."),
+            ({**B, "denied": "3/3/2026"}, "Give the denial notice's date as a date (YYYY-MM-DD)."),
+            ({**B, "filed": "2026-02-30"}, "The day it was sent isn't a day on the calendar."),
+            ({**B, "decided": "2201-01-01"}, "Give the decision's date as a day from 1900 to 2200."),
+            ({**B, "status": "sent"}, "Give the day it was sent."),
+            ({**B, "denied": "2026-03-03", "filed": "2026-03-02"}, "The day it was sent is before the denial notice's date."),
+            ({**B, "status": "decided", "filed": "2026-04-02"}, "Give the decision's date."),
+            ({**B, "filed": "2026-04-02", "decided": "2026-04-01"}, "The decision's date is before the day it was sent."),
+            (decided, "Say what was decided."),
+            ({**decided, "outcome": "won"}, "The outcome is approved, partly approved or upheld."),
+            ({**B, "prev": True}, appeals.NO_PREV), ({**B, "prev": 0}, appeals.NO_PREV), ({**B, "prev": "1"}, appeals.NO_PREV),
+            ({**B, "amount": -1}, "The amount in question is from $0 to $10,000,000."),
+            ({**B, "amount": "abc"}, "The amount in question isn't an amount."),
+            ({**B, "ref": 5}, "The plan's reference is text."),
+            ({**B, "ref": "r" * 101}, "The plan's reference is at most 100 characters."),
+            ({**B, "note": "n" * 2001}, "The note is at most 2,000 characters."),
+            *(({**other, "days": d}, appeals.OWN_DAYS) for d in ({"file": 0}, {"file": 366}, {"file": True}, {"weeks": 2}, "45")),
+            # (an export's lists and objects where words go: said, never a TypeError)
+            ({**B, "rule": ["aca"]}, appeals.RULE_WORDS), ({**B, "level": ["internal"]}, "Pick a level the rule you picked has."),
+            ({**B, "status": ["sent"]}, "The status is drafting, sent, decided or withdrawn."),
+            ({**B, "care": ["after"]}, "Pick a choice of care the rule you picked has."),
+            ({**decided, "outcome": ["upheld"]}, "The outcome is approved, partly approved or upheld."),
+            ({**B, "amount": {"usd": 5}}, "The amount in question isn't an amount."),
+        ]
+        for fields, said in cases:
+            with self.subTest(fields=fields):
+                with self.assertRaises(appeals.AppealError) as got:
+                    appeals.check(fields)
+                self.assertEqual(str(got.exception), said)
+                self.assertNotIsInstance(got.exception, appeals.NotHere)
+
+    def test_what_is_kept(self):
+        self.assertEqual(b(care="after", denied="2026-03-03"),
+                         {"of": "claim", "claim": "fict:CL-1", "rule": "aca", "level": "internal", "status": "drafting", "care": "after",
+                          "days": None, "outcome": None, "denied": "2026-03-03", "filed": None, "decided": None, "prev": None, "amount": None,
+                          "ref": None, "note": None})
+        self.assertIsNone(b(care="after", status="sent", filed="2026-04-02", outcome="upheld")["outcome"], "only a decided one has one")
+        self.assertIsNone(b(care="after", days={"file": 45})["days"], "own days only under rule other")
+        got = b(rule="other", days={"file": 45})
+        self.assertEqual((got["days"], got["care"]), ({"file": 45, "decide": None}, None))
+        self.assertEqual(b(care="after", amount="1,240.00")["amount"], 1240.0)
+        got = b(care="after", ref="  AP-1  ", note="")
+        self.assertEqual((got["ref"], got["note"]), ("AP-1", None))
+        got = b(rule="medicare")
+        self.assertEqual((got["level"], got["care"]), ("redetermination", None))
+
+
+def said(rule):
+    return appeals.RULE_SAID[rule]
+
+
+def day(what, d, lead, why):
+    return {"what": what, "day": d, "lead": lead, "why": why}
+
+
+class Dates(unittest.TestCase):
+    def test_aca(self):
+        aca, due = said("aca"), appeals.due
+        self.assertEqual(due(b(care="after", denied="2026-03-03")), day("file", "2026-08-30", "File by", f"180 days from the denial: {aca}"))
+        sent = lambda care: due(b(care=care, status="sent", filed="2026-04-02"))   # noqa: E731
+        self.assertEqual(sent("before"), day("decide", "2026-05-02", "Decision due by", f"30 days from when you sent it: {aca}"))
+        self.assertEqual(sent("after"), day("decide", "2026-06-01", "Decision due by", f"60 days from when you sent it: {aca}"))
+        self.assertEqual(sent("urgent"), day("decide", "2026-04-05", "Decision due by", f"72 hours from when you sent it: {aca}"))
+        decided = lambda outcome, status="decided": b(care="after", status=status, filed="2026-04-02", decided="2026-06-20", outcome=outcome)   # noqa: E731
+        nxt = day("next", "2026-10-20", "Ask for external review by", f"4 months from the decision: {aca}")
+        self.assertEqual(due(decided("upheld")), nxt)
+        self.assertEqual(due(decided("partly")), nxt)
+        self.assertIsNone(due(decided("approved")))
+        self.assertIsNone(due(decided(None, "withdrawn")))
+        self.assertEqual((appeals.next_level(decided("upheld")), appeals.next_level(decided("approved"))), ("external", None))
+        ext = lambda **kw: due(b(care="after", level="external", **kw))   # noqa: E731
+        self.assertEqual(ext(denied="2026-01-31"), day("file", "2026-05-31", "File by", f"4 months from the decision: {aca}"))
+        self.assertEqual(ext(denied="2026-10-31"), day("file", "2027-02-28", "File by", f"4 months from the decision: {aca}"))
+        self.assertEqual(ext(status="sent", filed="2026-11-01"), day("decide", "2026-12-16", "Decision due by", f"45 days from when you sent it: {aca}"))
+        self.assertEqual(due(b(care="urgent", level="external", status="sent", filed="2026-11-01")),
+                         day("decide", "2026-11-04", "Decision due by", f"72 hours from when you sent it: {aca}"))
+        self.assertIsNone(due(b(care="after", level="internal2", denied="2026-03-03")), "plans differ: no file-by of the rule's own")
+        self.assertIsNone(ext(status="decided", filed="2026-11-01", decided="2026-12-01", outcome="upheld"))
+        self.assertIsNone(due(b(care="after")), "drafting, with no denial notice's date")
+
+    def test_own_days(self):
+        own = lambda **kw: b(rule="other", days={"file": 45, "decide": 20}, **kw)   # noqa: E731
+        self.assertEqual(appeals.due(own(denied="2026-03-03")), day("file", "2026-04-17", "File by", "45 days from the denial: your own days"))
+        self.assertEqual(appeals.due(own(status="sent", filed="2026-04-02")),
+                         day("decide", "2026-04-22", "Decision due by", "20 days from when you sent it: your own days"))
+        self.assertEqual(appeals.due(own(status="decided", filed="2026-04-02", decided="2026-05-01", outcome="upheld")),
+                         day("next", "2026-06-15", "Ask for external review by", "45 days from the decision: your own days"))
+        self.assertIsNone(appeals.due(b(rule="other", days={"decide": 20}, denied="2026-03-03")))
+
+    def test_original_medicare(self):
+        om = said("medicare")
+        m = lambda level, **kw: appeals.due(b(rule="medicare", level=level, **kw))   # noqa: E731
+        got = lambda n, of: f"{n} days after you got the {of}, taken as 5 days after its date: {om}"   # noqa: E731
+        self.assertEqual(m("redetermination", denied="2026-03-03"), day("file", "2026-07-06", "File by", got(120, "denial")))
+        self.assertEqual(m("redetermination", status="sent", filed="2026-03-03"),
+                         day("decide", "2026-05-02", "Decision due by", f"60 days from when you sent it: {om}; their count starts when they get it"))
+        self.assertEqual(m("reconsideration", denied="2026-03-03"), day("file", "2026-09-04", "File by", got(180, "decision")))
+        self.assertEqual(m("reconsideration", denied="2026-08-31"), day("file", "2027-03-04", "File by", got(180, "decision")))
+        for level in ("alj", "council", "court"):
+            self.assertEqual(m(level, denied="2026-03-03"), day("file", "2026-05-07", "File by", got(60, "decision")), level)
+        for level in ("alj", "council"):
+            self.assertEqual(m(level, status="sent", filed="2026-03-03"),
+                             day("decide", "2026-06-01", "Decision due by", f"90 days from when you sent it: {om}; their count starts when they get it"), level)
+        self.assertIsNone(m("court", status="sent", filed="2026-03-03"))
+        self.assertEqual(m("redetermination", denied="2028-02-01")["day"], "2028-06-05", "the leap day counted")
+
+    def test_medicare_advantage(self):
+        ma, theirs = said("ma"), "; their count starts when they get it"
+        m = lambda level, **kw: appeals.due(b(rule="ma", level=level, **kw))   # noqa: E731
+        self.assertEqual(m("plan", care="after", denied="2026-03-03"),
+                         day("file", "2026-05-07", "File by", f"60 days after you got the denial, taken as 5 days after its date: {ma}"))
+        for care, d in (("before", "2026-04-02"), ("after", "2026-05-02"), ("drug", "2026-03-10")):
+            n = {"before": 30, "after": 60, "drug": 7}[care]
+            self.assertEqual(m("plan", care=care, status="sent", filed="2026-03-03"),
+                             day("decide", d, "Decision due by", f"{n} days from when you sent it: {ma}{theirs}"), care)
+        self.assertEqual(m("plan", care="urgent", status="sent", filed="2026-03-03"),
+                         day("decide", "2026-03-06", "Decision due by", f"72 hours from when you sent it: {ma}{theirs}"))
+        self.assertEqual(m("ire", care="after", denied="2026-03-03"), day("file", None, appeals.PLAN_SENDS, ""))
+        self.assertEqual(m("ire", care="after", status="sent", filed="2026-03-03"),
+                         day("decide", "2026-05-02", "Decision due by", f"60 days from when your plan sent it on: {ma}{theirs}"))
+        up = b(rule="ma", level="plan", care="after", status="decided", filed="2026-03-03", decided="2026-04-01", outcome="upheld")
+        self.assertEqual(appeals.due(up), day("next", None, appeals.PLAN_SENDS, ""))
+        self.assertEqual(appeals.next_level(up), "ire")
+        self.assertEqual(m("alj", care="after", denied="2026-03-03")["day"], "2026-05-07")
+        self.assertIsNone(m("alj", care="after", status="sent", filed="2026-03-03"))
+
+    def test_part_d(self):
+        pd = said("partd")
+        m = lambda level, care="after", **kw: appeals.due(b(rule="partd", level=level, care=care, **kw))   # noqa: E731
+        for care, d in (("before", "2026-03-10"), ("after", "2026-03-17"), ("urgent", "2026-03-06")):
+            self.assertEqual(m("redetermination", care, status="sent", filed="2026-03-03")["day"], d, care)
+        self.assertEqual(m("redetermination", denied="2026-03-03")["day"], "2026-05-07")
+        self.assertEqual(m("alj", "before", status="sent", filed="2026-03-03")["day"], "2026-06-01")
+        self.assertEqual(m("alj", "urgent", status="sent", filed="2026-03-03"),
+                         day("decide", "2026-03-13", "Decision due by", f"10 days from when you sent it: {pd}; their count starts when they get it"))
+        self.assertEqual(m("court", denied="2026-03-03")["day"], "2026-05-07")
+        self.assertIsNone(m("court", status="sent", filed="2026-03-03"))
+
+    def test_chaining(self):
+        decided = lambda rule, level, outcome="upheld", **kw: b(rule=rule, level=level, status="decided", filed="2026-04-02",   # noqa: E731
+                                                                 decided="2026-05-01", outcome=outcome, **kw)
+        red = decided("medicare", "redetermination")
+        want = day("next", "2026-11-02", "Ask for a reconsideration by",
+                   "180 days after you got the decision, taken as 5 days after its date: the Original Medicare rule you picked")
+        self.assertEqual(appeals.due(red), want)
+        self.assertEqual(appeals.due(b(rule="medicare", level="reconsideration", denied="2026-05-01"))["day"], want["day"],
+                         "the next level made from it gives the same day")
+        court = decided("medicare", "court")
+        self.assertEqual((appeals.due(court), appeals.next_level(court)), (None, None))
+        got = appeals.due(decided("ma", "ire", care="after"))
+        self.assertEqual((got["lead"], got["day"]), ("Ask for a hearing by", "2026-07-05"))
+        got = appeals.due(decided("partd", "council", "partly", care="after"))
+        self.assertEqual((got["lead"], got["day"]), ("Ask a federal court to review it by", "2026-07-05"))
+        with calendar.any_day():   # (an export's row, typed before dates were held to the calendar's)
+            late = appeals.check({"claim": "k", "rule": "medicare", "denied": "9999-12-01"})
+        self.assertEqual(appeals.due(late)["day"], "9999-12-31", "past the calendar's end: its last day, never an error")
 
 
 if __name__ == "__main__":
