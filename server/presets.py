@@ -244,7 +244,7 @@ FAMILY = re.compile(r"(?<![a-z0-9])(?:family history|fhx)(?![a-z0-9])")   # some
 NOT_YET = re.compile(r"(?<![a-z0-9])(?:not|without|never|no|failed(?: to)?)"
                      r"(?:\s+(?:yet|having|have|has|been|achieved?|achieving|attained|reached|in|a|complete|full|partial|or|sustained|early|to))*"
                      r"\s+remission(?![a-z0-9])")
-PAST = re.compile(r"(?<![a-z0-9])(?:remission|history of|h/o|hx of|resolved|status post|s/p)(?![a-z0-9])")
+PAST = re.compile(r"(?<![a-z0-9])(?:remission|history of|h/o|hx|resolved|status post|s/p)(?![a-z0-9])")
 ICD_FAMILY, ICD_PAST = ("Z80", "Z81", "Z82", "Z83", "Z84"), ("Z85", "Z86", "Z87", "Z92", "Z94", "Z98")
 # every ICD-10-CM code whose title says in remission (FY2026 and FY2027, checked against CDC's code files): the
 # lymphomas' fifth character A (C84.7's B: its A is a site), C86, C88 and C90-C95's fifth character 1, type 2
