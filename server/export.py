@@ -1021,7 +1021,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         if to is not None and (to == aid or (appeals.get(db, pid, to) or {}).get("claim") != body["claim"]):
             to = None
         if to is not None:
-            db.execute("UPDATE claim_appeals SET body=? WHERE id=?", (_enc({**body, "prev": to}), aid))
+            db.execute("UPDATE claim_appeals SET body=? WHERE id=? AND profile_id=?", (_enc({**body, "prev": to}), aid, pid))
     # (visit-prep 8) visit prep, its references to the journal and follow-ups through idmap; Only me items only for owner.
     # (fix round 1, I2) one person's own file never fails the import: a group that can't be loaded is left out and
     # counted ("prepOwn_left"), for its owner alone to be told (jobs._save)
