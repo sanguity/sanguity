@@ -402,6 +402,19 @@ class Flags(unittest.TestCase):
         got, _ = whats_new.flagged({"imports": {}, "events": [], "labs": both}, RCFG, {7, 8}, T)
         self.assertEqual([(e["series"], e["imp"]) for e in got], [("Platelets", 7)])
 
+    def test_on_a_lab_day_while_any_copy_is(self):   # (review M2) as summary._series: listed from the oldest import holding it
+        k = lambda i, gone: {"name": "Potassium", "unit": "mmol/L", "imp": i, **({"unlisted": {"0": 1}} if gone else {}),   # noqa: E731
+                             "pts": [[D, 6, 3.5, 5.1, "H", "6"]]}
+        data = {"imports": {}, "events": [], "labs": [k(7, True), k(8, False)]}   # 7's lab event hidden by hand, 8's not
+        self.assertFalse(summary._series(data, RCFG)["Potassium"]["pts"][0]["unlisted"])
+        for ids in ({7, 8}, None):
+            got, _ = whats_new.flagged(data, RCFG, ids, T)
+            self.assertEqual([(e["series"], e["imp"]) for e in got], [("Potassium", 7)], ids)
+        self.assertEqual(whats_new.flagged(data, RCFG, {8}, T)[0], [], "7 has it, and 7 isn't new")
+        both = {**data, "labs": [k(7, True), k(8, True)]}   # every copy's hidden: on no lab day
+        self.assertTrue(summary._series(both, RCFG)["Potassium"]["pts"][0]["unlisted"])
+        self.assertEqual(whats_new.flagged(both, RCFG, {7, 8}, T)[0], [])
+
     def test_one_import_holding_a_result_twice_lists_it_once(self):   # (review I1) as the page and the visit summary show it
         pt = [D, 470, 150, 450, "H", "470"]
         for labs in ([{"name": "Platelets", "unit": "K/uL", "panel": panel, "imp": NEW, "pts": [pt]} for panel in ("CBC", "Other")],   # under two panels
