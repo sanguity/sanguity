@@ -37366,6 +37366,144 @@ def main():
             check("…an answer with no day shows none, not Jan 1, 1970 (review M3)",
                   no_day == [["Imported answer (fictional)", "Ask again: Imported answer (fictional)"]], no_day)
             drop_profile([page], pidL, pidE)
+            # (needs-a-look 3, #1671) the same visit twice: two FHIR files, each with one Encounter of other ids (so two
+            # records) at 9:30 on Dec 3, 2026, titled alike, in a profile of its own (dropped after): Possibly the same
+            # lists it with Merge… and Not the same; Not the same by keyboard, Your answers, its Undo; a pair answered in
+            # another tab meanwhile; 375 px and axe; Merge… opening the records page with the older import's record in
+            # the drawer, its Merge with… open and the other chosen; axe on that; Escape asking nothing; Save; and the
+            # other record gone, no form
+            page.goto(base + "/sources.html#upload")
+            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            pidV = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Visit twice (fictional)'})}).then(r => r.json()).then(j => j.id)")
+            page.goto(base + f"/sources.html?profile={pidV}#upload")
+            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            for x_v in ("a", "b"):
+                bundle_v = {"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {
+                    "resourceType": "Encounter", "id": f"look3-{x_v}", "status": "finished", "class": {"code": "AMB"},
+                    "type": [{"text": "Oncology follow-up (fictional)"}],
+                    "period": {"start": "2026-12-03T09:30:00-05:00", "end": "2026-12-03T10:00:00-05:00"}}}]}
+                n_v = js("document.querySelectorAll('#importer .import-job').length")
+                page.set_input_files("#pickFiles", files=[{"name": f"visit-look3-{x_v}.json", "mimeType": "application/json",
+                                                           "buffer": json.dumps(bundle_v).encode()}])
+                c_v = f"document.querySelectorAll('#importer .import-job')[{n_v}]"
+                page.wait_for_function(f"/^Ready to import/.test({c_v}?.textContent)", timeout=30000)
+                js(f"{c_v}.querySelector('.imp-actions .primary').click()")
+                page.wait_for_function(f"/^Imported/.test({c_v}.textContent)", timeout=30000)
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            pairV = js(f"fetch('api/profiles/{pidV}/look', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.same[0])")
+            aV, bV = pairV["a"]["event"], pairV["b"]["event"]
+            # the row
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidV}#waiting")
+            page.wait_for_function("!document.getElementById('lookSame').hidden", timeout=15000)
+            row_v = js(f"[{ROWS_LOOK}('#lookSame'), document.querySelector('#lookSame h2').textContent]")
+            check("(needs-a-look 3, #1671) the same visit from two imports, the same minute and title: Possibly the same (1) lists it, with Merge… and Not the same",
+                  pairV["kind"] == "visit" and row_v[1] == "Possibly the same (1)" and len(row_v[0]) == 1
+                  and row_v[0][0][0].startswith("Oncology follow-up (fictional), ") and row_v[0][0][1].startswith("Visit · from “")
+                  and "” and from “" in row_v[0][0][1] and row_v[0][0][2] == ["Merge…", "Not the same"], [pairV, row_v])
+            # Not the same, by keyboard: the row goes, the toast says so, focus on the group's title; Your answers says so
+            not_v = f"#lookSame li[data-ref='{pairV['ref']}'] button:text-is('Not the same')"
+            page.focus(not_v)
+            page.keyboard.press("Enter")
+            page.wait_for_function(f"!document.querySelector('#lookSame li[data-ref=\"{pairV['ref']}\"]') && "
+                                   "[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent === 'Noted: not the same; not asked again.')", timeout=10000)
+            gone_v = js("""[document.activeElement === document.getElementById('groupTitle'), document.getElementById('lookSame').hidden,
+                [...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()]""")
+            js("(d => { if (!d.open) d.querySelector('summary').click(); })(document.getElementById('lookSaid'))")
+            page.wait_for_function("document.getElementById('lookSaid').open && !!document.querySelector('#lookSaid li[data-mark]')", timeout=5000)
+            said_v = js(SAID_LOOK)
+            check("…Not the same, by keyboard: the row goes, the toast says so, focus on the group's title, Your answers (1) says “Said the two aren't the same” with Ask again",
+                  gone_v == [True, True, "Noted: not the same; not asked again."] and said_v[:2] == ["Your answers (1)", True] and len(said_v[2]) == 1
+                  and said_v[2][0][0].startswith("Oncology follow-up (fictional), ") and said_v[2][0][1].startswith("Said the two aren't the same")
+                  and said_v[2][0][2] == ["Ask again"], [gone_v, said_v])
+            # the toast's Undo brings it back
+            page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+            page.wait_for_function(f"!!document.querySelector('#lookSame li[data-ref=\"{pairV['ref']}\"]') && document.getElementById('lookSaid').hidden", timeout=10000)
+            check("…its Undo brings it back", js("document.querySelector('#lookSame h2').textContent") == "Possibly the same (1)")
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # a stale answer: the pair answered in another tab meanwhile, then Not the same pressed here
+            seen_v = len(problems)
+            other_v = js(f"""fetch('api/profiles/{pidV}/look/marks', {{method: 'POST', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{ref: '{pairV["ref"]}', kind: 'not_same_visit'}})}}).then(r => r.json().then(j => [r.status, j.id]))""")
+            page.click(not_v)
+            page.wait_for_function("document.getElementById('lookMsg').textContent !== ''", timeout=10000)
+            stale_v = js(f"""[document.getElementById('lookMsg').textContent, document.getElementById('lookMsg').classList.contains('bad'),
+                !!document.querySelector('#lookSame li[data-ref="{pairV["ref"]}"]')]""")
+            problems[seen_v:] = [x for x in problems[seen_v:] if not re.search(r"HTTP 409: \S+/api/profiles/%d/look/marks$|status of 409 \(Conflict\)" % pidV, x)]   # refused on purpose: that was the point
+            js(f"fetch('api/profiles/{pidV}/look/marks/{other_v[1]}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            check("…a pair answered in another tab meanwhile: the status line says to reload the page, the row kept",
+                  other_v[0] == 201 and "Reload the page" in stale_v[0] and stale_v[1:] == [True, True], [other_v, stale_v])
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidV}#waiting")
+            page.wait_for_function("!document.getElementById('lookSame').hidden", timeout=15000)
+            # at 375 px it fits, its buttons under its words; axe in light and dark, at 1400 and 375 px
+            theme_v = js("document.documentElement.dataset.theme || null")
+            bad_v, serious_v = [], []
+            for width in (1400, 375):
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                settle(300)
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    if width < 400:
+                        bad_v += phone_fits(page, f"Waiting for you, a visit twice ({theme})")
+                    serious_v += axe_check(page, f"Waiting for you, a visit twice, at {width} px ({theme})")[0]
+                if width < 400:
+                    bad_v += js("""[...document.querySelectorAll('#lookSame .src-wait-row')].filter(li => li.querySelector('.src-wait-acts'))
+                        .filter(li => li.querySelector('.src-wait-acts').getBoundingClientRect().top < li.querySelector('.src-wait-t').getBoundingClientRect().bottom - 1)
+                        .map(li => 'buttons beside the words: ' + li.querySelector('b').textContent)""")
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_v)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("…the visit row fits 375 px, its buttons under its words, and passes axe-core's WCAG A and AA rules at 1400 and 375 px, light and dark",
+                  not bad_v and not serious_v, (bad_v + serious_v)[:6])
+            # Merge…: the records page, the older import's record in the drawer, its Merge with… open, the other chosen
+            page.click(f"#lookSame li[data-ref='{pairV['ref']}'] button:text-is('Merge…')")
+            page.wait_for_function("!location.pathname.endsWith('/sources.html') && typeof drawer !== 'undefined' && drawer.classList.contains('open')"
+                                   " && !!document.querySelector('#dbody .edit-form select')", timeout=20000)
+            MERGE_V = """(s => [location.hash, PROFILE.id, state.selEv, s?.value, document.activeElement === s,
+                document.querySelector('#dbody .edit-form label > span')?.textContent])(document.querySelector('#dbody .edit-form select'))"""
+            merge_v = js(MERGE_V)
+            check("…Merge… opens the records page with the older import's record in the drawer, its Merge with… open, the other chosen, focus on that choice",
+                  merge_v == ["#timeline", pidV, aV, str(bV), True, "Fold this event into the open one (it keeps its own title and date)"], [pairV, merge_v])
+            # axe on the drawer with it open
+            theme_v = js("document.documentElement.dataset.theme || null")
+            serious_v = []
+            for width in (1400, 375):
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                settle(300)
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    serious_v += axe_check(page, f"Merge with…, the other chosen, at {width} px ({theme})")[0]
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_v)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            settle(300)
+            check("…and the drawer with it passes axe-core's WCAG A and AA rules at 1400 and 375 px, light and dark", not serious_v, serious_v[:6])
+            # Escape: closed as drawn, nothing asked, nothing merged (Ruling 8); then opened again and saved
+            js("document.querySelector('#dbody .edit-form select').focus()")
+            page.keyboard.press("Escape")
+            try:
+                page.wait_for_function("!drawer.classList.contains('open') || !!document.querySelector('dialog.sg-ask[open]')", timeout=5000)
+            except PlaywrightTimeout:   # (said by the check below)
+                pass
+            esc_v = js("[drawer.classList.contains('open'), !!document.querySelector('dialog.sg-ask[open]'), (DATA.edits || []).length]")
+            check("…closed untouched: no Discard question, nothing merged", esc_v == [False, False, 0], esc_v)
+            if esc_v[1]:
+                answer_ask(page, yes=False)
+            js(f"SgPalette.openMerge({aV}, {bV})")
+            page.wait_for_function(f"drawer.classList.contains('open') && state.selEv === {aV} && !!document.querySelector('#dbody .edit-form select')", timeout=10000)
+            page.click("#dbody .edit-form button:text-is('Save')")
+            page.wait_for_function(f"(DATA.edits || []).some(x => x.action === 'merge') && !byId.get({bV})", timeout=15000)
+            check("…saved: the other folded in, and nothing is waiting for you", look_n(pidV) == 0, look_n(pidV))
+            # the other record gone meanwhile: no form, and the drawer says so
+            js(f"SgPalette.openMerge({aV}, {bV})")
+            try:
+                page.wait_for_function(f"drawer.classList.contains('open') && state.selEv === {aV} && "
+                                       "document.querySelector('#dbody .edit-msg')?.textContent.startsWith('The other record')", timeout=10000)
+            except PlaywrightTimeout:   # (said by the check below)
+                pass
+            gone_v = js("[!!document.querySelector('#dbody .edit-form select'), document.querySelector('#dbody .edit-msg')?.textContent]")
+            check("…the other record gone meanwhile: no form, and the drawer says so",
+                  gone_v == [False, "The other record isn't in these records now, so nothing is chosen to merge."], gone_v)
+            drop_profile([page], pidV)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one
