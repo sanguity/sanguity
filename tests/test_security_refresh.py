@@ -580,6 +580,8 @@ class Reach(unittest.TestCase):
 PLAIN = {
     "activity": {"actor", "action", "ip", "item"},           # item: a document's random id (activity.once)
     "backup_runs": {"kind", "origin", "state", "file", "stage", "message", "result", "created_name"},   # no health data
+    "offsite_copies": {"target", "name", "sha256", "key_id", "state"},   # (#156) hashes, a backup's name, a key's id; as backup_runs
+    "offsite_runs": {"kind", "origin", "state", "file", "stage", "message", "result", "created_name"},   # (#156) as backup_runs
     "calendar_feeds": {"token_hash", "details", "tz"},
     "connect_pending": {"state_hash", "redirect_uri", "scopes", "token_url", "kinds", "since"},
     "connections": {"source", "issuer", "fhir_base", "credential", "scopes", "state", "cursor", "pending_cursor",
