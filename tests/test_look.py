@@ -4,8 +4,14 @@ own pairs, by their own ref, gone once decided); possibly the same payment (coun
 none, until a person says, an HSA tag not being an answer); dates that can't be right (ahead of today, before the
 birth date, on or before 1900-01-01; never 1970-01-01), one item per record and per import's lab day, never per result; a birth
 date changed reaching a list kept; each section bounded, its count not. Imports left at their preview, not one with
-nothing in it (#534); portals that need you, only while connected sources are on; the count the list's. Fictional data
-only.
+nothing in it (#534); portals that need you, only while connected sources are on; the count the list's.
+Its answers (needs-a-look 2, #1671, server/lookmarks.py): "The date is right" sealed and found by a keyed hash of the
+record's key or each result's point key, a day of results one batch; kept through a re-import and an import's Undo, a
+result added to that day later asked about alone; read from the records kept, never put together again; refused when
+gone or too many; the routes an editor's, in the activity log. Step LOOK-1: look_marks and csv_maps, and edits made
+again with result_day in its CHECK, every row and id kept. A lab spreadsheet's matched columns (server/csvmap.py):
+found by its header row evened out, checked in plain words, sealed, forgotten with their import's Undo unless used
+since. Fictional data only.
 
   python3 tests/test_look.py
 """
@@ -455,6 +461,18 @@ class Marks(Profiles):
         with self.assertRaisesRegex(ValueError, "answer 1 can't be loaded"):
             lookmarks.check_export({"corrections": {"look": ["not an object"]}})
         self.assertEqual(lookmarks.KEY_MAX, export.KEY_MAX)
+
+    def test_an_answer_whose_key_an_export_cant_carry_stays_here(self):
+        """A text result's point key holds its text, and an imported file's record key can be any length: an answer by a
+        key longer than an export carries stays in this profile, left out of Export everything, which still loads."""
+        db, long_key = self.db(), "pt\x1ftxt\x1f\x1f2028-03-04T08:00:00\x1f" + "A narrative report (fictional). " * 130
+        self.assertGreater(len(long_key), lookmarks.KEY_MAX)
+        with dbm.transaction(db):
+            lookmarks.write(db, self.pid, self.who, "date_ok", [("result", long_key, None), ("result", "pt\x1fglu", None)], SHOWN)
+        got = lookmarks.for_export(db, self.pid)
+        self.assertEqual([x["key"] for x in got], ["pt\x1fglu"])
+        self.assertEqual(len(lookmarks.check_export({"corrections": {"look": got}})), 1)
+        self.assertEqual(lookmarks.said(db, self.pid)["date_ok"], {lookmarks.target("result", k) for k in (long_key, "pt\x1fglu")})
 
     # ---------------------------------------------------------------- an answered date stays gone (look.py)
 
