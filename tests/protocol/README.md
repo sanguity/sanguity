@@ -124,8 +124,9 @@ and `buckets` whole, so it counted each of these as a difference.)
 - The record types the receiver doesn't read (`nutrition`, `time_in_daylight`, `walking_steadiness`,
   `sleeping_wrist_temperature`, `breathing_disturbances` and the others), and the days of `activity_rings` and
   `screen_time`.
-- Uploads with `"test": true`: archived, answered `ok`, not folded in. An upload from another sender, whatever its
-  `source`, is folded in as the Android app's is (R4; the owner, 2026-12-18); only `healthkit_ios` gets the iPhone's
-  rules.
+- Uploads with `"test": true`, and Screen Time payloads (`"source": "screen_time"`, the Android app's; not health data,
+  and Sanguity keeps no screen time): archived, answered `ok`, not folded in. An upload from another sender, with any
+  other `source`, is folded in as the Android app's is (R4; the owner, 2026-12-18); only `healthkit_ios` gets the
+  iPhone's rules.
 - Heart rate variability buckets of two methods starting at the same second (from two senders) show as one: SDNN's or
   the unknown method's, listed last.

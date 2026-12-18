@@ -211,6 +211,19 @@ class AnotherSender(Base):
         self.assertTrue(pts(a, "steps"), "nothing came in")
         self.assertEqual(a["exercise"], b["exercise"])
 
+    def test_a_screen_time_upload_isnt_a_health_upload(self):
+        """The protocol's Screen Time payload ("source": "screen_time", the Android app's): not health data, so it's left
+        out as before, and moves neither the time zone, nor the last upload, nor "watch synced" (a store's fold)."""
+        self.ingest(android(daily_totals=[{"date": D1, "steps": 4321}]))
+        before = (self.store.meta("tz"), self.store.meta("last_payload"))
+        screen = {"source": "screen_time", "timezone": "Europe/Amsterdam", "sequence": 9, "timestamp": "2024-03-11T07:15:04Z",
+                  "app_version": "1.36.0", "screen_time": [{"date": D2, "total_screen_time_minutes": 6, "apps": [
+                      {"package": "org.example.fictional", "name": "Fictional", "minutes": 6}]}],
+                  "daily_totals": [{"date": D1, "steps": 1}]}
+        self.assertEqual(self.ingest(screen), "skipped")
+        self.assertEqual((self.store.meta("tz"), self.store.meta("last_payload")), before)
+        self.assertEqual(pts(self.store.summary(), "steps"), {D1: 4321})
+
     def test_its_test_upload_is_still_skipped(self):
         self.assertEqual(self.ingest(other(test=True, **everyday())), "skipped")
         self.assertEqual(pts(self.store.summary(), "steps"), {})
