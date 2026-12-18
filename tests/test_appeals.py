@@ -1076,6 +1076,14 @@ class Disputes(RouteCase):   # (claim appeals 3) a dispute of one of the profile
         self.assertEqual(self.refused({"of": "bill", "bill": self.b1}, "zed"), (404, "No such profile."))
         self.assertEqual(self.at(None, "POST", json={"of": "bill", "bill": self.b1}).status_code, 401)
         self.assertEqual(appeals.count(DB, self.pid), 0, "nothing was added")
+        d = self.dispute(rule="other", days={"decide": 45}, status="sent", filed="2026-04-02")
+        rev = self.one(d)["rev"]
+        for body in ({"bill": self.their_bill}, {"claim": self.ev["CL-1"]}):   # a change never moves it to another bill or a claim
+            r = self.at("kim", "PUT", f"/{d}", json={"rule": "other", "status": "sent", "filed": "2026-04-02", "was": rev, **body})
+            self.assertEqual(r.status_code, 422, body)
+        r = self.at("kim", "PUT", f"/{d}", json={"of": "claim", "rule": "other", "status": "sent", "filed": "2026-04-02", "was": rev})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(appeals.subject(appeals.get(DB, self.pid, d)), ("bill", self.b1), "its of and bill as kept")
 
     def test_the_level_before_is_a_dispute_of_the_same_bill(self):
         d1 = self.dispute(rule="other", days={"file": 30}, status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
@@ -1245,11 +1253,12 @@ class Export(RouteCase):
         self.assertEqual((n["appeals"], n["here"] >= 4), (0, True), "loaded again: each one here already")
         self.assertEqual(len(costplan.bills(DB, new)), 1)
 
-    def test_a_hand_made_disputes_bill_is_mapped_or_dropped(self):
+    def test_a_hand_made_disputes_bill_is_mapped_or_dropped(self):   # (the author of an imported file) never a bill of this install
         pid = new_profile("Vic Example (fictional)")
-        data = {"costBills": [{"id": 7, "service": "2026-03-01", "provider": LAKESIDE, "amount": 85, "by": "kim", "at": 300}],
-                "appeals": [{"id": 1, "of": "bill", "bill": 7, "by": "kim", "at": 301}, {"id": 2, "of": "bill", "bill": 99, "by": "kim", "at": 302},
-                            {"id": 3, "of": "bill", "bill": 99, "level": "independent", "prev": 2, "by": "kim", "at": 303}]}
+        theirs = bill_of(PID2, "Elsewhere (fictional)", "2026-03-01", 10, "zed")   # another profile's: an id an export may name
+        data = {"costBills": [{"id": 900007, "service": "2026-03-01", "provider": LAKESIDE, "amount": 85, "by": "kim", "at": 300}],
+                "appeals": [{"id": 1, "of": "bill", "bill": 900007, "by": "kim", "at": 301}, {"id": 2, "of": "bill", "bill": theirs, "by": "kim", "at": 302},
+                            {"id": 3, "of": "bill", "bill": theirs, "level": "independent", "prev": 2, "by": "kim", "at": 303}]}
         with dbm.transaction(DB):
             export.restore(DB, pid, data, lambda f: None, [])
         nb = costplan.bills(DB, pid)
