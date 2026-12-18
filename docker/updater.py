@@ -1318,12 +1318,12 @@ class Runner:
         return True
 
     def start(self):
-        """(Design §5.3 step 5) The new version started: up, waiting for its health checks, never pulling (both images
-        are here, checked), the services but the updater. True, or False when it ended stuck."""
+        """(Design §5.3 step 5) The new version started: up, waiting for its health checks, never pulling nor building
+        (both images are here, checked), the services but the updater. True, or False when it ended stuck."""
         self.stage("applying", S_UP.format(to=self.to))
         self.up_started = True
         code, _ = docker([*compose_args(self.inst), "up", "-d", "--wait", "--wait-timeout", str(UP_WAIT), "--pull", "never",
-                          *self.services], TIMEOUT["up"])
+                          "--no-build", *self.services], TIMEOUT["up"])
         return True if code == 0 else self.after_stop_failed(A_UP.format(to=self.to, code=code))
 
     def verify(self):
@@ -1354,7 +1354,8 @@ class Runner:
         there is logged; the run stays done."""
         self.status.end("done")
         say(L_ENDED.format(state="done"))
-        code, _ = docker([*compose_args(self.inst), "up", "-d", "--no-deps", "--pull", "never", "updater"], TIMEOUT["self"])
+        code, _ = docker([*compose_args(self.inst), "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"],
+                         TIMEOUT["self"])
         if code != 0:
             say(L_SELF.format(to=self.to, code=code))
 

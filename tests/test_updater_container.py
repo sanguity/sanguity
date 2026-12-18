@@ -339,9 +339,9 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("rm", "-f", "-v"), HEX),
     seq(w("compose", "-p"), "[a-z0-9][a-z0-9_-]*", w("--project-directory"), ABS, "-f\x1f" + ABS + "(?:\x1f-f\x1f" + ABS + ")*",
         w("--env-file"), ABS, "(?:config\x1f--(?:images|services)|stop\x1fapp\x1fweb\x1freceiver"
-                              "|up\x1f-d\x1f--wait\x1f--wait-timeout\x1f1200\x1f--pull\x1fnever(?:\x1f[a-zA-Z0-9][a-zA-Z0-9._-]*)+"
+                              "|up\x1f-d\x1f--wait\x1f--wait-timeout\x1f1200\x1f--pull\x1fnever\x1f--no-build(?:\x1f[a-zA-Z0-9][a-zA-Z0-9._-]*)+"
                               "|exec\x1f-T\x1fapp\x1fprintenv\x1fSANGUITY_IMAGE_VERSION"
-                              "|up\x1f-d\x1f--no-deps\x1f--pull\x1fnever\x1fupdater)"),
+                              "|up\x1f-d\x1f--no-deps\x1f--pull\x1fnever\x1f--no-build\x1fupdater)"),
     seq(w("image", "inspect", "--format", "{{.Id}}"), "[a-zA-Z0-9][a-zA-Z0-9._/:@-]*"),
     seq(w("logs", "--follow"), HEX),
 )]
@@ -451,9 +451,9 @@ class Commands(unittest.TestCase):
             ["image", "inspect", "--format", "{{.Id}}", IMAGE + "-updater:9.0.1"],
             [*cand, "config", "--services"],
             [*base, "stop", "app", "web", "receiver"],
-            [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "setup", "app", "web", "receiver"],
+            [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "--no-build", "setup", "app", "web", "receiver"],
             [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
-            [*base, "up", "-d", "--no-deps", "--pull", "never", "updater"]])
+            [*base, "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"]])
         self.assertEqual((code, site.read("status.json")["state"]), (0, "done"))
         self.assertIn("updater run 0f0e0d0c: done\n", out)
         self.assertNotIn("Traceback", out)
@@ -1587,7 +1587,7 @@ class Verify(Applies):
         d = self.site.d
         base = ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml", "--env-file", d + "/.env"]
         after = self.after()
-        up = after.index([*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "setup", "app", "web", "receiver"])
+        up = after.index([*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "--no-build", "setup", "app", "web", "receiver"])
         self.assertEqual(after[up + 1], [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"])
         self.assertEqual(after[up + 3], ["inspect", "--type", "container", "--format", self.u.APP_FORMAT, APP_CID])
         self.assertEqual(self.stages()[-2:], [("applying", "Starting Sanguity 9.0.1"), ("applying", "Checking that Sanguity 9.0.1 started")])
@@ -1662,9 +1662,9 @@ class SelfUpdate(Runs):
         self.assertEqual(got, "done")
         self.assertEqual(events[-1], ("docker", "updater"))
         self.assertEqual(events[-2], ("write", "done"))
-        self.assertEqual(self.calls()[-1][-6:], ["up", "-d", "--no-deps", "--pull", "never", "updater"])
+        self.assertEqual(self.calls()[-1][-7:], ["up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"])
         self.setUp()
-        self.site.fake.on("compose * up -d --no-deps --pull never updater", code=1)
+        self.site.fake.on("compose * up -d --no-deps --pull never --no-build updater", code=1)
         got, out, events = self.run_whole()
         self.assertEqual((got, self.site.read("status.json")["state"]), ("done", "done"))
         self.assertIn("updater: " + self.u.L_SELF.format(to="9.0.1", code=1) + "\n", out)
@@ -1932,7 +1932,7 @@ class Logs(unittest.TestCase):
     def test_no_secret_reaches_the_log_or_the_mailbox(self):
         u, site = self.u, self.site
         noisy = SECRET + "\n" + "export " + SECRET + "\n"
-        for pattern in ("compose * stop app web receiver", "compose * up -d --no-deps --pull never updater"):
+        for pattern in ("compose * stop app web receiver", "compose * up -d --no-deps --pull never --no-build updater"):
             site.fake.on(pattern, out=noisy)
         site.request(at=int(time.time()))
         site.fake.on(f"ps -q --no-trunc --filter label=org.sanguity.updater.run={RUN} --filter status=running", out=RUNNER_CID + "\n")
