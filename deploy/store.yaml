@@ -1,0 +1,103 @@
+# deploy/store.yaml: the words, links and pictures every app store shows for Sanguity, in one place (#1757).
+#
+# deploy/stores.py writes them into each store's files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml,
+# README.md and questions.yaml's descriptions), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app
+# (deploy/casaos/Sanguity/docker-compose.yml: x-casaos, and each service's own). `python3 deploy/stores.py --check`
+# (check.yml's templates job) fails, naming the file and field, where one isn't what this file says. Change the words
+# here, run `python3 deploy/stores.py`, and commit both.
+#
+# Plain text: one line each once read, printable ASCII, none of < > [ ] $ (Unraid's policy; compose reads $). The
+# services themselves (images, ports, folders, users) stay in each template, which deploy/check.py compares with
+# compose.release.yaml. These words say what Sanguity shows, never what a result means.
+
+name: Sanguity
+# one line, no full stop: TrueNAS's description, CasaOS's tagline, and the first line of Unraid's Overview, of the
+# TrueNAS README and of README.md (checked)
+tagline: Your medical records, insurance claims and wearable data on one private timeline, on your own server
+# paragraphs (>- folds each into one line); not_advice follows them everywhere
+description:
+  - >-
+    Sanguity brings together what your patient portals, insurers, phone and watch know about you: lab trends, visits,
+    hospital stays, medications, documents and what your care actually cost. Upload the exports you can download,
+    type records in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps,
+    and talks to no one you haven't connected.
+  - >-
+    Several people, one install: each person signs in with their own account, and profiles can be shared as owner,
+    editor or viewer.
+not_advice: >-
+  Not medical advice: Sanguity shows what your records say. It does not diagnose, interpret results or recommend
+  treatment.
+keywords: [health, medical records, lab results, wearables]
+developer: Sanguity
+links:
+  home: https://github.com/sanguity/sanguity
+  docs: https://github.com/sanguity/sanguity#readme
+  changelog: https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md
+  support: https://github.com/sanguity/sanguity/issues   # a store's own: stores.<store>.support
+  files: https://raw.githubusercontent.com/sanguity/sanguity/main/   # where the pictures below are served from
+# the first steps, in each store's words ({log}, {data} and {key} come from stores.<store>)
+first_run: >-
+  After installing, open Sanguity and enter the one-time setup code to create the first account. It's in {log}, and
+  in setup-code.txt in {data}.
+key_note: >-
+  Keep a copy of {key} somewhere other than the data and its backups: without it, the records can't be read.
+# pictures, as paths in this repository (fictional demo data, tools/screenshots.py); store-sized ones: slice 2
+icon: docs/logo/sanguity-avatar.png
+screenshots:
+  - docs/screenshots/overview.png
+  - docs/screenshots/trends.png
+  - docs/screenshots/timeline.png
+  - docs/screenshots/costs.png
+thumbnail: docs/screenshots/overview.png   # CasaOS's
+# the words for each folder (where it's mounted in the container), port (web, receiver, https) and variable, in every
+# store's install form unless stores.<store>.descriptions has its own
+folders:
+  /data: The database and each profile's files.
+  /run/secrets/sanguity: >-
+    The encryption key and the watch receiver's secret, kept apart from the data and its backups. Keep a copy
+    somewhere safe, not with the backups: without it, the records can't be read.
+  /backups: >-
+    Where Sanguity writes its backups, on the schedule set under Settings, Install, Backups, or with
+    python -m server.manage backup. Copy them off this machine too.
+  /watch: Watch and smart-scale data from the phone app.
+  /watch/keys: The watch receiver's secret for each profile, which the app writes.
+  /srv/records: "Optional, read-only: record exports that sources.json describes. Records can also be uploaded in the app."
+  /config: "Optional, read-only: sources.json, settings.json and corrections.json."
+  /data/web: "Only the data folder's web/, read-only: the URL base the app writes for the web server."
+ports:
+  web: The web app.
+  receiver: Where the phone app (Health Connect webhook) uploads watch and smart-scale data.
+  https: >-
+    Sanguity's own HTTPS (Settings, Install, General, Host, Built-in HTTPS), for passkeys and installing the app
+    without a reverse proxy. Not published by default: publish it once a certificate is set there.
+variables:
+  TZ: >-
+    The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or
+    Europe/London.
+  PUID: The user the app runs as, who owns its files.
+  PGID: The group the app runs as.
+  RECEIVER_PORT: >-
+    The watch receiver's published port again: Sanguity can't see which port is published, and gives this one in
+    the phone app's upload address. Change both together.
+  SANGUITY_DEPLOYMENT: How Sanguity is deployed, named on Settings, Install, About. Leave it as it is.
+  DATA: Where the watch receiver keeps its data, inside its container. Leave it as it is.
+  SECRET_FILE: The watch receiver's secret, in the key folder. Leave it as it is.
+stores:
+  truenas:
+    category: productivity   # health from app stores slice 3
+    log: the logs of the app container (Apps, Sanguity, Workloads)
+    data: the Sanguity Data Storage
+    key: the Sanguity Encryption Key Storage
+  unraid:
+    category: "Productivity: Tools:"
+    log: the container's log (Docker, Sanguity's icon, Logs)
+    data: the Data folder
+    key: the Encryption key folder
+    descriptions:
+      PUID: The user the app runs as, who owns its files (99 = nobody).
+      PGID: The group the app runs as (100 = users).
+  casaos:
+    category: Productivity
+    log: the logs of the sanguity-app container
+    data: /DATA/AppData/sanguity/data
+    key: the encryption key's folder (/DATA/AppData/sanguity/key)
