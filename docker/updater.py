@@ -9,13 +9,15 @@ One image (ghcr.io/sanguity/sanguity-updater), three kinds of container:
             a good request claimed and handed to a runner. It never mounts the install's folder: it reads the install's
             compose labels over the socket, and a check container looks at the files.
   runner    one per run, started by the updater (`docker run -d --rm` from its own image ID): `run ID --updater C`. The
-            socket, the mailbox and the install's folder D at D; no network; root with CHOWN and DAC_OVERRIDE. It
+            socket, the mailbox and the install's folder D at D (writable: it edits D); no network; a read-only root
+            filesystem; root with CHOWN and DAC_OVERRIDE. It
             prepares (both images pulled by digest and checked, the new image's files read without running it), waits
             for the app's backup and takes it (the commit point), stops Sanguity, keeps copies of .env and the compose
             file, writes the new version in, starts it, checks it, writes done, and updates the updater last. A
             container of its own, so the updater's recreation doesn't stop it.
-  check     the file side of the ready check: `check --dir D --env E --file F...`, with only D mounted (no socket, no
-            mailbox), no network, read-only, DAC_OVERRIDE only. It prints one line of JSON and writes nothing.
+  check     the file side of the ready check: `check --dir D --env E --file F...`, with only D mounted (writable, so
+            it can tell whether D is; no socket, no mailbox), no network, a read-only root filesystem, DAC_OVERRIDE
+            only. It prints one line of JSON and writes nothing.
 
 The mailbox, protocol 1 (server/updater.py's, by value: a test compares the two). Each file a JSON object with exactly
 its keys: heartbeat.json and status.json written here; request.json, backup.json, started.json and cancel.json by the
@@ -691,7 +693,8 @@ def check_main(argv):
 
 def ready_files(inst):
     """The file side of the ready check, run in a short container of the updater's own image with only the install's
-    folder mounted (no socket, no mailbox, no network, read-only, DAC_OVERRIDE only): (ok, None or words)."""
+    folder mounted (writable, as the runner's; no socket, no mailbox, no network, a read-only root filesystem,
+    DAC_OVERRIDE only): (ok, None or words)."""
     code, out = docker(["run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0",
                         "--cap-drop", "ALL", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true",
                         "--label", f"{CHECK_LABEL}=1", "-v", f"{inst.dir}:{inst.dir}", inst.image,
@@ -714,8 +717,8 @@ def parts(v):
 
 def start_runner(run, inst):
     """(R4) The runner for run, exactly: from the updater's own image ID, the socket and the mailbox from the updater's
-    own mounts, the install's folder at its own path, no network, read-only, root with CHOWN and DAC_OVERRIDE only, its
-    environment given value by value. Returns docker's exit code (its output, the container's ID, isn't kept)."""
+    own mounts, the install's folder at its own path (writable), no network, a read-only root filesystem, root with
+    CHOWN and DAC_OVERRIDE only, its environment given value by value. Returns docker's exit code (its output, the container's ID, isn't kept)."""
     uid, gid = puid()
     code, _ = docker(["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0",
                       "--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE",

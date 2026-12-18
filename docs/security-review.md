@@ -1828,13 +1828,14 @@ plain on purpose (`AtRest`).
 - Three containers from one image (`ghcr.io/sanguity/sanguity-updater`, `docker/updater.py`, the standard library
   only, no network module), each with only what its job needs:
   - the `updater` service (`compose.release.yaml`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the Docker
-    socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, read-only, root with every
+    socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, a read-only root filesystem, root with every
     capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the heartbeat, checks requests and
     starts a runner. `deploy/check.py` (`updater_service`) checks the service key for key;
-  - a runner for each update: the same socket and mailbox, and the install's folder at its own path; `--network none`,
-    read-only, the same two capabilities. Its arguments are fixed (`start_runner`, `Commands.test_the_runner_is_started_exactly`);
+  - a runner for each update: the same socket and mailbox, and the install's folder at its own path (writable: the
+    runner edits it); `--network none`, a read-only root filesystem, the same two capabilities. Its arguments are fixed (`start_runner`, `Commands.test_the_runner_is_started_exactly`);
   - the check container (the file side of the ready check, every 10 minutes and on each request): only the install's
-    folder, `--network none`, read-only, `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
+    folder (writable, so it can tell whether the folder is), `--network none`, a read-only root filesystem,
+    `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
 - Why root with `DAC_OVERRIDE` (owner question 2): the mailbox is the app's user's (0700) and its files are 0600, and
   the runner must read and write `.env` and the compose file whoever owns them, keeping their owner and mode. `FOWNER`
   isn't needed: each file is given its mode while it is still root's, then handed to its owner (`CHOWN`). The socket is
