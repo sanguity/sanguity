@@ -312,7 +312,7 @@ class Routes(RouteCase):
         kinds = r.json()["kinds"]
         self.assertEqual(kinds[0], {"id": "letter", "name": "Letter"})
         self.assertNotIn("key", [k["id"] for k in kinds])
-        self.assertEqual(len(kinds), 10)
+        self.assertEqual(len(kinds), 11)   # documents.KINDS but key; claim appeals 1a (#1673) adds Appeal
         r = self.call("eddie", "DELETE", f"{self.base}/{b}")
         self.assertEqual((r.status_code, [x["id"] for x in r.json()["rules"]]), (200, [a]), r.text)
         r = self.call("eddie", "PUT", f"{self.base}/{a}", {})
