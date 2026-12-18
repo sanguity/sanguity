@@ -28,6 +28,7 @@ BODY_SECONDS = 60   # (#1640) nginx's client_body_timeout (its default): the mos
 BODY_LEAST_SECONDS = 60
 BODY_RATE = 25_000   # bytes a second: 200 kbit/s
 LINGER_SECONDS = 30   # nginx's lingering_time: once a request is answered, the most the rest of its body is waited for
+SEND_SECONDS = 60   # (request body limits) nginx's send_timeout (its default): the most an answer waits with none taken
 MOST_CONNECTIONS = 1024   # a documented cap: docker/nginx-main.conf's worker_connections, which nginx allows per worker
 
 
@@ -40,11 +41,15 @@ class HeadInTime(H11Protocol):
     paused for the app to catch up, or a 100 Continue it hasn't asked for yet). (request body limits) And the whole
     body in its time (body_seconds), however its parts arrive: past it the connection is closed without an answer.
     Once the request is answered, the rest of its body is waited for LINGER_SECONDS at most, as nginx's lingering
-    close. And a connection past MOST_CONNECTIONS is closed as it's made, without an answer, as nginx past its
-    worker_connections."""
+    close. (request body limits) Sending its answer gets a time of its own, as nginx's send_timeout: while what's
+    written waits for the client (writing paused), SEND_SECONDS in which it takes none of it closes the connection;
+    each time it takes some, timed again. And a connection past MOST_CONNECTIONS is closed as it's made, without an
+    answer, as nginx past its worker_connections."""
     head_timer = None
     body_timer = None
     body_deadline = None
+    send_timer = None
+    send_mark = None
 
     def connection_made(self, transport):
         super().connection_made(transport)
@@ -119,10 +124,39 @@ class HeadInTime(H11Protocol):
         if self.conn.their_state is h11.SEND_BODY:   # still arriving: closed at once, whoever is waiting on whom
             self.transport.abort()
 
+    def pause_writing(self):   # what's written waits for the client to take it
+        super().pause_writing()
+        if self.send_timer is None:
+            self.time_sending()
+
+    def resume_writing(self):
+        self.stop("send_timer")
+        super().resume_writing()
+
+    def time_sending(self):
+        self.send_mark = self.unsent()
+        self.send_timer = self.loop.call_later(SEND_SECONDS, self.send_too_slow)
+
+    def unsent(self):
+        """What waits to be sent, at each layer: this transport's, and under TLS the connection's own beneath it
+        (asyncio's SSL transport hands it on only once that one has room), so any of it the client takes shows."""
+        under = getattr(getattr(self.transport, "_ssl_protocol", None), "_transport", None)
+        return self.transport.get_write_buffer_size(), under.get_write_buffer_size() if under is not None else 0
+
+    def send_too_slow(self):
+        self.send_timer = None
+        if not self.flow.write_paused:
+            return
+        if self.unsent() != self.send_mark:   # the client took some: timed again
+            self.time_sending()
+        else:
+            self.transport.abort()
+
     def connection_lost(self, exc):
         self.stop("head_timer")
         self.stop("body_timer")
         self.stop("body_deadline")
+        self.stop("send_timer")
         super().connection_lost(exc)
 
 
@@ -150,8 +184,8 @@ def refuse_newer_database():
 def https_server(app, files, port):
     """(#1159's review) The built-in HTTPS listener: reached by clients directly, so no forwarded header believed, and
     nginx's limits: nginx.conf's (https_guard), (#1519) a request head in time, (#1640) each part of its body and
-    (request body limits) the whole of it, and a cap on connections, past which one is closed as it's made
-    (HeadInTime). uvicorn's limit_concurrency is one more, so its own plain 503 (which doesn't pass through the app or
+    (request body limits) the whole of it, its answer sent on in time, and a cap on connections, past which one is
+    closed as it's made (HeadInTime). uvicorn's limit_concurrency is one more, so its own plain 503 (which doesn't pass through the app or
     https_guard, so it carries none of their headers) is left only for requests still running after their connections
     closed."""
     return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, ssl_certfile=files[0], ssl_keyfile=files[1],

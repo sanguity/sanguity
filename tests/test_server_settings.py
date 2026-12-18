@@ -1744,6 +1744,77 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         self.assertEqual((said, raised, ran), ([], [], []), "cut short there: nothing to answer, nothing raised")
         self.assertEqual(https_guard.WHOLE, 64 * 1024, "nginx's client_body_buffer_size on /api/: a body kept in memory")
 
+    def test_b9d_built_in_https_gives_sending_an_answer_a_time_of_its_own(self):
+        """(request body limits) Built-in HTTPS gives sending an answer a time of its own, as nginx's send_timeout: a
+        connection whose answer waits SEND_SECONDS (a minute; a second here) with its client taking none of it is
+        closed, with nothing logged as an error; one whose client keeps taking some is sent it whole, however long
+        the whole takes, and however long one part of it (a megabyte, as an export's) takes."""
+        import socket, ssl, threading, time
+        from server import __main__ as entry
+        big, steady, part = 64 * 1024 * 1024, 4 * 1024 * 1024, b"x" * (1024 * 1024)
+
+        async def app(scope, receive, send):   # a large answer, as a big file or an export is
+            if scope["type"] != "http":
+                return
+            size = big if scope["path"] == "/big" else steady
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"%d" % size)]})
+            for at in range(0, size, len(part)):
+                await send({"type": "http.response.body", "body": part, "more_body": at + len(part) < size})
+        cert, key = make_certificate("send")
+        port = free_port()
+        logged = []
+        seen = logging.Handler(logging.ERROR)
+        seen.emit = logged.append
+        with mock.patch.object(entry, "SEND_SECONDS", 1, create=True):   # weakened: 1 s instead of 60 so the test reaches it quickly; server code unmocked
+            https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+            logging.getLogger("uvicorn.error").addHandler(seen)
+            self.addCleanup(logging.getLogger("uvicorn.error").removeHandler, seen)
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                raw = socket.socket()
+                raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 16 * 1024)   # takes little before it's full
+                raw.settimeout(10)
+                raw.connect(("127.0.0.1", port))
+                s = ctx.wrap_socket(raw)
+                self.addCleanup(s.close)
+                return s
+
+            def read_all(s, every=0.0):   # (bytes until the server closed it, whether it did)
+                got = 0
+                try:
+                    while (chunk := s.recv(256 * 1024)):
+                        got += len(chunk)
+                        time.sleep(every)
+                except (ConnectionError, ssl.SSLError):
+                    return got, True
+                except TimeoutError:
+                    return got, False
+                return got, True
+            s = connect()
+            s.sendall(b"GET /big HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+            time.sleep(3)   # takes none of it: the server's buffers fill, and its time runs out
+            got, closed = read_all(s)
+            self.assertTrue(closed and got < big, f"closed with the answer unsent ({got:,} of {big:,} bytes)")
+            s = connect()
+            s.sendall(b"GET /steady HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+            began = time.monotonic()
+            got, closed = read_all(s, every=0.025)   # a TLS record at a time, about 600 KB a second: a part in 1.7 s
+            self.assertTrue(closed and got > steady, f"a client that keeps taking some gets it whole ({got:,} bytes)")
+            self.assertGreater(time.monotonic() - began, 3, "longer in all than the time to send on")
+        self.assertEqual([r.getMessage() for r in logged], [], "nothing logged as an error")
+        self.assertEqual(entry.SEND_SECONDS, 60, "nginx's send_timeout")
+
     def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
         from server import server_settings as ss
         h = ss.DEFS["LOG_LEVEL"].help
