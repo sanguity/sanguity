@@ -586,6 +586,23 @@ class Count(Brought):
             self.assertEqual(whats_new.count(db, u["vera"], self.pid, T), {"imports": 2, "results_flagged": 3})
             self.assertEqual(asm.call_count, 2)
 
+    def test_two_peoples_days_each_kept(self):   # (review M3) members whose days differ (time zones, near midnight) take turns
+        from datetime import timedelta
+        records.forget()
+        self.store(draw("2026-12-09", [("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L")]), "upload", job=("kim", "kim"))
+        db, robin = self.db(), self.uid["robin"]
+        days = [T + timedelta(days=n) for n in range(whats_new.KEPT_PER_PROFILE + 2)]
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as asm:
+            for day in (days[0], days[1], days[0], days[1]):
+                self.assertEqual(whats_new.count(db, robin, self.pid, day), {"imports": 1, "results_flagged": 1})
+            self.assertEqual(asm.call_count, 2, "once for each day, not once for each turn")
+            for day in days:
+                whats_new.count(db, robin, self.pid, day)
+            self.assertEqual(len(whats_new._kept[self.pid]), whats_new.KEPT_PER_PROFILE, "a few kept, no more")
+            self.store(ONE, "manual", by="kim")   # the records changed: what was kept of the earlier ones goes
+            whats_new.count(db, robin, self.pid, days[0])
+            self.assertEqual(len(whats_new._kept[self.pid]), 1)
+
     def test_a_range_set_in_settings_counts_again(self):
         self.store(draw("2026-12-09", [("Glucose", "mg/dL", 91, None, None, "")]), "sync")
         db, robin = self.db(), self.uid["robin"]
