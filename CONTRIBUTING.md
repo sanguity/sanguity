@@ -106,7 +106,7 @@ python tests/test_export.py            # Export everything loaded elsewhere: cor
 python tests/test_fhir_export.py       # Export as FHIR: read back into the same records, valid against the R4 schema (#205)
 python tests/test_insurance.py         # insurance cards: plans, card photos, roles, share links only when ticked, export (#1137)
 python tests/test_med_log.py           # the medication log: doses logged, counted, kept, shared only when ticked (#235)
-python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged (#1667)
+python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged; the supply settings' table (step SUP), sealed, kept by key, and the days-before setting (#1667)
 python tests/test_household.py        # Household: today across the profiles you look after, only those (#1669)
 python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what, the page's reading of them, moved drafts and their first change, what may be pulled in since the last visit, after the visit (asked, answers, the visit matched, carried, follow-ups, done), a prep whose appointment left the records (moved or removed), what the summary prints, and export and restore (#1668)
 python tests/test_scan_labs.py        # scanned lab reports: lines with their places on the page, read again (#1672); CI's Docker job adds RealTesseract and RealTesseractJob (real Tesseract: each result exact, marked or listed, none wrong unmarked)

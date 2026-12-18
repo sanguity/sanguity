@@ -214,6 +214,12 @@ encrypted, `remind` (`active` before version 47) says whether its Remind me puts
 step, #235, `server/med_log.py`) is the medication log: doses logged as taken, taken late or skipped, the profile's
 like the journal; the body (the medication, when, what happened, a note, the scheduled time and the amount, #1095) is encrypted, and the
 records list them as `doses`. A phone's doses are watch data (`med_doses` in the receiver's summary), not rows here.
+**med_supply** (schema version 69, SUP, #1667, `server/med_supply.py`) holds each medication's supply settings for
+refill running low: one row per medication, found by its grouping key inside the body as reminders are, so a rename
+takes it along (the medication it joins keeps its own) and undo keeps it. The body (the medication, its usual days'
+supply and quantity, the person's counts of what's left, the days before the end to say it's running low, Remind me,
+and whether it's counted at all) is encrypted; who set it and when are plain, and the records list them as `supply`.
+The profile's days before is the setting `meds.refillLead` (sealed); an export carries the rows as `supply`.
 **med_entries** (schema version 46, #1091, `server/medications.py`) are a profile's own medications and its changes to
 those of the records: an own one has a key of its own ("own:" and a random word), a change finds its medication by the
 grouping key, as reminders do, keeping only what differs from the records, or that it's hidden (#1093); the body is
@@ -291,6 +297,7 @@ erDiagram
     profiles ||--o{ med_reminders : "has"
     profiles ||--o{ med_doses : "has"
     profiles ||--o{ med_entries : "has"
+    profiles ||--o{ med_supply : "has"
     profiles ||--o{ family_entries : "has"
     profiles ||--o{ followups : "has"
     profiles ||--o{ records_requests : "has"
@@ -465,6 +472,17 @@ erDiagram
         int id PK
         int profile_id FK
         text body "🔒 JSON: medication key and name, time, taken | late | skipped, note, scheduled time, amount and unit"
+        int created_by FK
+        text created_name "the username then"
+        int created
+        int changed_by FK
+        text changed_name
+        int changed
+    }
+    med_supply {
+        int id PK
+        int profile_id FK
+        text body "🔒 JSON: medication key and name, usual days and quantity, counts left, days before the end, remind, off"
         int created_by FK
         text created_name "the username then"
         int created
@@ -1248,6 +1266,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `med_reminders` | `body` |
 | `med_doses` | `body` |
 | `med_entries` | `body` |
+| `med_supply` | `body` |
 | `family_entries` | `body` |
 | `followups` | `body` |
 | `visit_preps` | `body` |
@@ -1287,8 +1306,8 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
-| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders, doses and supply settings, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own or a journal entry (its Delete or Remove, #1766) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
