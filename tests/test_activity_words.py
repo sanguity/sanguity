@@ -178,6 +178,12 @@ class Words(unittest.TestCase):
         self.assertEqual(words([{"action": "backup.restore", "detail": {"name": name, "kept": True}}]),
                          [f"restored the backup {name}"], "a restore that isn't a rollback: as before")
 
+    def test_an_appeal_of_a_claim(self):   # claim appeals 1b (#1673): what was done, never its level, dates or note; bills and plan years as before
+        c = lambda of, change: {"action": "edit", "detail": {"action": "cost", "of": of, "change": change}}   # noqa: E731
+        self.assertEqual(words([c("appeal", x) for x in ("add", "change", "remove")]),
+                         ["added an appeal of a claim", "changed an appeal of a claim", "removed an appeal of a claim"])
+        self.assertEqual(words([c("bill", "add"), c("plan", "remove")]), ["added a bill on Costs", "removed a plan year on Costs"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]

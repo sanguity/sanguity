@@ -4747,6 +4747,14 @@ def appeals_check(browser, base, cookies, check):
               and sect["items"][0][1] == "Open the appeal: First appeal", sect)
         sect_text = js("[...document.querySelectorAll('#dbody .apl-item, #dbody h4.sect')].map(x => x.innerText).join(' ')")
         check("…nothing in the form or the Appeal section says should, must or deadline", words_ok(form_text) and words_ok(sect_text), [form_text, sect_text])
+        ap = ctx.new_page()
+        ap.on("pageerror", lambda e: errs.append(f"(activity) {e}"))
+        ap.goto(base + "/sharing.html?profile=1#activity")
+        ap.wait_for_selector("#actBody .activity tbody tr td:nth-child(3)", timeout=20000)
+        logged = ap.evaluate("[...document.querySelectorAll('#actBody .activity tbody tr td:nth-child(3)')].map(td => td.textContent)")
+        ap.close()
+        check("…the Activity page lists “added an appeal of a claim”, never its claim's provider",
+              "added an appeal of a claim" in logged[:5] and not any(PROV in w for w in logged), logged[:5])
 
         # ---- 6. Open the appeal: the appeal's own drawer
         open_appeal_from_claim(pg, C1)
