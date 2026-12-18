@@ -50,7 +50,8 @@ FIELDS = {
     "backups": {"scheduled": BOOL, "keep": INT, "late": BOOL, "last_ok": BOOL, "days_since_last": INT, "encrypted": BOOL},
     "profile": {"role": PROFILE_ROLES, "readable": BOOL, "shared_with": INT, "share_links": INT,
                 **{f"events.{k}": INT for k in EVENT_KINDS + ("other",)},
-                **{k: INT for k in ("lab_series", "lab_results", "medications_own", "payments", "bills", "plan_years",
+                **{k: INT for k in ("lab_series", "lab_results", "medications_own", "medication_supply",
+                                    "medication_supply_remind", "payments", "bills", "plan_years",
                                     "journal", "followups", "records_requests", "visit_preps", "visit_prep_items",
                                     "documents", "insurance_cards", "imports_undone")},
                 **{f"imports.origin.{o}": INT for o in IMPORT_ORIGINS + ("other",)},
@@ -415,7 +416,8 @@ def _settings(db):
 _ROWS = {"lab_series": "series", "lab_results": "results", "medications_own": "med_entries", "bills": "cost_bills",
          "plan_years": "cost_plans", "journal": "journal", "followups": "followups", "records_requests": "records_requests",
          "documents": "documents", "insurance_cards": "insurance_plans", "imports_undone": "import_undos",
-         "visit_preps": "visit_preps"}   # (#1668) every member sees every prep; its items are counted as the person sees them
+         "visit_preps": "visit_preps",   # (#1668) every member sees every prep; its items are counted as the person sees them
+         "medication_supply": "med_supply"}   # (refill 3, #1667)
 
 
 def _keyed(values, fixed):
@@ -430,7 +432,7 @@ def _profile(db, pid, role, uid):
     """What a profile holds, as counts by kind: never its name, its id or anything typed in it. A profile that can't be
     read is its role and readable: false (_profiles). uid: the reporting account; visit prep items are the ones it
     sees, never another's private ones (#1668)."""
-    from . import visitprep
+    from . import med_supply, visitprep
     data = records.assemble(db, pid) or {}
     events = [e.get("k") for e in data.get("events") or [] if isinstance(e, dict)]
     payments = (data.get("outOfPocket") or {}).get("payments") or []
@@ -443,6 +445,7 @@ def _profile(db, pid, role, uid):
            **{f: db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for f, t in _ROWS.items()},
            "payments": len(payments),
            "visit_prep_items": visitprep.count_items(db, pid, uid),
+           "medication_supply_remind": sum(1 for _, b in med_supply._rows(db, pid) if b.get("remind")),   # (refill 3, F6) Remind me
            **{f"imports.origin.{k}": n for k, n in _keyed([r["origin"] for r in imports], IMPORT_ORIGINS).items()},
            **{f"imports.format.{k}": n for k, n in _keyed([r["format"] for r in imports], IMPORT_FORMATS).items()},
            "phone_watch": watch_store.has(db, pid),

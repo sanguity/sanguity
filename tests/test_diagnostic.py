@@ -333,6 +333,19 @@ class Profiles(People):
         bea = next(x for x in diagnostic.build(db, self.session("bea"))["profiles"] if x["visit_preps"] == 1)
         self.assertEqual([(x["visit_preps"], x["visit_prep_items"]) for x in (vic, bea)], [(1, 2), (1, 3)])
 
+    def test_supply_counts(self):   # refill 3 (#1667), F6: rows, and how many have Remind me; never a medication
+        from server import med_supply
+        db, uid = self.db, {r["username"]: r["id"] for r in self.db.execute("SELECT id, username FROM users")}
+        with dbm.transaction(db):
+            for med, remind in (("zq7canary", True), ("examplomab", False)):
+                med_supply.put(db, self.p2, {"id": uid["bea"], "username": "bea"},
+                               med_supply.clean({"med": med, "name": f"{med} 5 mg (fictional)", "remind": remind}))
+        self.addCleanup(lambda: db.execute("DELETE FROM med_supply WHERE profile_id=?", (self.p2,)))
+        vic = next(x for x in diagnostic.build(db, self.session("vic"))["profiles"] if x["role"] == "viewer")
+        bea = next(x for x in diagnostic.build(db, self.session("bea"))["profiles"] if x["medication_supply"] == 2)
+        self.assertEqual([(x["medication_supply"], x["medication_supply_remind"]) for x in (vic, bea)], [(2, 1), (2, 1)])
+        self.assertNotIn("zq7canary", json.dumps(diagnostic.build(db, self.session("bea"))).lower())
+
     def test_no_field_names_a_profile(self):
         for p in diagnostic.build(self.db, self.session("vic"))["profiles"]:
             self.assertFalse({"id", "name", "uid", "pid"} & set(p))
