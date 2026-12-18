@@ -22,16 +22,12 @@ router = APIRouter()
 OWN_PAGE = "That setting is saved from its own page."
 
 
-def _def(key):
-    """The setting key's definition, else 404 in words; one kept by profile (documents 5, #1402: documents.views) is
-    changed by its own route alone (PUT …/doc-views), never here: a whole value here would carry other profiles'."""
-    try:
-        d = settings.get_def(key)
-    except settings.SettingError as e:
-        raise HTTPException(404, str(e))
+def _not_by_profile(d):
+    """(404 in words) A setting kept by profile (documents 5, #1402: documents.views) is changed by its own route alone
+    (PUT …/doc-views), never here: a whole value here would carry other profiles'. (Each route reads the definition
+    itself, settings.get_def called from it: browser_check.py's #1730 and #1749 checks find a PUT's body that way.)"""
     if d.by_profile:
         raise HTTPException(404, OWN_PAGE)
-    return d
 
 
 def _check(db, s, pid, setting, role):
@@ -216,7 +212,11 @@ def _unchanged(body, now, d, shown=None):
 @router.put("/api/profiles/{pid}/settings/{key}")
 def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
-    d = _def(key)
+    try:
+        d = settings.get_def(key)
+    except settings.SettingError as e:
+        raise HTTPException(404, str(e))
+    _not_by_profile(d)
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _save_install(db, s, d, body, request, lambda: settings.effective(db, pid, s["id"])[key][0])
@@ -243,7 +243,11 @@ class Reset(BaseModel):
 def reset_one(pid: int, key: str, request: Request, body: Reset | None = None, s=Depends(user), db=Depends(get_db)):
     """Back to the default (or to the value under it, an install-wide one)."""
     role = need(db, s, pid, "viewer")
-    d = _def(key)
+    try:
+        d = settings.get_def(key)
+    except settings.SettingError as e:
+        raise HTTPException(404, str(e))
+    _not_by_profile(d)
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _reset_install(db, s, [d], request, confirm=body and body.confirm)
@@ -320,7 +324,11 @@ class UserValue(Value):
 
 @router.put("/api/settings/user/{key}")
 def change_user_value(key: str, body: UserValue, request: Request, s=Depends(user), db=Depends(get_db)):
-    d = _def(key)
+    try:
+        d = settings.get_def(key)
+    except settings.SettingError as e:
+        raise HTTPException(404, str(e))
+    _not_by_profile(d)
     if d.scope != "user":
         raise HTTPException(404, "That setting belongs to a profile.")
     try:
@@ -777,7 +785,11 @@ def rename(pid: int, key: str, body: Rename, request: Request, s=Depends(user), 
     """One name of a name map, changed where it's shown (#38): {"name", "to"}; no "to" shows the name as it is again.
     Returns the merged settings, like a change."""
     role = need(db, s, pid, "viewer")
-    d = _def(key)
+    try:
+        d = settings.get_def(key)
+    except settings.SettingError as e:
+        raise HTTPException(404, str(e))
+    _not_by_profile(d)
     _check(db, s, pid, d, role)
     try:
         with dbm.transaction(db):
