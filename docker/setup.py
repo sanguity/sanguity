@@ -80,6 +80,36 @@ def secrets_and_dirs():
     old = [n for n in ("htpasswd", "token.conf") if os.path.isfile(os.path.join(AUTH, n))]
     if old:   # the single shared login is gone; accounts are in the app's database now
         print(f"Note: auth/{' and auth/'.join(old)} from the old single login are no longer used and can be deleted.")
+    mailbox()
+
+
+MAILBOX_ODD = ("DATA_DIR/updater isn't a folder (a link or a file is there), so it was left as it is. One-click updates "
+               "need it to be a folder: remove it, and setup makes it again.")
+
+
+def mailbox():
+    """(#1598) DATA_DIR/updater, the folder the app and the optional updater share (protocol 1: server/updater.py,
+    docker/updater.py): PUID's, chmod 700, so only the app's user and root reach it. Made here, before the app and the
+    updater start, so Docker doesn't make it as root; put right again at each start. A link or a file at that name is
+    left as it is, never followed."""
+    p = os.path.join(DATA, "updater")
+    try:
+        os.mkdir(p, 0o700)
+    except FileExistsError:
+        pass
+    try:
+        fd = os.open(p, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:   # ELOOP: a link; ENOTDIR: a file
+        print(MAILBOX_ODD)
+        return
+    try:
+        os.fchmod(fd, 0o700)   # (while it may still be root's: then FOWNER isn't needed)
+        try:
+            os.fchown(fd, UID, GID)
+        except OSError:   # (run outside Docker as another user: it stays that user's own, as own() leaves a file)
+            pass
+    finally:
+        os.close(fd)
 
 
 def is_demo(path):

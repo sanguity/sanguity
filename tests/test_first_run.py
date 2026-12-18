@@ -643,6 +643,40 @@ const out = {};
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIn("2bor", names().values(), "named after the username, as typed")
 
+    def test_9_setup_makes_the_updaters_mailbox(self):   # #1598
+        """setup makes DATA_DIR/updater, the folder the app and the optional updater share: PUID's, chmod 700, put right
+        again at each start. A link or a file at that name is left as it is (never followed), and setup says so."""
+        import stat
+        p = os.path.join(DATA, "updater")
+        setup_py()
+        st = os.lstat(p)
+        self.assertTrue(stat.S_ISDIR(st.st_mode), "a folder, not a link")
+        self.assertEqual(stat.S_IMODE(st.st_mode), 0o700)
+        self.assertEqual(st.st_uid, os.getuid())
+        os.chmod(p, 0o755)
+        setup_py()
+        self.assertEqual(stat.S_IMODE(os.lstat(p).st_mode), 0o700, "put right again at the next start")
+        os.rmdir(p)
+        elsewhere = os.path.join(TMP, "elsewhere-1598")
+        os.mkdir(elsewhere)
+        os.chmod(elsewhere, 0o755)
+        os.symlink(elsewhere, p)
+        said = setup_py()
+        self.assertTrue(os.path.islink(p), "the link is left as it is")
+        self.assertEqual(stat.S_IMODE(os.stat(elsewhere).st_mode), 0o755, "what it points at is never changed")
+        self.assertIn("DATA_DIR/updater isn't a folder", said)
+        os.remove(p)
+        with open(p, "w") as f:
+            f.write("not a folder")
+        said = setup_py()
+        self.assertTrue(os.path.isfile(p) and not os.path.islink(p), "the file is left as it is")
+        with open(p) as f:
+            self.assertEqual(f.read(), "not a folder")
+        self.assertIn("DATA_DIR/updater isn't a folder", said)
+        os.remove(p)
+        setup_py()
+        self.assertEqual(stat.S_IMODE(os.lstat(p).st_mode), 0o700, "made again")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
