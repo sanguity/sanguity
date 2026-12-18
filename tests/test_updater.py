@@ -41,6 +41,8 @@ PW = {"ada": "a fictional admin's long passphrase", "olive": "harbour lantern pe
 STATES = ("requested", "preparing", "backing_up", "applying", "rolling_back", "done", "rolled_back", "failed", "cancelled",
           "stuck")
 UID, PID, C = {}, [None], {}
+R = "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"   # a run's id, as uuid4 gives them
+R2 = "6fa459ea-ee8a-4ca4-894e-db77e160355e"
 
 
 def client():
@@ -113,6 +115,40 @@ def status(run, state, at=None, **kw):
     return doc
 
 
+def found(db, latest="9.0.1", digests=True):
+    """What updates.check keeps when GitHub's latest release is `latest`, with its image digests (or without)."""
+    from server import updates
+    kept = {"checked": dbm.now(), "latest": latest, "url": updates.RELEASES_PAGE + "tag/v" + latest, "notes": None}
+    if digests:
+        kept["digests"] = {"app": A, "updater": U}
+    dbm.meta_set(db, updates.META, json.dumps(kept))
+
+
+def install(db, key, value):
+    """An install setting saved in the app (None: back to its default), as Settings → Install saves it."""
+    if value is None:
+        settings.clear(db, [key], "install")
+    else:
+        settings.put(db, key, value, scope="install")
+
+
+def row(db, state, run=R, created=None, **kw):
+    """An update_runs row from 9.0.0 to 9.0.1, asked for by ada."""
+    cols = {"run": run, "from_version": "9.0.0", "to_version": "9.0.1", "state": state, "created_by": UID["ada"],
+            "created_name": "ada", "created": dbm.now() if created is None else created, **kw}
+    db.execute(f"INSERT INTO update_runs({', '.join(cols)}) VALUES({', '.join('?' * len(cols))})", tuple(cols.values()))
+    return db.execute("SELECT * FROM update_runs WHERE run=?", (run,)).fetchone()
+
+
+def ready(db):
+    """Everything one-click update needs: the check on, a newer release found with its digests, a fresh heartbeat
+    saying ready, outside connections as by default."""
+    install(db, "updates.check", True)
+    install(db, "outside.none", None)
+    found(db)
+    return heartbeat()
+
+
 def reset():
     """No run, no freeze, an empty mailbox (the folder as setup makes it)."""
     from server import updater
@@ -131,6 +167,13 @@ def reset():
         os.chmod(box(), 0o700)
         shutil.rmtree(box())
     mailbox()
+    db = dbm.connect()
+    try:
+        install(db, "updates.check", None)
+        install(db, "outside.none", None)
+        dbm.meta_set(db, "updates.latest", None)
+    finally:
+        db.close()
 
 
 def upd_step():
@@ -182,10 +225,6 @@ class Schema(unittest.TestCase):
 
 
 # ---------------------------------------------------------------- the mailbox
-
-R = "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"   # a run's id, as uuid4 gives them
-R2 = "6fa459ea-ee8a-4ca4-894e-db77e160355e"
-
 
 class Mailbox(unittest.TestCase):
     def setUp(self):
@@ -457,6 +496,106 @@ class Freeze(unittest.TestCase):
         self.assertIs(type(kept["at"]), int)
         self.thaw()
         self.assertIsNone(dbm.meta_get(db, "update.freeze"))
+
+
+# ---------------------------------------------------------------- what one-click update can do now
+
+WHY = {1: "One-click update is only for servers installed with the release's compose file: update this one by its steps.",
+       2: "Checking for new versions is off: turn it on first.",
+       3: "There's no newer release to update to.",
+       4: "Sanguity {latest} isn't a full release (a number like 1.2.3), so it can't be installed with one click.",
+       5: "Sanguity {latest}'s release doesn't list its image digests, so it can't be installed with one click.",
+       7: "The updater's folder isn't as setup makes it (a folder of Sanguity's own that nobody else can write), so "
+          "Sanguity doesn't read it.",
+       8: "No updater is answering.",
+       9: "The updater hasn't answered for over 3 minutes.",
+       10: "The updater isn't ready.",
+       11: "That isn't the newer release found ({latest}).",
+       12: "A backup or a check is running already. Wait for it to finish, then try again.",
+       13: "An import is running. Wait for it to finish, then try again.",
+       14: "An update is already under way.",
+       15: "Couldn't hand the request to the updater: its folder can't be written. Nothing was changed.",
+       16: "The demo can't be updated."}
+HAND_EDITED = "The compose file was changed by hand, so updates are made by the steps below."
+
+
+class OneClick(unittest.TestCase):
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_each_case(self):
+        from server import outside, updater
+        db = self.db
+        hb = ready(db)
+        got = updater.oneclick(db)
+        self.assertEqual((got["available"], got["why_not"]), (True, None))
+        self.assertEqual(got["updater"], {"version": "9.0.0", "seen": hb["at"], "ready": True})
+
+        def case(what, available, why, setup, undo=None):
+            with self.subTest(what):
+                with contextlib.ExitStack() as stack:
+                    setup(stack)
+                    got = updater.oneclick(db)
+                    self.assertEqual((got["available"], got["why_not"]), (available, why))
+                if undo:
+                    undo()
+                ready(db)
+                return got
+        # weakened: the deployment is the environment's
+        case("a checkout", False, WHY[1], lambda st: st.enter_context(mock.patch.dict(os.environ, SANGUITY_DEPLOYMENT="compose")))
+        case("the check off", False, WHY[2], lambda st: install(db, "updates.check", False))
+        case("no newer release", False, None, lambda st: found(db, "9.0.0"))
+        case("not a full release", False, WHY[4].format(latest="9.1"), lambda st: found(db, "9.1"))
+        case("no digests", False, WHY[5].format(latest="9.0.1"), lambda st: found(db, digests=False))
+        refusal = [None]
+
+        def none_on(st):
+            install(db, "outside.none", True)
+            refusal[0] = outside.refusal(updater.PURPOSE, updater.REGISTRY)
+        got = case("no outside connections", False, mock.ANY, none_on)
+        self.assertIn("ghcr.io", refusal[0])
+        install(db, "outside.none", True)
+        self.assertEqual(updater.oneclick(db)["why_not"], refusal[0])
+        install(db, "outside.none", None)
+        case("the folder not as setup makes it", False, WHY[7], lambda st: os.chmod(box(), 0o770), lambda: os.chmod(box(), 0o700))
+        got = case("no heartbeat", False, WHY[8], lambda st: os.remove(box("heartbeat.json")))
+        shutil.rmtree(box())
+        self.assertEqual(updater.oneclick(db)["why_not"], WHY[8], "no folder: no updater")
+        self.assertIsNone(updater.oneclick(db)["updater"])
+        mailbox()
+        heartbeat()
+        old = dbm.now() - 181
+        got = case("a stale heartbeat", False, WHY[9], lambda st: heartbeat(at=old))
+        heartbeat(at=old)
+        self.assertEqual(updater.oneclick(db)["updater"], {"version": "9.0.0", "seen": old, "ready": False})
+        heartbeat()
+        case("not ready, saying why", False, HAND_EDITED, lambda st: heartbeat(ready=False, why_not=HAND_EDITED))
+        case("not ready, saying nothing", False, WHY[10], lambda st: heartbeat(ready=False))
+        case("not ready, saying an environment line", False, "Can't write .env.",
+             lambda st: heartbeat(ready=False, why_not="Can't write .env.\nPASSWORD=fictional-1598"))
+        got = case("a run under way", False, None, lambda st: row(db, "requested"),
+                   lambda: db.execute("DELETE FROM update_runs"))
+        self.assertEqual(got["run"]["state"], "requested")
+
+    def test_shapes(self):
+        from server import updater
+        db = self.db
+        ready(db)
+        got = updater.oneclick(db)
+        self.assertEqual(set(got), {"available", "why_not", "updater", "run", "freeze"})
+        self.assertIsNone(got["run"])
+        self.assertIsNone(got["freeze"])
+        for i, st in enumerate(STATES):
+            row(db, st, run=f"r-{st}", created=i + 1)
+            run = updater.oneclick(db)["run"]
+            self.assertEqual(set(run), {"run", "from", "to", "state", "stage", "backup", "message", "by", "created",
+                                        "finished", "cancel"})
+            self.assertEqual((run["run"], run["from"], run["to"], run["by"]), (f"r-{st}", "9.0.0", "9.0.1", "ada"))
+            self.assertIs(run["cancel"], st in ("requested", "preparing", "backing_up"), st)
+            db.execute("DELETE FROM update_runs")
 
 
 if __name__ == "__main__":
