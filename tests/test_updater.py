@@ -1229,6 +1229,20 @@ class FailClosed(unittest.TestCase):
         self.assertEqual(read("withdrawn.json"), handed)
         self.assertIsNone(updater.frozen())
 
+    def test_handed_over_once(self):   # (review M10)
+        from server import updater
+        db, T = self.db, self.T
+        handed_over(db, now=T)
+        os.remove(box("backup.json"))   # gone before the next poll (taken and moved on, or deleted by hand)
+        for t in (T + 2, T + 4):
+            self.assertTrue(updater.step(db, now=t))
+            self.assertFalse(os.path.exists(box("backup.json")), "never handed over a second time")
+        self.assertEqual(self.backups(), 2, "no backup made again")
+        self.assertTrue(updater.step(db, now=T + 900))
+        self.assertFalse(updater.step(db, now=T + 901), "the silent timeout counts from the hand-over")
+        self.assertEqual(self.state()[::2], ("failed", SILENT_SAID))
+        self.assertIsNone(updater.frozen())
+
     def test_nothing_handed_over_is_nothing_to_take_back(self):
         from server import updater
         db = self.db
