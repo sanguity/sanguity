@@ -11,6 +11,8 @@ The contract (docs/importers.md has the full version, with an example):
         CHOOSES = "actual"           optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
+        def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
+                                     files are its kind
 
 `files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
@@ -272,7 +274,9 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
     "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
     importer's, dicts, else None), and for a READS_SCAN importer "scan" ({"rows", "unread"}, shape-checked by
-    _scan_ok: SCAN_SHAPE the problem when it isn't)}; None when no importer recognises the files."""
+    _scan_ok: SCAN_SHAPE the problem when it isn't)}; None when no importer recognises the files and none refuses them as its
+    kind (an importer's optional refusal(files), #1383: spreadsheets alone are the lab spreadsheet importer's, raised as
+    its ValueError after found(its NAME))."""
     tied = []
     if name:
         mod = get(name)
@@ -281,7 +285,12 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
     else:
         hit = match(files)
         mod, tied = hit["importer"], hit["tied"]
-        if not mod:
+        if not mod:   # (#1383) an importer whose kind of file these are says why it can't read them: not "unknown"
+            for m in importers():
+                why = m.refusal(files) if callable(getattr(m, "refusal", None)) else None
+                if why:
+                    found(m.NAME)
+                    raise ValueError(str(why))
             return None
     found(mod.NAME)
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))

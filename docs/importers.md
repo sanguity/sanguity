@@ -37,6 +37,12 @@ key; without it the whole choice is remembered. A file is read with only those k
 the setting was written. QIF remembers its categories and its words, never a file ticked as all care or how its dates
 read.
 
+`refusal(files)` (optional, #1383): for an upload no importer recognises, why this format can't read it, in plain
+words, when the files are its kind; else `None`. The first importer by `NAME` that answers is named for the job and
+its words are the job's failure, instead of the list of formats. `csv_labs` has one: an upload of spreadsheets alone
+(`.csv`, `.tsv`, `.txt`, hidden files aside) is refused saying which of the date, test and value columns each lacks,
+and the columns it has.
+
 ### `files`
 
 What was uploaded, unpacked: a dict of **relative POSIX path inside the upload → absolute path on disk**.
@@ -70,7 +76,8 @@ Rough scale, so that scores from different importers compare fairly:
 | below 0.2 | Not a match | |
 
 The registry picks the highest score at or above `THRESHOLD` (0.2). If every importer returns 0 (or less than
-the threshold), nothing matched and the person is told which formats Sanguity can read. On a tie the importer
+the threshold), nothing matched: an importer's `refusal` may still say why (spreadsheets alone get the lab
+spreadsheet's words, #1383); otherwise the person is told which formats Sanguity can read. On a tie the importer
 whose `NAME` sorts first wins, and a warning says which other formats the files also looked like. So if your
 format is a more specific case of another's (a portal's CSV variant, say), score a little higher than the general
 one when you see what makes it specific.
@@ -491,7 +498,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 
 | Function | |
 |---|---|
-| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
+| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. With no match, an importer's `refusal` is raised as its `ValueError`, after `found(NAME)` (#1383). An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
 | `importers()` | Every importer module, by `NAME`. A module that fails to import or lacks `NAME`, `LABEL`, `detect` or `parse` is logged and left out, as is one whose `NAME` doesn't match the pattern or is shared with another module. Modules starting with `_`, and `common`, aren't importers. |
 | `get(name)` | One importer by `NAME`. |
 | `files_in(folder)` | The `files` dict for an unpacked upload. |

@@ -17,6 +17,7 @@ sys.path.insert(0, ROOT)
 
 from server import importers as reg   # noqa: E402
 from server.importers import common   # noqa: E402
+from server.importers import csv_labs   # noqa: E402
 
 
 def fake(name, score, data=None):
@@ -49,6 +50,33 @@ class Registry(unittest.TestCase):
             reg.run(FILES, modules=[fake("a", 0.0)])
         with self.assertRaisesRegex(ValueError, "empty"):
             reg.run({}, modules=[fake("a", 1.0)])
+
+    def test_spreadsheets_nothing_reads_are_refused_in_the_lab_spreadsheets_words(self):   # #1383
+        d = tempfile.mkdtemp(prefix="sanguity-refusal-")
+        self.addCleanup(shutil.rmtree, d, True)
+
+        def write(rel, body):
+            path = os.path.join(d, rel)
+            with open(path, "wb") as f:
+                f.write(body.encode() if isinstance(body, str) else body)
+            return path
+
+        files = {"lab 1383.csv": write("lab 1383.csv", "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")}
+        seen = []
+        with self.assertRaises(ValueError) as cm:
+            reg.read(seen.append, None, files, False)
+        self.assertEqual((seen, str(cm.exception)), (["csv"], csv_labs.refusal(files)))
+        self.assertIn("no column for the result value", str(cm.exception))
+        files["photo.jpg"] = write("photo.jpg", b"\xff\xd8not records")   # not spreadsheets alone: nothing answers
+        seen = []
+        self.assertIsNone(reg.read(seen.append, None, files, False))
+        self.assertEqual(seen, [])
+        self.assertIsNone(reg.match({"lab 1383.csv": files["lab 1383.csv"]})["importer"])   # matching itself is unchanged
+        with self.assertRaises(ValueError) as cm:   # a named importer: its own parse's words, never a refusal
+            reg.read(seen.append, "csv", {"lab 1383.csv": files["lab 1383.csv"]}, False)
+        self.assertIn("no column for the result value", str(cm.exception))
+        self.assertNotIn(csv_labs.NEEDS, str(cm.exception))
+        self.assertEqual(seen, ["csv"])
 
     def test_ties_go_to_the_first_name_and_say_so(self):
         mods = [fake("zeta", 0.8), fake("alpha", 0.8), fake("mid", 0.5)]
