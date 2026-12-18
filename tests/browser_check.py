@@ -14422,11 +14422,11 @@ def doc_rules_1402_check(check, browser, base, cookies):
             [...f.querySelectorAll('.dr-tag')].map(b => [b.type, b.closest('label').textContent, b.checked]),
             document.querySelector('label:has(#drOn)').textContent, document.getElementById('drOn').checked, [...f.querySelectorAll('button')].map(b => b.textContent),
             document.getElementById('docrules').hasAttribute('data-dirty'), !document.getElementById('drNew')])(document.getElementById('drForm'))""")
-        check("…an owner's card: the rule with Edit and Delete (no Move up or down, alone); New rule opens “New rule”, "
+        check("…an owner's card: the rule with Edit, Apply to existing documents… and Delete (no Move up or down, alone); New rule opens “New rule”, "
               "focus on Look in: Look in (The text or file name, The text, The file name), Has (Any of these words, All of these words, This "
               "phrase), Words (at most 200, “Whole words, capitals ignored…”), Add tags (a checkbox a tag), Set Kind (Leave as it is, then the "
               "server's Kinds), Set From (at most 200), On (ticked), Save rule and Cancel; nothing marked changed yet (documents 4, #1402)",
-              lone == [[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, ["Edit", "Delete"]]]
+              lone == [[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, ["Edit", "Apply to existing documents…", "Delete"]]]
               and form == ["New rule", ["Look in", "Has", "Words", "Add tags", "Set Kind", "Set From"], ["The text or file name", "The text", "The file name"],
                            ["Any of these words", "All of these words", "This phrase"], "Whole words, capitals ignored: “shield” doesn't find “shields”.", 200, 200,
                            ["Leave as it is"] + kinds, [["checkbox", tag, False]], "On: runs on each document added", True, ["Save rule", "Cancel"], False, True]
@@ -14471,8 +14471,8 @@ def doc_rules_1402_check(check, browser, base, cookies):
         check("…Save rule with Words “--”: the server's “Type at least one word for the rule to look for.” under the card, the form kept as typed; "
               "then words and a From: the list has two rules, the new one last, “Saved.”, focus on its Edit, nothing left marked (documents 4, #1402)",
               refused == ["Type at least one word for the rule to look for.", True, "--", True]
-              and saved == [[[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, ["Edit", "Move down", "Delete"]],
-                             [f"When the text or file name has any of: {zebra}", "Sets From to Dr. Lin (fictional).", None, ["Edit", "Move up", "Delete"]]],
+              and saved == [[[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, ["Edit", "Move down", "Apply to existing documents…", "Delete"]],
+                             [f"When the text or file name has any of: {zebra}", "Sets From to Dr. Lin (fictional).", None, ["Edit", "Move up", "Apply to existing documents…", "Delete"]]],
                             "Saved.", f"Edit {zebra}", False, True], [refused, saved])
 
         # ---- Edit: the form filled; On turned off and saved by the group bar's Save
@@ -14491,7 +14491,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
               "“Saved.”, focus on its Edit (documents 4, #1402)",
               filled == ["Edit rule", "either", "any", zebra, "", "Dr. Lin (fictional)", True, [False], 0, True]
               and off == [[f"When the text or file name has any of: {zebra}", "Sets From to Dr. Lin (fictional).", "Off: it doesn't run on documents added.",
-                           ["Edit", "Move up", "Delete"]], "Saved.", f"Edit {zebra}", True, False], [filled, off])
+                           ["Edit", "Move up", "Apply to existing documents…", "Delete"]], "Saved.", f"Edit {zebra}", True, False], [filled, off])
 
         # ---- Move up: first now, focus on its Move down; Delete: asked, then focus on the next rule's Edit
         page.click(f"#docrulesBody button[aria-label='Move {zebra} up']")
@@ -14548,6 +14548,59 @@ def doc_rules_1402_check(check, browser, base, cookies):
         check("…the group bar's Discard empties the form and draws the card again, nothing marked, focus on New rule; axe finds nothing serious in "
               "the form, light and dark, at 1400 and 412 px; it fits 320 and 412 px, each control 44 px tall there; Cancel puts it away, focus on New "
               "rule (documents 4, #1402)", dropped == [False, True, "drNew", 1] and not found, [dropped, found])
+
+        # ---- Apply to existing documents…: with none holding its words, said under the card, no question; then a letter
+        # titled with them (Details, through the API: so filed, its Kind the person's), asked first, applied, undone
+        apply_btn = f"#docrulesBody button[aria-label='Apply {phrase} to existing documents']"
+        page.click(apply_btn)
+        page.wait_for_function("document.getElementById('docrulesMsg').textContent.startsWith('No document')", timeout=10000)
+        page.wait_for_timeout(200)
+        nothing = js("""[document.getElementById('docrulesMsg').textContent, !!document.querySelector('dialog.sg-ask[open]'),
+            document.activeElement.getAttribute('aria-label')]""")
+        letter = docs["plan letter 1402"]
+        retitled = js(f"""api('profiles/{pid}/documents/{letter}/details', {{method: 'PUT', body: JSON.stringify({{title: {json.dumps(phrase + " letter 1402")}}})}})
+            .then(r => r.status)""")
+        page.click(apply_btn)
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        asked_apply = js("(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent, [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent)])"
+                         "(document.querySelector('dialog.sg-ask[open]'))")
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Apply a document rule's question, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.click("dialog.sg-ask[open] button:text-is('Apply')")
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes('Changed 1 document.')", timeout=10000)
+        page.wait_for_timeout(300)
+        applied = js("""[document.activeElement.getAttribute('aria-label'), [...document.querySelectorAll('#sgToasts button')].map(b => b.textContent).filter(t => t === 'Undo'),
+            document.getElementById('docrulesMsg').textContent]""")
+        dp = ctx.new_page()
+        dr1402_console(dp, errs, refusals)
+        chips = f"(li => li ? [...li.querySelectorAll('.tag-chip')].map(c => c.textContent) : null)(document.querySelector('#docList .doc-row[data-doc=\"{letter}\"]')?.closest('li'))"
+
+        def on_documents():
+            dp.goto("about:blank")
+            dp.goto(base + f"/?profile={pid}#documents")
+            dp.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{letter}\"]')", timeout=20000)
+            return dp.evaluate(chips)
+        tagged = on_documents()
+        check("…Apply to existing documents… with no document holding its words says “No document would change: none has its words, or each one "
+              "that has them is set already.” under the card, with no question, focus kept on it; a letter titled with them, Apply asks “Apply "
+              "“Example Health Plan (fictional)” to existing documents?”, “It would tag 1 document. What someone set by hand stays as it is.” "
+              "(Cancel, Apply; axe finds nothing serious in it, light and dark); applied, the toast “Changed 1 document.” with Undo, focus back on "
+              "Apply, and the Documents page shows the letter tagged (documents 4, #1402)",
+              nothing == ["No document would change: none has its words, or each one that has them is set already.", False, f"Apply {phrase} to existing documents"]
+              and retitled == 200 and asked_apply == [f"Apply “{phrase}” to existing documents?", "It would tag 1 document. What someone set by hand stays as it is.", ["Cancel", "Apply"]]
+              and not found and applied == [f"Apply {phrase} to existing documents", ["Undo"], "Changed 1 document."] and tagged == [tag],
+              [nothing, retitled, asked_apply, found, applied, tagged])
+        page.click("#sgToasts button:text-is('Undo')")
+        page.wait_for_function("document.getElementById('docrulesMsg').textContent.startsWith('Undone')", timeout=10000)
+        undone = js("document.getElementById('docrulesMsg').textContent")
+        untagged = on_documents()
+        dp.close()
+        check("…its Undo: “Undone: 1 document back as it was.” under the card, and the letter's tag gone from the Documents page (documents 4, #1402)",
+              undone == "Undone: 1 document back as it was." and untagged == [], [undone, untagged])
     except Exception as e:
         check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
     finally:
