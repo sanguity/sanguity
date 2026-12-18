@@ -2,7 +2,9 @@
 released, and a prerelease tag (v0.2.0-rc.2) previews its release, so the same tree passes with --version 0.2.0-rc.2
 and with no --version (CHANGELOG.md's newest), as the templates job runs it. Another version still fails. (#1643) The
 Unraid template's ExtraParams drop every capability, add back exactly the all-in-one supervisor's, each with a flag of
-its own, and take no-new-privileges; one without --cap-drop fails.
+its own, and take no-new-privileges; one without --cap-drop fails. (#1757) The Unraid template's Overview and Requires
+are plain text; each CasaOS service's own x-casaos describes every variable, port and folder it has, and no command
+has a $.
 
 Needs PyYAML, as deploy/check.py does: check.yml's templates job runs this on the system Python with Ubuntu's."""
 import copy, importlib.util, json, os, re, subprocess, sys, tempfile, unittest
