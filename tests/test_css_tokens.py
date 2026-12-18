@@ -775,10 +775,10 @@ class CssTokens(unittest.TestCase):
             self.assertEqual(links[:2], ["tokens.css", "base.css"], f"{rel(path)} loads tokens.css, then base.css, first")
 
     def test_sign_in_sheet_is_the_apps_own_rules(self):   # #1321
-        """sign-in and setup load auth.css instead of app.css (#1321: a cold load paints them sooner): app.css's own rules
-        they use, copied word for word, each in its layer and @media, and their own .auth rules, which are only there. A
-        rule changed in app.css and not in auth.css fails here; a transition copied brings app.css's reduced-motion rule
-        with it"""
+        """sign-in and setup load auth.css instead of app.css (#1321: a cold load paints them sooner): app.css's own
+        rules they use, copied word for word, each in its layer and @media and in app.css's order, and their own .auth
+        rules, which are only there. A rule changed or moved in app.css and not in auth.css fails here; a transition
+        copied brings app.css's reduced-motion rule with it"""
         self.assertEqual(layered_rules('/* a{b:c} */ @layer a, b;\n@layer a {\n.x { color : var(--ink) ;\n }\n'
                                        '@media (max-width:640px),(pointer:coarse){ .y{a:b} .z::before{content:"}"} }\n}\n.q{d:e}'),
                          [(("@layer a",), ".x", "color : var(--ink) ;"), (("@layer a", "@media (max-width:640px),(pointer:coarse)"), ".y", "a:b"),
@@ -793,6 +793,14 @@ class CssTokens(unittest.TestCase):
         self.assertEqual([r for r in auth if not r[0] or not r[0][0].startswith("@layer ")], [], "every rule of auth.css in a layer")
         self.assertEqual([r for r in auth if ".auth" not in r[1] and r not in app], [],
                          "a rule changed in app.css: change it in www/css/auth.css too")
+        # and in app.css's order (in a layer, of two rules as specific the later wins): each found after the last
+        at, unordered = -1, []
+        for r in (r for r in auth if ".auth" not in r[1] and r in app):
+            try:
+                at = app.index(r, at + 1)
+            except ValueError:
+                unordered.append(r[1])
+        self.assertEqual(unordered, [], "auth.css's copies out of app.css's order: put them as app.css has them")
         self.assertEqual([r for r in app if ".auth" in r[1]], [], "sign-in's and setup's own rules (.auth) are in auth.css only")
         calm = next(r for r in app if r[0][-1].startswith("@media (prefers-reduced-motion"))
         if any(re.search(r"(?<![\w-])(?:transition|animation)(?![\w-])", d) for _, _, d in auth):
