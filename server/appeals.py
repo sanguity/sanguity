@@ -8,7 +8,7 @@ A body (check()): of "claim"; claim, the claim event's key (edits.event_key: fou
 re-import, annotate); rule, level, status, care, days (rule "other"), outcome (decided), denied / filed / decided
 (YYYY-MM-DD), prev (the appeal of the level before, made with Next level...), amount, ref, note.
 
-One row each in claim_appeals (schema version 69, db.py): the body encrypted; who added or changed it and when, plain.
+One row each in claim_appeals (schema version 75, db.py): the body encrypted; who added or changed it and when, plain.
 The records list them as "appeals" (annotate, at assembly); Export everything carries them with each claim as its key.
 """
 import json, re

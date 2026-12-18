@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 74**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 75**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -284,7 +284,7 @@ belong to the profile and find their payment or claim by a keyed hash of its key
 landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills** (schema version 52, #1128,
 `server/costplan.py`) are a profile's plan years and a provider's bills typed in on Costs: the body (a plan year's
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
-encrypted, who typed or changed it and when plain, as `med_entries`'. **claim_appeals** (schema version 69, #1673,
+encrypted, who typed or changed it and when plain, as `med_entries`'. **claim_appeals** (schema version 75, #1673,
 `server/appeals.py`) holds a profile's appeals of its claims, one row a level: the body (the claim's key, the rule,
 level, status, care, dates, amount in question, the plan's reference and the person's note) is encrypted; who added or
 changed it and when, plain. The records list them as `appeals`; a rebuild of the setup build or a re-key that
