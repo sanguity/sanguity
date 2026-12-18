@@ -367,6 +367,14 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_whats_new.py
 
+      - name: "Appeals of claims compile (#1673; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_appeals.py
+
+      - name: "Appeals of claims (#1673: step APL, the rules and dates, kept with the records by key, the routes, documents, export, the insurance card's Appeal rules)"
+        if: matrix.shard == 3
+        run: python tests/test_appeals.py
+
       - name: "The records' span in node (#1742: a medication started long before the records leaves the overview strip's start)"
         if: matrix.shard == 3
         run: python tests/test_store_span.py
