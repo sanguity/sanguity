@@ -93,13 +93,14 @@ def flagged(data, rcfg, ids, today):
     by name], how many of their results are dated after today + 1 day). Each result is read and judged as the visit
     summary judges it (summary._pt, _judged: ranges.judge; a joined series in its first series' unit, what was
     reported kept, #1540), so a range from Settings says so (source "settings"). Not listed: the phone's and watch's
-    series, a result on no lab day (unlisted, #950), one dated ahead, and one an older import has too: a "Same result"
-    link already left the newer out (crossmatch.apply); a copy not linked, which the page shows once
-    (crossmatch.copies), is listed from the oldest import that has it, and once where that import holds it twice
-    (under two panels, or a row repeated), as summary._series makes them one. rcfg: ranges.config()."""
+    series, a result on no lab day (every copy unlisted, #950: one copy on a lab day puts it there, as summary._series
+    has it), one dated ahead, and one an older import has too: a "Same result" link already left the newer out
+    (crossmatch.apply); a copy not linked, which the page shows once (crossmatch.copies), is listed from the oldest
+    import that has it, and once where that import holds it twice (under two panels, or a row repeated), as
+    summary._series makes them one. rcfg: ranges.config()."""
     from . import summary as vs
     after = (today + timedelta(days=1)).isoformat()
-    oldest, mine, ahead = {}, [], 0
+    oldest, on_day, mine, ahead = {}, set(), [], 0
     for s in data.get("labs") or []:
         if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"] or s.get("watch") \
                 or not isinstance(s.get("imp"), int):
@@ -120,12 +121,15 @@ def flagged(data, rcfg, ids, today):
                 continue
             key = (name, unit, p["t"], p["v"], p["text"], p["lo"], p["hi"], p["flag"], p["edge"], apart.get(str(n)))   # _series' copy key
             oldest[key] = min(oldest.get(key, imp), imp)
-            if new and not unlisted.get(str(n)) and p["d"] <= after:
+            if not unlisted.get(str(n)):
+                on_day.add(key)   # (#950) on a lab day while any copy is, as summary._series puts its copies together
+            if new and p["d"] <= after:
                 mine.append((key, imp, name, unit, p, judged))
     out, taken = [], set()
     for key, imp, name, unit, p, judged in mine:
-        if oldest[key] != imp or key in taken:
-            continue   # an older import has it, or this one twice (two panels, a row repeated): the page shows it once
+        if oldest[key] != imp or key in taken or key not in on_day:
+            continue   # an older import has it, or this one twice (two panels, a row repeated): the page shows it once;
+            # or every copy's lab event was hidden by hand: on no lab day
         taken.add(key)
         q = p if judged else vs._judged(p, name, unit, rcfg)
         f = str(q["flag"] or "").upper()[:1]
