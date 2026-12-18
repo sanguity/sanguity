@@ -1411,6 +1411,12 @@ class Routes(unittest.TestCase):
         self.assertEqual(C["ada"].get(RUN).json()["freeze"]["run"], R)
         self.assertEqual(C["ada"].post("/api/settings/install/updates.check", json={"value": False}, headers=H).status_code, 405)
         self.assertEqual(C["ada"].put("/api/settings/install/updates.check", json={"value": False}, headers=H).status_code, 503)
+        # the freeze lets Cancel through, but only to an admin: everyone else is refused as always
+        for c, code in ((C["vera"], 403), (C["olive"], 403), (client(), 401)):
+            self.assertEqual(c.post(CANCEL_PATH, headers=H).status_code, code)
+        self.assertEqual(C["ada"].post(CANCEL_PATH).status_code, 403, "the cross-site check too")
+        self.assertEqual(db.execute("SELECT state FROM update_runs WHERE run=?", (R,)).fetchone()[0], "backing_up")
+        self.assertFalse(os.path.exists(box("cancel.json")))
         r = C["ada"].post(CANCEL_PATH, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((r.json()["run"]["state"], r.json()["freeze"]), ("cancelled", None))
