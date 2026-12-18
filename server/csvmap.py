@@ -2,8 +2,8 @@
 needs-a-look 7, #1383): kept per profile, so the next spreadsheet with the same header row is read with them straight
 away, and its review says so.
 
-Each is found by lookup(), a keyed hash (security.pepper_mac) of its header row evened out (csv_labs' own spelling
-rule: letter case, spaces and punctuation aside), in the file's order; the profile is in the table's unique index, not
+Each is found by lookup(), a keyed hash (security.pepper_mac) of its header row evened out (letter case, width, spaces
+and punctuation aside; letters in any script kept), in the file's order; the profile is in the table's unique index, not
 the hash. The mapping is sealed (atrest.FIELDS): the header row as kept (each cell at most csv_labs.MAX_HEADER
 characters), the columns matched ({"<index>": field}, a field csv_labs.parse reads), and who matched them, by name.
 
@@ -17,6 +17,7 @@ the database nor the pepper (it runs in the importer's sandboxed child, export.c
 rows with this install's pepper, the maps noting no import (no Undo takes them).
 """
 import json
+import unicodedata
 
 from . import crypto, db as dbm, security as sec
 from .importers import csv_labs
@@ -25,9 +26,18 @@ MAX_COLUMNS = 500
 BY_MAX = 200   # export.BY_MAX's
 
 
+def _even(h):
+    """A header evened out for lookup(): its letters, marks and digits in any script (Unicode categories L, M and N;
+    NFKC, case folded), each run of the rest (spaces, punctuation, symbols, underscores) one space. Not csv_labs._norm,
+    which keeps only a-z and 0-9 for the English spellings it matches, and so would leave a Cyrillic or Japanese header
+    row empty, and all of them the same (review I1)."""
+    kept = (c if unicodedata.category(c)[0] in "LMN" else " " for c in unicodedata.normalize("NFKC", h).casefold())
+    return " ".join("".join(kept).split())
+
+
 def lookup(headers):
-    """The keyed hash a header row is found by: each cell as far as it's kept, evened out (csv_labs._norm), 32 hex."""
-    row = "\x1f".join(csv_labs._norm(h[:csv_labs.MAX_HEADER]) for h in headers)
+    """The keyed hash a header row is found by: each cell as far as it's kept, evened out (_even), 32 hex."""
+    row = "\x1f".join(_even(h[:csv_labs.MAX_HEADER]) for h in headers)
     return sec.pepper_mac(b"sanguity csv map\x00" + row.encode("utf-8")).hex()[:32]
 
 
