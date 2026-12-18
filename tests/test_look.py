@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, connections, crossmatch, crypto, db as dbm, edits, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings   # noqa: E402
+from server import accounts, atrest, config, connections, crossmatch, crypto, csvmap, db as dbm, edits, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -664,6 +664,108 @@ class Marks(Profiles):
             db.close()
         self.assertEqual(self.lee.delete(f"{self.marks()}/{mid}", headers=H).status_code, 200)
         self.assertEqual(self.lee.post(self.marks(), json=body, headers=H).status_code, 201)
+
+
+# ---------------------------------------------------------------- a lab spreadsheet's matched columns (needs-a-look 2, #1671)
+
+HEADERS = ["Drawn on (fictional)", "Analyte (fictional)", "Reading (fictional)", "Units"]
+COLUMNS = {"0": "date", "1": "test", "2": "value", "3": "unit"}
+
+
+class ColumnMaps(Profiles):
+    """The columns of a lab spreadsheet matched by hand, kept per profile (csvmap.py) for needs-a-look 7 (#1383) to read
+    the next one with: found by a keyed hash of its header row evened out, sealed, forgotten with its import's Undo
+    unless another import used them since."""
+
+    def db(self):
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        return db
+
+    def test_the_lookup_is_the_header_row_evened_out(self):
+        same = csvmap.lookup(["Date ", "TEST", "Result (mg)"])
+        self.assertEqual(csvmap.lookup(["date", "test", "result mg"]), same)
+        self.assertNotEqual(csvmap.lookup(["test", "date", "result mg"]), same, "the columns' order is the file's")
+        self.assertNotEqual(csvmap.lookup(["date", "test"]), same)
+        self.assertRegex(same, r"^[0-9a-f]{32}$")
+        self.assertEqual(csvmap.lookup(["d" * 200 + "x"]), csvmap.lookup(["d" * 200]), "a header as far as it's kept")
+        # the same for every profile: the unique index carries the profile
+        db = self.db()
+        with dbm.transaction(db):
+            other = profiles.create_profile(db, "Columns other (fictional)", owner_id=self.uid)
+            ids = [csvmap.remember(db, pid, self.who, HEADERS, COLUMNS, None) for pid in (self.pid, other)]
+        self.assertEqual(len(set(ids)), 2)
+        self.assertEqual({r[0] for r in db.execute("SELECT lookup FROM csv_maps WHERE id IN (?, ?)", ids)}, {csvmap.lookup(HEADERS)})
+
+    def test_columns_are_checked_in_plain_words(self):
+        three = ["Date", "Test", "Value"]
+        for headers, columns, why in (
+                ([], {}, "it has no columns"),
+                ("Date,Test,Value", {}, "it has no columns"),
+                (["c"] * 501, {"0": "date", "1": "test", "2": "value"}, "it has more than 500 columns"),
+                (three[:2] + ["v" * 201], {"0": "date"}, "a column's name isn't text of at most 200 characters"),
+                (three[:2] + [7], {"0": "date"}, "a column's name isn't text of at most 200 characters"),
+                (three, {"0": "date", "1": "test", "3": "value"}, "it matches a column the file doesn't have"),
+                (three, {"0": "date", "1": "test", "-1": "value"}, "it matches a column the file doesn't have"),
+                (three, {"0": "date", "1": "test", "two": "value"}, "it matches a column the file doesn't have"),
+                (three, {"0": "date", "1": "test", True: "value"}, "it matches a column the file doesn't have"),
+                (three, {"0": "date", "1": "test", "2": "mood"}, "it matches a column to something Sanguity doesn't read"),
+                (three, {"0": "date", "1": "test", "2": None}, "it matches a column to something Sanguity doesn't read"),
+                (three, {"0": "date", "1": "date", "2": "value"}, "it matches two columns to one field"),
+                (three, {}, "it doesn't match a column to the date, the test name and the result value"),
+                (three, "not columns", "it doesn't match a column to the date, the test name and the result value"),
+                (three, {"0": "date"}, "it doesn't match a column to the test name and the result value"),
+                (three, {"0": "date", "1": "test"}, "it doesn't match a column to the result value")):
+            with self.subTest(why=why, columns=columns), self.assertRaises(ValueError) as e:
+                csvmap.check_columns(headers, columns)
+            self.assertEqual(str(e.exception), why)
+        good = csvmap.check_columns(three, {"0": "date", 1: "test", "2": "value"})
+        self.assertEqual(good, {0: "date", 1: "test", 2: "value"})
+        self.assertEqual(csvmap.as_mapping(good), {"date": 0, "test": 1, "value": 2})
+        self.assertEqual(csvmap.as_mapping(COLUMNS), {"date": 0, "test": 1, "value": 2, "unit": 3})
+
+    def test_remembered_found_and_sealed(self):
+        db = self.db()
+        self.assertIsNone(csvmap.find(db, self.pid, HEADERS))
+        with dbm.transaction(db):
+            mid = csvmap.remember(db, self.pid, self.who, HEADERS, COLUMNS, None)
+        got = csvmap.find(db, self.pid, HEADERS)
+        self.assertEqual({k: got[k] for k in ("id", "headers", "columns")}, {"id": mid, "headers": HEADERS, "columns": {0: "date", 1: "test", 2: "value", 3: "unit"}})
+        self.assertIsInstance(got["created"], int)
+        self.assertEqual(csvmap.find(db, self.pid, [h.upper() + " " for h in HEADERS])["id"], mid, "the header row evened out")
+        row = db.execute("SELECT lookup, mapping, used, import_id FROM csv_maps WHERE id=?", (mid,)).fetchone()
+        for words in ("fictional", "Analyte", "Units", "date", "robin"):
+            self.assertNotIn(words, row["mapping"])
+        self.assertEqual(json.loads(crypto.dec(row["mapping"]))["by"], "robin")
+        self.assertEqual((row["used"], row["import_id"]), (0, None))
+        csvmap.used(db, [mid])
+        self.assertGreater(db.execute("SELECT used FROM csv_maps WHERE id=?", (mid,)).fetchone()[0], 0)
+        # matched again: the same row, changed in place, its import the new one's and not used since
+        with dbm.transaction(db):
+            again = csvmap.remember(db, self.pid, self.who, HEADERS, {"1": "date", "0": "test", "2": "value"}, 77)
+        self.assertEqual(again, mid)
+        self.assertEqual(tuple(db.execute("SELECT used, import_id FROM csv_maps WHERE id=?", (mid,)).fetchone()), (0, 77))
+        self.assertEqual(csvmap.find(db, self.pid, HEADERS)["columns"], {0: "test", 1: "date", 2: "value"})
+        with self.assertRaisesRegex(ValueError, "two columns to one field"), dbm.transaction(db):
+            csvmap.remember(db, self.pid, self.who, HEADERS, {"0": "date", "1": "date", "2": "value"}, None)
+        before = db.execute("SELECT mapping FROM csv_maps WHERE id=?", (mid,)).fetchone()[0]
+        crypto.add_key(config.KEY_FILE); crypto.keyring.reset(); crypto.keyring.load()
+        atrest.seal_everything(db)
+        self.assertNotEqual(db.execute("SELECT mapping FROM csv_maps WHERE id=?", (mid,)).fetchone()[0], before, "sealed again under the new key")
+        self.assertEqual(csvmap.find(db, self.pid, HEADERS)["columns"], {0: "test", 1: "date", 2: "value"})
+
+    def test_an_imports_undo_forgets_its_map_unless_used_since(self):
+        db = self.db()
+        for use in (False, True):
+            iid = self.store({"events": [event(1, "2026-12-01", "Fictional visit")], "labs": [], "costs": []}, "Columns file")
+            with dbm.transaction(db):
+                mid = csvmap.remember(db, self.pid, self.who, HEADERS, COLUMNS, iid)
+            if use:   # another import read with it since
+                csvmap.used(db, [mid])
+            r = self.robin.post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(csvmap.find(db, self.pid, HEADERS) is not None, use, "kept only once used since")
+        self.assertEqual(look.forget(db, 10 ** 9), 0)
 
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)

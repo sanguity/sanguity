@@ -40,7 +40,7 @@ without saying what it is (lookmarks.ref: an answer to a record's date is found 
 import collections, json, re, threading
 from datetime import date, timedelta
 
-from . import connections, crossmatch, edits, jobs, lookmarks, oop, person, records, settings
+from . import connections, crossmatch, csvmap, edits, jobs, lookmarks, oop, person, records, settings
 
 LISTED = 500         # items listed per section, at most; the counts are of every one
 TOO_EARLY = "1900-01-01"
@@ -243,6 +243,13 @@ def say(db, pid, who, kind, ref):
     if not n:
         raise Gone()
     return mid, n, x["title"]
+
+
+def forget(db, import_id):
+    """What an import's Undo forgets of Waiting for you's (history.undo, inside its transaction): the spreadsheet
+    columns its review matched, unless another import was read with them since (csvmap.forget). Answers stay: they're
+    the profile's, as edits are. Returns how many were forgotten."""
+    return csvmap.forget(db, import_id)
 
 
 # ---------------------------------------------------------------- imports and portals, read each time
