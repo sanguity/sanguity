@@ -6,7 +6,7 @@ Prints key=value lines for $GITHUB_OUTPUT:
 
   app        the tests and the browser check (the tests and browser jobs): anything but documentation, or only the
              install templates
-  image      the image jobs (docker, release-image, upgrade): what goes into the image or the compose files, so
+  image      the image jobs (docker, release-image, upgrade, updater): what goes into the image or the compose files, so
              not documentation, the templates, tests or tools
   templates  the templates job: the install templates and what deploy/check.py checks them against (TEMPLATE_INPUTS:
              the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run), and the
@@ -48,7 +48,8 @@ def browser_parts():
 
 
 IMAGE_TESTS = ["tests/docker_smoke.py", "tests/url_base_smoke.py",   # what the image jobs run against the image
-               "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/*"]   # (#1178: its RealTesseract, in the image)
+               "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/*",   # (#1178: its RealTesseract, in the image)
+               "tests/updater_path.py"]   # (#1598) the updater job's driver
 
 
 def matches(path, patterns):

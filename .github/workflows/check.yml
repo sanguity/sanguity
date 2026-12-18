@@ -86,7 +86,7 @@ jobs:
 
       - name: Python files compile
         if: matrix.shard == 1
-        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_demo_mode.py tests/test_diagnostic.py tests/test_sharing_port.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py deploy/stores.py tests/test_deploy_stores.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_offsite.py tests/test_offsite_s3.py tests/test_offsite_jobs.py tests/fakes3.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_explanations.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_activity_words.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py tests/test_demo_data.py tests/test_look.py tests/test_clock.py tests/test_supply.py tests/test_demo_reset.py tests/test_documents.py tests/test_documents_add.py tests/test_doc_catalog.py tests/test_doc_links.py tests/test_doc_rules.py tests/test_doc_views.py tests/test_upload_aside.py tools/app_test_accounts.py tests/test_app_test_accounts.py tests/test_store_span.py tests/test_updater_container.py tests/test_updater.py docker/updater.py
+        run: python -m py_compile build.py docker/setup.py demo/generate.py watch/receiver.py tests/browser_check.py tests/test_api.py tests/test_first_run.py tests/test_uploads.py tests/test_jobs.py tests/test_manual.py tests/test_preview.py tests/test_import_history.py tests/test_edits.py tests/test_recategorize.py tests/test_crossmatch.py tests/test_journal.py tests/test_milestones.py tests/test_lab_mapping.py tests/test_watch_store.py tests/docker_smoke.py tests/url_base_smoke.py tests/updater_path.py tests/test_importer*.py server/*.py server/importers/*.py server/importers/pdf_layouts/*.py tests/test_fakefhir.py tests/test_connections.py tests/fakefhir/*.py tests/test_settings.py tests/test_shl.py tests/shl_server.py tests/test_outside.py tests/netguard.py tests/whole_records.py tests/test_calendar.py tests/test_summary.py tests/test_lab_day_pdf.py tests/test_share_links.py tests/test_security_refresh.py tests/test_demo_mode.py tests/test_diagnostic.py tests/test_sharing_port.py tests/test_host_check.py tests/test_general_host.py docker/allinone.py deploy/check.py tests/test_deploy_check.py deploy/stores.py tests/test_deploy_stores.py .github/scripts/changelog.py tests/test_directory.py server/directory/*.py tools/build_directory.py tests/test_pwa.py tests/test_units.py tests/test_ranges.py tests/ranges_matrix.py tools/make_icons.py tools/make_wordmark.py tools/make_social_preview.py tools/make_banner.py tools/site_screenshots.py tools/screenshots.py .github/scripts/changes.py tests/test_ci_changes.py tests/test_browser_parts.py tests/test_medications.py tests/test_costs.py tests/test_backups.py tests/test_offsite.py tests/test_offsite_s3.py tests/test_offsite_jobs.py tests/fakes3.py tests/test_performance.py tools/anonymise.py tests/test_anonymise.py tools/make_samples.py tests/test_make_samples.py tests/test_glucose.py tests/test_person.py tests/test_receiver_vitals.py tests/test_receiver_ios.py tests/test_cycle.py tests/test_ecg.py tests/test_receiver_activity.py tests/test_receiver_poison.py tests/test_growth.py tools/growth_tables.py tests/test_fhir_export.py tests/fhir_schema_check.py tools/fhir_schema_subset.py tests/test_med_log.py tests/test_export.py tests/test_condition_presets.py tests/test_lab_test_pages.py tests/test_explanations.py tests/test_css_tokens.py tests/test_palette.py tests/test_qr.py tests/test_ids.py tests/test_family.py tests/test_emergency.py tests/test_keydocs.py tests/test_server_settings.py tests/test_insurance.py tests/test_cardcrop.py tests/test_ocr.py tests/fake_tesseract.py tests/test_env_audit.py tests/test_doc_places.py tests/given.py tests/test_latest_new.py tests/test_manage_lab_names.py tests/test_lab_aliases_change.py tests/test_drawer_guard.py tests/test_firm_rules.py tests/test_costplan.py tests/test_taxreport.py tests/test_notify.py tests/test_activity_words.py tests/test_oidc.py tests/test_receiver_hae.py tests/test_sources.py tests/test_demo_data.py tests/test_look.py tests/test_clock.py tests/test_supply.py tests/test_demo_reset.py tests/test_documents.py tests/test_documents_add.py tests/test_doc_catalog.py tests/test_doc_links.py tests/test_doc_rules.py tests/test_doc_views.py tests/test_upload_aside.py tools/app_test_accounts.py tests/test_app_test_accounts.py tests/test_store_span.py tests/test_updater_container.py tests/test_updater.py docker/updater.py
 
       - name: Shell scripts parse
         if: matrix.shard == 1
@@ -1167,3 +1167,118 @@ jobs:
           docker compose down -v
           rm -f .env
           (cd "$RUNNER_TEMP/previous" 2>/dev/null && docker compose down -v) || true
+
+  # (#1598) One-click update, the success path (design §7, path 1): an install of 9.0.0 with the updater is updated by
+  # Update now to 9.0.1, its images from a local registry as from ghcr.io (slice 4 adds path 2, the rollback)
+  updater:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      REG: localhost:5000/sanguity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}   # the nightly tests dev, the next release (main holds the released one)
+
+      - name: A local registry, in ghcr.io's place
+        run: docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
+
+      - name: "Sanguity 9.0.0 and 9.0.1, the app's image and the updater's, pushed there (9.0.1's compose file has one line more, so the update replaces it)"
+        run: |
+          set -e
+          build() {
+            printf '{"release": "%s", "one_click_from": "9.0.0", "manual_steps": false}\n' "$1" > docker/update.json
+            docker build --pull --target release --build-arg VERSION="$1" -t "$REG:$1" -f docker/app.Dockerfile .
+            docker build --pull --build-arg VERSION="$1" -t "$REG-updater:$1" -f docker/updater.Dockerfile .
+            docker push -q "$REG:$1"; docker push -q "$REG-updater:$1"
+          }
+          build 9.0.0
+          sed 's/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-9.0.0}/' compose.release.yaml > "$RUNNER_TEMP/compose-9.0.0.yaml"
+          echo "# (CI) 9.0.1's compose file: this line more" >> compose.release.yaml
+          build 9.0.1
+          git checkout -- docker/update.json compose.release.yaml
+          for i in "$REG" "$REG-updater"; do
+            d=$(docker image inspect --format '{{index .RepoDigests 0}}' "$i:9.0.1" | cut -d@ -f2)
+            echo "${i##*/}" "$d"; test -n "$d"
+            echo "$( [ "$i" = "$REG" ] && echo APP || echo UPD )_DIGEST=$d" >> "$GITHUB_ENV"
+          done
+          docker image rm "$REG:9.0.1" "$REG-updater:9.0.1"   # the update downloads them, as from ghcr.io
+
+      - name: An install of 9.0.0 with the updater (COMPOSE_PROFILES=updater); its .env holds a fictional secret
+        run: |
+          d="$RUNNER_TEMP/install"; mkdir -p "$d"; cd "$d"
+          cp "$RUNNER_TEMP/compose-9.0.0.yaml" compose.yaml
+          printf 'PUID=%s\nPGID=%s\nWEB_PORT=8730\nRECEIVER_PORT=8731\nSANGUITY_IMAGE=%s\nSANGUITY_VERSION=9.0.0\nCOMPOSE_PROFILES=updater\nCI_FICTIONAL_SECRET=fictional-1598\n' "$(id -u)" "$(id -g)" "$REG" > .env
+          cp -p .env "$RUNNER_TEMP/env-before"; cp -p compose.yaml "$RUNNER_TEMP/compose-before"
+          docker compose up -d --wait --wait-timeout 300
+          for i in $(seq 1 90); do [ -s data/setup-code.txt ] && break; sleep 2; done
+          code=$(cat data/setup-code.txt); echo "::add-mask::$code"
+          python3 "$GITHUB_WORKSPACE/tests/docker_smoke.py" --code "$code" --receiver http://127.0.0.1:8731
+          docker compose exec -T app python3 -m server.manage list | sort > "$RUNNER_TEMP/list-before"
+
+      - name: The updater says it's ready, and Sanguity finds 9.0.1 with its digests (as its check would, from the release's notes)
+        run: |
+          cd "$RUNNER_TEMP/install"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'])); sys.exit(0 if h and h['ready'] and h['fresh'] else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP_DIGEST" -e UPD="$UPD_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.1', 'url': updates.RELEASES_PAGE + 'tag/v9.0.1',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: Update now (tests/updater_path.py), followed to its end
+        run: |
+          cd "$RUNNER_TEMP/install"
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-before.log" 2>&1 &
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1
+
+      - name: "Updated (design §7, path 1): 9.0.1, .env and the compose file as they should be, the same accounts, sign-in, the updater on 9.0.1, no secret anywhere"
+        run: |
+          cd "$RUNNER_TEMP/install"
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
+          cmp .env.before-update-9.0.0 "$RUNNER_TEMP/env-before"
+          diff <(grep -v '^SANGUITY_VERSION=' "$RUNNER_TEMP/env-before") <(grep -v '^SANGUITY_VERSION=' .env)
+          grep -qx 'SANGUITY_VERSION=9.0.1' .env
+          test "$(stat -c '%a %u %g' .env)" = "$(stat -c '%a %u %g' "$RUNNER_TEMP/env-before")"
+          cmp compose.yaml.before-update-9.0.0 "$RUNNER_TEMP/compose-before"
+          docker run --rm "$REG:9.0.1" cat /app/compose.release.yaml | cmp - compose.yaml
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-before" -
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
+          v=""
+          for i in $(seq 1 60); do
+            v=$(docker compose exec -T app python3 -c "from server import updater; h = updater.heartbeat(); print(h and h['updater'])")
+            [ "$v" = 9.0.1 ] && break; sleep 5
+          done
+          [ "$v" = 9.0.1 ] || { echo "the updater says $v"; exit 1; }
+          test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q updater)")" = "$REG-updater:9.0.1"
+          for i in $(seq 1 30); do [ -z "$(docker ps -aq --filter label=org.sanguity.updater.run)" ] && break; sleep 2; done
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.run)"
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.check)"
+          docker compose logs --no-color updater > "$RUNNER_TEMP/updater-after.log"
+          grep -q 'updater run [0-9a-f]\{8\}: done' "$RUNNER_TEMP/updater-before.log"   # the runner's lines were relayed
+          ! grep -q Traceback "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log"
+          ! grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log"
+          docker compose exec -T app python3 -c "
+          from server import db as dbm
+          r = dbm.connect().execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'done' and r['from_version'] == '9.0.0' and r['to_version'] == '9.0.1', dict(r)
+          assert 'fictional-1598' not in repr(dict(r))"
+
+      - name: Show the containers, their logs and the mailbox
+        if: failure()
+        run: |
+          cd "$RUNNER_TEMP/install"
+          docker compose ps -a; docker ps -a
+          docker compose logs --no-color
+          cat "$RUNNER_TEMP/updater-before.log" || true
+          ls -la data/updater; cat data/updater/status.json data/updater/heartbeat.json || true
+
+      - name: Stop and remove
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/install" && docker compose down -v || true
+          docker rm -f registry || true

@@ -40,7 +40,8 @@ class Changes(unittest.TestCase):
 
     def test_tests_and_tools_skip_the_image(self):
         self.assertEqual(run("tests/test_api.py", "tools/screenshots.py"), {"app": True, "image": False, "templates": False})
-        for p in ("tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/scan.png"):   # (#1178)
+        for p in ("tests/docker_smoke.py", "tests/url_base_smoke.py", "tests/test_ocr.py", "tests/test_scan_labs.py", "tests/fixtures/ocr/scan.png",   # (#1178)
+                  "tests/updater_path.py"):   # (#1598)
             self.assertTrue(run(p)["image"], (p, "the image jobs run it"))
 
     def test_app_code_runs_tests_and_image(self):
@@ -694,6 +695,27 @@ class TemplatesJob(unittest.TestCase):
         runs = [str(st.get("run", "")) for st in workflow()["jobs"]["templates"]["steps"]]
         self.assertIn("/usr/bin/python3 -I deploy/stores.py --check", runs)
         self.assertIn("/usr/bin/python3 -I tests/test_deploy_stores.py", runs)
+
+
+class UpdaterJob(unittest.TestCase):
+    """(#1598, design §7 path 1) The updater job: an install of 9.0.0 with the updater, updated by Update now to 9.0.1,
+    its images from a local registry pinned by digest; the logs when it fails; everything removed after."""
+
+    def test_path_1(self):
+        job = workflow()["jobs"]["updater"]
+        self.assertEqual(job["needs"], "changes")
+        self.assertEqual(job["if"], "needs.changes.outputs.image == 'true'")
+        self.assertLessEqual(job["timeout-minutes"], 40)
+        runs = [str(st.get("run", "")) for st in job["steps"]]
+        self.assertTrue([r for r in runs if re.search(r"docker run -d --name registry .*registry:2@sha256:[0-9a-f]{64}", r)])
+        self.assertTrue([r for r in runs if 'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1' in r])
+        dump = [st for st in job["steps"] if st.get("if") == "failure()"]
+        self.assertTrue(dump and "docker compose logs" in dump[0]["run"])
+        last = job["steps"][-1]
+        self.assertEqual(last.get("if"), "always()")
+        self.assertIn("docker compose down -v", last["run"])
+        self.assertIn("docker rm -f registry", last["run"])
+        self.assertNotIn("updater", workflow()["jobs"]["check"].get("needs", []), "an image job, as docker and upgrade")
 
 
 def release_workflow():
