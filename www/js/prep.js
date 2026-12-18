@@ -151,6 +151,7 @@ async function prepRead(light = false) {
    nor one of a profile no longer shown. -> the view kept (that reply, for another profile's) */
 function prepKeep(n, view, pid = PREP_AT.pid()) {
   if (pid !== PREP_AT.pid()) return view;
+  if (view?.light && PREP?.pid === pid && !PREP.view?.light) return PREP.view;   // (review N2) a light read (counts only) never takes a whole one's place
   if (n > prepHeld) { prepHeld = n; PREP = {pid, view}; PREP_AT.changed(); }
   return PREP.view;
 }
