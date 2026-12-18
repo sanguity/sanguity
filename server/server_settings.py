@@ -702,6 +702,34 @@ def sharing_warning(values):
             f"until it names {host}.")
 
 
+NO_SHARING = ("No sharing port is on, so nothing can be opened from the internet yet. An admin sets one on Settings → "
+              "Install → General → Sharing port; it's on after the next restart.")
+
+
+def sharing_address_in_force():
+    """(#1339, sharing-port 4) The sharing address while the sharing port is in force and opens, by
+    __main__.sharing_listener's rule (its port and its address, and with Built-in certificate built-in HTTPS's
+    certificate and key); else None. Only then may a share link or calendar feed be marked for the internet."""
+    if value("SHARING_PORT") == "" or not (address := value("SHARING_ADDRESS")):
+        return None
+    if value("SHARING_TLS") == "builtin" and https_files() is None:
+        return None
+    return address
+
+
+def sharing_state():
+    """(#1339) What the links' and feeds' listings say of the sharing port: {"address"} while it opens, else None."""
+    a = sharing_address_in_force()
+    return {"address": a} if a else None
+
+
+def sharing_base(internet):
+    """(#1339) {"base": …} for an answer giving out a link's or feed's address: the sharing address's for one marked for
+    the internet while it's in force, else config.given_base()'s (the public address, or none), as before."""
+    a = sharing_address_in_force() if internet else None
+    return {"base": a + "/"} if a else config.given_base()
+
+
 # ---------------------------------------------------------------- the file
 
 def path():

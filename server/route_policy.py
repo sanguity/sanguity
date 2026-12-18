@@ -456,6 +456,12 @@ def mode_of(scope) -> Optional[str]:
     return mark if mark is not None else ("demo" if config.DEMO else (UPDATING_MODE if updater.frozen() is not None else None))
 
 
+def on_sharing(scope) -> bool:
+    """(#1339, sharing-port 4) Whether the request came in on the sharing listener: its mark in the scope, never a
+    header. The routes it allows answer only links and feeds marked for the internet there."""
+    return scope.get(LISTENER) == SHARING_MODE
+
+
 def verdict(mode: str, method: str, template: Optional[str]) -> Verdict:
     """The verdict for a request: HIDDEN for an unknown mode or when no route matched; the table's entry, else the
     mode's verdict for a route it doesn't list."""

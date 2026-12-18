@@ -677,6 +677,31 @@ class SharingListener(unittest.TestCase):
             self.assertIsNone(entry.sharing_listener(main.app))
         self.assertEqual(said.output, ["WARNING:sanguity.sharing:" + sharing.NOT_OPENED_CERT])
 
+    def test_h_links_and_feeds_are_marked_only_while_it_opens(self):   # (sharing-port 4)
+        from server import __main__ as entry
+        def both():
+            with mock.patch.object(logging.getLogger("sanguity.sharing"), "warning"):   # weakened: sharing_listener's not-opened lines, asserted in test_b
+                return ss.sharing_address_in_force(), entry.sharing_listener(main.app) is not None
+        self.assertEqual(both(), (None, False))
+        ss.change({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}, by="the command line")
+        self.assertEqual(both(), (None, False), "saved for the next start: not yet")
+        restart()
+        ss.promote(say=QUIET)
+        self.assertEqual(both(), (self.ADDRESS, True))
+        self.assertEqual(ss.sharing_state(), {"address": self.ADDRESS})
+        self.assertEqual((ss.sharing_base(True), ss.sharing_base(False)), ({"base": self.ADDRESS + "/"}, {}))
+        ss.reset(["SHARING_ADDRESS"])
+        restart()
+        self.assertEqual(both(), (None, False))
+        self.assertIsNone(ss.sharing_state())
+        self.assertEqual(ss.sharing_base(True), {}, "no address: the public one's, as before (none here)")
+        cert, key = make_certificate("sharing-h", names=("share.example.test",))
+        self.in_force({"SHARING_ADDRESS": self.ADDRESS, "HTTPS_CERT": cert, "HTTPS_KEY": key, "SHARING_TLS": "builtin"})
+        self.assertEqual(both(), (self.ADDRESS, True))
+        ss.reset(["HTTPS_CERT", "HTTPS_KEY"])
+        restart()
+        self.assertEqual(both(), (None, False))
+
     def test_c_its_server_is_built_like_built_in_https(self):
         from server import __main__ as entry
         plain = entry.sharing_server(main.app, 8444)

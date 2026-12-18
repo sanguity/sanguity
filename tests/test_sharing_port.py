@@ -193,6 +193,15 @@ class Table(unittest.TestCase):
             self.assertEqual(route_policy.mode_of({"type": "http", "sanguity.listener": "other"}), "other")
             self.assertEqual(route_policy.mode_of({"type": "http"}), "demo")
 
+    def test_on_sharing_is_the_mark_alone(self):   # (sharing-port 4)
+        on = route_policy.on_sharing
+        self.assertTrue(on({"type": "http", "sanguity.listener": "sharing"}))
+        for scope in ({"type": "http"}, {"type": "http", "sanguity.listener": "other"}, {"type": "http", "sanguity.listener": ""},
+                      {"type": "http", "headers": [(b"sanguity-listener", b"sharing")]}):
+            self.assertFalse(on(scope), scope)
+        with mock.patch.object(config, "DEMO", True):   # weakened: demo mode on for this assertion only
+            self.assertFalse(on({"type": "http"}))
+
     def test_share_page_files_match_share_html(self):
         # www/share.html's src/href (script, link, svg use), data: dropped, #fragment cut; plus url("../fonts/…") in
         # each stylesheet it links; minus manifest.webmanifest (owner decision)
