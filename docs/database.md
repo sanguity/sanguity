@@ -176,6 +176,18 @@ run with foreign keys off, as SQLite says to make a table again that others poin
 commits (`db.upgrade`). A document's **sha** (schema version 64, DOC-1, #1400) is an HMAC of its stored bytes keyed from
 the pepper (`server/doc_sha.py`), so the same file added again is found within its profile, while the hash alone says
 nothing of the file and survives a key rotation; NULL until worked out, empty when its file couldn't be read.
+**look_marks** (schema version 69, LOOK-1, #1671, `server/lookmarks.py`) hold Waiting for you's answers: a date that
+can't be right said to be right ("The date is right"; nothing in the record changes). Like edits they belong to the
+profile and find what they answer by a keyed hash (`target`): a record by its key (`edits.key_of`), a lab result by its
+point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything.
+A day of lab results is answered result by result, a row each, all of one answer with one batch (in `value`, encrypted,
+with the key, the item as it was listed and who answered); Undo and Ask again take the whole batch, and a result added
+to that day later is asked about on its own. **csv_maps** (the same step, `server/csvmap.py`; read with from
+needs-a-look 7, #1383) are a lab spreadsheet's columns matched by hand, found by a keyed hash of its header row evened
+out (`lookup`), the header row and columns encrypted (`mapping`). One an import's review made notes the import
+(`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo, unless another import
+was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK (for
+needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id is given again (#588).
 
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
 accounts, profiles, sessions, passkeys, uploads, jobs, events, series, edits, lab-name matches, connected sources and
@@ -310,6 +322,10 @@ erDiagram
     profiles ||--o{ doc_tags : "has"
     doc_catalog }o..o{ doc_tags : "tags by id, in its body"
     profiles ||--o{ doc_links : "has"
+    profiles ||--o{ look_marks : "has"
+    events }o..o{ look_marks : "matched by key hash"
+    results }o..o{ look_marks : "matched by point key"
+    profiles ||--o{ csv_maps : "has"
 
     profiles {
         int id PK
@@ -411,7 +427,7 @@ erDiagram
         int profile_id FK
         text target "HMAC of the event's key"
         text target_key "🔒 the key"
-        text action "hide | rename | date | not_stay | merge | kind | kind_rule"
+        text action "hide | rename | date | not_stay | merge | kind | kind_rule | result_day"
         text other "merge: the other event's HMAC"
         text other_key "🔒"
         text value "🔒 JSON"
@@ -521,6 +537,25 @@ erDiagram
         text value "🔒 JSON: hsa, claim, same"
         int created_by FK
         int at
+    }
+    look_marks {
+        int id PK "never given again"
+        int profile_id FK
+        text kind "date_ok | not_same_visit"
+        text target "HMAC of the record's key or the result's point key"
+        text value "🔒 JSON: the key, batch, title, day, why, import's label, by"
+        int created
+        int created_by FK
+    }
+    csv_maps {
+        int id PK "never given again"
+        int profile_id FK
+        text lookup "HMAC of the header row evened out"
+        text mapping "🔒 JSON: headers, columns, by"
+        int import_id "the import whose review made it, else NULL; not a reference"
+        int used "when another import was read with it, else 0"
+        int created
+        int created_by FK
     }
     document_text {
         text doc_id PK "its document"
@@ -1281,6 +1316,8 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `doc_links` | `body` |
 | `share_links` | `label`, `scope` |
 | `cost_marks` | `target_key`, `value` |
+| `look_marks` | `value` |
+| `csv_maps` | `mapping` |
 | `cost_plans`, `cost_bills` | `body` |
 | `labmaps` | `source`, `target` |
 | `labmap_changes` | `value` |
@@ -1307,8 +1344,8 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
-| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders, doses and supply settings, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, Waiting for you's answers and matched spreadsheet columns, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched unless another import used them since | edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own or a journal entry (its Delete or Remove, #1766) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to |
 | An upload | its files and jobs (a job's saved import stays) | the import it became |
