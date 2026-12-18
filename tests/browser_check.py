@@ -12501,7 +12501,7 @@ def supply_check(browser, base, cookies, check):
     def card():
         return js("""() => { const c = document.getElementById('medSupply'); return c && {
           h2: c.querySelector('h2')?.textContent, after: c.previousElementSibling?.id, side: c.parentElement?.classList.contains('med-side-top'),
-          hints: [...c.querySelectorAll(':scope > p.hint')].map(p => p.textContent),
+          hints: [...c.querySelectorAll(':scope > p.hint')].map(p => p.textContent), none: c.querySelector(':scope > p.sup-none')?.textContent || null,
           rows: [...c.querySelectorAll('li.sup-row')].map(li => ({key: li.dataset.supKey, name: li.querySelector('.n').textContent,
             r: [...li.querySelector('.r').childNodes].filter(n => !n.classList?.contains('badge')).map(n => n.textContent).join(''),
             pill: li.querySelector('.r .badge')?.textContent || null, s: li.querySelector('.s')?.textContent || null,
@@ -12533,7 +12533,7 @@ def supply_check(browser, base, cookies, check):
               st == 200 and {"acyclovir", "allopurinol", "ondansetron"} <= set(est) and not any(e["low"] for e in est.values()),
               [st, {k: [e["basis"], e["end"], e["low"], e["ended"]] for k, e in est.items()}])
         # 2. the card, nothing running low
-        pg.wait_for_selector("#medSupply li.sup-row, #medSupply p.hint:not(.sup-state)", timeout=10000)
+        pg.wait_for_selector("#medSupply li.sup-row, #medSupply p.hint", timeout=10000)
         pg.wait_for_function("!document.querySelector('#medSupply .sup-state')", timeout=10000)
         c = card()
         ended = {k for k, e in est.items() if e["ended"] and not e["off"]}
@@ -12541,7 +12541,25 @@ def supply_check(browser, base, cookies, check):
         check("Supply (#1667, refill 5): the Medications tab's Supply card, after Today in its column, says where its count comes from; "
               "no ended count as a row, no Running low pill" + (", and that no count runs now" if all_ended else ""),
               c and c["h2"] == "Supply" and c["after"] == "medToday" and c["side"] and c["hints"][0] == "Counted from fills and schedules. Not a prescription."
-              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 0 and ((NONE in c["hints"]) == (all_ended and not c["rows"])), [c, sorted(ended)])
+              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 0 and ((c["none"] == NONE) == (all_ended and not c["rows"])), [c, sorted(ended)])
+        # (#280) one line of hint at most under its heading before what the card holds, at 1400 px beside the sidebar (as the
+        # opening part's help text check measures it): what it says of the count is the card's content, not a second hint
+        pg.set_viewport_size({"width": 1400 + 248, "height": 900})
+        pg.wait_for_timeout(200)
+        hint_lines = js("""() => { const hd = document.querySelector('#medSupply > .set-hd'); let n = 0;
+          const lines = e => { const tops = [], w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+            for (let t; (t = w.nextNode());) { if (!t.parentElement.checkVisibility()) continue;
+              for (const m of t.data.matchAll(/\\S+/g)) { const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
+                for (const x of r.getClientRects()) if (x.width > 0 && !tops.some(y => Math.abs(y - x.top) < 4)) tops.push(x.top); } }
+            return tops.length; };
+          for (let x = hd?.nextElementSibling; x; x = x.nextElementSibling) {
+            if (!x.checkVisibility()) continue;
+            if (!x.matches('.hint, details, .out-lead') || x.matches('.msg')) break;
+            n += lines(x); }
+          return [n, [...document.querySelectorAll('#medSupply > p')].map(p => p.className)]; }""")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("Supply (#1667, refill 5): the Supply card has one line of hint under its heading, what it says of the count after it as its "
+              "content (#280), at 1400 px beside the sidebar", hint_lines[0] == 1, hint_lines)
         cw = cur_words()
         check("Supply (#1667, refill 5): each Current row's words say nothing more while no count runs", cw and all(v == "" for v in cw.values()), cw)
         # a medication of the records' drawer: its Supply section's heading stands alone, and the ⓘ at its foot stays there, named by

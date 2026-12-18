@@ -218,7 +218,7 @@ function supplyCard() {
   card.querySelector("h2").tabIndex = -1;   // (the Overview's link focuses it, supplyHead: found again if the card's drawn anew, store.js keepFocus)
   if (!have) {
     const failed = supplyFail?.pid === pid ? supplyFail.said : "";
-    card.append(el("p", {class: "hint sup-state", role: "status", text: supplyAway() ? SUPPLY_AWAY : failed || "Counting…"}));
+    card.append(el("p", {class: "sup-state", role: "status", text: supplyAway() ? SUPPLY_AWAY : failed || "Counting…"}));   // (the card's content, not a second hint under its heading, #280)
     return card;
   }
   const {rows, off, ended} = supplyRows(have.est, MEDS.filter(mrCurrent)), write = canEdit();
@@ -231,7 +231,7 @@ function supplyCard() {
       e.basis === "none" && write ? el("button", {class: "btn small needs-server", type: "button", text: "Set a usual supply",
         "aria-label": `Set a usual supply: ${m.name}`, onclick: () => supplyOpen(m, "usual")}) : null);
   })));
-  else if (ended.length) card.append(el("p", {class: "hint", text: SUPPLY_NONE}));
+  else if (ended.length) card.append(el("p", {class: "sup-none", text: SUPPLY_NONE}));
   if (off.length) card.append(el("details", {class: "sup-off"}, el("summary", {text: `${off.length} not counted (turned off)`}),
     el("ul", {class: "sup-off-list"}, off.map(m => el("li", {}, el("button", {class: "cell-btn", ...named(m)}))))));
   return card;
