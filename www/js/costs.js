@@ -7,7 +7,13 @@
    (#171, core.js; "All" is every claim on file), the bar hidden on the Summary (#1381, app.js periodBar). by: the chart's
    bars, "month" or "year" ("": by year once the claims shown span more than four years); more: a view's More figures
    open; drawn: the view last drawn ("" for the empty state) */
-const costState = {q: "", cat: "", deniedOnly: false, sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false, drawn: ""};
+const costState = {q: "", cat: "", deniedOnly: false, appealed: "", sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false, drawn: ""};
+// (#1673, claim appeals 2) Claims' Which claims: what each choice sets (Denied as Denied only was); costState.appealed
+// "yes" only the claims with an appeal, "no" only those without
+const COST_SHOW = {"": {deniedOnly: false, appealed: ""}, denied: {deniedOnly: true, appealed: ""},
+  appealed: {deniedOnly: false, appealed: "yes"}, unappealed: {deniedOnly: true, appealed: "no"}};
+const COST_SHOW_SAID = {"": "All claims", denied: "Denied", appealed: "Appealed", unappealed: "Denied, not appealed"};
+const costShowOf = () => Object.keys(COST_SHOW).find(k => COST_SHOW[k].deniedOnly === !!costState.deniedOnly && COST_SHOW[k].appealed === (costState.appealed || "")) ?? "";
 /* a list's first rows (#1304): the claims and every amount paid or owed start at 25, Show all N raising the limit */
 const COST_FIRST = 25;
 const COST_VIEWS = [["summary", "Summary"], ["claims", "Claims"], ["paid", "Payments and bills"]];
@@ -303,22 +309,25 @@ function drawCosts() {
   // claims table
   const tc = el("div", {class: "card ov-card", id: "costTable"});
   const cats = [...new Set(rows.map(r => r.cat))].sort();
+  const appeals = aplClaims();   // (#1673) each claim's latest appeal, once
   let list = rows.filter(r => (!costState.cat || r.cat === costState.cat) && (!costState.deniedOnly || isDenied(r)) &&
+    (!costState.appealed || appeals.has(r.id) === (costState.appealed === "yes")) &&
     (!costState.q || `${r.title} ${r.prov} ${r.cat} ${r.ins}`.toLowerCase().includes(costState.q.toLowerCase())));
   const k = costState.sort, dir = costState.dir;
   list.sort((a, b) => (typeof a[k] === "number" ? (a[k] - b[k]) : String(a[k]).localeCompare(String(b[k]))) * dir);
   const q = el("input", {class: "search", type: "search", placeholder: "Search service, provider, drug…", "aria-label": "Search claims", value: costState.q});
   q.oninput = () => { clearTimeout(window._cq); window._cq = setTimeout(() => { costState.q = q.value; renderCosts(); const n = $("#costTable input.search"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   const sel = el("select", {class: "search", "aria-label": "Type of care", style: {minWidth: "0"}, onchange: e => { costState.cat = e.target.value; keepFocus(renderCosts); }}, el("option", {value: "", text: "All types of care"}), ...cats.map(c => el("option", {value: c, text: c, selected: c === costState.cat || null})));
-  const den = el("label", {class: "toggle"},   // a filter on or off: a toggle chip (#193, #353)
-    el("input", {type: "checkbox", checked: costState.deniedOnly || null, onchange: e => { costState.deniedOnly = e.target.checked; keepFocus(renderCosts); }}), "Denied only");   // focus kept on it, drawn again (store.js)
+  const show = el("select", {class: "search cost-show", id: "costShow", "aria-label": "Which claims",   // (#1673: Denied only, a toggle chip, is its Denied)
+    onchange: e => { Object.assign(costState, COST_SHOW[e.target.value]); keepFocus(renderCosts); }},   // focus kept on it, drawn again (store.js)
+    ...Object.entries(COST_SHOW_SAID).map(([k, t]) => el("option", {value: k, text: t, selected: k === costShowOf() || null})));
   // with filters on: what they keep, with Reset filters, and the totals for the claims shown (#190, filters.js)
-  const on = !!(costState.q || costState.cat || costState.deniedOnly);
+  const on = !!(costState.q || costState.cat || costState.deniedOnly || costState.appealed);
   const totals = `${on ? "For the claims shown: billed" : `${list.length} claims · billed`} ${usd(sumOf(list, "billed"))} · insurance paid ${usd(sumOf(list, "paid"))} · your share ${usd(sumOf(list, "owe"))}`;
-  tc.append(costHead("Claims", {tabindex: -1}), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, den),
+  tc.append(costHead("Claims", {tabindex: -1}), el("div", {class: "toolbar", style: {marginTop: "8px"}}, q, sel, show),
     filterLine(on ? [`Showing ${list.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} claims`, costState.cat && `type of care: ${costState.cat}`,
-      costState.q && `matching “${costState.q.trim()}”`, costState.deniedOnly && "denied only"] : [],
-      () => { Object.assign(costState, {q: "", cat: "", deniedOnly: false}); renderCosts(); }, () => $("#costTable input.search")),
+      costState.q && `matching “${costState.q.trim()}”`, {denied: "denied only", appealed: "appealed", unappealed: "denied, not appealed"}[costShowOf()]] : [],
+      () => { Object.assign(costState, {q: "", cat: "", ...COST_SHOW[""]}); renderCosts(); }, () => $("#costTable input.search")),
     el("p", {class: "hint", text: totals}));
   const cols = [["d", "Date"], ["title", "Service / drug"], ["prov", "Provider"], ["cat", "Type"], ["billed", "Billed"], ["paid", "Ins. paid"], ["owe", "Your share"], ["status", "Status"]];
   const money = ["billed", "paid", "owe"];   // right-aligned, in tabular figures (#278)
@@ -337,7 +346,8 @@ function drawCosts() {
       el("td", {text: r.prov}), el("td", {text: r.cat}),
       ...money.map(k => el("td", {class: "num", text: usd(r[k])})),
       // its status only when it isn't the usual one (#278): "processed", or "paid" from a FHIR plan
-      el("td", {class: isDenied(r) ? "abn" : null, text: (s => /^(processed|paid)?$/.test(s) ? "" : s)((r.status || "").replace(/_/g, " ").toLowerCase())}))))))));
+      el("td", {class: isDenied(r) ? "abn" : null}, (s => /^(processed|paid)?$/.test(s) ? "" : s)((r.status || "").replace(/_/g, " ").toLowerCase()),
+        appeals.has(r.id) ? [" ", el("span", {class: "badge apl-badge", text: aplChip(appeals.get(r.id))})] : null))))))));   // (#1673) its appeal, in words
   if (list.length > costState.limit) tc.append(showAll(list.length,
     () => { const n = costState.limit; costState.limit = list.length; renderCosts(); $(`#costTable tbody tr:nth-child(${n + 1}) .cell-btn`)?.focus(); }));   // the first one added (#443)
   costGrid(box, [...main.children], side, [tc]);

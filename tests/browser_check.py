@@ -5472,6 +5472,149 @@ def news_card_check(browser, base, cookies, check):
     return errs
 
 
+def appeals_costs_check(browser, base, cookies, check):
+    """(#1673, claim appeals 2) Appeals of claims on Costs, as the owner whose cookies are given, on profile 1, with four
+    claims, a letter, three appeals and an insurance card of its own (Lakeside Clinic (fictional), Fictional Health Plan):
+    each appealed claim's chip after its status, the Which claims menu (All claims, Denied, Appealed, Denied, not appealed)
+    with focus kept on it, the Appeals card first beside the claims with the decided folded, the Summary's open appeals,
+    the appeal's drawer's In the calendar feed and Show its words (sent as it's ticked, a refusal put back and said),
+    Draft a letter (the facts and blanks, read only, Copy, Download, Print and Back); no should, must or deadline; a viewer
+    (lee2673) sees the same and makes their own choice; 320 px and 44 px; axe on each. Everything it made goes in finally:
+    the appeals, catalogue rows and links, activity, the card, the viewer and the typed-in records. Returns script errors."""
+    import base64 as b64B, datetime as dtB, json as jsonB
+    from server import db as dbmB, security as secB
+    V, VPW = "lee2673", "a fictional viewer passphrase 2673"
+    PROV, INS = "Lakeside Clinic (fictional)", "Fictional Health Plan"
+    errs, made = [], {"uid": None, "imp": None}
+    sdb = dbmB.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "doc_catalog", "doc_links", "insurance_plans")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    reqs = []
+    pg.on("request", lambda r: reqs.append((r.method, re.sub(r"^.*?/api/", "/api/", r.url))))
+    js = pg.evaluate
+    TITLES = {"A": "Office visit 2673 (fictional)", "B": "Scan 2673 (fictional)", "C": "Lab work 2673 (fictional)", "D": "Follow-up 2673 (fictional)"}
+    focus_id = lambda p=pg: p.evaluate("document.activeElement?.id || document.activeElement?.tagName")   # noqa: E731
+
+    def booted(p):   # the page loaded anew
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#timeline")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+
+    def claims(p, show=None):   # Costs → Claims, every claim on file, this check's alone ("2673"), Which claims as given
+        p.evaluate("""show => { applyPreset('all'); Object.assign(costState, {q: '2673', cat: '', limit: 25}); if (show != null) Object.assign(costState, COST_SHOW[show]);
+            costState.view = 'claims'; switchTab('costs'); renderCosts(); }""", show)
+        p.wait_for_function("!!document.querySelector('#costTable tbody')", timeout=10000)
+
+    ROWS = """() => [...document.querySelectorAll('#costTable tbody tr')].map(tr => ({title: tr.querySelector('td:nth-child(2)').textContent,
+        status: tr.querySelector('td:nth-child(8)').textContent, chip: tr.querySelector('td:nth-child(8) .badge.apl-badge')?.textContent ?? null}))"""
+
+    try:
+        booted(pg)
+        today = dtB.date.fromisoformat(js("zToday()"))
+        D = lambda n: (today + dtB.timedelta(days=n)).isoformat()   # noqa: E731
+        day = lambda iso: js("d => fmtD(dayTs(d))", iso)   # noqa: E731
+        # the claims and the letter of this check, typed in as one import (undone in finally)
+        letter = ["appeal-letter-2673.pdf", "A fictional appeal letter, 2673"]
+        claim = lambda key, n, prov, status, billed, paid, owe, cid: {"kind": "claim", "date": D(n), "provider": prov, "title": TITLES[key],   # noqa: E731
+                                                                      "billed": billed, "paid": paid, "owe": owe, "status": status, "insurer": INS, "claim": cid}
+        made["imp"] = js("""async ([files, items]) => {
+            const up = (await (await api('profiles/1/uploads', {method: 'POST'})).json()).id;
+            for (const [name, b64] of files) { const bin = atob(b64), bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              await api(`profiles/1/uploads/${up}/files?path=${name}`, {method: 'PUT', body: new Blob([bytes]), headers: {'Content-Type': 'application/octet-stream'}}); }
+            await api(`profiles/1/uploads/${up}/finish`, {method: 'POST'});
+            const r = await api('profiles/1/manual', {method: 'POST', body: JSON.stringify({save: true, keep_duplicates: true, rows: [],
+              items: items.map(x => x.kind === 'document' ? {...x, upload: String(up)} : x)})});
+            return (await r.json()).import_id; }""", [
+            [[letter[0], b64B.b64encode(pdf1400(letter[1])).decode()]],
+            [claim("A", -25, PROV, "Denied", "520.00", "260.00", "260.00", "CL-2673-A"),
+             claim("B", -30, "Harbor Imaging (fictional)", "Denied", "200.00", "0", "200.00", "CL-2673-B"),
+             claim("C", -35, "Lakeside Lab (fictional)", "Denied", "80.00", "0", "80.00", "CL-2673-C"),
+             claim("D", -40, PROV, "Processed", "140.00", "100.00", "40.00", "CL-2673-D"),
+             {"kind": "document", "date": D(-20), "time": "10:00", "title": "Appeal letter 2673 (fictional)", "file": letter[0]}]])
+        booted(pg)
+        ids = js("""() => Object.fromEntries(DATA.events.filter(e => /2673 \\(fictional\\)$/.test(e.title)).map(e => [e.title, e.id]))""")
+        C = {k: ids.get(t) for k, t in TITLES.items()}
+        LETTER = ids.get("Appeal letter 2673 (fictional)")
+        post = """async ([path, body]) => { const r = await api(path, {method: 'POST', body: JSON.stringify(body)}); const j = await r.json().catch(() => ({}));
+            if (j.records) storeRecords(j.records); return [r.status, j.id ?? null]; }"""
+        base_body = {"rule": "aca", "care": "after"}
+        P1 = js(post, ["profiles/1/appeals", {**base_body, "claim": C["A"], "status": "sent", "denied": D(-20), "filed": D(-10), "amount": "260", "ref": "AP-2673"}])
+        P2 = js(post, ["profiles/1/appeals", {**base_body, "claim": C["B"], "status": "drafting", "denied": D(-22), "amount": "200"}])
+        P3 = js(post, ["profiles/1/appeals", {**base_body, "claim": C["D"], "status": "decided", "denied": D(-39), "filed": D(-38), "decided": D(-15),
+                                               "outcome": "approved", "amount": "40"}])
+        doc = js("eid => api('profiles/1/documents').then(r => r.json()).then(j => j.docs.find(d => d.events.includes(eid))?.doc || null)", LETTER)
+        linked = js(post, [f"profiles/1/documents/{doc}/links", {"rec": {"type": "appeal", "id": P1[1]}}]) if doc else None
+        card = js(post, ["profiles/1/insurance", {"name": "Fictional Plan 2673", "member": "FX-2673", "kind": "medical", "payers": [INS]}])
+        P1, P2, P3 = P1[1] if P1[0] == 201 else None, P2[1] if P2[0] == 201 else None, P3[1] if P3[0] == 201 else None
+        booted(pg)
+        check("Appeals of claims on Costs (#1673, claim appeals 2): this check's four claims and letter typed in, its three appeals added, the letter "
+              "linked to the first, an insurance card",
+              made["imp"] and all(C.values()) and LETTER and P1 and P2 and P3 and linked and linked[0] == 201 and card and card[0] == 201,
+              [made, C, LETTER, P1, P2, P3, doc, linked, card])
+
+        # ---- 1. the chip: each appealed claim's status cell holds its appeal's state, in words; none for the claim with none
+        claims(pg, "")
+        rows = {r["title"]: r for r in js(ROWS)}
+        chips = {k: (rows.get(t) or {}).get("chip") for k, t in TITLES.items()}
+        check("…Costs → Claims (every claim on file, “2673”): the status cells of the denied claims appealed hold “Appeal: sent” and “Appeal: "
+              "drafting”, the processed one decided “Appeal: approved”, the claim with no appeal none; each chip's words in its cell's text",
+              chips == {"A": "Appeal: sent", "B": "Appeal: drafting", "C": None, "D": "Appeal: approved"}
+              and all(r["chip"] in r["status"] for r in rows.values() if r["chip"]), [chips, rows])
+
+        # ---- 2. Which claims: a menu after the type of care's, each choice's claims, focus kept on it, the filter line's words; Reset filters
+        menu = js("""() => { const s = document.getElementById('costShow'), bar = document.querySelector('#costTable .toolbar'), sels = [...(bar?.querySelectorAll('select') || [])];
+            return s && {tag: s.tagName, label: s.getAttribute('aria-label'), opts: [...s.options].map(o => o.textContent), in_bar: !!bar?.contains(s),
+              after_type: sels.indexOf(s) > sels.findIndex(x => x.getAttribute('aria-label') === 'Type of care'), first_type: bar?.querySelector('select.search')?.getAttribute('aria-label')}; }""")
+        shown, line = {}, {}
+        for v in ("denied", "appealed", "unappealed", ""):
+            pg.focus("#costShow")
+            pg.select_option("#costShow", v)
+            pg.wait_for_timeout(150)
+            shown[v] = sorted(k for k, t in TITLES.items() if t in [r["title"] for r in js(ROWS)])
+            line[v] = [focus_id(), js("document.querySelector('#costTable p.fsum .fsum-t')?.textContent || ''")]
+        pg.select_option("#costShow", "unappealed")
+        pg.wait_for_timeout(150)
+        pg.click("#costTable .fsum-reset")
+        pg.wait_for_timeout(150)
+        reset = js("[costState.q, costState.cat, costState.deniedOnly, costState.appealed, document.getElementById('costShow')?.value]")
+        bare = js(CONTROLS353_JS)["bare"]
+        check("…Which claims (#costShow) is a menu named “Which claims”, after the type of care's in the claims' toolbar: All claims, Denied, Appealed, "
+              "Denied, not appealed",
+              menu and menu["tag"] == "SELECT" and menu["label"] == "Which claims" and menu["opts"] == ["All claims", "Denied", "Appealed", "Denied, not appealed"]
+              and menu["in_bar"] and menu["after_type"] and menu["first_type"] == "Type of care", menu)
+        check("…each choice lists its claims (All: the four; Denied: the three denied; Appealed: the three appealed; Denied, not appealed: the one), "
+              "focus kept on the menu, the filter line saying “denied only”, “appealed” or “denied, not appealed”",
+              shown == {"": ["A", "B", "C", "D"], "denied": ["A", "B", "C"], "appealed": ["A", "B", "D"], "unappealed": ["C"]}
+              and all(f == "costShow" for f, _ in line.values()) and "denied only" in line["denied"][1] and "appealed" in line["appealed"][1]
+              and "denied, not appealed" in line["unappealed"][1], [shown, line])
+        check("…Reset filters: no search, type, Denied or Appealed left, the menu at All claims; no bare checkbox in Costs' Claims",
+              reset == ["", "", False, "", ""] and not bare, [reset, bare])
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM claim_appeals WHERE id > ? AND profile_id=1", (first["claim_appeals"],))
+        sdb.execute("DELETE FROM doc_links WHERE id > ? AND profile_id=1", (first["doc_links"],))
+        sdb.execute("DELETE FROM doc_catalog WHERE id > ? AND profile_id=1", (first["doc_catalog"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1", (first["activity"],))
+        sdb.execute("DELETE FROM insurance_plans WHERE id > ? AND profile_id=1", (first["insurance_plans"],))   # (the check's card: no photos)
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=1")   # (the records read again without them, as records._bump)
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -22068,6 +22211,8 @@ def main():
             check("…and no script fails in appeals_check (#1673)", not errs1673, errs1673)
             errs1670 = news_card_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1670, whats-new 2)
             check("…and no script fails in news_card_check (#1670)", not errs1670, errs1670)
+            errs1673b = appeals_costs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 2)
+            check("…and no script fails in appeals_costs_check (#1673)", not errs1673b, errs1673b)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
@@ -42441,11 +42586,11 @@ def main():
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
             js("window._was353 = [state.tab, state.preset, state.from, state.to]; setPeriod('all')")
             for t in ("health", "costs"):
-                js("t => { if (t === 'costs') costState.view = 'claims'; switchTab(t); }", t)   # (Costs' Denied only: its Claims', #1163)
+                js("t => { if (t === 'costs') costState.view = 'claims'; switchTab(t); }", t)   # (Costs' Claims: no bare checkbox; its Which claims is a menu, #1673)
                 settle(300)
                 c353[t] = js(CONTROLS353_JS)
                 bad353 += [f"{t}: a bare checkbox “{x}”" for x in c353[t]["bare"]]
-            if "Hospital stays" not in c353["health"]["toggles"] or "Denied only" not in c353["costs"]["toggles"]:
+            if "Hospital stays" not in c353["health"]["toggles"]:   # (Costs' Denied only is the Which claims menu's Denied now: claim appeals 2, #1673  # owner OK 2026-12-18)
                 bad353.append(f"toggle chips: {c353['health']['toggles']} {c353['costs']['toggles']}")
             js("journalNew()")
             settle(300)

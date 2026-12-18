@@ -3878,6 +3878,10 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 #newsAll{display:none}   /* a phone's only: the first 3 there (news.js NEWS_PHONE), all of them wider */
 @media (max-width:700px){ #ovNews:not(.news-all) .news-row:nth-child(n+4){display:none} #newsAll{display:inline-flex} }
 @media (max-width:640px),(pointer:coarse){ #ovNews .news-go{display:flex;flex-wrap:wrap;column-gap:var(--sp-4)} #ovNews .news-go a{display:inline-flex;align-items:center;min-height:44px} #ovNews .news-dot{display:none} }
+/* (#1673, claim appeals 2) Costs' appeals: a claim's chip (after its status and a space), the Which claims menu, the
+   Appeals card, the Summary's line, the drawer's Show its words */
+.cost-show{min-width:0}
+@media (max-width:640px),(pointer:coarse){ .cost-show{min-height:44px} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}

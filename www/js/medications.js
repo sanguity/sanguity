@@ -54,7 +54,7 @@ function medCostsSet(m) {
   const ds = medClaims(m).map(c => dayTs(c.d));
   if (state.preset !== "all" && !ds.some(t => t >= state.from && t <= state.to)) periodVisit("all");   // for this visit: theirs stays saved (#475)
   // on Claims, whichever view Costs was left on (What you paid has no search), with only the filters that find the drug's
-  if (typeof costState === "object") Object.assign(costState, {view: "claims", q: m.key, cat: "Pharmacy", deniedOnly: false});
+  if (typeof costState === "object") Object.assign(costState, {view: "claims", q: m.key, cat: "Pharmacy", deniedOnly: false, appealed: ""});
 }
 /* a hand-over for the new tab this click opens: a random name, in the link's address for this click alone (put back
    after it) and the drug stored under it, so each tab takes only its own: two opened before either loads get theirs */
