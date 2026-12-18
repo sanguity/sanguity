@@ -1305,6 +1305,24 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         self.assertEqual(self.at("robin", "GET", "/abc/match").status_code, 404)
         self.assertEqual(self.at("robin", "GET", f"/{prep(snap(U1), pid=self.pid)}/match").json(), {"offers": []}, "still to come")
 
+    def test_a_light_read_never_reads_the_records(self):   # (review I2) Up next's and a visit drawer's first read: counts only
+        p = prep(snap(U0), pid=self.pid)
+        item(p, "", pid=self.pid, kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"})
+        item(p, "A question (fictional)", pid=self.pid, position=1)
+        records.forget()   # (not kept: a full read would put them together)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records read")
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never), \
+                mock.patch.object(records, "served", never):
+            r = self.at("lee", "GET", "?results=0")
+            self.assertEqual(r.status_code, 200, r.text)
+            got = r.json()
+            self.assertIs(got["light"], True)
+            self.assertEqual([(i["kind"], "target" in i, "gone" in i) for i in got["preps"][0]["items"]],
+                             [("result", False, False), ("question", False, False)])
+        self.assertNotIn("light", self.at("lee", "GET", "").json(), "a whole read says nothing of it")
+
     def test_reading_the_offers_never_puts_the_records_together(self):   # (Ruling 3: on demand, from the kept records)
         p = prep(snap(U0), pid=self.pid)
         records.served(DB, self.pid)   # (the records kept, as the page's GET …/data leaves them)
@@ -1703,6 +1721,20 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
                           {"id": 3, "visit": {"id": 9, "t": "2026-12-11", "title": "Office visit"}}, {"id": 4, "visit": None}]}
         got = page_js(f"prepVisitOf({json.dumps(view)}, {{id: 9, title: 'Office visit', day: '2026-12-10'}}).map(p => p.id)", ["prep.js"], pre=self.AFTER_PRE)
         self.assertEqual(got, [1, 2])
+
+    VISIT_PRE = ("var el = (tag, attrs) => ({tag, attrs, kids: [], isConnected: true, replaceChildren(...k) { this.kids = k; }}),"
+                 " drawerNow = () => 1, goBtn = text => text, isoDay = t => t, prepAfterOpen = () => {};")
+
+    def test_a_visits_drawer_reads_no_records(self):   # (review I2) from the prep kept, else read light: never the records
+        kept = {"preps": [{"id": 1, "visit": {"id": 9, "t": "2026-12-10", "title": "Office visit"}, "items": [{"kind": "question", "state": "asked"}]}]}
+        got = page_js(f"""(async () => {{ PREP = {{pid: 1, view: {json.dumps(kept)}}};
+            const a = prepVisitPart({{id: 9, title: "Office visit", ts: "2026-12-10"}}), calls = CALLS.length;
+            PREP = null; const b = prepVisitPart({{id: 9, title: "Office visit", ts: "2026-12-10"}});
+            await tick(); ANSWER[0]({{...{json.dumps(kept)}, light: true}}); await tick();
+            const kept = PREP?.view.light; PREP = null; prepLoad(); await tick();
+            return [a.kids, calls, b.kids, kept, CALLS.map(c => c[0])]; }})()""", ["prep.js"], pre=self.LIVE + self.VISIT_PRE)
+        self.assertEqual(got, [["Visit prep: 1 asked"], 0, ["Visit prep: 1 asked"], True, ["profiles/1/prep?results=0", "profiles/1/prep?results=0"]],
+                         "kept: no read; none kept: one light read; Up next's read light too")
 
 
 if __name__ == "__main__":
