@@ -9,13 +9,18 @@ port clients reach directly.
   Limits           nginx.conf's caps per location: the methods a location takes (405) and the most a request may send
                    (413: said by its Content-Length before anything is read, else as the body arrives; it closes the
                    connection, as nginx's does). Under the URL base as without it. The pages and their files take GET
-                   and HEAD only, nothing sent.
+                   and HEAD only, nothing sent. (request body limits) A body of WHOLE or less is read whole before the
+                   app sees the request, as nginx reads it (whole_body): one that doesn't all arrive is a plain 400 and
+                   never reaches a route; a larger one reaches its route as it arrives, and its client going before it
+                   all came is no error.
   ToBase           (#1178) under a URL base, as docker/web.py has nginx do: the base alone and / are sent to <base>/,
                    unless a proxy in front took the base off (it sent X-Forwarded-For or X-Forwarded-Prefix); then
                    (#1518) X-Forwarded-Host, -Proto and -For dropped, so the app never reads one a client sent
 
 tests/test_server_settings.py keeps it to nginx.conf's, route by route (test_b3)."""
 import re
+
+from starlette.requests import ClientDisconnect
 
 from . import config, server_settings
 
@@ -34,6 +39,12 @@ RULES = [
 ]
 
 
+# (request body limits) a body a route takes at most this much of is read whole before the app sees the request, as
+# nginx keeps one in memory (nginx.conf's client_body_buffer_size 64k on /api/) and passes the request on once it's all
+# here; a larger one (a photo's, a text recognition language's, an upload's) reaches its route as it arrives
+WHOLE = 64 * KB
+
+
 def rule(path):
     base = config.url_base()
     if base and (path == base or path.startswith(base + "/")):
@@ -42,14 +53,37 @@ def rule(path):
 
 
 async def _answer(send, status, text):
-    """This listener's own refusal. (request body limits) A 413 closes the connection once it's sent, as nginx's does:
-    the rest of the body isn't waited for."""
+    """This listener's own refusal. (request body limits) A 400 or 413 closes the connection once it's sent, as nginx's
+    do: the rest of the body isn't waited for."""
     body = text.encode()
-    close = [(b"connection", b"close")] if status == 413 else []
+    close = [(b"connection", b"close")] if status in (400, 413) else []
     await send({"type": "http.response.start", "status": status, "headers": [
         (b"content-type", b"text/plain; charset=utf-8"), (b"content-length", str(len(body)).encode()),
         (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff"), *close]})
     await send({"type": "http.response.body", "body": body})
+
+
+async def whole_body(receive):
+    """(request body limits; the sharing port's reading, made Limits') The request's whole body, read before the app
+    sees the request, as nginx reads it: bytes, or None when it didn't all arrive (its client went, or Limits refused
+    it as it came)."""
+    parts = []
+    while True:
+        msg = await receive()
+        if msg["type"] != "http.request":
+            return None
+        parts.append(msg.get("body", b""))
+        if not msg.get("more_body", False):
+            return b"".join(parts)
+
+
+def replaying(body, receive):
+    """receive, with body as its first message, then the connection's own (its disconnect, when it comes)."""
+    first = [{"type": "http.request", "body": body, "more_body": False}]
+
+    async def replay():
+        return first.pop() if first else await receive()
+    return replay
 
 
 class Limits:
@@ -80,6 +114,12 @@ class Limits:
                         await _answer(send, 413, "That's more than this address takes.")
                     return {"type": "http.disconnect"}
             return msg
+        if most <= WHOLE:   # read whole first, within the most: the app sees the request once its body is all here
+            if (body := await whole_body(limited)) is None:
+                if not over:   # it didn't all arrive: no route runs, so nothing there fails or is logged as an error
+                    await _answer(send, 400, "The request's body didn't all arrive.")
+                return
+            return await self.app(scope, replaying(body, receive), send)
 
         async def watched(msg):
             nonlocal started
@@ -89,7 +129,9 @@ class Limits:
             await send(msg)
         try:
             await self.app(scope, limited, watched)
-        except Exception:
+        except ClientDisconnect:   # its client went before its body all came: no one to answer, and no error
+            return
+        except Exception:   # weakened: past the 413, what the app raises once told the body's gone isn't an error
             if not over:
                 raise
 

@@ -1615,6 +1615,98 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         self.assertGreater(entry.BODY_LEAST_SECONDS + largest / entry.BODY_RATE, largest * 8 / 256_000,
                            "the largest body, a 4 GB upload, sent at 256 kbit/s, arrives in its time")
 
+    def test_b9c_a_body_cut_short_reaches_no_route_and_is_no_error(self):
+        """(request body limits) Built-in HTTPS reads a body of 64 KB or less whole before the route runs, as nginx does:
+        one cut short gets a plain 400 (sent to nobody when its client is gone) and the route never runs, so it's no
+        "Exception in ASGI application", no ERROR in the log, and nothing in the diagnostic report's recent errors. A
+        whole one reaches the route as it was sent. A larger body (a photo's, an upload's) reaches its route as it
+        arrives, as before, and one cut short there is no error either."""
+        import asyncio, socket, ssl, threading, time
+        import starlette.requests
+        from starlette.responses import PlainTextResponse
+        from server import __main__ as entry, diagnostic, https_guard
+        cert, key = make_certificate("cut")
+        port = free_port()
+        https = entry.https_server(https_guard.https_app(main.app), (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+        t = threading.Thread(target=https.run, daemon=True)
+        t.start()
+        self.addCleanup(t.join, 10)
+        self.addCleanup(setattr, https, "should_exit", True)
+        until = time.monotonic() + 20
+        while not https.started:
+            self.assertTrue(t.is_alive(), "the listener stopped")
+            self.assertLess(time.monotonic(), until)
+            time.sleep(0.05)
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        logged, before = [], list(diagnostic.ERRORS)
+        seen = logging.Handler(logging.ERROR)
+        seen.emit = logged.append
+        for name in ("uvicorn.error", "sanguity"):
+            logging.getLogger(name).addHandler(seen)
+            self.addCleanup(logging.getLogger(name).removeHandler, seen)
+        for _ in range(3):   # the share link's view: its body cut short, its client gone
+            s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+            s.sendall(b"POST /api/share/view HTTP/1.1\r\nHost: health.example.test\r\nX-Sanguity: 1\r\n"
+                      b"Content-Type: application/json\r\nContent-Length: 100\r\n\r\n" + b'{"token":"')
+            time.sleep(0.2)
+            s.close()
+        until = time.monotonic() + 10
+        while https.server_state.connections or https.server_state.tasks:   # each one's end handled, its request's too
+            self.assertLess(time.monotonic(), until)
+            time.sleep(0.05)
+        self.assertEqual([r.getMessage() for r in logged], [], "no Exception in ASGI application, no ERROR")
+        self.assertEqual(list(diagnostic.ERRORS), before, "nothing in the diagnostic report's recent errors")
+
+        def scope(method, path, length):
+            return {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "https",
+                    "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "",
+                    "client": ("203.0.113.5", 50000), "server": ("health.example.test", 443),
+                    "headers": [(b"host", b"health.example.test"), (b"x-sanguity", b"1"),
+                                (b"content-type", b"application/json"), (b"content-length", b"%d" % length)]}
+
+        def receiving(*parts):   # each (body, more to come), then the client gone
+            left = [{"type": "http.request", "body": b, "more_body": more} for b, more in parts]
+
+            async def receive():
+                return left.pop(0) if left else {"type": "http.disconnect"}
+            return receive
+
+        def ask(app, sc, receive):
+            said, raised = [], []
+
+            async def send(msg):
+                said.append(msg)
+            try:
+                asyncio.run(app(sc, receive, send))
+            except Exception as e:   # weakened: records what uvicorn would log as "Exception in ASGI application"; the test asserts none was raised
+                raised.append(type(e).__name__)
+            return said, raised
+        said, raised = ask(https_guard.https_app(main.app), scope("POST", "/api/share/view", 100), receiving((b'{"token":"', True)))
+        self.assertEqual(raised, [], "nothing raised for uvicorn to log")
+        self.assertEqual((said[0]["status"], said[1]["body"]), (400, b"The request's body didn't all arrive."), "a plain 400")
+        self.assertIn((b"connection", b"close"), said[0]["headers"])
+        self.assertEqual(list(diagnostic.ERRORS), before)
+        ran = []
+
+        async def route(scope, receive, send):   # reads its body as the app's routes do
+            ran.append([c async for c in starlette.requests.Request(scope, receive).stream() if c])
+            await PlainTextResponse("read")(scope, receive, send)
+        app = https_guard.https_app(route)
+        self.assertEqual(ask(app, scope("POST", "/api/share/view", 100), receiving((b'{"token":"', True)))[1], [])
+        self.assertEqual(ran, [], "the route never ran")
+        whole = b'{"token":"' + b"z" * 43 + b'"}'
+        said, raised = ask(app, scope("POST", "/api/share/view", len(whole)), receiving((whole[:9], True), (whole[9:], False)))
+        self.assertEqual((said[0]["status"], raised, ran), (200, [], [[whole]]), "a whole body reaches it as it was sent")
+        ran.clear()
+        photo = scope("PUT", "/api/profiles/1/journal/photos", 200_000)   # past 64 KB: its route reads it as it arrives
+        said, raised = ask(app, photo, receiving((b"a" * 100_000, True), (b"b" * 100_000, False)))
+        self.assertEqual((said[0]["status"], raised, ran), (200, [], [[b"a" * 100_000, b"b" * 100_000]]))
+        ran.clear()
+        said, raised = ask(app, photo, receiving((b"a" * 100_000, True)))
+        self.assertEqual((said, raised, ran), ([], [], []), "cut short there: nothing to answer, nothing raised")
+        self.assertEqual(https_guard.WHOLE, 64 * 1024, "nginx's client_body_buffer_size on /api/: a body kept in memory")
+
     def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
         from server import server_settings as ss
         h = ss.DEFS["LOG_LEVEL"].help
