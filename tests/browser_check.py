@@ -5718,7 +5718,9 @@ def news_imports_check(browser, base, cookies, check):
         pg.wait_for_function("!window.sgOldOpen.isConnected", timeout=10000)
         pg.keyboard.press("Escape")
         pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
-        row = js("document.activeElement.id")
+        # (the row takes focus in the dialog's close event, a task after it has closed: waited for, up to 3 s)
+        row = js(f"""() => new Promise(done => {{ const t0 = performance.now();
+          (function look() {{ const id = document.activeElement?.id; if (id === 'import-{up}' || performance.now() - t0 > 3000) done(id); else requestAnimationFrame(look); }})(); }})""")
         check("…the list drawn again while it's open: closed, focus on the import's row", row == f"import-{up}", row)
         # ---- a phone: a sheet; 320 px; 44 px (the upload named with one long word now, as a file's name may be: the panel wraps it)
         LONG = "Labs1670" * 8
