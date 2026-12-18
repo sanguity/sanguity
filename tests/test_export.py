@@ -1623,7 +1623,7 @@ class PrepExport(unittest.TestCase):
             made.clear()
             db = dbm.connect()
             try:
-                with mock.patch.object(uploads, "plain_folder", watched):
+                with mock.patch.object(uploads, "plain_folder", watched):   # weakened: a wrapper that calls the real plain_folder unchanged and records the folder, so its removal can be checked
                     own, rels, unread = jobs._prep_own(db, pid, up, "sanguity")
             finally:
                 db.close()
@@ -1672,24 +1672,24 @@ class PrepExport(unittest.TestCase):
 
     def test_the_history_never_names_the_only_me_file(self):   # (visit-prep 8, round 3 sweep)
         from server import history
-        with mock.patch.object(uploads, "manifest", lambda db, pid, up: ["x/data.json", "x/prep/only-me.json", "x/README.txt"]):
+        with mock.patch.object(uploads, "manifest", lambda db, pid, up: ["x/data.json", "x/prep/only-me.json", "x/README.txt"]):   # weakened: the upload's file list stood in so the history's names can be checked without another job; nothing checked is skipped
             self.assertEqual(history._names(None, 1, 1), ["x/README.txt", "x/data.json"])
 
     def test_an_export_past_what_a_profile_keeps_loads_what_fits(self):   # (re-review N1)
         from server import jobs, visitprep
         data = {"prep": [{"appt": None, "items": [{"id": k, "kind": "note", "text": f"N{k}", "by": "robin", "at": 10 + k} for k in range(2)]},
                          {"appt": {"ident": "upcoming|k1"}, "items": [{"id": 9, "kind": "note", "text": "N9", "by": "robin", "at": 30}]}]}
-        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 2):
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 2):   # weakened: the cap lowered to 2 so a test can reach it; the code under test is unchanged
             got = export.check_parts(data)
             self.assertEqual(([len(b["items"]) for _, b in got["prep"]], got["prepLeft"]), ([2, 0], 1))
             self.assertEqual(export.brings(data), {"prep": 2, "prepLeft": 1})
-        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 1):   # the class's export: 1 shared, 1 of robin's own
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 1):   # the class's export: 1 shared, 1 of robin's own   # weakened: the cap lowered to 1 so a test can reach it; the code under test is unchanged
             pid, up, jid, j = self.loaded_by_upload("Prep, no room (fictional)")
         self.assertEqual((j["state"], j.get("restored"), j.get("prepOwnNote"), j.get("prepMost")), ("done", {"prep": 1}, None, None), j)
         self.assertEqual(self.told(pid, jid), {"robin": ({"prep": 1}, jobs.ONLY_ME_ROOM.format(n=1, most=visitprep.ALL_ITEMS_MOST)), "lee": ({"prep": 1}, None)})
         self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
         self.assertTrue(self.taken_out(pid, up))
-        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 0):   # (re-review 2) the limit sent with what was left out
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 0):   # (re-review 2) the limit sent with what was left out   # weakened: the cap lowered to 0 so a test can reach it; the code under test is unchanged
             pid, up, jid, j = self.loaded_by_upload("Prep, no room at all (fictional)")
         self.assertEqual((j["state"], j.get("restored"), j.get("prepMost")), ("done", {"prepLeft": 1}, 0), j)   # (the patched)
         j = self.c["lee"].get(f"/api/profiles/{pid}/jobs/{jid}").json()

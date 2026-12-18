@@ -2134,11 +2134,11 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
         _put(b, None, "Here already (fictional)?", created=950)
         shared = {"appt": None, "items": [{"id": k, "kind": "question", "text": f"Shared {k}?", "by": "robin", "at": 960 + k} for k in range(3)]}
         own = {"appt_ident": None, "items": [{"id": 9, "kind": "note", "text": "Mine (fictional)", "by": "robin", "at": 990}]}
-        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):   # weakened: the cap lowered to 3 so a test can reach it; the code under test is unchanged
             n = visitprep.restore(DB, b, [visitprep.from_export(shared)], [visitprep.own_from_export(own)], WHO["robin"], {})
         self.assertEqual(n, {"prep": 2, "prepOwn": 0, "here": 0, "prepLeft": 1, "prepOwn_room": 1})
         self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (b,)).fetchone()[0], 3)
-        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):   # what's here never needs room
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):   # what's here never needs room   # weakened: the cap lowered to 3 so a test can reach it; the code under test is unchanged
             self.assertEqual(visitprep.restore(DB, b, [visitprep.from_export(shared)], [], None, {})["here"], 2)
         self.assertEqual(visitprep.ALL_ITEMS_MOST, 2 * 201 * 60)
 
@@ -2152,7 +2152,7 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
             _put(b, None, "Robin's own here (fictional)", private=True, created=1001)
             for k in range(others):
                 _put(b, None, f"Kim's own {k} (fictional)", by="kim", private=True, created=1010 + k)
-            with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):
+            with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):   # weakened: the cap lowered to 3 so a test can reach it; the code under test is unchanged
                 got.append(visitprep.restore(DB, b, [visitprep.from_export(shared)], [visitprep.own_from_export(own)], WHO["robin"], {}))
         self.assertEqual(got[0], {"prep": 2, "prepOwn": 0, "here": 0, "prepLeft": 1, "prepOwn_room": 2})
         self.assertEqual(got[1], got[0], "kim's five Only me items change nothing")
