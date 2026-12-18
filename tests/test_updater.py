@@ -806,5 +806,128 @@ class Backup(unittest.TestCase):
         self.assertEqual(backup.prune(1, spare=updater.held(db)), [oldest])
 
 
+STAGE = {"waiting": "Waiting for changes being saved to finish", "backing_up": "Backing up",
+         "checking": "Checking the backup", "handed": "Backed up and checked: {name}"}
+
+
+class BackupStep(unittest.TestCase):
+    """From the updater's ready_for_backup to backup.json: the freeze, the drain, the backup, its check, the hand-over."""
+    def setUp(self):
+        reset()
+        clear_backups()
+        self.addCleanup(reset)
+        self.addCleanup(clear_backups)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+        heartbeat()
+        self.r = row(self.db, "preparing")
+        status(R, "ready_for_backup")
+
+    def runs(self):
+        return self.db.execute("SELECT * FROM backup_runs ORDER BY id").fetchall()
+
+    def state(self):
+        return tuple(self.db.execute("SELECT state, stage, message FROM update_runs WHERE run=?", (R,)).fetchone())
+
+    def test_ready_for_backup_freezes_backs_up_checks_and_hands_over(self):
+        from server import backup_jobs, updater
+        db = self.db
+        self.assertTrue(updater.step(db))
+        self.assertEqual(self.state()[:2], ("backing_up", STAGE["backing_up"]))
+        self.assertEqual(updater.frozen()["run"], R)
+        self.assertEqual(updater.frozen()["to"], "9.0.1")
+        self.assertEqual(json.loads(dbm.meta_get(db, "update.freeze"))["run"], R)
+        (b,) = self.runs()
+        self.assertEqual((b["kind"], b["origin"], b["state"]), ("backup", "update", "queued"))
+        backup_jobs.run(b["id"])
+        updater.step(db)
+        b, c = self.runs()
+        name = b["file"]
+        self.assertEqual((c["kind"], c["origin"], c["state"], c["file"]), ("check", "update", "queued", name))
+        self.assertEqual(self.state()[:2], ("backing_up", STAGE["checking"]))
+        backup_jobs.run(c["id"])
+        updater.step(db)
+        self.assertEqual(read("backup.json"), {"protocol": 1, "id": R, "name": name, "schema": len(dbm.SCHEMA), "ok": True,
+                                               "at": mock.ANY})
+        self.assertEqual(updater._read(updater.BACKUP)["name"], name, "one the runner reads back")
+        self.assertEqual(self.state()[:2], ("backing_up", STAGE["handed"].format(name=name)))
+        self.assertEqual(db.execute("SELECT backup FROM update_runs WHERE run=?", (R,)).fetchone()[0], name)
+        made = os.stat(box("backup.json")).st_mtime_ns
+        updater.step(db)
+        self.assertEqual(len(self.runs()), 2, "nothing more made")
+        self.assertEqual(os.stat(box("backup.json")).st_mtime_ns, made, "not written again")
+        self.assertEqual(updater.frozen()["run"], R, "frozen until the update ends")
+
+    def test_a_failed_check_fails_the_run_lifts_the_freeze_and_writes_no_backup_json(self):
+        from server import backup, backup_jobs, updater
+        db = self.db
+        updater.step(db)
+        backup_jobs.run(self.runs()[0]["id"])
+        updater.step(db)
+        bad = {"ok": False, "problems": ["fictional damage"], "files": 0, "counts": {}, "created": "2026-12-18T03:15:00"}
+        # weakened: a damaged backup, without damaging one
+        with mock.patch.object(backup, "check", return_value=bad):
+            backup_jobs.run(self.runs()[1]["id"])
+        self.assertFalse(updater.step(db))
+        self.assertEqual(self.state()[::2], ("failed", "The backup before updating didn't check out: fictional damage"))
+        self.assertIsNone(updater.frozen())
+        self.assertIsNone(dbm.meta_get(db, "update.freeze"))
+        self.assertFalse(os.path.exists(box("backup.json")))
+        self.assertEqual(read("cancel.json"), {"protocol": 1, "id": R, "at": mock.ANY})
+        failed = last(db, "update.fail")
+        self.assertEqual((failed["actor"], failed["detail"]["stage"], failed["detail"]["why"]),
+                         ("updater", "backing_up", "The backup before updating didn't check out: fictional damage"))
+
+    def test_a_failed_backup_fails_the_run(self):
+        from server import backup_jobs, updater
+        db = self.db
+        updater.step(db)
+        not_a_folder = os.path.join(TMP, "not-a-folder")
+        with open(not_a_folder, "w") as f:
+            f.write("fictional")
+        self.addCleanup(os.remove, not_a_folder)
+        # weakened: a backups folder that can't be written
+        with mock.patch.object(config, "BACKUP_DIR", not_a_folder):
+            backup_jobs.run(self.runs()[0]["id"])
+        self.assertFalse(updater.step(db))
+        state, _, message = self.state()
+        self.assertEqual(state, "failed")
+        self.assertTrue(message.startswith("The backup before updating couldn't be made: "), message)
+        self.assertGreater(len(message), len("The backup before updating couldn't be made: "))
+        self.assertIsNone(updater.frozen())
+        self.assertFalse(os.path.exists(box("backup.json")))
+
+    def test_waits_for_writes_in_flight_then_gives_up_after_ten_minutes(self):
+        from server import updater
+        db = self.db
+        T = dbm.now()
+        self.assertTrue(updater.admit())   # a change being saved, begun before the freeze
+        try:
+            for t in (T, T + 599):
+                self.assertTrue(updater.step(db, now=t))
+                self.assertEqual(self.runs(), [], "no backup while a change is being saved")
+                self.assertEqual(self.state()[:2], ("backing_up", STAGE["waiting"]))
+                self.assertEqual(updater.frozen()["run"], R)
+            self.assertFalse(updater.step(db, now=T + 601))
+            self.assertEqual(self.state()[::2], ("failed", "Sanguity was busy for 10 minutes (a change being saved), so it "
+                                                           "didn't update. Nothing was changed. Try again later."))
+            self.assertIsNone(updater.frozen())
+            self.assertEqual(self.runs(), [])
+        finally:
+            updater.release()
+
+    def test_waits_for_a_backup_already_running(self):
+        from server import backup_jobs, updater
+        db = self.db
+        manual = backup_jobs.submit(db, "backup", ada())
+        updater.step(db)
+        self.assertEqual([r["origin"] for r in self.runs()], ["manual"], "the update's waits")
+        self.assertEqual(self.state()[0], "backing_up")
+        backup_jobs.run(manual)
+        updater.step(db)
+        self.assertEqual([(r["origin"], r["state"]) for r in self.runs()], [("manual", "done"), ("update", "queued")])
+        self.assertEqual(self.state()[1], STAGE["backing_up"])
+
+
 if __name__ == "__main__":
     unittest.main()
