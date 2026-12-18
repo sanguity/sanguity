@@ -1240,6 +1240,14 @@ class Settings(unittest.TestCase):
                 with self.subTest(k=k, v=v):
                     self.assertEqual(str(self.refused(k, v)), why)
 
+    def test_an_imported_settings_file_never_sets_them(self):
+        # a settings.json in an upload, an export loaded back or the demo's (settings.from_file) holds a profile's own
+        # settings only: an off-site key in one is left out, so an imported file can never point copies elsewhere
+        obj = {"offsite": {"kind": "s3", "endpoint": "https://s3.example.com", "escrow": False}}
+        self.assertEqual(settings.from_file(obj), {})
+        self.assertEqual(settings.from_file(obj, scope="install"),   # (what the scope check leaves out)
+                         {"offsite.kind": "s3", "offsite.endpoint": "https://s3.example.com", "offsite.escrow": False})
+
     def test_no_message_repeats_the_value(self):
         for k, v in (("offsite.endpoint", "https://AKIA:SECRETVALUE@s3.example.com"),
                      ("offsite.endpoint", "https://s3.example.com:SECRETVALUE"),
