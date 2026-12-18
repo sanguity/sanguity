@@ -2595,6 +2595,7 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
 section.sup .sup-now{margin:var(--sp-1) 0;font-weight:var(--fw-medium)}
 section.sup .sup-counts{list-style:none;margin:var(--sp-2) 0;padding:0;display:flex;flex-direction:column;gap:var(--sp-1)}
 section.sup .sup-counts>li,section.sup .sup-qty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3)}
+section.sup .sup-counts>li>span{min-width:0;overflow-wrap:anywhere}   /* a unit of 40 letters as typed, broken in the drawer at 320 px, not past it */
 /* (#1743) a name of 200 letters with no space wraps in the rows, Today and the schedules, and in the drawer's heading, not widening the page;
    break-word with max-width keeps an ordinary word whole (#1365): only a word wider than its row is broken */
 #view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:break-word;max-width:100%}

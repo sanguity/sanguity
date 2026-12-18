@@ -256,7 +256,8 @@ function openMedication(m) {
   // your own entry is what you wrote, not a listing of the records (#1092's check: it said both of the records)
   body.append(el("p", {class: "hint", style: {color: "var(--ink2)"}, text: m.own ? "Your own entry, as you wrote it. This isn't medical advice."
       : "What the records say, in order: a listing's dates may not be when a medication started or ended. This isn't medical advice."}),
-    ...(m.own ? [] : [aboutWords("A clinic's medication list dates a medication from when it was recorded there, which may not be when it was started; a listing with no end date may still have ended.")]),
+    // (its ⓘ here at the foot, named by the medication as the drawer is: titled, as the Supply section's heading above would take it, refill 5)
+    ...(m.own ? [] : [aboutWords({title: plainText(m.name)}, "A clinic's medication list dates a medication from when it was recorded there, which may not be when it was started; a listing with no end date may still have ended.")]),
     el("div", {class: "btns"}, el("button", {class: "btn", type: "button", text: "Zoom timeline to this medication", onclick: () => {
       const a = medFrom(m), b = medTo(m), pad = Math.max(7 * DAY, (b - a) * .05); setRange(a - pad, b + pad); pickTab("timeline"); }})));
   showDrawer();
