@@ -6,8 +6,8 @@
 
 EXPORT is a file, a folder or a zip in the formats Sanguity's importers read, or close to them: C-CDA and other
 XML, FHIR JSON bundles, resources and NDJSON, Apple Health's export.xml and clinical-records, lab and claims CSV,
-insurers' claims JSON, Epic MyChart and CareSpace exports. The copy keeps the folders, file and field names, codes,
-units, values and reference ranges, so it still imports, and changes:
+insurers' claims JSON, Epic MyChart and CareSpace exports, bank and card statements in OFX or QFX. The copy keeps the
+folders, file and field names, codes, units, values and reference ranges, so it still imports, and changes:
 
   - names of people (patients, relatives, clinicians), consistently: the same name gets the same made-up name;
   - names of clinics, hospitals, labs and insurers, keeping words such as "Clinic" or "Pharmacy" (unless
@@ -346,7 +346,7 @@ OTHER_DOC_EXT = {".tif", ".tiff", ".heic", ".heif", ".bmp", ".webp", ".doc", ".d
                  ".svg", ".eml", ".msg"}
 LOCATION_EXT = {".gpx", ".kml", ".kmz", ".geojson"}
 ARCHIVE_EXT = {".tar", ".gz", ".tgz", ".7z", ".rar", ".bz2", ".xz", ".zst"}
-RECORDS = {"xml", "json", "ndjson", "csv", "text"}   # kinds that hold records the tool can clean
+RECORDS = {"xml", "json", "ndjson", "csv", "text", "ofx"}   # kinds that hold records the tool can clean
 
 
 def _pdf(text=PLACEHOLDER_TEXT):
@@ -783,14 +783,16 @@ class Anonymiser:
             self.count("people's names")
         return "".join(out)
 
-    def org(self, s, count=True):
+    def org(self, s, count=True, every=False):
+        """An organisation's name with its own words replaced and words such as "Clinic" kept. every: its lowercase
+        words too (a bank statement's payee, which may be a person's name written in lower case)."""
         if not isinstance(s, str) or not s.strip():
             return s
         if self.keep_orgs:
             return self.text(s, flag=False)
         words = [m for m in re.finditer(r"[A-Za-z][A-Za-z'’]*", s)
                  if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and len(m.group()) > 2
-                 and not m.group().islower()]
+                 and (every or not m.group().islower())]
         if self.collecting:
             for m in words:
                 self.org_tokens.add(_norm(m.group()))
@@ -871,7 +873,8 @@ class Anonymiser:
     # -------------------------------------------------------------- identifiers, phones, emails, addresses
     def ident(self, s, kind="id"):
         """A made-up identifier of the same shape, the same for the same original everywhere in the run. Codes too
-        short to identify anyone (under four letters and digits) are kept, so keys like "e1" still match up."""
+        short to identify anyone (under four letters and digits) are kept, so keys like "e1" still match up. kind
+        "account": a bank's number, whose digits stay digits (never read as hex) and whose mask ("XXXX0921") is kept."""
         if isinstance(s, (int, float)) and not isinstance(s, bool):
             if isinstance(s, float) and not s.is_integer():
                 return s
@@ -889,7 +892,8 @@ class Anonymiser:
         if fake is None:
             r = self.rng("id", core)
             for attempt in range(100):
-                fake = self._npi(r) if kind == "npi" and re.fullmatch(r"\d{10}", core) else self._shape(core, r, attempt)
+                fake = self._npi(r) if kind == "npi" and re.fullmatch(r"\d{10}", core) else \
+                    self._shape(core, r, attempt, account=kind == "account")
                 if fake != core and fake not in self.used_ids and fake not in self.ids:
                     break
             self.ids[core] = fake
@@ -898,8 +902,8 @@ class Anonymiser:
         return s.replace(core, fake)
 
     @staticmethod
-    def _shape(s, r, attempt):
-        if any(c.isdigit() for c in s) and (re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", s, re.I)
+    def _shape(s, r, attempt, account=False):
+        if not account and any(c.isdigit() for c in s) and (re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", s, re.I)
                                              or re.fullmatch(r"[0-9a-f]{8,}", s) and sum(c.isalpha() for c in s) >= 2
                                              or re.fullmatch(r"[0-9A-Fa-f]{16}|[0-9A-Fa-f]{24}|[0-9A-Fa-f]{32,}", s)):
             upper = s == s.upper() and any(c.isalpha() for c in s)
@@ -914,7 +918,9 @@ class Anonymiser:
                     d[0] = r.choice("123456789")
                 out.append("".join(d))
             elif run.isalpha():
-                if i == 0 and len(run) <= 4 and len(runs) > 1 and (run.isupper() or run.islower()) and attempt < 50:
+                if account and run.upper() == "X" * len(run):
+                    out.append(run)   # a card's mask
+                elif i == 0 and len(run) <= 4 and len(runs) > 1 and (run.isupper() or run.islower()) and attempt < 50:
                     out.append(run)   # a prefix such as "MRN", "PX" or "BC" says what kind of number it is
                 else:
                     out.append("".join(r.choice("ABCDEFGHJKLMNPQRSTUVWXYZ") if c.isupper()
@@ -1579,7 +1585,7 @@ class Anonymiser:
             self.text(s)   # names in a note still count as names to find elsewhere
             return s
         self.count("notes replaced")
-        lead, trail = re.match(r"\s*", s).group(), re.search(r"\s*$", s).group()
+        lead, trail = s[:len(s) - len(s.lstrip())], s[len(s.rstrip()):]   # "\s*$" searched backtracks on spaces
         one = re.fullmatch(r"<([A-Za-z][\w.-]*)(\s[^<>]*)?>.*</\1\s*>", s.strip(), re.S) if markup else None
         if one:
             ns = f' xmlns="{XHTML}"' if re.search(rf"\sxmlns\s*=\s*[\"']{re.escape(XHTML)}[\"']", one.group(2) or "") else ""
@@ -1988,7 +1994,8 @@ APPLE_DATES = {"startDate", "endDate", "creationDate", "dateComponents", "date"}
 APPLE_RECORD = {"Record", "Workout", "Correlation", "ActivitySummary", "WorkoutEvent", "WorkoutStatistics", "MetadataEntry",
                 "InstantaneousBeatsPerMinute", "HeartRateVariabilityMetadataList", "WorkoutRoute", "FileReference",
                 "ClinicalRecord", "Audiogram", "SensitivityPoint", "VisionPrescription", "Me", "ExportDate"}
-KNOWN_XML = {"ClinicalDocument", "HealthData", "SubmitObjectsRequest"}   # C-CDA, Apple Health, an XDM package's list
+# C-CDA, Apple Health, an XDM package's list, an OFX 2 bank or card statement (#1164)
+KNOWN_XML = {"ClinicalDocument", "HealthData", "SubmitObjectsRequest", "OFX"}
 DOCTYPE = re.compile(r"<!DOCTYPE\s+[A-Za-z_][\w.:-]*(?:\s+(?:SYSTEM|PUBLIC)\s+(?:\"[^\"]*\"|'[^']*')(?:\s+(?:\"[^\"]*\"|'[^']*'))?)?"
                      r"\s*(?:\[(?P<subset>.*?)\]\s*)?>", re.S)
 
@@ -2216,7 +2223,9 @@ class XmlFile:
             heads[cell["col"]] = heads.get(cell["col"], "") + " " + core
         head = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None and cell["l"] == "td" else None
         head_all = (table or {}).get("heads", {}).get(cell.get("col")) if cell is not None else None
-        if l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
+        if self.root == "OFX":   # (#1164) a bank or card statement: each leaf by its tag, as in OFX 1
+            new = ofx_leaf(an, l, core, self.where())
+        elif l in ("given", "family", "prefix", "suffix") and self._parent(1) == "name":
             new = core if l in ("prefix", "suffix") else an.person(core, role=l)
         elif l == "name":
             kind = self._name_kind()
@@ -2495,6 +2504,116 @@ def text_file(an, dst, text, enc, bom):
         write_text(dst, new, enc, bom)
 
 
+# ------------------------------------------------------------------ OFX and QFX bank and card statements (#1164)
+# OFX 1 is SGML (a header of NAME:VALUE lines, then leaves never closed: <TRNAMT>-40.00) and is cleaned here; OFX 2 is
+# XML, read by XmlFile, whose leaves go through ofx_leaf too. Each leaf is cleaned by its tag's name.
+
+OFX_EXT = {".ofx", ".qfx", ".qbo"}
+OFX_ORGS = {"NAME", "PAYEE", "ORG", "EXTDNAME"}   # a payee (a business or a person) and the bank's own name
+OFX_NOTES = {"MEMO", "MESSAGE", "DESC", "MKTGINFO"}
+OFX_IDS = {"ACCTID", "BANKID", "BRANCHID", "FITID", "CORRECTFITID", "SRVRTID", "CHECKNUM", "REFNUM", "PAYEEID",
+           "PAYEELSTID", "FID", "TRNUID", "USERID", "ACCTKEY", "CLTCOOKIE", "SESSCOOKIE", "INTU.BID", "INTU.USERID"}
+OFX_ADDRESS = {"ADDR1": "street", "ADDR2": "street", "ADDR3": "street", "CITY": "city", "POSTALCODE": "postal",
+               "PHONE": "phone"}
+OFX_KEEP = {"TRNTYPE", "CURDEF", "CURSYM", "CURRATE", "ACCTTYPE", "SIC", "CODE", "SEVERITY", "LANGUAGE", "STATE",
+            "COUNTRY"}   # and every amount (a tag ending AMT)
+OFX_TAG = re.compile(r"/?[A-Za-z][A-Za-z0-9._]{0,31}")   # as the importer's: any other "<...>" is no tag
+OFX_HEADER = re.compile(r"(\s*)([A-Z]+)(:)([^\s<]*)(\s*)")
+OFX_ENTITY = re.compile(r"&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos);")
+OFX_DT = re.compile(r"([0-9]{8}(?:[0-9]{2}){0,3}(?:\.[0-9]+)?)(.*)", re.S)
+_OFX_NAMED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
+
+
+def _ofx_entity(m):
+    name = m[1]
+    if name in _OFX_NAMED:
+        return _OFX_NAMED[name]
+    n = int(name[2:], 16) if name[1] in "xX" else int(name[1:])
+    return chr(n) if 0 < n <= 0x10FFFF and not 0xD800 <= n <= 0xDFFF else ""
+
+
+def ofx_leaf(an, tag, s, where=None):
+    """One OFX leaf's text cleaned by its tag: a payee's or the bank's name as an organisation's (every word of its
+    own, lowercase ones too); a memo or message as a note; account, bank, transaction, check and user numbers as
+    identifiers (the same original, the same made-up one, so a transaction listed twice still is); a payee's address
+    and phone; each date (DT...: 20260302, 20260302120000.000[-5:EST]) moved by the run's weeks, its time and zone
+    kept; types, codes, currencies and amounts kept; anything else as free text."""
+    tag = tag.upper()
+    if tag in OFX_ORGS:
+        return an.org(s, every=True)
+    if tag in OFX_NOTES:
+        return an.note(s, where)
+    if tag in OFX_IDS:
+        return an.ident(s, kind="account")
+    if tag in OFX_ADDRESS:
+        return getattr(an, OFX_ADDRESS[tag])(s)
+    if tag.startswith("DT"):
+        m = OFX_DT.fullmatch(s.strip())
+        if m and HL7_TS.match(m[1]):
+            return s.replace(m[0], an.hl7(m[1]) + an.text(m[2], flag=False), 1)
+    elif tag in OFX_KEEP or tag.endswith("AMT"):
+        return s
+    return an.date_value(s) or an.text(s, where)
+
+
+def _ofx_text(an, tag, run):
+    """The text after a tag, up to the next "<": a leaf's (tag), unescaped, cleaned and escaped again, or written as it
+    was when nothing in it changed; after an end tag or a declaration, which nothing reads, cleaned as a note."""
+    if not run.strip():
+        return run
+    end = len(run.rstrip())   # (not a pattern: one backtracks over a long run of spaces inside the text)
+    lead, core, trail = run[:len(run) - len(run.lstrip())], run[len(run) - len(run.lstrip()):end], run[end:]
+    if tag is None:
+        return lead + an.note(core) + trail
+    plain = OFX_ENTITY.sub(_ofx_entity, core) if "&" in core else core
+    new = ofx_leaf(an, tag, plain, tag)
+    if new == plain:
+        return run
+    return lead + new.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + trail
+
+
+def _ofx_uncommented(text):
+    """text with its comments left out, in one pass; from a "<!--" never closed on, it is kept (the importer reads on)."""
+    out, at = [], 0
+    while (a := text.find("<!--", at)) >= 0 and (b := text.find("-->", a + 4)) >= 0:
+        out.append(text[at:a])
+        at = b + 3
+    out.append(text[at:])
+    return "".join(out)
+
+
+def ofx_file(an, dst, text, enc, bom):
+    """An OFX 1 (SGML) statement, read as the importer reads it: from each "<" the next ">" ends a tag, and a leaf's
+    text runs to the next "<". The header's lines are kept (a file id cleaned as an identifier) and any other line
+    above the first tag cleaned as a note; comments are left out; a "<...>" that is no tag is cleaned as free text."""
+    text = _ofx_uncommented(text)
+    out, n, i = [], len(text), text.find("<")
+    for line in (text if i < 0 else text[:i]).splitlines(keepends=True):
+        m = OFX_HEADER.fullmatch(line)
+        if m is None:
+            out.append(_ofx_text(an, None, line))
+        elif m[2].endswith("UID") and m[4].upper() != "NONE":
+            out.append(m[1] + m[2] + m[3] + an.ident(m[4]) + m[5])
+        else:
+            out.append(line)
+    while i >= 0:
+        j = text.find(">", i + 1)
+        if j < 0:
+            out.append(_ofx_text(an, None, text[i:]))
+            break
+        k = text.find("<", j + 1)
+        body, run = text[i + 1:j], text[j + 1:n if k < 0 else k]
+        if OFX_TAG.fullmatch(body):
+            out.append(text[i:j + 1])
+            out.append(_ofx_text(an, None if body.startswith("/") else body, run))
+        else:
+            out.append("<" + an.text(body, flag=False) + ">")
+            out.append(_ofx_text(an, None, run))
+        i = k
+    if not an.collecting:
+        write_text(dst, "".join(out), enc, bom)
+
+
 # ------------------------------------------------------------------ files and folders
 
 def file_kind(rel, path):
@@ -2529,6 +2648,9 @@ def file_kind(rel, path):
     if b"\0" in head:
         return "unknown"
     stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+    ofx = ext in OFX_EXT or stripped.startswith((b"OFXHEADER:", b"<OFX>"))
+    if ofx and not stripped.startswith((b"<?xml", b"<?OFX")):
+        return "ofx"   # an OFX 1 (SGML) bank or card statement; OFX 2 is XML
     html = ext in (".html", ".htm", ".xhtml") or stripped[:15].lower().startswith((b"<!doctype html", b"<html"))
     if stripped.startswith(b"<?xml") or (stripped.startswith(b"<") and not html):
         return "xml"
@@ -2653,6 +2775,9 @@ class Run:
                 tree.unknown.add(rel)
         elif kind in ("json", "ndjson"):
             self._json(tree, rel, path, kind, dst)
+        elif kind == "ofx":
+            text, enc, bom, _ = read_text(path)
+            ofx_file(an, dst, text, enc, bom)
         elif kind in ("csv", "text"):
             text, enc, bom, newline = read_text(path)
             delim = "\t" if rel.lower().endswith((".tsv", ".tab")) else sniff_delimiter(text)
