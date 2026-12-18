@@ -87,6 +87,8 @@ class Refused(Exception):
     WENT_WRONG = "Something went wrong; the app's log says what."
     NEW_SECRET = "Type the secret key again: a kept one is only used with the address it was kept for."
     CHECK_FAILED = "That copy failed its check: "   # then the refusal, or backup.check's problems
+    STORAGE_DELETES = "Sanguity doesn't delete copies while “My storage does” is chosen."
+    LOCKED = "That copy is locked at the storage until {date}."
 
 
 class Busy(Exception):
@@ -486,6 +488,7 @@ class _Run:
 
     def __init__(self, db, r, now, who, ip, actor):
         self.db, self.row, self.rid, self._now = db, r, r["id"], now
+        self.who = who
         self.note = lambda action, detail: activity.log(db, action, who, detail=detail, ip=ip, actor=actor)
         self.cfg = config(db)
         if self.cfg is None:
@@ -851,7 +854,7 @@ def _tidy(db, ctx, listing, at, names, now):
     for name in names:
         if name not in at:
             continue
-        if ctx.cfg.deletes != "sanguity" or at[name] + days * 86400 > now:
+        if ctx.cfg.deletes != "sanguity" or (days and at[name] + days * 86400 > now):
             left.append(name)
             continue
         try:
@@ -910,7 +913,13 @@ def _prune(db, r, ctx):
     """Old copies deleted by retention (offsite.keep), while Sanguity deletes them; never after a failed upload, while
     another install's lease holds or an envelope is dated ahead, while the older keys can't be read, or when keep
     refuses (PRUNE_REFUSED, logged). Only copies the table has present and a fresh listing shows, oldest first; never
-    one still locked, or the newest that passed its check. Then the envelope again, without keys no copy needs now."""
+    one still locked, or the newest that passed its check. Then the envelope again, without keys no copy needs now.
+    (slice 4) With a name, that copy alone (_delete_one); with the run's parameters {"all": True}, every copy and this
+    install's envelopes, then off-site copies turned off (_delete_all)."""
+    if r["file"]:
+        return _delete_one(db, r, ctx)
+    if (ctx.params or {}).get("all") is True:
+        return _delete_all(db, r, ctx)
     cfg, now = ctx.cfg, ctx.now()
     last = db.execute("""SELECT state FROM offsite_runs WHERE kind='upload' AND state IN ('done', 'failed')
                          ORDER BY id DESC LIMIT 1""").fetchone()
@@ -930,7 +939,7 @@ def _prune(db, r, ctx):
     names = [x["name"] for x in rows if x["name"] in listed]
     checked = [x["name"] for x in rows if x["check_ok"] and x["name"] in listed]
     days = lock_days(db, cfg, now)
-    held = {x["name"] for x in rows if x["uploaded"] + days * 86400 > now}
+    held = {x["name"] for x in rows if days and x["uploaded"] + days * 86400 > now}
     protect = ({max(checked)} if checked else set()) | held
     today = clock.today() if ctx._now is None else datetime.date.fromtimestamp(ctx._now)
     kept = None
@@ -963,6 +972,107 @@ def _prune(db, r, ctx):
     _done(db, ctx, result={"deleted": deleted, **env})
 
 
+def _deletes_held(env):
+    """Refused when copies there mustn't be deleted now: the older keys can't be read, another install's lease holds,
+    or an envelope is dated ahead."""
+    if env["keys_unreadable"]:
+        raise Refused(Refused.KEYS_UNREADABLE)
+    if env["lease"] or env["future"]:
+        raise Refused(Refused.LEASE)
+
+
+def _locked_said(end):
+    return Refused.LOCKED.format(date=datetime.date.fromtimestamp(end).isoformat())
+
+
+def _delete_one(db, r, ctx):
+    """(slice 4, R9) The copy an admin named, deleted: only while Sanguity deletes old copies (STORAGE_DELETES), only
+    one the table has present here and a fresh listing shows (NO_COPY), never one still locked (LOCKED, by the lock
+    high-water mark too), never under a lease or an envelope dated ahead (LEASE). It may be the newest checked copy:
+    the admin asked for it by name. Notes offsite.delete {"name"}; then the envelope again, without keys no copy needs."""
+    cfg, now, name = ctx.cfg, ctx.now(), r["file"]
+    if cfg.deletes != "sanguity":
+        raise Refused(Refused.STORAGE_DELETES)
+    row = _copy_row(db, ctx, name)
+    end = locked(db, cfg, row, now)
+    if end is not None:
+        raise Refused(_locked_said(end))
+    listing = _listing(ctx)
+    _mark(db, ctx, listing)
+    _deletes_held(_envelope(db, ctx, listing))
+    if name not in _copies_in(listing):
+        raise Refused(Refused.NO_COPY)
+    ctx.stage("deleting")
+    ctx.target.delete(offsite.object_name(name))
+    db.execute("UPDATE offsite_copies SET state='deleted', gone=? WHERE target=? AND name=?", (now, ctx.tid, name))
+    listing[:] = [i for i in listing if i["name"] != offsite.object_name(name)]
+    ctx.note("offsite.delete", {"name": name})
+    _done(db, ctx, result={"deleted": 1, "name": name, **_envelope(db, ctx, listing)})
+
+
+def _delete_all(db, r, ctx):
+    """(slice 4, R10) Turning off with every copy deleted: the copies present here, oldest first, then this install's
+    own envelopes (written by it, or retired), skipping what's still locked; never while Sanguity doesn't delete there
+    (STORAGE_DELETES) or under a lease (LEASE). Any failure but a lock fails the run, and nothing is turned off.
+    Otherwise offsite.kind is set to off, the sign-in and the phrase are forgotten, and offsite.off {"deleted",
+    "locked"} (copies) noted."""
+    cfg, now = ctx.cfg, ctx.now()
+    if cfg.deletes != "sanguity":
+        raise Refused(Refused.STORAGE_DELETES)
+    listing = _listing(ctx)
+    _mark(db, ctx, listing)
+    env = _envelope(db, ctx, listing)
+    _deletes_held(env)
+    listed = _copies_in(listing)
+    rows = db.execute("SELECT name, uploaded FROM offsite_copies WHERE target=? AND state='present' ORDER BY name",
+                      (ctx.tid,)).fetchall()
+    ours = _own_envelopes(db, ctx, listing) if cfg.escrow else sorted(_retired(db, ctx.tid) & {i["name"] for i in listing})
+    at = {i["name"]: i["at"] for i in listing}
+    days = lock_days(db, cfg, now)
+    ctx.stage("deleting")
+    deleted = held = 0
+    total = len(rows) + len(ours)
+    for x in rows:
+        if _should_stop():
+            raise offsite_s3.S3Error(offsite_s3.S3Error.STOPPED)
+        if days and x["uploaded"] + days * 86400 > now:
+            held += 1
+            continue
+        if x["name"] in listed:
+            ctx.target.delete(offsite.object_name(x["name"]))
+        db.execute("UPDATE offsite_copies SET state='deleted', gone=? WHERE target=? AND name=?", (now, ctx.tid, x["name"]))
+        deleted += 1
+        ctx.say("deleting", deleted, total)
+    envelopes = 0
+    for name in ours:
+        if _should_stop():
+            raise offsite_s3.S3Error(offsite_s3.S3Error.STOPPED)
+        if days and at[name] + days * 86400 > now:
+            continue
+        ctx.target.delete(name)
+        envelopes += 1
+    who = ctx.who
+    with dbm.transaction(db):
+        settings.put(db, "offsite.kind", "off", by=who["id"] if who else None)
+        offsite.set_storage_secret(db, None)
+        offsite.set_recovery_entropy(db, None)
+        ctx.note("offsite.off", {"deleted": deleted, "locked": held})
+    _done(db, ctx, result={"deleted": deleted, "locked": held, "envelopes": envelopes,
+                           "envelopes_left": len(ours) - envelopes, "off": True})
+
+
+def _own_envelopes(db, ctx, listing):
+    """The names of this install's own envelopes listed: those that open with the phrase kept and that it wrote, and
+    its retired ones."""
+    entropy = offsite.recovery_entropy(db)
+    uid, out = offsite.install_uid(db), set(_retired(db, ctx.tid))
+    for name in offsite.envelope_names([i["name"] for i in listing]):
+        env = _read_envelope(ctx, name, entropy) if entropy is not None else None
+        if env and env["writer"] == uid:
+            out.add(name)
+    return sorted(out & {i["name"] for i in listing})
+
+
 def lock_days(db, cfg, now):
     """The days a copy sent at the storage may still be locked for: the longer of today's "Lock each copy for" and the
     lock high-water mark's (offsite.lock_most), so a lowered setting never lets a copy still locked be chosen. A mark
@@ -976,8 +1086,9 @@ def lock_days(db, cfg, now):
 
 def locked(db, cfg, row, now):
     """When the copy of row (its "uploaded") may still be locked until (epoch seconds), or None when it can't be."""
-    end = row["uploaded"] + lock_days(db, cfg, now) * 86400
-    return end if end > now else None
+    days = lock_days(db, cfg, now)
+    end = row["uploaded"] + days * 86400
+    return end if days and end > now else None
 
 
 def _copy_row(db, ctx, name):

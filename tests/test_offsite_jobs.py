@@ -2081,6 +2081,170 @@ class NewPhrase(Base):
         self.assertEqual(offsite_jobs._retired(self.db, "elsewhere"), {"sanguity-keys-4.sge"})
 
 
+class Deleting(Base):
+    """(slice 4, R9) One copy deleted by name: only while Sanguity deletes, only one present here, never one still
+    locked, never under a lease; noted; the envelope written again without keys no copy needs."""
+
+    def setUp(self):
+        super().setUp()
+        self.t = int(time.time())
+
+    def sent(self, *stamps, **over):
+        names = self.backups(*stamps)
+        configure(self.db, self.fake, **over)
+        offsite_jobs.run_due(self.t)
+        self.assertEqual([c["name"] for c in copies(self.db)], names)
+        return names
+
+    def delete(self, name, now=None):
+        rid = offsite_jobs.submit(self.db, "prune", who=ADMIN, name=name)
+        offsite_jobs.run(rid, now)
+        r = dict(self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+        r["result"] = json.loads(r["result"]) if r["result"] else None
+        return r
+
+    def test_one_name_deleted(self):
+        a, = self.sent(D1)
+        b, = self.backups(D2)
+        offsite_jobs.run_due(self.t + 1)
+        self.ask("check", name=b)   # the newest checked copy: the admin may still delete it by name
+        r = self.delete(b)
+        self.assertEqual((r["state"], r["result"]["deleted"], r["result"]["name"]), ("done", 1, b), r["message"])
+        self.assertEqual({c["name"]: c["state"] for c in copies(self.db)}, {a: "present", b: "deleted"})
+        self.assertNotIn(f"sanguity/{b}.sge", self.fake.keys())
+        self.assertIn(f"sanguity/{a}.sge", self.fake.keys())
+        self.assertEqual(noted(self.db, "offsite.delete"), [("ada", {"name": b})])
+        r = self.delete(f"{a}.sge")
+        self.assertEqual(r["state"], "done")
+        self.assertEqual(self.delete(a)["message"], offsite_jobs.Refused.NO_COPY, "gone already")
+
+    def test_the_envelope_drops_keys_no_copy_needs(self):
+        configure(self.db, self.fake, keepMonthly=14)   # (so retention keeps the old copy: only the admin deletes it)
+        k1 = crypto.keyring.load()[0]
+        old, = Pruning.seed(self, [400])
+        k2 = rotate()
+        offsite_jobs.recover(self.db)   # as the app's start after setup new-key: k1 remembered, a copy needs it
+        atrest.seal_everything(self.db)
+        drop_line(KEY_FILE, k1)
+        crypto.keyring.reset()
+        self.backups(D1)
+        offsite_jobs.run_due(self.t)
+        self.assertEqual(self.envelope()["keys"], [k2, k1])
+        r = self.delete(old)
+        self.assertEqual(r["state"], "done", r["message"])
+        self.assertEqual(self.envelope()["keys"], [k2])
+        self.assertIsNone(dbm.meta_get(self.db, offsite.KEYS_META))
+
+    def test_refused_under_a_lease(self):
+        a, = self.sent(D1)
+        self.fake.put_object("sanguity/sanguity-keys-9.sge", offsite.seal_envelope(P1, [K9], "other", self.t - DAY))
+        r = self.delete(a)
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.LEASE))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(copies(self.db)[0]["state"], "present")
+        self.assertEqual(noted(self.db, "offsite.delete"), [])
+
+    def test_a_locked_one_is_never_sent_a_delete(self):
+        self.fake.lock = True
+        a, = self.sent(D1, lockDays=30)
+        r = self.delete(a)
+        end = datetime.date.fromtimestamp(self.t + 30 * DAY).isoformat()
+        self.assertEqual((r["state"], r["message"]), ("failed", f"That copy is locked at the storage until {end}."))
+        settings.put(self.db, "offsite.lockDays", 0)   # lowered: the high-water mark still holds it
+        settings.forget_saved()
+        r = self.delete(a)
+        self.assertEqual((r["state"], r["message"]), ("failed", f"That copy is locked at the storage until {end}."))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+
+    def test_never_in_storage_mode(self):
+        a, = self.sent(D1, deletes="storage")
+        r = self.delete(a)
+        self.assertEqual((r["state"], r["message"]), ("failed", "Sanguity doesn't delete copies while “My storage does” is chosen."))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+
+
+class TurningOff(Base):
+    """(slice 4, R10) Turning off with every copy deleted: every copy present and this install's envelopes, never
+    another writer's, then off with the sign-in and the phrase forgotten; a failure other than a lock turns nothing
+    off; locked copies counted and kept."""
+
+    def setUp(self):
+        super().setUp()
+        self.t = int(time.time())
+
+    def off(self, now=None):
+        rid = offsite_jobs.submit(self.db, "prune", who=ADMIN, params={"all": True})
+        offsite_jobs.run(rid, now)
+        r = dict(self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+        r["result"] = json.loads(r["result"]) if r["result"] else None
+        return r
+
+    def test_every_copy_and_our_envelopes(self):
+        self.backups(D1)
+        configure(self.db, self.fake)
+        offsite_jobs.run_due(self.t)
+        self.backups(D2)
+        offsite_jobs.run_due(self.t + 1)
+        self.fake.put_object("sanguity/sanguity-keys-5.sge", offsite.seal_envelope(P1, [K9], "other", self.t - 30 * DAY),
+                             at=self.t - 30 * DAY)   # another writer's, its lease long over
+        self.fake.put_object("sanguity/notes.txt", b"zq7 the admin's own file")
+        r = self.off()
+        self.assertEqual((r["state"], r["result"]["deleted"], r["result"]["locked"], r["result"]["envelopes"]),
+                         ("done", 2, 0, 1), r["message"])
+        self.assertEqual(self.fake.keys(), ["sanguity/notes.txt", "sanguity/sanguity-keys-5.sge"])
+        self.assertEqual({c["state"] for c in copies(self.db)}, {"deleted"})
+        settings.forget_saved()
+        self.assertEqual(settings.install_value("offsite.kind"), "off")
+        self.assertIsNone(offsite.storage_secret(self.db))
+        self.assertIsNone(offsite.recovery_entropy(self.db))
+        self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 2, "locked": 0})])
+        self.assertEqual(offsite_jobs.status(self.db)["state"], "off")
+
+    def test_a_failed_delete_turns_nothing_off(self):
+        self.backups(D1, D2)
+        configure(self.db, self.fake, send="every")
+        offsite_jobs.run_due(self.t)
+        self.fake.fail("DELETE", "object", 500, "InternalError", times=3)
+        with mock.patch.object(offsite_s3, "WAITS", (0, 0)):   # weakened: the 2 and 8 seconds between tries aren't waited here
+            r = self.off()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.S3Error.UNAVAILABLE.format(status=500)))
+        settings.forget_saved()
+        self.assertEqual(settings.install_value("offsite.kind"), "s3")
+        self.assertIsNotNone(offsite.storage_secret(self.db))
+        self.assertEqual(offsite.recovery_entropy(self.db), P1)
+        self.assertEqual(noted(self.db, "offsite.off"), [])
+        self.assertIn("sanguity/sanguity-keys.sge", self.fake.keys())
+
+    def test_locked_copies_are_counted_and_kept(self):
+        self.fake.lock = True
+        a, = self.backups(D1)
+        configure(self.db, self.fake, lockDays=30)
+        offsite_jobs.run_due(self.t)
+        r = self.off()
+        self.assertEqual((r["state"], r["result"]["deleted"], r["result"]["locked"], r["result"]["envelopes_left"]),
+                         ("done", 0, 1, 1), r["message"])
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertIn(f"sanguity/{a}.sge", self.fake.keys())
+        settings.forget_saved()
+        self.assertEqual(settings.install_value("offsite.kind"), "off")
+        self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 0, "locked": 1})])
+
+    def test_refused_in_storage_mode_and_under_a_lease(self):
+        self.backups(D1)
+        configure(self.db, self.fake, deletes="storage")
+        offsite_jobs.run_due(self.t)
+        r = self.off()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.STORAGE_DELETES))
+        settings.put(self.db, "offsite.deletes", "sanguity")
+        settings.forget_saved()
+        self.fake.put_object("sanguity/sanguity-keys-9.sge", offsite.seal_envelope(P1, [K9], "other", self.t - DAY))
+        r = self.off()
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.LEASE))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        settings.forget_saved()
+        self.assertEqual(settings.install_value("offsite.kind"), "s3")
+
+
 class Rekey(Base):
 
     def test_a_rekey_run_rewrites_at_once(self):
