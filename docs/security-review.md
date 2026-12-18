@@ -73,7 +73,7 @@ check changes without updating the list, and it exercises this table against a l
 | Follow-ups from a visit (#1138): `…/followups` | Read | Add, change, mark done, remove | Add, change, mark done, remove | No | No | Each one not done with a date, all day, "Sanguity follow-up" unless that one was set to show its words, in the feed of whoever set it alone (#1194) |
 | Visit prep (#1668): `…/prep`, `…/prep/{id}/items` | Read the shared items and their own; make an appointment's prep; add, change, mark asked, reorder and remove items only they can see; list what may be pulled in since the last visit (`…/prep/{id}/candidates`); tick, answer and carry their own items; read the visits a past appointment may have been (`…/prep/{id}/match`) | As a viewer, and add, change, mark, reorder and remove shared items, anyone's (so removing someone else's shared items one by one, then the prep, is theirs too); move a prep to another appointment; remove a prep whose shared items are all theirs; tick, answer and carry shared items; match a prep to a visit the records offer, mark it done, make a follow-up from an item | As an editor, and remove a prep holding others' shared items at once | No (404) | No | No |
 | Records requests (#1133): `…/requests`, `…/requests/{id}/import` | Read | Add, change, link to an import, remove | Add, change, link to an import, remove | No | No | Each one waiting or extended on its response date, all day, "Sanguity records request" unless that one was set to show who it went to, in the feed of whoever set it alone (#1194) |
-| Appeals of claims (#1673): `…/appeals`, `…/appeals/{aid}`, `…/appeals/{aid}/show` | Read; show its words in their own calendar feed | Add, change, remove; their own feed's choice | Add, change, remove; their own feed's choice, and end others' | No (404) | No | Each one drafting or sent, or decided with a next level not added yet, on its next date, all day, "Sanguity appeal" unless that one was set to show its words, in the feed of whoever set it alone, and only while it's Full (#1194) |
+| Appeals of claims (#1673): `…/appeals`, `…/appeals/{aid}`, `…/appeals/{aid}/show` (a dispute of a bill too, claim appeals 3) | Read; show its words in their own calendar feed | Add, change, remove; their own feed's choice | Add, change, remove; their own feed's choice, and end others' | No (404) | No | Each one drafting or sent, or decided with a next level not added yet, on its next date, all day, "Sanguity appeal" unless that one was set to show its words, in the feed of whoever set it alone, and only while it's Full (#1194) |
 | What's new on Labs → Latest (#1259): `GET …/latest/seen` (which imports brought results new to you), `PUT …/latest/seen` (you left Latest: your marker moves on) | Their own marker | Their own marker | Their own marker | No (404) | No | No |
 | What's new since the last import (#1670): `GET …/news` (what others' imports brought since your marker: counts, days, the results their report or a range from settings flags), `GET …/news/import/{iid}` (the same for one import of the profile), `PUT …/news/seen` (Done: your marker moves on) | Read; their own marker | Read; their own marker | Read; their own marker | No (404) | No | No |
 | Medication reminders (#162): `…/medications/reminders` | Read | Set, change, turn off, remove | Set, change, turn off, remove | No | No | Each time as a recurring event, "Medication" unless the feed is set to full details; on unless the feed's person turns them off |
@@ -1146,7 +1146,8 @@ plain on purpose (`AtRest`).
 
 ### Appeals of claims (#1673)
 - **Input:** `POST …/appeals` {claim: the claim's event id, rule, level, status, care, days, outcome, denied, filed,
-  decided, prev, amount, ref, note, links}; `PUT …/appeals/{aid}` the same but the claim, with `was`; `DELETE
+  decided, prev, amount, ref, note, links}, or `{of: "bill", bill: the bill's id, …}`; a claim and a bill never both
+  (`BILL_NO_CLAIM`, `CLAIM_NO_BILL`); `PUT …/appeals/{aid}` the same but the claim, with `was`; `DELETE
   …/appeals/{aid}`; `PUT …/appeals/{aid}/show` {show, show_others} (`extra: forbid`). The models refuse any other
   field (`extra: forbid`); `appeals.check` refuses an unknown key too,
   and holds each field to its list (rule, level, status, care, outcome), the dates to the calendar's range
@@ -1158,7 +1159,10 @@ plain on purpose (`AtRest`).
   404 "No such profile.". Every id is resolved within the profile, else 404: the claim (an event of the profile with a
   cost row, `appeals.claim_key`, kept as its key), the appeal, the level before (`prev`: this profile's appeal of the
   same claim, not itself, `appeals.check_prev`; an export's held to the same, else dropped), and the documents a
-  Remove's Undo links again (`relink_plan`). A link from Documents goes through `doccat.ref_of`, which finds the
+  Remove's Undo links again (`relink_plan`); (claim appeals 3) a dispute's bill is resolved within the profile
+  (`appeals.bill_here`, else 404). A removed bill's dispute keeps the id (never reused: AUTOINCREMENT) and is listed
+  with `billGone`. An export's bills are remapped through `idmap`; one it didn't bring is none, never a bill of this
+  install. A link from Documents goes through `doccat.ref_of`, which finds the
   appeal only in the profile's own rows. A member's own choice for their own feed is any member's (`need(…,
   "viewer")`, `calendar.keep_words_choice`): an owner's show_others false ends the others', and no one makes
   another's; a Remove's Undo carries the remover's own choice alone (`show`), never who else chose it. Never in a
@@ -1169,7 +1173,8 @@ plain on purpose (`AtRest`).
   is refused whole); a change from a page read before someone's save is refused (`was`, #1563).
 - **At rest:** `claim_appeals.body` encrypted (in `atrest.FIELDS`, so key rotation re-encrypts it); only the names and
   times of who added or changed it plain (`PLAIN`). The activity log keeps an edit on Costs with what was done (`{"action":
-  "cost", "of": "appeal", "change"}`), never a provider, amount, reference, date or note; the diagnostic report a
+  "cost", "of": "appeal", "change"}`; a dispute is logged as `"of": "dispute"`), never a provider, amount, reference,
+  date, note or bill id; the diagnostic report a
   count. The anonymiser cleans an appeal's reference as an identifier, and its note as any note. Who chose its words
   (`show_for`) in the encrypted body, never exported; a choice is logged as "show" only when it changes anything, with
   `"others": true` when an owner's `show_others: false` ended someone else's.
@@ -1186,7 +1191,11 @@ plain on purpose (`AtRest`).
   `tests/test_anonymise.py` `test_an_appeals_reference_and_note_are_cleaned`; `tests/browser_check.py` `appeals_check`
   (a viewer's drawers with nothing to change, the words checked for should, must and deadline), `demo_appeal_check`,
   `appeals_costs_check` (Costs' chips, Which claims, the Appeals card, the Summary's line, Show its words and its
-  refusal, Draft a letter, a viewer's own choice) and `demo_appeals_costs_check`.
+  refusal, Draft a letter, a viewer's own choice) and `demo_appeals_costs_check`; claim appeals 3, disputes of bills:
+  `BillRules`, `Disputes`, `Kept.test_a_dispute_finds_its_bill`, `Feed.test_a_bill_dispute_in_the_feed`,
+  `Export.test_a_dispute_round_trips_with_its_bill_remapped` and `Export.test_a_hand_made_disputes_bill_is_mapped_or_dropped`,
+  `PageReads` (+3), `tests/test_anonymise.py` `test_a_disputes_bill_id_is_kept`, `tests/test_activity_words.py`
+  `test_a_dispute_of_a_bill`, `tests/browser_check.py` `appeals_bills_check` and `demo_bill_dispute_check`.
 
 ### Key documents (#1135)
 - **Input:** `PUT …/keydocs` {event, kind, kept}: the event's id, one of six kinds, and where it's kept (at most 200
