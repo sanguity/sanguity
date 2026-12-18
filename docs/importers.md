@@ -31,7 +31,10 @@ returns, beside `data`, `"choices"` (what the review offers: `server/importers/_
 returns no payments, and with one only the chosen rows, plus `"choice"` (what was applied, read and kept). The value
 is the format's key in the profile's remembered choices. `ACCOUNT_LOOKUPS = True` (optional, with `CHOOSES`): `parse`
 also takes `account_key`, the profile's key for its accounts' lookups (64 hex characters), given only to such an
-importer; without one it offers no accounts.
+importer; without one it offers no accounts. `REMEMBERS = (keys)` (optional, with `CHOOSES`): only these keys of a
+confirmed choice are remembered, each over the one remembered before for the format, and an emptied list forgets its
+key; without it the whole choice is remembered. QIF remembers its categories and its words, never a file ticked as all
+care or how its dates read.
 
 ### `files`
 

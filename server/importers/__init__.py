@@ -10,6 +10,7 @@ The contract (docs/importers.md has the full version, with an example):
                                      raise ValueError("plain-language reason") for input it can't read
         CHOOSES = "actual"           optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
+        REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it (jobs._remember_choice, #1164)
 
 `files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same

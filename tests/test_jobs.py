@@ -776,6 +776,13 @@ class Jobs(unittest.TestCase):
         finally:
             db.close()
 
+    def remembered(self):
+        db = dbm.connect()
+        try:
+            return settings.stored(db, "profile", self.pid).get("costs.paymentChoices")
+        finally:
+            db.close()
+
     def discard(self, jid):
         self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/discard", headers=H).status_code, 200)
 
@@ -1271,6 +1278,35 @@ class Jobs(unittest.TestCase):
         j = self.wait(self.start(self.ofx(self.OFX_XML, "statement-1164-dec.ofx")), confirm=False)
         self.addCleanup(self.discard, j["id"])
         self.assertEqual((j["choice"]["kept"], j["counts"]["payments"], j["duplicates"]["other"]), (4, 1, 3), j)
+
+    def test_1164_an_importer_remembers_only_its_own_keys(self):
+        """(finance 5) A QIF choice keeps its categories and its words, each over the one remembered before, so a file
+        with categories and one without each find theirs; never its files or accounts ticked as all care, nor how its
+        dates read; an emptied list forgets, and with nothing left the kind's entry goes. An importer with no REMEMBERS
+        keeps its whole choice, as before."""
+        from types import SimpleNamespace as NS
+        qif, ofx = NS(CHOOSES="qif", REMEMBERS=("categories", "words")), NS(CHOOSES="ofx")
+        self.remember({"qif": {"categories": ["Medical"]}, "ofx": {"words": ["clinic"]}})
+        self.addCleanup(self.remember, None)
+        seen = []
+        db = dbm.connect()
+        try:
+            for mod, applied in ((qif, {"whole": ["checking.qif"], "words": ["clinic"], "dates": ["day first"]}),
+                                 (qif, {"categories": ["Dental"], "dates": ["month first"]}),
+                                 (qif, {"whole": [], "words": []}),
+                                 (qif, {"categories": []}),
+                                 (ofx, {"whole": ["ab" * 8], "words": []})):
+                with dbm.transaction(db):
+                    jobs._remember_choice(db, self.pid, mod, applied, None)
+                seen.append(settings.stored(db, "profile", self.pid)["costs.paymentChoices"])
+        finally:
+            db.close()
+        self.assertEqual(seen, [
+            {"qif": {"categories": ["Medical"], "words": ["clinic"]}, "ofx": {"words": ["clinic"]}},
+            {"qif": {"categories": ["Dental"], "words": ["clinic"]}, "ofx": {"words": ["clinic"]}},
+            {"qif": {"categories": ["Dental"]}, "ofx": {"words": ["clinic"]}},
+            {"ofx": {"words": ["clinic"]}},
+            {"ofx": {"whole": ["ab" * 8], "words": []}}])
 
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the

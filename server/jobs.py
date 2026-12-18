@@ -719,7 +719,7 @@ def _save(db, j):
                 if cancelled and summary.get("prepOwn"):
                     _keep_own(db, jid, summary["prepOwn"])
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
-                    _remember_choice(db, pid, mod.CHOOSES, held["choice"]["applied"], who["id"] if who else None)
+                    _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
         if not cancelled:
             if own_rels and not _used_elsewhere(db, upload_id, jid):   # (visit-prep 8) read: out of the upload as it's saved,
                 with contextlib.suppress(uploads.UploadError):          # never read again nor in anyone's Export everything
@@ -727,7 +727,7 @@ def _save(db, j):
             iid = None
             if getattr(mod, "CHOOSES", None):   # (#1164) what was chosen is remembered for the next file of its kind; the file's
                 if held.get("choice"):   # names and the counts stay for the history, nothing of a row
-                    _remember_choice(db, pid, mod.CHOOSES, held["choice"]["applied"], who["id"] if who else None)
+                    _remember_choice(db, pid, mod, held["choice"]["applied"], who["id"] if who else None)
                 summary["files"] = sorted(names)
                 if held.get("choice"):
                     summary["chosen"] = {"read": held["choice"]["read"], "kept": held["choice"]["kept"]}
@@ -781,10 +781,17 @@ def _save(db, j):
         _remove_preview(pid, jid)
 
 
-def _remember_choice(db, pid, fmt, applied, uid):
-    """(#1164) The choice just saved, as what the next file of this kind is read with. In the save's transaction."""
+def _remember_choice(db, pid, mod, applied, uid):
+    """(#1164) The choice just saved, as what the next file of its kind is read with. In the save's transaction. An
+    importer with REMEMBERS keeps only those keys, each over the one remembered before (a QIF file with categories and
+    one without each find theirs), an emptied list forgetting it; none left, the kind's entry goes."""
     from . import settings
-    settings.put(db, "costs.paymentChoices", {**_remembered(db, pid), fmt: applied}, pid=pid, by=uid)
+    had, fmt = _remembered(db, pid), mod.CHOOSES
+    keys = getattr(mod, "REMEMBERS", None)
+    if keys is not None:
+        applied = {k: v for k, v in {**(had.get(fmt) or {}), **applied}.items() if k in keys and v}
+    rest = {k: v for k, v in had.items() if k != fmt}
+    settings.put(db, "costs.paymentChoices", {**rest, fmt: applied} if applied or keys is None else rest, pid=pid, by=uid)
 
 
 ONLY_ME_ALL = ("Your own Only me questions and notes in this export couldn't be read, so they weren't put back. "
