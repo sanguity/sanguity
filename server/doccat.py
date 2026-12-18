@@ -1122,7 +1122,7 @@ def _ruled_from_export(v):
         if not (isinstance(h, list) and len(h) == 2 and place(h[0])):
             raise ValueError(RULED_WORDS)
         val = h[1] if f == "kind" else _folded(h[1])
-        if not (val in documents.KINDS and val != "key" if f == "kind" else val and len(val) <= FROM_MOST):
+        if not (isinstance(val, str) and val in documents.KINDS and val != "key" if f == "kind" else val and len(val) <= FROM_MOST):
             raise ValueError(RULED_WORDS)
         out[f] = [h[0], val]
     if "tags" in v:

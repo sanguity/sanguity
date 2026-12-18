@@ -1247,6 +1247,16 @@ class Exported(RouteCase):
                  "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes."),
                 ({"docCatalog": [{"key": "k", "ruled": "x"}]},
                  "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes."),
+                *(({"docCatalog": [{"key": "k", "ruled": ruled}]},
+                   "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes.")
+                  for ruled in ({"kind": [1, ["x"]]}, {"kind": [1, {"a": 1}]}, {"kind": [1, None]}, {"from": [1, ["x"]]},
+                                {"from": [1, 5]}, {"kind": [True, "letter"]}, {"kind": [1.5, "letter"]},
+                                {"tags": [[["x"], 1]]}, {"tags": [["x", True]]}, {"tags": "x"}, {"tags": [{"x": 1}]})),   # hand-edited
+                ({"docRules": [{"words": "x", "kind": ["letter"]}]}, "The export's document rule 1 can't be loaded: A document's Kind is one of the list."),
+                ({"docRules": [{"words": ["x"], "kind": "letter"}]},
+                 "The export's document rule 1 can't be loaded: Type at least one word for the rule to look for."),
+                ({"docCatalog": [{"key": "k", "suggest": {"title": ["x"]}}]},
+                 "The export's document catalogue entry 1 can't be loaded: its suggestion isn't one Sanguity makes."),
                 ({"docCatalog": [{"key": "k", "suggest": {"note": "x"}}]},
                  "The export's document catalogue entry 1 can't be loaded: its suggestion isn't one Sanguity makes.")):
             with self.assertRaises(ValueError, msg=part) as got:
