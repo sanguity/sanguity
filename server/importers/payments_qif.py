@@ -119,9 +119,16 @@ def _header(line):
 
 
 def _first(path):
-    """A file's first non-blank line, stripped, from its first 4,096 bytes; "" when it has none or can't be read."""
+    """A file's first non-blank line, stripped, from its first 4,096 bytes; "" when it has none or can't be read. UTF-16
+    broken in those bytes is read with the break replaced: still a QIF file, refused whole by _files (NOT_TEXT)."""
     try:
         text = _csv._read_text(path, limit=4096)
+    except UnicodeError:   # (UTF-16 broken in its first 4 KB)
+        try:
+            with open(path, "rb") as f:
+                text = f.read(4096).decode("utf-16", errors="replace")
+        except OSError:
+            return ""
     except (OSError, ValueError):
         return ""
     for line in text.split("\n"):

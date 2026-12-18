@@ -875,10 +875,12 @@ class QifReading(unittest.TestCase):
         self.assertEqual(str(e.exception), "big.qif is larger than 50 MB, too large for a QIF file of payments, so it was not read.")
 
     def test_a_file_that_cant_be_read_as_text_is_refused_whole(self):
-        """A UTF-16 file whose bytes end half a character in (or hold half a surrogate pair) can't be decoded: the whole
-        upload is refused in words, never read in part and never with the decoder's own message."""
+        """A UTF-16 file whose bytes end half a character in (or hold half a surrogate pair, past its first 4 KB or in
+        them) can't be decoded: it is still a QIF file, and the whole upload is refused in words, never read in part,
+        never called not QIF and never with the decoder's own message."""
         for raw in ("!Type:Bank\n".encode("utf-16") + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC").encode("utf-16-le") + b"\x00",
-                    ("!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC") * 100).encode("utf-16") + b"\x00\xd8" + "\n".encode("utf-16-le")):
+                    ("!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC") * 100).encode("utf-16") + b"\x00\xd8" + "\n".encode("utf-16-le"),
+                    ("!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC")).encode("utf-16") + b"\x00\xd8" + "\n".encode("utf-16-le")):
             with self.subTest(raw=raw[-6:]):
                 p = os.path.join(self.tmp, "odd.qif")
                 with open(p, "wb") as f:
