@@ -71,6 +71,8 @@ class StoreFile(Base):
                                                   "and profiles can be shared as owner, editor or viewer.")
         self.assertFalse([t for t in texts(store) if "\n" in t])
         self.assertEqual(len(store["screenshots"]), 4)
+        # (#1757 review I1) TZ is taken in once, then set on the page: the words say so wherever the stores show them
+        self.assertTrue(store["variables"]["TZ"].endswith("; after that it's set on Settings, Install, General, Phone receiver."))
 
     def test_each_mistake_is_named(self):
         store = self.s.load(ROOT)
