@@ -254,7 +254,7 @@ class FhirExport(unittest.TestCase):
                      "problem", "upcoming", "weight", "bp_readings", "temp_readings", "glucose_readings", "spo2_readings", "measure",
                      "ecg", "imaging", "study", "procedure"):
             self.assertTrue(want.get(kind), f"the demo has {kind} records to compare")
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0], 11,   # (documents 3, #1401, owner OK 2026-12-14) 4 + the demo's 7 catalogued documents
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM documents WHERE profile_id=?", (pid,)).fetchone()[0], 12,   # (documents 3, #1401, owner OK 2026-12-14; claim appeals 1b, #1673: the appeal letter, owner OK 2026-12-18) 4 + the demo's 8 catalogued documents
                          "the documents and the letters, stored as the profile's")
         c = robin.get(f"/api/profiles/{pid}/watch/ecg/682f8a18a654dde3")
         self.assertEqual(c.status_code, 200, c.text)
@@ -273,7 +273,7 @@ class FhirExport(unittest.TestCase):
         files = unzip(blob, tempfile.mkdtemp(dir=TMP))
         got = importers.run(files)["data"]
         urls = sorted(v["url"] for v in got["details"].values() if v.get("type") == "file")
-        self.assertEqual(len(urls), 11, urls)   # (documents 3, #1401, owner OK 2026-12-14) 4 + the demo's 7 catalogued documents
+        self.assertEqual(len(urls), 12, urls)   # (documents 3, #1401, owner OK 2026-12-14; claim appeals 1b, #1673: the appeal letter, owner OK 2026-12-18) 4 + the demo's 8 catalogued documents
         self.assertTrue(all(u and u.split("#")[0] in files for u in urls), urls)
         _, names, _ = self.bundle(blob)
         self.assertTrue(any(n.endswith("visit summary_files/style.css") for n in names), "an HTML record's stylesheet beside it")
