@@ -124,7 +124,25 @@ function ovNews() {
     el("p", {class: "news-msg", id: "newsMsg"}),   // what Done's failure says (Task 5)
     rows.length ? el("p", {class: "hint news-note", text: RANGE_NOTE + (settings ? RANGE_NOTE_SETTINGS : "")}) : null);
 }
-function newsDone() {}   // (Task 5)
+/* Done: the account's own marker moved to the newest import shown (PUT …/news/seen; api() holds the button while it's on
+   its way). Done, the card goes for this page load and focus to the next card's heading, as a removed card's would;
+   refused or out of reach, the card stays and says so, focus staying on Done */
+async function newsDone() {
+  const n = NEWS, msg = document.getElementById("newsMsg");
+  if (!n?.reply?.imports?.length) return;
+  let r = null, j = null;
+  try {
+    r = await api(`profiles/${n.pid}/news/seen`, {method: "PUT", body: JSON.stringify({import: n.reply.imports[0].id})});
+    j = await r.json().catch(() => null);
+  } catch (e) {}   // out of reach: said below, as a refusal is
+  if (!r?.ok) return sayIn(msg, typeof j?.detail === "string" ? j.detail : NEWS_FAILED, true);
+  n.done = true;
+  const card = document.getElementById("ovNews"), had = !!card?.contains(document.activeElement);
+  card?.remove();
+  const h = had && (document.querySelector("#ovGrid :is(h2, h3)") || document.getElementById("tabTitle"));
+  if (h) { h.tabIndex = -1; h.focus({preventScroll: true}); h.scrollIntoView({block: "nearest"}); }
+  announce("What's new marked as seen.");
+}
 /* Show all / Show the first 3 (a phone's: app.css hides the rest), kept for the page's next draw; focus stays on it */
 function newsAll(ev) {
   if (!NEWS) return;

@@ -5388,7 +5388,39 @@ def news_card_check(browser, base, cookies, check):
           .filter(r => r.checkVisibility()).length, document.getElementById('newsAll').checkVisibility(), document.activeElement?.id]))))""")
         check("…wider than a phone, all four and no Show all; focus on Show all as the width left a phone's goes to the list's heading",
               held == "newsAll" and wide == [4, False, "newsFlagsH"], [held, wide])
-        # (Task 5: Done failing, Done, the GET failing)
+        # ---- Done failing: the card kept, said, focus on Done
+        overview()
+        vp.wait_for_selector("#ovNews", timeout=10000)
+        vp.route(f"**/api/profiles/{pid}/news/seen", lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))
+        vp.focus("#newsDone")
+        vp.keyboard.press("Enter")
+        vp.wait_for_function("!!document.getElementById('newsMsg')?.textContent", timeout=10000)
+        kept = vp.evaluate("() => [!!document.getElementById('ovNews'), document.getElementById('newsMsg').textContent, document.getElementById('newsMsg').classList.contains('bad'), document.activeElement.id]")
+        vp.unroute(f"**/api/profiles/{pid}/news/seen")
+        check("What's new (#1670): Done failing keeps the card and says so, focus staying on Done", kept == [True, "Couldn't save that: try again.", True, "newsDone"], kept)
+        # ---- Done: the card gone, focus on the next card's heading; the marker at the import shown; none after a reload
+        sent = []
+        vp.on("request", lambda r: sent.append(r.post_data) if r.method == "PUT" and r.url.endswith(f"/api/profiles/{pid}/news/seen") else None)
+        vp.keyboard.press("Enter")
+        vp.wait_for_function("!document.getElementById('ovNews')", timeout=10000)
+        after = vp.evaluate("() => document.activeElement === document.querySelector('#ovGrid :is(h2, h3)')")
+        overview()
+        again = vp.evaluate("() => [!!document.getElementById('ovNews'), NEWS?.reply?.since?.import ?? null, NEWS?.reply?.imports?.length ?? null]")
+        check("…Done: the card goes and focus is on the next card's heading; the marker is at the import shown; after a reload, no card",
+              after and [json2.loads(x) for x in sent] == [{"import": imp2}] and again == [False, imp2, 0], [after, sent, again])
+        # ---- the read failing: no card, nothing said on the page, a warning in the console; read again, the card is back
+        sdb.execute("UPDATE news_seen SET import_id=? WHERE user_id=? AND profile_id=?", (imp1, made["uid"], pid))
+        sdb.commit()
+        news_url = re.compile(rf"/api/profiles/{pid}/news$")
+        vp.route(news_url, lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))
+        warns.clear()
+        overview()
+        gone = [vp.evaluate("!!document.getElementById('ovNews')"), [w for w in warns if w.startswith("What's new not shown")]]
+        vp.unroute(news_url)
+        overview()
+        back = vp.evaluate("!!document.getElementById('ovNews')")
+        check("…the read failing: no card and nothing said on the Overview, a warning in the console; read again, the card is back",
+              gone == [False, ["What's new not shown: 500"]] and back, [gone, back])
     finally:
         try:
             if made["pid"]:
