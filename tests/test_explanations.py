@@ -89,14 +89,8 @@ _NO_PAGE = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page says
             "the A.D.A.M. encyclopedia, whose text is copyrighted, other NIH institutes, or CDC research papers and "
             "laboratory manuals mention it), so an entry would have no source this file cites.")
 NO_EXPLANATION |= {k: _NO_PAGE for k in ("1884-6", "6687-8", "48495-6")}
-# lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it; slice 5 took
-# off the condition presets' labs A to M, 89 to 36 keys (owner OK 2026-12-18)
-KNOWN_MISSING = {
-    "2701-1",
-    "2956-1",
-    "3167-4",
-    "74661-0",
-}
+# (slice 6) the same for oxalate, sodium and the volume in a full day's urine, and phosphatidylethanol: 16 to 20 keys
+NO_EXPLANATION |= {k: _NO_PAGE for k in ("2701-1", "2956-1", "3167-4", "74661-0")}
 KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
                         "Viral load", "Hepatitis", "Urine"}      # slice 8
@@ -532,8 +526,7 @@ class Coverage(unittest.TestCase):
         keys = {d.get("loinc") or n for n, d in common.lab_defs().items()} | {c for cond in presets.load()["conditions"] for c in cond["labs"]}
         self.assertEqual(len(keys), 163)
         missing = {k for k in keys if explained(k if not presets.loinc_ok(k) else "", k if presets.loinc_ok(k) else None) is None}
-        self.assertEqual(missing, set(NO_EXPLANATION) | KNOWN_MISSING)
-        self.assertEqual(set(NO_EXPLANATION) & KNOWN_MISSING, set())
+        self.assertEqual(missing, set(NO_EXPLANATION))
         self.assertTrue(all(isinstance(v, str) and v for v in NO_EXPLANATION.values()), "each with why")
 
     def test_coverage_of_the_demo(self):
@@ -545,7 +538,6 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(keys), 33)
         none = {k for k in keys if explained(k if not presets.loinc_ok(k) else "", k if presets.loinc_ok(k) else None) is None}
         self.assertEqual(none, set(NO_EXPLANATION) & set(keys))
-        self.assertEqual(set(keys) & KNOWN_MISSING, set(), "none of the panel waits for a later slice")
         self.assertEqual(len(keys) - len(none), 23)
 
     def test_lab_aliases_is_complete(self):   # (#1520 slice 4) each lab-aliases.json lab has an entry, or none planned and why
@@ -553,7 +545,6 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(keys), 74)
         none = {k for k in keys if explained(k if not presets.loinc_ok(k) else "", k if presets.loinc_ok(k) else None) is None}
         self.assertEqual(none, set(NO_EXPLANATION) & set(keys))
-        self.assertEqual(set(keys) & KNOWN_MISSING, set(), "none of lab-aliases.json waits for a later slice")
         self.assertEqual(len(keys) - len(none), 61)
 
     def test_condition_presets_a_to_m_is_complete(self):   # (#1520 slice 5) each condition preset's lab named A to M has an
@@ -563,8 +554,16 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(am), 78)   # (owner OK 2026-12-18)
         none = {k for k in am if explained("", k) is None}
         self.assertEqual(none, set(NO_EXPLANATION) & am)
-        self.assertEqual(am & KNOWN_MISSING, set(), "none of the presets' labs A to M waits for slice 6")
         self.assertEqual(len(am) - len(none), 75)   # (owner OK 2026-12-18)
+
+    def test_condition_presets_n_to_z_is_complete(self):   # (#1520 slice 6) each condition preset's lab named N to Z has an
+        # entry, or none planned and why (by the name lab_keys gives it: lab-aliases.json's, else condition-presets.json's)
+        keys = {c for x in presets.load()["conditions"] for c in x["labs"]}
+        nz = {k for k in keys if lab_keys.spellings(k)[0][:1].upper() > "M"}
+        self.assertEqual(len(nz), 48)
+        none = {k for k in nz if explained("", k) is None}
+        self.assertEqual(none, set(NO_EXPLANATION) & nz)
+        self.assertEqual(len(nz) - len(none), 44)
 
     def test_slice_6s_other_codes_find_their_labs_entry(self):   # (#1520 slice 6, #1951) by the other code alone
         for other, key in OTHER_CODES_6.items():
