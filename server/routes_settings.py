@@ -7,7 +7,8 @@ changed. An install setting's change (#1006) asks for the admin's fresh check (m
 either route, and its entry in the install log has the old and new values: none of the install's holds health
 information or a secret (one that could, private, would be logged by name only). A whole value (a list, a map) that a
 page made from the one it read is sent with that one, its version ("was", #923), and refused (409) if the setting
-holds another by then: a change made since in another tab, or by someone else, is never lost under it."""
+holds another by then: a change made since in another tab, or by someone else, is never lost under it. A setting kept by
+profile (documents.views, documents 5) has its own route (routes_doccat.py), and these refuse it (404)."""
 import functools
 from typing import Any
 
@@ -18,6 +19,19 @@ from . import accounts, activity, config, db as dbm, general, main, presets, ser
 from .main import _client_ip, admin, fresh, get_db, need, user
 
 router = APIRouter()
+OWN_PAGE = "That setting is saved from its own page."
+
+
+def _def(key):
+    """The setting key's definition, else 404 in words; one kept by profile (documents 5, #1402: documents.views) is
+    changed by its own route alone (PUT …/doc-views), never here: a whole value here would carry other profiles'."""
+    try:
+        d = settings.get_def(key)
+    except settings.SettingError as e:
+        raise HTTPException(404, str(e))
+    if d.by_profile:
+        raise HTTPException(404, OWN_PAGE)
+    return d
 
 
 def _check(db, s, pid, setting, role):
@@ -202,10 +216,7 @@ def _unchanged(body, now, d, shown=None):
 @router.put("/api/profiles/{pid}/settings/{key}")
 def change(pid: int, key: str, body: Value, request: Request, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
-    try:
-        d = settings.get_def(key)
-    except settings.SettingError as e:
-        raise HTTPException(404, str(e))
+    d = _def(key)
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _save_install(db, s, d, body, request, lambda: settings.effective(db, pid, s["id"])[key][0])
@@ -232,10 +243,7 @@ class Reset(BaseModel):
 def reset_one(pid: int, key: str, request: Request, body: Reset | None = None, s=Depends(user), db=Depends(get_db)):
     """Back to the default (or to the value under it, an install-wide one)."""
     role = need(db, s, pid, "viewer")
-    try:
-        d = settings.get_def(key)
-    except settings.SettingError as e:
-        raise HTTPException(404, str(e))
+    d = _def(key)
     _check(db, s, pid, d, role)
     if d.scope == "install":
         _reset_install(db, s, [d], request, confirm=body and body.confirm)
@@ -260,7 +268,9 @@ def reset_section(pid: int, body: Section, request: Request, s=Depends(user), db
     if body.section not in titles:
         raise HTTPException(404, "There's no such section.")
     is_admin = accounts.is_admin(db, s)
-    mine = [d for d in settings.SETTINGS.values() if d.section == body.section]
+    mine = [d for d in settings.SETTINGS.values() if d.section == body.section and not d.by_profile]
+    if not mine:   # (documents 5, #1402) a section of a setting kept by profile alone: changed by its own route
+        raise HTTPException(404, "There's no such section.")
     allowed = [d for d in mine if settings.may_change(d.scope, role, is_admin)]
     if not allowed:
         raise HTTPException(403, "You can't change the settings in this section.")
@@ -292,7 +302,7 @@ def condition_presets(pid: int, s=Depends(user), db=Depends(get_db)):
 
 def _user_values(db, uid):
     eff = settings.effective(db, None, uid)
-    return {k: v for k, (v, _) in eff.items() if settings.SETTINGS[k].scope == "user"}
+    return {k: v for k, (v, _) in eff.items() if settings.SETTINGS[k].scope == "user" and not settings.SETTINGS[k].by_profile}
 
 
 @router.get("/api/settings/user")
@@ -310,10 +320,7 @@ class UserValue(Value):
 
 @router.put("/api/settings/user/{key}")
 def change_user_value(key: str, body: UserValue, request: Request, s=Depends(user), db=Depends(get_db)):
-    try:
-        d = settings.get_def(key)
-    except settings.SettingError as e:
-        raise HTTPException(404, str(e))
+    d = _def(key)
     if d.scope != "user":
         raise HTTPException(404, "That setting belongs to a profile.")
     try:
@@ -349,7 +356,7 @@ def user_sections(s=Depends(user), db=Depends(get_db)):
 def reset_user_section(body: Section, request: Request, s=Depends(user), db=Depends(get_db)):
     """Back to the defaults: every one of this person's own settings in the section."""
     titles = {sid: title for sid, title, _ in settings.SECTIONS}
-    keys = [k for k, d in settings.SETTINGS.items() if d.section == body.section and d.scope == "user"]
+    keys = [k for k, d in settings.SETTINGS.items() if d.section == body.section and d.scope == "user" and not d.by_profile]
     if not keys:
         raise HTTPException(404, "There's no such section.")
     with dbm.transaction(db):
@@ -770,10 +777,7 @@ def rename(pid: int, key: str, body: Rename, request: Request, s=Depends(user), 
     """One name of a name map, changed where it's shown (#38): {"name", "to"}; no "to" shows the name as it is again.
     Returns the merged settings, like a change."""
     role = need(db, s, pid, "viewer")
-    try:
-        d = settings.get_def(key)
-    except settings.SettingError as e:
-        raise HTTPException(404, str(e))
+    d = _def(key)
     _check(db, s, pid, d, role)
     try:
         with dbm.transaction(db):

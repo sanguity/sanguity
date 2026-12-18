@@ -31,10 +31,12 @@ function applySettings(u) {
     tabs: obj(u.tabs) ? u.tabs : DEFAULT_SETTINGS.tabs,
     theme: ["light", "dark", "system"].includes(u.theme) ? u.theme : DEFAULT_SETTINGS.theme,
     units: {...DEFAULT_SETTINGS.units, ...(obj(u.units) ? u.units : {})},
-    person: {...DEFAULT_SETTINGS.person, ...(obj(u.person) ? u.person : {})}};
+    person: {...DEFAULT_SETTINGS.person, ...(obj(u.person) ? u.person : {})},
+    documents: {...DEFAULT_SETTINGS.documents, ...(obj(u.documents) ? u.documents : {})}};
   CFG.overview.keyLabs = list(CFG.overview.keyLabs, DEFAULT_SETTINGS.overview.keyLabs);
   CFG.trends.defaultLabs = list(CFG.trends.defaultLabs, DEFAULT_SETTINGS.trends.defaultLabs);
   CFG.trends.views = list(CFG.trends.views, DEFAULT_SETTINGS.trends.views);
+  CFG.documents.views = list(CFG.documents.views, DEFAULT_SETTINGS.documents.views);   // (documents 5, #1402)
   // milestones are a setting since #39 (the server moved those of data.json and corrections.json in once)
   MILESTONES = CFG.milestones.filter(m => m && /^\d{4}-\d{2}-\d{2}/.test(m.date || ""))
     .map(m => ({...m, date: m.date.slice(0, 10), label: m.label || "Milestone"})).sort((a, b) => a.date.localeCompare(b.date));

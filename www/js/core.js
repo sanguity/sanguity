@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   person: {birthDate: "", sex: "", heights: []},   // #194, About this person (person.js has the helpers)
   visitWorkouts: [],   // past visits whose title matches count as workouts on Health, e.g. {"match": "physical therapy", "regex": false, "name": "Physical therapy", "minutes": 45}
   milestones: [],      // named dates, e.g. {"date": "2026-03-01", "label": "Diagnosis", "primary": true} (#39)
+  documents: {views: []},   // (documents 5, #1402) this account's saved views of Documents on this profile (doc-views.js)
 };
 // CFG, the settings in use, and applySettings(): store.js (#271)
 const srcName = tag => CFG.sources[tag] || tag;

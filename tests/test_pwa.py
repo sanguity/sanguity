@@ -399,7 +399,8 @@ class Pwa(unittest.TestCase):
             mine = json.loads(re.search(r"const MINE = (\[[^\]]*\]);", f.read()).group(1))
         sys.path.insert(0, ROOT)
         from server import settings
-        self.assertEqual(sorted(mine), sorted(k for k, d in settings.SETTINGS.items() if d.scope == "user"))
+        # (documents 5, #1402: one kept by profile, documents.views, is each profile's own, never copied across; owner OK pending)
+        self.assertEqual(sorted(mine), sorted(k for k, d in settings.SETTINGS.items() if d.scope == "user" and not d.by_profile))
 
     def test_me_says_when_the_sign_in_ends(self):
         self.assertEqual(self.served["login"], 200)

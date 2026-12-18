@@ -46,7 +46,7 @@ class SettingError(ValueError):
 
 class Setting:
     def __init__(self, key, section, label, default, check, scope="profile", private=True, kind=None, help="",
-                 merge=False, reread=False, screen=True, env=None, confirm=None, records=False, readers=None):
+                 merge=False, reread=False, screen=True, env=None, confirm=None, records=False, readers=None, by_profile=False):
         self.key, self.section, self.label, self.default, self.check = key, section, label, default, check
         # (#998) an install setting whose change is confirmed first: confirm(db, before, after, request, session) ->
         # None when there's nothing to ask, else {"count", "message", "type", "title", "action"}; the change is made
@@ -59,6 +59,9 @@ class Setting:
         self.screen = screen   # shown on the Settings screen (False: kept for a page of its own, like the guide's, #199)
         self.readers = readers   # "editor": left out of what a viewer is given (merged, role="viewer"): owners and editors read it
         self.records = records   # the records carry it (#1135: keyDocs): a change moves the profile's records' revision
+        # (documents 5, #1402) a user's, kept by profile ({profile uid: value}): read as one profile's part (of_profile),
+        # written by its own route alone, never opened by stored() for every read
+        self.by_profile = by_profile
 
     def clean(self, value):
         return self.check(value)
@@ -95,7 +98,11 @@ def define(key, section, label, default, check, **kw):
             raise ValueError(f"setting {key}: a variable's setting is scope='install', private=False")
         if v.keep(check(default)) != v.default:
             raise ValueError(f"setting {key}: its default isn't {env}'s ({v.default!r})")
-    s = SETTINGS[key] = Setting(key, section, label, check(default), check, **kw)
+    if kw.get("by_profile") and (kw.get("scope") != "user" or not kw.get("private", True) or kw.get("screen", True)):
+        raise ValueError(f"setting {key}: one kept by profile is scope='user', private (sealed) and screen=False")
+    # (documents 5, #1402) one kept by profile: its default is one profile's part, as merged() gives a page it when none
+    # is saved; its check cleans the whole map it's stored as
+    s = SETTINGS[key] = Setting(key, section, label, default if kw.get("by_profile") else check(default), check, **kw)
     if s.env:
         config.VARS[s.env].setting = key
     return s
@@ -1287,6 +1294,24 @@ define("keyDocs", "keydocs", "Key documents", {}, _keydocs_check, kind="keydocs"
        help="Each marked document's kind and where it's kept, by its record (#1135).")
 
 
+# ---------------------------------------------------------------- saved views of Documents (documents 5, #1402; docviews.py)
+# Each account's own, on each profile, by the profile's uid (version 59): sealed, as a view's names and filters can be
+# health information. Not on the Settings screen: the Documents tab saves them (PUT …/doc-views).
+from . import docviews as _docviews
+
+
+def _docviews_check(v):
+    try:
+        return _docviews.check_map(v)
+    except _docviews.ViewError as e:
+        raise SettingError(str(e)) from None
+
+
+section("documents", "Documents", "Your own saved views of the Documents tab, on each profile.")
+define(_docviews.KEY, "documents", _docviews.LABEL, [], _docviews_check, scope="user", kind="docviews", screen=False,
+       by_profile=True, help="Saved from the Documents tab (Save this view…): each one's filters, search and sort, seen only by you.")
+
+
 # ---------------------------------------------------------------- Logs and activity → Logging (#1002; General's before #1153)
 section("logging", "Logging", "What the server keeps of who did what.")
 _entries = lambda k: f"{k:,} {'entry' if k == 1 else 'entries'}"   # noqa: E731
@@ -1598,6 +1623,8 @@ def stored(db, scope, pid=None, uid=None):
         s = SETTINGS.get(r["key"])
         if s and scope == "install" and _own(s):   # (#1735) the install's own: as in force (_read_rows), never two readings
             own.append((r["key"], r["value"]))
+        elif s and s.by_profile:   # (documents 5, #1402) opened by of_profile and its route alone, never for every read
+            continue
         elif s:
             try:
                 v = _load(r)
@@ -1630,6 +1657,28 @@ def effective(db, pid, uid):
         if s.env:
             out[k] = in_force(k)
     return out
+
+
+def whole_of(db, key, uid):
+    """(documents 5, #1402) Account uid's whole value of a setting kept by profile, {profile uid: value}: its one
+    row, opened; {} for none, or for a row that doesn't read back."""
+    row = db.execute("SELECT value, sealed FROM settings WHERE key=? AND profile_id IS NULL AND user_id=?", (key, uid)).fetchone()
+    try:
+        got = _load(row) if row else {}
+    except (ValueError, TypeError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def of_profile(db, key, pid, uid):
+    """The part of account uid's setting key (kept by profile) that is profile pid's, by the profile's uid (which no
+    page is given); [] for none."""
+    have = whole_of(db, key, uid) if uid is not None else {}
+    if not have:
+        return []
+    p = db.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()
+    part = have.get(p["uid"]) if p else None
+    return part if isinstance(part, list) else []
 
 
 # ---------------------------------------------------------------- the server's own settings, as config.setting reads them (#999)
@@ -1902,9 +1951,13 @@ def shown_to(key, is_admin):
 def merged(db, pid, uid, is_admin=True, role="viewer"):
     """What GET /api/profiles/{pid}/settings returns: the object settings.json used to be, every key filled in (for
     someone who isn't an admin, the install's only where shown_to; for a viewer, which is the role when none is given,
-    not what's read by editors only)."""
-    return carried(db, pid, nest({k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)
-                                  and not (role == "viewer" and SETTINGS[k].readers == "editor")}))
+    not what's read by editors only; a setting kept by profile, documents.views, as this profile's part)."""
+    flat = {k: v for k, (v, _) in effective(db, pid, uid).items() if shown_to(k, is_admin)
+            and not (role == "viewer" and SETTINGS[k].readers == "editor")}
+    for k, d in SETTINGS.items():
+        if d.by_profile:   # (documents 5, #1402) this account's on this profile alone: no other profile's, no uid, leaves
+            flat[k] = of_profile(db, k, pid, uid)
+    return carried(db, pid, nest(flat))
 
 
 def _lab_lists(cfg):
