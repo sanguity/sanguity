@@ -1339,7 +1339,8 @@ plain on purpose (`AtRest`).
   again once its text is read (`documents.rules_run`: 0, 1, 2), at most 20 a turn; the documents of a profile without
   rules are marked done in one statement, without decrypting anything (but those added on Documents, for their
   suggestions). Each document's text is decrypted as it's run (`docrules._text`), one at a time, never a batch's
-  together. A failing batch is marked done, so a broken document never runs again.
+  together. When a batch fails, each of its documents is run alone and one that fails alone is marked done, so a
+  broken document never runs again and never costs the others their run.
 - **At rest:** a rule's body (`doc_rules.body`) sealed (`atrest.FIELDS`); what a rule set on a document (`ruled`) and
   a document's suggestions (`suggest`) inside its catalogue row's sealed body; `position` and `rules_run` plain
   integers.

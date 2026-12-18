@@ -834,6 +834,22 @@ class Runs(RunCase):
         self.assertEqual(self.run_state(plan["doc"]), 2)
         self.assertEqual(self.served(plan["event"])["doc"]["kind"], "other", "nothing of the failed batch written")
 
+    def test_one_broken_document_leaves_its_batch_mates_run(self):   # each then run alone: only the broken one marked done unrun
+        self.make_rule()
+        added = [self.add(f"Example Health Plan {n} (fictional).pdf", f"A fictional letter {n}") for n in ("one", "broken", "three")]
+        prepared = docrules.prepared
+
+        def prep(name, text):   # weakened: one document's run fails, the others' as they are
+            if "broken" in name:
+                raise RuntimeError("fictional failure")
+            return prepared(name, text)
+
+        with mock.patch.object(docrules, "prepared", side_effect=prep), mock.patch.object(docrules.log, "exception") as logged:
+            self.assertFalse(self.step())
+        self.assertEqual([c.args for c in logged.call_args_list], [("document rules",)] * 2, "the batch's, then the broken one's")
+        self.assertEqual([self.run_state(a["doc"]) for a in added], [2, 2, 2])
+        self.assertEqual([self.served(a["event"])["doc"]["kind"] for a in added], ["insurance", "other", "insurance"])
+
 
 class Suggestions(RunCase):
     """A document added on Documents, in the Inbox, whose text was found gets a date, From and title suggested, kept in
