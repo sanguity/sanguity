@@ -762,6 +762,13 @@ class Jobs(unittest.TestCase):
         with open(path or self.FIREFLY, "rb") as f:
             return self.upload({name: f.read()})
 
+    OFX = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-ofx", "sgml-102", "statement.ofx")
+    OFX_XML = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-ofx", "xml-211", "statement.ofx")
+
+    def ofx(self, path=None, name="statement-1164.ofx"):
+        with open(path or self.OFX, "rb") as f:
+            return self.upload({name: f.read()})
+
     def remember(self, value):
         db = dbm.connect()
         try:
@@ -1171,6 +1178,30 @@ class Jobs(unittest.TestCase):
         j = self.wait(self.start(self.upload({"firefly-later.csv": body})), confirm=False)
         self.addCleanup(self.discard, j["id"])
         self.assertEqual((j["choice"]["kept"], j["counts"]["payments"], j["duplicates"]["other"]), (4, 1, 3), j)
+
+    def test_1164_ofx_accounts_keyed_per_profile(self):
+        """An account's lookup is the profile's own (jobs._account_key, from the pepper), never stored: the first read
+        offers it by label, and the job's summary holds no account number, routing number or key."""
+        from server.importers import payments_ofx
+        db = dbm.connect()
+        try:
+            mine, again, theirs = jobs._account_key(db, self.pid), jobs._account_key(db, self.pid), jobs._account_key(db, self.other)
+        finally:
+            db.close()
+        self.assertEqual((len(mine), set(mine) <= set("0123456789abcdef"), mine == again, mine == theirs, jobs._account_key(None, None)),
+                         (64, True, True, False, None))
+        self.remember(None)
+        j = self.wait(self.start(self.ofx()), confirm=False)
+        self.addCleanup(self.discard, j["id"])
+        self.assertEqual([(i["name"], i["label"], i["n"]) for i in j["choices"]["lists"][0]["items"]],
+                         [(payments_ofx.lookup(mine, "999999999", "000123454471"), "Checking …4471", 6),
+                          (payments_ofx.lookup(mine, "", "XXXXXXXXXXXX0921"), "Card …0921", 2)])
+        db = dbm.connect()
+        try:
+            summary = crypto.dec(db.execute("SELECT summary FROM jobs WHERE id=?", (j["id"],)).fetchone()[0])
+        finally:
+            db.close()
+        self.assertEqual([x for x in ("000123454471", "00012345", "999999999", "XXXXXXXXXXXX", mine) if x in summary], [])
 
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
