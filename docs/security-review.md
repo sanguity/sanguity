@@ -1052,8 +1052,9 @@ plain on purpose (`AtRest`).
 - **Review:** met. No finding.
 - **Tests:** `tests/test_appeals.py` (`Kept.test_encrypted_and_in_no_share_link`, `Routes.test_roles`,
   `Routes.test_the_claim_is_this_profiles`, `Routes.test_the_level_before`, `Routes.test_logged_as_a_costs_edit_without_words`,
-  `Export.test_a_hand_made_level_before_is_held_to_the_routes_rule`, `Counts`); `tests/test_anonymise.py`
-  `test_an_appeals_reference_and_note_are_cleaned`.
+  `Export.test_a_hand_made_level_before_is_held_to_the_routes_rule`, `Counts`, `PageReads`); `tests/test_anonymise.py`
+  `test_an_appeals_reference_and_note_are_cleaned`; `tests/browser_check.py` `appeals_check` (a viewer's drawers with
+  nothing to change, the words checked for should, must and deadline) and `demo_appeal_check`.
 
 ### Key documents (#1135)
 - **Input:** `PUT …/keydocs` {event, kind, kept}: the event's id, one of six kinds, and where it's kept (at most 200
