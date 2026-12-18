@@ -102,11 +102,14 @@ def _counts(db, iid, typed=False):
 
 def _names(db, pid, upload_id, summary=None):
     """The files an import came from: its upload's, else (a payments file's, deleted once saved, #1164) those its job kept."""
+    from .export import ONLY_ME_IN   # (here: export reads history's neighbours at import)
     try:
         names = uploads.manifest(db, pid, upload_id)
     except uploads.UploadError:
         names = []
-    return sorted(names or (summary or {}).get("files") or [])
+    # (visit-prep 8) never an export's prep/only-me.json, its uploader's own Only me items: still there while another
+    # job reads the upload (jobs._save takes it out once none does)
+    return sorted(n for n in names or (summary or {}).get("files") or [] if not ONLY_ME_IN.search(n))
 
 
 def _entry(db, pid, imp):

@@ -4238,6 +4238,41 @@ def prep_export_check(browser, base, cookies, check):
         mine = js(f"fetch('api/profiles/{made['pid']}/prep').then(r => r.json()).then(v => v.general.items.map(i => [i.text, i.private]))")
         check("…and the new profile has them: the shared one shared, the owner's own Only me, nothing of the viewer's",
               sorted(mine) == sorted([[t, False] for t in shared_texts] + [[OWN, True]]), mine)
+        # (re-review 2) the uploader's own items, said to them alone: a review's hint, and an upload of nothing else
+        OWN2, OWN3 = "Own again 1668y (fictional)", "Own alone 1668z (fictional)"
+
+        def own_zip(data, text):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("README.txt", entries["README.txt"])
+                z.writestr("data.json", json9.dumps({"events": [], "details": {}, "labs": [], "costs": [], **data}))
+                z.writestr("prep/only-me.json", json9.dumps([{"appt_ident": None, "items": [
+                    {"id": 1, "kind": "note", "text": text, "state": "open", "by": USER, "at": 1790000000}]}]))
+            return b.getvalue()
+
+        def send(blob, until):
+            pg.goto(base + f"/sources.html?profile={made['pid']}#upload")
+            pg.wait_for_function("typeof SgSources !== 'undefined'", timeout=20000)
+            pg.set_input_files("#pickFiles", files=[{"name": "sanguity-export.zip", "mimeType": "application/zip", "buffer": blob}])
+            pg.wait_for_function(f"{until}.test({last_card}?.textContent || '')", timeout=30000)
+            return js(f"{last_card}.innerText")
+        card = send(own_zip({"events": [{"id": 1, "t": "2026-05-01T09:00:00", "k": "visit", "title": "Visit 1668y (fictional)", "sub": "",
+                                         "key": "x1668:v1"}]}, OWN2), "/^(Ready to import|All duplicates|Not imported|Cancelled)/")
+        serious, _ = axe_check(pg, "an export's own Only me items in review (#1668)")
+        check("…a review of an export holding the uploader's own items tells them, and only them, those come back for them alone",
+              card.startswith("Ready to import") and "Your own Only me questions and notes in it come back for you alone when it's added." in card,
+              card[:600])
+        check("…axe finds nothing serious on that review", not serious, serious)
+        js(f"{last_card}.querySelector('.imp-actions button:not(.primary)').click()")   # Cancel: nothing of it kept
+        pg.wait_for_function(f"/Cancelled|Nothing was saved/.test({last_card}.textContent)", timeout=30000)
+        card = send(own_zip({}, OWN3), "/Cancelled/")
+        serious, _ = axe_check(pg, "an upload of nothing but the uploader's own items (#1668)")
+        check("…an upload of nothing but the uploader's own items is cancelled as any upload of nothing, its card saying theirs came back",
+              "Nothing in this upload could be imported, so it was removed." in card
+              and "Put back for you alone: 1 question or note for a visit that only you see. Undoing this import keeps them." in card, card[:600])
+        check("…axe finds nothing serious on that card", not serious, serious)
+        mine = js(f"fetch('api/profiles/{made['pid']}/prep').then(r => r.json()).then(v => v.general.items.map(i => [i.text, i.private]))")
+        check("…and the uploader's own is there, Only me; the cancelled review's isn't", [OWN3, True] in mine and not [x for x in mine if x[0] == OWN2], mine)
         # the guide's last step
         pg.goto(base + "/guide.html?profile=1#done")
         pg.wait_for_function("document.getElementById('doneSays')?.textContent.length > 0", timeout=20000)

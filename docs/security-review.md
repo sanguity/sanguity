@@ -963,10 +963,13 @@ plain on purpose (`AtRest`).
   left one is removed at the next start, `sweep_plain`, #1537), refused before it's parsed when `json_cost` puts it
   over `JSON_MEMORY` (`importers.common.load_json`, #1186); nested past what `json.load` reads, it's left unread too.
   Nothing tells another member the file is there: the upload's README.txt has no count of it, `GET …/uploads/{id}`
-  lists its path to the uploader alone, a review it's the only new thing in is new to the uploader alone (`ownFor`),
+  and the activity log's upload entry leave its path, its count and its bytes out for anyone but the uploader
+  (`export.shown_upload`), the import history never names it, an upload holding nothing else ends at once as any
+  upload of nothing does (its uploader's own put back and told to them alone), a review it's the only new thing in is new to the uploader alone (`ownFor`),
   and a save that brings nothing else ends for everyone else, the activity log included, as one that brought nothing
   new (`NOTHING_NEW`), the uploader's own items written all the same and told to them alone. A profile keeps at most
-  `visitprep.ALL_ITEMS_MOST` visit prep items (twice every prep full); past it an export's are left out, counted. One person's
+  `visitprep.ALL_ITEMS_MOST` visit prep items (twice every prep full), counted as the account written for sees them,
+  never with another's Only me items (Ruling 4); past it an export's are left out, counted. One person's
   file never fails anyone's import: one that can't be read, or a group of it that can't be loaded, is left out, the
   rest saved, the file still taken out, and only its uploader is told (`prepOwnNote`). The count of those items and
   that note are on that account's read of the job alone (`summary["prepOwn"]["for"]`), never in the job list, another

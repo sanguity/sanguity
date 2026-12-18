@@ -87,25 +87,19 @@ def finish_upload(pid: int, upload_id: int, request: Request, s=Depends(user), d
         stripped = export.strip_uploads(db, pid, upload_id)
     if stripped:
         done = {k: v for k, v in uploads.info(db, pid, upload_id).items() if k in ("files", "bytes")}
-    activity.log(db, "upload", s, pid, {"upload": upload_id, **done}, _client_ip(request))
+    # (visit-prep 8, re-review) the log, which owners read, without an export's prep/only-me.json: its uploader's own
+    logged = {k: v for k, v in export.shown_upload(db, pid, upload_id).items() if k in ("files", "bytes")}
+    activity.log(db, "upload", s, pid, {"upload": upload_id, **logged}, _client_ip(request))
     return done
 
 
 @router.get("/api/profiles/{pid}/uploads/{upload_id}")
 def upload_info(pid: int, upload_id: int, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
-    try:
-        out = uploads.info(db, pid, upload_id)
+    try:   # (visit-prep 8, re-review N4, B) an export's prep/only-me.json, its path, count and size, to its uploader alone,
+        return export.shown_upload(db, pid, upload_id, s["id"])   # as the file is never in another's Export everything
     except uploads.UploadError as e:
         raise _refused(e) from None
-    # (visit-prep 8, re-review N4) an export's prep/only-me.json is its uploader's own Only me items: its path is theirs
-    # to see alone, as the file is never in another's Export everything (export._uploads_part)
-    by = db.execute("SELECT created_by FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
-    if not by or by[0] != s["id"]:
-        hidden = [p for p in out["paths"] if export.ONLY_ME_IN.search(p)]
-        if hidden:
-            out = {**out, "paths": [p for p in out["paths"] if p not in hidden], "files": max(0, (out["files"] or 0) - len(hidden))}
-    return out
 
 
 @router.delete("/api/profiles/{pid}/uploads/{upload_id}")

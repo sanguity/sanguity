@@ -325,13 +325,18 @@ def _import(db, j, options=None):
             dropped = mark and cycle_tracking.mark(db, pid) != mark and isinstance(watch, dict) and watch.pop("cycle", None) is not None
             listed = extra.get("scan") or {}   # (#1672) lines not read listed alone are something to decide, not nothing
             if _holds_nothing({"data": data, "watch": watch}) and not extra.get("choices") and not _first_pull(db, jid) \
-                    and not (listed.get("rows") or listed.get("unread")) and not own_file:   # (visit-prep 8: one's own items)   # (#1164) a form to choose from isn't nothing
+                    and not (listed.get("rows") or listed.get("unread")):   # (#1164) a form to choose from isn't nothing
                 who = cycle_tracking.changed_by(db, pid) if dropped else _account(db, j["created_by"])
                 made, more = _copy_aside(db, j, [n for n in cands if n not in copied], into=made)   # (#1863) all of them
                 copied = copied + more   # so a failure from here never copies one again
+                # (visit-prep 8, re-review 2) an export holding nothing but its uploader's own Only me items ends as any
+                # upload of nothing does, for everyone; theirs are put back as it does, told to them alone
+                own = _prep_own(db, pid, upload_id, mod.NAME) if own_file else None
                 with dbm.transaction(db):   # the job cancelled and its files set aside, at once
                     dbm.after_commit(db, lambda: done.append(True))   # first of what runs once it's committed
                     if _cancelled(db, pid, jid, who, None, "running", NOTHING):
+                        if own and own[1] and (told := _restore_own(db, pid, upload_id, own[0], own[2])):
+                            _keep_own(db, jid, told)
                         _set_aside(db, pid, jid, upload_id, made, copied)
                     else:
                         _drop_made(db, pid, made)
@@ -695,11 +700,8 @@ def _save(db, j):
                         if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn", "prepOwn_left", "prepOwn_room")}
             if restored:
                 summary["restored"] = restored
-            mine, left, room = ((back or {}).get(k, 0) for k in ("prepOwn", "prepOwn_left", "prepOwn_room"))
-            if owner and (mine or left or room or own_unread):   # (visit-prep 8) someone's own items: told to them alone
-                summary["prepOwn"] = {"n": mine, "for": owner["id"],   # (describe), what couldn't be read too (fix round 1, I2)
-                                      **({"left": "all" if own_unread or not mine else "some"} if own_unread or left else {}),
-                                      **({"room": room} if room else {})}   # and what had no room (re-review N1)
+            if owner and (told := _own_told(owner, back or {}, own_unread)):   # (visit-prep 8) someone's own items: told
+                summary["prepOwn"] = told                                       # to them alone (describe)
             if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
                 summary["links_dropped"] = back["docLinks_dropped"]
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
@@ -835,6 +837,28 @@ def _plain_head(path):
             return f.read(15)
     except OSError:
         return b""
+
+
+def _own_told(owner, back, unread):
+    """(visit-prep 8) What the account an export's own items went to is told of them (summary["prepOwn"], describe):
+    {"n": put back, "for": their id, "left": "all" | "some" (couldn't be read, fix round 1 I2), "room": had no room
+    (re-review N1)}, or None when there's nothing to tell. back: export.restore's or visitprep.restore's counts."""
+    mine, left, room = (back.get(k, 0) for k in ("prepOwn", "prepOwn_left", "prepOwn_room"))
+    if not (mine or left or room or unread):
+        return None
+    return {"n": mine, "for": owner["id"], **({"left": "all" if unread or not mine else "some"} if unread or left else {}),
+            **({"room": room} if room else {})}
+
+
+def _restore_own(db, pid, upload_id, own, unread):
+    """(visit-prep 8, re-review 2) An export holding nothing else: its uploader's own items put back (in the caller's
+    transaction), for them alone while they're a member. -> _own_told's"""
+    owner = _prep_owner(db, pid, upload_id)
+    if not owner:
+        return None
+    mine, left = visitprep.own_groups(own) if own is not None else ([], 0)
+    back = visitprep.restore(db, pid, [], mine, owner, {}) if mine else {}
+    return _own_told(owner, {**back, "prepOwn_left": left}, unread)
 
 
 def _keep_own(db, jid, own):
@@ -1775,6 +1799,8 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
+    if any((out.get(k) or {}).get("prepLeft") for k in ("restores", "restored")):   # (re-review 2) the limit said with it
+        out["prepMost"] = visitprep.ALL_ITEMS_MOST
     if uid is not None and uid == summary.get("ownFor") and r["state"] == "preview":   # (visit-prep 8, re-review concern 1)
         out["new"], out["ownFile"] = True, True   # the uploader's own items to come: new to them alone, never to the others
     own = summary.get("prepOwn")   # (visit-prep 8) someone's own Only me visit prep items put back: told to them alone,

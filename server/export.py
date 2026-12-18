@@ -407,6 +407,15 @@ LEFT_OUT = {"cycle/cycle.json",   # cycle records (#183): not loaded into the pr
             ONLY_ME}             # nor someone's own Only me visit prep items: the command line has no account (visit-prep 8)
 UPLOAD = re.compile(r"^uploads/(\d+)/(.+)$")
 ONLY_ME_IN = re.compile(r"(?:^|/)prep/only-me\.json$")   # (visit-prep 8) at any depth of an upload
+
+
+def shown_upload(db, pid, upload_id, uid=None):
+    """(visit-prep 8, re-review B) uploads.info as anyone but the upload's own account sees it (uid: who asks; None: the
+    activity log, which owners read): without an export's prep/only-me.json, its uploader's own Only me items, in its
+    paths, its count of files or its bytes."""
+    by = db.execute("SELECT created_by FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
+    mine = uid is not None and by is not None and by[0] == uid
+    return uploads.info(db, pid, upload_id, hide=None if mine else ONLY_ME_IN.search)
 DOC_FILE = re.compile(r"^documents/([^/]+)/([^/]+)$")   # a document's own file, not one of an HTML record's parts
 # a zip that unpacks to more than this is refused before anything is written (a damaged or hostile archive could
 # otherwise fill the disk); far above any real profile's records
@@ -948,11 +957,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     # counted ("prepOwn_left"), for its owner alone to be told (jobs._save)
     mine = []
     if owner and own is not None:
-        for x in own if isinstance(own, list) else [None]:   # (not the list an export writes: the whole file left out)
-            try:
-                mine.append(visitprep.own_from_export(x))
-            except ValueError:
-                n["prepOwn_left"] += 1
+        mine, n["prepOwn_left"] = visitprep.own_groups(own)
     n["prepLeft"] += got["prepLeft"]
     if got["prep"] or mine:
         for k, v in visitprep.restore(db, pid, [b for _, b in got["prep"]], mine, owner, idmap).items():
