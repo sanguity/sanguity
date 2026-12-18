@@ -3793,6 +3793,103 @@ def prep_after_check(browser, base, cookies, check):
     return errs
 
 
+def prep_missing_check(browser, base, cookies, check):
+    """(#1668, visit-prep 7b) A visit prep whose appointment is no longer in the records, as the owner whose cookies are
+    given, on profile 1, with an appointment typed in for 25 days on: Up next's missing rows (its day not passed, something
+    in it seen; none for an empty one), after the appointments and before the after rows; nothing read for the visits
+    offered nor what may be pulled in. Everything it made goes in finally. Returns script errors."""
+    import json as json8
+    from server import crypto as crypto8, db as dbm8, security as sec8   # noqa: F401
+    LEE, RIVER = "Dr. Fictional Lee", "Riverside Clinic (fictional)"
+    errs, made = [], {"imp": None, "uid": None}
+    sdb = dbm8.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    reqs = []
+    pg.on("request", lambda r: reqs.append((r.method, r.url)))
+    js = pg.evaluate
+    today = check_today()
+    day = lambda n: today + dt1751.timedelta(days=n)   # noqa: E731
+    offers = lambda: [u for m, u in reqs if "/match" in u or "/candidates" in u]   # noqa: E731
+    MISSING = "() => [...document.querySelectorAll('#ovUpcoming .up-missing, #ovUpEmpty .up-missing')].map(r => [+r.dataset.missing, r.querySelector('.n').textContent])"
+    seal = lambda o: crypto8.enc(json8.dumps(o, separators=(",", ":"), ensure_ascii=False))   # noqa: E731
+
+    def overview(p):   # the page loaded anew (its prep read again)
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#overview")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
+
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify(body)}).then(r => r.json())"""
+        made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [
+            {"kind": "upcoming", "date": day(25).isoformat(), "time": "09:00", "title": "Moved-to check 1668m (fictional)",
+             "who": "Dr. Fictional Patel", "where": "Lakeside Clinic (fictional)"}]}]).get("import_id")
+        me = sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+
+        def prep(k, n, title, items=True):
+            p = sdb.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(1, ?, ?, ?, 1)",
+                            (seal({"appt": {"ident": f"upcoming|missing-check-1668m-{k}", "t": day(n).isoformat() + "T09:00:00", "title": title,
+                                            "who": LEE, "where": RIVER}, "visit": None, "done": False}), me, USER)).lastrowid
+            if items:
+                item(p, 0, f"Ask about {k} 1668m (fictional)")
+            return p
+
+        def item(p, n, text, kind="question"):
+            return sdb.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                                  VALUES(?, 1, NULL, ?, ?, ?, ?, 1)""", (p, n, seal({"kind": kind, "text": text, "state": "open", "answer": ""}), me, USER)).lastrowid
+        M = prep("M", 10, "Cancelled check 1668m (fictional)")
+        item(M, 1, "Knee pain since September 1668m (fictional)", "note")
+        S = prep("S", 5, "Stale check 1668m (fictional)")
+        R = prep("R", 7, "Removed check 1668m (fictional)")
+        V = prep("V", 12, "Viewer check 1668m (fictional)")
+        E = prep("E", 8, "Empty check 1668m (fictional)", items=False)
+        P = prep("P", -1, "Past check 1668m (fictional)")
+        sdb.commit()
+        D = lambda n: js("d => fmtD(dayTs(d))", day(n).isoformat())   # noqa: E731
+        line = lambda n: f"Visit prep for {D(n)}, {LEE}: the appointment isn't in the records any more"   # noqa: E731
+        ours = lambda rows: [x for x in rows if x[0] in (M, S, R, V, E)]   # noqa: E731
+        # 1. Up next: a row for each missing prep with something in it, soonest first, before the after rows
+        reqs.clear()
+        overview(pg)
+        pg.wait_for_selector("#ovUpcoming .up-missing", timeout=10000)
+        rows = ours(js(MISSING))
+        place = js("""() => { const kids = [...document.getElementById('ovUpcoming').children], ms = kids.flatMap((k, i) => k.matches('.up-missing') ? [i] : []);
+          const a = kids.findIndex(k => k.matches('.up-after')), b = kids.findIndex(k => k.matches('a.btn'));
+          return [ms.length > 0 && ms[0] > kids.findLastIndex(k => k.matches('[data-up]')), a < 0 || ms.at(-1) < a, ms.at(-1) < b]; }""")
+        after = js(f"!!document.querySelector('#ovUpcoming .up-after[data-after=\"{P}\"]')")
+        serious, _ = axe_check(pg, "Up next with missing rows")
+        check("Visit prep (#1668, visit-prep 7b): Up next has a row for each prep whose appointment left the records, soonest first, "
+              "“Visit prep for <day>, Dr. Fictional Lee: the appointment isn't in the records any more”, none for an empty one; after the "
+              "appointments, before the after rows and Prepare a visit summary; a past one's after row still there; nothing read for the "
+              "visits offered nor what may be pulled in",
+              made["imp"] and rows == [[S, line(5)], [R, line(7)], [M, line(10)], [V, line(12)]] and place == [True, True, True] and after
+              and not offers(), [made, rows, place, after, offers()])
+        check("…axe finds nothing serious on Up next with missing rows", not serious, serious)
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM visit_prep_items WHERE id > ?", (first["visit_prep_items"],))
+        sdb.execute("DELETE FROM visit_preps WHERE id > ?", (first["visit_preps"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action='prep'", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -18134,6 +18231,8 @@ def main():
             check("…and no script fails in prep_pull_check (#1668)", not errs1668p, errs1668p)
             errs1668a = prep_after_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 7)
             check("…and no script fails in prep_after_check (#1668)", not errs1668a, errs1668a)
+            errs1668m = prep_missing_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 7b)
+            check("…and no script fails in prep_missing_check (#1668)", not errs1668m, errs1668m)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
