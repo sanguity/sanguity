@@ -48,7 +48,7 @@ The report names what the tool knew it couldn't clean; it can't name what it mis
 | `-o PATH` | Where to write the copy (default: beside the export, named `…-anonymised`). It must not exist yet. |
 | `--jitter PERCENT` | Also moves lab results and vital signs by up to that many percent, keeping their decimals. Reference ranges stay as they are, so a High or Low flag may no longer match its value. Use it for a sample that may become a test fixture. |
 | `--keep-notes` | Keeps notes, messages and letters (cleaned of the names, numbers and dates it found) instead of replacing them. Only when the importer needs what they say, and read every one. |
-| `--keep-organisations` | Keeps the names of clinics, hospitals, labs and insurers, and their identifiers (organisation NPIs, the codes of their record systems). Useful when the sample is about one portal's quirks; it does say where you get care. |
+| `--keep-organisations` | Keeps the names of clinics, hospitals, labs and insurers, and their identifiers (organisation NPIs, the codes of their record systems). Useful when the sample is about one portal's quirks; it does say where you get care. A bank or card statement's payees who are people are still replaced. |
 | `--seed TEXT` | Makes the run repeatable: the same export and seed give the same copy. Keep the seed to yourself: with it, someone can check a guess at the original. Without it, every run picks a new random key. |
 
 ## What it changes
@@ -75,10 +75,12 @@ flags, claim amounts and time-zone offsets. Formats it knows in detail: C-CDA (a
 resources, NDJSON, Apple Health's clinical records), Apple Health's `export.xml` and its ECG files (`electrocardiograms/`:
 the name and birth date at the top of each replaced, the recording kept), Epic MyChart and CareSpace exports,
 lab and claims CSV, insurers' claims JSON, Sanguity's own export, and bank and card statements in OFX or QFX (both
-the older kind, whose tags aren't closed, and XML): payees and the bank's name as organisations, account, routing,
-transaction and check numbers as identifiers (digits stay digits, and a card's `XXXX` mask stays), memos as notes,
-and every date moved, its time and zone kept. Other JSON, XML, CSV and text it cleans by the same general rules,
-and says so in the report.
+the older kind, whose tags aren't closed, and XML): payees as people's names (every word, however short, in any
+script) unless they look like a business (a word such as Clinic or Pharmacy, a digit, `#` or `&`), when they are
+cleaned as organisations, as the bank's name is; account, routing, transaction and check numbers as identifiers
+(digits stay digits, and a card's `XXXX` mask stays), memos as notes, and every date moved, its time and zone kept.
+A short name inside a payee that looks like a business ("DR AL WU DENTAL") is kept. Other JSON, XML, CSV and text
+it cleans by the same general rules, and says so in the report.
 
 ### People and organisations: how it finds them
 

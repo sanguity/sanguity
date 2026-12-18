@@ -1561,6 +1561,51 @@ class Pieces(unittest.TestCase):
         self.assertTrue(copy["download.ofx"].startswith("OFXHEADER:100\r\nDATA:OFXSGML\r\nNEWFILEUID:"))
         self.assertIn("\r\nText removed.\r\n", copy["download.ofx"])
 
+    def test_ofx_payees_who_are_people_are_replaced_with_keep_organisations_too(self):
+        """(#1164, review I1) A statement's payee who is a person, short or accented ("Zoë Ng", "BO LI", "JOHN Q
+        SMITHERS"), is replaced as a person's name, with --keep-organisations too, in OFX 1 and 2. A payee that looks
+        like an organisation ("LAKESIDE CLINIC #42") is cleaned as one, accented words whole, and kept with
+        --keep-organisations, as the bank's own name is."""
+        payees = ["Zoë Ng", "BO LI", "JOHN Q SMITHERS", "LAKESIDE CLINIC #42", "ÅSA ÖBERG DENTAL"]
+
+        def doc(closed):
+            def leaf(t, v):
+                return f"<{t}>{v}</{t}>" if closed else f"<{t}>{v}"
+            rows = "".join("<STMTTRN>" + leaf("TRNTYPE", "DEBIT") + leaf("DTPOSTED", f"202603{i + 10}")
+                           + leaf("TRNAMT", f"-{i + 10}.00") + leaf("FITID", f"F{i}0000") + leaf("NAME", p) + "</STMTTRN>"
+                           for i, p in enumerate(payees))
+            return (('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="211"?>\n' if closed
+                     else "OFXHEADER:100\nDATA:OFXSGML\nENCODING:UTF-8\n\n")
+                    + "<OFX><SIGNONMSGSRSV1><SONRS><FI>" + leaf("ORG", "Example Bank") + "</FI></SONRS></SIGNONMSGSRSV1>"
+                    + "<BANKMSGSRSV1><STMTTRNRS><STMTRS>" + leaf("CURDEF", "USD") + "<BANKACCTFROM>"
+                    + leaf("BANKID", "121000358") + leaf("ACCTID", "98765432101") + leaf("ACCTTYPE", "CHECKING")
+                    + "</BANKACCTFROM><BANKTRANLIST>" + rows + "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n")
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(doc(closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with self.subTest(keep_orgs=keep, rel=rel), open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    text = f.read()
+                    gone = ["Zoë", "Ng", "BO", "LI", "JOHN", "Q", "SMITHERS"] + ([] if keep else ["LAKESIDE", "ÅSA", "ÖBERG"])
+                    for word in gone:
+                        self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", text),
+                                          f"{word!r} is still in {rel}")
+                    if keep:
+                        self.assertIn("LAKESIDE CLINIC #42", text)
+                        self.assertIn("ÅSA ÖBERG DENTAL", text)
+                        self.assertIn("Example Bank", text)
+                    else:
+                        self.assertRegex(text, r"<NAME>[A-Z]+ CLINIC #42")
+                        self.assertRegex(text, r"<NAME>[A-Z]+ [A-Z]+ DENTAL")
+                    self.assertEqual(P.parse({rel: os.path.join(dst, rel)})["choices"]["total"], len(payees))
+
     def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
         """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
         quadratic (11.8 s at 40,000), and is read in one pass."""

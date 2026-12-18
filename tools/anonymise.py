@@ -785,12 +785,12 @@ class Anonymiser:
 
     def org(self, s, count=True, every=False):
         """An organisation's name with its own words replaced and words such as "Clinic" kept. every: its lowercase
-        words too (a bank statement's payee, which may be a person's name written in lower case)."""
+        words too, and a word in any script whole ("Åsa", not "Å" and "sa"): a bank statement's payee."""
         if not isinstance(s, str) or not s.strip():
             return s
         if self.keep_orgs:
             return self.text(s, flag=False)
-        words = [m for m in re.finditer(r"[A-Za-z][A-Za-z'’]*", s)
+        words = [m for m in re.finditer(r"[^\W\d_][^\W\d_'’]*" if every else r"[A-Za-z][A-Za-z'’]*", s)
                  if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and len(m.group()) > 2
                  and (every or not m.group().islower())]
         if self.collecting:
@@ -2509,7 +2509,7 @@ def text_file(an, dst, text, enc, bom):
 # XML, read by XmlFile, whose leaves go through ofx_leaf too. Each leaf is cleaned by its tag's name.
 
 OFX_EXT = {".ofx", ".qfx", ".qbo"}
-OFX_ORGS = {"NAME", "PAYEE", "ORG", "EXTDNAME"}   # a payee (a business or a person) and the bank's own name
+OFX_PAYEES = {"NAME", "PAYEE", "EXTDNAME"}   # a business or a person
 OFX_NOTES = {"MEMO", "MESSAGE", "DESC", "MKTGINFO"}
 OFX_IDS = {"ACCTID", "BANKID", "BRANCHID", "FITID", "CORRECTFITID", "SRVRTID", "CHECKNUM", "REFNUM", "PAYEEID",
            "PAYEELSTID", "FID", "TRNUID", "USERID", "ACCTKEY", "CLTCOOKIE", "SESSCOOKIE", "INTU.BID", "INTU.USERID"}
@@ -2533,14 +2533,18 @@ def _ofx_entity(m):
 
 
 def ofx_leaf(an, tag, s, where=None):
-    """One OFX leaf's text cleaned by its tag: a payee's or the bank's name as an organisation's (every word of its
-    own, lowercase ones too); a memo or message as a note; account, bank, transaction, check and user numbers as
+    """One OFX leaf's text cleaned by its tag: a payee's name as a person's (every word, however short, in any script,
+    with --keep-organisations too), unless it looks like an organisation's (a care word, a digit, "#", "&"), when its
+    own words are replaced, lowercase ones too, and with --keep-organisations it's kept; the bank's own name (ORG) as an
+    organisation's; a memo or message as a note; account, bank, transaction, check and user numbers as
     identifiers (the same original, the same made-up one, so a transaction listed twice still is); a payee's address
     and phone; each date (DT...: 20260302, 20260302120000.000[-5:EST]) moved by the run's weeks, its time and zone
     kept; types, codes, currencies and amounts kept; anything else as free text."""
     tag = tag.upper()
-    if tag in OFX_ORGS:
-        return an.org(s, every=True)
+    if tag in OFX_PAYEES:
+        return an.org(s, every=True) if an.looks_like_org(s) else an.person(s, field=True)
+    if tag == "ORG":
+        return an.org(s)
     if tag in OFX_NOTES:
         return an.note(s, where)
     if tag in OFX_IDS:
