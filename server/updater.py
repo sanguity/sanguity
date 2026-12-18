@@ -1204,6 +1204,8 @@ PAUSES = {"sanguity-jobs": "jobs.py", "sanguity-sync": "sync.py", "sanguity-back
           "sanguity-notify": "notify.py", "sanguity-ocr": "ocr.py", "sanguity-directory": "directory/update.py",
           "sanguity-update-check": "updates.py"}
 EXEMPT = {"MainThread": "serves requests: guard holds their writes", "https": "the same, on the HTTPS port",
+          "sharing": "the sharing port's (#1339): its two routes go on through the freeze, as the listener's mark wins "
+                     "(guard's exempt); a rollback keeps their activity entries",
           "sanguity-handing-on": "streams a download to its request; writes nothing",
           "settings-watch": "writes server-settings.json, never the database",
           "sanguity-demo-reset": "demo mode only, where nothing is updated",
