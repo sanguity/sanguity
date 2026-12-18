@@ -1284,22 +1284,42 @@ def _unwritable(e):
 
 NOT_FOR_ROLLBACK = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore "
                     "it: restore it without --rollback.")
+NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or the "
+                       "database is missing or can't be read), so --rollback won't restore it: restore it without "
+                       "--rollback, which keeps today's accounts and access.")
 
 
-def _rollback_run(path, name):
+def _rollback_run(path, name, live):
     """(#1598) restore --rollback's guard: the run whose backup this is, still open in the backup's own database
-    (updater.named wrote it there before the copy), else BackupError: it isn't a general restore without the merge."""
+    (updater.named wrote it there before the copy) and (review I2) in today's database at live, read only, naming the
+    same backup; else BackupError: it isn't a general restore without the merge. The backup's own database names its
+    run open in every backup an update made, so only today's says the update is still under way: one that's missing or
+    can't be read says nothing, and is refused too (a restore without --rollback treats it as disaster recovery)."""
+    from urllib.parse import quote
     from .updater import OPEN
+    states = ", ".join("?" * len(OPEN))
     con = sqlite3.connect(path)
     try:
-        r = con.execute(f"SELECT run FROM update_runs WHERE backup=? AND state IN ({', '.join('?' * len(OPEN))})",
-                        (name, *OPEN)).fetchone()
+        r = con.execute(f"SELECT run FROM update_runs WHERE backup=? AND state IN ({states})", (name, *OPEN)).fetchone()
     except sqlite3.Error:
         r = None
     finally:
         con.close()
     if not r:
         raise BackupError(NOT_FOR_ROLLBACK)
+    today = None
+    if os.path.isfile(live):
+        try:
+            con = sqlite3.connect(f"file:{quote(live)}?mode=ro", uri=True)
+            try:
+                today = con.execute(f"SELECT 1 FROM update_runs WHERE run=? AND backup=? AND state IN ({states})",
+                                    (r[0], name, *OPEN)).fetchone()
+            finally:
+                con.close()
+        except sqlite3.Error:
+            today = None
+    if not today:
+        raise BackupError(NOT_UNDER_WAY_TODAY)
     return r[0]
 
 
@@ -1347,8 +1367,8 @@ def restore(archive, rollback=False):
     receiver's data (staged: in the receiver's keys/restore/, which it moves in when it next starts).
 
     rollback (#1598, restore --rollback): the backup a one-click update made just before it, put back as it was: only
-    one whose own database names it as the backup of a run still open (_rollback_run, read before anything is moved),
-    else BackupError. All of it is the backup's, as in disaster recovery (today's database, from the newer version, isn't
+    one whose own database names it as the backup of a run that today's database still has under way (_rollback_run,
+    read before anything is moved), else BackupError. All of it is the backup's, as in disaster recovery (today's database, from the newer version, isn't
     merged from: the freeze kept anything from changing since the backup), but today's activity entries since
     (_carry_activity: manifest["access"]["carried"]); today's data moved aside as always; manifest["rollback"]: the run."""
     try:
@@ -1384,7 +1404,7 @@ def restore(archive, rollback=False):
             raise BackupError(str(e.code)) from None
         finally:
             con.close()
-        run = _rollback_run(ready, os.path.basename(archive)) if rollback else None   # (#1598) before anything is moved
+        run = _rollback_run(ready, os.path.basename(archive), live) if rollback else None   # (#1598) before anything is moved
         manifest["access"] = _ready(ready, None if rollback else (live if os.path.isfile(live) else None))
         if rollback:
             manifest["access"]["carried"] = _carry_activity(ready, live)

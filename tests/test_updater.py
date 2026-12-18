@@ -1610,6 +1610,9 @@ class Pauses(unittest.TestCase):
 
 REFUSED = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore it: "
            "restore it without --rollback.")
+NOT_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or the database "
+             "is missing or can't be read), so --rollback won't restore it: restore it without --rollback, which keeps "
+             "today's accounts and access.")
 
 
 class Rollback(unittest.TestCase):
@@ -1694,15 +1697,50 @@ class Rollback(unittest.TestCase):
         self.assertEqual(rows[0][2:], ("command line", "backup.restore"))
         self.assertIn("1 activity entries made since were kept", said)
 
-    def refused(self, folder, path):
-        with open(os.path.join(folder, "sanguity.db"), "rb") as f:
-            before = f.read()
+    def refused(self, folder, path, said=REFUSED):
+        today = os.path.join(folder, "sanguity.db")
+        before = None
+        if os.path.exists(today):
+            with open(today, "rb") as f:
+                before = f.read()
         with self.assertRaises(SystemExit) as stop:
             self.rollback(folder, path)
-        self.assertEqual(str(stop.exception.code), REFUSED)
+        self.assertEqual(str(stop.exception.code), said)
         self.assertEqual([d for d in os.listdir(folder) if d.startswith("before-restore-")], [])
-        with open(os.path.join(folder, "sanguity.db"), "rb") as f:
-            self.assertEqual(f.read(), before, "today's database untouched")
+        if before is None:
+            self.assertFalse(os.path.exists(today), "nothing restored")
+        else:
+            with open(today, "rb") as f:
+                self.assertEqual(f.read(), before, "today's database untouched")
+
+    def today(self, folder, sql, *args):
+        con = sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        con.execute(sql, args)
+        con.commit()
+        con.close()
+
+    def test_refuses_once_the_update_ended(self):   # (review I2) the backup's own database names its run open, always
+        folder, path, name = self.made_before_update()
+        self.today(folder, "UPDATE update_runs SET state='done', finished=1 WHERE run=?", R)
+        self.refused(folder, path, NOT_TODAY)
+
+    def test_refuses_when_today_names_another_backup(self):
+        folder, path, name = self.made_before_update()
+        self.today(folder, "UPDATE update_runs SET backup='sanguity-backup-20261218-031500.tar.gz' WHERE run=?", R)
+        self.refused(folder, path, NOT_TODAY)
+
+    def test_refuses_without_todays_run(self):
+        folder, path, name = self.made_before_update()
+        self.today(folder, "DELETE FROM update_runs WHERE run=?", R)
+        self.refused(folder, path, NOT_TODAY)
+
+    def test_refuses_without_a_database_of_today_it_can_read(self):
+        folder, path, name = self.made_before_update()
+        with open(os.path.join(folder, "sanguity.db"), "r+b") as f:
+            f.write(b"not a database (fictional)" * 8)
+        self.refused(folder, path, NOT_TODAY)
+        os.remove(os.path.join(folder, "sanguity.db"))
+        self.refused(folder, path, NOT_TODAY)
 
     def test_refuses_another_backup(self):
         from server import backup
