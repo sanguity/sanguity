@@ -921,9 +921,13 @@ class Routes(unittest.TestCase):
             body = {"med": "fictorin", **body}
             self.assertEqual(self.call("vic", method, path, json=body).status_code, 403, method)
             self.assertEqual(self.call("stan", method, path, json=body).status_code, 404, method)
+            for med in ("fictorin", "examplomab"):   # (review M2) refused before the medication is looked at: never NO_MED
+                r = self.call("stan", method, path, json={**body, "med": med})
+                self.assertEqual((r.status_code, r.json()), (404, {"detail": "No such profile."}), (method, med))
             r = self.call("eli", method, path, headers={}, json=body)
             self.assertEqual((r.status_code, r.json()), (403, {"detail": "Request refused (cross-site check)."}), method)
         self.assertEqual(self.call("stan", "GET").status_code, 404)
+        self.assertEqual(self.call("stan", "GET").json(), {"detail": "No such profile."})
         db = dbm.connect()
         self.addCleanup(db.close)
         self.assertEqual((med_supply.listing(db, self.pid), self.logged()), ([], []), "nothing kept, nothing logged")

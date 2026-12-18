@@ -567,6 +567,8 @@ class Reach(unittest.TestCase):
                 self.assertEqual(r.status_code, want, f"{who} {method}: {r.text[:200]}")
                 if who in ("olive", "eddie"):
                     self.assertEqual(r.json()["detail"], med_supply.NO_MED, "past the role: the medication checked")
+                if who in ("stan", "ada"):
+                    self.assertEqual(r.json()["detail"], "No such profile.", f"{who} {method}: refused before the medication is looked at")
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their
