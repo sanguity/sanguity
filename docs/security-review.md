@@ -1110,10 +1110,10 @@ plain on purpose (`AtRest`).
   `server/route_policy.py:144`, `:242-244`).
 - **Calendar feed (refill 6):** each current medication with Remind me on (`med_supply`'s flag, set by owners and
   editors) is an all-day event in every feed of the profile that lists medication reminders (`calendar.build`,
-  `server/calendar.py:568`; `supply.feed_events`, `server/supply.py:453`): "Sanguity refill", and only in a feed whose
-  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:445`); never a dose, amount, unit
-  or instruction. Its UID is the keyed hash of `supply|` and the medication's key (`calendar._uid`,
-  `server/calendar.py:462`). A profile with no row with Remind me on is never counted for a feed.
+  `server/calendar.py:568`; `supply.feed_events`, `server/supply.py:455`): "Sanguity refill", and only in a feed whose
+  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:446`, control characters left
+  out); never a dose, amount, unit or instruction. Its UID is the keyed hash of `supply|` and the medication's key
+  (`calendar._uid`, `server/calendar.py:462`). A profile with no row with Remind me on is never counted for a feed.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
   `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
   `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,

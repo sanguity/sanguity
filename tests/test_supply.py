@@ -324,6 +324,9 @@ class Count(unittest.TestCase):
         self.assertEqual(supply.feed_said(e, False), "Sanguity refill")
         self.assertEqual(supply.feed_said(e, True), "Supply: Fictorin 10 mg tablet, counted to 2026-12-20")
         self.assertEqual(supply.feed_said({"name": " \u202e ", "end": "2026-12-20"}, True), "Sanguity refill", "no name: the generic words")
+        # (an imported file's name) control characters left out, as an iCalendar text may hold none: a feed a calendar app takes
+        self.assertEqual(supply.feed_said({"name": "Fict\x07orin\x00 10 mg\x1b\x85tablet\x7f", "end": "2026-12-20"}, True),
+                         "Supply: Fictorin 10 mg tablet, counted to 2026-12-20")
 
 
 def ev(i, t, k, title):

@@ -426,6 +426,7 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
 # A medication's supply with Remind me on, as an all-day event in each calendar feed that lists medication reminders
 # (calendar.build): "Sanguity refill" in every feed, its name and the day its count ends only in a feed its own person
 # set to Full, as a medication reminder's name (#1570); never a dose, an amount or an instruction
+_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f]")
 FEED = {"generic": "Sanguity refill",
         "full": "Supply: {name}, counted to {day}",
         "desc": "Remind me, set on a medication's supply in Sanguity: its count is running low. Details are in Sanguity."}
@@ -444,9 +445,10 @@ def remind_day(e, today):
 
 def feed_said(e, full):
     """A count()'s event summary: FEED's generic words, or in a Full feed its name (direction controls left out, spaces
-    one, as med_supply keeps a name) and its end day."""
+    one, as med_supply keeps a name; and control characters, which an imported file's name may hold and an iCalendar
+    text may not) and its end day."""
     from . import bidi
-    name = " ".join(bidi.strip(str(e.get("name") or "")).split())
+    name = " ".join(_CONTROL.sub(lambda c: " " if c.group().isspace() else "", bidi.strip(str(e.get("name") or ""))).split())
     return FEED["full"].format(name=name, day=e["end"]) if full and name else FEED["generic"]
 
 
