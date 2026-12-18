@@ -684,3 +684,64 @@ function prepVisitPart(e) {
   prepRead(true).then(view => { if (at === drawerNow() && box.isConnected) draw(view); }, () => {});
   return box;
 }
+
+/* ---- an appointment no longer in the records (visit-prep 7b, §5.5): its view in the drawer, from Up next's row. What
+   its prep holds, read only; Move to another appointment (PUT …/prep/{id} {appt_ident}: one to come with no prep of its
+   own), Keep as it is (nothing sent: the drawer closes, the row stays till its day) and Remove (DELETE …/prep/{id},
+   asked first); moving and removing an owner's or editor's, as the server has them. Read anew, whole, as it opens (GET
+   …/prep: a result's reference as the kept records have it, never put together; Up next's light read has none) */
+function prepMissingOpen(id, o = {}) {
+  if (drawerHeld(prepMissingOpen, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  state.selEv = null;
+  const was = PREP?.pid === PROFILE?.id ? PREP.view.preps?.find(x => x.id === id) : null, a = was?.appt || {};
+  const body = drawerHead("visit", a.title || "Appointment", prepApptDay(a) ? `Not in the records · ${upWhen(a)}` : "Not in the records");
+  const sect = el("section", {class: "prep prep-missing", "data-state": "loading"}, drawerSect(PREP_MISSING), drawerSkeleton()), at = drawerNow();
+  body.append(...present(drawerFacts([["With", a.who], ["Where", a.where]], "facts")), sect);
+  showDrawer();
+  prepRead().then(() => { if (at === drawerNow() && sect.isConnected) prepMissingDraw(sect, id, o); }, err => {
+    if (at !== drawerNow() || !sect.isConnected) return;
+    const msg = el("p", {class: "hint prep-msg", role: "status"});
+    sect.replaceChildren(drawerSect(PREP_MISSING), msg); sect.dataset.state = "failed";
+    sayIn(msg, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true);
+  });
+}
+/* the missing view from PREP.view; o.focus: a selector in it ("head": its heading); o.say, o.bad: said on its line.
+   Gone, or no longer missing (back in the records, or its day passed): its heading and why, nothing to choose */
+function prepMissingDraw(sect, id, o = {}) {
+  const view = PREP.view, p = view.preps?.find(x => x.id === id), editor = view.role !== "viewer";
+  const msg = el("p", {class: "hint prep-msg", role: "status"}), head = () => { const h = sect.querySelector("h4"); h.tabIndex = -1; h.focus(); };
+  sect.dataset.state = "ready";
+  if (!p || p.status !== "missing") {
+    sect.replaceChildren(drawerSect("Visit prep"), msg);
+    head(); sayIn(msg, o.say || (p ? PREP_NOT_MISSING : PREP_GONE), !p || !!o.bad);
+    return msg;
+  }
+  let n = 0;
+  const items = p.items || [], rows = items.map(i => el("li", {class: "prep-item", "data-item": i.id},
+    el("span", {class: "prep-what", text: i.kind === "question" ? `${++n}. ${i.text}` : i.kind === "note" ? `Note: ${i.text}` : prepRefLine(i)}),
+    ...present(PREP_REF[i.kind] && i.text ? el("span", {class: "prep-own", text: i.text}) : null),
+    el("span", {class: "prep-who", text: i.private ? "Only me" : `Shared · ${i.by}`})));
+  const btns = el("div", {class: "btns prep-adds"},
+    el("button", {class: "btn", type: "button", "data-prep-keep": "", text: "Keep as it is",
+      onclick: () => closeDrawer({after: shut => { if (shut) announce("Kept as it is."); }})}),   // (owner, 2026-12-18: nothing sent, the row stays till its day)
+    ...present(editor ? el("button", {class: "btn danger needs-server", type: "button", "data-prep-drop": "", text: "Remove",
+      onclick: () => PREP_AT.guard(() => prepDrop(sect, p, msg))}) : null));
+  sect.replaceChildren(drawerSect(PREP_MISSING, prepCounts(items) || null), el("p", {class: "hint", text: PREP_MISSING_WHY}),
+    ...present(rows.length ? el("ul", {class: "prep-list"}, ...rows) : null), ...PREP_AT.under(items),
+    ...present(editor ? prepMovePart(sect, p, msg) : null), btns,
+    ...present(editor ? null : el("p", {class: "hint", text: PREP_MISSING_VIEWER})), msg);
+  if (o.focus === "head") head();
+  else if (o.focus) sect.querySelector(o.focus)?.focus();
+  if (o.say) sayIn(msg, o.say, !!o.bad);
+  return msg;
+}
+/* Move to another appointment: a select of those to come with no visit prep of their own (prepMoveTo; outside any
+   form: choosing isn't typing, the drawer's guard counts none), its Move button; with none, why */
+function prepMovePart(sect, p, msg) {
+  const up = upFrom(zToday()), to = prepMoveTo(PREP.view, up), id = `prep-move-${uidNext()}`;
+  if (!to.length) return el("p", {class: "hint", text: up.length ? PREP_ALL_HAVE : PREP_NO_MOVE});
+  const sel = el("select", {id, "data-prep-move-to": ""}, el("option", {value: "", text: "Choose an appointment"}),
+    ...to.map(u => el("option", {value: prepIdent(u), text: prepMoveOption(u)})));
+  return el("div", {class: "prep-move"}, el("label", {for: id, text: "Move to another appointment"}), sel,
+    el("button", {class: "btn needs-server", type: "button", "data-prep-move": "", text: "Move", onclick: () => PREP_AT.guard(() => prepMove(sect, p, sel, msg))}));
+}
