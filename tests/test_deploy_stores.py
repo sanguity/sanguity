@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORES = os.path.join(ROOT, "deploy", "stores.py")
 
 try:
-    import yaml  # noqa: F401
+    import yaml
     HAVE_YAML = True
 except ImportError:
     HAVE_YAML = False
@@ -97,6 +97,77 @@ class StoreFile(Base):
                 self.assertEqual(len(got), 1, got)
                 self.assertIn(said, got[0])
                 self.assertTrue(got[0].startswith("deploy/store.yaml: "), got[0])
+
+
+XML = ('<?xml version="1.0"?>\n<Container version="2">\n  <Name>A</Name>\n  <Icon>i</Icon>\n  <Screenshot>s1</Screenshot>\n'
+       '  <Requires/>\n  <Config Name="D" Target="/data" Default="x" Description="old" Type="Path">x</Config>\n</Container>\n')
+
+
+class Splice(Base):
+    """A value set in place: the key's own text replaced, every other byte as it was."""
+
+    def test_a_scalar_is_replaced_and_nothing_else(self):
+        self.assertEqual(self.s.yaml_put("a: 1  # one\nb:\n  c: old words\n  d: [x]\n# end\n", ["b", "c"], "new: words"),
+                         "a: 1  # one\nb:\n  c: 'new: words'\n  d: [x]\n# end\n")
+
+    def test_a_block_scalar_and_what_follows_it(self):
+        block = "x:\n  en_US: |\n    one\n\n    two\n  tips: t\n"
+        got = self.s.yaml_put(block, ["x", "en_US"], "p\n\nq\n")
+        self.assertEqual(got, "x:\n  en_US: |\n    p\n\n    q\n  tips: t\n")
+        got = self.s.yaml_put(got, ["x", "en_US"], "r")
+        self.assertEqual(got, "x:\n  en_US: r\n  tips: t\n")
+        self.assertEqual(self.s.yaml_put(got, ["x", "en_US"], "one\n\ntwo\n"), block)
+
+    def test_a_list_keeps_its_indentation(self):
+        self.assertEqual(self.s.yaml_put("k:\n  l:\n    - a\n    - b\n\n  m: 1\n", ["k", "l"], ["c"]),
+                         "k:\n  l:\n    - c\n\n  m: 1\n")
+
+    def test_a_missing_key_goes_after_its_sibling_or_last(self):
+        self.assertEqual(self.s.yaml_put("s:\n  label: L\n  schema: {}\n", ["s", "description"], "D", after="label"),
+                         "s:\n  label: L\n  description: D\n  schema: {}\n")
+        self.assertEqual(self.s.yaml_put("svc:\n  a: 1\n  b:\n    - x   # c\n\nnext: 2\n", ["svc", "x-casaos"],
+                                         {"envs": [{"container": "TZ", "description": {"en_US": "T."}}]}),
+                         "svc:\n  a: 1\n  b:\n    - x   # c\n  x-casaos:\n    envs:\n      - container: TZ\n        description:\n"
+                         "          en_US: T.\n\nnext: 2\n")
+
+    def test_a_list_item_by_its_variable(self):
+        text = "questions:\n  - variable: TZ\n    description: old\n  - variable: x\n    description: y\n"
+        got = self.s.yaml_put(text, ["questions", {"variable": "TZ"}, "description"], "new")
+        self.assertEqual(got, text.replace("old", "new"))
+        doc = yaml.safe_load(got)
+        self.assertEqual(self.s.yaml_get(doc, ["questions", {"variable": "TZ"}, "description"]), "new")
+        self.assertEqual(self.s.yaml_get(doc, ["questions", {"variable": "x"}, "description"]), "y")
+        self.assertIsNone(self.s.yaml_get(doc, ["questions", {"variable": "nope"}, "description"]))
+        self.assertIsNone(self.s.yaml_get(doc, ["questions", {"variable": "x"}, "label"]))
+
+    def test_xml_text_list_and_attribute(self):
+        def same_but(got, *changed):
+            """Every line of XML but those changed is in got, unchanged and in order."""
+            kept = [l for l in XML.splitlines() if not any(c in l for c in changed)]
+            self.assertEqual([l for l in got.splitlines() if l in kept], kept)
+
+        got = self.s.xml_put(XML, ("xml-text", "Requires"), "a & b")
+        self.assertIn("  <Requires>a &amp; b</Requires>\n", got)
+        self.assertEqual(self.s.xml_get(got, ("xml-text", "Requires")), "a & b")
+        same_but(got, "<Requires")
+        self.assertEqual(got.replace("  <Requires>a &amp; b</Requires>\n", "  <Requires/>\n"), XML)
+
+        got = self.s.xml_put(XML, ("xml-list", "Screenshot", "Icon"), ["u1", "u2"])
+        self.assertEqual(got, XML.replace("  <Screenshot>s1</Screenshot>\n",
+                                          "  <Screenshot>u1</Screenshot>\n  <Screenshot>u2</Screenshot>\n"))
+        self.assertEqual(self.s.xml_get(got, ("xml-list", "Screenshot", "Icon")), ["u1", "u2"])
+
+        got = self.s.xml_put(XML, ("xml-attr", "/data", "Description"), "S > here")
+        self.assertEqual(got, XML.replace('Description="old"', 'Description="S &gt; here"'))
+        self.assertEqual(self.s.xml_get(got, ("xml-attr", "/data", "Description")), "S > here")
+
+    def test_what_isnt_there_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "nope"):
+            self.s.yaml_put("a:\n  b: 1\n", ["nope", "b"], "x")
+        with self.assertRaisesRegex(ValueError, "Overview"):
+            self.s.xml_put(XML, ("xml-text", "Overview"), "x")
+        with self.assertRaisesRegex(ValueError, "/backups"):
+            self.s.xml_put(XML, ("xml-attr", "/backups", "Description"), "x")
 
 
 if __name__ == "__main__":

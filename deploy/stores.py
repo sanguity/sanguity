@@ -153,3 +153,145 @@ def problems(store, root=ROOT):
                     out.append(f"{STORE}: stores.{s}.descriptions: {key} isn't a folder, port or variable store.yaml "
                                "has words for")
     return out
+
+
+# ---------------------------------------------------------------- setting a value in place
+
+class _Dumper(yaml.SafeDumper):   # lists indented under their key, as the CasaOS and TrueNAS files have them
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, False)
+
+
+_Dumper.add_representer(str, lambda d, s: d.represent_scalar("tag:yaml.org,2002:str", s, style="|" if "\n" in s else None))
+
+
+def _emit(key, value, column):
+    """`key: value` as YAML, its lines after the first indented to column, without its last line break."""
+    lines = yaml.dump({key: value}, Dumper=_Dumper, sort_keys=False, default_flow_style=False, allow_unicode=True,
+                      width=10**9).rstrip("\n").split("\n")
+    return "\n".join([lines[0]] + [" " * column + l if l else l for l in lines[1:]])
+
+
+def _end(text, node):
+    """Where node's text ends: a scalar's end (a block scalar's last line, its line break and the blank lines after
+    it not), a flow collection's closing bracket, or a block collection's last value's."""
+    if isinstance(node, yaml.ScalarNode):
+        if node.style in ("|", ">"):
+            s = node.start_mark.index
+            return s + len(text[s:node.end_mark.index].rstrip())
+        return node.end_mark.index
+    if node.flow_style or not node.value:
+        return node.end_mark.index
+    last = node.value[-1]
+    return _end(text, last[1] if isinstance(node, yaml.MappingNode) else last)
+
+
+def _say(step):
+    return f"{{variable: {step['variable']}}}" if isinstance(step, dict) else str(step)
+
+
+def _find(node, step, path):
+    """(key node, value node) of step in node: a str step is a mapping's key, {"variable": v} the list item whose
+    variable is v (its key node None). A mapping without the key gives (None, None); a list without the item, or a node
+    of another kind, raises ValueError."""
+    if isinstance(step, dict):
+        if isinstance(node, yaml.SequenceNode):
+            for item in node.value:
+                if isinstance(item, yaml.MappingNode) and any(
+                        k.value == "variable" and isinstance(v, yaml.ScalarNode) and v.value == step["variable"]
+                        for k, v in item.value):
+                    return None, item
+        raise ValueError(f"{'.'.join(map(_say, path))} isn't there")
+    if not isinstance(node, yaml.MappingNode):
+        raise ValueError(f"{'.'.join(map(_say, path))} isn't a mapping")
+    for k, v in node.value:
+        if isinstance(k, yaml.ScalarNode) and k.value == step:
+            return k, v
+    return None, None
+
+
+def yaml_put(text, path, value, after=None):
+    """text with the value at path (mapping keys, or {"variable": v} for a list's item) set to value, every other byte
+    as it was. A key that isn't there is added: after the key named after if the mapping has it, else after the
+    mapping's last; one whose mapping isn't there raises ValueError, naming it."""
+    if not isinstance(path[-1], str):
+        raise ValueError(f"{'.'.join(map(_say, path))} doesn't end in a key")
+    node = yaml.compose(text)
+    for i, step in enumerate(path[:-1]):
+        _, node = _find(node, step, path[:i + 1])
+        if node is None:
+            raise ValueError(f"{'.'.join(map(_say, path[:i + 1]))} isn't there")
+    k, v = _find(node, path[-1], path)
+    if k is not None:
+        return text[:k.start_mark.index] + _emit(path[-1], value, k.start_mark.column) + text[_end(text, v):]
+    if node.flow_style or not node.value:
+        raise ValueError(f"{'.'.join(map(_say, path[:-1]))} is a mapping on one line: {path[-1]} can't be added to it")
+    anchor = next((v for k, v in node.value if after is not None and k.value == after), node.value[-1][1])
+    at = text.find("\n", _end(text, anchor))
+    at = len(text) if at < 0 else at
+    column = node.value[0][0].start_mark.column   # the mapping's own keys'
+    return text[:at] + "\n" + " " * column + _emit(path[-1], value, column) + text[at:]
+
+
+def yaml_get(doc, path):
+    """The value at path in a loaded document (as yaml_put's path), or None if it isn't there."""
+    for step in path:
+        if isinstance(step, dict):
+            doc = next((x for x in doc if isinstance(x, dict) and x.get("variable") == step["variable"]), None) \
+                if isinstance(doc, list) else None
+        else:
+            doc = doc.get(step) if isinstance(doc, dict) else None
+        if doc is None:
+            return None
+    return doc
+
+
+CONFIG_TAG = r"<Config\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"   # a Config's start tag (a quoted > doesn't end it)
+
+
+def xml_put(text, where, value):
+    """Unraid's template with one field set in place, every other byte as it was:
+    ("xml-text", tag) an element's text; ("xml-list", tag, after) one element per value, each on its own line after
+    the after element's; ("xml-attr", target, attr) the attribute of the Config whose Target is target. Raises
+    ValueError, naming it, if the element (or the after element, or the Config) isn't there."""
+    kind = where[0]
+    if kind == "xml-text":
+        tag = where[1]
+        out, n = re.subn(rf"<{tag}\s*/>|<{tag}>.*?</{tag}>", lambda m: f"<{tag}>{escape(value)}</{tag}>", text, count=1,
+                         flags=re.S)
+        if not n:
+            raise ValueError(f"<{tag}> isn't there")
+        return out
+    if kind == "xml-list":
+        tag, after = where[1], where[2]
+        text = re.sub(rf"^[ \t]*(?:<{tag}>.*?</{tag}>|<{tag}\s*/>)[ \t]*\n", "", text, flags=re.M)
+        m = re.search(rf"^([ \t]*)<{after}\b.*\n", text, flags=re.M)
+        if not m:
+            raise ValueError(f"<{after}> isn't there")
+        lines = "".join(f"{m.group(1)}<{tag}>{escape(v)}</{tag}>\n" for v in value)
+        return text[:m.end()] + lines + text[m.end():]
+    if kind == "xml-attr":
+        target, attr = where[1], where[2]
+        for m in re.finditer(CONFIG_TAG, text):
+            start = m.group(0)
+            if not re.search(rf"\sTarget=(\"{re.escape(target)}\"|'{re.escape(target)}')", start):
+                continue
+            new, n = re.subn(rf"(\s{attr}=)(\"[^\"]*\"|'[^']*')", lambda a: a.group(1) + quoteattr(value), start, count=1)
+            if not n:   # not there yet: after the Target
+                new = re.sub(r"(\sTarget=(?:\"[^\"]*\"|'[^']*'))", lambda a: f"{a.group(1)} {attr}={quoteattr(value)}", start,
+                             count=1)
+            return text[:m.start()] + new + text[m.end():]
+        raise ValueError(f"no Config's Target is {target}")
+    raise ValueError(f"not an XML field: {where!r}")
+
+
+def xml_get(text, where):
+    """The value xml_put sets, read back with ElementTree (None if it isn't there)."""
+    root = ET.fromstring(text.encode())
+    if where[0] == "xml-text":
+        e = root.find(where[1])
+        return None if e is None else (e.text or "")
+    if where[0] == "xml-list":
+        return [e.text or "" for e in root.findall(where[1])]
+    c = next((c for c in root.findall("Config") if c.get("Target") == where[1]), None)
+    return None if c is None else c.get(where[2])
