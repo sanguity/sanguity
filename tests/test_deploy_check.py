@@ -420,5 +420,62 @@ class TrueNASCatalog(unittest.TestCase):
                 self.assertIn(said, got[0])
 
 
+FIRST_STEPS = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs "
+               "of the app container (Apps, Sanguity, Workloads), and in setup-code.txt in the Sanguity Data Storage. Keep a copy "
+               "of the Sanguity Encryption Key Storage somewhere other than the data and its backups: without it, the records "
+               "can't be read.")
+NET = "ix-internal-sanguity-net"
+
+
+class TrueNASRendered(unittest.TestCase):
+    """(#1758) The TrueNAS app as the library renders it: setup runs once on no network (setup_as_helper), app, web and
+    receiver share one internal network of the app's and no other, and the notes say where the setup code is."""
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+
+    def good(self):
+        return {"services": {"setup": {"restart": "on-failure:1", "network_mode": "none"},
+                             **{n: {"restart": "unless-stopped", "networks": {NET: {}}} for n in ("app", "web", "receiver")}},
+                "networks": {NET: {"name": NET}}, "x-notes": "# Sanguity\n\n## Info\n\n- " + FIRST_STEPS + "\n"}
+
+    def failed(self, change=None):
+        rendered = self.good()
+        if change:
+            change(rendered)
+        del self.check.failed[:], self.check.passed[:]
+        self.check.truenas_rendered("truenas (x.yaml)", rendered)
+        self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+        return list(self.check.failed)
+
+    def test_as_rendered(self):
+        self.assertEqual(self.failed(), [])
+
+    def test_each_mistake_fails_alone(self):
+        def svc(name, **kw):
+            return lambda r: r["services"][name].update(kw)
+
+        cases = [
+            ("setup runs once", svc("setup", restart="unless-stopped")),
+            ("setup runs once", lambda r: r["services"]["setup"].pop("network_mode")),
+            ("setup runs once", svc("setup", network_mode="host")),
+            ("one internal network", svc("web", networks={})),
+            ("one internal network", svc("receiver", networks={"other": {}})),
+            ("one internal network", lambda r: [svc(n, networks={NET: {}, "other": {}})(r) for n in ("app", "web", "receiver")]),
+            ("one internal network", lambda r: r.update(networks={})),
+            ("one internal network", lambda r: [svc(n, networks={"bridge": {}})(r) for n in ("app", "web", "receiver")]),
+            ("setup code", lambda r: r.update({"x-notes": "# Sanguity\n"})),
+        ]
+        for said, change in cases:
+            with self.subTest(said):
+                got = self.failed(change)
+                self.assertEqual(len(got), 1, got)
+                self.assertIn(said, got[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -809,7 +809,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.templates == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15   # (#1758) TrueNAS's metadata check renders the app twice more, in their container
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -827,12 +827,22 @@ jobs:
         run: |
           git init -q /tmp/truenas-apps && cd /tmp/truenas-apps
           git remote add origin https://github.com/truenas/apps.git
-          git sparse-checkout set library
+          git sparse-checkout set --no-cone '/library/' '/.github/scripts/' '/ix-dev/*/*/questions.yaml' '/ix-dev/community/sanguity/'
           git fetch -q --depth 1 --filter=blob:none origin ef9dc240c675c15aa0640cbf724453271f51a9e3
           git checkout -q FETCH_HEAD
 
       - name: Templates match compose.release.yaml, and the TrueNAS app renders
         run: /usr/bin/python3 -I deploy/check.py --truenas-lib /tmp/truenas-apps/library
+
+      # Their scripts import their siblings (common, prepare_libs), which -I would hide. Nothing is pushed: the clone is
+      # this runner's own, and git add only lets their check (a git diff) see the copy
+      - name: (#1758) TrueNAS's own checks at that commit find nothing to change in the app's metadata, and no default port taken
+        working-directory: /tmp/truenas-apps
+        run: |
+          cp -r "$GITHUB_WORKSPACE/deploy/truenas/sanguity" ix-dev/community/sanguity
+          git add ix-dev/community/sanguity
+          /usr/bin/python3 .github/scripts/check_metadata.py --train community --app sanguity
+          /usr/bin/python3 .github/scripts/port_validation.py
 
       - name: (#1195) The version check as release.yml runs it, a prerelease tag's included
         run: /usr/bin/python3 -I tests/test_deploy_check.py

@@ -340,6 +340,26 @@ class TrueNAS(Base):
         with open(os.path.join(ROOT, TRUENAS, "templates", "docker-compose.yaml"), encoding="utf-8") as f:
             self.assertIn('{% do tpl.notes.add_info("' + FIRST_STEPS_TRUENAS + '") %}\n', f.read())
 
+    def test_what_generate_metadata_writes(self):
+        """(#1758) app.yaml and item.yaml are as TrueNAS's generate_metadata.py writes them (check.yml's templates job runs
+        their check_metadata.py on a copy): its form (write_yaml: the file's own key order, folded at 80), and its own
+        fields for this app: a context for each long-running container (setup and permissions restart on failure
+        only), no risk, no capability, the library's hash, TrueNAS as maintainer."""
+        for name in ("app.yaml", "item.yaml"):
+            with open(os.path.join(ROOT, TRUENAS, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertEqual(text, yaml.dump(yaml.safe_load(text), default_flow_style=False, sort_keys=False), name)
+        app = yaml.safe_load(read(ROOT, TRUENAS + "app.yaml"))
+        self.assertEqual(app["run_as_context"], [
+            {"description": f"Container [{c}] can run as any non-root user and group.", "gid": 568,
+             "group_name": "Host group is [apps]", "uid": 568, "user_name": "Host user is [apps]"} for c in ("app", "receiver", "web")])
+        self.assertEqual((app["risks"], app["capabilities"], app["host_mounts"]), ([], [], []))
+        self.assertEqual(list(app).index("risks"), list(app).index("name") + 1, "where a sorted file has it")
+        self.assertEqual(app["maintainers"], [{"email": "dev@truenas.com", "name": "truenas", "url": "https://www.truenas.com/"}])
+        self.assertEqual((app["app_version"], app["version"], app["train"], app["name"]),
+                         (self.s.yaml_get(yaml.safe_load(read(ROOT, TRUENAS + "ix_values.yaml")), ["images", "image", "tag"]),
+                          "1.0.0", "community", "sanguity"))
+
     def test_the_repos_truenas_files_say_it(self):
         self.assertEqual([p for p in self.s.check(ROOT) if "deploy/truenas/" in p], [])
 

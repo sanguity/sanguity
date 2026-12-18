@@ -710,6 +710,22 @@ def truenas_conventions(app, item, questions, template, test_values):
           joined == TRUENAS_SERVICES, sorted(joined))
 
 
+def truenas_rendered(label, rendered):
+    """(#1758) As TrueNAS's library renders the app: setup runs once on no network, app, web and receiver share one
+    internal network of the app's, and its notes say where the setup code is."""
+    services = rendered.get("services") or {}
+    setup = services.get("setup") or {}
+    check(f"{label}: setup runs once, on no network (setup_as_helper) (#1758)",
+          setup.get("restart") == "on-failure:1" and setup.get("network_mode") == "none",
+          (setup.get("restart"), setup.get("network_mode")))
+    nets = {n: sorted((services.get(n) or {}).get("networks") or []) for n in sorted(TRUENAS_SERVICES)}
+    shared = {tuple(v) for v in nets.values()}
+    name = next(iter(shared))[0] if len(shared) == 1 and len(next(iter(shared))) == 1 else ""
+    check(f"{label}: app, web and receiver share one internal network of the app's, and no other (#1758)",
+          name.startswith("ix-internal-") and name in (rendered.get("networks") or {}), nets)
+    check(f"{label}: the notes say where the setup code is (#1758)", "setup-code.txt" in str(rendered.get("x-notes", "")))
+
+
 def truenas(want, lib_dir):
     app_dir = os.path.join(HERE, "truenas", "sanguity")
     files = {}
@@ -785,6 +801,7 @@ def truenas(want, lib_dir):
         tv = load_yaml(os.path.join(app_dir, "templates", "test_values", t))
         app_env = env_of(rendered["services"]["app"])
         container_only(f"truenas ({t})", rendered["services"], None)
+        truenas_rendered(f"truenas ({t})", rendered)
         ports = {p["published"] for s in rendered["services"].values() for p in s.get("ports", [])}
         want_ports = {tv["network"][k]["port_number"] for k in ("web_port", "receiver_port", "https_port")
                       if tv["network"].get(k, {}).get("bind_mode", "published") == "published"}

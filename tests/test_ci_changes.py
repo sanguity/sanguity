@@ -702,6 +702,20 @@ class TemplatesJob(unittest.TestCase):
         # owner OK 2026-12-18 (#1758 Q1): was 4dda8857, library 2.3.19's
         self.assertIn("git fetch -q --depth 1 --filter=blob:none origin ef9dc240c675c15aa0640cbf724453271f51a9e3", runs)
 
+    def test_it_runs_truenas_own_checks(self):
+        """(#1758) TrueNAS's own metadata check finds nothing to change in a copy of the app at the pinned commit, and its
+        port check no default taken; the job has time for their renders."""
+        job = workflow()["jobs"]["templates"]
+        runs = "\n".join(str(st.get("run", "")) for st in job["steps"])
+        self.assertIn("'/ix-dev/*/*/questions.yaml' '/ix-dev/community/sanguity/'", runs)
+        self.assertIn("/usr/bin/python3 .github/scripts/check_metadata.py --train community --app sanguity", runs)
+        self.assertIn("/usr/bin/python3 .github/scripts/port_validation.py", runs)
+        step = next(st for st in job["steps"] if "check_metadata.py" in str(st.get("run", "")))
+        self.assertEqual(step.get("working-directory"), "/tmp/truenas-apps")
+        self.assertNotIn("push", step["run"])
+        self.assertEqual(job.get("permissions", workflow().get("permissions")), {"contents": "read"})
+        self.assertEqual(job["timeout-minutes"], 15)
+
 
 class UpdaterJob(unittest.TestCase):
     """(#1598, design §7 path 1) The updater job: an install of 9.0.0 with the updater, updated by Update now to 9.0.1,
