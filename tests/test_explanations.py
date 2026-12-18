@@ -85,18 +85,14 @@ _ADAM_ONLY = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page de
 NO_EXPLANATION |= {k: _ADAM_ONLY for k in ("Antithrombin Activity", "2955-3", "2828-2")}
 # lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it
 KNOWN_MISSING = {
-    "10334-1",
     "11253-2",
     "13967-5",
     "14334-7",
     "1504-0",
     "17849-1",
     "1884-6",
-    "1952-1",
-    "2039-6",
     "20447-9",
     "20507-0",
-    "21198-7",
     "2132-9",
     "2142-8",
     "2243-4",
@@ -134,7 +130,6 @@ KNOWN_MISSING = {
     "5385-0",
     "56888-1",
     "6687-8",
-    "69380-4",
     "6948-4",
     "6968-2",
     "6969-0",
