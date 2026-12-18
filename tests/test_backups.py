@@ -1734,8 +1734,24 @@ class Backups(unittest.TestCase):
             con.execute("INSERT INTO summary_drafts(profile_id, user_id, sealed, changed) VALUES(?, ?, ?, 7)",
                         (pid, uid[n], crypto.enc(json.dumps(text))))
         con.execute("DELETE FROM visit_prep_items WHERE profile_id=? AND private_to IN (?, ?)", (pid, uid["val"], uid["lee"]))
-        for t in re.findall(r"CREATE TABLE (\w+)", "".join(dbm.SCHEMA[68:])):   # nor the tables later steps make (step OFF's, #156)
-            con.execute(f'DROP TABLE "{t}"')
+        # nor what later steps made: their tables (step OFF's, #156), never one schema 67 has (step LOOK makes edits again
+        # under another name, gone by then, and makes it again on the way up, #1671); their indexes, then their columns
+        # (step SHR's internet, #1339; DOC-3's rules_run, #1402)
+        at67 = sqlite3.connect(":memory:")
+        for sql in dbm.SCHEMA[:67]:
+            at67.executescript(sql)
+        had = {n for (n,) in at67.execute("SELECT name FROM sqlite_master")}
+        at67.close()
+        later = "".join(dbm.SCHEMA[68:])
+        for t in re.findall(r"CREATE TABLE (\w+)", later):
+            if t not in had:
+                con.execute(f'DROP TABLE IF EXISTS "{t}"')
+        for i in re.findall(r"CREATE (?:UNIQUE )?INDEX (\w+)", later):
+            if i not in had:
+                con.execute(f'DROP INDEX IF EXISTS "{i}"')
+        for t, c in re.findall(r"ALTER TABLE (\w+) ADD COLUMN (\w+)", later):
+            if t in had:
+                con.execute(f'ALTER TABLE "{t}" DROP COLUMN "{c}"')
         con.execute("PRAGMA user_version=67")
         con.close()
         old = read(dbp)
