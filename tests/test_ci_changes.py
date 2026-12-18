@@ -716,6 +716,14 @@ class UpdaterJob(unittest.TestCase):
             self.assertRegex(line, r"\|\| \{ echo .+; exit 1; \}$")
         dump = [st for st in job["steps"] if st.get("if") == "failure()"]
         self.assertTrue(dump and "docker compose logs" in dump[0]["run"])
+        # the dump goes on past a line that fails, so each shows what it can
+        self.assertRegex(dump[0]["run"], r"^set \+e +# weakened: ")
+        self.assertNotIn("|| true", dump[0]["run"])
+        # the wait for the updater on 9.0.1 asks again after an exec that fails
+        waits = [line.strip() for r in runs for line in r.splitlines() if line.strip().startswith("v=$(")]
+        self.assertTrue(waits)
+        for line in waits:
+            self.assertTrue(line.endswith(' || v=""'), line)
         last = job["steps"][-1]
         self.assertEqual(last.get("if"), "always()")
         self.assertIn("docker compose down -v", last["run"])

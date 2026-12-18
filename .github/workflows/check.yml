@@ -1250,7 +1250,7 @@ jobs:
           python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
           v=""
           for i in $(seq 1 60); do
-            v=$(docker compose exec -T app python3 -c "from server import updater; h = updater.heartbeat(); print(h and h['updater'])")
+            v=$(docker compose exec -T app python3 -c "from server import updater; h = updater.heartbeat(); print(h and h['updater'])") || v=""
             [ "$v" = 9.0.1 ] && break; sleep 5
           done
           [ "$v" = 9.0.1 ] || { echo "the updater says $v"; exit 1; }
@@ -1271,11 +1271,12 @@ jobs:
       - name: Show the containers, their logs and the mailbox
         if: failure()
         run: |
+          set +e   # weakened: a dump after a failure; each line shows what it can, a file or container missing is part of what it shows
           cd "$RUNNER_TEMP/install"
           docker compose ps -a; docker ps -a
           docker compose logs --no-color
-          cat "$RUNNER_TEMP/updater-before.log" || true   # weakened: a dump after a failure; a log never written mustn't hide the rest
-          ls -la data/updater; cat data/updater/status.json data/updater/heartbeat.json || true   # weakened: a dump after a failure; a file missing is part of what it shows
+          cat "$RUNNER_TEMP/updater-before.log"
+          ls -la data/updater; cat data/updater/status.json data/updater/heartbeat.json
 
       - name: Stop and remove
         if: always()
