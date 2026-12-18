@@ -414,6 +414,60 @@ class Upload(unittest.TestCase):
         self.assertEqual([slot for slot, _, _ in self.queued()], ["7"])
         self.assertEqual(self.post(b, **{"X-Signature": "sha256=" + "0" * 64}), 401)
 
+    def signed_post(self, b):
+        return self.post(b, **{"X-Signature": "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()})
+
+    def test_a_signed_body_that_isnt_json_as_the_protocol_reads_it_is_refused_and_not_kept(self):   # #1701: R29, R39, R42
+        """The Life Dashboard Protocol's strict JSON: a signed body with what JSON doesn't have, a number no double holds,
+        half a surrogate pair, nesting past 64 levels, a name twice or no object at all is answered 400, and nothing of
+        it is archived or folded in."""
+        self.queued()
+        day = '"daily_totals":[{"date":"2024-03-09","steps":%s}]'
+        bad = {
+            "NaN": '{"source":"health_connect",%s}' % (day % "NaN"),
+            "Infinity": '{"source":"health_connect",%s}' % (day % "-Infinity"),
+            "a number no double holds": '{"source":"health_connect",%s}' % (day % "1e400"),
+            "a whole number no double holds": '{"source":"health_connect",%s}' % (day % ("1" + "0" * 400)),
+            "half a surrogate pair in a value": '{"source":"health_connect","note":"\\ud800",%s}' % (day % "10"),
+            "half a surrogate pair in a name": '{"\\udfc3":1,"source":"health_connect",%s}' % (day % "10"),
+            "nested 65 levels": '{"source":"health_connect","deep":%s%s,%s}' % ("[" * 64, "]" * 64, day % "10"),
+            "nested ten thousand levels": '{"source":"health_connect","deep":%s%s}' % ("[" * 10000, "]" * 10000),
+            "a name twice": '{"source":"health_connect",%s,%s}' % (day % "10", day % "20"),
+            "a name twice, once written with an escape": '{"source":"health_connect","\\u0073ource":"x",%s}' % (day % "10"),
+            "a name twice, two levels down": '{"source":"health_connect","daily_totals":[{"date":"2024-03-09","steps":1,"steps":2}]}',
+            "not an object": '[{"source":"health_connect"}]',
+        }
+        before = len(rx.raw_files("7"))
+        for what, text in bad.items():
+            with self.subTest(what):
+                self.assertEqual(self.signed_post(text.encode()), 400)
+        self.assertEqual(self.signed_post(b'{"source":"health_connect","note":"\xff"}'), 400, "bytes that aren't UTF-8")
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+
+    def test_a_signed_body_the_protocol_reads_is_kept(self):   # #1701: R29, R39
+        """At the edge of what it refuses: 64 levels, brackets in a string, a surrogate pair written as two escapes, a
+        byte order mark in front, a whole number past 2^53 that a double holds."""
+        self.queued()
+        day = '"daily_totals":[{"date":"2024-03-09","steps":10}]'
+        good = {
+            "nested 64 levels": '{"source":"health_connect","deep":%s%s,"text":"[[[[{{{{",%s}' % ("[" * 63, "]" * 63, day),
+            "a surrogate pair written as two escapes": '{"source":"health_connect","title":"run \\ud83c\\udfc3",%s}' % day,
+            "a byte order mark in front": '\ufeff{"source":"health_connect","x":1,%s}' % day,
+            "a whole number past 2^53": '{"source":"health_connect","big":%d,%s}' % (2 ** 60, day),
+        }
+        for what, text in good.items():
+            with self.subTest(what):
+                self.assertEqual(self.signed_post(text.encode()), 200)
+        self.assertEqual(len(self.queued()), len(good))
+
+    def test_a_health_auto_export_body_nested_past_the_parser_is_answered(self):   # #1701: R39
+        """A bearer upload is read as before, but one nested past what the parser can follow still gets an answer: it
+        stopped the request without one."""
+        b = ('{"data":{"metrics":%s%s}}' % ("[" * 10000, "]" * 10000)).encode()
+        self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 400)
+        self.assertEqual(self.queued(), [])
+
     def test_the_same_upload_sent_again_is_archived_once(self):   # #1481
         """A replayed upload (the phone's own retry, or a copy someone captured) is answered "ok", as it's kept already,
         and isn't archived or queued again; nor is one the profile's database has from before the receiver started."""

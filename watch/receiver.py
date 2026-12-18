@@ -369,6 +369,50 @@ def sequence(v):
     return int(v) if 0 <= v <= SEQ_MAX else None
 
 
+# (#1701) A signed upload as the Life Dashboard Protocol reads JSON (R29, R39, R42), before anything of it is kept
+MAX_DEPTH = 64   # arrays and objects inside each other, the upload's own object the first
+NOT_A_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*+"?|[^][{}"]+', re.DOTALL)   # a string (its brackets aren't levels), or no bracket
+
+
+def depth(text):
+    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed: the parser runs out
+    of stack on thousands. Counting stops past MAX_DEPTH."""
+    level = deepest = 0
+    for bracket in NOT_A_BRACKET.sub("", text):
+        level += 1 if bracket in "[{" else -1
+        deepest = max(deepest, level)
+        if deepest > MAX_DEPTH:
+            break
+    return deepest
+
+
+def strict_json(body):
+    """(#1701) A signed upload as the Life Dashboard Protocol reads it: a JSON object in UTF-8 (a byte order mark in
+    front skipped), nested at most MAX_DEPTH deep, without NaN or Infinity, a number no double holds, half a surrogate
+    pair or a name twice in one object. Else ValueError, and nothing of it is kept. Python's parser takes all of those."""
+    def refuse(*_):
+        raise ValueError("not JSON as the Life Dashboard Protocol reads it")
+
+    def finite(text):
+        v = float(text)
+        return v if math.isfinite(v) else refuse()
+
+    def whole(text):
+        v = int(text)   # (more than 4,300 digits: ValueError)
+        return v if abs(v) <= SEQ_MAX else finite(text)   # past 2^53, a double's: none holds a 1 and 400 zeros
+
+    def once(pairs):
+        d = dict(pairs)
+        return d if len(d) == len(pairs) else refuse()
+
+    text = body.decode("utf-8").removeprefix("\ufeff")
+    if depth(text) > MAX_DEPTH:
+        refuse()
+    p = json.loads(text, parse_constant=refuse, parse_float=finite, parse_int=whole, object_pairs_hook=once)
+    json.dumps(p, ensure_ascii=False).encode("utf-8")   # half a surrogate pair, in a name or a value: UnicodeEncodeError
+    return p if isinstance(p, dict) else refuse()
+
+
 DAY = re.compile(r"\d{4}-\d\d-\d\d")   # a daily total's date
 
 
@@ -2132,6 +2176,7 @@ class H(BaseHTTPRequestHandler):
 
     def _keep(self, slot, body, n, who):
         """An upload whose secret is right: read (a bearer one), its cycle records left out, archived and queued."""
+        signed = body is not None   # (#1701) signed, as the Life Dashboard Protocol sends; a bearer one is Health Auto Export's
         if body is None:   # (#1482) paced as an unchecked one is, as its read holds one of AUTH_READS
             try:
                 body = read_paced(self.connection, self.rfile, n, self.timeout)
@@ -2144,9 +2189,14 @@ class H(BaseHTTPRequestHandler):
             if body is None:   # it went before its body was all here
                 self.close_connection = True
                 return
+        if signed:
+            try:
+                strict_json(body)   # (#1701) nothing kept of a body that isn't JSON as the protocol reads it (R29, R39, R42)
+            except ValueError:
+                return self._send(400)
         try:   # cycle records left out unless this profile turned tracking on, before anything is kept (#183)
             body = cycle.keep(body, cycle_on(slot))
-        except ValueError:
+        except (ValueError, RecursionError):   # (#1701) not JSON, or nested past what the parser follows: answered (R39)
             return self._send(400)
         digest = hashlib.sha256(body).hexdigest()
         if not first_time(slot, digest):   # (#1481) sent before: kept already, or queued to be
