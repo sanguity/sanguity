@@ -399,6 +399,8 @@ class NamedApart(unittest.TestCase):
         self.assertTrue(si[0][1][1][2].startswith("92 mg per dL"), si)
         self.assertTrue(si[0][1][1][2].endswith("; you said it's the same unit as mg/dL"), si)
         self.assertNotIn("you said", si[0][1][0][2], "the chart's own results: as reported")
+        # a share link's page (share.js shPts): what the server said was reported, with no conversion of the page's own
+        self.assertEqual(page_js("ucOrig({}, {orig: {v: '131 g/L', own: true}})"), "131 g/L", "a share link's reported result: no uc, nothing more said")
         # the drawer's row of it (drawer.js rowOrig): what was reported, and the person's word
         with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
             fn = re.search(r"^function rowOrig\(.*?^}\n", f.read(), re.M | re.S).group(0)

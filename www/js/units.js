@@ -118,7 +118,7 @@ function ucSeries(s, uc) {
 function ucOrig(s, p) {
   const o = p && p.orig;
   if (!o) return s && !s.uc && p && p.said ? p.said : "";   // reported in another unit, its series not converted (saidApart)
-  return `${o.v}${o.own ? "" : " " + o.uc.from}${o.ref ? ", ref " + o.ref : ""}${o.uc.alias ? `; you said it's the same unit as ${o.uc.alias}` : ""}`;
+  return `${o.v}${o.own ? "" : " " + o.uc.from}${o.ref ? ", ref " + o.ref : ""}${o.uc?.alias ? `; you said it's the same unit as ${o.uc.alias}` : ""}`;   // (a share link's: no uc, share.js shPts)
 }
 /* the drawer's result rows' units as people write them (util-app.js unitSaid, #1103), after applyUnitsToRows: what's
    shown, and what was reported */
