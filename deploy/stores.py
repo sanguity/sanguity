@@ -793,7 +793,7 @@ def write(root=ROOT):
 
 # ---------------------------------------------------------------- the stores' files for a release (#1757)
 IMAGE = "ghcr.io/sanguity/sanguity"   # the image every template runs (release.yml's IMAGE)
-RELEASE = re.compile(r"\d+\.\d+\.\d+")   # a release's version: stores take releases only, no prerelease
+RELEASE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")   # a release's version: stores take releases only, no prerelease
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")   # an image index's digest, as docker/build-push-action reports it
 TRUENAS_TAG = ["images", "image", "tag"]   # ix_values.yaml: the app image's tag, which the catalog pins by digest
 # where the CasaOS AppStore serves an app's pictures: its own Apps/<Name>/ folder, through jsDelivr
@@ -804,8 +804,8 @@ UNRAID_FORUM = "https://forums.unraid.net/"   # a support thread there is also C
 
 def yaml_quote(text, path, value):
     """text with the one-line value at path set to value in double quotes, as TrueNAS's catalog writes an image tag,
-    every other byte as it was; ValueError, naming it, if it isn't there or value has a " or \\ or a line break."""
-    if re.search(r'["\\\n]', value):
+    every other byte as it was; ValueError, naming it, if it isn't there or value has a " or \\ or anything but printable ASCII."""
+    if re.search(r'["\\]|[^\x20-\x7e]', value):
         raise ValueError(f"{value!r} can't go in double quotes as it is")
     node = yaml.compose(text)
     for i, step in enumerate(path):
@@ -863,6 +863,7 @@ def _tar(folder, path):
     folders 0755."""
     def norm(t):
         t.uid = t.gid = 0
+        t.mtime = 0   # no clock in the tarball
         t.uname = t.gname = "root"
         t.mode = 0o755 if t.isdir() else 0o644
         return t

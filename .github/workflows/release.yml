@@ -29,6 +29,7 @@
 # re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it checks the pulls
 # again, writes the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
 # (weakened: replaces "re-run the failed job: it only publishes": the job now also checks pulls and writes the digests line; re-run: still safe)
+# (#1757) Immutable releases must stay off while the stores job attaches its files after publishing.
 # The stores job (6) runs after publishing: if it fails, the release stands; re-run it (it replaces both files).
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.

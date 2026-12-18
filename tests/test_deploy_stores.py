@@ -1,7 +1,7 @@
 """(#1757) deploy/stores.py: the words, links and pictures every app store shows come from one file, deploy/store.yaml.
 store.yaml's own rules (every key there, plain one-line text, the placeholders, pictures that exist); setting a value
-in a YAML file or Unraid's XML in place, every other byte kept; what each store's files must say; and the stores' files for a release (bundle), with a
-made-up digest.
+in a YAML file or Unraid's XML in place, every other byte kept; what each store's files must say; and the stores'
+files for a release (bundle), with a made-up digest.
 
 Needs PyYAML, as deploy/stores.py does: check.yml's templates job runs this on the system Python with Ubuntu's.
 
@@ -250,6 +250,9 @@ class Splice(Base):
             self.s.yaml_quote(t, ["images", "image"], "x")
         with self.assertRaisesRegex(ValueError, "can't go in double quotes"):
             self.s.yaml_quote(t, ["images", "image", "tag"], 'a"b')
+        for bad in ("a\rb", "a\u2028b", "a\\b", "caf\u00e9"):
+            with self.assertRaisesRegex(ValueError, "can't go in double quotes"):
+                self.s.yaml_quote(t, ["images", "image", "tag"], bad)
 
 
 FILES = "https://raw.githubusercontent.com/sanguity/sanguity/main/"
@@ -776,6 +779,7 @@ class Bundle(Base):
             files = {m.name[len(top) + 1:]: t.extractfile(m).read() for m in members if m.isfile()}
         self.assertTrue(all(m.name == top or m.name.startswith(top + "/") for m in members))
         self.assertTrue(all(m.isfile() or m.isdir() for m in members))
+        self.assertEqual({m.mtime for m in members}, {0}, "no clock in the tarball")
         self.assertEqual(sorted(files), files_under(self.top))
         for f, data in files.items():
             self.assertEqual(data, read_bytes(self.top, *f.split("/")), f)
@@ -793,6 +797,7 @@ class Bundle(Base):
         for version, digest, said in (
                 (self.v + "-rc.1", FAKE, "isn't a release's version, X.Y.Z (stores take releases only"),
                 ("v" + self.v, FAKE, "isn't a release's version"),
+                ("\u0660.\u0661.\u0662", FAKE, "isn't a release's version"),   # Arabic-Indic digits
                 (self.v, "sha256:" + "A" * 64, "isn't an image digest"),
                 (self.v, FAKE[:-1], "isn't an image digest"),
                 (self.v, "sha512:" + "0" * 64, "isn't an image digest")):

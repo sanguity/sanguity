@@ -858,14 +858,23 @@ class StoresJob(unittest.TestCase):
         self.assertEqual(set(re.findall(r"\bgh (release \w+)", runs)), {"release upload", "release view"})
         self.assertEqual(len(re.findall(r"\bgh ", runs)), 2)
         self.assertEqual(set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))), {"GITHUB_TOKEN"})
+        steps = job["steps"]
+        self.assertEqual([s["uses"].split("@")[0] for s in steps if "uses" in s], ["actions/checkout"])
+        upload = next(s for s in steps if "gh release upload" in str(s.get("run", "")))
+        self.assertEqual(upload["env"]["GH_REPO"], "${{ github.repository }}", "its own repository's release only")
+        self.assertFalse(re.search(r"(--repo|\s-R)\b", runs), runs)
+        self.assertNotIn("env", job)
+        self.assertEqual([s for s in steps if "GH_TOKEN" in s.get("env", {})], [upload], "only the upload holds the token")
 
     def test_check_yml_dry_runs_it(self):
+        release = next(s["run"] for s in release_workflow()["jobs"]["stores"]["steps"] if self.BUNDLE in str(s.get("run", "")))
+        dry = (release.replace('"$VERSION"', '"$v"')
+                      .replace('"$DIGEST"', '"sha256:$(printf \'%064d\' 0)"')
+                      .replace("--out dist", '--out "$RUNNER_TEMP/store-files"'))
         steps = workflow()["jobs"]["templates"]["steps"]
         run = next(str(s["run"]) for s in steps if "deploy/stores.py bundle" in str(s.get("run", "")))
-        self.assertIn('/usr/bin/python3 -I deploy/stores.py bundle --version "$v" --digest "sha256:$(printf \'%064d\' 0)" '
-                      '--out "$RUNNER_TEMP/store-files"', run)
+        self.assertIn(dry, run.splitlines(), "the dry run is release.yml's stores command, only its inputs made up")
         self.assertFalse(re.search(r"\b(push|gh release|docker login)\b", run), "a dry run: nothing pushed or attached")
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
