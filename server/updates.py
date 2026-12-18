@@ -182,13 +182,19 @@ def maybe_check(db):
             return
         _running.append(time.monotonic())
 
-    def run():
+    @updater.pauses("the update check")   # (F7, #1598) counted while it runs: an update's freeze waits for its write
+    def checked():
         d = dbm.connect()
         try:
             check(d)
+        finally:
+            d.close()
+
+    def run():
+        try:
+            checked()
         except Exception:
             pass
         finally:
-            d.close()
             _running.clear()
     threading.Thread(target=run, name="sanguity-update-check", daemon=True).start()
