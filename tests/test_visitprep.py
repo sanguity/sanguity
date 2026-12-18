@@ -1954,14 +1954,19 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
                           ({**ok, "items": [{**item0, "state": "maybe"}]}, visitprep.STATE_SAID),
                           ({**ok, "items": [{**item0, "kind": "result", "ref": {"name": "Ferritin", "unit": "ng/mL"}}]}, visitprep.REF_SAID),
                           ({**ok, "appt": {"t": "2027-01-14"}}, visitprep.EXPORT_APPT),
-                          ({**ok, "visit": {"t": "x", "title": "Office visit"}}, visitprep.EXPORT_VISIT),
-                          ({**ok, "items": [item0] * 61}, visitprep.EXPORT_ITEMS)):
+                          ({**ok, "visit": {"t": "x", "title": "Office visit"}}, visitprep.EXPORT_VISIT)):
             with self.assertRaises(visitprep.PrepError, msg=said) as e:
                 visitprep.from_export(bad)
             self.assertEqual(str(e.exception), said)
         with self.assertRaises(visitprep.PrepError):
             visitprep.own_from_export({"appt_ident": 5, "items": []})
+        for bad in ({"appt_ident": None}, {"not": "a group"}, {"appt_ident": None, "items": "x"}):   # (every group has its items)
+            with self.assertRaises(visitprep.PrepError, msg=bad):
+                visitprep.own_from_export(bad)
         self.assertEqual(visitprep.own_from_export({"appt_ident": None, "items": [item0]})["items"][0]["kind"], "question")
+        # (fix round 1, I1) past ITEMS_MAX is what the app itself can hold: never refused
+        self.assertEqual(len(visitprep.from_export({**ok, "items": [item0] * 61})["items"]), 61)
+        self.assertEqual(len(visitprep.own_from_export({"appt_ident": None, "items": [item0] * 70})["items"]), 70)
 
     def test_a_reference_dropped_before_exports_and_loads_again(self):   # (Ruling 3: a ref None is kept, never refused)
         got = visitprep.from_export({"appt": None, "items": [{"id": 3, "kind": "journal", "text": "", "ref": None, "state": "open"}]})
@@ -2067,23 +2072,62 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
         self.assertEqual(n["prepOwn"], 0)
         self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (b,)).fetchone()[0], 0)
 
-    def test_past_the_profiles_limits_is_refused(self):
+    def test_past_the_profiles_limits_nothing_is_refused_nor_lost(self):   # (fix round 1, I1)
         b = self.profile()
         DB.executemany("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, NULL, 'x', 1)",
                        [(b, visitprep._seal({"appt": {"ident": f"upcoming|k{i}"}, "visit": None, "done": False}),) for i in range(200)])
-        new = {"appt": snap(U1), "visit": None, "done": False, "items": []}
-        with self.assertRaises(visitprep.PrepError) as e, dbm.transaction(DB):
-            visitprep.restore(DB, b, [visitprep.from_export(new)], [], None, {})
-        self.assertEqual(str(e.exception), visitprep.RESTORE_PREPS)
+        new = {"appt": snap(U1), "visit": None, "done": False,
+               "items": [{"id": 1, "kind": "question", "text": "Kept all the same (fictional)?", "by": "robin", "at": 600}]}
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [visitprep.from_export(new)], [], None, {})
+        self.assertEqual(n["prep"], 1)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (b,)).fetchone()[0], 200, "no 201st")
+        self.assertEqual([i["text"] for i in visitprep.preps(DB, b, UID["robin"], T)["general"]["items"]], ["Kept all the same (fictional)?"],
+                         "its items in the general prep")
         c = self.profile()
         for k in range(58):
             _put(c, None, f"Q{k} (fictional)?", created=400 + k)
         more = {"appt": None, "items": [{"id": k, "kind": "question", "text": f"New {k}?", "by": "robin", "at": 500 + k} for k in range(3)]}
-        with self.assertRaises(visitprep.PrepError) as e, dbm.transaction(DB):
+        with dbm.transaction(DB):
             visitprep.restore(DB, c, [visitprep.from_export(more)], [], None, {})
-        self.assertEqual(str(e.exception), visitprep.RESTORE_ITEMS)
-        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (c,)).fetchone()[0], 58, "undone")
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (c,)).fetchone()[0], 61)
 
+    def test_a_general_prep_past_its_limit_the_app_made_exports_and_loads_back(self):   # (fix round 1, I1: the review's probe)
+        a = self.profile()
+        p = DB.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'robin', 50)",
+                       (a, visitprep._seal({"appt": snap(U1), "visit": None, "done": False}), UID["robin"])).lastrowid
+        for k in range(40):
+            _put(a, None, f"Kim general {k} (fictional)?", by="kim", private=True, created=700 + k)
+        for k in range(30):
+            _put(a, p, f"Kim in the prep {k} (fictional)?", by="kim", private=True, created=800 + k)
+        with dbm.transaction(DB):
+            visitprep.remove_prep(DB, a, UID["robin"], "owner", p)   # kim's 30 move to her general prep: 70 there
+        own = visitprep.for_export(DB, a, UID["kim"])[1]
+        self.assertEqual([len(g["items"]) for g in own], [70])
+        with dbm.transaction(DB):   # kim shares every one (change_item: no limit)
+            for r, bd in visitprep._items(DB, a, UID["kim"]):
+                visitprep.change_item(DB, a, WHO["kim"], None, r["id"], r, bd, {"private": False})
+        shared = visitprep.for_export(DB, a, UID["robin"])[0]
+        self.assertEqual([len(x["items"]) for x in shared], [70])
+        b = self.profile()
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [visitprep.from_export(x) for x in shared], [], None, {})
+        self.assertEqual(n, {"prep": 70, "prepOwn": 0, "here": 0})
+        with dbm.transaction(DB):
+            self.assertEqual(visitprep.restore(DB, b, [visitprep.from_export(x) for x in shared], [], None, {})["here"], 70)
+
+    def test_items_made_in_one_second_are_found_by_their_words(self):   # (review M3: a carry's copies, one second)
+        b = self.profile()
+        first = _put(b, None, "Carried A (fictional)?", created=900)
+        _put(b, None, "Carried B (fictional)?", created=900)
+        x = {"appt": None, "items": [{"id": 12, "kind": "question", "text": "Carried B (fictional)?", "by": "robin", "at": 900},
+                                     {"id": 11, "kind": "question", "text": "Carried A (fictional)?", "by": "robin", "at": 900},
+                                     {"id": 13, "kind": "question", "text": "From A (fictional)?", "by": "robin", "at": 901, "carried_from": 11}]}
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [visitprep.from_export(x)], [], None, {})
+        self.assertEqual((n["here"], n["prep"]), (2, 1))
+        got = {i["text"]: i for i in visitprep.preps(DB, b, UID["robin"], T)["general"]["items"]}
+        self.assertEqual(got["From A (fictional)?"]["carried_from"], first)
 
 if __name__ == "__main__":
     unittest.main()

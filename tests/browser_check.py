@@ -4232,7 +4232,8 @@ def prep_export_check(browser, base, cookies, check):
         pg.wait_for_function(f"/^(Imported|Not imported|Nothing new)/.test({last_card}.textContent) || /failed/i.test({last_card}.textContent)", timeout=30000)
         done = js(f"{last_card}.innerText")
         check("…saved, its card says the owner's own came back, for them alone",
-              "Put back from the export: " + words(n, "question or note for a visit", "questions and notes for visits") + " and 1 question or note for a visit that only you see." in done,
+              "Put back from the export: " + words(n, "question or note for a visit", "questions and notes for visits") + ". They belong" in done
+              and "Put back for you alone: 1 question or note for a visit that only you see. Undoing this import keeps them." in done,
               done[:600])
         mine = js(f"fetch('api/profiles/{made['pid']}/prep').then(r => r.json()).then(v => v.general.items.map(i => [i.text, i.private]))")
         check("…and the new profile has them: the shared one shared, the owner's own Only me, nothing of the viewer's",

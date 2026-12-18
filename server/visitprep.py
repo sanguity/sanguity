@@ -825,15 +825,10 @@ def remove_item(db, pid, uid, prep_id, iid, row, b):
 
 EXPORT_PREPS = (f"The export has {{n:,}} visit preps, and a profile keeps at most {PREPS_MAX} visit preps. Remove some in the "
                 "profile it came from, then export it again.")
-EXPORT_ITEMS = f"it holds more than {ITEMS_MAX} items"
 EXPORT_APPT = "its appointment isn't one Sanguity keeps"
 EXPORT_VISIT = "the visit it was matched to isn't one Sanguity keeps"
 EXPORT_DONE = "it doesn't say whether it's done"
 EXPORT_SHAPE = "it isn't a visit prep Sanguity writes"
-RESTORE_PREPS = (f"With this profile's own, there would be more than {PREPS_MAX} visit preps. Remove some you no longer need, "
-                 "then load the export again.")
-RESTORE_ITEMS = (f"With this profile's own, a visit prep would hold more than {ITEMS_MAX} items. Remove some there, then load "
-                 "the export again.")
 EXPORT_ITEM = ("id", "kind", "text", "ref", "state", "answer", "followup", "carried_from", "by", "at", "changed", "changed_by")
 _NAME_MAX, _IDENT_MAX, _SHOWN_MAX = 200, 4000, 200
 
@@ -895,11 +890,13 @@ def _export_item(x):
 
 
 def _export_items(x):
+    """(fix round 1, I1) No count of its own: a prep can hold past ITEMS_MAX in the app (a prep removed moves others'
+    private items into the general prep, a moved draft unfolds, an item made shared), and an export Sanguity wrote always
+    loads back. What bounds it is the file's: the import page reads data.json and prep/only-me.json within JSON_MEMORY
+    (importers.common.load_json, #1186), the command line an archive within export.MAX_BYTES."""
     items = x.get("items") if "items" in x else []
     if not isinstance(items, list):
         raise PrepError(EXPORT_SHAPE)
-    if len(items) > ITEMS_MAX:
-        raise PrepError(EXPORT_ITEMS)
     return [_export_item(i) for i in items]
 
 
@@ -934,7 +931,7 @@ def from_export(x):
 
 def own_from_export(x):
     """One group of an export's prep/only-me.json, checked: {"appt_ident" (None: the general prep), "items"}."""
-    if not isinstance(x, dict):
+    if not isinstance(x, dict) or not isinstance(x.get("items"), list):   # (as for_export writes every group: its items)
         raise PrepError(EXPORT_SHAPE)
     a = x.get("appt_ident")
     if a is not None and not (isinstance(a, str) and 0 < len(a) <= _IDENT_MAX):
@@ -950,17 +947,19 @@ def restore(db, pid, preps_, own, owner, idmap):
     (_visible), made by the same person at the same moment, is "here" (each found once: a second load adds nothing).
     References: a journal entry's or follow-up's, and an item's follow-up, through idmap (export.restore's: the export's
     id -> this profile's), else dropped; a result's as it is; carried_from among the items of this load, else dropped.
-    Own items whose appointment has no prep go to the general prep. Past PREPS_MAX or ITEMS_MAX with the profile's own:
-    PrepError (the caller's transaction undoes everything). -> {"prep", "prepOwn", "here"}"""
+    Own items whose appointment has no prep go to the general prep. Nothing is refused for the limits (fix round 1, I1: an
+    export Sanguity wrote always loads back, nothing of it lost): a prep the profile has no room for (PREPS_MAX) puts its
+    items in the general prep, and a prep may end above ITEMS_MAX, as a prep removed can leave the general prep (adding
+    is refused there until it's under it again). Of the items made by one person at one moment, one of the same kind
+    and words is found first (review M3: a carry's copies made in one second). -> {"prep", "prepOwn", "here"}"""
     uid = owner["id"] if owner else None
     n = {"prep": 0, "prepOwn": 0, "here": 0}
     made = {}
     for r, b in _items(db, pid, uid):
-        for _ in (_draft_items(r, b, uid) if isinstance(b, str) else (r,)):
-            made.setdefault((r["created"], r["created_name"] or ""), []).append(r["id"])
+        for d in (_draft_items(r, b, uid) if isinstance(b, str) else ({"kind": b.get("kind"), "text": b.get("text") or ""},)):
+            made.setdefault((r["created"], r["created_name"] or ""), []).append((r["id"], d["kind"], d["text"]))
     ids = {}   # the export's item id -> the id here (written or found): carried_from's
     carried = []   # (id here, the export's carried_from)
-    where, args = _visible(uid)
     have = {}
     for r, b in _preps(db, pid):
         a = b.get("appt") if isinstance(b.get("appt"), dict) else {}
@@ -971,14 +970,12 @@ def restore(db, pid, preps_, own, owner, idmap):
         for i in items:
             found = made.get((i["at"], i["by"])) if i["at"] is not None else None
             if found:
-                x = found.pop(0)
+                k = next((k for k, (_, kind, text) in enumerate(found) if kind == i["kind"] and text == i["text"]), 0)
+                x = found.pop(k)[0]
                 if i["id"] is not None:
                     ids.setdefault(i["id"], x)
                 n["here"] += 1
                 continue
-            if db.execute(f"SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}",
-                          (pid, prep_id, *args)).fetchone()[0] >= ITEMS_MAX:   # as the loader sees it (Ruling 4)
-                raise PrepError(RESTORE_ITEMS)
             ref = i["ref"]
             if i["kind"] in ("journal", "followup") and ref is not None:
                 ref = {"id": idmap[(i["kind"], ref["id"])]} if (i["kind"], ref["id"]) in idmap else None
@@ -1000,9 +997,7 @@ def restore(db, pid, preps_, own, owner, idmap):
         prep_id = None
         if p["appt"] is not None:
             prep_id = have.get(p["appt"]["ident"])
-            if prep_id is None:
-                if db.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (pid,)).fetchone()[0] >= PREPS_MAX:
-                    raise PrepError(RESTORE_PREPS)
+            if prep_id is None and db.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (pid,)).fetchone()[0] < PREPS_MAX:
                 prep_id = db.execute("""INSERT INTO visit_preps(profile_id, body, created_by, created_name, created, changed_by,
                                         changed_name, changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""",
                                      (pid, _seal({"appt": p["appt"], "visit": p["visit"], "done": p["done"], "done_at": p["done_at"]}),
