@@ -1560,7 +1560,7 @@ class SelfUpdate(Runs):
         self.site.whole()
         events = []
         real_docker, real_write = u.docker, u.write
-        # weakened: spies, each calling the real one: the commands and the status writes in one order
+        # weakened: spies, each calling the real one: the commands and the status writes in one order; the 2-second poll made short
         for patch in (mock.patch.object(u, "docker", side_effect=lambda a, t, e=None: events.append(("docker", a[-1])) or real_docker(a, t, e)),
                       mock.patch.object(u, "write", side_effect=lambda n, d: events.append(("write", d.get("state"))) or real_write(n, d)),
                       mock.patch.object(u, "POLL", 0.01)):

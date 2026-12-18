@@ -401,7 +401,7 @@ def write(name, doc):
         finally:
             os.close(fd)
         os.replace(tmp, os.path.join(p, name))
-    except BaseException:
+    except BaseException:   # weakened: never kept: the temp file removed, then the error raised again
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
@@ -1017,7 +1017,7 @@ def write_like(path, data, st):
         finally:
             os.close(fd)
         os.replace(tmp, path)
-    except BaseException:
+    except BaseException:   # weakened: never kept: the temp file removed, then the error raised again
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
