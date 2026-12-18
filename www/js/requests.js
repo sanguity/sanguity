@@ -87,23 +87,28 @@ function rqLetter(r) {
     `Records wanted: ${wanted}${r.kinds ? ` (${r.kinds})` : ""}`, `Format: ${rqWord(RQ_FORMATS, r.format)}`, "",
     "Please let me know if you need anything more from me to send them.", "", "Thank you,", name, ""].join("\n");
 }
-function rqLetterView(r) {
-  if (drawerHeld(rqLetterView, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
-  const body = drawerHead("letter", "The letter", `To ${r.to}`), text = rqLetter(r), msg = el("p", {class: "hint edit-msg", role: "status"});
-  drawerStill = () => !!rqById(r.id);
-  const file = `records-request-${r.sent}.txt`;
+/* a letter's ways out: Copy, Download (file), Print (the text alone, in a window of its own) and Back (back()), said in
+   msg; a records request's letter and an appeal's draft (appeals.js aplLetterView, #1673) */
+function letterActs(text, file, msg, back) {
   const print = () => {   // the letter alone, as text, in a window of its own, printed from there
     const w = open(URL.createObjectURL(new Blob([text], {type: "text/plain;charset=utf-8"})));
     if (!w) return sayIn(msg, "The browser blocked the window: use Download, then print the file.", true);
     w.addEventListener("load", () => w.print(), {once: true});
   };
-  body.append(el("p", {class: "hint", text: "Built from this request and About this person. Copy it into an email or your portal's message, or download or print it."}),
-    el("div", {class: "jfield"}, el("textarea", {readonly: true, rows: Math.min(24, text.split("\n").length + 1), "aria-label": "The letter", text})),
-    el("div", {class: "btns"}, el("button", {class: "btn primary", type: "button", text: "Copy", onclick: async () => {
+  return el("div", {class: "btns"}, el("button", {class: "btn primary", type: "button", text: "Copy", onclick: async () => {
       try { await navigator.clipboard.writeText(text); sayIn(msg, "Copied."); } catch (e) { sayIn(msg, "Couldn't copy here: select the text and copy it.", true); }
     }}), el("a", {class: "btn", download: file, href: "data:text/plain;charset=utf-8," + encodeURIComponent(text), text: "Download"}),
-      el("button", {class: "btn", type: "button", text: "Print", onclick: print}),
-      el("button", {class: "btn", type: "button", text: "Back", onclick: () => openRequest(r.id)})), msg,
+    el("button", {class: "btn", type: "button", text: "Print", onclick: print}),
+    el("button", {class: "btn", type: "button", text: "Back", onclick: back}));
+}
+function rqLetterView(r) {
+  if (drawerHeld(rqLetterView, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  const body = drawerHead("letter", "The letter", `To ${r.to}`), text = rqLetter(r), msg = el("p", {class: "hint edit-msg", role: "status"});
+  drawerStill = () => !!rqById(r.id);
+  const file = `records-request-${r.sent}.txt`;
+  body.append(el("p", {class: "hint", text: "Built from this request and About this person. Copy it into an email or your portal's message, or download or print it."}),
+    el("div", {class: "jfield"}, el("textarea", {readonly: true, rows: Math.min(24, text.split("\n").length + 1), "aria-label": "The letter", text})),
+    letterActs(text, file, msg, () => openRequest(r.id)), msg,
     personOf().birthDate ? null : el("p", {class: "hint", text: "No date of birth is set: add it in Profile → About this person, or write it in."}));
   showDrawer();
 }

@@ -5696,6 +5696,43 @@ def appeals_costs_check(browser, base, cookies, check):
         asked5 = [js("!!document.querySelector('dialog.sg-ask[open]')"), js("state.selEv")]
         check("…another record opened after a tick: no “Discard your changes?” (the box is no form), the record shown",
               asked5 == [False, C["B"]], asked5)
+
+        # ---- 6. Draft a letter: the facts and blanks, made here, read only, with Copy, Download, Print and Back
+        LETTER_JS = """() => { const t = document.querySelector('#dbody textarea'); return {title: document.getElementById('dtitle').textContent,
+            sub: document.getElementById('dsub').textContent, text: t?.value ?? null, label: t?.getAttribute('aria-label') ?? null, ro: t?.readOnly ?? null,
+            btns: [...document.querySelectorAll('#dbody .btns > :is(button, a)')].map(b => b.textContent.trim()),
+            file: document.querySelector('#dbody .btns a[download]')?.getAttribute('download') ?? null}; }"""
+        open_appeal(pg, C["A"])
+        go = js(APL_BTNS_JS, "#dbody .dgo")
+        reqs.clear()
+        pg.locator("#dbody .dgo button", has_text="Draft a letter").click()
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Letter draft' && !!document.querySelector('#dbody textarea')", timeout=10000)
+        read = [x for x in reqs if x[0] == "GET" and re.search(r"/api/profiles/1/(insurance|details)\b", x[1])]
+        got = js(LETTER_JS)
+        name, now = js("PROFILE.name"), js("zToday()")
+        want = (f"{name}, member ID FX-2673\n{day(now)}\nTo: {INS}\nRe: Appeal of claim CL-2673-A for services on {day(D(-25))} by {PROV}\n\n"
+                f"I am asking for a review of your decision on the claim above, dated {day(D(-20))}.\n[Your reasons]\nEnclosed: Appeal letter 2673 (fictional)\n")
+        letter_text = js("document.getElementById('dbody').innerText")
+        check("…the appeal's drawer offers Draft a letter last among its ways; pressed, it reads the insurance cards once (and the claim's details "
+              "at most once): “Letter draft”, “Appeal of Lakeside Clinic (fictional) · <the claim's day>”, the letter read only, its member ID "
+              "from the card of the claim's insurer, the denial notice's day and the letter linked, with Copy, Download, Print and Back",
+              go[-1:] == ["Draft a letter"] and [x for x in read if "insurance" in x[1]] == [("GET", "/api/profiles/1/insurance")]
+              and len([x for x in read if "details" in x[1]]) <= 1
+              and got["title"] == "Letter draft" and got["sub"] == f"Appeal of {PROV} · {day(D(-25))}" and got["text"] == want
+              and got["label"] == "The letter draft" and got["ro"] is True and got["btns"] == ["Copy", "Download", "Print", "Back"]
+              and got["file"] == f"appeal-letter-{now}.txt", [go, read, got, want])
+        pg.locator("#dbody .btns button", has_text="Back").click()
+        pg.wait_for_function("!!document.querySelector('#dbody .apl-hint')", timeout=10000)
+        back = [js("document.getElementById('dtitle').textContent"), js("document.activeElement?.textContent?.trim()"),
+                js("!!document.activeElement?.closest('#dbody .dgo')")]
+        check("…Back: the appeal's drawer, focus on Draft a letter", back == [f"First appeal of {PROV}", "Draft a letter", True], back)
+        open_appeal(pg, C["B"])
+        pg.locator("#dbody .dgo button", has_text="Draft a letter").click()
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Letter draft' && !!document.querySelector('#dbody textarea')", timeout=10000)
+        got2 = js(LETTER_JS)
+        check("…the second appeal's letter (no document linked to it): no Enclosed line, ending with “[Your reasons]”",
+              got2["text"] and "Enclosed:" not in got2["text"] and got2["text"].endswith("[Your reasons]\n")
+              and "To: Fictional Health Plan\nRe: Appeal of claim CL-2673-B " in got2["text"] and ", member ID FX-2673\n" in got2["text"], got2)
     finally:
         try:
             if made["imp"]:

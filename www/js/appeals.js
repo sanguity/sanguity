@@ -214,7 +214,8 @@ function openAppeal(id) {
     c ? null : el("p", {class: "hint", text: "Its claim isn't in the records now."}),
     drawerActs(c ? goBtn("Open the claim", () => drawerGuard(() => openEvent(byId.get(a.claim)))) : null,
       edit ? goBtn("Change…", () => aplForm(aplById(id))) : null,
-      edit && c && a.next_level ? goBtn("Next level…", () => aplForm(null, {next: aplById(id)})) : null),
+      edit && c && a.next_level ? goBtn("Next level…", () => aplForm(null, {next: aplById(id)})) : null,
+      goBtn("Draft a letter", () => aplLetterView(id))),   // (claim appeals 2) every member's: it writes nothing
     // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
     ...(recDocsPart({type: "appeal", id}, {day: a.filed || a.denied || "", again: () => aplById(id) && openAppeal(id)})?.part || []),
     el("p", {class: "hint apl-hint", text: "Your own record of this appeal. The dates come only from the rule you picked."})));
@@ -235,6 +236,36 @@ function aplShowPart(a) {
   };
   for (const x of [row, keep].filter(Boolean).map(r => r.querySelector("input"))) { x.classList.add("needs-server"); x.onchange = send; }
   return [el("div", {class: "apl-show"}, row, hint, keep || null)];
+}
+/* (claim appeals 2) Draft a letter (§5.4): aplLetter made here from the appeal, its claim (its details, read once as its
+   drawer reads them), the insurance card of its insurer (GET …/insurance, once) and the titles of the documents linked
+   to it; nothing of it is kept. Read only, as a records request's letter: copied, downloaded or printed (letterActs) */
+async function aplLetterView(id) {
+  if (drawerHeld(aplLetterView, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  const a = aplById(id);
+  if (!a) return;
+  const at = drawerNow(), pid = PROFILE.id, e = a.claim != null ? byId.get(a.claim) || null : null;
+  let plans = [], docs = null;
+  try {
+    const [r, , got] = await Promise.all([api(`profiles/${pid}/insurance`), e ? loadDetails([e.id]) : null, docListNow()]);
+    docs = got;
+    if (r.ok) plans = (await r.json()).plans || [];
+  } catch (err) { plans = []; }
+  if (at !== drawerNow() || PROFILE?.id !== pid || drawerHolds() || !aplById(id)) return;   // (another drawn meanwhile: left as it is)
+  const cost = aplCost(e), d = (e && DATA.details?.[e.id]) || {}, insurer = cost?.ins || d.insurer || "", prov = aplProvider(a.claim);
+  const titles = recDocsNow([{type: "appeal", id}], docs || []).map(x => x.title).filter(Boolean);
+  const text = aplLetter({name: PROFILE.name, member: aplCardOf(plans, insurer)?.member || "", day: zToday(), insurer, claimId: d.claimId || "",
+    service: cost?.d || (e ? isoDay(e.ts) : ""), provider: prov, denied: a.denied || "", titles});
+  const body = drawerHead("letter", "Letter draft", e ? `Appeal of ${prov || "a claim"} · ${fmtD(e.ts)}` : aplTitle(a));
+  drawerStill = () => !!aplById(id);
+  const msg = el("p", {class: "hint edit-msg", role: "status"});
+  body.append(el("p", {class: "hint", text: APL_LETTER_HINT}),
+    el("div", {class: "jfield"}, el("textarea", {readonly: true, rows: Math.min(24, text.split("\n").length + 1), "aria-label": "The letter draft", text})),
+    letterActs(text, `appeal-letter-${zToday()}.txt`, msg, () => {
+      openAppeal(id);
+      [...document.querySelectorAll("#dbody .dgo button")].find(b => b.textContent.trim() === "Draft a letter")?.focus();
+    }), msg);
+  showDrawer();
 }
 
 /* ---------------------------------------------------------------- the form: Appeal this claim…, Change…, Next level… */
