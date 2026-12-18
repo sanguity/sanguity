@@ -1015,7 +1015,7 @@ class Export(RouteCase):
 def events(text):
     """sorted (DTSTART value, SUMMARY value, UID value) of each event of a feed's text"""
     out = []
-    for blk in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
+    for blk in re.findall(r"^BEGIN:VEVENT\r?$(.*?)^END:VEVENT\r?$", text, re.S | re.M):   # (whole lines: a value's escaped words are no event)
         f = dict(re.findall(r"^([A-Z]+)[^:\r\n]*:(.*?)\r?$", blk, re.M))
         out.append((f.get("DTSTART"), f.get("SUMMARY"), f.get("UID")))
     return sorted(out)
@@ -1032,18 +1032,20 @@ class Feed(RouteCase):
         calendar.throttle._fails.clear()
         DB.execute("DELETE FROM calendar_feeds WHERE profile_id=?", (self.pid,))
 
-    def feed(self, who, details="full", internet=False):
-        """who's own feed of the profile as a calendar app fetches it (no session), unfolded; made and gone again"""
-        r = self.c[who].post(f"/api/profiles/{self.pid}/calendar", json={"tz": "UTC", "details": details}, headers=H)
+    def feed(self, who, details="full", internet=False, pid=None):
+        """who's own feed of the profile (pid, else this class's) as a calendar app fetches it (no session), unfolded;
+        made and gone again"""
+        pid = pid or self.pid
+        r = self.c[who].post(f"/api/profiles/{pid}/calendar", json={"tz": "UTC", "details": details}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         try:
             if internet:
-                DB.execute("UPDATE calendar_feeds SET internet=1 WHERE profile_id=?", (self.pid,))
+                DB.execute("UPDATE calendar_feeds SET internet=1 WHERE profile_id=?", (pid,))
             got = self.c[None].get("/" + r.json()["path"])
             self.assertEqual(got.status_code, 200, got.text)
             return re.sub(r"\r\n[ \t]", "", got.text)
         finally:
-            self.c[who].delete(f"/api/profiles/{self.pid}/calendar", headers=H)
+            self.c[who].delete(f"/api/profiles/{pid}/calendar", headers=H)
 
     def choose(self, who, aid, show=True):
         with dbm.transaction(DB):
@@ -1152,6 +1154,21 @@ class Feed(RouteCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertNotIn("show_for", self.one(aid))
         self.assertNotIn("Lakeside", self.feed("lee"))
+
+    def test_an_imported_providers_words_stay_on_their_line(self):   # (the author of an imported file) its provider can't add an event
+        pid = new_profile("Kai Example (fictional)")
+        evil = "Evil Clinic (fictional)\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Injected; one, two"
+        c = claim(1, "2026-03-01T12:00:00", "CL-E", "PROVIDER_DENIED", 0.0)
+        c[1]["provider"] = c[2]["prov"] = evil
+        stored(pid, dataset(c))
+        aid = added(pid, by_claim(pid)["CL-E"], status="sent", filed="2026-04-02")
+        with dbm.transaction(DB):
+            self.assertTrue(appeals.set_show(DB, pid, WHO["robin"], aid, True))
+        t = self.feed("robin", pid=pid)
+        self.assertEqual([len(re.findall(rf"(?m)^{k}\r?$", t)) for k in ("BEGIN:VEVENT", "END:VEVENT")], [1, 1], t)
+        self.assertEqual(len(re.findall(r"(?m)^SUMMARY:", t)), 1, t)
+        self.assertNotRegex(t, r"(?m)^SUMMARY:Injected", "the provider's line breaks escaped, never lines of their own")
+        self.assertIn("SUMMARY:Appeal decision due: Evil Clinic (fictional)\\nEND:VEVENT\\nBEGIN:VEVENT\\nSUMMARY:Injected\\; one\\, two\r\n", t)
 
 
 # ---------------------------------------------------------------- the page's words (www/js/appeals.js, claim appeals 1b)

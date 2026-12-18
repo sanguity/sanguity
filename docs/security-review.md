@@ -1160,9 +1160,10 @@ plain on purpose (`AtRest`).
 - **Review:** met. No finding.
 - **Tests:** `tests/test_appeals.py` (`Kept.test_encrypted_and_in_no_share_link`, `Routes.test_roles`,
   `Routes.test_the_claim_is_this_profiles`, `Routes.test_the_level_before`, `Routes.test_logged_as_a_costs_edit_without_words`,
-  `Export.test_a_hand_made_level_before_is_held_to_the_routes_rule`, `Counts`, `PageReads`; claim appeals 2: `Feed` (6:
+  `Export.test_a_hand_made_level_before_is_held_to_the_routes_rule`, `Counts`, `PageReads`; claim appeals 2: `Feed` (7:
   "Sanguity appeal" by default, the words only in the chooser's own Full feed and the same over the internet, which
-  appeals on which dates, any member's own choice and an owner's end of others', Undo carrying only one's own),
+  appeals on which dates, any member's own choice and an owner's end of others', Undo carrying only one's own, an
+  imported provider's line breaks escaped in the feed),
   `Kept.test_a_choice_is_kept_and_a_change_keeps_it`, `Kept.test_who_each_claim_was_from` and `PageReads` (+4));
   `tests/test_anonymise.py` `test_an_appeals_reference_and_note_are_cleaned`; `tests/browser_check.py` `appeals_check`
   (a viewer's drawers with nothing to change, the words checked for should, must and deadline), `demo_appeal_check`,
