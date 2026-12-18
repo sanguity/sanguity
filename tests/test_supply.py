@@ -248,6 +248,12 @@ class Count(unittest.TestCase):
             self.assertEqual((e["basis"], e["end"], e["low"], e["ended"], e["left"]), ("count", "2027-03-18", False, False, 90.0), fill)
             self.assertEqual(e["other"]["basis"], "days", "the days basis kept as the other")
 
+    def test_an_as_needed_count_on_or_after_the_fill_is_shown_with_no_end(self):   # #1961
+        lines = [line([], None, "", "2026-11-01", asneeded=True, dose={"amount": 1, "unit": "puffs"})]
+        c = [{"day": "2026-12-05", "amount": 150, "unit": "puffs"}]
+        e = supply.count(med([rx(1, "2026-12-01", 30, "200 {actuat}")]), lines, [], T, own={"counts": c})
+        self.assertEqual((e["basis"], e["end"], e["low"]), ("count", None, False))
+
     def test_a_fill_after_the_count_is_compared_as_before(self):   # #1961
         c = [{"day": "2026-12-05", "amount": 90, "unit": "tablets"}]
         e = supply.count(med([rx(1, "2026-11-16", 30, "30 TAB"), rx(2, "2026-12-08", 5, "30 TAB")]), self.ONCE, [], date(2026, 12, 10), own={"counts": c})
