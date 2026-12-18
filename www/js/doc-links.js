@@ -24,11 +24,12 @@ let docLinksNext = null;   // (docLinkSend) the list as the answer leaves it, pu
 let docLinkBusy = false;   // one change at a time
 // the records put in place by a change of links: documents.js forgets its list on any records change (registered
 // before this), so the list the answer gave is set again here, before the tab is drawn (app.js, registered after)
-// (#1673) the document changed with its Kind as the records now say it: a link to an appeal makes one of no Kind, or
-// Other, an Appeal (doccat.link), which the list kept from before the change doesn't know
-const docLinkKind = d => { const k = byId.get(d.events?.[0])?.doc?.kind; return k && k !== d.kind ? {...d, kind: k} : d; };
 storeOn(["events"], () => {
-  if (docLinksNext && docLinksNext.pid === PROFILE?.id) docList = {...docLinksNext, docs: docLinksNext.docs.map(d => d.doc === docLinksNext.doc ? docLinkKind(d) : d)};
+  if (!docLinksNext || docLinksNext.pid !== PROFILE?.id) return;
+  // (#1673) the document changed with its Kind as the records now say it: a link to an appeal makes one of no Kind, or
+  // Other, an Appeal (doccat.link), which the list kept from before the change doesn't know
+  const kindNow = d => { const k = byId.get(d.events?.[0])?.doc?.kind; return k && k !== d.kind ? {...d, kind: k} : d; };
+  docList = {...docLinksNext, docs: docLinksNext.docs.map(d => d.doc === docLinksNext.doc ? kindNow(d) : d)};
 });
 
 const LINK_KINDS = {followup: "Follow-up", request: "Records request", journal: "Journal entry", med: "Medication", bill: "Bill", plan: "Plan year",
