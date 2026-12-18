@@ -52,7 +52,7 @@ two the person said aren't the same stay two results, each with its own (#833).
 
 Visits: only Waiting for you asks, and only in one strict case (look.same_visits, needs-a-look 3, owner decision
 2026-12-11): one kind of record among visit, stay, procedure and imaging, from two imports, starting at the same
-minute with titles alike once evened, offered with Merge… and Not the same, never merged by itself. Anything looser
+minute with titles alike (labmap.same_name), offered with Merge… and Not the same, never merged by itself. Anything looser
 isn't safe: a visit from a C-CDA and the same visit from a FHIR sync could match on the same organisation, the same
 day and the same encounter type, but visits have no shared code (an encounter type is free text in most exports), a
 day often holds two real visits at one clinic (a lab draw and an appointment), and organisation names differ between

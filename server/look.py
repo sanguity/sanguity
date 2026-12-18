@@ -18,8 +18,10 @@ by a route that already exists, and is gone from the list once it is.
   visit     the same appointment from two imports (needs-a-look 3, #1671; owner decision 17, the strict rule): two
             records of one kind among visit, stay, procedure and imaging, from different imports, each starting at
             a time of day (not a date alone, crossmatch._when), at the same minute (as instants when both carry an
-            offset, else as written, crossmatch.same_time's reading with no window), titled alike once
-            labmap.even evens them, and not one record twice (one key: Merge can't tell them apart). One item a
+            offset, else as written, crossmatch.same_time's reading with no window), titled alike as
+            labmap.same_name reads two names (evened out alike, with the same single letters and specimens:
+            "Blood transfusion" isn't "Plasma transfusion", "Hepatitis B screening" isn't "Hepatitis screening"),
+            and not one record twice (one key: Merge can't tell them apart). One item a
             pair, by the keyed hash of both keys (lookmarks.target("event", a, b), either order), the older
             import's first. Settled by Merge with… (edits merge: the other leaves the records) or "Not the same"
             (say(), kept in lookmarks.py by both keys, so it stays through a re-import, an import's Undo and
@@ -123,12 +125,12 @@ def _start(t):
 
 
 def _pairs(members):
-    """The pairs of one (kind, title evened)'s records [(record, _start's)] that start in the same minute, from two
-    imports: (a, its key, b, its key), a the older import's (the lower import id, as crossmatch._imp_order keeps a
-    point). One record a key in each minute (one record twice is one: the older import's, Ruling 4), none whose key
-    holds the hash's separator (lookmarks.ref joins the two keys with it, so two pairs could hash as one, an answer to
-    one silencing the other). Only pairs that are ones are gone through, never one import's records with each other,
-    so a file of thousands of copies of one appointment costs what it finds."""
+    """The pairs of one (kind, labmap.name_key of its title)'s records [(record, _start's)] that start in the same
+    minute, from two imports: (a, its key, b, its key), a the older import's (the lower import id, as
+    crossmatch._imp_order keeps a point). One record a key in each minute (one record twice is one: the older
+    import's, Ruling 4), none whose key holds the hash's separator (lookmarks.ref joins the two keys with it, so two
+    pairs could hash as one, an answer to one silencing the other). Only pairs that are ones are gone through, never
+    one import's records with each other, so a file of thousands of copies of one appointment costs what it finds."""
     slots = collections.defaultdict(dict)   # ("written" | "instant", the minute) -> {key: (record, offset)}
     for e, (written, utc) in sorted(members, key=lambda m: m[0]["imp"]):
         k = edits.key_of(e)
@@ -156,13 +158,13 @@ def same_visits(data, said=frozenset()):
     """Two records of one appointment from two imports (the strict rule, owner decision 17; the module's docstring),
     one item per pair, oldest first: [{"ref", "kind": "visit", "k", "title", "t", "a": {"event", "label"}, "b": {"event",
     "label"}}], a the older import's record (Merge… opens it). said: the pairs answered "not the same" (lookmarks.said's
-    targets), left out. One pass over the events, grouped by (kind, title evened), each group by the minute it starts;
-    at most PAIRS_MOST pairs found."""
+    targets), left out. One pass over the events, grouped by (kind, title as labmap.same_name reads it:
+    labmap.name_key), each group by the minute it starts; at most PAIRS_MOST pairs found."""
     groups = collections.defaultdict(list)
     for e in data.get("events") or []:
         if (not isinstance(e, dict) or e.get("hidden") or e.get("k") not in VISITS
                 or not isinstance(e.get("imp"), int) or isinstance(e["imp"], bool) or not isinstance(e.get("title"), str)
-                or not (title := labmap.even(e["title"])) or (at := _start(e.get("t"))) is None):
+                or not (title := labmap.name_key(e["title"]))[0] or (at := _start(e.get("t"))) is None):
             continue
         groups[(e["k"], title)].append((e, at))
     found = {}

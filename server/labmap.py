@@ -108,12 +108,16 @@ def specimens(name):
     return {SPECIMEN[w] for i, w in enumerate(words) if w in SPECIMEN and words[i + 1:i + 2] not in (["cells"], ["cell"])}
 
 
+def name_key(name):
+    """What same_name compares of a name: (evened out, its single letters, its specimens). Equal keys, the same name
+    written another way; a key groups names that way in one pass (look.same_visits, needs-a-look 3)."""
+    return (even(name), frozenset(w for w in norm(name).replace("_", " ").split() if len(w) == 1), frozenset(specimens(name)))
+
+
 def same_name(a, b):
     """Whether two names are one test written another way (#546): evened out alike, no single letter left out of
     one as a filler word ("Vitamin B" isn't "Vitamin"), and the same specimens (#569)."""
-    def letters(n):
-        return {w for w in norm(n).replace("_", " ").split() if len(w) == 1}
-    return even(a) == even(b) and letters(a) == letters(b) and specimens(a) == specimens(b)
+    return name_key(a) == name_key(b)
 
 
 def told_apart(a, b):
