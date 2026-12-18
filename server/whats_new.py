@@ -154,10 +154,16 @@ def _empty():
 
 
 def _rows(db, pid, ids):
-    """{import id: {"at", "origin", "format", "by"}} of pid's imports among ids; "by" as Import history says who
-    (history._entry), in BY's words where no account did."""
+    """{import id: {"at", "origin", "format", "by", "label", "documents"}} of pid's imports among ids; "by" as Import
+    history says who (history._entry), in BY's words where no account did; "label" its note's, as history takes it
+    first for a connection's import or one typed in ("Attachment from …, fetched"), else None; "documents" how many
+    documents it brought (a fetched attachment brings one and no record)."""
+    from . import records
+    docs = dict(db.execute("""SELECT import_id, COUNT(*) FROM documents WHERE profile_id=?
+                              AND import_id IN (SELECT value FROM json_each(?)) GROUP BY import_id""",
+                           (pid, json.dumps(sorted(ids)))).fetchall())
     rows = db.execute(
-        """SELECT i.id, i.at, i.origin, i.format, u.username AS typed,
+        """SELECT i.id, i.at, i.origin, i.format, i.note, u.username AS typed,
                   (SELECT j.id FROM jobs j WHERE j.profile_id=i.profile_id AND j.import_id=i.id ORDER BY j.id LIMIT 1) AS job,
                   (SELECT ju.username FROM jobs j LEFT JOIN users ju ON ju.id=j.created_by
                    WHERE j.profile_id=i.profile_id AND j.import_id=i.id ORDER BY j.id LIMIT 1) AS job_by
@@ -171,7 +177,9 @@ def _rows(db, pid, ids):
             by = r["typed"]   # None once the account is removed, as history says
         else:
             by = BY.get(r["origin"], BY["dataset"])
-        out[r["id"]] = {"at": r["at"], "origin": r["origin"], "format": r["format"], "by": by}
+        note = records._dec(r["note"]) if r["note"] and r["origin"] in ("sync", "manual") else None   # (as history reads it)
+        out[r["id"]] = {"at": r["at"], "origin": r["origin"], "format": r["format"], "by": by,
+                        "label": note.get("label") if isinstance(note, dict) else None, "documents": docs.get(r["id"], 0)}
     return out
 
 
@@ -206,7 +214,8 @@ def _span(days):
 def summary(db, pid, uid, ids, today):
     """What pid's imports ids brought, for uid (a range from Settings is the person's): {"imports": [{"id", "label",
     "name", "at", "origin", "by", "counts", "range"}] newest first, "imports_more", "counts", "range", "flagged",
-    "flagged_more", "dated_ahead"}. From the kept records (records.served); none read for no ids."""
+    "flagged_more", "dated_ahead"}. counts: {"results", "kinds", and where there are any "documents" and the phone's
+    and watch's}. From the kept records (records.served); none read for no ids."""
     if not ids:
         return _empty()
     from . import ranges, records, settings, watch_store
@@ -219,15 +228,15 @@ def summary(db, pid, uid, ids, today):
     imports, total, kinds, days = [], {"results": 0}, collections.Counter(), []
     for iid in sorted(rows, reverse=True):
         r, b, info = rows[iid], got[iid], known.get(str(iid)) or {}
-        watch = watch_store.import_counts(pid, iid)
+        extra = {**({"documents": r["documents"]} if r["documents"] else {}), **watch_store.import_counts(pid, iid)}
         total["results"] += b["results"]
         kinds.update(b["kinds"])
-        for k, n in watch.items():
+        for k, n in extra.items():
             total[k] = total.get(k, 0) + n
         days += b["days"]
-        imports.append({"id": iid, "label": info.get("label") or records.source_label(r["origin"], r["format"]),
+        imports.append({"id": iid, "label": r["label"] or info.get("label") or records.source_label(r["origin"], r["format"]),
                         "name": info.get("name"), "at": r["at"], "origin": r["origin"], "by": r["by"],
-                        "counts": {"results": b["results"], "kinds": dict(sorted(b["kinds"].items())), **watch},
+                        "counts": {"results": b["results"], "kinds": dict(sorted(b["kinds"].items())), **extra},
                         "range": _span(b["days"])})
     flags, ahead = flagged(data, rcfg, set(rows), today)
     return {"imports": imports[:IMPORTS_MOST], "imports_more": max(0, len(imports) - IMPORTS_MOST),
