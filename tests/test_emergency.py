@@ -1113,6 +1113,7 @@ class Api(unittest.TestCase):
         self.assertEqual(settings.from_file(values)["emergency.card"], got["card"], "and loaded back as it was")
         acts = self.c["robin"].get(self.url("/activity?action=emergency")).json()
         acts = acts.get("entries", acts) if isinstance(acts, dict) else acts
+        self.assertIn({"saved": True}, [e["detail"] for e in acts], "(review M6) the save logged, so the line below reads entries")
         self.assertFalse(any("Pets" in json.dumps(e) for e in acts), "never what's on it")
         card["sections"]["custom-1"] = {**OWN, "heading": "x" * 41}
         r = self.c["lee"].put(self.url("/emergency"), json={"card": card}, headers=H)
