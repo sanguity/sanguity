@@ -381,6 +381,47 @@ class NamedApart(unittest.TestCase):
         self.assertNotIn(units.ALIAS, labmap.series_body({**renamed, units.ALIAS: "ng/mL"}))
         self.assertEqual(units.test_of({"name": "X", units.ASKED: "not a dict"}), "X", "a marker from a file isn't read")
 
+    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    def test_the_page_says_a_same_unit_was_the_persons(self):
+        """Labs charts results said to be the chart's unit written another way in that chart, the values as reported,
+        and says beside each what was reported and that the person said it's the same unit: in the chart's unit, or in
+        the person's own lab units (SI) as the chart is."""
+        data = units.annotate(units.name_apart({"labs": [lab("Glucose", "mg/dL", [["2026-10-02T08:10:00", 95.0, 70, 99, "", "95"]]),
+                                                         lab("Glucose", "mg per dL", [["2026-11-02T08:10:00", 92.0, None, None, "", "92"]])]},
+                                               lambda test, code, unit: {"choice": "alias", "to_unit": "mg/dL"}))
+        labs = json.dumps(data["labs"])
+        show = ("(L => { for (const s of L) for (const p of s.pts) p.ts = Date.parse(p[0]); applyUnits(L);"
+                " return joinSeries(L).map(s => [s.unit, s.pts.map(p => [+p[1].toFixed(9), p[5], ucOrig(s, p)])]); })(%s)")
+        self.assertEqual(page_js(show % labs, also=("same.js",)),
+                         [["mg/dL", [[95, "95", ""], [92, "92", "92 mg per dL; you said it's the same unit as mg/dL"]]]])
+        si = page_js(show % labs, also=("same.js",), pre="CFG.units = {lab: 'si'};")
+        self.assertEqual([(u, len(pts)) for u, pts in si], [("mmol/L", 2)])
+        self.assertTrue(si[0][1][1][2].startswith("92 mg per dL"), si)
+        self.assertTrue(si[0][1][1][2].endswith("; you said it's the same unit as mg/dL"), si)
+        self.assertNotIn("you said", si[0][1][0][2], "the chart's own results: as reported")
+        # the drawer's row of it (drawer.js rowOrig): what was reported, and the person's word
+        with open(os.path.join(ROOT, "www", "js", "drawer.js"), encoding="utf-8") as f:
+            fn = re.search(r"^function rowOrig\(.*?^}\n", f.read(), re.M | re.S).group(0)
+        said = page_js("[['92', 'mg per dL', '', 'mg/dL'], ['131', 'g/L', '135-175']].map(o => { const row = ['X', '', '', '', '']; row.orig = o;"
+                       " return rowOrig(row).map(e => e.text); })", pre="globalThis.el = (tag, o) => ({text: o.text});\n" + fn)
+        self.assertEqual(said, [["Reported 92 mg per dL; you said it's the same unit as mg/dL"], ["Reported 131 g/L, ref 135-175"]])
+
+    def test_a_unit_named_chart_offers_no_same_test_as(self):
+        """(Ruling 8) A chart named for its unit is asked about in Waiting for you: Labs' Same test as… is left off its
+        panel, and it isn't offered in another test's picker (its name isn't one labmap can match: a 404, or the test's
+        other unit moved too)."""
+        with open(os.path.join(ROOT, "www", "js", "lab-panel.js"), encoding="utf-8") as f:
+            panel = f.read()
+        self.assertRegex(panel, r'canRename\(\) && !s\.watch && !s\.unitAsk \? goBtn\("Same test as…"')
+        if not (__import__("shutil").which("node") or os.environ.get("CI")):
+            self.skipTest("needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
+        series = [{"name": "Vitamin D, 25-OH", "unit": "ng/mL", "pts": [[]]}, {"name": "Vitamin D, 25-OH (nmol/L)", "unit": "nmol/L", "pts": [[]],
+                   "unitAsk": {"test": "Vitamin D, 25-OH"}}, {"name": "Vitamin B1", "unit": "nmol/L", "pts": [[]]}]
+        got = page_js("(() => { let cap; lmPick = o => { cap = o.tests.map(t => t.name); return new Promise(() => {}); };"
+                      " lmSameAs(SERIES[0]); return cap; })()", also=("lab-matches.js",),
+                      pre=f"globalThis.SERIES = {json.dumps(series)}; globalThis.nice = n => n;")
+        self.assertEqual(got, ["Vitamin B1"])
+
 
 class Served(unittest.TestCase):
     @classmethod

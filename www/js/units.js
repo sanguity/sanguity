@@ -5,7 +5,9 @@
    "cm" | "ftin" (#194: a height series in inches on a chart; feet and inches where one height is said), or "reported"). A series with no conversion for the choice stays as reported.
    applyUnits converts a series once, when the page loads it: its unit, every point's value, comparator text and
    reference range. What was reported stays on the series (s.uc.from) and on each point (p.orig), and ucOrig() says it
-   beside every converted value (Trends, the Overview tiles, the heatmap, the drawer).
+   beside every converted value (Trends, the Overview tiles, the heatmap, the drawer). A series the person said is its
+   chart's unit written another way (s.unitAlias, server/units.py name_apart, needs-a-look 4, #1648) is charted with it by
+   a factor of 1, its values as reported, and ucOrig() says the person said so (uc.alias).
    ucValue / ucRange are the one conversion for anything else in a series' units (a reference range from elsewhere).
    Plain script, loaded in order by index.html before app.js; all files share one global scope. */
 "use strict";
@@ -70,24 +72,27 @@ function saidApart(list) {
 function applyUnits(list) {
   for (const s of list) {
     const uc = s && !s.uc && ucChoose(s.conv);
-    if (uc) ucSeries(s, uc);
+    if (uc) ucSeries(s, s.unitAlias ? {...uc, alias: s.unitAlias} : uc);   // (#1648) the person said it's that unit
   }
   ucJoin(list);
 }
 /* (#1540) each lab series with a join to its name's first series (with results and a unit, as the server's), that one not
-   converted itself, converted into its unit (ucSeries); Settings' preview of the key-lab tiles too (settings.js labsRead) */
+   converted itself, converted into its unit (ucSeries); Settings' preview of the key-lab tiles too (settings.js labsRead).
+   (#1648) One joined by the person's word (s.unitAlias, a factor of 1) keeps its values as reported, and says so */
 function ucJoin(list) {
   const first = new Map();
   for (const s of list)
     if (s && !s.watch && typeof s.unit === "string" && s.pts.length && !first.has(s.name)) first.set(s.name, s);
   for (const s of list) {
     const to = s && !s.uc && Array.isArray(s.join) && first.get(s.name), a = to && +s.join[1];
-    if (to && to !== s && !to.uc && to.unit === s.join[0] && isFinite(a) && a > 0) ucSeries(s, {to: to.unit, a, b: 0});
+    if (to && to !== s && !to.uc && to.unit === s.join[0] && isFinite(a) && a > 0) ucSeries(s, {to: to.unit, a, b: 0, ...(s.unitAlias ? {alias: s.unitAlias} : {})});
   }
 }
-/* one series converted in place by uc ({to, a, b}), what was reported kept (s.uc.from, p.orig) */
+/* one series converted in place by uc ({to, a, b}), what was reported kept (s.uc.from, p.orig); joined by the person's
+   word alone (uc.alias, a factor of 1: nothing converted), each value as it was printed */
 function ucSeries(s, uc) {
   s.uc = {...uc, from: s.unit};
+  const asIs = !!uc.alias && uc.a === 1 && !uc.b;
   delete s.uk;   // its served unit's form isn't its unit's now: joined by the unit it's shown in (same.js joinSeries, #1102)
   s.unit = uc.to;
   for (const [j, p] of s.pts.entries()) {
@@ -103,17 +108,17 @@ function ucSeries(s, uc) {
     for (const i of [2, 3]) { const n = ucNum(p[i]); if (n != null) p[i] = +ucFmt(n * uc.a + uc.b, ucSig(p[i])); }
     // its number as imported, converted, with its bound as printed ("=<0.500")
     // (one the page leaves unread, "<1,250", its bound as printed too: #892)
-    if (has) p[5] = typeof p[1] === "number" ? (read ? read.b : (RANGE_BOUND.exec(shown)?.[0] ?? "").trimStart()) + ucFmt(p[1], read ? read.sig : ucSig(shown)) : read ? ucText(uc, shown) : shown;
+    if (has && !asIs) p[5] = typeof p[1] === "number" ? (read ? read.b : (RANGE_BOUND.exec(shown)?.[0] ?? "").trimStart()) + ucFmt(p[1], read ? read.sig : ucSig(shown)) : read ? ucText(uc, shown) : shown;
     for (const k of ["lo", "hi"]) if (typeof p[k] === "number") p[k] = p[k] * uc.a + uc.b;
   }
 }
 /* "95 mg/dL, ref 70–99" as reported, for a converted point, with its report's range only ("≤ 100"; none for one whose
-   range is from settings, #782), in the unit its own series came in (#1540: one joined to a series that wasn't); ""
-   otherwise */
+   range is from settings, #782), in the unit its own series came in (#1540: one joined to a series that wasn't), and
+   (#1648) "; you said it's the same unit as U/L" for one joined by the person's word; "" otherwise */
 function ucOrig(s, p) {
   const o = p && p.orig;
   if (!o) return s && !s.uc && p && p.said ? p.said : "";   // reported in another unit, its series not converted (saidApart)
-  return `${o.v}${o.own ? "" : " " + o.uc.from}${o.ref ? ", ref " + o.ref : ""}`;
+  return `${o.v}${o.own ? "" : " " + o.uc.from}${o.ref ? ", ref " + o.ref : ""}${o.uc.alias ? `; you said it's the same unit as ${o.uc.alias}` : ""}`;
 }
 /* the drawer's result rows' units as people write them (util-app.js unitSaid, #1103), after applyUnitsToRows: what's
    shown, and what was reported */
@@ -127,7 +132,8 @@ function rowUnitsSaid(details) {
    result's number as Labs says it, its range the low and high the import read in it (as printed where the page reads
    those, else as Labs words them), one it didn't read left in its own unit. A row with no such result is text to its
    import ("0,500" where a file's commas group thousands, kept as text, was converted as 0.5) and stays as reported.
-   Each converted row keeps what was reported as row.orig = [value, unit, range] */
+   Each converted row keeps what was reported as row.orig = [value, unit, range], and (#1648) the unit the person said
+   it is, for one joined by their word */
 function applyUnitsToRows(labs, details) {
   if (!labs.some(s => s.uc)) return;
   for (const [id, d] of Object.entries(details || {})) {
@@ -136,7 +142,7 @@ function applyUnitsToRows(labs, details) {
     for (const [i, row] of d.rows.entries()) {
       const at = !row.orig && rowPoint(d, i, ev), uc = at && at.s.uc, p = at && at.p;
       if (!uc || unitSaid(uc.from) !== unitSaid(row[2] || "") || rowSaid(row[1]) !== rowSaid(p.orig.v)) continue;   // (either as written, #1103)
-      row.orig = [row[1], row[2], row[3]];
+      row.orig = [row[1], row[2], row[3], ...(uc.alias ? [uc.alias] : [])];
       row[1] = p[5] || fmtNum(p[1]); row[2] = uc.to;
       if (row[3]) row[3] = p.orig.r ? ucRange(uc, row[3], p.orig.r) ?? rangeWords(p) : `${row[3]} ${uc.from}`;
     }

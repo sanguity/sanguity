@@ -2829,6 +2829,14 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 .src .src-wait-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 @media (max-width:640px){.src .src-wait-acts{flex-basis:100%}}
 .src .src-wait-more{padding-top:var(--sp-2);border-top:1px solid var(--grid)}
+/* (needs-a-look 4, #1648) a unit row's choices under its words, one a line, each radio beside its words; Another test's
+   list beside its words, under them where there's no room; 44 px to tap on a phone */
+.src .src-unit-pick{border:0;margin:var(--sp-2) 0 0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
+.src .src-unit-pick label.check{display:flex;align-items:flex-start;gap:var(--sp-2);color:var(--ink);font-size:var(--fs-3)}
+.src .src-unit-pick label.check input{flex:none;margin-top:3px}
+.src .src-unit-other{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2)}
+.src .src-unit-other select{max-width:100%}
+@media (max-width:640px),(pointer:coarse){ .src .src-unit-pick label.check{min-height:44px;align-items:center} }
 /* Your answers (needs-a-look 2, #1671): a card closed until opened, its summary in the cards' h2 style */
 .src #lookSaid>summary{width:fit-content;min-height:24px;cursor:pointer;border-radius:var(--r-sm);font-family:var(--font-display);
   font-size:var(--fs-4);font-weight:var(--fw-semibold)}

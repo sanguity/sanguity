@@ -6,6 +6,11 @@
      bring as the server reads it now, with Review (its preview, opened here: import-jobs.js) and Cancel import…. A
      preview left open when a tab was closed is found again here.
    - Portals: each that needs you (access ended, or stopped syncing), with the way to it.
+   - Results in a unit Sanguity can't convert (needs-a-look 4, #1648): a test's results in a unit with no exact
+     conversion to its chart's, charted apart and named for their unit. Each with its choices: Keep them as their own
+     chart, they're the same unit written another way (only where Sanguity can't tell the two apart), or another test
+     (one offered); nothing is saved until Save choice, each with an Undo in its toast. A choice picked and not saved
+     stays picked while the list is read again (pending), until the profile changes.
    - Possibly the same: a lab result from two imports (Same result, Not the same), a payment from two (Same payment,
      Two payments), each with an Undo in its toast; a visit, stay, procedure or imaging from two at the same minute with
      the same title (Merge…, the records page with the older one's Merge with… open and the other chosen; Not the
@@ -14,7 +19,7 @@
      or before 1900, with Open (the record on the records page, palette.js) when it has one to open, and The date is
      right (needs-a-look 2, #1671: not asked again, with an Undo in its toast).
    - Your answers, closed, under them while there's one: what was answered here (The date is right, Not the same of
-     a visit twice), each with Ask
+     a visit twice, a unit's results kept apart or said to be its chart's unit), each with Ask
      again, which lists it again while it still needs a look; focus then on the next answer, else Your answers, else
      the page's title. Not counted as waiting: with nothing else, "Nothing is waiting for you." above it.
    After an action the list is read again, and focus goes to the same section's next item, else its title, else the
@@ -27,7 +32,10 @@
      PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it
      POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok" | "not_same_visit"}: The date is right, Not the
                                                     same of a visit twice; DELETE .../look/marks/{id} undoes it (the
-                                                    toast's Undo, Your answers' Ask again) */
+                                                    toast's Undo, Your answers' Ask again)
+     POST   api/profiles/{pid}/look/units           {ref, choice: "apart" | "alias" | "other", target?}: Save choice;
+                                                    DELETE .../look/units/{id} undoes a kept one (the toast's Undo, Ask
+                                                    again), POST .../labmaps/undo/{change} another test's */
 "use strict";   // $, el and api come from util.js
 (() => {
   const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
@@ -65,6 +73,7 @@
   const SECTIONS = {
     imports: {box: $("#lookImports"), title: "Imports to review"},
     portals: {box: $("#lookPortals"), title: "Portals"},
+    units: {box: $("#lookUnits"), title: "Results in a unit Sanguity can't convert"},   // (needs-a-look 4, #1648)
     same: {box: $("#lookSame"), title: "Possibly the same"},
     dates: {box: $("#lookDates"), title: "Dates that can't be right"},
   };
@@ -75,12 +84,13 @@
   SAID.list = SAID.box.querySelector("ul");
   SAID.h = SAID.box.querySelector("summary>h2");
   SAID.sum = SAID.box.querySelector("summary");
+  const pending = new Map();   // (needs-a-look 4) a unit item's ref -> {choice, target}: picked, not saved
 
   /* focus after an action in a section: on what's at the item's place now (the next item), else the section's title,
      else the page's (cancel's rule, #490) */
   function focusAfter(key, i) {
     const s = SECTIONS[key], row = s.list.children[i];
-    const b = !s.box.hidden && row && row.querySelector("button, a");
+    const b = !s.box.hidden && row && row.querySelector("input, button, a");   // (a unit row's first choice, needs-a-look 4)
     if (b) return b.focus();
     const h = !s.box.hidden ? s.h : $("#groupTitle");
     h.tabIndex = -1;
@@ -210,6 +220,47 @@
     return li;
   }
 
+  /* ---------------------------------------------------------------- results in a unit Sanguity can't convert */
+  /* (needs-a-look 4, #1648) a test's results in a unit with no exact conversion to its chart's: Keep them as their own
+     chart, the same unit written another way (only where Sanguity can't tell the two apart: may_alias), or another test
+     (one offered); nothing is saved until Save choice, and a choice picked stays while the list is read again (pending) */
+  function unitRow(x) {
+    const pid = SgSources.pid(), test = x.test || "A test", what = `${test} in ${x.unit}`, name = "unit" + x.ref, was = pending.get(x.ref) || {};
+    const when = x.first && x.last && x.first !== x.last ? `${day(x.first)} to ${day(x.last)}` : x.last ? day(x.last) : "";
+    const from = (x.imports || []).map(i => `“${i.label || "an import"}”`);
+    const src = from.length > 2 ? `${from[0]} and ${plural(from.length - 1, "other import", "other imports")}` : from.join(" and ");
+    const seen = [when, src ? `from ${src}` : ""].filter(Boolean).join(", ");
+    const keep = () => { const c = li.querySelector(`input[name="${name}"]:checked`); pending.set(x.ref, {choice: c && c.value, target: pick && pick.value}); };
+    const radio = (value, words) => el("label", {class: "check"},
+      el("input", {type: "radio", name, value, "data-key": value + x.ref, checked: was.choice === value ? "" : null, onchange: keep}), words);
+    const pick = x.targets && x.targets.length ? el("select", {"aria-label": `The test the results of ${what} are`, "data-key": "to" + x.ref,
+        onchange: () => { li.querySelector(`input[name="${name}"][value="other"]`).checked = true; keep(); }},
+      el("option", {value: "", text: "Pick a test"}),
+      ...x.targets.map(t => el("option", {value: t.name, text: t.unit ? `${t.name} (${t.unit})` : t.name, selected: was.target === t.name ? "" : null}))) : null;
+    const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("ruler"),
+      el("div", {class: "src-wait-t"},
+        el("b", {text: `${test} · ${plural(x.n || 0, "result", "results")} in ${x.unit}`}),
+        el("p", {text: seen ? `${seen}; its chart is in ${x.to_unit}.` : `Its chart is in ${x.to_unit}.`}),
+        el("p", {text: "Sanguity converts only by exact, fixed factors, and has none between these."}),
+        el("fieldset", {class: "src-unit-pick"}, el("legend", {class: "vh", text: `What are the results of ${what}?`}),
+          radio("apart", `Keep them as their own chart, “${x.name}”`),
+          x.may_alias ? radio("alias", `They're the same unit as ${x.to_unit}, written another way`) : null,
+          pick ? el("div", {class: "src-unit-other"}, radio("other", "They're another test:"), pick) : null)));
+    const save = () => {
+      const c = li.querySelector(`input[name="${name}"]:checked`), choice = c && c.value, target = choice === "other" ? pick.value : "";
+      if (!choice) { sayIn(msg, `Choose what the results of ${what} are first.`, true); return; }
+      if (choice === "other" && !target) { sayIn(msg, "Pick the test they are first.", true); pick.focus(); return; }
+      pending.delete(x.ref);
+      answer("units", li,
+        () => api(`profiles/${pid}/look/units`, {method: "POST", body: JSON.stringify({ref: x.ref, choice, ...(target ? {target} : {})})}),
+        choice === "apart" ? `Kept apart: “${x.name}”.` : choice === "alias" ? `Charted with ${test}, as the same unit as ${x.to_unit}.` : `Charted as ${target} now.`,
+        j => choice === "other" ? api(`profiles/${pid}/labmaps/undo/${j.change}`, {method: "POST"}) : api(`profiles/${pid}/look/units/${j.id}`, {method: "DELETE"}));
+    };
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn primary small needs-server", type: "button", "data-key": "save" + x.ref, "aria-label": `Save choice: ${what}`, onclick: save}, "Save choice")));
+    return li;
+  }
+
   /* ---------------------------------------------------------------- dates that can't be right */
   const WHY = {ahead: "after today", before_birth: "before the birth date", too_early: "before 1900"};
   function dateRow(x) {
@@ -238,7 +289,7 @@
     sayIn(msg, "");
     const at = [...SAID.list.children].indexOf(li);
     let r;
-    try { r = await api(`profiles/${SgSources.pid()}/look/marks/${x.id}`, {method: "DELETE"}); }
+    try { r = await api(`profiles/${SgSources.pid()}/look/${x.kind === "unit" ? "units" : "marks"}/${x.id}`, {method: "DELETE"}); }
     catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return; }
     if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return; }
     toast("Asked again.");
@@ -250,6 +301,17 @@
     h.focus();
   }
   function saidRow(x) {
+    if (x.kind === "unit") {   // (needs-a-look 4, #1648) a unit's results kept apart, or said to be its chart's unit
+      const what = `${x.test || "A test"} in ${x.unit || "another unit"}`;
+      const said = (x.choice === "alias" ? `Said it's the same unit as ${x.to_unit || "its chart's"}` : "Kept as their own chart")
+        + (x.by ? ` · ${x.by}` : "") + (x.at ? ` · ${fmtD(x.at * 1000)}` : "");
+      const li = el("li", {class: "src-wait-row", "data-mark": "unit" + x.id}, icon("ruler"),
+        el("div", {class: "src-wait-t"}, el("b", {text: what}), el("p", {text: said})));
+      li.append(el("div", {class: "src-wait-acts"},
+        el("button", {class: "btn small needs-server", type: "button", "data-key": "again-unit" + x.id, "aria-label": `Ask again: ${what}`,
+                      onclick: () => askAgain(x, li)}, "Ask again")));
+      return li;
+    }
     // its day as listed when answered; none (an answer from a hand-made export) leaves it out, never "Jan 1, 1970"
     const when = typeof x.t === "string" && x.t ? day(x.t) : "", name = (x.title || "A record") + (when ? `, ${when}` : "");
     const said = (x.kind === "not_same_visit" ? "Said the two aren't the same"   // (needs-a-look 3) a visit twice
@@ -275,7 +337,7 @@
       s.list.append(el("li", {class: "src-wait-more"}, el("button", {class: "btn quiet small", type: "button", "data-key": "more", onclick: () => {
         s.all = true;
         section(s, items, row, n);
-        s.list.children[FEW]?.querySelector("button, a")?.focus();   // the first of the rest
+        s.list.children[FEW]?.querySelector("input, button, a")?.focus();   // the first of the rest
       }}, `Show ${(items.length - few.length).toLocaleString("en-US")} more`)));
     }
     s.h.textContent = `${s.title} (${n.toLocaleString("en-US")})`;
@@ -290,6 +352,7 @@
     if (!jobs.length && review.children.length) waitList.append(el("li", {class: "src-wait-none", text: "Nothing else is waiting for you."}));
     SECTIONS.imports.box.hidden = !jobs.length && !review.children.length;
     SECTIONS.portals.box.hidden = !section(SECTIONS.portals, j.portals || [], portalRow, c.portals || 0);
+    SECTIONS.units.box.hidden = !section(SECTIONS.units, j.units || [], unitRow, c.units || 0);   // (needs-a-look 4)
     SECTIONS.same.box.hidden = !section(SECTIONS.same, j.same || [], x => x.kind === "payment" ? paymentRow(x) : x.kind === "visit" ? visitRow(x) : resultRow(x), c.same || 0);
     SECTIONS.dates.box.hidden = !section(SECTIONS.dates, j.dates || [], dateRow, c.dates || 0);
     SAID.box.hidden = !section(SAID, (j.said && j.said.items) || [], saidRow, (j.said && j.said.n) || 0);   // (open or closed as it was)
@@ -303,6 +366,7 @@
     for (const s of [...Object.values(SECTIONS), SAID]) { s.list.replaceChildren(); s.box.hidden = true; s.all = false; }
     SAID.box.open = false;
     none.hidden = true;
+    pending.clear();   // (a choice picked on another profile's list)
   }
 
   async function load() {

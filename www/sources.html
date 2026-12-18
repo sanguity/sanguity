@@ -47,7 +47,8 @@
 
   <!-- Waiting for you (sources-waiting.js, needs-a-look 1), for owners and editors: what Sanguity can't settle on its
        own (GET .../look), a card per section, each hidden while it has nothing: imports left at their preview (Review
-       opens one under them), portals that need you, possibly the same result, payment or visit, dates that can't be right;
+       opens one under them), portals that need you, results in a unit Sanguity can't convert (needs-a-look 4, #1648:
+       each with its choices and Save choice), possibly the same result, payment or visit, dates that can't be right;
        then Your answers, closed, while there's one (needs-a-look 2, #1671: what was answered here, each with Ask again) -->
   <div id="waiting" hidden>
     <p class="hint">Imports and records Sanguity can't settle on its own. Nothing here changes until you choose.</p>
@@ -59,6 +60,10 @@
     </section>
     <section class="card" id="lookPortals" hidden>
       <h2>Portals</h2>
+      <ul class="src-wait"></ul>
+    </section>
+    <section class="card" id="lookUnits" hidden>
+      <h2>Results in a unit Sanguity can't convert</h2>
       <ul class="src-wait"></ul>
     </section>
     <section class="card" id="lookSame" hidden>

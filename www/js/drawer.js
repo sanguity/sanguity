@@ -542,7 +542,8 @@ function resultTable(d, ev) {
    Labs converted it (said: "Reported 5.2 mmol/L", units.js ucOrig); and (#1295) its range as its report printed it,
    where that isn't its result's (p) in other words: "Reported ref Negative", "…, ref <0.00566" */
 function rowOrig(row, p = null, said = null) {
-  if (row.orig) return [el("small", {class: "orig", text: `Reported ${`${row.orig[0] ?? ""} ${row.orig[1] || ""}`.trim()}${row.orig[2] ? ", ref " + row.orig[2] : ""}`})];
+  if (row.orig) return [el("small", {class: "orig", text: `Reported ${`${row.orig[0] ?? ""} ${row.orig[1] || ""}`.trim()}${row.orig[2] ? ", ref " + row.orig[2] : ""}`
+    + (row.orig[3] ? `; you said it's the same unit as ${row.orig[3]}` : "")})];   // (#1648) joined by the person's word
   const printed = String(row[3] ?? "").trim(), ref = p && printed && !rangeIsSaid(printed, p) ? printed : null;
   return said || ref ? [el("small", {class: "orig", text: said ? said + (ref ? ", ref " + ref : "") : "Reported ref " + ref})] : [];
 }
