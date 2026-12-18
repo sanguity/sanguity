@@ -387,10 +387,15 @@ class ServerBudgets(unittest.TestCase):
             db.close()
 
     def test_household_api(self):
-        """(#1669) Household with the big profile and three small ones: after a change (records.forget empties the
-        digests too, so the big profile's medications are put together again) and again with nothing changed."""
+        """(#1669) Household with the big profile and three others: after a change to the big profile (records.forget(1)
+        drops its digest too, so its medications are put together again; the others' are kept, as a change to one
+        profile leaves them) and again with nothing changed. Only the big profile is forgotten: run after
+        test_export_and_import (unittest's order), profile 2 is a copy of it, schedule lines and all, and forgetting
+        every profile timed both put together, twice what household_cold_s names (2.1 to 2.7 s on CI's slower runners)."""
+        CLIENT.get("/api/household")   # not counted: every profile's digest kept first, whichever tests ran before this
+
         def cold():
-            records.forget()
+            records.forget(1)   # as after an import or an edit of the big profile (its records_rev changes)
             r = CLIENT.get("/api/household")
             self.assertEqual(r.status_code, 200)
             return r
