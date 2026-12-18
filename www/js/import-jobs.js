@@ -423,6 +423,8 @@
     ["insurance", ["insurance plan", "insurance plans"]],   // (#1137)
     ["followups", ["follow-up", "follow-ups"]],   // (#1138)
     ["requests", ["records request", "records requests"]],   // (#1133)
+    ["prep", ["question or note for a visit", "questions and notes for visits"]],   // (visit-prep 8, #1668)
+    ["prepOwn", ["question or note for a visit that only you see", "questions and notes for visits that only you see"]],   // (to the uploader alone)
     ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]],   // (#1401)
     ["docLinks", ["link between a document and a record", "links between documents and records"]]];   // (documents 3b)
   function restoredLine(r, done) {

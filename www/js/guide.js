@@ -146,7 +146,7 @@
     have("signinHave", done.signin, "Two-factor sign-in is on for your account.");
     if (bk) have("backupsHave", done.backups, "Backups are on. Keep the copy of the key up to date if it's ever changed.");
     $("#doneSays").textContent = done.records
-      ? "The records are in. The Overview says what the latest draw found, shows each key lab's latest value and its place in its reference range, and lists today's doses, what's coming up and what happened most recently."
+      ? "The records are in. The Overview says what the latest draw found, shows each key lab's latest value and its place in its reference range, and lists today's doses, what's coming up and what happened most recently. Open an appointment under Up next to write down questions for it, under Prepare for this visit."
       : "There are no records yet, so the Overview starts empty. It fills in as records come in: Add, on every page, brings them in any time.";
     drawList();
   }
