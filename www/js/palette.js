@@ -256,7 +256,7 @@ const SgPalette = (() => {
       const t = a.id.slice(4), title = a.textContent.trim();
       return [{icon: sgIcon(t), title, ctx: "Records tab", words: TAB_WORDS[t], go: open(a, t, FIRST_VIEW[t] || null, "")},   // (not a.click(): a View Transition draws the tab later, focus left behind, #1198)
         ...(all ? TAB_VIEWS.filter(v => v[0] === t).map(([, view, hash, vt, words, card]) => ({icon: sgIcon(t), title: vt, ctx: `Records tab › ${title}`, words,
-          go: card && onRecords ? () => { pickTab(t, view); requestAnimationFrame(() => costJump(card)); } : open(a, t, view, hash)})) : [])];
+          go: card && onRecords ? () => tabThen("costs", () => { pickTab(t, view); requestAnimationFrame(() => costJump(card)); }) : open(a, t, view, hash)})) : [])];   // (#1321: Costs' scripts first)
     });
   }
   /* (#1689) Help's sections: [its id, its heading, what else it's found by] */

@@ -17,6 +17,72 @@ PAGES = ["index", "login", "setup", "account", "import", "settings", "providers"
 # index.html's order: Labs' charts call Body's (trends.js chartCard → health.js vitalLink)
 TAB_SCRIPTS = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"],
                "health": ["growth", "health"], "costs": ["costs"]}
+# (#1321) the records page's scripts in their order, theme.js first: its markup's, with TAB_FILES' in their places. One a
+# line: a script added to the records page (its markup, the first load, unless it only draws a waiting tab) is a line here
+RECORDS_SCRIPTS = [
+    "theme",
+    "util",
+    "pwa",
+    "util-app",
+    "groups",
+    "nav",
+    "palette",
+    "drop",
+    "offline",
+    "dates",
+    "core",
+    "store",
+    "filters",
+    "person",
+    "targets",
+    "growth",
+    "ranges",
+    "sources",
+    "rename",
+    "same",
+    "units",
+    "chartkit",
+    "lab-ledger",
+    "timeline",
+    "details",
+    "drawer",
+    "ecg",
+    "explain",
+    "trends",
+    "trends-views",
+    "charts",
+    "lab-panel",
+    "lab-matches",
+    "event-track",
+    "journal-body",
+    "journal",
+    "journal-spots",
+    "cycle",
+    "doserow",
+    "meds",
+    "medlog",
+    "medmine",
+    "family",
+    "medications",
+    "overview",
+    "followups",
+    "requests",
+    "appeals",
+    "prep",
+    "heatmap",
+    "compare",
+    "latest",
+    "costs",
+    "documents",
+    "doc-add",
+    "doc-details",
+    "doc-bulk",
+    "doc-links",
+    "health-data",
+    "health",
+    "ins-desk",
+    "app",
+]
 # (#1321) where a first-load script names a tab script's name, and why that's safe: {(file, place): names}
 TAB_CROSSINGS = {
     ("app.js", "renderAll"): {"labAgain", "renderCosts", "renderHealth"},   # only once the tab's scripts are in (tabIn), else tabWait
@@ -383,6 +449,8 @@ class Pwa(unittest.TestCase):
         for page in PAGES:
             with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
                 scripts = re.findall(r'<script src="(js/[^"]+)"', f.read())
+            if page == "index":   # (#1321) and the scripts it inserts as a tab is first opened (app.js TAB_FILES)
+                scripts += [f"js/{n}.js" for n in dict.fromkeys(n for g in tab_files().values() for n in g)]
             seen = {}
             for s in scripts:
                 with open(os.path.join(WWW, s), encoding="utf-8") as f:
@@ -415,6 +483,26 @@ class Pwa(unittest.TestCase):
         self.assertEqual(crossings(sources, tab_names), TAB_CROSSINGS,
                          "a first-load script calls a tab script's name: move what it needs into a first-load file, or wait for the "
                          "tab's scripts (app.js tabThen), and list it here with why")
+
+    def test_tab_scripts_load_once_in_order_and_are_kept_offline(self):
+        # (#1321, cold-load 2) app.js's TAB_FILES: the plan's groups (TAB_SCRIPTS), each a script of www/js named safely
+        # (the loader inserts js/<name>.js), none in index.html's markup, which with them in their places is the records
+        # page's scripts in their order (RECORDS_SCRIPTS: each group's files in the order they ran when all were in the
+        # markup); and every one kept by the service worker, so a tab opened offline has them
+        tabs = tab_files()
+        self.assertTrue(tabs, "app.js has one line const TAB_FILES = {...};")
+        self.assertEqual(tabs, {g: TAB_SCRIPTS[g] for g in tabs})
+        names = {n for g in tabs.values() for n in g}
+        self.assertEqual([n for n in sorted(names) if not re.fullmatch(r"[a-z][a-z-]*", n) or not os.path.isfile(os.path.join(WWW, "js", n + ".js"))], [])
+        markup = markup_scripts("index")
+        self.assertEqual(sorted(names & set(markup)), [], "a tab script is in index.html's markup too")
+        self.assertEqual(markup, [n for n in RECORDS_SCRIPTS if n not in names], "index.html's scripts are RECORDS_SCRIPTS less TAB_FILES'")
+        self.assertLessEqual(names, set(RECORDS_SCRIPTS))
+        for g in tabs.values():
+            self.assertEqual(g, sorted(g, key=RECORDS_SCRIPTS.index), "a group's files in the records page's order")
+        with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
+            listed = set(json.loads("[" + re.search(r"const FILES = \[(.*?)\];", f.read(), re.S).group(1).strip().rstrip(",") + "]"))
+        self.assertEqual(sorted(f"js/{n}.js" for n in names if f"js/{n}.js" not in listed), [])
 
     def test_moved_names_live_in_the_first_load(self):
         # (#1321) what the first load uses of the tab scripts lives in a first-load file, and in no tab script

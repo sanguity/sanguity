@@ -105,6 +105,48 @@ for (const k of TABS) $("#tab-" + k).addEventListener("click", ev => {
 });
 let booted = false;
 let tabsAllIn = false;   // (#1321, cold-load 2) every tab's scripts in: tabFiles, below (tests wait for it)
+/* (#1321, cold-load 2) the scripts of the tabs the first load doesn't need, loaded the first time their tab is opened
+   and, once the page is ready, in the background (boot, below). Each file is fetched once and run once, in this order
+   (an inserted script with async off runs in the order inserted); one that failed is asked for again next time. Every
+   file is in sw.js's FILES, so the service worker keeps them for offline use (tests/test_pwa.py) */
+const TAB_FILES = {"costs": ["costs"]};
+const tabGot = {}, tabDone = new Set();   // file: its promise; the files that have run
+const tabIn = t => (TAB_FILES[t] || []).every(f => tabDone.has(f));
+function tabFiles(t) {
+  return Promise.all((TAB_FILES[t] || []).map(f => tabGot[f] ||= new Promise((ok, no) => {
+    const s = el("script", {src: `js/${f}.js`});
+    s.async = false;
+    s.onload = () => { tabDone.add(f); tabsAllIn = Object.keys(TAB_FILES).every(tabIn); ok(); };
+    s.onerror = () => { delete tabGot[f]; s.remove(); no(new Error(f)); };
+    document.body.append(s);
+  })));
+}
+/* go once tab t's scripts are in (at once if they are); if they can't be loaded, the tab, saying so */
+const tabThen = (t, go) => tabIn(t) ? go() : tabFiles(t).then(go, () => pickTab(t));
+/* the tab shown while its scripts are on their way: a line saying so, the rest of it hidden (aria-busy, app.css); drawn
+   once they're in, if it's still the tab shown. Asked again (renderAll as the records change), it only says so again */
+const tabWaiting = new Set();
+function tabWait(t) {
+  const sec = $("#view-" + t), name = $("#tab-" + t).textContent.trim();
+  let line = sec.querySelector(":scope > .tab-wait");
+  if (!line) { line = el("p", {class: "hint tab-wait", role: "status"}); sec.prepend(line); }
+  sec.setAttribute("aria-busy", "true");
+  line.replaceChildren(`Loading ${name}…`);
+  if (tabWaiting.has(t)) return;
+  tabWaiting.add(t);
+  tabFiles(t).then(() => {
+    tabWaiting.delete(t);
+    const had = line.contains(document.activeElement);
+    line.remove(); sec.removeAttribute("aria-busy");
+    if (state.tab !== t) return;
+    periodBar(); keepFocus(renderAll);
+    if (had || document.activeElement === document.body) $("#tab-" + t).focus({preventScroll: true});
+  }, () => {
+    tabWaiting.delete(t);
+    line.replaceChildren(`Couldn't load ${name}. Check the connection and try again. `, el("button", {class: "btn small", type: "button", text: "Try again",
+      onclick: () => { line.tabIndex = -1; line.focus(); tabWait(t); }}));
+  });
+}
 // Back, Forward, a link or a typed address: the tab it names (an old alias's # becomes its tab's own)
 addEventListener("hashchange", ev => {
   // Add's forms open in the drawer, Add's link's entry its own when the tab's address is the one before it (drawer.js)
@@ -169,7 +211,8 @@ function renderAll() {
   renderFilters();
   renderFilterSum();   // what the filters leave out, and the Filters button's count (#190, filters.js)
   $("#optMarks").checked = state.marks; $("#optSmooth").checked = state.smooth;
-  if (state.tab === "timeline") renderTimelineTab();   // the timeline or the journal (timeline.js, #277)
+  if (!tabIn(state.tab)) tabWait(state.tab);   // (#1321) its scripts on their way: drawn once they're in
+  else if (state.tab === "timeline") renderTimelineTab();   // the timeline or the journal (timeline.js, #277)
   else if (state.tab === "labs") renderLabs();
   else if (state.tab === "costs") renderCosts();
   else if (state.tab === "health") renderHealth();
@@ -177,7 +220,7 @@ function renderAll() {
   else if (state.tab === "documents") renderDocuments();   // documents.js (documents 1, #1399)
   else renderOverview();
   phoneBar();   // on a phone, Body's and Labs' period beside Show (core.js, #615)
-  labAgain();   // a lab's panel in the drawer, for the period now shown (lab-panel.js, #296)
+  if (tabIn("labs")) labAgain();   // a lab's panel in the drawer, for the period now shown (lab-panel.js, #296)
   save();
 }
 /* the parts of the records each tab shows (store.js, #271): when one changes (a dose logged, an entry or an edit
@@ -335,7 +378,7 @@ async function settingsLoad() {
   } catch (e) { emptyCard("Records", "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
-  tabsAllIn = true;
+  for (const t of Object.keys(TAB_FILES)) tabFiles(t).catch(() => {});   // (#1321) every other tab's scripts now, so one opened later is drawn at once
   journalSaved();   // the first entry on a profile with no records, saved: the page again, with it open (journal.js, #477)
   journalResume();  // Add → Journal entry from another page (journal.js)
   SgPalette.resume();   // a lab or an event chosen in the command palette on another page (palette.js, #273)
@@ -395,6 +438,7 @@ async function recordsDraw(data) {
   if (!state.sel.size) state.sel = startLabs();   // the default saved view, else trends.defaultLabs (trends.js)
   if (state.preset !== "custom" || !(state.to > state.from)) setPeriod(state.preset);
   await explainLoad();   // before the first draw, so the ?s are there (#163, #1520)
+  await tabFiles(shownTabs().includes(state.tab) ? state.tab : shownTabs()[0]).catch(() => {});   // (#1321) a deep link's tab drawn at ready, with its scripts
   switchTab(state.tab);
   if (drug) medCostsShow();   // the drug's claims in sight, focus in their search, as a click on the link (#456)
   booted = true;

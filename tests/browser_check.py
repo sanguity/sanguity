@@ -6067,6 +6067,188 @@ def overview_period_to_labs_check(browser, base, cookies, check):
     return errs
 
 
+# (#1321, cold-load 2) the records page's tab scripts, read from the page (app.js TAB_FILES) and held, refused or let
+# through by the checks below (lazy_tabs_check, lazy_ways_in_check)
+LAZY_BOOTED = "typeof booted !== 'undefined' && booted"
+# what a drawn tab has (a tab of a later group: anything in it but the waiting line)
+LAZY_DRAWN = {"labs": "#ltRows > *, #charts > *, #hm > *, #cmpBody > *", "health": "#view-health .card", "costs": "#view-costs .card"}
+# a tab t's waiting state: its section, its line, the elements shown in it besides the line, its link and the address
+LAZY_WAIT_JS = """t => { const sec = document.getElementById('view-' + t), line = sec.querySelector(':scope > .tab-wait'), tab = document.getElementById('tab-' + t);
+  return {busy: sec.getAttribute('aria-busy'), role: line && line.getAttribute('role'), text: line && line.firstChild?.textContent,
+    button: line && [...line.querySelectorAll('button')].map(b => [b.className, b.textContent]), name: tab.textContent.trim(), line: !!line && line.checkVisibility(),
+    others: [...sec.querySelectorAll('*')].filter(n => n.checkVisibility() && !(line && (line === n || line.contains(n)))).length,
+    current: tab.getAttribute('aria-current'), hash: location.hash, own: tabHash(), tab: state.tab, focus: document.activeElement === tab,
+    onLine: !!line && document.activeElement === line, all: tabsAllIn}; }"""
+
+
+class LazyGate:
+    """(#1321) a page's requests for the tab scripts (js/<name>.js, by name): held (kept unanswered till released),
+    refused, or let through (the default)"""
+    def __init__(self, pg):
+        self.modes, self.held = {}, []
+        name = lambda u: u.split("?")[0].rsplit("/", 1)[-1][:-3] if u.split("?")[0].endswith(".js") and "/js/" in u else None   # noqa: E731
+        self.name = name
+        pg.route(lambda u: name(u) in self.modes, self.on)
+
+    def on(self, route):
+        mode = self.modes.get(self.name(route.request.url))
+        if mode == "hold":
+            self.held.append(route)
+        elif mode == "abort":
+            route.abort()
+        else:
+            route.continue_()
+
+    def set(self, files, mode):
+        for f in files:
+            self.modes[f] = mode
+
+    def release(self, files=None):
+        for f in (list(self.modes) if files is None else files):
+            self.modes.pop(f, None)
+        keep = []
+        for r in self.held:
+            if self.name(r.request.url) in self.modes:
+                keep.append(r)
+            else:
+                r.continue_()
+        self.held = keep
+
+
+def lazy_page(browser, base, cookies, errs):
+    """(#1321) a context of its own at 1400 px with the sign-in cookies given, no service worker (its own fetches would
+    pass the routes by), its waits evaluated (bypass_csp), its script errors into errs: (context, page, its LazyGate)"""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, service_workers="block")
+    ctx.add_cookies(cookies)
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    return ctx, pg, LazyGate(pg)
+
+
+def lazy_tabs_check(browser, base, cookies, check):
+    """(#1321, cold-load 2) a records tab whose scripts load when it's first opened and in the background once the page
+    is ready (app.js TAB_FILES, read from the page), on profile 1 at 1400 px as the owner whose sign-in cookies are given,
+    each part in a page of its own (lazy_page): (1) a tab opened before its scripts arrive (held) shows only its line,
+    "Loading <tab>…", role status, its section aria-busy, its link current and focused, the address its own, and axe
+    finds nothing serious; released, it's drawn, focus kept on its link; (2) with two groups, two tabs opened quickly
+    and the first's scripts arriving first: the first isn't drawn, the second is, once its own arrive; (3) its scripts
+    refused: "Couldn't load <tab>. Check the connection and try again." with Try again, which moves focus to the line
+    while they load again, then draws the tab, focus on its link; (4) every tab script refused: the page is ready and
+    the Overview drawn, tabsAllIn stays false, each waiting tab says it couldn't load, and (once Body and activity
+    waits) a vital tile on the Overview and an exercise's "Body and activity around this day" show Body's line. Returns
+    the page's script errors (pageerror: a refused file's console line isn't one)."""
+    errs = []
+    ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function(LAZY_BOOTED + " && tabsAllIn", timeout=20000)
+        groups = pg.evaluate("TAB_FILES")
+    finally:
+        ctx.close()
+    check("(#1321) the records page names its tabs whose scripts load when opened (app.js TAB_FILES)", bool(groups), groups)
+    tabs = list(groups)
+    drawn = lambda t: LAZY_DRAWN.get(t, f"#view-{t} > :not(.tab-wait)")   # noqa: E731
+    for t in tabs:   # (1) opened before its scripts arrive
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups[t], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            tab_click(pg, f"#tab-{t}")
+            pg.wait_for_selector(f"#view-{t} > .tab-wait", timeout=10000)
+            w = pg.evaluate(LAZY_WAIT_JS, t)
+            serious, _ = axe_check(pg, f"(#1321) {t} waiting for its scripts")
+            check(f"(#1321) {t} opened before its scripts arrive: only “Loading {w['name']}…” in it (role status, aria-busy), its link current "
+                  "and focused, the address its own, and axe finds nothing serious",
+                  w["busy"] == "true" and w["role"] == "status" and w["text"] == f"Loading {w['name']}…" and w["line"] and w["others"] == 0
+                  and w["current"] == "page" and w["hash"] == w["own"] and w["hash"].startswith("#" + t) and w["focus"] and not serious, [w, serious])
+            gate.release()
+            pg.wait_for_function(f"t => !document.querySelector('#view-' + t + ' > .tab-wait') && !!document.querySelector({json.dumps(drawn(t))})", arg=t, timeout=20000)
+            w = pg.evaluate(LAZY_WAIT_JS, t)
+            check(f"(#1321) …its scripts arrived: {t} drawn, not busy, focus still on its link", w["busy"] is None and w["focus"] and w["tab"] == t, w)
+        finally:
+            ctx.close()
+    pair = next(([a, b] for a in tabs for b in tabs if a != b and not set(groups[a]) & set(groups[b])), None)
+    if pair:   # (2) two tabs opened quickly, the first's scripts arriving first
+        a, b = pair
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups[a] + groups[b], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            tab_click(pg, f"#tab-{a}")
+            tab_click(pg, f"#tab-{b}")
+            gate.release(groups[a])
+            pg.wait_for_function("t => tabIn(t)", arg=a, timeout=20000)
+            pg.wait_for_timeout(300)
+            first = pg.evaluate(f"() => [!!document.querySelector({json.dumps(drawn(a))}), state.tab, !!document.querySelector('#view-{b} > .tab-wait')]")
+            gate.release()
+            pg.wait_for_function(f"!!document.querySelector({json.dumps(drawn(b))}) && !document.querySelector('#view-{b} > .tab-wait')", timeout=20000)
+            check(f"(#1321) {a} then {b} opened quickly, {a}'s scripts first: {a} isn't drawn, {b} waits, then is drawn once its own arrive",
+                  first == [False, b, True], first)
+        finally:
+            ctx.close()
+    for t in tabs:   # (3) its scripts refused, then Try again
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups[t], "abort")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            tab_click(pg, f"#tab-{t}")
+            pg.wait_for_function("t => document.querySelector('#view-' + t + ' > .tab-wait button')", arg=t, timeout=20000)
+            w = pg.evaluate(LAZY_WAIT_JS, t)
+            serious, _ = axe_check(pg, f"(#1321) {t} whose scripts couldn't load")
+            gate.release()
+            gate.set(groups[t], "hold")
+            pg.click(f"#view-{t} > .tab-wait button")
+            pg.wait_for_function("t => document.querySelector('#view-' + t + ' > .tab-wait')?.textContent.startsWith('Loading')", arg=t, timeout=5000)
+            again = pg.evaluate(LAZY_WAIT_JS, t)
+            gate.release()
+            pg.wait_for_function(f"t => !document.querySelector('#view-' + t + ' > .tab-wait') && !!document.querySelector({json.dumps(drawn(t))})", arg=t, timeout=20000)
+            done = pg.evaluate(LAZY_WAIT_JS, t)
+            check(f"(#1321) {t}'s scripts refused: “Couldn't load {w['name']}. Check the connection and try again.” and Try again (btn small), "
+                  "axe finding nothing serious; Try again moves focus to the line while they load, then draws it, focus on its link",
+                  w["text"] == f"Couldn't load {w['name']}. Check the connection and try again. " and w["button"] == [["btn small", "Try again"]]
+                  and w["busy"] == "true" and w["others"] == 0 and not serious and again["onLine"] and again["text"] == f"Loading {w['name']}…"
+                  and done["focus"] and done["busy"] is None, [w, serious, again, done])
+        finally:
+            ctx.close()
+    # (4) every tab script refused
+    ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+    try:
+        gate.set({f for fs in groups.values() for f in fs}, "abort")
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function(LAZY_BOOTED + " && performance.getEntriesByName('sanguity:ready').length > 0", timeout=20000)
+        pg.wait_for_timeout(1000)
+        ready = pg.evaluate("() => [state.tab, document.querySelectorAll('#view-overview .card').length > 0, tabsAllIn]")
+        said = {}
+        for t in tabs:
+            tab_click(pg, f"#tab-{t}")
+            pg.wait_for_function("t => document.querySelector('#view-' + t + ' > .tab-wait button')", arg=t, timeout=20000)
+            said[t] = pg.evaluate(LAZY_WAIT_JS, t)["text"]
+        names = {t: pg.evaluate("t => document.getElementById('tab-' + t).textContent.trim()", t) for t in tabs}
+        ways = {}
+        if "health" in tabs:   # Body and activity's ways in from the first load: a vital tile, the drawer's link
+            pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; pickTab('overview'); }")
+            pg.click("#view-overview .home-tile[data-home=bp]")
+            pg.wait_for_function("state.tab === 'health' && !!document.querySelector('#view-health > .tab-wait button')", timeout=20000)
+            ways["tile"] = pg.evaluate(LAZY_WAIT_JS, "health")["text"]
+            pg.evaluate("() => { pickTab('overview'); openEvent(EV.find(e => e.k === 'exercise' && !e.hidden)); }")
+            go = pg.locator("#drawer button", has_text="Body and activity around this day")
+            go.wait_for(timeout=10000)
+            go.click()
+            pg.wait_for_function("state.tab === 'health' && !!document.querySelector('#view-health > .tab-wait button')", timeout=20000)
+            ways["drawer"] = pg.evaluate(LAZY_WAIT_JS, "health")["text"]
+        check("(#1321) every tab script refused: the page is ready on the Overview, tabsAllIn false, each waiting tab says it couldn't "
+              "load, and Body's ways in from the Overview (a vital tile) and the drawer (an exercise's link) show Body's line",
+              ready == ["overview", True, False] and all(said[t] == f"Couldn't load {names[t]}. Check the connection and try again. " for t in tabs)
+              and all(v == f"Couldn't load {names['health']}. Check the connection and try again. " for v in ways.values())
+              and (len(ways) == 2 or "health" not in tabs), [ready, said, ways])
+    finally:
+        ctx.close()
+    return errs
+
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -22697,6 +22879,8 @@ def main():
             # ---- #1681: the Overview's period carried to Labs by a Key labs row and the featured trend's link
             errs1681 = overview_period_to_labs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails in overview_period_to_labs_check", not errs1681, errs1681)
+            errs1321 = lazy_tabs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1321, cold-load 2) a tab opened before its scripts are in
+            check("…and no script fails in lazy_tabs_check (#1321)", not errs1321, errs1321)
             errs1668d = prep_drawer_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 4)
             check("…and no script fails in prep_drawer_check (#1668)", not errs1668d, errs1668d)
             errs1668p = prep_pull_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 6)

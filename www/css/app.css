@@ -4238,4 +4238,7 @@ main.sets.with-nav>.demo-banner{grid-column:1 / -1}
 :is(.set-row-lbl,.set-row-ctl)>:last-child{margin-bottom:0}
 /* said, not shown: the text is there for screen readers */
 .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* (#1321, cold-load 2) a records tab whose scripts are on their way: only its line saying so (app.js tabWait). In
+   this layer it wins over any page rule showing one of its parts */
+main>section[aria-busy="true"]>:not(.tab-wait){display:none}
 }
