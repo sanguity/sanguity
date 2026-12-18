@@ -23,13 +23,13 @@ the setting.
 
 Linked records (documents 3b, #1766). A reference names a record: {"type": "event", "key"} for an event (the key it was
 stored with, edits.event_key), {"type": one of REC_TYPES, "id"} for one Sanguity keeps itself (a bill, a plan year, a
-follow-up, a records request, a medication of the person's own, a journal entry). A row of doc_links is a person's
-only: 'linked' (a link made here) or 'unlinked' (hiding a link Sanguity made); its body, encrypted, is {"doc": the
-document's key, "rec": the reference}. It's found by doc_hash, the document's key_hash (its first record's key, as the
-catalogue's row), and rec_hash, the same keyed hash over the reference's canonical JSON (rec_hash), both kept as they
-are across a rotation of the data key and a re-pull. The links Sanguity made (the records holding the file, the results
-read from it, a typed bill whose file it is) are worked out, never stored. link() and unlink() write the rows, within
-LINKS_MOST a document and PROFILE_LINKS_MOST a profile.
+follow-up, a records request, a medication of the person's own, a journal entry, an appeal of a claim). A row of
+doc_links is a person's only: 'linked' (a link made here) or 'unlinked' (hiding a link Sanguity made); its body,
+encrypted, is {"doc": the document's key, "rec": the reference}. It's found by doc_hash, the document's key_hash (its
+first record's key, as the catalogue's row), and rec_hash, the same keyed hash over the reference's canonical JSON
+(rec_hash), both kept as they are across a rotation of the data key and a re-pull. The links Sanguity made (the records
+holding the file, the results read from it, a typed bill whose file it is) are worked out, never stored. link() and
+unlink() write the rows, within LINKS_MOST a document and PROFILE_LINKS_MOST a profile.
 """
 import base64
 import binascii
