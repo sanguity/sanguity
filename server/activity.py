@@ -39,8 +39,10 @@ Profile events (profile_id set), readable by the profile's owners:
   connect       {"source", "host", "reconnect"?}: connected a source by signing in to it (connections.py, #32)
   disconnect    {"source", "revoked", "removed"}: disconnected one, keeping or removing the records it brought;
                 {"source", "ended": true}: the vendor ended access, so it needs a reconnect
-  calendar      {"change": "create" | "rotate" | "change" | "revoke", "details"?, "labs"?, "username"?}: someone's calendar
-                feed of the profile (calendar.py, #51); username when an owner revoked someone else's. Fetches aren't logged
+  calendar      {"change": "create" | "rotate" | "change" | "revoke", "details"?, "labs"?, "internet"?, "username"?}:
+                someone's calendar feed of the profile (calendar.py, #51); username when an owner revoked someone
+                else's; internet: marked for the sharing port or not, when it was or changed (#1339). Fetches aren't
+                logged
   journal       {"action", "kind"}: a journal entry added, changed or deleted (journal.py; action is "add", "change"
                 or "delete", kind "note", "symptom", "side_effect" or "mood" (#161); never what it says)
                 {"action"}: a spot renamed, merged into another or taken off a photo (#1139; "spot.rename", "spot.merge",

@@ -78,7 +78,8 @@ throttle = FeedThrottle()
 
 def _row(r):
     return None if r is None else {"id": r["id"], "details": r["details"], "labs": bool(r["labs"]), "meds": bool(r["meds"]), "tz": r["tz"],
-                                   "created": r["created"], "rotated": r["rotated"], "last_fetched": r["last_fetched"]}
+                                   "created": r["created"], "rotated": r["rotated"], "last_fetched": r["last_fetched"],
+                                   "internet": bool(r["internet"])}   # (#1339) may be fetched through the sharing port
 
 
 def mine(db, pid, uid):
@@ -97,25 +98,30 @@ def _tz(tz):
     return tz if re.fullmatch(r"[A-Za-z0-9_+\-/]{1,64}", tz) else None
 
 
-def create(db, pid, uid, details="minimal", labs=True, tz=None, meds=True):
-    """A new feed; returns its token, the only time it exists outside the calendar app. One per person and profile."""
+def create(db, pid, uid, details="minimal", labs=True, tz=None, meds=True, internet=False):
+    """A new feed; returns its token, the only time it exists outside the calendar app. One per person and profile.
+    internet (#1339): it may be fetched through the sharing port."""
     token = sec.new_token()
-    db.execute("""INSERT INTO calendar_feeds(profile_id, user_id, token_hash, details, labs, tz, created, meds)
-                  VALUES(?, ?, ?, ?, ?, ?, ?, ?)""", (pid, uid, sec.token_hash(token), details, int(bool(labs)), _tz(tz), dbm.now(),
-                                                   int(bool(meds))))
+    db.execute("""INSERT INTO calendar_feeds(profile_id, user_id, token_hash, details, labs, tz, created, meds, internet)
+                  VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""", (pid, uid, sec.token_hash(token), details, int(bool(labs)), _tz(tz),
+                                                      dbm.now(), int(bool(meds)), int(bool(internet))))
     return token
 
 
-def rotate(db, pid, uid):
-    """A new token for the person's feed; the old address stops working at once. None if they have no feed."""
+def rotate(db, pid, uid, internet=None):
+    """A new token for the person's feed; the old address stops working at once. None if they have no feed. internet
+    (#1339): marked for the sharing port or not; None keeps the feed's own."""
     token = sec.new_token()
-    n = db.execute("UPDATE calendar_feeds SET token_hash=?, rotated=?, last_fetched=NULL WHERE profile_id=? AND user_id=?",
-                   (sec.token_hash(token), dbm.now(), pid, uid)).rowcount
+    mark, more = (", internet=?", [int(bool(internet))]) if internet is not None else ("", [])
+    n = db.execute(f"UPDATE calendar_feeds SET token_hash=?, rotated=?, last_fetched=NULL{mark} WHERE profile_id=? AND user_id=?",
+                   (sec.token_hash(token), dbm.now(), *more, pid, uid)).rowcount
     return token if n else None
 
 
-def change(db, pid, uid, details=None, labs=None, tz=None, meds=None):
+def change(db, pid, uid, details=None, labs=None, tz=None, meds=None, internet=None):
     sets, args = [], []
+    if internet is not None:   # (#1339) marked for the sharing port or not
+        sets, args = sets + ["internet=?"], args + [int(bool(internet))]
     if meds is not None:   # medication reminders (#162)
         sets, args = sets + ["meds=?"], args + [int(bool(meds))]
     if details is not None:

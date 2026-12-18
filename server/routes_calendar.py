@@ -4,7 +4,8 @@ Anyone who can view a profile may make a feed of it for themself: it shows only 
 app (appointments and expected lab draws), and they choose how much it says. Each person manages their own; the
 profile's owners also see everyone's feeds and can revoke any. Making, rotating, changing and revoking are logged
 in the profile's activity as "calendar"; fetches aren't (a calendar app asks every few hours), only the last one's
-time.
+time. Making, rotating and changing take "internet" (#1339): may be fetched through the sharing port, only while one
+is on.
 
 The feed, GET /api/profiles/{pid}/calendar.ics?token=..., is the one profile route with no session: a calendar app
 can't sign in, so the token is the credential. It sets no cookie, answers a wrong token or profile with the same
@@ -13,9 +14,9 @@ bare 404, and is throttled (calendar.throttle) per address for wrong tokens and 
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
-from . import activity, calendar, config, db as dbm, security as sec
+from . import activity, calendar, config, db as dbm, security as sec, server_settings
 from .main import _client_ip, _request_host, get_db, need, user
 
 router = APIRouter()
@@ -46,6 +47,7 @@ def state(pid: int, s=Depends(user), db=Depends(get_db)):
     out = {"role": role, "mine": calendar.mine(db, pid, s["id"])}
     if role == "owner":
         out["everyone"] = calendar.everyone(db, pid)
+    out["sharing"] = server_settings.sharing_state()   # (#1339) the sharing address while one is on, else None
     return out
 
 
@@ -54,6 +56,7 @@ class FeedIn(BaseModel):
     labs: bool = True
     tz: Optional[str] = None
     meds: bool = True   # medication reminders (#162)
+    internet: StrictBool = False   # (#1339) may be fetched through the sharing port
 
 
 class FeedPatch(BaseModel):
@@ -61,43 +64,64 @@ class FeedPatch(BaseModel):
     labs: Optional[bool] = None
     tz: Optional[str] = None
     meds: Optional[bool] = None   # medication reminders (#162)
+    internet: Optional[StrictBool] = None   # (#1339)
+
+
+class RotateIn(BaseModel):
+    internet: Optional[StrictBool] = None   # (#1339) left out: the feed's own
+
+
+def _only_while_sharing(internet):
+    """(#1339) A feed is marked for the internet only while a sharing port opens (else 400); turning the mark off is
+    never refused."""
+    if internet and server_settings.sharing_address_in_force() is None:
+        raise HTTPException(400, server_settings.NO_SHARING)
 
 
 @router.post("/api/profiles/{pid}/calendar")
 def make(pid: int, body: FeedIn, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "viewer")
+    _only_while_sharing(body.internet)
     with dbm.transaction(db):
         if calendar.mine(db, pid, s["id"]):
             raise HTTPException(409, "You already have a calendar feed of this profile. Rotate it for a new address.")
-        token = calendar.create(db, pid, s["id"], body.details, body.labs, body.tz, body.meds)
-        _log(db, s, pid, "create", request, details=body.details)
-    # (#1009) base: the public address, which the page makes the address from in place of its own, when one is set
-    return {"path": _path(pid, token), **config.given_base(), "feed": calendar.mine(db, pid, s["id"])}
+        token = calendar.create(db, pid, s["id"], body.details, body.labs, body.tz, body.meds, internet=body.internet)
+        _log(db, s, pid, "create", request, details=body.details, **({"internet": True} if body.internet else {}))
+    # (#1009) base: the public address, which the page makes the address from in place of its own, when one is set;
+    # (#1339) for a feed marked for the internet: the sharing address
+    return {"path": _path(pid, token), **server_settings.sharing_base(body.internet), "feed": calendar.mine(db, pid, s["id"])}
 
 
 @router.post("/api/profiles/{pid}/calendar/rotate")
-def rotate(pid: int, request: Request, s=Depends(user), db=Depends(get_db)):
-    """A new address; the old one stops working at once (a calendar subscribed to it then shows nothing new)."""
+def rotate(pid: int, request: Request, body: Optional[RotateIn] = None, s=Depends(user), db=Depends(get_db)):
+    """A new address; the old one stops working at once (a calendar subscribed to it then shows nothing new). internet
+    (#1339): marked for the sharing port or not (left out, or no body: the feed's own)."""
     need(db, s, pid, "viewer")
+    want = body.internet if body else None
+    _only_while_sharing(want)
     with dbm.transaction(db):
-        token = calendar.rotate(db, pid, s["id"])
+        token = calendar.rotate(db, pid, s["id"], want)
         if token is None:
             raise HTTPException(404, "You have no calendar feed of this profile.")
-        _log(db, s, pid, "rotate", request)
-    return {"path": _path(pid, token), **config.given_base(), "feed": calendar.mine(db, pid, s["id"])}
+        _log(db, s, pid, "rotate", request, **({"internet": want} if want is not None else {}))
+    feed = calendar.mine(db, pid, s["id"])
+    return {"path": _path(pid, token), **server_settings.sharing_base(feed["internet"]), "feed": feed}
 
 
 @router.patch("/api/profiles/{pid}/calendar")
 def change(pid: int, body: FeedPatch, request: Request, s=Depends(user), db=Depends(get_db)):
     """How much the feed says, and whether it lists expected labs and medication reminders; the address stays the same."""
     need(db, s, pid, "viewer")
+    _only_while_sharing(body.internet)
     with dbm.transaction(db):
         before = calendar.mine(db, pid, s["id"])
-        if not before or not calendar.change(db, pid, s["id"], body.details, body.labs, body.tz, body.meds):
+        if not before or not calendar.change(db, pid, s["id"], body.details, body.labs, body.tz, body.meds, body.internet):
             raise HTTPException(404, "You have no calendar feed of this profile.")
         after = calendar.mine(db, pid, s["id"])
-        if (before["details"], before["labs"], before["meds"]) != (after["details"], after["labs"], after["meds"]):
-            _log(db, s, pid, "change", request, details=after["details"], labs=after["labs"], meds=after["meds"])
+        said = ("details", "labs", "meds", "internet")
+        if tuple(before[k] for k in said) != tuple(after[k] for k in said):
+            _log(db, s, pid, "change", request, details=after["details"], labs=after["labs"], meds=after["meds"],
+                 **({"internet": after["internet"]} if before["internet"] != after["internet"] else {}))
     return {"feed": after}
 
 

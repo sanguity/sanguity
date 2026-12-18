@@ -775,11 +775,12 @@ class Making(unittest.TestCase):
         for saved in (False, True):   # none; then one saved for the next start, not yet in force
             if saved:
                 server_settings.change(SETTINGS, by="the command line")
-            for path, body in (("/links", {"sections": ["visits"], "internet": True}),):
+            for path, body in (("/links", {"sections": ["visits"], "internet": True}), ("/calendar", {"internet": True})):
                 r = self.owner.post(self.p + path, json=body, headers=H)
                 self.assertEqual((r.status_code, r.json()), (400, {"detail": server_settings.NO_SHARING}), (saved, path))
         self.assertEqual(len(self.owner.get(self.p + "/links").json()["links"]), n, "nothing made")
-        for path in ("/links",):
+        self.assertIsNone(self.owner.get(self.p + "/calendar").json()["mine"])
+        for path in ("/links", "/calendar"):
             self.assertIsNone(self.owner.get(self.p + path).json()["sharing"], path)
         r = self.owner.post(self.p + "/links", json={"sections": ["visits"], "internet": False}, headers=H)
         self.assertEqual((r.status_code, r.json()["link"]["internet"]), (200, False))
@@ -803,6 +804,44 @@ class Making(unittest.TestCase):
         for bad in ("yes", 1, None):   # never coerced
             r = self.owner.post(self.p + "/links", json={"sections": ["visits"], "internet": bad}, headers=H)
             self.assertEqual(r.status_code, 422, bad)
+
+    def test_a_feed_for_the_internet(self):
+        in_force(SETTINGS)
+        r = self.owner.post(self.p + "/calendar", json={"internet": True}, headers=H)
+        j = r.json()
+        self.assertEqual((r.status_code, j["base"], j["feed"]["internet"]), (200, "https://share.example.test/", True))
+        state = self.owner.get(self.p + "/calendar").json()
+        self.assertEqual((state["sharing"], state["mine"]["internet"]), ({"address": "https://share.example.test"}, True))
+        self.assertEqual([f["internet"] for f in state["everyone"]], [True], "an owner sees the mark")
+        self.assertIs(self.made("calendar", "create")[0]["internet"], True)   # (newest first: this one)
+        r = self.owner.patch(self.p + "/calendar", json={"internet": False}, headers=H)
+        self.assertEqual((r.status_code, r.json()["feed"]["internet"]), (200, False))
+        self.assertIs(self.made("calendar", "change")[0]["internet"], False)
+        self.owner.patch(self.p + "/calendar", json={"details": "full"}, headers=H)
+        self.assertNotIn("internet", self.made("calendar", "change")[0], "a change of the rest: its entry as before")
+        r = self.owner.post(self.p + "/calendar/rotate", headers=H)   # no body: the mark kept (off)
+        self.assertEqual((r.status_code, "base" in r.json(), r.json()["feed"]["internet"]), (200, False, False))
+        self.assertEqual(self.made("calendar", "rotate")[0], {"change": "rotate"})
+        r = self.owner.post(self.p + "/calendar/rotate", json={"internet": True}, headers=H)
+        self.assertEqual((r.json()["base"], r.json()["feed"]["internet"]), ("https://share.example.test/", True))
+        self.assertEqual(self.made("calendar", "rotate")[0], {"change": "rotate", "internet": True})
+        server_settings.reset()   # the port off again: the mark stays; nothing given at an address nothing answers
+        self.assertIsNone(server_settings.sharing_address_in_force())
+        r = self.owner.post(self.p + "/calendar/rotate", json={}, headers=H)
+        self.assertEqual((r.status_code, "base" in r.json(), r.json()["feed"]["internet"]), (200, False, True))
+        for m, path in (("PATCH", "/calendar"), ("POST", "/calendar/rotate")):
+            r = self.owner.request(m, self.p + path, json={"internet": True}, headers=H)
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": server_settings.NO_SHARING}), path)
+        self.assertEqual(self.owner.patch(self.p + "/calendar", json={"internet": False}, headers=H).status_code, 200)
+        for bad in ("yes", 1):
+            self.assertEqual(self.owner.patch(self.p + "/calendar", json={"internet": bad}, headers=H).status_code, 422, bad)
+
+    def test_a_refused_rotate_keeps_the_address(self):
+        r = self.owner.post(self.p + "/calendar", json={}, headers=H)
+        path = r.json()["path"]
+        r = self.owner.post(self.p + "/calendar/rotate", json={"internet": True}, headers=H)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(plain.get("/" + path).status_code, 200, "the old address still works")
 
 
 class PeerAddress(unittest.TestCase):
