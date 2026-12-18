@@ -345,5 +345,207 @@ class Policy(Base):
         self.assertEqual((r.status_code, r.json()["detail"]), (409, offsite_jobs.Refused.OFF))
 
 
+class Phrase(Base):
+    """POST /api/offsite/phrase and /phrase/confirm: ten words from the list and two positions, once; confirmed by those
+    two words and the tick, never repeating what was typed; kept at once while none is (or copies are off), else
+    through a rekey run that writes the envelope under it first."""
+
+    def make(self, c=None):
+        r = (c or self.ada).post("/api/offsite/phrase", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def confirm(self, w1, w2, saved=True, c=None):
+        return (c or self.ada).post("/api/offsite/phrase/confirm", json={"w1": w1, "w2": w2, "saved": saved}, headers=H)
+
+    def right(self, got):
+        a, b = got["positions"]
+        return got["words"][a - 1], got["words"][b - 1]
+
+    def test_made(self):
+        got = self.make()
+        self.assertEqual(len(got["words"]), 10)
+        self.assertLessEqual(set(got["words"]), set(offsite.words()))
+        a, b = got["positions"]
+        self.assertTrue(1 <= a < b <= 10)
+        self.assertAlmostEqual(got["expires"], time.time() + 900, delta=5)
+        again = self.make()
+        self.assertNotEqual(again["words"], got["words"])
+        r = self.confirm(*self.right(got))
+        self.assertEqual(r.status_code, 400, "the first was replaced")
+        self.assertIsNone(dbm.meta_get(self.db, offsite.RECOVERY_META), "nothing kept until it's confirmed")
+        self.assertEqual(noted(self.db, "offsite.phrase"), [])
+        self.stale()
+        r = self.ada.post("/api/offsite/phrase", headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
+
+    def test_confirm_refusals(self):
+        got = self.make()
+        w1, w2 = self.right(got)
+        a, b = got["positions"]
+        r = self.confirm("zq7typed", w2)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, f"Word {a} isn't the word shown. Check what you wrote down."))
+        self.assertNotIn("zq7typed", r.text)
+        r = self.confirm(w1, "zq7typedtoo")
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, f"Word {b} isn't the word shown. Check what you wrote down."))
+        r = self.confirm(w1, w2 + " " * 33)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, f"Word {b} isn't the word shown. Check what you wrote down."),
+                         "33 characters and more: wrong, whatever they hold")
+        for odd in (None, 7, ["x"], {"w": w2}):
+            r = self.confirm(w1, odd)
+            self.assertEqual(r.status_code, 400, odd)
+        r = self.confirm(w1, w2, saved=False)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, routes_offsite.SAVED_TICK))
+        r = self.confirm(w1, w2, c=C["ben"])
+        self.assertEqual(r.status_code, 403, "another admin's session (no second factor here) never reaches it")
+        (sid, made), = routes_offsite._PENDING.items()   # made in another session (another tab, another device)
+        routes_offsite._PENDING.clear()
+        routes_offsite._PENDING[sid + 1] = made
+        r = self.confirm(w1, w2)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.NO_PENDING))
+        routes_offsite._PENDING[sid] = {**made, "uid": UID["ben"]}   # this session's, made by another account
+        r = self.confirm(w1, w2)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.NO_PENDING))
+        routes_offsite._PENDING.clear()
+        routes_offsite._PENDING[sid] = made
+        self.stale()
+        r = self.confirm(w1, w2)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"), "after the cheap checks")
+        self.fresh()
+        with mock.patch.object(time, "time", return_value=time.time() + 901):   # weakened: the clock past the 15 minutes
+            r = self.confirm(w1, w2)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.EXPIRED))
+        r = self.confirm(w1, w2)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.NO_PENDING), "an expired one is gone")
+        self.assertIsNone(dbm.meta_get(self.db, offsite.RECOVERY_META))
+
+    def test_a_first_phrase_is_kept_at_once(self):
+        got = self.make()
+        w1, w2 = self.right(got)
+        r = self.confirm(" " + w1.upper() + " ", w2)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["kept"])
+        self.assertEqual(offsite.words_of(offsite.recovery_entropy(self.db)), got["words"])
+        self.assertEqual(noted(self.db, "offsite.phrase"), [("ada", {"first": True})])
+        self.assertEqual(self.confirm(w1, w2).status_code, 409, "confirmed once")
+
+    def test_a_new_phrase_while_on_is_a_rekey_run(self):
+        self.backups(STAMP)
+        old, _ = self.set_up()
+        self.run_all()
+        got = self.make()
+        r = self.confirm(*self.right(got))
+        self.assertEqual(r.status_code, 202, r.text)
+        rid = r.json()["id"]
+        self.assertEqual(self.run_row(rid)["kind"], "rekey")
+        self.assertEqual(offsite.words_of(offsite.recovery_entropy(self.db)), old, "kept only once the envelope is written")
+        self.run_all()
+        self.assertEqual(self.run_row(rid)["state"], "done", self.run_row(rid)["message"])
+        self.assertEqual(offsite.words_of(offsite.recovery_entropy(self.db)), got["words"])
+        self.assertEqual(noted(self.db, "offsite.phrase"), [("ada", {"first": True}), ("ada", {"first": False})])
+        blob = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"]
+        self.assertEqual(offsite.open_envelope(blob, offsite.entropy_of(got["words"]))["writer"], offsite.install_uid(self.db))
+
+
+class Runs(Base):
+    """Send, Check, Bring back, Delete and Turn off: each a run (202), refused before it's made when it can't be."""
+
+    def setUp(self):
+        super().setUp()
+        self.a, = self.backups(STAMP)
+        self.words, _ = self.set_up()
+        self.run_all()
+
+    def test_send(self):
+        r = self.ada.post("/api/offsite/send", headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        r2 = self.ada.post("/api/offsite/send", headers=H)
+        self.assertEqual((r2.status_code, r2.json()["detail"]), (409, offsite_jobs.Refused.BUSY))
+        self.run_all()
+        self.assertEqual(self.run_row(r.json()["id"])["state"], "done")
+        self.stale()
+        self.assertEqual(self.ada.post("/api/offsite/send", headers=H).status_code, 202, "no fresh check")
+
+    def test_check(self):
+        r = self.ada.post("/api/offsite/check", json={"name": self.a}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.run_all()
+        self.assertEqual(self.run_row(r.json()["id"])["ok"], 1)
+        for bad in ("../x", "/etc/passwd", "sanguity-backup-1.tar.gz", self.a + "/../x"):
+            r = self.ada.post("/api/offsite/check", json={"name": bad}, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, offsite_jobs.Refused.NOT_A_NAME), bad)
+        r = self.ada.post("/api/offsite/check", json={"name": "sanguity-backup-20200101-000000.tar.gz"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, offsite_jobs.Refused.NO_COPY))
+
+    def test_fetch(self):
+        os.remove(os.path.join(FOLDER, self.a))
+        self.stale()
+        r = self.ada.post("/api/offsite/fetch", json={"name": self.a}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
+        self.fresh()
+        r = self.ada.post("/api/offsite/fetch", json={"name": self.a + ".sge"}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.run_all()
+        self.assertEqual(self.run_row(r.json()["id"])["message"], offsite_jobs.Refused.FETCHED)
+        self.assertTrue(os.path.isfile(os.path.join(FOLDER, self.a)))
+
+    def test_delete(self):
+        url = f"/api/offsite/copies/{self.a}"
+        self.stale()
+        r = self.ada.delete(url, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
+        self.fresh()
+        settings.put(self.db, "offsite.deletes", "storage")
+        settings.forget_saved()
+        r = self.ada.delete(url, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.STORAGE_DELETES))
+        settings.put(self.db, "offsite.deletes", "sanguity")
+        offsite.note_lock(self.db, 30, int(time.time()) + 30 * 86400, int(time.time()))
+        settings.forget_saved()
+        r = self.ada.delete(url, headers=H)
+        day = time.strftime("%Y-%m-%d", time.localtime(self.db.execute("SELECT uploaded FROM offsite_copies").fetchone()[0] + 30 * 86400))
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, f"That copy is locked at the storage until {day}."))
+        dbm.meta_set(self.db, offsite.LOCK_META, None)
+        r = self.ada.delete("/api/offsite/copies/sanguity-backup-20200101-000000.tar.gz", headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, offsite_jobs.Refused.NO_COPY))
+        r = self.ada.delete("/api/offsite/copies/..%2Fx", headers=H)
+        self.assertIn(r.status_code, (400, 404))
+        r = self.ada.delete(url, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.run_all()
+        self.assertEqual(self.run_row(r.json()["id"])["state"], "done", self.run_row(r.json()["id"])["message"])
+        self.assertNotIn(f"sanguity/{self.a}.sge", self.fake.keys())
+        self.assertEqual(noted(self.db, "offsite.delete"), [("ada", {"name": self.a})])
+
+    def test_off_keeping_the_copies(self):
+        self.stale()
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": False}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
+        self.fresh()
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": False}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["settings"]["kind"], r.json()["has_secret"], r.json()["has_phrase"]), ("off", True, True))
+        self.assertEqual(offsite.storage_secret(self.db), SIGN_IN, "kept: turning on again carries on (Q9 a)")
+        self.assertIn(f"sanguity/{self.a}.sge", self.fake.keys())
+        self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 0})])
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": False}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, offsite_jobs.Refused.OFF))
+        r = self.ada.put("/api/offsite", json={**self.place(access_key_id="", secret=""), "escrow": True}, headers=H)
+        self.assertEqual(r.status_code, 200, "on again at the same place, with what was kept: no test needed")
+        self.assertEqual(r.json()["settings"]["kind"], "s3")
+
+    def test_off_deleting_every_copy(self):
+        r = self.ada.post("/api/offsite/off", json={"delete_copies": True}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.assertEqual(settings.install_value("offsite.kind"), "s3", "nothing off until the run has deleted them")
+        self.run_all()
+        row = self.run_row(r.json()["id"])
+        self.assertEqual((row["state"], json.loads(row["result"])["deleted"]), ("done", 1), row["message"])
+        self.assertEqual([k for k in self.fake.keys() if k.startswith("sanguity/sanguity-")], [])
+        v = self.ada.get("/api/offsite").json()
+        self.assertEqual((v["settings"]["kind"], v["has_secret"], v["has_phrase"]), ("off", False, False))
+        self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 1, "locked": 0})])
+
+
 if __name__ == "__main__":
     unittest.main()
