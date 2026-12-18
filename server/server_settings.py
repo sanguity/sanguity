@@ -570,6 +570,80 @@ def certificate(cert, key, now=None):
     return {"names": names[:20], "expires": ends, "days_left": left, "warn": left <= WARN_DAYS}
 
 
+# (#1339) the sharing port's rules between settings
+NEEDS_ADDRESS = ("The sharing port needs a sharing address: the https:// address people will open links at, such as "
+                 "https://share.example.org.")
+NEEDS_CERT = ("The sharing port's Built-in certificate is built-in HTTPS's own: it needs that certificate and key, under "
+              "Host. Set them, or choose Off for the sharing port's HTTPS.")
+APP_PORT = 8000   # python -m server's own when PORT isn't set (uvicorn_options)
+
+
+def app_port():
+    """The port the app itself listens on: PORT (Docker's, as uvicorn_options reads it), else APP_PORT."""
+    try:
+        return int(os.environ.get("PORT", str(APP_PORT)))
+    except ValueError:
+        return APP_PORT
+
+
+def sharing_check(values, touched):
+    """(#1339) The sharing port's rules between settings, for values ({name: value}: the next start's, a default left
+    out) where touched (the names being saved) holds one of a rule's settings: the port needs its address; it isn't
+    the app's own port or built-in HTTPS's; Built-in certificate needs built-in HTTPS's certificate and key. Refused in
+    plain words. A reset or the environment is never refused: sharing_warning says what's left."""
+    get, touched = (lambda n: values.get(n, DEFS[n].default)), set(touched)
+    port = get("SHARING_PORT")
+    if port != "" and touched & {"SHARING_PORT", "SHARING_ADDRESS"} and not get("SHARING_ADDRESS"):
+        raise Refused(NEEDS_ADDRESS)
+    if port != "" and touched & {"SHARING_PORT", "HTTPS_PORT"}:
+        if port in (APP_PORT, app_port()):
+            raise Refused(f"The sharing port can't be {port}: the app itself listens there. Pick another, such as 8444.")
+        if port == get("HTTPS_PORT"):
+            raise Refused(f"The sharing port and built-in HTTPS's port can't both be {port}: pick another for one of them.")
+    if get("SHARING_TLS") == "builtin" and touched & {"SHARING_TLS", "HTTPS_CERT", "HTTPS_KEY"} and not https_files(values):
+        raise Refused(NEEDS_CERT)
+
+
+def names_cover(names, host):
+    """Whether a certificate's names (certificate()'s) cover host: the same name or address, or a wildcard's one label
+    (*.example.org covers share.example.org, not a.share.example.org nor example.org)."""
+    def norm(h):
+        h = (h or "").strip().strip("[]").lower().rstrip(".")
+        try:
+            return str(ipaddress.ip_address(h))
+        except ValueError:
+            return h
+    host = norm(host)
+    return any(n == host or n.startswith("*.") and "." in host and host.split(".", 1)[1] == n[2:] for n in map(norm, names))
+
+
+def sharing_warning(values):
+    """(#1339) What the sharing port's settings for the next start leave to put right, in a sentence (General → Sharing
+    port shows it), or None: a port without its address (a reset or the environment can leave one), Built-in
+    certificate without built-in HTTPS's certificate, or a certificate that doesn't name the address's host."""
+    get = lambda n: values.get(n, DEFS[n].default)   # noqa: E731
+    if get("SHARING_PORT") == "":
+        return None
+    address = get("SHARING_ADDRESS")
+    if not address:
+        return "The sharing port is set without a sharing address: give the address people will open links at, or empty the port."
+    if get("SHARING_TLS") != "builtin":
+        return None
+    files = https_files(values)
+    if not files:
+        return ("The sharing port's HTTPS is Built-in certificate, but built-in HTTPS has no certificate and key: set them "
+                "under Host, or choose Off.")
+    try:
+        names = certificate(*files)["names"]
+    except Refused:
+        return None   # (said under Host's Built-in HTTPS)
+    host = urllib.parse.urlsplit(address).hostname
+    if names_cover(names, host):
+        return None
+    return (f"The built-in certificate is for {', '.join(names[:5])}, not {host}: browsers will warn on the sharing address "
+            f"until it names {host}.")
+
+
 # ---------------------------------------------------------------- the file
 
 def path():
@@ -1058,6 +1132,7 @@ def change(values, by=None, now=None):
                 new.pop(name, None)
             else:
                 new[name] = v
+        sharing_check(new, values)   # (#1339) the rules between them, here for config set too (the page checks first)
         changed = [(n, base.get(n, DEFS[n].default), new.get(n, DEFS[n].default)) for n in DEFS if base.get(n) != new.get(n)]
         if not changed:
             return []
