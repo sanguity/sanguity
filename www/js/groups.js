@@ -149,7 +149,7 @@ const SG_PAGES = {
      has: ["report"], words: "bug issue github diagnostic report problem error support version browser help make download copy open"},
     // Install: the Admin page's groups (#167: admin.js, admin-sources.js, admin-backups.js, outside.js, activity.js),
     // admins only. General (#998) first: the server's own settings, each of its sections (#1000-#1005) a part in its has
-    {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], place: "admin",
+    {id: "general", title: "General", icon: "wrench", part: "Install", admin: true, has: ["gen-instance", "gen-host", "gen-sharing", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], place: "admin",
      words: "server install configuration restart now applies after a restart waits",   // (#1173) Install's bar
      // (#1173) the restart settings' words, the old section's (#1121, #1159; its rows' labels, #524) each with the section its setting is in now
      finds: [["This server", "gen-instance", "name save instance title update check new version release github defaults new people time zone date format units"],   // (#1159)

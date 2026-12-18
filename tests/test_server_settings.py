@@ -9,7 +9,7 @@ the defaults back. Fictional data only.
 
   python3 tests/test_server_settings.py
 """
-import contextlib, importlib.util, io, json, os, re, shutil, stat, sys, tempfile, unittest
+import contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,7 +18,8 @@ RESTARTS = ("UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UP
             "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "CONNECT_TIMEOUT", "SHL_MAX_MB", "SHL_MAX_FILES", "SHL_TIMEOUT",
             "HASH_PARALLEL", "FORWARDED_ALLOW_IPS", "TZ", "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "OIDC_TIMEOUT", "NOTIFY_TIMEOUT",
             "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "URL_BASE", "HTTPS_CERT", "HTTPS_KEY", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL",
-            "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS", "RECEIVER_TRUSTED_PROXIES")
+            "OUTBOUND_PROXY", "OUTBOUND_PROXY_USER", "OUTBOUND_PROXY_BYPASS", "RECEIVER_TRUSTED_PROXIES",
+            "SHARING_PORT", "SHARING_ADDRESS", "SHARING_TLS", "SHARING_TRUSTED_PROXIES")
 for name in RESTARTS + ("SANGUITY_SAVED_SETTINGS", "TZ_DEFAULT", "PUBLIC_ORIGINS", "SANGUITY_DEPLOYMENT"):
     os.environ.pop(name, None)
 os.environ["CONNECTED_SOURCES"] = "1"
@@ -47,7 +48,8 @@ GOOD = {"UPLOAD_MAX_FILE_MB": 2048, "UPLOAD_MAX_TOTAL_MB": 8192, "UPLOAD_MAX_FIL
         "DIRECTORY_TIMEOUT": 120, "DOWNLOAD_TIMEOUT": 90, "URL_BASE": "/sanguity", "HTTPS_CERT": "tls/cert.pem",
         "HTTPS_KEY": "tls/key.pem", "HTTPS_PORT": 9443, "HTTPS_HSTS": "on", "LOG_LEVEL": "debug", "OUTBOUND_PROXY": "http://proxy.lan:3128",
         "OUTBOUND_PROXY_USER": "sanguity", "OUTBOUND_PROXY_BYPASS": ".example.org, 10.0.0.0/8",
-        "RECEIVER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8"}
+        "RECEIVER_TRUSTED_PROXIES": "172.18.0.2, 10.0.0.0/8", "SHARING_PORT": 8444, "SHARING_ADDRESS": "https://share.example.test",
+        "SHARING_TLS": "builtin", "SHARING_TRUSTED_PROXIES": "172.18.0.0/16"}
 BAD = {"UPLOAD_MAX_FILE_MB": 5000, "UPLOAD_MAX_TOTAL_MB": 0, "UPLOAD_MAX_FILES": 10**6, "UPLOAD_MAX_ZIP_RATIO": 5, "JOURNAL_PHOTO_MAX_MB": 26,
        "SYNC_HOURS": 0, "SYNC_MAX_RESOURCES": 10, "SYNC_MAX_ATTACHMENT_MB": 2048, "CONNECT_TIMEOUT": 1, "SHL_MAX_MB": 1000,
        "SHL_MAX_FILES": 0, "SHL_TIMEOUT": 600, "HASH_PARALLEL": 64, "FORWARDED_ALLOW_IPS": "proxy.example.test",
@@ -55,7 +57,8 @@ BAD = {"UPLOAD_MAX_FILE_MB": 5000, "UPLOAD_MAX_TOTAL_MB": 0, "UPLOAD_MAX_FILES":
        "DIRECTORY_TIMEOUT": 9, "DOWNLOAD_TIMEOUT": 301, "URL_BASE": "/api/x", "HTTPS_CERT": "../elsewhere.pem",
        "HTTPS_KEY": "/etc/ssl/private/key.pem", "HTTPS_PORT": 80, "HTTPS_HSTS": "yes", "LOG_LEVEL": "verbose", "OUTBOUND_PROXY": "ftp://proxy.lan:21",
        "OUTBOUND_PROXY_USER": "two words", "OUTBOUND_PROXY_BYPASS": "not a host!",
-       "RECEIVER_TRUSTED_PROXIES": "*"}
+       "RECEIVER_TRUSTED_PROXIES": "*", "SHARING_PORT": 80, "SHARING_ADDRESS": "http://share.example.org", "SHARING_TLS": "acme",
+       "SHARING_TRUSTED_PROXIES": "*"}
 CHANGE_IT = "change it"   # (#1159) typed to confirm the URL base, built-in HTTPS and the proxy
 
 
@@ -610,6 +613,97 @@ class RestartSettings(unittest.TestCase):
         r = self.c.put("/api/settings/install/restart/values", json={"values": {"FORWARDED_ALLOW_IPS": "*"}, "confirm": "  Trust Everyone "}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(ss.next_values(), {"FORWARDED_ALLOW_IPS": "*"})
+
+
+class SharingPort(unittest.TestCase):
+    """(#1339, sharing-port 2) The sharing port's four settings, on Settings → Install → General → Sharing port."""
+    c = None
+    ADDRESS = "https://share.example.test"
+    FOUR = ["SHARING_PORT", "SHARING_ADDRESS", "SHARING_TLS", "SHARING_TRUSTED_PROXIES"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = RestartSettings.c
+
+    def setUp(self):
+        for p in (ss.path(), ss.receiver_path()):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(p)
+        ss.forget()
+        restart()
+
+    def put(self, values, confirm=CHANGE_IT):
+        return self.c.put("/api/settings/install/restart/values", json={"values": values, "confirm": confirm}, headers=H)
+
+    def refused(self, values, words):
+        r = self.put(values)
+        self.assertEqual(r.status_code, 400, (values, r.text))
+        self.assertIn(words, r.json()["detail"])
+
+    def state_sharing(self):
+        return self.c.get("/api/settings/install/restart").json()["sharing"]
+
+    def test_a_the_four_in_their_card(self):
+        names = list(ss.DEFS)
+        self.assertEqual(names[names.index("SHARING_PORT"):names.index("SHARING_PORT") + 4], self.FOUR, "in the page's order")
+        rows = {r["name"]: r for r in self.c.get("/api/settings/install/restart").json()["settings"]}
+        got = {n: (rows[n]["label"], rows[n]["kind"], rows[n]["default"], rows[n]["group"], rows[n]["section"]) for n in self.FOUR}
+        self.assertEqual(got, {"SHARING_PORT": ("Sharing port", "number", "", "Sharing port", "gen-sharing"),
+                               "SHARING_ADDRESS": ("Sharing address", "text", "", "Sharing port", "gen-sharing"),
+                               "SHARING_TLS": ("Sharing port's HTTPS", "choice", "off", "Sharing port", "gen-sharing"),
+                               "SHARING_TRUSTED_PROXIES": ("Sharing port's trusted proxies", "text", "", "Sharing port", "gen-sharing")})
+        self.assertEqual((rows["SHARING_PORT"]["min"], rows["SHARING_PORT"]["max"]), (1024, 65535))
+        self.assertEqual(rows["SHARING_TLS"]["choices"], {"off": "Off", "builtin": "Built-in certificate"})
+        self.assertTrue(rows["SHARING_PORT"]["help"].startswith("Only share links and calendar feeds you mark for the internet "
+                        "answer on this port; the sign-in page, Settings and the rest of the app don't."))
+        self.assertEqual(ss.where("SHARING_PORT"), "Settings → Install → General → Sharing port")
+        self.assertEqual(ss.RISKY["Sharing port"], "SHARING_PORT")
+
+    def test_b_the_port_whole_and_in_bounds_or_off(self):
+        for v in (1023, 65536, 0, -1, 8444.5, "84 44", "port", True):
+            self.refused({"SHARING_PORT": v, "SHARING_ADDRESS": self.ADDRESS}, "or empty for off")
+        self.assertEqual(ss.DEFS["SHARING_PORT"].check(""), "")
+        self.assertEqual(ss.DEFS["SHARING_PORT"].check(" 8444 "), 8444)
+        self.assertEqual(self.put({"SHARING_PORT": "8444", "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertEqual(ss.next_values()["SHARING_PORT"], 8444)
+        self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}).status_code, 200)
+        self.assertNotIn("SHARING_PORT", ss.next_values(), "empty: off, its default")
+
+    def test_c_the_address(self):
+        took = {"https://share.example.test": "https://share.example.test", " HTTPS://Share.Example.Test/ ": "https://share.example.test",
+                "https://share.example.test:8443": "https://share.example.test:8443", "http://share.lan": "http://share.lan",
+                "http://192.168.1.20:8444": "http://192.168.1.20:8444", "http://[fd00::5]:8444": "http://[fd00::5]:8444",
+                "http://nas": "http://nas", "": "", None: ""}
+        for v, want in took.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        for v in ("http://share.example.test", "https://share.example.test/sanguity", "https://ann:pw@share.example.test",
+                  "https://share.example.test?x=1", "https://share.example.test?", "https://share.example.test#x", "ftp://share.example.test",
+                  "share.example.test", "https://", "https://share.example.test:99999", "https://share example.test", "x" * 301, 42):
+            with self.assertRaises(ss.Refused, msg=repr(v)):
+                ss.sharing_address(v)
+        self.refused({"SHARING_ADDRESS": "http://share.example.test"}, "unencrypted over the internet")
+        self.refused({"SHARING_ADDRESS": "https://ann:pw@share.example.test"}, "without a username or password")
+
+    def test_e_trusted_proxies_never_every_address(self):
+        for v in ("*", "0.0.0.0/0", "::/0", "0.0.0.0/1, 128.0.0.0/1", "10.0.0.1, *"):
+            self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies can't be every address")
+        self.refused({"SHARING_TRUSTED_PROXIES": "10.0.0.5/8"}, "10.0.0.0/8")   # (proxies()' own: never widened)
+        self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": "172.18.0.0/16, 10.0.0.2"}).status_code, 200)
+        self.assertEqual(ss.next_values()["SHARING_TRUSTED_PROXIES"], "172.18.0.0/16, 10.0.0.2")
+        self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": ""}).status_code, 200, "none")
+        with self.assertRaisesRegex(ss.Refused, "The receiver's trusted proxies can't be every address"):
+            ss.receiver_proxies("*")   # (the receiver's words, as before the refactor)
+
+    def test_h_the_local_network_is_notifys_rule_and_never_needs_security(self):
+        from server import settings
+        self.assertIs(settings.local_host, ss.local_host)
+        for h in ("share.lan", "nas", "localhost", "a.localhost", "share.home.arpa", "192.168.1.20", "fd00::5", "[fd00::5]",
+                  "100.64.0.1", "share.example.test", "8.8.8.8", ""):
+            self.assertEqual(ss.local_host(h), settings.local_host(h), h)
+        code = (f"import sys; sys.path.insert(0, {ROOT!r}); from server import server_settings as s; "
+                "s.sharing_address('http://share.lan'); s.local_host('nas'); print('server.security' in sys.modules)")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=os.environ, timeout=60)
+        self.assertEqual(out.stdout.strip(), "False", out.stderr)
 
 
 class UrlBaseHttpsLogProxy(unittest.TestCase):
