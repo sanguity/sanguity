@@ -176,6 +176,7 @@ class Check(unittest.TestCase):
         self.assertGreater(len(got), 100)
         self.assertIn(("GET", "/api/me/2fa"), got)   # (the literal words with a digit or a dot: these alone)
         self.assertIn(("GET", "/api/profiles/{pid}/calendar.ics"), got)
+        self.assertIn(("GET", "/api/import/templates/lab-results.csv"), got)   # (#1383's template)
         self.assertEqual([f"{m} {p}" for m, p in got if not diagnostic._ok(diagnostic.ROUTE, f"{m} {p}")], [])
 
     def test_public_fields_is_json(self):
