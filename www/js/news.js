@@ -117,7 +117,8 @@ function ovNews() {
     ...(rows.length ? [el("h3", {id: "newsFlagsH", text: newsFlagHead(flagged.map(e => e.flag), more)}),
       el("ul", {class: "news-flags", id: "newsFlags", "aria-labelledby": "newsFlagsH"}, ...rows),
       rows.length > NEWS_PHONE ? el("button", {class: "btn quiet small", type: "button", id: "newsAll", "aria-controls": "newsFlags",
-        "aria-expanded": n.all, text: newsAllWords(rows.length, n.all), onclick: newsAll}) : null,
+        "aria-expanded": n.all, text: newsAllWords(rows.length, n.all), onclick: newsAll,
+        onblur: ev => { if (!ev.relatedTarget) newsAllGone(ev.currentTarget); }}) : null,
       more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null] : []),
     links.length ? el("p", {class: "news-go"}, ...links.flatMap((a, i) => [i ? " · " : null, a])) : null,
     el("p", {class: "news-msg", id: "newsMsg"}),   // what Done's failure says (Task 5)
@@ -132,8 +133,15 @@ function newsAll(ev) {
   ev.currentTarget.setAttribute("aria-expanded", String(NEWS.all));
   ev.currentTarget.textContent = newsAllWords(document.querySelectorAll("#newsFlags > li").length, NEWS.all);
 }
-// wider than a phone, Show all isn't shown: focus on it goes to the list's heading (overview.js OV_PHONE; not in node)
-if (typeof OV_PHONE !== "undefined") OV_PHONE.addEventListener("change", () => {
-  const b = document.getElementById("newsAll"), h = document.getElementById("newsFlagsH");
-  if (b && h && document.activeElement === b && !OV_PHONE.matches) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+/* wider than a phone, Show all isn't shown: focus on it goes to the list's heading (overview.js OV_PHONE). The browser
+   may take focus from it as it's hidden (Chrome: a blur with nowhere to go, the page's body focused) before the width's
+   change is told, or tell the change first; either way it lands on the heading. Not on a phone (a redraw, the window
+   left) nor where it was taken somewhere */
+function newsAllGone(b) {
+  const h = document.getElementById("newsFlagsH");
+  if (h && b.isConnected && !OV_PHONE.matches && [b, document.body].includes(document.activeElement)) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+}
+if (typeof OV_PHONE !== "undefined") OV_PHONE.addEventListener("change", () => {   // (not in node)
+  const b = document.getElementById("newsAll");
+  if (b && document.activeElement === b) newsAllGone(b);
 });
