@@ -5764,6 +5764,15 @@ def appeals_costs_check(browser, base, cookies, check):
         asked5 = [js("!!document.querySelector('dialog.sg-ask[open]')"), js("state.selEv")]
         check("…another record opened after a tick: no “Discard your changes?” (the box is no form), the record shown",
               asked5 == [False, C["B"]], asked5)
+        open_appeal(pg, C["D"])
+        pg.click("#aplShow")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').startsWith('Not listed')", timeout=10000)
+        pg.wait_for_timeout(150)
+        off5 = [said(), js("document.getElementById('aplShow')?.checked"), js(FEED_FACT)]
+        pg.click("#aplShow")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('now says only')", timeout=10000)
+        check("…ticked on an appeal the feed doesn't list (P3, decided): it says why, “Not listed: it's decided”, not that its words now show",
+              off5 == ["Not listed: it's decided", True, "Not listed: it's decided"], off5)
 
         # ---- 6. Draft a letter: the facts and blanks, made here, read only, with Copy, Download, Print and Back
         LETTER_JS = """() => { const t = document.querySelector('#dbody textarea'); return {title: document.getElementById('dtitle').textContent,

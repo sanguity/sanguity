@@ -235,7 +235,8 @@ function aplShowPart(a) {
       keepFocus(() => openAppeal(a.id));
       if (!document.getElementById(x.id)) document.getElementById("aplShow")?.focus();   // (the owner's box for the others' goes with them: focus on their own)
     }
-    announce(x.id === "aplShow" ? APL_SHOW_SAID[x.checked ? "on" : "off"] : APL_SHOW_SAID.others);
+    const now = aplById(a.id), off = now ? aplNotInFeed(now, DATA.appeals) : "";   // (ticked on one the feed doesn't list: why, not that it shows)
+    announce(x.id !== "aplShow" ? APL_SHOW_SAID.others : x.checked && off ? off : APL_SHOW_SAID[x.checked ? "on" : "off"]);
   };
   for (const x of [row, keep].filter(Boolean).map(r => r.querySelector("input"))) { x.classList.add("needs-server"); x.onchange = send; }
   return [el("div", {class: "apl-show"}, row, hint, keep || null)];
