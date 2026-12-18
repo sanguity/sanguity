@@ -5589,6 +5589,71 @@ def news_card_check(browser, base, cookies, check):
     return errs
 
 
+def news_imports_check(browser, base, cookies, check):
+    """(#1670, whats-new 3) What an import's results flagged, where it was brought in and in Import history. As the owner
+    whose cookies are given (A), on a profile of A's own: a lab CSV uploaded on Sources (Hemoglobin low, Platelets high,
+    C-Reactive Protein flagged "A" with no range, Sodium in range): its card's Saved says 3 results are outside their
+    reference range or flagged on their report, linking to Labs' Latest; A, who brought it, has no Overview card. (Task
+    4: two results typed in, the save line saying 1 is outside its range; the read failing. Task 5: Import history's
+    What it brought, its panel and sheet.) Each place agrees with GET …/news/import/{iid}. Everything it made goes in
+    finally. Returns script errors."""
+    import json as json2
+    NAME = "News imports 1670 (fictional)"
+    SAID = {"H": "▲ High", "L": "▼ Low", "A": "◆ Flagged"}
+    DENY = ("abnormal", "normal", "concerning", "improv", "worse", "good", "bad")
+    errs, warns, made = [], [], {"pid": None}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.on("console", lambda m: warns.append(m.text) if m.type == "warning" else None)
+    js = pg.evaluate
+    today = check_today()
+    d3, d2 = (today - dt1751.timedelta(days=3)).isoformat(), (today - dt1751.timedelta(days=2)).isoformat()
+    card = "[...document.querySelectorAll('#importer .import-job')].pop()"
+    newest = lambda: js(f"fetch('api/profiles/{made['pid']}/imports', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.imports[0])")  # noqa: E731
+    summary = lambda iid: js(f"fetch('api/profiles/{made['pid']}/news/import/{iid}', {{cache: 'no-store'}}).then(r => r.json())")  # noqa: E731
+    try:
+        pg.goto(base + "/sources.html")
+        pg.wait_for_function("typeof api === 'function'", timeout=20000)
+        made["pid"] = pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json2.dumps(NAME)}}})}}).then(r => r.json()).then(j => j.id)")
+        # ---- an upload: its card's Saved line
+        pg.goto(base + f"/sources.html?profile={pid}#upload")
+        pg.wait_for_selector("#importer", state="visible", timeout=15000)
+        csv = ("Date,Test,Result,Units,Reference Range,Flag\n"
+               f"{d3},Hemoglobin,10.9,g/dL,12.0 - 15.5,\n{d3},Platelets,455,K/uL,150 - 450,\n"
+               f"{d3},C-Reactive Protein,4,mg/L,,A\n{d3},Sodium,140,mmol/L,135 - 145,\n")
+        pg.set_input_files("#pickFiles", files=[{"name": "labs-1670.csv", "mimeType": "text/csv", "buffer": csv.encode()}])
+        pg.wait_for_function(f"/^Ready to import/.test({card}?.textContent)", timeout=30000)
+        js(f"{card}.querySelector('.imp-actions .primary').click()")
+        pg.wait_for_function(f"/^Imported/.test({card}.textContent)", timeout=30000)
+        pg.wait_for_function(f"!!{card}.querySelector('.imp-flagged:not([hidden])')", timeout=15000)
+        up = newest()["id"]
+        s_up = summary(up)
+        line = js(f"(p => [p.textContent, p.querySelector('a')?.getAttribute('href'), p.previousElementSibling?.tagName])({card}.querySelector('.imp-flagged'))")
+        check("What's new (#1670, whats-new 3): an upload's card says how many of its results are flagged, as its summary lists "
+              "them, right under what it brought, with See them on Labs opening Latest",
+              sorted(e["flag"] for e in s_up["flagged"]) == ["A", "H", "L"] and s_up["flagged_more"] == 0
+              and line == ["3 results are outside their reference range or flagged on their report. See them on Labs",
+                           f"index.html?profile={pid}#labs-latest", "UL"], [line, s_up["flagged"]])
+        serious, _ = axe_check(pg, "An import card's flagged line (#1670)")
+        check("…no word of meaning in it, and axe finds nothing serious", not [w for w in DENY if w in line[0].lower()] and not serious, serious)
+        # (Task 4: typed in) (Task 5: Import history)
+        # ---- A brought it: no What's new card on the Overview (design §7)
+        pg.goto(base + f"/?profile={pid}#overview")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
+        mine = [js("!!document.getElementById('ovNews')"), js(f"fetch('api/profiles/{pid}/news').then(r => r.json()).then(j => j.imports.length)")]
+        check("…A, who brought it, has no What's new card on the Overview", mine == [False, 0], mine)
+    finally:
+        try:
+            if made["pid"]:
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json2.dumps(NAME)}}})}}).then(r => r.status)")
+        except Exception:   # weakened: the clean-up only; a page already closed mustn't hide what the check found
+            pass
+        ctx.close()
+    return errs
+
+
 def appeals_costs_check(browser, base, cookies, check):
     """(#1673, claim appeals 2) Appeals of claims on Costs, as the owner whose cookies are given, on profile 1, with four
     claims, a letter, three appeals and an insurance card of its own (Lakeside Clinic (fictional), Fictional Health Plan):
@@ -23791,6 +23856,8 @@ def main():
             check("…and no script fails in appeals_check (#1673)", not errs1673, errs1673)
             errs1670 = news_card_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1670, whats-new 2)
             check("…and no script fails in news_card_check (#1670)", not errs1670, errs1670)
+            errs1670i = news_imports_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1670, whats-new 3)
+            check("…and no script fails in news_imports_check (#1670)", not errs1670i, errs1670i)
             errs1673b = appeals_costs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 2)
             check("…and no script fails in appeals_costs_check (#1673)", not errs1673b, errs1673b)
             errs1673c = appeals_bills_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 3)

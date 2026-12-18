@@ -16,6 +16,8 @@
    Cancel, to the line saying how it went (#489). fresh(card) draws a review again, as the server reads it now (#490), keeping the choices made (#497).
    The PDFs and pictures an upload held that no importer reads (the job's aside) are offered as documents, with a
    button that adds them through POST …/documents/add, under a failed, cancelled or saved card's words (asideOffer, #1863, #1887).
+   Once saved, a line says how many of its results are outside their reference range or flagged on their report, as
+   What's new reads them (flaggedLine, #1670); ranges.js is needed for its words (flaggedCount).
    A spreadsheet refused as lab results gets the template, Type records in and Still stuck? under its words (sheetHelp, #1383).
    Plain script: no inline code (the pages' CSP allows scripts from js/ only); from other files it needs util.js (el,
    icon, kindIcon, CAT_OF, keepDates, aboutWords for the ⓘ, #280, sayIn, announce, smoothly, sgLocalAt, sgAddedLine), dates.js and chartkit.js
@@ -904,6 +906,31 @@
   /* a card whose import is over (saved, failed or cancelled): Sources clears it once another section is shown (#283) */
   const settled = card => tag(card, "settled", "");
 
+  /* (#1670, whats-new 3) what an import's results flagged, as What's new reads it (GET …/news/import/{iid}: its report's
+     flag or range, or a range from settings, by the one rule; never the page's own reading): its sentence ("3 results
+     are outside their reference range.", ranges.js flaggedCount), or null for none flagged or a read that failed (the
+     console says its status only) */
+  async function flaggedOf(pid, iid) {
+    try {
+      const r = await call(`profiles/${pid}/news/import/${iid}`);
+      if (!r.ok) { console.warn("Flagged results not shown:", r.status); return null; }
+      const j = await r.json(), flags = (j.flagged || []).map(e => e.flag), more = j.flagged_more || 0;
+      return flags.length + more ? flaggedCount(flags, more, true) + "." : null;
+    } catch (e) { console.warn("Flagged results not shown:", e?.name || "no answer"); return null; }
+  }
+  /* the card's line of it, with the way to them on Labs' Latest: hidden until read, and only while the card's there;
+     said once, as the status it is (the card's Imported. has focus, the toast has spoken) */
+  function flaggedLine(pid, iid) {
+    const p = node("p", {class: "hint imp-flagged", hidden: ""});
+    flaggedOf(pid, iid).then(said => {
+      if (!said || !p.isConnected) return;
+      p.append(said, " ", node("a", {href: `index.html?profile=${pid}#labs-latest`, text: "See them on Labs"}));
+      p.hidden = false;
+      announce(said);
+    });
+    return p;
+  }
+
   function showDone(card, pid, j) {
     settled(card);
     freshOthers(card, pid);
@@ -920,6 +947,8 @@
     fill(card, said,
       items.length ? node("ul", {}, items) : j.restored || j.prepOwnNote ? null
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
+      // (#1670, whats-new 3) what its results flagged, when it brought any
+      j.import_id != null && (c.results || 0) > 0 ? flaggedLine(pid, j.import_id) : null,
       restoredLine(j.restored, true),
       prepLeftLine(j.restored, j.prepMost),
       ...ownLine(j),
@@ -1242,5 +1271,5 @@
 
   // reviewsAgain(pid): the profile's open reviews read again, as after a save: cycle tracking turned on or off, or its
   // records deleted (sources-cycle.js, #530: a review kept offering the cycle records turning it off left out)
-  window.sanguityImport = {uploaded, follow, frame, fresh, importCounts, importParts, undoAsks, undoAsk, undoneFocus, told, undoable, reviewsAgain: pid => freshOthers(null, pid)};
+  window.sanguityImport = {uploaded, follow, frame, fresh, importCounts, importParts, undoAsks, undoAsk, undoneFocus, told, undoable, flaggedOf, reviewsAgain: pid => freshOthers(null, pid)};
 })();
