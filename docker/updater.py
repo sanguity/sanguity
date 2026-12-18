@@ -81,8 +81,9 @@ SOCKET = "/var/run/docker.sock"
 # the heartbeat's why_not (at most 500 characters: the app shows "One-click update isn't available: <why_not>")
 W_SELF = "The updater can't find its own container (HOSTNAME): don't give it a hostname in the compose file."
 W_LABELS = "The updater wasn't started by docker compose (its container has no compose labels)."
-W_PATHS = ("The compose files and .env must be in the install's folder, with no : or , in their paths, for the updater "
-           "to edit them.")
+W_PATHS = ("The compose files and .env must be in the install's folder, with names of at most 60 characters and no : or "
+           ", in their paths, and that folder outside the system's own (such as /usr, /etc and /tmp), for the updater to "
+           "edit them.")
 W_MOUNTS = ("The updater's container doesn't mount the Docker socket and DATA_DIR/updater as compose.release.yaml has "
             "them.")
 W_IMAGE = "SANGUITY_IMAGE isn't an image name like ghcr.io/sanguity/sanguity."
@@ -472,8 +473,11 @@ def compose_args(inst, files=None):
 MAILBOX_MOUNT = "/mailbox"   # where compose.release.yaml mounts DATA_DIR/updater in the updater (and the runner)
 PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,299}")   # (compose's project names; the heartbeat holds at most 300)
 # a path's characters that never reach -v SRC:DST, compose's labels (comma-separated) or a status's one line
-PATH_ODD = re.compile("[:,\x00-\x1f\x7f-\x9f؜‎‏  ‪-‮⁦-⁩]")
+PATH_ODD = re.compile("[:,\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 NAME_MOST = 60   # a compose file's or the env file's name: two of them, said in a stage, within its 200 characters
+# the paths the runner's and the check container's image and Docker use: the install's folder, mounted at its own path
+# in them, is never one of these or in one
+RESERVED = ("/app", "/tmp", "/mailbox", "/usr", "/etc", "/run", "/var/run", "/bin", "/sbin", "/lib", "/proc", "/sys", "/dev")
 
 
 class NotReady(Exception):
@@ -501,7 +505,7 @@ def _json(out):
 def labels(cid):
     """(R10) The install, from the updater's own container (cid): its compose labels name the project P, its folder D,
     its compose files F (F[0] the one the runner may replace) and its env file E (D/.env when they name none); its
-    mounts, the sources of the socket and the mailbox. Raises NotReady."""
+    mounts, the sources of the socket and the mailbox. D is never / nor in RESERVED. Raises NotReady."""
     code, out = docker(["inspect", "--type", "container", "--format", SELF_FORMAT, cid], TIMEOUT["inspect"])
     doc = _json(out) if code == 0 else None
     if not (isinstance(doc, dict) and type(doc.get("id")) is str and re.fullmatch(r"[0-9a-f]{64}", doc["id"])
@@ -516,7 +520,8 @@ def labels(cid):
         raise NotReady(W_LABELS)
     files = files.split(",")
     env_file = env_file or os.path.join(folder, ".env")
-    if not path_ok(folder) or folder == "/" or not all(path_ok(f, folder) for f in [*files, env_file]):
+    if (not path_ok(folder) or folder == "/" or any(folder == r or folder.startswith(r + "/") for r in RESERVED)
+            or not all(path_ok(f, folder) for f in [*files, env_file])):
         raise NotReady(W_PATHS)
     mounts = doc.get("mounts")
     src = {m.get("Destination"): m.get("Source") for m in mounts if isinstance(m, dict)} if isinstance(mounts, list) else {}

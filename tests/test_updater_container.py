@@ -124,8 +124,11 @@ def put(path, text, mode=0o600):
     os.chmod(path, mode)
 
 
-def temp(test, mode=0o700):
-    d = tempfile.mkdtemp(prefix="sanguity-updater-")
+INSTALLS = "/var/tmp"   # where a Site's folder is made: outside the paths the runner's image uses (RESERVED, /tmp among them)
+
+
+def temp(test, mode=0o700, base=None):
+    d = tempfile.mkdtemp(prefix="sanguity-updater-", dir=base)
     test.addCleanup(shutil.rmtree, d, True)
     os.chmod(d, mode)
     return d
@@ -524,7 +527,7 @@ class Site:
 
     def __init__(self, test, u):
         self.u, self.test = u, test
-        self.d = temp(test, 0o755)
+        self.d = temp(test, 0o755, INSTALLS)
         self.compose, self.env = os.path.join(self.d, "compose.yaml"), os.path.join(self.d, ".env")
         put(self.compose, release("9.0.0"), 0o644)
         put(self.env, f"PUID={os.getuid()}\nPGID={os.getgid()}\nSANGUITY_VERSION=9.0.0\nCOMPOSE_PROFILES=updater\n{SECRET}\n", 0o640)
@@ -693,12 +696,41 @@ class Labels(unittest.TestCase):
                 site = self.site()
                 change(site)
                 self.assertEqual(self.u.ready_socket(), (None, self.u.W_PATHS))
+        # a folder in the paths the runner's and the check container's image use (mounted there, it would hide them)
+        for folder, ok in (("/app", False), ("/app/sanguity", False), ("/tmp/sanguity", False), ("/mailbox", False),
+                           ("/usr/local/sanguity", False), ("/etc/sanguity", False), ("/run/sanguity", False),
+                           ("/srv/sanguity", True), ("/apps/sanguity", True), ("/tmpdata/sanguity", True)):
+            with self.subTest(folder=folder):
+                site = self.site()
+                site.labels.update({COMPOSE_LABEL + "project.working_dir": folder,
+                                    COMPOSE_LABEL + "project.config_files": folder + "/compose.yaml",
+                                    COMPOSE_LABEL + "project.environment_file": folder + "/.env"})
+                site.me()
+                if ok:
+                    self.assertEqual(self.u.labels(HOST).dir, folder)
+                else:
+                    with self.assertRaises(self.u.NotReady) as e:
+                        self.u.labels(HOST)
+                    self.assertEqual(e.exception.words, self.u.W_PATHS)
+        self.assertIn(f"at most {self.u.NAME_MOST} characters", self.u.W_PATHS)
         site = self.site()
         site.labels.pop(COMPOSE_LABEL + "project.environment_file")
         site.labels[COMPOSE_LABEL + "project.config_files"] = f"{site.d}/compose.yaml,{site.d}/compose.override.yaml"
         site.me()
         inst = self.u.labels(HOST)
         self.assertEqual((inst.env, inst.files), (site.d + "/.env", [site.d + "/compose.yaml", site.d + "/compose.override.yaml"]))
+
+    def test_odd_characters_as_the_app_has_them(self):
+        """PATH_ODD holds the app's ODD (server/updates.py), line and paragraph separators, : and ,; the source writes
+        every such character as an escape."""
+        u = load()
+        odd = re.compile(ast.literal_eval(protocol_of(os.path.join(ROOT, "server", "updates.py"))["ODD"].args[0]))
+        for c in [chr(i) for i in range(0x2100)]:
+            if odd.match(c) or c in ":,\u2028\u2029":
+                self.assertTrue(u.PATH_ODD.match(c), hex(ord(c)))
+        with open(os.path.join(ROOT, "docker", "updater.py"), encoding="utf-8") as f:
+            source = f.read()
+        self.assertEqual([hex(ord(c)) for c in source if c != "\n" and (odd.match(c) or c in "\u2028\u2029")], [])
 
     def test_the_repository_rules(self):
         u = load()
