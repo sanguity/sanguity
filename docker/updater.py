@@ -73,7 +73,7 @@ BACKUP_WAIT_MOST = 4 * 3600
 STARTED_WAIT = 120
 UP_WAIT = 1200             # up's --wait-timeout (design §5.3 step 4); server/updater.py's QUIET_APPLYING is 1800
 TIMEOUT = {"inspect": 60, "config": 120, "pull": 3600, "stop": 300, "up": UP_WAIT + 300, "exec": 60, "self": 300,
-           "start": 120, "check": 120}
+           "start": 120, "check": 120, "restore": 4 * 3600, "logs": 60}
 RUN_LABEL, CHECK_LABEL = "org.sanguity.updater.run", "org.sanguity.updater.check"
 COMPOSE = "com.docker.compose."
 SOCKET = "/var/run/docker.sock"
@@ -113,6 +113,11 @@ S_COPY = "Keeping copies of {env} and {compose}"
 S_WRITE = "Writing Sanguity {to} into {files}"
 S_UP = "Starting Sanguity {to}"
 S_VERIFY = "Checking that Sanguity {to} started"
+S_RB_STOP = "Stopping Sanguity to go back to {from}"
+S_RB_FILES = "Putting back {files} as they were"
+S_RB_RESTORE = "Putting back the data as it was just before the update ({backup})"
+S_RB_UP = "Starting Sanguity {from} again"
+S_RB_VERIFY = "Checking that Sanguity {from} started"
 
 # refused or failed before the stop (failed; the app shows "couldn't update Sanguity from {from} to {to}: {why}")
 F_NOT_NEWER = "Sanguity {to} isn't newer than the version running ({from}), so it wasn't installed. Nothing was changed."
@@ -158,7 +163,7 @@ F_RECORD = ("The updater couldn't write its record of the update (DATA_DIR/updat
             "Nothing was changed.")
 POLICY_WHAT, COMPOSE_WHAT = "its update rules (docker/update.json)", "its compose file"
 
-# after the stop: the stand-in, stuck with the way back by hand, until slice 4's rollback (each one line, at most 2000)
+# after the stop: why it went back (each one line; with the rest of a rolled_back or stuck message, at most 2000)
 A_STOP = "Sanguity {from} couldn't be stopped (exit {code})."
 A_COPY = "Couldn't keep a copy of {name} ({error})."
 A_WRITE = "Couldn't write {name} ({error})."
@@ -168,16 +173,31 @@ A_IMAGE = "The app doesn't run the image just checked."
 A_STARTED = "Sanguity {to} didn't say it started within 2 minutes (started.json)."
 A_ERROR = "An error of the updater's own ({kind})."
 A_RECORD = "The updater couldn't write its record of how far the update got (DATA_DIR/updater/runner.json)."
-STUCK_STOPPED = ("The update to {to} stopped at \"{stage}\": {why} The files weren't changed. To start Sanguity {from} "
-                 "again, run docker compose up -d in the install's folder.")
-STUCK_EDITED = ("The update to {to} stopped at \"{stage}\": {why} {env} and {compose} were changed, but Sanguity {to} "
-                "wasn't started. To go back: in the install's folder, put back {env} and {compose} from their copies "
-                "ending .before-update-{from}, then run docker compose up -d.")
-STUCK_STARTED = ("The update to {to} stopped at \"{stage}\": {why} Sanguity {to} may have started and changed the data. "
-                 "To go back: in the install's folder, run docker compose stop, put back {env} and {compose} from "
-                 "their copies ending .before-update-{from}, then run "
-                 "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes, "
-                 "then docker compose up -d.")
+R_INTERRUPTED = ("The update was interrupted (the updater or its runner was stopped, as by a restart of the machine or of "
+                 "Docker).")
+# rolled_back (the app keeps the message as the run's why)
+ROLLED_BACK_RESTORED = ("{why} So Sanguity went back to {from}, with the data as it was just before the update (the "
+                        "backup {backup}). Everyone was signed out. What the phone and watch receiver took in since that "
+                        "backup is kept in a before-restore folder in its data folder.")
+ROLLED_BACK_FILES = ("{why} So Sanguity went back to {from}. Sanguity {to} never started, so the data wasn't touched and "
+                     "nobody was signed out.")
+# why going back stopped (stuck)
+B_STOP = "Sanguity couldn't be stopped (exit {code})."
+B_COPY_GONE = "The copy {name}.before-update-{from} isn't there."
+B_PUT = "Couldn't put back {name} ({error})."
+B_RESTORE = "Putting back the data didn't finish (exit {code})."
+B_COMPOSE = "Couldn't read the install's compose files as they were (exit {code})."
+B_UP = "Sanguity {from} didn't start and answer its health checks within 20 minutes (exit {code})."
+B_VERSION = "The app runs {version}, not {from}."
+B_IMAGE = "The app doesn't run the image it ran before the update."
+B_STARTED = "Sanguity {from} didn't say it started within 2 minutes (started.json)."
+B_ERROR = "An error of the updater's own ({kind})."
+RESTORE_CMD = "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes"
+RESTORE_STEP = "then run " + RESTORE_CMD + ", "
+STUCK_BACK = ("The update to {to} didn't work: {first} Going back to {from} stopped at \"{stage}\": {why} Sanguity was "
+              "stopped. To go back by hand, in the install's folder: put back {env} and {compose} from their copies ending "
+              ".before-update-{from}, {restore}then run docker compose up -d. DATA_DIR/updater/WHAT-HAPPENED.txt says the "
+              "same.")
 STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the updater or its runner was stopped), so "
                      "the updater can't tell how far it got. To go back: in the install's folder, run docker compose "
                      "stop, put back .env and the compose file from their copies ending .before-update- and the version "
@@ -1177,6 +1197,7 @@ class Runner:
         self.backup = self.schema = self.old_app = None
         self.stopped = False
         self.rec = {}   # (R1) the record, as last written: its flags say how far the run got
+        self.ending = self.first = self.old_services = None
 
     def flag(self, name):
         return bool(self.rec.get(name))
@@ -1331,7 +1352,7 @@ class Runner:
         """(Design §5.3 step 4) The files checked, the decision made and the candidate read again, as they are after the
         wait (a compose file edited during it never overwritten, an override or .env edited during it read by compose);
         then Sanguity stopped, the copies kept, and the version written in: .env, and the compose file when it is
-        replaced. True when applied; False when it ended stuck (after_stop_failed). Raises Stop before the stop."""
+        replaced. True when applied; False when it went back (go_back). Raises Stop before the stop."""
         inst, old, to = self.inst, self.old, self.to
         env_name, compose_name = os.path.basename(inst.env), os.path.basename(inst.files[0])
         try:
@@ -1381,7 +1402,7 @@ class Runner:
 
     def start(self):
         """(Design §5.3 step 5) The new version started: up, waiting for its health checks, never pulling nor building
-        (both images are here, checked), the services but the updater. True, or False when it ended stuck."""
+        (both images are here, checked), the services but the updater. True, or False when it went back."""
         self.stage("applying", S_UP.format(to=self.to))
         try:
             self.record(up_started=True)
@@ -1392,26 +1413,34 @@ class Runner:
         return True if code == 0 else self.after_stop_failed(A_UP.format(to=self.to, code=code))
 
     def verify(self):
-        """(R16) After up's exit 0, three more: the app says it runs to; the running app container runs the new image
-        just checked; started.json names the run and to within STARTED_WAIT. True, or False when it ended stuck."""
+        """(R16) After up's exit 0, the checks (R5) for to and the new image just checked. True, or False when it went
+        back (go_back)."""
         self.stage("applying", S_VERIFY.format(to=self.to))
+        why = self.checks(self.to, self.new_app)
+        return True if why is None else self.go_back(why)
+
+    def checks(self, version, image, back=False):
+        """(R5) None, or the words why not (A_*; back: B_*): the app says it runs version; the running app container
+        runs image; started.json names the run and version within STARTED_WAIT (the app writes it for to while the
+        status is applying, for from while it is rolling_back)."""
+        fill = {"to": version, "from": version}
         code, out = docker([*compose_args(self.inst), "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"],
                            TIMEOUT["exec"])
         said = lines(out) if code == 0 else []
-        version = said[0] if len(said) == 1 else ""
-        if version != self.to:
-            return self.after_stop_failed(A_VERSION.format(
-                version=version if LABEL.fullmatch(version) else ANOTHER_VERSION, to=self.to))
+        running = said[0] if len(said) == 1 else ""
+        if running != version:
+            return (B_VERSION if back else A_VERSION).format(
+                version=running if LABEL.fullmatch(running) else ANOTHER_VERSION, **fill)
         app = app_container(self.inst)
-        if app is None or app[1] != self.new_app:
-            return self.after_stop_failed(A_IMAGE)
+        if app is None or app[1] != image:
+            return B_IMAGE if back else A_IMAGE
         end = time.monotonic() + STARTED_WAIT
         while True:
             st = read(STARTED)
-            if st is not None and st["id"] == self.run and st["version"] == self.to:
-                return True
+            if st is not None and st["id"] == self.run and st["version"] == version:
+                return None
             if time.monotonic() >= end:
-                return self.after_stop_failed(A_STARTED.format(to=self.to))
+                return (B_STARTED if back else A_STARTED).format(**fill)
             time.sleep(POLL)
 
     def finish(self):
@@ -1419,6 +1448,7 @@ class Runner:
         there is logged; the run stays done."""
         self.noted(ended=True)   # (just before done: done stays the last write before the updater's own update)
         self.status.end("done")
+        self.ending = "done"
         say(L_ENDED.format(state="done"))
         code, _ = docker([*compose_args(self.inst), "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"],
                          TIMEOUT["self"])
@@ -1430,38 +1460,38 @@ class Runner:
         with contextlib.suppress(OSError):   # (a status that can't be written: logged once by Status)
             self.status.end("failed", (self.status.doc or {}).get("stage"), words)
         say(L_ENDED_WHY.format(state="failed", message=words))
+        self.ending = "failed"
         return "failed"
 
     def go(self):
-        """The run (design §5.3): prepare, the commit point, apply, start, verify, done. Returns how it ended (None: the
-        run isn't this runner's, nothing written). (R21) Every error ends it with words: before the stop failed, after it
-        the stand-in; only the error's kind is said, never a traceback."""
+        """The run (design §5.3): prepare, the commit point, apply, start, verify, done; once Sanguity was stopped, any
+        failure goes back (go_back). Returns how it ended (R6: done, rolled_back, stuck, failed, cancelled; None: the
+        run isn't this runner's, nothing written). (R21) Every error ends it with words: before the stop failed, after
+        it going back; only the error's kind is said, never a traceback."""
         try:
             self.prepare()
             if not self.wait_for_backup():
                 say(L_ENDED.format(state="cancelled"))
-                return "cancelled"
-            if not (self.apply() and self.start() and self.verify()):
-                return "stuck"
-            self.finish()
-            return "done"
+                self.ending = "cancelled"
+            elif self.apply() and self.start() and self.verify():
+                self.finish()
+            return self.ending
         except Stop as e:
             if e.words is None:
                 return None
-            if self.stopped:
-                self.after_stop_failed(e.words)
-                return "stuck"
-            return self.failed(e.words)
+            if self.stopped and self.ending is None:
+                self.go_back(e.words)
+                return self.ending
+            return self.ending or self.failed(e.words)
         except Exception as e:   # weakened: (R21) any error of its own ends the run with words; its kind only, no traceback
             kind = type(e).__name__
             say(L_ERROR.format(kind=kind))
+            if self.ending is not None:   # (after its ending: as it ended)
+                return self.ending
             if not self.stopped:
                 return self.failed(F_ERROR.format(kind=kind))
-            try:
-                self.after_stop_failed(A_ERROR.format(kind=kind))
-            except Exception:   # weakened: (R21) the stand-in's own write failing too: already logged, the run ends
-                pass
-            return "stuck"
+            self.go_back(A_ERROR.format(kind=kind))
+            return self.ending
         finally:
             self.status.done.set()
 
@@ -1485,15 +1515,106 @@ class Runner:
             raise Stop(A_WRITE.format(name=os.path.basename(path), error=e.strerror or type(e).__name__)) from None
 
     def after_stop_failed(self, why):
-        """(The stand-in, owner question 5, until slice 4's rollback) stuck, with the way back by hand for how far it got:
-        stopped only, the files edited, or the new version started. The words are logged too. Returns False."""
+        """Once Sanguity was stopped, a failure goes back (go_back). Returns False."""
+        return self.go_back(why)
+
+    def stop_list(self):
+        """(Owner question 7) What the rollback and stuck stop: the up list (and the old one, once read) but setup."""
+        return [n for n in dict.fromkeys([*(self.services or []), *(self.old_services or [])]) if n != "setup"]
+
+    def go_back(self, why):
+        """(R2, design §5.5) Back to the version before, why (A_* or R_INTERRUPTED) the reason: Sanguity stopped; .env
+        and the compose file put back from their copies when they may have been edited; the backup made just before
+        restored with the old image once the new version may have started (restore --rollback, the app's own guard);
+        then the old compose files read, the version before started and checked (R5). rolled_back, saying why; or
+        stuck (R7) when a step fails, nothing run after it (never up over a restore that didn't finish). The status
+        ticker writes through every step, the restore and up too (R2-2). Returns False."""
+        self.first = why
+        restored = False
+        try:
+            base, old = compose_args(self.inst), {"from": self.old}
+            self.stage("rolling_back", S_RB_STOP.format(**old))
+            self.noted(rolling_back=True)
+            code, _ = docker([*base, "stop", *self.stop_list()], TIMEOUT["stop"])
+            if code != 0:
+                return self.stuck(B_STOP.format(code=code), stop=False)
+            if self.flag("edited"):
+                paths = [self.inst.env, *([self.inst.files[0]] if self.rec["replaced"] else [])]
+                self.stage("rolling_back", S_RB_FILES.format(files=" and ".join(os.path.basename(p) for p in paths)))
+                for path in paths:
+                    failed = self.put_back(path)
+                    if failed:
+                        return self.stuck(failed)
+            if self.flag("up_started"):
+                self.stage("rolling_back", S_RB_RESTORE.format(backup=self.backup))
+                code, _ = docker([*base, "run", "--rm", "--no-deps", "-T", "app", "python", "-m", "server.manage",
+                                  "restore", "--rollback", "/backups/" + self.backup, "--yes"], TIMEOUT["restore"])
+                if code != 0:
+                    return self.stuck(B_RESTORE.format(code=code))
+                restored = True
+            self.stage("rolling_back", S_RB_UP.format(**old))
+            code, out = docker([*base, "config", "--services"], TIMEOUT["config"])
+            services = list(dict.fromkeys(lines(out)))
+            if code != 0 or not all(SERVICE.fullmatch(n) for n in services) or not set(NEEDED) <= set(services):
+                return self.stuck(B_COMPOSE.format(code=code))
+            self.old_services = [n for n in services if n != "updater"]
+            code, _ = docker([*base, "up", "-d", "--wait", "--wait-timeout", str(UP_WAIT), "--pull", "never",
+                              "--no-build", *self.old_services], TIMEOUT["up"])
+            if code != 0:
+                return self.stuck(B_UP.format(code=code, **old))
+            self.stage("rolling_back", S_RB_VERIFY.format(**old))
+            failed = self.checks(self.old, self.old_app, back=True)
+            if failed:
+                return self.stuck(failed)
+            words = (ROLLED_BACK_RESTORED if restored else ROLLED_BACK_FILES).format(
+                why=why, to=self.to, backup=self.backup, **old)
+            return self.ended("rolled_back", words)
+        except Exception as e:   # weakened: (R21) an error of its own while going back is stuck; its kind only
+            kind = type(e).__name__
+            say(L_ERROR.format(kind=kind))
+            if self.ending is None:
+                words = B_ERROR.format(kind=kind)
+                try:
+                    self.stuck(words)
+                except Exception:   # weakened: (R21) the way back's own words failing too: stuck, with why alone
+                    self.ending = "stuck"
+                    self.status.end("stuck", (self.status.doc or {}).get("stage"), words)
+            return False
+
+    def put_back(self, path):
+        """(R2 step 4) path put back from its copy, the same bytes, mode and owner. None, or the words why not."""
+        name = os.path.basename(path)
+        copy = f"{path}.before-update-{self.old}"
+        if not os.path.lexists(copy):
+            return B_COPY_GONE.format(name=name, **{"from": self.old})
+        try:
+            data, st = read_plain(copy)
+            write_like(path, data, st)
+        except Stop as e:   # (its copy a link, not a file, or unreadable: W_* words)
+            return B_PUT.format(name=name, error=e.words.rstrip("."))
+        except OSError as e:
+            return B_PUT.format(name=name, error=e.strerror or type(e).__name__)
+        return None
+
+    def ended(self, state, words):
+        """An ending after the stop (rolled_back, stuck): the status, then the record (ended), then the log."""
+        self.ending = state
+        self.status.end(state, (self.status.doc or {}).get("stage"), words)
+        self.noted(ended=True)
+        say(L_ENDED_WHY.format(state=state, message=words))
+        return False
+
+    def stuck(self, why, stop=True):
+        """(R7) Going back failed too (why, B_*): Sanguity stopped (best effort; not again when that stop was what
+        failed: never retried), then stuck with the way back by hand. Returns False."""
+        if stop:
+            docker([*compose_args(self.inst), "stop", *self.stop_list()], TIMEOUT["stop"])
         stage = (self.status.doc or {}).get("stage") or ""
-        if self.flag("up_started"):   # stopped again first: the new version can't end the run (server/updater.py:953) before the
-            # restore, which needs it under way (server/backup.py:1332) and the app stopped (server/backup.py:1397)
-            docker([*compose_args(self.inst), "stop", "app", "web", "receiver"], TIMEOUT["stop"])
-        names = {"to": self.to, "stage": stage, "why": why, "from": self.old, "env": os.path.basename(self.inst.env),
-                 "compose": os.path.basename(self.inst.files[0]), "backup": self.backup}
-        words = (STUCK_STARTED if self.flag("up_started") else STUCK_EDITED if self.flag("edited") else STUCK_STOPPED).format(**names)
+        words = STUCK_BACK.format(
+            to=self.to, first=self.first, stage=stage, why=why, env=os.path.basename(self.inst.env),
+            compose=os.path.basename(self.inst.files[0]),
+            restore=RESTORE_STEP.format(backup=self.backup) if self.flag("up_started") else "", **{"from": self.old})
+        self.ending = "stuck"
         self.status.end("stuck", stage, words)
         self.noted(ended=True)
         say(L_ENDED_WHY.format(state="stuck", message=words))
@@ -1570,13 +1691,13 @@ def watch(stop=None):
 
 
 def run_main(argv):
-    """`run ID --updater CONTAINER` (the runner, as the updater starts it, R4): 0 unless the run ended failed or stuck
-    (1); 2 for arguments that aren't a run id and a container ID."""
+    """`run ID --updater CONTAINER` (the runner, as the updater starts it, R4): 0 unless the run ended failed,
+    rolled_back or stuck (1); 2 for arguments that aren't a run id and a container ID."""
     global PREFIX
     if len(argv) != 3 or not RUN_ID.fullmatch(argv[0]) or argv[1] != "--updater" or not CONTAINER_ID.fullmatch(argv[2]):
         return _usage()
     PREFIX = f"updater run {argv[0][:8]}: "
-    return 1 if Runner(argv[0], argv[2]).go() in ("failed", "stuck") else 0
+    return 1 if Runner(argv[0], argv[2]).go() in ("failed", "rolled_back", "stuck") else 0
 
 
 def alive():
