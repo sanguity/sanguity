@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, documents, edits, export, insurance, journal_photos, problems, profiles as prof, records, settings, watch_store   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, documents, edits, export, followups, insurance, journal_photos, problems, profiles as prof, records, settings, visitprep, watch_store   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -56,6 +56,9 @@ class Generator(unittest.TestCase):
         self.assertEqual((len(got["costPlans"]), len(got["costBills"]), len(got["insurance"])), (2, 2, 1))
         self.assertEqual(sorted(b["status"] for _, b in got["requests"]), ["received", "waiting"])
         self.assertEqual(sorted(b["done"] for _, b in got["followups"]), [False, True])
+        # (visit-prep 8) a prep before the next visit and one after a past one
+        self.assertEqual([len(b["items"]) for _, b in got["prep"]], [5, 2])
+        self.assertEqual(got["prep"][0][0]["appt"]["ident"], visitprep.ident(data["upcoming"][0]))
 
     def test_photos_are_pictures_the_app_keeps(self):
         out = os.path.join(TMP, "g2"); data = generate(out, "2026-11-15")
@@ -153,6 +156,30 @@ class DemoProfile(unittest.TestCase):
         served = json.loads(records.served(DB, PID))
         self.assertEqual([e["title"] for e in served["events"] if e.get("keyDoc")], ["PET/CT end of treatment (PDF)"])
 
+    def test_a_prep_before_and_after(self):   # (visit-prep 8, #1668) the next visit's, and a past one's, done
+        end = date.today()   # (demo.add without an end: the generator's today)
+        v = visitprep.preps(DB, PID, None, end)
+        self.assertEqual(v["general"]["items"], [])
+        self.assertEqual(len(v["preps"]), 2)
+        past, up = v["preps"]   # by their appointment's time
+        self.assertEqual((up["appt"]["title"], up["status"], up["done"]), ("Follow-up visit", "upcoming", False))
+        self.assertEqual([i["kind"] for i in up["items"]], ["question", "question", "note", "journal", "result"])
+        self.assertFalse([i for i in up["items"] if i["private"]], "shared")
+        self.assertEqual(up["items"][3]["target"]["title"], "Rash")
+        self.assertEqual(up["items"][4]["target"]["name"], "Hemoglobin")
+        self.assertTrue(up["items"][4]["target"]["flag"], "a result that was out of range")
+        day = (end - timedelta(days=40)).isoformat()
+        self.assertEqual((past["appt"]["title"], past["status"], past["done"], past["visit"]),
+                         ("Office visit", "past", True, {"t": day, "title": "Office visit"}))
+        self.assertEqual([i["state"] for i in past["items"]], ["asked", "not_asked"])
+        self.assertTrue(past["items"][0]["answer"])
+        fu = next(f for f in followups.listing(DB, PID) if f["text"] == "Repeat blood count")
+        self.assertEqual(past["items"][0]["followup"], fu["id"])
+        self.assertEqual(fu["about"], {"title": "Office visit", "t": day})
+        served = json.loads(records.served(DB, PID))
+        self.assertTrue([e for e in served["events"] if e["k"] == "visit" and e["title"] == "Office visit" and e["t"][:10] == day],
+                        "the visit it was matched to is in the records")
+
     def test_home_readings_on_body_and_activity(self):   # #1769
         watch = watch_store.load(DB, PID)
         self.assertTrue(watch.get("bp_readings") and watch.get("temp_readings"))
@@ -219,7 +246,7 @@ class DemoProfile(unittest.TestCase):
         with dbm.transaction(DB):
             demo.own_parts(DB, pid, data, renew=True)
         for table in ("journal", "med_entries", "cost_plans", "cost_bills", "family_entries", "insurance_plans",
-                      "followups", "records_requests"):
+                      "followups", "records_requests", "visit_preps", "visit_prep_items"):   # (visit-prep 8: no demo prep either; owner OK 2026-12-18)
             self.assertEqual(DB.execute(f"SELECT count(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], 0, table)
         self.assertGreater(DB.execute("SELECT count(*) FROM med_doses WHERE profile_id=?", (pid,)).fetchone()[0], 80)
         self.assertFalse(KEYS & set(settings.stored(DB, "profile", pid)))

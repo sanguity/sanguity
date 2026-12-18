@@ -776,6 +776,7 @@ OWN = {
                        about={"title": "CT chest abdomen pelvis with contrast", "t": last_ct.isoformat()}, done=True,
                        done_at=own_at(last_ct - timedelta(days=18), 9, 10)),
                   mine(END - timedelta(days=40), 18, 0, id=2, text="Repeat blood count", due=(END + timedelta(days=30)).isoformat(),
+                       about={"title": "Office visit", "t": (END - timedelta(days=40)).isoformat()},   # (visit-prep 8) the visit's
                        done=False)],
     "requests": [mine(END - timedelta(days=200), 20, 15, id=1, to=CANCER, rule="hipaa", how="portal", format="pdf",
                       sent=(END - timedelta(days=200)).isoformat(), status="received", extended=False, name="", kinds="",
@@ -794,6 +795,40 @@ OWN = {
         {"key": DEMO_DOC + "requisition", "filed": False},
         {"key": DEMO_DOC + "pharmacy-receipt", "filed": False}],
 }
+# (visit-prep 8, #1668) the visit prep: the next visit's, shared, with two questions, a note, the journal's rash and the
+# newest Hemoglobin result that was out of range; and the past Office visit's, done, matched to the visit, one question
+# asked and answered with the follow-up made from it (Repeat blood count, follow-up 2), one not asked. The questions and
+# answers are the person's own words, never the app's about a result.
+HB = [p for p in sorted(series["Hemoglobin"]) if p[4]]
+assert HB, "the story has a Hemoglobin result out of range"
+
+
+def appt(t, title, who, where):   # as server/visitprep.snapshot keeps one: its identity as visitprep.ident makes it (no key)
+    return {"ident": f"upcoming|{t}|{title}|{where}", "t": t, "title": title, "who": who, "where": where}
+
+
+def ask(d, h, m, kind, text="", ref=None):   # an item as an export lists it
+    return mine(d, h, m, id=None, kind=kind, text=text, ref=ref, state="open", answer="", followup=None, carried_from=None)
+
+
+NEXT = upcoming[0]
+before, after = END - timedelta(days=3), END - timedelta(days=44)
+OWN["prep"] = [
+    mine(before, 19, 0, appt=appt(NEXT["t"], NEXT["title"], NEXT["who"], NEXT["where"]), visit=None, done=False, done_at=None, items=[
+        ask(before, 19, 2, "question", "How often will I need scans from now on?"),
+        ask(before, 19, 4, "question", "Can the next blood draw be done at the clinic near home?"),
+        ask(before, 19, 6, "note", "Bring the list of medicines I take, with the doses."),
+        ask(before, 19, 8, "journal", ref={"id": 4}),
+        ask(before, 19, 10, "result", ref={"name": "Hemoglobin", "unit": LABS["Hemoglobin"][0], "d": HB[-1][0][:10]})]),
+    mine(after, 20, 0, appt=appt((END - timedelta(days=40)).isoformat(), "Office visit", PCP, CLINIC),
+         visit={"t": (END - timedelta(days=40)).isoformat(), "title": "Office visit"}, done=True,
+         done_at=own_at(END - timedelta(days=39), 9, 0), items=[
+        {**ask(after, 20, 2, "question", "Is my blood count back to normal yet?"), "state": "asked",
+         "answer": "Dr. Okafor wants a repeat blood count in a month.", "followup": 2},
+        {**ask(after, 20, 4, "question", "Do I need any vaccines this year?"), "state": "not_asked"}])]
+for k, x in enumerate(i for p in OWN["prep"] for i in p["items"]):
+    x["id"] = k + 1   # as an export numbers its items: their ids on the install it came from
+
 # (documents 3b) a bill by the id costBills lists it by, as an export names it: the hospital stay's, found by what it is
 STAY_BILL = next(b for b in OWN["costBills"] if b["provider"] == HOSPITAL and b["service"] == stay_end.isoformat())
 OWN["docLinks"] = [
