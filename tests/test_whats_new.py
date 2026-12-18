@@ -749,6 +749,26 @@ class Guard(unittest.TestCase):
         self.assertGreaterEqual(len(found), 7, sorted(found))
 
 
+class Pages(unittest.TestCase):
+    """(whats-new 3) where What's new's words load: every page with an import card (import-jobs.js, or drop.js, which
+    loads it into the page) has ranges.js before it, for its flagged line (flaggedCount); news.js on the records page
+    and Sources (Import history's What it brought) and nowhere else: never a share link's page (design §5)."""
+    def scripts(self):
+        out = {}
+        for path in sorted(glob.glob(os.path.join(ROOT, "www", "*.html"))):
+            with open(path, encoding="utf-8") as f:
+                out[os.path.basename(path)] = re.findall(r'<script src="js/([^"]+)"', f.read())
+        return out
+
+    def test_every_page_with_an_import_card_reads_flags_by_the_one_rule(self):
+        bad = {p: s for p, s in self.scripts().items() if ("import-jobs.js" in s or "drop.js" in s)
+               and not ("ranges.js" in s and ("import-jobs.js" not in s or s.index("ranges.js") < s.index("import-jobs.js")))}
+        self.assertEqual(bad, {})
+
+    def test_news_js_on_the_records_page_and_sources_only(self):
+        self.assertEqual(sorted(p for p, s in self.scripts().items() if "news.js" in s), ["index.html", "sources.html"])
+
+
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 NEWS_FILES = ["dates.js", "ranges.js", "news.js"]   # news.js's words, with what they read (flaggedWords, FLAG_OF)
 

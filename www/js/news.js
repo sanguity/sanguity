@@ -4,7 +4,8 @@
    it (latest.js ltRow: its value and unit as reported or converted, units.js; ▲ ▼ ◆ with words and its range as
    ranges.js says them); the server's own words where the page has no such result. Nothing new, no card; the demo's
    visitor has no marker, so no card there. Words only from the records: never what a result means.
-   Loaded by index.html after prep.js; plain script, all files share one global scope (its names start news / NEWS). */
+   Loaded by index.html after prep.js, and by sources.html for Import history's What it brought (newsSaidRow and the
+   words only: nothing else here runs there); plain script, all files share one global scope (its names start news / NEWS). */
 "use strict";
 // an import's records by kind, in import-jobs.js KIND's words and order (inside its IIFE there); a lab draw is counted as
 // its results (the server's counts), a workout with the phone's and watch's workouts; any other kind as "other records"
@@ -78,24 +79,35 @@ function newsPoint(e) {
   return null;
 }
 const newsSep = () => el("span", {class: "vh", text: ", "});
-/* a flagged result's row as Labs' Latest says it (latest.js ltRow): its name, its value and unit (lab-ledger.js
-   labLedgerCells: converted where the person's units or a joined series put it, #1540), its flag with its word, its
-   range as refWords says it ("ref" said, not shown), its day, and what was reported beside a converted one (units.js
-   ucOrig); the server's own words where the page has no such result */
-function newsRow(e) {
-  const got = newsPoint(e), s = got?.s, p = got?.p, f = FLAG_OF(p ? p[4] : e.flag);
-  const val = p ? labLedgerCells(s, p).val : el("span", {class: "val"}, e.value, el("small", {text: unitSaid(e.unit)}));
+/* a flagged result's row: its name, value and unit, its flag with its word, its range ("ref" said, not shown; none
+   "no range on its report"), its day and what was reported beside a converted value */
+function newsRowOf(series, shown, val, f, range, when, orig) {
   val.insertBefore(document.createTextNode(" "), val.lastChild);
-  const range = p ? (refWords(p) ? `${refWords(p)} ${s.unit}` : null)
-    : e.range ? `${e.range}${e.source === "settings" ? ` (${RANGE_FROM_SETTINGS})` : ""} ${unitSaid(e.unit)}` : null;
-  const orig = p ? ucOrig(s, p) : e.reported || "";
-  return el("li", {class: "ov-row still news-row", "data-lab": e.series},
-    el("span", {class: "n", text: nice(e.series)}), newsSep(),
+  return el("li", {class: "ov-row still news-row", "data-lab": series},
+    el("span", {class: "n", text: shown}), newsSep(),
     el("span", {class: "v" + (f ? " out" : "")}, val, " ",
       f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null), newsSep(),
     el("span", {class: "r"}, ...(range ? [el("span", {class: "vh", text: "ref "}), range] : ["no range on its report"])), newsSep(),
-    el("span", {class: "d", text: ovShortD(p ? p.ts : dayTs(e.day))}),
+    el("span", {class: "d", text: when}),
     orig ? el("span", {class: "orig"}, newsSep(), "Reported " + orig) : null);
+}
+/* (whats-new 3) a flagged result in the server's own words (whats_new.flagged: the value and unit as charted, a
+   joined series' in its first unit, what was reported beside it; its range as range_words says it): the Overview's
+   where the page has no such result, and Import history's on Sources, which hasn't the records. name: a series'
+   name -> as shown; day: an epoch ms -> its words */
+function newsSaidRow(e, name, day) {
+  return newsRowOf(e.series, name(e.series), el("span", {class: "val"}, e.value, el("small", {text: unitSaid(e.unit)})), FLAG_OF(e.flag),
+    e.range ? `${e.range}${e.source === "settings" ? ` (${RANGE_FROM_SETTINGS})` : ""} ${unitSaid(e.unit)}` : null, day(dayTs(e.day)), e.reported || "");
+}
+/* a flagged result's row as Labs' Latest says it (latest.js ltRow): its value and unit (lab-ledger.js labLedgerCells:
+   converted where the person's units or a joined series put it, #1540), its flag, its range as refWords says it, its
+   day, and what was reported beside a converted one (units.js ucOrig); the server's own words where the page has no
+   such result */
+function newsRow(e) {
+  const got = newsPoint(e);
+  if (!got) return newsSaidRow(e, nice, ovShortD);
+  const {s, p} = got;
+  return newsRowOf(e.series, nice(e.series), labLedgerCells(s, p).val, FLAG_OF(p[4]), refWords(p) ? `${refWords(p)} ${s.unit}` : null, ovShortD(p.ts), ucOrig(s, p));
 }
 /* the card (overview.js renderOverview: after the headline, which is in the page header, and before the two columns),
    or null: nothing new, Done said, or not read */
