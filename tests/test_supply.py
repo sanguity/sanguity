@@ -1088,12 +1088,25 @@ class PageWords(unittest.TestCase):
         self.assertEqual(got, {"asked": 1, "kept": [0, True, 1], "newest": [False, 1, True], "refused": [0, "Refused (fictional).", None],
                                "newDay": 1, "offline": 0})
 
+    def test_remind_mes_words(self):   # refill 6
+        e = self.e
+        got = self.js(f"{json.dumps([e(), e(lead=1), e(end=None, days_left=None, basis='units', left=3, unit='tablet')])}.map(supplyRemindSays)")
+        self.assertEqual(got, ["An all-day event 7 days before the count ends, in each calendar feed of this profile that shows medication "
+                               "reminders: “Sanguity refill”, or the medication's name in a feed set to Full.",
+                               "An all-day event 1 day before the count ends, in each calendar feed of this profile that shows medication "
+                               "reminders: “Sanguity refill”, or the medication's name in a feed set to Full.",
+                               "There's no end day counted, so nothing is in the feed."])
+        self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true})"), ["Usual days' supply: 30 days.", "Remind me on: in the calendar feed."])
+        self.assertEqual(self.js("[SUPPLY_REMIND, ...SUPPLY_REMIND_SAID]"), ["Remind me in my calendar", "Remind me on: in the calendar feed.",
+                                                                            "Remind me off: not in the calendar feed."])
+
     def test_no_words_of_advice(self):
         e, W = self.e, supply.WORDS
         many = [e(), e(days_left=0), e(days_left=-3), e(basis="units", end=None, days_left=None, left=3, unit="tablet"),
                 e(basis="none", why_none=W["no_fill"]), e(off=True), e(ended=True),
                 e(other={"basis": "units", "end": "2026-12-20", "left": 6, "unit": "tablet"}, notes=[{"code": "dose_changed", "t": "2026-12-02", "by": "records"}, {"code": "units_other"}])]
         words = self.js(f"""(es => [SUPPLY_HINT, SUPPLY_AWAY, SUPPLY_NONE, SUPPLY_FOOT, ...SUPPLY_ABOUT(7), ...Object.values(SUPPLY_SAYS),
+          SUPPLY_REMIND, ...SUPPLY_REMIND_SAID, ...es.map(supplyRemindSays),
           ...es.flatMap(e => [supplyRowSays(e), supplyCurrentSays(e), supplyFrom(e, {{usual_days: 30, counts: [{{day: '2026-12-01', amount: 3, unit: 'tablets'}}]}}),
             ...supplyDrawerSays(e, null, {json.dumps(W)})]), supplyLineSays(es.map(e => [{{name: 'A'}}, e]))])({json.dumps(many)})""")
         self.assertGreater(len(words), 40)

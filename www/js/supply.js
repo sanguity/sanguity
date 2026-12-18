@@ -13,6 +13,8 @@ const SUPPLY_HINT = "Counted from fills and schedules. Not a prescription.";
 const SUPPLY_AWAY = "The count needs the server: you're offline.";
 const SUPPLY_NONE = "No count running now: each one ended over 30 days ago, with no fill in the records since.";
 const SUPPLY_FOOT = "A count from the records and what you log, nothing more. This isn't medical advice.";
+const SUPPLY_REMIND = "Remind me in my calendar";
+const SUPPLY_REMIND_SAID = ["Remind me on: in the calendar feed.", "Remind me off: not in the calendar feed."];
 const SUPPLY_ABOUT = lead => ["Each current medication's supply, counted two ways from what the records hold: a pharmacy fill's days' supply, and a fill's quantity against the schedule set on it and the doses logged. The earlier end of the two is shown here; its details show both.",
   `It's said to be running low from ${supplyN(lead, "day", "days")} before the count ends (Profile → Dashboard → Medications), or a medication's own number of days. A count that ended over 30 days ago, with no fill in the records since, leaves this card.`,
   SUPPLY_FOOT];
@@ -87,8 +89,12 @@ function supplyDrawerSays(e, row, words) {
 function supplyOwnSays(row) {
   if (!row) return [];
   return [row.usual_days ? `Usual days' supply: ${supplyN(row.usual_days, "day", "days")}.` : "", row.usual_qty ? `Usual quantity: ${row.usual_qty.amount} ${row.usual_qty.unit}.` : "",
-    row.lead ? `Said to be running low from ${supplyN(row.lead, "day", "days")} before it ends.` : ""].filter(Boolean);
+    row.lead ? `Said to be running low from ${supplyN(row.lead, "day", "days")} before it ends.` : "",
+    row.remind ? SUPPLY_REMIND_SAID[0] : ""].filter(Boolean);
 }
+/* (refill 6) what Remind me puts in the feed (server/supply.py remind_day, FEED): its days before the end, or nothing
+   with no end counted */
+const supplyRemindSays = e => e.end ? `An all-day event ${supplyN(e.lead, "day", "days")} before the count ends, in each calendar feed of this profile that shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full.` : "There's no end day counted, so nothing is in the feed.";
 /* a form's fields as typed, checked for their kind as the server checks it (its bounds stay its own, refused in its
    words) -> {body} or {bad: the field's name, said} */
 const SUPPLY_WHOLE = /^\d{1,6}$/, SUPPLY_NUM = /^\d{1,6}(?:\.\d{1,4})?$/;
@@ -252,7 +258,7 @@ function supplyFocusIn(sect, what) {
 /* ---- a medication's Supply section in its drawer (meds.js openMedication, after Schedule): what the count says and
    where it's from; owners and editors set its numbers, note what's left today and turn its count off; viewers read */
 const supplyOwn = row => ({usual_days: row?.usual_days ?? null, usual_qty: row?.usual_qty ?? null, lead: row?.lead ?? null,
-  remind: !!row?.remind, off: !!row?.off});   // (every PUT sends the rest as they are: Remind me is refill 6's to show)
+  remind: !!row?.remind, off: !!row?.off});   // (every PUT sends the rest as they are)
 function supplyPart(m) {
   if (!mrCurrent(m)) return [];
   supplyLoad();
@@ -274,14 +280,27 @@ function supplyPart(m) {
     el("span", {}, ...keepDates(supplyCountSays(c))),
     write ? el("button", {class: "btn small needs-server", type: "button", text: "Remove", "aria-label": `Remove the count of ${supplyCountSays(c)}`,
       onclick: () => supplyRemove(m, row, c, i, msg, held)}) : null))));
+  if (write && !e.off) sect.append(...supplyRemindPart(m, e, held, msg));
   if (write) sect.append(supplyUsualForm(m, held, have.lead), supplyCountForm(m, e, held),
-    el("div", {class: "btns"}, el("button", {class: "toggle needs-server", type: "button", text: "Don't count this medication", "aria-pressed": !!e.off,
+    el("div", {class: "btns"}, el("button", {class: "toggle sup-off needs-server", type: "button", text: "Don't count this medication", "aria-pressed": !!e.off,
       onclick: ev => { const b = ev.currentTarget;
         supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), off: !held.off, was: held.row ? held.row.rev : ""}, msg, held.off ? "Counted again." : "Not counted now.", held)
           .then(j => { if (j) b.setAttribute("aria-pressed", String(held.off)); }); }})));
   sect.append(el("p", {class: "hint", text: SUPPLY_FOOT}), msg);
   if (supplyWant?.key === m.key) { const what = supplyWant.what; supplyWant = null; requestAnimationFrame(() => supplyFocusIn(sect, what)); }
   return [sect];
+}
+/* (refill 6) Remind me: the row's own flag, every member's feed that lists medication reminders, named only in a Full
+   one (server/supply.py FEED); outside every form (a form's [aria-pressed] counts as a field, drawer.js) */
+function supplyRemindPart(m, e, held, msg) {
+  const hint = el("p", {class: "hint", id: "sup-remind-" + uidNext(), text: supplyRemindSays(e)});
+  const b = el("button", {class: "toggle sup-remind needs-server", type: "button", text: SUPPLY_REMIND, "aria-pressed": !!held.row?.remind,
+    "aria-describedby": hint.id, onclick: () => { const on = !held.row?.remind;
+      supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), remind: on, was: held.row ? held.row.rev : ""}, msg, SUPPLY_REMIND_SAID[on ? 0 : 1], held)
+        .then(j => { if (j) b.setAttribute("aria-pressed", String(!!held.row?.remind)); }); }});
+  const feeds = ME?.calendar_feeds || 0;
+  return [el("div", {class: "btns"}, b), hint, ...(feeds ? [] : [el("p", {class: "hint"}, "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under ",
+    el("a", {href: `sharing.html?profile=${PROFILE.id}#calendar`, text: "Profile → Sharing → Calendar feed"}), ".")])];
 }
 /* a number field, labelled, its form's message line its description; v: as kept */
 function supplyField(name, label, v, msg, more = {}) {
