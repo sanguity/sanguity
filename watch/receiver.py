@@ -343,6 +343,7 @@ APP = {"health_connect": "Health Connect", "health_auto_export": "Apple Health"}
 # Life Dashboard for iPhone (2026-12-06): the Android app's payload, with this source; an upload with none is Android's
 IOS = "healthkit_ios"
 LD_SOURCES = ("health_connect", IOS, None)   # (#1701) the glucose backfill's alone: _ingest takes any sender's (R4)
+SENDER_MAX = 64   # (#1943) characters of another sender's source kept as its samples' app
 SDNN = "heart_rate_variability_sdnn"   # an iPhone's HRV buckets: Apple Health's SDNN, kept apart from Health Connect's RMSSD
 HRV_UNKNOWN = "heart_rate_variability_unknown"   # (#1701) another sender's without a method: kept, on no line (R28)
 HRV_BUCKET = {"rmssd": "heart_rate_variability", "sdnn": SDNN, "unknown": HRV_UNKNOWN}   # an HRV bucket's type by method
@@ -354,6 +355,29 @@ def hrv_method(p, r):
     if isinstance(r, dict) and r.get("method") in ("rmssd", "sdnn"):
         return r["method"]
     return "sdnn" if p.get("source") == IOS else "rmssd" if p.get("source") in ("health_connect", None) else "unknown"
+
+
+def sender(p):
+    """(#1943) Which phone app an upload's samples came from, as samples.app keeps it: None for the Android app's (source
+    "health_connect", or none), IOS for an iPhone's, else another sender's own source (#1701, R4) as a short label:
+    without direction controls (server/bidi.py's) or other invisible characters, spaces run together, cut to SENDER_MAX
+    characters. "" when it has no words left, isn't a string, or would read as one of the phone apps' own keys: its
+    readings are then "Another app", never Health Connect's or Apple Health's."""
+    s = p.get("source")
+    if s is None or s == "health_connect":
+        return None
+    if s == IOS:
+        return IOS
+    if not isinstance(s, str):
+        return ""
+    s = " ".join("".join(" " if c.isspace() else c for c in s if c.isprintable() or c.isspace()).split())[:SENDER_MAX].strip()
+    return "" if s in (IOS, *APP) else s
+
+
+def app_name(key):
+    """(#1943) A home reading's app as the page shows it (_readings' key): Health Connect, Apple Health, or another
+    sender's, "Another app (<its source>)"."""
+    return APP[key] if key in APP else f"Another app ({key})" if key else "Another app"
 
 
 def number(v):
@@ -807,7 +831,7 @@ class Store:
         day = lambda dt: dt.astimezone(tz).date().isoformat()
         seq = sequence(p.get("sequence"))   # (#1701) None: none sent, or one R31 reads as none
         kept_seq = 0 if seq is None else seq   # what's kept: an upload without one is replaced by whatever comes next
-        app = IOS if p.get("source") == IOS else None   # which phone: an iPhone's readings are Apple Health's
+        app = sender(p)   # which phone: an iPhone's readings are Apple Health's; another sender's, its own (#1943)
         c = self.db.cursor()
         n = self.far = 0
         for key, (f1, f2) in SAMPLE_TYPES.items():
@@ -1222,9 +1246,12 @@ class Store:
     def _readings(self, kind):
         """[(t, day, v, v2, v3, source, app)] of one kind from both apps, oldest first. A reading with the same minute
         and values as one already listed (sent again under another id, or by both apps) is that one: Health Connect's
-        comes first."""
+        comes first. app: "health_connect" (the Android app's), "health_auto_export" (an iPhone's, or Health Auto
+        Export's), or another Life Dashboard sender's own source (#1943, sender()); a reading it sent as well as a phone
+        app is listed once, as the phones' are, whichever the rule above keeps."""
         typ = {"bp": "blood_pressure", "temp": "body_temperature"}[kind]
-        rows = [(t, d, number(v), number(v2), number(v3), src or "", "health_auto_export" if app == IOS else "health_connect")
+        key = {IOS: "health_auto_export", None: "health_connect"}
+        rows = [(t, d, number(v), number(v2), number(v3), src or "", key.get(app, app))
                 for t, d, v, v2, v3, src, app in
                 self.db.execute("SELECT t, day, v, v2, v3, src, app FROM samples WHERE type=? ORDER BY t, uuid", (typ,))]
         rows += [(t, d, v, v2, v3, src, "health_auto_export") for t, d, v, v2, v3, src in
@@ -1235,7 +1262,7 @@ class Store:
         """{"days": {metric key: {day: value}}, "bp_readings": [[time, systolic, diastolic, pulse, source, app]],
         "temp_readings": [[time, °C, source, app]]}: each day's readings, average and highest, and the readings
         themselves (time in UTC). Summed up as an uploaded export.xml's are (apple_health.home_summary, #223)."""
-        name = lambda rows: [(*r[:6], APP[r[6]]) for r in rows]
+        name = lambda rows: [(*r[:6], app_name(r[6])) for r in rows]
         return ah.home_summary(name(self._readings("bp")), name(self._readings("temp")))
 
     # ------------------------------------------------------------ menstrual cycle tracking, opt-in (#183, server/cycle.py)
