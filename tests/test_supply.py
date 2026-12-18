@@ -591,6 +591,13 @@ class Clean(unittest.TestCase):
         self.assertEqual(str(r.exception), "A count's day can't be after today.")
         self.assertEqual(med_supply.clean(c(day="2026-12-10"), today=T)["counts"][0]["day"], "2026-12-10")
         self.assertEqual(med_supply.from_export(c(day="2026-12-11"))["counts"][0]["day"], "2026-12-11", "an export's: no today")
+        # (review M4) an amount above 0 that rounds to 0 is refused, not kept as 0; a count's left may round to 0
+        for x, say in (({**f, "usual_qty": {"amount": 0.00001, "unit": "ml"}}, "usual_qty"), (c(amount=-0.00001), "amount")):
+            with self.assertRaises(med_supply.SupplyError, msg=x) as r:
+                med_supply.clean(x)
+            self.assertEqual(str(r.exception), med_supply.SAYS[say], x)
+        self.assertEqual(med_supply.clean({**f, "usual_qty": {"amount": 0.0001, "unit": "ml"}})["usual_qty"]["amount"], 0.0001)
+        self.assertEqual(med_supply.clean(c(amount=0.00001))["counts"][0]["amount"], 0.0)
 
     def test_no_words_of_advice_in_its_settings(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
