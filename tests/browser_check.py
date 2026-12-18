@@ -1345,6 +1345,72 @@ def demo_appeal_check(browser, base, cookies, check):
     pg.context.close()
 
 
+def demo_appeals_costs_check(browser, base, cookies, check):
+    """(#1673, claim appeals 2) The demo's appeals of claims on Costs: on Claims the denied claim's chip reads “Appeal:
+    approved” and the last Office visit's claim's “Appeal: sent”; the Appeals card first beside the claims, its one open
+    line and “Decided (1)”; the Summary's open appeals when that claim is in the year shown; the appeal's drawer has no
+    In the calendar feed and no Show its words (the demo serves no feed); Draft a letter writes nothing and works: its
+    insurer, its claim, the appeal letter enclosed, no should, must or deadline. axe; no script error, nothing refused."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/index.html#overview")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.length > 1")
+    ap = lambda ref: pg.evaluate(f"DATA.appeals.find(a => a.ref === {json.dumps(ref)}) || null")   # noqa: E731
+    last, denied = ap("EX-AP-2207"), ap("EX-AP-1001")
+    day = lambda iso: pg.evaluate("d => fmtD(dayTs(d))", iso)   # noqa: E731
+
+    def axe2(label):   # light and dark
+        out = []
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            pg.wait_for_timeout(150)
+            out += axe_check(pg, f"{label}, {theme}")[0]
+        pg.emulate_media(color_scheme="light")
+        return out
+    row = """cid => { const c = DATA.costs.find(x => x.id === cid); if (!c) return null; const d = fmtD(dayTs(c.d)), t = c.title.length > 60 ? c.title.slice(0, 59) + '…' : c.title;
+        return [...document.querySelectorAll('#costTable tbody tr')].filter(tr => tr.querySelector('td:nth-child(1)').textContent === d
+          && tr.querySelector('td:nth-child(2)').textContent === t).map(tr => tr.querySelector('td:nth-child(8) .apl-badge')?.textContent ?? null); }"""
+    pg.evaluate("() => { applyPreset('all'); Object.assign(costState, {q: '', cat: ''}, COST_SHOW.appealed); costState.view = 'claims'; switchTab('costs'); renderCosts(); }")   # (Which claims: Appealed)
+    demo_until(pg, "!!document.querySelector('#costTable tbody') && !!document.getElementById('aplCard')")
+    chips = [pg.evaluate(row, denied["claim"]), pg.evaluate(row, last["claim"])]
+    c = pg.evaluate("cid => { const c = DATA.costs.find(x => x.id === cid); return c && [c.prov, c.d, c.ins]; }", last["claim"])
+    card = pg.evaluate("""() => { const c = document.getElementById('aplCard');
+        return c && [document.querySelector('#view-costs .cost-side > *') === c, [...c.querySelectorAll(':scope > .apl-lines .apl-line')].map(b => b.textContent),
+          c.querySelector('details.apl-fold > summary')?.textContent ?? null]; }""")
+    due, today = last["due"]["day"], pg.evaluate("zToday()")
+    line = f"{c[0]}, {day(c[1])} · Sent · decision due by {day(due)}" + (" · " + pg.evaluate("APL_PAST") if due < today else "") if c else None
+    serious = axe2("demo: Costs' Claims with the Appeals card (#1673)")
+    check("demo (#1673, claim appeals 2): on Claims (Which claims: Appealed) the denied claim's row says “Appeal: approved” and the last Office visit's claim's “Appeal: "
+          "sent”; the Appeals card is first beside the claims, one open line “<its provider>, <its day> · Sent · decision due by <day>” and "
+          "“Decided (1)”",
+          "Appeal: approved" in (chips[0] or []) and "Appeal: sent" in (chips[1] or []) and card and card[0] and card[1] == [line]
+          and card[2] == "Decided (1)", [chips, c, card, line])
+    pg.evaluate("() => { Object.assign(costState, COST_SHOW['']); summaryState.year = null; costState.view = 'summary'; renderCosts(); }")
+    demo_until(pg, "!!document.getElementById('sumCard')")
+    y = pg.evaluate("summaryYears()[1]")
+    sum_line = pg.evaluate("document.getElementById('sumAppeals')?.textContent ?? null")
+    inside = bool(y and c and y["start"] <= c[1] <= y["end"])
+    check("…the Summary says “Open appeals: 1 · $<amount> in question” while that claim is in the year shown, else nothing",
+          (bool(sum_line) and re.fullmatch(r"Open appeals: 1 · \$[\d,]+ in question", sum_line) is not None) if inside else sum_line is None,
+          [y and [y["start"], y["end"]], c, sum_line])
+    pg.evaluate(f"openAppeal({last['id']})")
+    demo_until(pg, "!!document.querySelector('#dbody .apl-hint')")
+    feed = pg.evaluate("[!!document.getElementById('aplShow'), [...document.querySelectorAll('#dbody dl.facts dt')].map(d => d.textContent)]")
+    pg.locator("#dbody .dgo button", has_text="Draft a letter").click()
+    demo_until(pg, "document.getElementById('dtitle').textContent === 'Letter draft' && !!document.querySelector('#dbody textarea')")
+    text = pg.evaluate("document.querySelector('#dbody textarea').value")
+    lines = text.rstrip("\n").split("\n")
+    serious += axe2("demo: an appeal's letter draft (#1673)")
+    check("…the appeal's drawer has no In the calendar feed and no Show its words (the demo serves no feed); its Draft a letter writes to the "
+          "claim's insurer about the claim, the appeal letter enclosed, and says no should, must or deadline",
+          feed[0] is False and "In the calendar feed" not in feed[1] and f"To: {c[2]}" in lines and any(x.startswith("Re: Appeal of claim ") for x in lines)
+          and lines[-1] == "Enclosed: Appeal letter (PDF)" and apl_words_ok(text), [feed, text])
+    check("…axe finds nothing serious there, light and dark", not serious, serious)
+    refused = [h for h in seen["http"] if not (h[0] != "GET" and h[2] == 403)]
+    check("…no script error, no read refused", not seen["errors"] and not refused, seen)
+    pg.context.close()
+
+
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
 EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
 # each shown tab of an empty profile, and the next steps its empty state offers
@@ -5620,6 +5686,7 @@ def appeals_costs_check(browser, base, cookies, check):
         opened = js(CARD)
         js("renderCosts()")
         again = js(CARD)
+        got_card_open = got and got["open"]
         check("…the Appeals card is first beside the claims, “Appeals”: the open appeals, the newest claim first, “Lakeside Clinic (fictional), <its "
               "day> · Sent · decision due by <day>” and “Harbor Imaging (fictional), <its day> · Drafting · file by <day>”; the decided under "
               "“Decided (1)”, folded",
@@ -5733,6 +5800,116 @@ def appeals_costs_check(browser, base, cookies, check):
         check("…the second appeal's letter (no document linked to it): no Enclosed line, ending with “[Your reasons]”",
               got2["text"] and "Enclosed:" not in got2["text"] and got2["text"].endswith("[Your reasons]\n")
               and "To: Fictional Health Plan\nRe: Appeal of claim CL-2673-B " in got2["text"] and ", member ID FX-2673\n" in got2["text"], got2)
+
+        # ---- 7. words: no should, must or deadline on the card, the Summary's line, the letter's view or the appeal's drawer (its “Deadlines by” once)
+        from server import appeals as aplB
+        claims(pg, "")
+        card_text = js("document.getElementById('aplCard')?.innerText || ''")
+        js("summaryState.year = null; costState.view = 'summary'; renderCosts()")
+        sum_text = js("document.getElementById('sumAppeals')?.innerText || ''")
+        open_appeal(pg, C["A"])
+        drawer_text = js("document.getElementById('dbody').innerText")
+        check("…nothing on the Appeals card, the Summary's line, the letter's view or the appeal's drawer says should, must or deadline (the "
+              "drawer's fact “Deadlines by” once); the page's feed words are the server's",
+              apl_words_ok(card_text) and apl_words_ok(sum_text) and apl_words_ok(letter_text) and apl_words_ok(drawer_text, 1)
+              and card_text and sum_text and js("[APL_FEED_SAID, APL_FEED_GENERIC]") == [aplB.FEED_SAID, aplB.GENERIC],
+              [card_text, sum_text, letter_text, drawer_text])
+
+        # ---- 10. axe, light and dark: Claims with the card (its fold open), chips and menu; the Summary's line; the drawer with its box; the letter
+        def axe2(p, label):
+            out = []
+            for theme in ("light", "dark"):
+                p.emulate_media(color_scheme=theme)
+                p.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+                p.wait_for_timeout(150)
+                out += axe_check(p, f"{label}, {theme}")[0]
+            p.evaluate("delete document.documentElement.dataset.theme")
+            p.emulate_media(color_scheme=None)
+            return out
+        js("closeDrawer()")
+        claims(pg, "")
+        js("() => { const f = document.querySelector('#aplCard details.apl-fold'); if (f) f.open = true; }")
+        serious = axe2(pg, "Costs' Claims with the Appeals card, chips and Which claims (#1673)")
+        js("summaryState.year = null; costState.view = 'summary'; renderCosts()")
+        serious += axe2(pg, "Costs' Summary with its open appeals (#1673)")
+        open_appeal(pg, C["A"])
+        serious += axe2(pg, "an appeal's drawer with Show its words (#1673)")
+        pg.locator("#dbody .dgo button", has_text="Draft a letter").click()
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Letter draft'", timeout=10000)
+        serious += axe2(pg, "an appeal's letter draft (#1673)")
+        check("…axe finds nothing serious, light and dark, on Claims with the card, chips and menu, the Summary's line, the appeal's drawer with "
+              "its box, or the letter", not serious, serious)
+
+        # ---- 9. 320 px: nothing past the card, the claims' toolbar, the drawer or the letter; a touch screen: their controls 44 px high
+        pg.set_viewport_size({"width": 320, "height": 760})
+        js("closeDrawer()")
+        claims(pg, "")
+        js("() => { const f = document.querySelector('#aplCard details.apl-fold'); if (f) f.open = true; }")
+        pg.wait_for_timeout(200)
+        wide = js(APL_WIDE_JS, "#aplCard") + js(APL_WIDE_JS, "#costTable .toolbar")
+        open_appeal(pg, C["A"])
+        wide += js(APL_WIDE_JS, "#dbody")
+        pg.locator("#dbody .dgo button", has_text="Draft a letter").click()
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Letter draft'", timeout=10000)
+        wide += js(APL_WIDE_JS, "#dbody")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        js("closeDrawer()")
+        check("…at 320 px nothing in the Appeals card, the claims' toolbar, the appeal's drawer or its letter goes past them", not wide, wide)
+        SMALL = """sels => sels.flatMap(sel => [...document.querySelectorAll(sel)].filter(e => e.checkVisibility())
+            .map(e => [sel, e.textContent.trim().slice(0, 30) || e.id, Math.round(e.getBoundingClientRect().height)])).filter(x => x[2] < 44)"""
+        tctx = browser.new_context(viewport={"width": 412, "height": 860}, bypass_csp=True, has_touch=True, is_mobile=True, timezone_id="UTC")
+        tctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+        try:
+            tp = tctx.new_page()
+            tp.on("pageerror", lambda e: errs.append(f"(touch) {e}"))
+            booted(tp)
+            claims(tp, "")
+            tp.evaluate("() => { const f = document.querySelector('#aplCard details.apl-fold'); if (f) f.open = true; }")
+            small = tp.evaluate(SMALL, ["#aplCard button", "#aplCard summary", "#costShow"])
+            open_appeal(tp, C["A"])
+            small += tp.evaluate(SMALL, ["#dbody label.toggle", "#dbody .btns button"])
+            tp.locator("#dbody .dgo button", has_text="Draft a letter").click()
+            tp.wait_for_function("document.getElementById('dtitle').textContent === 'Letter draft'", timeout=10000)
+            small += tp.evaluate(SMALL, ["#dbody .btns button", "#dbody .btns a"])
+            check("…on a touch screen the Appeals card's lines and fold, Which claims, Show its words and the drawer's and letter's buttons are at "
+                  "least 44 px high", tp.evaluate("matchMedia('(pointer: coarse)').matches") and not small, small)
+        finally:
+            tctx.close()
+
+        # ---- 8. a viewer: the chips and card as the owner's; the appeal's drawer with Show its words and Draft a letter, nothing to change; their own choice
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, secB.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        booted(vp)
+        claims(vp, "")
+        vrows = {r["title"]: r["chip"] for r in vp.evaluate(ROWS)}
+        vcard = vp.evaluate(CARD)
+        serious = axe2(vp, "a viewer's Claims with the Appeals card (#1673)")
+        open_appeal(vp, C["A"])
+        vgo = vp.evaluate(APL_BTNS_JS, "#dbody")
+        vbox = vp.evaluate("[!!document.getElementById('aplShow'), document.getElementById('aplShow')?.disabled ?? null]")
+        serious += axe2(vp, "a viewer's appeal drawer with Show its words (#1673)")
+        vput = []
+        vp.on("response", lambda r: vput.append((r.request.method, r.status)) if r.url.endswith(f"/appeals/{P1}/show") else None)
+        vp.click("#aplShow")
+        vp.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Its words now show')", timeout=10000)
+        vp.wait_for_timeout(150)
+        vfact = vp.evaluate(FEED_FACT)
+        check("…a viewer (lee2673) sees the same chips and Appeals card; the appeal's drawer offers Show its words and Draft a letter, no Change… "
+              "or Next level…; ticked, their own PUT …/show is taken (200) and the fact says their own feed",
+              {k: vrows.get(t) for k, t in TITLES.items()} == {"A": "Appeal: sent", "B": "Appeal: drafting", "C": None, "D": "Appeal: approved"}
+              and vcard and vcard["open"] == got_card_open and vbox == [True, False] and "Draft a letter" in vgo
+              and not {"Change…", "Next level…"} & set(vgo) and vput == [("PUT", 200)]
+              and (vfact or "").startswith(f"As “Appeal decision due: {PROV}” in your feed if it's set to Full"), [vrows, vcard, vbox, vgo, vput, vfact])
+        check("…axe finds nothing serious in a viewer's Claims or appeal drawer, light and dark", not serious, serious)
     finally:
         try:
             if made["imp"]:
@@ -21978,6 +22155,7 @@ def main():
             demo_walk_check(browser, base, demo_cookies, check)
             prep_demo_check(browser, base, demo_cookies, check)   # (#1668, visit-prep 8)
             demo_appeal_check(browser, base, demo_cookies, check)   # (#1673, claim appeals 1b)
+            demo_appeals_costs_check(browser, base, demo_cookies, check)   # (#1673, claim appeals 2)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:
