@@ -649,7 +649,9 @@ card follows it from Sending to Saved. Each file streams to the server on its ow
 import's original files: they're included in **Export everything** and in backups, and go when the profile is
 deleted. A zip is unpacked on the server, never in the browser; zips inside it stay zips. The upload is then read in
 the background: its format is detected, a preview shows what's new and what's already in the profile, and nothing
-is saved until you confirm.
+is saved until you confirm. A lab spreadsheet whose column names Sanguity doesn't know is refused saying which columns
+it lacks and which it has, with a template to download (lab-results.csv) and the way to **Sources → Type records in**,
+where rows copied from a spreadsheet can be pasted (#1383).
 
 Limits, under **Settings → Install → General → Uploads and Health Links** (each applies after a restart):
 `UPLOAD_MAX_FILE_MB` (each file, sent or unpacked; 4096), `UPLOAD_MAX_TOTAL_MB` (one upload

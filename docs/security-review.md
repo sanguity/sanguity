@@ -724,6 +724,13 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   before jobs and syncs: only the app's own user's folders, never through a link, never one another process holds as
   in use, `uploads.sweep_plain`, #1537); a failed one saves nothing and tells the person why, encrypted, and is
   logged by type and place only (#203).
+- An upload of spreadsheets alone that no importer recognises is refused in the importer's sandboxed child by
+  `csv_labs.refusal` (`importers.read`, #1383), which reads the first 16 KB of each file as `detect` does and names the
+  columns each lacks and has: at most 3 files, 12 names each, 40 characters a name. That is the uploader's own header
+  row, in the job's sealed message, shown to the profile's owners and editors only, never logged
+  (`main.QuietTracebacks`), and drawn as words only, never a link (`import-jobs.js` `showFailed`). Tests:
+  `tests/test_importer_csv.py` `Refusal`, `tests/test_jobs.py` `test_a_spreadsheet_nothing_reads_says_what_it_lacks`,
+  `tests/browser_check.py` `lab_sheet_refusal_1383_check`.
 - Undoing an import puts everything back exactly; its raw files stay with the profile, in exports and backups, but
   those of an export loaded with `server.manage import`: undoing it removes the uploads it put back (#1533), all but one
   an import job reads, another import was saved from, or a document is stored in, and never those an earlier load put
