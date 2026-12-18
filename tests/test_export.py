@@ -478,6 +478,129 @@ class Export(unittest.TestCase):
             finally:
                 db.close()
 
+    COLUMNS_1671 = (["Drawn on (fictional)", "Analyte (fictional)", "Reading (fictional)"], {"0": "date", "1": "test", "2": "value"})
+
+    def answered(self, name):
+        """(#1671) A profile of its own with a record dated 0001-01-01 and a day two years ahead of two lab results, both
+        answered "The date is right" in Waiting for you, and a spreadsheet's columns matched: (its id, its export)."""
+        from server import csvmap
+        src, ahead = self.new_profile(name), f"{date.today().year + 2}-03-04"
+        data = {"events": [{"id": 1, "t": "0001-01-01", "k": "visit", "title": "Placeholder visit (fictional)", "sub": "", "key": "a:v1"},
+                           {"id": 2, "t": ahead + "T08:00:00", "k": "lab", "title": "Lab draw", "sub": "", "key": "a:lab"}],
+                "details": {}, "costs": [],
+                "labs": [{"name": "Glucose", "unit": "mg/dL", "key": "a:glu", "panel": "Chem",
+                          "pts": [[ahead + "T08:00:00", 91, None, None, "", "91"], [ahead + "T08:30:00", 93, None, None, "", "93"]]}]}
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, src, data, "upload", fmt="csv")
+                csvmap.remember(db, src, None, *self.COLUMNS_1671, None)
+        finally:
+            db.close()
+        items = self.robin.get(f"/api/profiles/{src}/look").json()["dates"]
+        self.assertEqual(sorted((x["kind"], x["n"]) for x in items), [("lab", 2), ("visit", 1)])
+        for x in items:
+            r = self.robin.post(f"/api/profiles/{src}/look/marks", json={"ref": x["ref"], "kind": "date_ok"}, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+        r = self.robin.get(f"/api/profiles/{src}/export")
+        self.assertEqual(r.status_code, 200)
+        return src, r.content
+
+    def test_waiting_for_you_answers_and_column_matches_go_with_it(self):   # needs-a-look 2 (#1671)
+        """A profile's answers "The date is right" (a record's, and a day's of two lab results: one each) and its matched
+        spreadsheet columns come back with its export, loaded either way: the dates stay answered, Your answers lists
+        them, the columns are found by their header row; loaded again, nothing is added twice."""
+        from server import csvmap
+        src, content = self.answered("Answered 1671 (fictional)")
+        z = zipfile.ZipFile(io.BytesIO(content))
+        data = json.loads(z.read("data.json"))
+        fixes = data["corrections"]
+        self.assertEqual(sorted(x["of"] for x in fixes["look"]), ["event", "result", "result"])
+        self.assertTrue(all(isinstance(x["key"], str) and x["key"] and x["kind"] == "date_ok" for x in fixes["look"]))
+        self.assertEqual(len({x["value"]["batch"] for x in fixes["look"] if x["of"] == "result"}), 1, "the day's one answer")
+        self.assertEqual([(x["headers"], x["columns"]) for x in fixes["columns"]], [self.COLUMNS_1671])
+        self.assertNotIn("edits", [k for k, v in fixes.items() if v], "nothing else")
+        self.assertIn("3 Waiting for you answers, 1 spreadsheet column matches", " ".join(z.read("README.txt").decode().split()))
+        archive = os.path.join(TMP, "answered-1671.zip")
+        with open(archive, "wb") as f:
+            f.write(content)
+        by_command = self.new_profile("Answered copy 1671 (fictional)")
+        db = dbm.connect()
+        try:
+            export.import_archive(db, by_command, archive)
+            export.import_archive(db, by_command, archive)   # again: nothing twice
+            with dbm.transaction(db):
+                again = export.restore(db, by_command, data, lambda name: None, [])
+        finally:
+            db.close()
+        self.assertEqual((again["corrections"], again["here"]), (0, 4), "a third time: each one here already")
+        by_upload = self.new_profile("Answered upload 1671 (fictional)")
+        db = dbm.connect()
+        try:
+            up = uploads.create(db, by_upload, None)
+            uploads.add_file(db, by_upload, up, "sanguity-export.zip", io.BytesIO(content))
+            uploads.finish(db, by_upload, up)
+        finally:
+            db.close()
+        r = self.robin.post(f"/api/profiles/{by_upload}/uploads/{up}/import", headers=H)
+        jid, end = r.json()["id"], time.time() + 30
+        while time.time() < end:
+            j = self.robin.get(f"/api/profiles/{by_upload}/jobs/{jid}").json()
+            if j["state"] == "preview":
+                self.assertEqual(j.get("restores"), {"corrections": 4}, j)
+                self.robin.post(f"/api/profiles/{by_upload}/jobs/{jid}/confirm", headers=H)
+            elif j["state"] in ("done", "failed", "discarded"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(j["state"], "done", j)
+        for pid in (by_command, by_upload):
+            got = self.robin.get(f"/api/profiles/{pid}/look").json()
+            self.assertEqual((got["dates"], got["said"]["n"]), ([], 2), pid)
+            self.assertEqual(sorted((x["title"], x["n"]) for x in got["said"]["items"]),
+                             [("Lab results", 2), ("Placeholder visit (fictional)", 1)], pid)
+            db = dbm.connect()
+            try:
+                self.assertEqual(csvmap.find(db, pid, self.COLUMNS_1671[0])["columns"], {0: "date", 1: "test", 2: "value"}, pid)
+                self.assertEqual([db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("look_marks", "csv_maps")],
+                                 [3, 1], pid)
+                self.assertEqual(db.execute("SELECT import_id, used FROM csv_maps WHERE profile_id=?", (pid,)).fetchone()[:], (None, 0), "no Undo takes it")
+            finally:
+                db.close()
+        # Ask again in a copy: the day's answer whole
+        said = next(x for x in self.robin.get(f"/api/profiles/{by_upload}/look").json()["said"]["items"] if x["n"] == 2)
+        self.assertEqual(self.robin.delete(f"/api/profiles/{by_upload}/look/marks/{said['id']}", headers=H).json(), {"ok": True, "n": 2})
+        self.assertEqual([x["n"] for x in self.robin.get(f"/api/profiles/{by_upload}/look").json()["dates"]], [2])
+
+    def test_a_damaged_answer_or_column_match_refuses_the_export_whole(self):   # needs-a-look 2 (#1671)
+        from server import security
+        src, content = self.answered("Damaged 1671 (fictional)")
+        z = zipfile.ZipFile(io.BytesIO(content))
+        data = json.loads(z.read("data.json"))
+        with mock.patch.object(security, "_pepper", None):   # weakened: no pepper, as in the importer's sandboxed child
+            self.assertEqual(export.brings(data), {"corrections": 4})
+        bad_look = json.loads(json.dumps(data))
+        bad_look["corrections"]["look"][0]["of"] = "x"
+        bad_columns = json.loads(json.dumps(data))
+        bad_columns["corrections"]["columns"][0]["columns"] = {"0": "date"}
+        for bad, said in ((bad_look, "The export's Waiting for you answer 1 can't be loaded: it isn't one Waiting for you keeps."),
+                          (bad_columns, "The export's spreadsheet column match 1 can't be loaded: it doesn't match a column to the test name and the result value.")):
+            with self.assertRaises(ValueError) as e:
+                export.check_parts(bad)
+            self.assertEqual(str(e.exception), said)
+            path = os.path.join(TMP, "bad-1671.zip")
+            with zipfile.ZipFile(path, "w") as out:
+                for name in z.namelist():
+                    out.writestr(name, json.dumps(bad) if name == "data.json" else z.read(name))
+            pid = self.new_profile("Refused 1671 (fictional)")
+            db = dbm.connect()
+            try:
+                with self.assertRaisesRegex(ValueError, "can't be loaded"):
+                    export.import_archive(db, pid, path)
+                self.assertIsNone(records.assemble(db, pid))
+                self.assertEqual([db.execute(f"SELECT COUNT(*) FROM {t} WHERE profile_id=?", (pid,)).fetchone()[0] for t in ("look_marks", "csv_maps")], [0, 0])
+            finally:
+                db.close()
+
     def test_a_loaded_exports_match_covers_its_results(self):   # #1549
         """After an Export everything load, a lab name match covers the loaded results it filed: the load is one import
         of the data file's format, so a match (keyed on its importer, "csv") covered none of them: it counted 0 results,
