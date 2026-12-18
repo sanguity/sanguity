@@ -970,7 +970,8 @@ plain on purpose (`AtRest`).
   `tests/test_export.py` `PrepExport` (`test_an_owners_export_holds_the_shared_preps_and_their_own_only`,
   `test_round_trip_with_two_accounts_private_items`, `test_before_the_save_no_other_editor_exports_it`,
   `test_the_only_me_file_leaves_the_upload_once_saved`, `test_an_uploader_no_longer_a_member_gets_none`,
-  `test_the_command_line_brings_back_shared_items_only`, `test_fhir_has_no_prep`); `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
+  `test_the_command_line_brings_back_shared_items_only`, `test_an_upload_put_back_by_the_command_line_keeps_no_only_me_file`,
+  `test_a_hand_made_only_me_file_is_refused_whole`, `test_fhir_has_no_prep`); `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
   `test_others_private_items_outlive_a_prep_removed`, `test_a_save_from_an_older_page_is_refused`,
   `test_anothers_private_item_is_not_in_the_owners_log_nor_export`, `test_a_viewers_private_write_leaves_the_prep_as_others_see_it`;

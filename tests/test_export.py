@@ -1250,6 +1250,27 @@ class PrepExport(unittest.TestCase):
                 db.close()
             self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
 
+    def test_an_upload_put_back_by_the_command_line_keeps_no_only_me_file(self):   # (an export holding an uploaded export)
+        z = self.entries(self.export("robin"))
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as out:
+            for n, b in z.items():
+                out.writestr(n, b)
+                if n in ("README.txt", "data.json", "prep/only-me.json"):
+                    out.writestr(f"uploads/7/old/{n}", b)
+        archive = os.path.join(TMP, "prep-put-back-1668.zip")
+        with open(archive, "wb") as f:
+            f.write(buf.getvalue())
+        pid = self.new_profile("Prep, put back (fictional)")
+        db = dbm.connect()
+        try:
+            export.import_archive(db, pid, archive)
+            names = [rel for _, rel, _ in uploads.stored_files(db, pid)]
+        finally:
+            db.close()
+        self.assertEqual(sorted(names), ["old/README.txt", "old/data.json"])
+        self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
+
     def test_records_never_store_prep(self):
         self.assertIn("prep", records.SERVED)
         pid = self.new_profile("Prep, stored (fictional)")
