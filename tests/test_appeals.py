@@ -645,8 +645,12 @@ class Routes(RouteCase):
         put = lambda prev: self.at("kim", "PUT", f"/{bid}", json={**body, "prev": prev, "was": self.one(bid)["rev"]})   # noqa: E731
         r = put(bid)
         self.assertEqual((r.status_code, r.json()["detail"]), (400, "An appeal can't come before itself."))
-        r = put(999999)
-        self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_PREV))
+        for gone in (999999, 2 ** 70):
+            r = put(gone)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_PREV), gone)
+        for bad in (0, -1):
+            r = put(bad)
+            self.assertEqual((r.status_code, r.json()["detail"]), (400, appeals.NO_PREV), bad)
         c = self.made(claim_id="CL-2")
         r = put(c)
         self.assertEqual((r.status_code, r.json()["detail"]), (400, "The appeal before this one is of another claim."))
