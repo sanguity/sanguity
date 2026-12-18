@@ -713,6 +713,9 @@ class TemplatesJob(unittest.TestCase):
         step = next(st for st in job["steps"] if "check_metadata.py" in str(st.get("run", "")))
         self.assertEqual(step.get("working-directory"), "/tmp/truenas-apps")
         self.assertNotIn("push", step["run"])
+        lines = step["run"].splitlines()   # a copy of its own each run, never cp -r into what's there (#1758 review M1)
+        self.assertLess(lines.index("rm -rf ix-dev/community/sanguity"),
+                        lines.index('cp -r "$GITHUB_WORKSPACE/deploy/truenas/sanguity" ix-dev/community/sanguity'))
         self.assertEqual(job.get("permissions", workflow().get("permissions")), {"contents": "read"})
         self.assertEqual(job["timeout-minutes"], 15)
 

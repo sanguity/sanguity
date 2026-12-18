@@ -221,6 +221,12 @@ class Splice(Base):
         self.assertIsNone(self.s.get(twice, where))
         with self.assertRaisesRegex(ValueError, "2 times"):
             self.s.put(twice, where, "x")
+        # (#1758 review M2) read as Jinja reads a string literal: its escapes mean what they do there, and one that
+        # doesn't read is no words at all
+        for literal, words in (("a\\nb", "a\nb"), ("caf\\u00e9", "caf\u00e9"), ('a\\"b', 'a"b'), ("a\\\\b", "a\\b"),
+                               ("a\\xZZ", None)):
+            with self.subTest(literal=literal):
+                self.assertEqual(self.s.get('{% do tpl.notes.add_info("' + literal + '") %}\n', where), words)
 
     def test_what_isnt_there_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nope"):

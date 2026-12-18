@@ -653,7 +653,10 @@ def truenas_library(app, lib_dir):
     and lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in. The library's folder, or None."""
     path = os.path.join(lib_dir, "hashes.yaml")
     hashes = (load_yaml(path) or {}) if os.path.isfile(path) else {}
-    newest = max(hashes, key=lambda v: tuple(int(x) for x in str(v).split(".")), default=None)
+    def number(v):   # a dotted number; any other name (#1758 review M4) never the newest
+        parts = str(v).split(".")
+        return tuple(int(x) for x in parts) if all(x.isdigit() for x in parts) else ()
+    newest = max(hashes, key=number, default=None)
     version = str(app.get("lib_version"))
     check(f"truenas: lib_version {version} is the newest library at the pinned catalog commit (#1758)",
           version == str(newest), newest)
@@ -733,9 +736,10 @@ def truenas_rendered(label, rendered):
     internal network of the app's, and its notes say where the setup code is."""
     services = rendered.get("services") or {}
     setup = services.get("setup") or {}
-    check(f"{label}: setup runs once, on no network (setup_as_helper) (#1758)",
-          setup.get("restart") == "on-failure:1" and setup.get("network_mode") == "none",
-          (setup.get("restart"), setup.get("network_mode")))
+    check(f"{label}: setup runs once, on no network, with the image's health check off (setup_as_helper) (#1758)",
+          setup.get("restart") == "on-failure:1" and setup.get("network_mode") == "none"
+          and setup.get("healthcheck") == {"disable": True},
+          (setup.get("restart"), setup.get("network_mode"), setup.get("healthcheck")))
     nets = {n: sorted((services.get(n) or {}).get("networks") or []) for n in sorted(TRUENAS_SERVICES)}
     shared = {tuple(v) for v in nets.values()}
     name = next(iter(shared))[0] if len(shared) == 1 and len(next(iter(shared))) == 1 else ""

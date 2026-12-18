@@ -303,6 +303,12 @@ class TrueNASLibrary(unittest.TestCase):
         self.assertEqual((app["lib_version"], app["lib_version_hash"]),
                          ("2.3.23", "3d26067e8302623d1d0fe93d20f5e38f38268cc39977f1bdc3a9a2b1d2a0e84a"))
 
+    def test_a_name_that_isnt_a_version(self):
+        """(#1758 review M4) A key of hashes.yaml that isn't a dotted number never stops the check: it isn't the newest."""
+        with open(os.path.join(self.lib, "hashes.yaml"), "a", encoding="utf-8") as f:
+            f.write("latest: e\n2.3.x: f\n")
+        self.assertEqual(self.run_lib("2.3.23", "d"), (os.path.join(self.lib, "2.3.23"), []))
+
     def test_each_mistake_fails(self):
         for version, digest, said in (("2.3.22", "c", "is the newest library"), ("2.3.9", "b", "is the newest library"),
                                       ("2.3.23", "", "lib_version_hash"), ("2.3.23", "c", "lib_version_hash")):
@@ -447,7 +453,7 @@ class TrueNASRendered(unittest.TestCase):
         spec.loader.exec_module(self.check)
 
     def good(self):
-        return {"services": {"setup": {"restart": "on-failure:1", "network_mode": "none"},
+        return {"services": {"setup": {"restart": "on-failure:1", "network_mode": "none", "healthcheck": {"disable": True}},
                              **{n: {"restart": "unless-stopped", "networks": {NET: {}}} for n in ("app", "web", "receiver")}},
                 "networks": {NET: {"name": NET}}, "x-notes": "# Sanguity\n\n## Info\n\n- " + FIRST_STEPS + "\n"}
 
@@ -471,6 +477,8 @@ class TrueNASRendered(unittest.TestCase):
             ("setup runs once", svc("setup", restart="unless-stopped")),
             ("setup runs once", lambda r: r["services"]["setup"].pop("network_mode")),
             ("setup runs once", svc("setup", network_mode="host")),
+            ("setup runs once", svc("setup", healthcheck={"test": ["CMD", "true"]})),
+            ("setup runs once", lambda r: r["services"]["setup"].pop("healthcheck")),
             ("one internal network", svc("web", networks={})),
             ("one internal network", svc("receiver", networks={"other": {}})),
             ("one internal network", lambda r: [svc(n, networks={NET: {}, "other": {}})(r) for n in ("app", "web", "receiver")]),

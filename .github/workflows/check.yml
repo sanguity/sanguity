@@ -839,6 +839,7 @@ jobs:
       - name: (#1758) TrueNAS's own checks at that commit find nothing to change in the app's metadata, and no default port taken
         working-directory: /tmp/truenas-apps
         run: |
+          rm -rf ix-dev/community/sanguity
           cp -r "$GITHUB_WORKSPACE/deploy/truenas/sanguity" ix-dev/community/sanguity
           git add ix-dev/community/sanguity
           /usr/bin/python3 .github/scripts/check_metadata.py --train community --app sanguity

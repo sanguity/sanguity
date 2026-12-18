@@ -259,9 +259,15 @@ def jinja_calls(text, name):
 
 
 def jinja_get(text, where):
-    """The words of the template's one ("jinja-call", name), unescaped; None unless it's there exactly once."""
+    """The words of the template's one ("jinja-call", name), read as Jinja reads its string literal (its escapes, \\n
+    or \\u00e9, mean what they do there); None unless it's there exactly once and reads."""
     calls = jinja_calls(text, where[1])
-    return re.sub(r"\\(.)", r"\1", calls[0].group(1)) if len(calls) == 1 else None
+    if len(calls) != 1:
+        return None
+    try:
+        return calls[0].group(1).encode("ascii", "backslashreplace").decode("unicode-escape")
+    except UnicodeDecodeError:
+        return None
 
 
 def jinja_put(text, where, value):
