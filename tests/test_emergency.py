@@ -18,6 +18,9 @@
   line stays whole at a fold or a page's end (#1174).
 - Stored sealed per profile, in the export's settings; owners and editors change it, viewers make its files, strangers
   can't, and each file made or save is logged without what's on it.
+- Sections of one's own (#1697): custom-1 to custom-5, a heading of 1 to 40 characters cleaned as any text, anything
+  else dropped; an older card unchanged; in the QR code after every built-in section, cut first on the wallet card and
+  the lock-screen image.
 Fictional data only.
 
   python3 tests/test_emergency.py
@@ -80,6 +83,8 @@ DATA = {
              {"name": "Rh Type", "loinc": "10331-7", "unit": "", "panel": "Blood bank", "n": 0, "pts": [],
               "txt": [["2021-03-02T08:00:00", "Negative"]]}],
 }
+# (#1697) a section of one's own (no parentheses: the PDF tests read drawn text)
+OWN = {"heading": "Pets at home", "lines": [{"text": "Two cats, indoors only"}, {"text": "A neighbour has a key"}]}
 
 
 class Rules(unittest.TestCase):
@@ -482,6 +487,47 @@ def ec_canvas(view, width=900, height=1400):
     if r.returncode:
         raise AssertionError(r.stderr)
     return json.loads(r.stdout)
+
+
+class OwnSections(unittest.TestCase):
+    """(#1697) Sections of one's own: custom-1 to custom-5, each with a heading the person types."""
+
+    def test_sections_of_ones_own_checked(self):
+        c = ecard.check({"order": ["custom-2", "alerts", "medications", "custom-1", "custom-6", "custom-0", "Custom-4", "custom-1"],
+                         "sections": {"custom-1": {"heading": "  Pets   at home ", "lines": [{"text": " Two cats, indoors only ", "from": "ab12"}, {"text": ""}, "A neighbour has a key"]},
+                                      "custom-2": {"heading": "Religious wishes", "print": False, "lock": 1},
+                                      "custom-3": {"heading": " ‮ ", "lines": ["dropped with its section"]},
+                                      "custom-4": {"heading": "Hearing‮ aid\x07 in left ear\ud800", "lines": ["Speak to my right side"]},
+                                      "custom-6": {"heading": "Sixth"}, "custom-0": {"heading": "Zeroth"}, "Custom-5": {"heading": "Case"},
+                                      "custom-01": {"heading": "Padded"}, "allergies": {"heading": "Not a built-in's", "lines": ["Latex"]}}})
+        self.assertEqual(c["order"], ["alerts", "custom-2", "medications", "custom-1"] + [i for i in ecard.IDS if i not in ("alerts", "medications")] + ["custom-4"])
+        self.assertEqual(set(c["sections"]), set(ecard.IDS) | {"custom-1", "custom-2", "custom-4"})
+        self.assertEqual(c["sections"]["custom-1"], {"heading": "Pets at home", "print": True, "lock": False,
+                         "lines": [{"text": "Two cats, indoors only", "from": ""}, {"text": "A neighbour has a key", "from": ""}]})
+        self.assertEqual(c["sections"]["custom-2"], {"heading": "Religious wishes", "print": False, "lock": True, "lines": []})
+        self.assertEqual(c["sections"]["custom-4"]["heading"], "Hearing aid in left ear")
+        self.assertNotIn("heading", c["sections"]["allergies"])
+        self.assertEqual(ecard.check(c), c, "checked again: the same")
+        self.assertEqual((ecard.heading(c, "custom-1"), ecard.heading(c, "allergies")), ("Pets at home", "Allergies"))
+
+    def test_a_heading_is_1_to_40_characters_of_text(self):
+        self.assertEqual(ecard.check({"sections": {"custom-1": {"heading": "x" * 40}}})["sections"]["custom-1"]["heading"], "x" * 40)
+        for own, says in [({"heading": "x" * 41}, "The card's section heading is at most 40 characters."),
+                          ({"heading": 3}, "The card's section heading must be text."),
+                          ({**OWN, "lines": ["x"] * 41}, "Pets at home: at most 40 lines."),
+                          ({**OWN, "lines": "x"}, "Pets at home: its lines must be a list."),
+                          ({**OWN, "lines": ["y" * 301]}, "The card's line under Pets at home is at most 300 characters.")]:
+            with self.assertRaises(ValueError, msg=says) as err:
+                ecard.check({"sections": {"custom-1": own}})
+            self.assertEqual(str(err.exception), says)
+        self.assertNotIn("custom-1", ecard.check({"sections": {"custom-1": {"heading": "", "lines": ["x"]}}})["sections"],
+                         "no heading: dropped with its lines")
+
+    def test_a_card_saved_before_is_as_it_was(self):
+        old = {"name": "Robin Q. Example", "order": ["medications", "alerts"], "sections": {"alerts": {"lines": ["DNR (fictional)"]}}, "qr": {"on": True}}
+        self.assertEqual((set(ecard.empty()["sections"]), ecard.empty()["order"]), (set(ecard.IDS), list(ecard.IDS)))
+        self.assertEqual((ecard.version(ecard.empty()), ecard.version(old)), ("8532d2350e581ccf10fb", "5f0786d5faf82fb73317"),
+                         "dev's versions (1083ff0b): a card saved before is the version it was")
 
 
 class Problems(unittest.TestCase):
