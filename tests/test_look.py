@@ -11,7 +11,8 @@ result added to that day later asked about alone; read from the records kept, ne
 gone or too many; the routes an editor's, in the activity log. Step LOOK-1: look_marks and csv_maps, and edits made
 again with result_day in its CHECK, every row and id kept. A lab spreadsheet's matched columns (server/csvmap.py):
 found by its header row evened out, checked in plain words, sealed, forgotten with their import's Undo unless used
-since. Fictional data only.
+since. The same visit twice (needs-a-look 3): the strict rule, a pair an item, Merge's settling it, Not the same
+kept by both keys. Fictional data only.
 
   python3 tests/test_look.py
 """
@@ -843,6 +844,9 @@ class Visits(Profiles):
             ("two messages", (ev(1, 1, k="message"), ev(2, 2, k="message")), 0),
             ("one record twice (one key)", (ev(1, 1, key="k:1"), ev(2, 2, key="k:1")), 0),
             ("one with no import", ({**ev(1, 1), "imp": None}, ev(2, 2)), 0),
+            # (an imported file's author) a key holding the hash's separator: ("a", "b\x1ec") and ("a\x1eb", "c") would be one
+            # target, an answer to one silencing the other
+            ("a key holding the hash's separator", (ev(1, 1, key="a"), ev(2, 2, key="b\x1ec")), 0),
             *[(f"two of kind {k}", (ev(1, 1, k=k), ev(2, 2, k=k)), 1) for k in ("stay", "procedure", "imaging")],
         ]
         for what, es, n in cases:

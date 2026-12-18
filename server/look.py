@@ -125,12 +125,15 @@ def _start(t):
 def _pairs(members):
     """The pairs of one (kind, title evened)'s records [(record, _start's)] that start in the same minute, from two
     imports: (a, its key, b, its key), a the older import's (the lower import id, as crossmatch._imp_order keeps a
-    point). One record a key in each minute (one record twice is one: the older import's, Ruling 4). Only pairs that
-    are ones are gone through, never one import's records with each other, so a file of thousands of copies of one
-    appointment costs what it finds."""
+    point). One record a key in each minute (one record twice is one: the older import's, Ruling 4), none whose key
+    holds the hash's separator (lookmarks.ref joins the two keys with it, so two pairs could hash as one, an answer to
+    one silencing the other). Only pairs that are ones are gone through, never one import's records with each other,
+    so a file of thousands of copies of one appointment costs what it finds."""
     slots = collections.defaultdict(dict)   # ("written" | "instant", the minute) -> {key: (record, offset)}
     for e, (written, utc) in sorted(members, key=lambda m: m[0]["imp"]):
         k = edits.key_of(e)
+        if not isinstance(k, str) or "\x1e" in k:
+            continue
         slots[("written", written)].setdefault(k, (e, utc is not None))
         if utc:
             slots[("instant", utc)].setdefault(k, (e, False))   # (both with an offset: compared as instants)
