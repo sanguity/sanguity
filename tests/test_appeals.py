@@ -1618,6 +1618,59 @@ class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, th
         self.assertNotRegex(apl_js("JSON.stringify([aplLetter({name: 'x'}), APL_LETTER_HINT, APL_CARD_HINT, APL_SHOW_SAID, APL_NOT_IN_FEED])"), JUDGING,
                             "no word judges")
 
+    # ---- (claim appeals 3) a dispute of a provider's bill: its words, Next level…, the chip, the card and the Summary
+
+    def test_a_disputes_words_are_the_servers(self):
+        self.assertEqual(list(apl_js("APL_BILL_RULES")), list(appeals.BILL_RULES))
+        self.assertEqual(list(apl_js("APL_BILL_LEVELS")), list(appeals.BILL_RULES["other"]))
+        self.assertEqual(list(appeals.BILL_RULES["other"]), list(appeals.BILL_RULES["none"]))
+        self.assertEqual(object_literal("appeals.js", "APL_FEED_SAID_BILL"), appeals.FEED_SAID_BILL)
+        u = appeals.check({"of": "bill", "bill": 3, "rule": "other", "days": {"file": 30}, "status": "decided", "filed": "2026-04-02",
+                           "decided": "2026-06-20", "outcome": "upheld"})
+        s_ = {"id": 1, "of": "bill", "status": "sent",
+              "due": appeals.due(appeals.check({"of": "bill", "bill": 3, "rule": "other", "days": {"decide": 45}, "status": "sent", "filed": "2026-04-02"}))}
+        got = apl_js(f"(([u, s]) => [aplStatusLine(u), aplNoticeLabel('other', 'provider', 'bill'), aplNoticeLabel('none', 'independent', 'bill'),"
+                     f" aplNoticeLabel('aca', 'internal'), aplNoticeLabel('aca', 'external'), aplFeedWords(s, 'Lakeside Clinic (fictional)'),"
+                     f" aplDueLine(s, '2026-04-03')])({json.dumps([u, s_])})")
+        self.assertEqual(got[0], "With the provider's billing office · Decided Jun 20, 2026 · Upheld (the bill stands)")
+        self.assertEqual(got[1:5], ["Bill dated", "Decision you're disputing, dated", "Denial notice", "Decision you're appealing, dated"])
+        self.assertEqual(got[5], "Bill dispute decision due: Lakeside Clinic (fictional)")
+        self.assertEqual(got[6], {"text": "Decision due by May 17, 2026", "why": "(45 days from when you sent it: your own days)", "past": ""})
+        with open(os.path.join(ROOT, "www", "js", "appeals.js"), encoding="utf-8") as f:
+            names = re.findall(r"^const (APL_[A-Z_]+) =", f.read(), re.M)
+        self.assertTrue({"APL_BILL_RULES", "APL_BILL_LEVELS", "APL_BILL_OUTCOME", "APL_BILL_CHIP", "APL_BILL_NOTE", "APL_FEED_SAID_BILL",
+                         "APL_BILL_GONE", "APL_BILL_CARD_HINT"} <= set(names), names)
+        self.assertNotRegex(apl_js(f"JSON.stringify([{', '.join(names)}])"), JUDGING, "no word judges")
+
+    def test_a_disputes_next_level_body(self):
+        nxt = apl_js('aplNextBody({id: 5, of: "bill", bill: 3, rule: "other", level: "provider", next_level: "independent", care: null,'
+                     ' days: {file: 30, decide: null}, decided: "2026-06-20", amount: 85})')
+        self.assertEqual(nxt, {"of": "bill", "bill": 3, "rule": "other", "level": "independent", "care": None, "days": {"file": 30, "decide": None},
+                               "status": "drafting", "denied": "2026-06-20", "prev": 5, "amount": 85})
+        self.assertEqual(appeals.check(nxt)["level"], "independent", "a body the server keeps")
+
+    def test_the_bill_chip_card_and_summary(self):
+        s_ = {"id": 1, "of": "bill", "bill": 7, "rule": "other", "level": "provider", "status": "sent",
+              "due": appeals.due(appeals.check({"of": "bill", "bill": 3, "rule": "other", "days": {"decide": 45}, "status": "sent", "filed": "2026-04-02"}))}
+        got = apl_js('[[{status: "drafting"}, {status: "sent"}, {status: "withdrawn"}, {status: "decided", outcome: "approved"},'
+                     ' {status: "decided", outcome: "partly"}, {status: "decided", outcome: "upheld"}].map(aplBillChip),'
+                     ' [...aplBills([{id: 1, of: "bill", bill: 7, status: "decided"}, {id: 2, of: "bill", bill: 7, status: "sent"},'
+                     ' {id: 3, of: "bill", bill: null}, {id: 4, claim: 9}])].map(([b, a]) => [b, a.id])]')
+        self.assertEqual(got[0], ["Dispute: drafting", "Dispute: sent", "Dispute: withdrawn", "Dispute: approved", "Dispute: partly approved",
+                                  "Dispute: upheld"])
+        self.assertEqual(got[1], [[7, 2]], "each bill's latest dispute")
+        got = apl_js(f"(s => [aplCardLine(s, {{prov: 'Lakeside Clinic (fictional)', ts: dayTs('2026-03-01')}}), aplCardLine(s, null).text,"
+                     f" aplCardLine({{...s, level: 'independent', status: 'withdrawn', due: null}}, null).text])({json.dumps(s_)})")
+        self.assertEqual(got[0], {"text": "Lakeside Clinic (fictional), Mar 1, 2026 · Sent · decision due by May 17, 2026", "past": ""})
+        self.assertEqual(got[1:], ["A bill that was removed · Sent · decision due by May 17, 2026",
+                                   "A bill that was removed · Independent dispute process · Withdrawn"])
+        list_ = [{"status": "sent", "claim": 1, "amount": 260}, {"of": "bill", "bill": 7, "status": "sent", "amount": 85},
+                 {"of": "bill", "bill": None, "status": "sent", "amount": 5}]
+        costs, y, bills = [{"id": 1, "d": "2026-03-01"}], {"start": "2026-01-01", "end": "2026-12-31"}, [{"id": 7, "service": "2026-04-10"}]
+        got = apl_js(f"(([l, c, y, b]) => [aplSumLine(l, c, y, b), aplSumLine([l[0]], c, y, b), aplSumLine(l, c, y)])"
+                     f"({json.dumps([list_, costs, y, bills])})")
+        self.assertEqual(got, ["Open appeals and disputes: 2 · $345 in question", "Open appeals: 1 · $260 in question", "Open appeals: 1 · $260 in question"])
+
 
 def login(name):
     c = TestClient(main.app, base_url="http://testserver")

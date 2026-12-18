@@ -10,8 +10,11 @@
    (a decided one upheld or partly, where its rule has a level after). Facts only: "First appeal · Sent Apr 2, 2026",
    "Decision due by Jun 1, 2026 (60 days from when you sent it: the US plan rule you picked)"; never whether to appeal,
    what to say, or what the outcome may be. Costs' Claims chip, Which claims menu and Appeals card, the Summary's line
-   (costs.js), Show its words for one's own calendar feed (#1194) and Draft a letter (claim appeals 2). Plain script,
-   loaded by index.html after requests.js. */
+   (costs.js), Show its words for one's own calendar feed (#1194) and Draft a letter (claim appeals 2). (claim appeals 3)
+   Or a dispute of a provider's bill (of "bill"): its bill's id (DATA.oop.bills; null once the bill is removed, with
+   billGone), its levels the billing office's and an independent dispute process, its dates none or the person's own
+   days; the Bills card's chip, Open the dispute and Dispute this bill…, and the Bill disputes card (costs.js). Plain
+   script, loaded by index.html after requests.js. */
 "use strict";
 // the rules an appeal's dates are counted by (appeals.RULES' keys, in its order), and each one's levels and care
 const APL_RULES = {aca: "US plan (Affordable Care Act)", medicare: "Original Medicare (Parts A and B)", ma: "Medicare Advantage (Part C)",
@@ -54,14 +57,33 @@ const APL_CARD_HINT = "Your own records of appealing a claim. Each date comes on
 const APL_LETTER_HINT = "Made from this appeal, its claim and your insurance cards; nothing of it is kept. Copy it into your own letter or your " +
   "plan's message form, or download or print it. The blanks (________) and [Your reasons] are yours to fill in.";
 const APL_BLANK = "________";
+// (claim appeals 3) a dispute of a provider's bill: its rules (appeals.BILL_RULES' keys), levels, outcomes, chip and words
+const APL_BILL_RULES = {none: "No dates", other: "Your own days"};
+const APL_BILL_LEVELS = {provider: "With the provider's billing office", independent: "Independent dispute process"};
+const APL_BILL_OUTCOME = {approved: "Approved", partly: "Partly approved", upheld: "Upheld (the bill stands)"};
+const APL_BILL_CHIP = {drafting: "Dispute: drafting", sent: "Dispute: sent", withdrawn: "Dispute: withdrawn", approved: "Dispute: approved",
+  partly: "Dispute: partly approved", upheld: "Dispute: upheld"};
+const APL_BILL_NOTE = {none: "There's no general rule for a bill's dates. To have dates counted, pick Your own days and type the days from the provider's letter.",
+  other: ""};
+const APL_FEED_SAID_BILL = {file: "Bill dispute file-by date", decide: "Bill dispute decision due", next: "Bill dispute next-level date"};
+const APL_BILL_GONE = "A bill that was removed";
+const APL_BILL_CARD_HINT = "Your own records of disputing a provider's bill. Any date comes only from the days you gave.";
 
 const aplById = id => (DATA?.appeals || []).find(a => a.id === id) || null;
 const aplOf = claimId => (DATA?.appeals || []).filter(a => a.claim === claimId);   // oldest first (ids in order)
-const aplLevel = a => APL_LEVELS[a.rule]?.[a.level] || "Appeal";
+/* (claim appeals 3) a dispute of a provider's bill (of "bill"): its levels, words and bill (DATA.oop.bills), or null once removed */
+const aplIsBill = a => a?.of === "bill";
+const aplLevels = a => aplIsBill(a) ? APL_BILL_LEVELS : APL_LEVELS[a?.rule] || {};
+const aplOutcome = a => (aplIsBill(a) ? APL_BILL_OUTCOME : APL_OUTCOME)[a.outcome] || "";
+const aplBill = a => aplIsBill(a) && a.bill != null ? (DATA?.oop?.bills || []).find(b => b.id === a.bill) || null : null;
+/* each bill's latest dispute (the highest id): bill id -> dispute */
+const aplBills = (list = DATA?.appeals) => new Map((list || []).filter(a => aplIsBill(a) && a.bill != null).map(a => [a.bill, a]));
+const aplBillChip = a => APL_BILL_CHIP[a.status === "decided" ? a.outcome : a.status] || "Dispute";
+const aplLevel = a => aplLevels(a)[a.level] || "Appeal";
 /* "Sent Apr 2, 2026", "Decided Jun 20, 2026 · Upheld (the denial stands)", "Drafting" */
 function aplStatusWords(a) {
   const at = {sent: a.filed, decided: a.decided}[a.status];
-  return [(APL_STATUS[a.status] || "") + (at ? " " + fmtD(dayTs(at)) : ""), a.status === "decided" ? APL_OUTCOME[a.outcome] : ""].filter(Boolean).join(" · ");
+  return [(APL_STATUS[a.status] || "") + (at ? " " + fmtD(dayTs(at)) : ""), a.status === "decided" ? aplOutcome(a) : ""].filter(Boolean).join(" · ");
 }
 /* "First appeal · Sent Apr 2, 2026" */
 const aplStatusLine = a => [aplLevel(a), aplStatusWords(a)].filter(Boolean).join(" · ");
@@ -74,11 +96,14 @@ function aplDueLine(a, today = zToday()) {
 }
 /* "In question: $260.00 · Plan's reference: AP-1" (core.js usd2: with its cents, as typed) */
 const aplMoneyLine = a => [a.amount != null ? `In question: ${usd2(a.amount)}` : "", a.ref ? `Plan's reference: ${a.ref}` : ""].filter(Boolean).join(" · ");
-/* the date an appeal starts from: the denial notice at a rule's first level, the decision appealed after it */
-const aplNoticeLabel = (rule, level) => Object.keys(APL_LEVELS[rule] || {})[0] === level ? "Denial notice" : "Decision you're appealing, dated";
-/* Next level…'s new appeal, from the decided one before it: the same claim, rule, care and days, drafting */
-const aplNextBody = a => ({claim: a.claim, rule: a.rule, level: a.next_level, care: a.care, days: a.days, status: "drafting",
-  denied: a.decided, prev: a.id, amount: a.amount});
+/* the date an appeal starts from: the denial notice at a rule's first level, the decision appealed after it; (claim
+   appeals 3) a dispute's: the bill's date at the billing office, the decision disputed after it */
+const aplNoticeLabel = (rule, level, of) => of === "bill" ? (level === "provider" ? "Bill dated" : "Decision you're disputing, dated")
+  : Object.keys(APL_LEVELS[rule] || {})[0] === level ? "Denial notice" : "Decision you're appealing, dated";
+/* Next level…'s new appeal, from the decided one before it: the same claim (or bill), rule, care and days, drafting */
+const aplNextBody = a => aplIsBill(a) ? {of: "bill", bill: a.bill, rule: a.rule, level: a.next_level, care: null, days: a.days, status: "drafting",
+  denied: a.decided, prev: a.id, amount: a.amount} : {claim: a.claim, rule: a.rule, level: a.next_level, care: a.care, days: a.days, status: "drafting",
+  denied: a.decided, prev: a.id, amount: a.amount};
 /* a new appeal's rule: the Appeal rules of the insurance card whose claims' insurer (its payers) is the claim's, else
    of the one medical card when there's only one; else US plan. -> {rule, card: the card's name, or null} */
 function aplRuleFrom(plans, d) {
@@ -101,22 +126,28 @@ function aplNotInFeed(a, list = []) {
   if (a.status === "decided" && (list || []).some(x => x.prev === a.id)) return APL_NOT_IN_FEED.next;
   return a.due?.day ? "" : APL_NOT_IN_FEED[a.status === "decided" ? "decided" : "none"];
 }
-/* its words in the chooser's own feed, as the server's (appeals.FEED_SAID and who the claim was from) */
-const aplFeedWords = (a, prov) => APL_FEED_SAID[a.due?.what] ? APL_FEED_SAID[a.due.what] + (prov ? `: ${prov}` : "") : APL_FEED_GENERIC;
-/* the Appeals card's line: c, its claim {prov, ts}, or null when it isn't in the records now -> {text, past} */
-function aplCardLine(a, c, today = zToday()) {
-  const d = aplDueLine(a, today), first = Object.keys(APL_LEVELS[a.rule] || {})[0] === a.level, low = s => s ? s[0].toLowerCase() + s.slice(1) : "";
-  return {text: [c ? `${c.prov || "A claim"}, ${fmtD(c.ts)}` : APL_GONE, first ? "" : aplLevel(a), APL_STATUS[a.status] || "",
-    a.status === "decided" ? APL_OUTCOME[a.outcome] || "" : "", d ? low(d.text) : ""].filter(Boolean).join(" · "), past: d?.past || ""};
+/* its words in the chooser's own feed, as the server's (appeals.FEED_SAID, a dispute's FEED_SAID_BILL, and who the claim
+   or the bill was from) */
+function aplFeedWords(a, prov) {
+  const said = aplIsBill(a) ? APL_FEED_SAID_BILL : APL_FEED_SAID;
+  return said[a.due?.what] ? said[a.due.what] + (prov ? `: ${prov}` : "") : APL_FEED_GENERIC;
 }
-/* the Summary's line: the open appeals of the claims whose Costs day is in y ({start, end}), and their amounts in
-   question added up (arithmetic only), or "" with none */
-function aplSumLine(list, costs, y) {
-  const day = new Map((costs || []).map(c => [c.id, c.d]));
-  const open = (list || []).filter(a => aplOpen(a) && (d => !!d && d >= y.start && d <= y.end)(day.get(a.claim)));
+/* the Appeals card's line: c, its claim {prov, ts} (a dispute's: its bill's), or null when it isn't here now -> {text, past} */
+function aplCardLine(a, c, today = zToday()) {
+  const d = aplDueLine(a, today), first = Object.keys(aplLevels(a))[0] === a.level, low = s => s ? s[0].toLowerCase() + s.slice(1) : "";
+  return {text: [c ? `${c.prov || "A claim"}, ${fmtD(c.ts)}` : aplIsBill(a) ? APL_BILL_GONE : APL_GONE, first ? "" : aplLevel(a), APL_STATUS[a.status] || "",
+    a.status === "decided" ? aplOutcome(a) : "", d ? low(d.text) : ""].filter(Boolean).join(" · "), past: d?.past || ""};
+}
+/* the Summary's line: the open appeals of the claims whose Costs day is in y ({start, end}), (claim appeals 3) and the
+   open disputes of the bills (bills: DATA.oop.bills) whose service day is, and their amounts in question added up
+   (arithmetic only), or "" with none */
+function aplSumLine(list, costs, y, bills) {
+  const day = new Map((costs || []).map(c => [c.id, c.d])), bday = new Map((bills || []).map(b => [b.id, b.service]));
+  const open = (list || []).filter(a => aplOpen(a) && (d => !!d && d >= y.start && d <= y.end)(aplIsBill(a) ? bday.get(a.bill) : day.get(a.claim)));
   if (!open.length) return "";
   const said = open.filter(a => a.amount != null);
-  return `Open appeals: ${open.length}` + (said.length ? ` · ${usd(said.reduce((s, a) => s + a.amount, 0))} in question` : "");
+  return `${open.some(aplIsBill) ? "Open appeals and disputes" : "Open appeals"}: ${open.length}` +
+    (said.length ? ` · ${usd(said.reduce((s, a) => s + a.amount, 0))} in question` : "");
 }
 /* the insurance card a letter names: the one whose payers hold the claim's insurer, else the only medical card */
 function aplCardOf(plans, insurer) {
