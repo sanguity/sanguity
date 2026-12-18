@@ -619,6 +619,8 @@ def _upload(db, r, ctx):
         with contextlib.suppress(offsite_s3.S3Error, net.Refused):   # (uploads a stop left: tidied when it can be)
             ctx.target.abort_stale()
         now = ctx.now()
+        if cfg.lock_days:   # (noted before it's sent: a copy the storage locked is never taken as unlocked)
+            offsite.note_lock(db, cfg.lock_days, now + cfg.lock_days * 86400, now)
         ctx.target.put(obj, sealed_path, sealed.sha256, lambda d, t: ctx.say("sending", d, t),
                        now + cfg.lock_days * 86400 if cfg.lock_days else None)
     finally:
@@ -762,6 +764,8 @@ def _envelope(db, ctx, listing, force=False):
     else:
         name = offsite.next_envelope_name(list(at))
     blob = offsite.seal_envelope(entropy, keys, uid, now)
+    if ctx.cfg.lock_days:
+        offsite.note_lock(db, ctx.cfg.lock_days, now + ctx.cfg.lock_days * 86400, now)
     ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
     if _read_envelope(ctx, name, entropy, blob) is not True:
         raise Refused(Refused.READ_BACK)
@@ -834,8 +838,9 @@ def _prune(db, r, ctx):
                       (ctx.tid,)).fetchall()
     names = [x["name"] for x in rows if x["name"] in listed]
     checked = [x["name"] for x in rows if x["check_ok"] and x["name"] in listed]
-    locked = {x["name"] for x in rows if cfg.lock_days and x["uploaded"] + cfg.lock_days * 86400 > now}
-    protect = ({max(checked)} if checked else set()) | locked
+    days = lock_days(db, cfg, now)
+    held = {x["name"] for x in rows if x["uploaded"] + days * 86400 > now}
+    protect = ({max(checked)} if checked else set()) | held
     today = clock.today() if ctx._now is None else datetime.date.fromtimestamp(ctx._now)
     kept = None
     try:
@@ -865,6 +870,23 @@ def _prune(db, r, ctx):
         raise failed
     env = _envelope(db, ctx, listing) if deleted else env
     _done(db, ctx, result={"deleted": deleted, **env})
+
+
+def lock_days(db, cfg, now):
+    """The days a copy sent at the storage may still be locked for: the longer of today's "Lock each copy for" and the
+    lock high-water mark's (offsite.lock_most), so a lowered setting never lets a copy still locked be chosen. A mark
+    that can't be read protects as the longest lock there is (offsite.LOCK_MOST), logged by what it is alone."""
+    mark = offsite.lock_most(db)
+    if mark is None:
+        log.warning("off-site: the longest lock noted can't be read, so every copy sent in the last %d days is kept",
+                    offsite.LOCK_MOST)
+    return max(cfg.lock_days, offsite.lock_days_at(mark, now))
+
+
+def locked(db, cfg, row, now):
+    """When the copy of row (its "uploaded") may still be locked until (epoch seconds), or None when it can't be."""
+    end = row["uploaded"] + lock_days(db, cfg, now) * 86400
+    return end if end > now else None
 
 
 def _copy_row(db, ctx, name):

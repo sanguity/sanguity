@@ -1209,7 +1209,10 @@ The settings are the install's, section `offsite`, changed only under Settings â
 holds `offsite.secret` (the storage's sign-in), `offsite.recovery` (the recovery phrase), `offsite.keys` (older data
 keys a copy still needs) and `offsite.hostkey` (an SFTP server's pinned key), sealed with the data key and sealed again
 after a key rotation (`atrest.seal_everything`), and `offsite.uid` (this install's random id, the key envelope's
-writer), plain.
+writer) and `offsite.lockMost`, plain. `offsite.lockMost` is JSON `{"days", "until"}`: the longest lock a copy (or a key
+envelope) was sent under while its locks last, and when the last of them ends (`offsite.note_lock`), so lowering "Lock
+each copy for" never lets a copy the storage still locks be chosen for deleting; one that can't be read keeps every copy
+from the last 365 days.
 
 `offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 (`server/offsite.py:506-516`).
 `offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:535-543`). `offsite.uid` is

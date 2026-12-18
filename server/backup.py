@@ -934,6 +934,7 @@ INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
                 "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
                 "outside.proxy_password_env",   # (#1553) the proxy the environment's password was first sent to
+                offsite.LOCK_META,   # (#156, off-site 4) the longest lock a copy there was sent under: today's, as the copies
                 *offsite.SEALED_META, offsite.UID_META)   # (#156) its sign-in, phrase, older keys, host key; its id
 OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way

@@ -25,7 +25,8 @@ What is stored: meta offsite.secret, offsite.recovery, offsite.keys and offsite.
 the current data key; offsite.uid, plain. offsite.secret is JSON {"access_key_id", "secret"} (S3's sign-in; compact,
 keys sorted), written by set_storage_secret; offsite.recovery the phrase's 16 bytes in base64, by set_recovery_entropy;
 offsite.keys by remember_keys; offsite.uid 32 lower-case hex, made by install_uid the first time the off-site thread
-needs it. Data keys stay in the key file, as today.
+needs it; offsite.lockMost, plain JSON {"days", "until"}: the longest lock a copy was sent under and when the last such
+lock ends (note_lock, lock_most; slice 4). Data keys stay in the key file, as today.
 
 Writer lease: an envelope names the install that wrote it and when (epoch seconds, passed in by the caller). Another
 install's envelope younger than LEASE (or dated in the future) holds off this one's deletes.
@@ -462,6 +463,7 @@ SECRET_META = "offsite.secret"   # meta, sealed: the storage's sign-in ({access_
 RECOVERY_META = "offsite.recovery"   # meta, sealed: the recovery phrase's 16 bytes, while escrow is on
 HOSTKEY_META = "offsite.hostkey"   # meta, sealed: the SFTP server's pinned key (not secret: sealed so it can't be changed by hand)
 UID_META = "offsite.uid"   # meta, plain: this install's random id, the key envelope's writer (made by slice 3)
+LOCK_META = "offsite.lockMost"   # meta, plain: {"days", "until"}, the longest lock a copy was sent under (slice 4)
 SEALED_META = (SECRET_META, RECOVERY_META, KEYS_META, HOSTKEY_META)   # atrest.seal_everything reseals them
 SIGN_IN = re.compile(r"[!-~]{1,256}")   # an access key id or a secret key: printable ASCII, no space, 1 to 256
 BAD_SIGN_IN = "An access key id and a secret key are each 1 to 256 letters, digits and signs, without spaces."
@@ -553,6 +555,51 @@ def install_uid(db):
     uid = secrets.token_hex(16)
     dbm.meta_set(db, UID_META, uid)
     return uid
+
+
+LOCK_MOST = 365   # days: the longest lock the settings allow (offsite.lockDays)
+
+
+def lock_most(db):
+    """The lock high-water mark, {"days", "until"}: the most days a copy was locked for, and when the last of those
+    locks ends (epoch seconds), so lowering "Lock each copy for" never lets a copy still locked be chosen for deleting.
+    {"days": 0, "until": 0} while none was noted; None when what's kept isn't one (the caller then protects as if every
+    copy were locked for LOCK_MOST days)."""
+    from . import db as dbm
+    value = dbm.meta_get(db, LOCK_META)
+    if value is None:
+        return {"days": 0, "until": 0}
+    got = None
+    try:
+        got = json.loads(value, object_pairs_hook=_unique, parse_constant=_no_constant) if isinstance(value, str) else None
+    except (ValueError, RecursionError):
+        got = None
+    if not (isinstance(got, dict) and set(got) == {"days", "until"} and _is_count(got["days"]) and _is_count(got["until"])
+            and got["days"] <= LOCK_MOST):
+        return None
+    return got
+
+
+def lock_days_at(mark, now):
+    """The days a mark (lock_most's) still protects by at now: its days until its last lock ends, then 0; LOCK_MOST
+    for an unreadable one."""
+    if mark is None:
+        return LOCK_MOST
+    return mark["days"] if mark["until"] > now else 0
+
+
+def note_lock(db, days, until, now):
+    """Note an object sent locked for days, until until (epoch seconds): until becomes the later of the two, and days
+    the larger of the mark's own (while its last lock holds) and these. An unreadable mark counts as LOCK_MOST days
+    for LOCK_MOST from now, so noting never shortens what it protects."""
+    from . import db as dbm
+    if not (_is_count(days) and _is_count(until) and _is_count(now)) or not days:
+        return
+    mark = lock_most(db)
+    if mark is None:
+        mark = {"days": LOCK_MOST, "until": now + LOCK_MOST * 86400}
+    out = {"days": max(lock_days_at(mark, now), min(days, LOCK_MOST)), "until": max(mark["until"], until)}
+    dbm.meta_set(db, LOCK_META, json.dumps(out, sort_keys=True, separators=(",", ":")))
 
 
 def _check_needed(needed):

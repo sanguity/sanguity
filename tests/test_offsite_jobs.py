@@ -56,7 +56,7 @@ def write(p, data):
 def reset_install(db):
     """The off-site settings, meta, tables and the activity as a new install has them."""
     settings.clear(db, OFFSITE_KEYS, "install")
-    for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META):
+    for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META):
         dbm.meta_set(db, k, None)
     for t in ("offsite_copies", "offsite_runs", "activity", "outside_contacts"):
         db.execute(f"DELETE FROM {t}")
@@ -1189,6 +1189,81 @@ class Pruning(Base):
         self.assertEqual(json.loads(self.last("prune")["result"])["deleted"], 1)
         self.assertEqual(self.envelope()["keys"], [k2])
         self.assertIsNone(dbm.meta_get(self.db, offsite.KEYS_META))
+
+
+class Locks(Base):
+    """(slice 4, Q6 a) The lock high-water mark: lowering "Lock each copy for" never lets a copy the storage still locks
+    be chosen for deleting; the mark resets once its last lock has ended; a restore keeps today's; one that can't be
+    read protects every copy from the last 365 days."""
+    seed, present = Pruning.seed, Pruning.present
+
+    def test_a_lower_lock_still_protects_what_was_locked(self):
+        self.fake.lock = True
+        configure(self.db, self.fake, lockDays=30, keepDaily=0, keepWeekly=0, keepMonthly=0, check="off")
+        t = int(time.time())
+        a, = self.backups(D1)
+        offsite_jobs.run_due(t)
+        self.assertEqual(self.present(), [a])
+        self.assertEqual(json.loads(dbm.meta_get(self.db, offsite.LOCK_META)), {"days": 30, "until": t + 30 * DAY})
+        settings.put(self.db, "offsite.lockDays", 7)
+        settings.forget_saved()
+        b, = self.backups(D2)
+        offsite_jobs.run_due(t + 10 * DAY)
+        self.assertEqual(self.last("prune")["state"], "done", self.last("prune")["message"])
+        self.assertEqual(self.present(), [a, b], "the copy locked for 30 days is kept at +10 days")
+        self.assertEqual([r for r in self.fake.seen("DELETE", "object") if a in r[1]], [], "and sent no DELETE")
+        self.assertEqual(json.loads(dbm.meta_get(self.db, offsite.LOCK_META)), {"days": 30, "until": t + 30 * DAY})
+        self.assertEqual(offsite_jobs.locked(self.db, offsite_jobs.config(self.db), copies(self.db)[0], t + 10 * DAY),
+                         t + 30 * DAY)
+        for o in self.fake.objects[fakes3.BUCKET].values():   # at the storage, every lock ended
+            o["lock_until"] = None
+        c, = self.backups(D3)
+        offsite_jobs.run_due(t + 31 * DAY)
+        self.assertEqual(self.last("prune")["state"], "done", self.last("prune")["message"])
+        self.assertEqual(self.present(), [c], "at +31 days both may go")
+        self.assertEqual(json.loads(dbm.meta_get(self.db, offsite.LOCK_META)), {"days": 7, "until": t + 38 * DAY})
+
+    def test_the_mark_resets_once_passed(self):
+        t = 1_000_000
+        offsite.note_lock(self.db, 30, t + 30 * DAY, t)
+        self.assertEqual(offsite.lock_most(self.db), {"days": 30, "until": t + 30 * DAY})
+        offsite.note_lock(self.db, 7, t + 8 * DAY, t + DAY)
+        self.assertEqual(offsite.lock_most(self.db), {"days": 30, "until": t + 30 * DAY}, "never shortened")
+        self.assertEqual(offsite.lock_days_at(offsite.lock_most(self.db), t + 30 * DAY - 1), 30)
+        self.assertEqual(offsite.lock_days_at(offsite.lock_most(self.db), t + 30 * DAY), 0)
+        offsite.note_lock(self.db, 7, t + 38 * DAY, t + 31 * DAY)
+        self.assertEqual(offsite.lock_most(self.db), {"days": 7, "until": t + 38 * DAY})
+        offsite.note_lock(self.db, 0, t + 40 * DAY, t + 40 * DAY)
+        self.assertEqual(offsite.lock_most(self.db), {"days": 7, "until": t + 38 * DAY}, "no lock notes nothing")
+        dbm.meta_set(self.db, offsite.LOCK_META, None)
+        self.assertEqual(offsite.lock_most(self.db), {"days": 0, "until": 0})
+        cfg = offsite_jobs.Config(*[None] * 11, 0, None, None, None)
+        self.assertEqual(offsite_jobs.lock_days(self.db, cfg, t), 0)
+        self.assertIsNone(offsite_jobs.locked(self.db, cfg, {"uploaded": t - 1}, t))
+
+    def test_kept_by_a_restore(self):
+        self.assertIn(offsite.LOCK_META, backup.INSTALL_META)
+        self.assertEqual(backup.INSTALL_META[-5:], offsite.SEALED_META + (offsite.UID_META,))
+        self.assertNotIn(offsite.LOCK_META, offsite.SEALED_META, "plain: it holds no secret")
+
+    def test_unreadable_mark_protects_everything(self):
+        configure(self.db, self.fake, keepDaily=0, keepWeekly=0, keepMonthly=0, check="off")
+        t = int(time.time())
+        young = self.seed([300], uploaded=t - 300 * DAY)
+        old = self.seed([400], uploaded=t - 400 * DAY)
+        dbm.meta_set(self.db, offsite.LOCK_META, '{"days": "zq7 not a mark"')
+        with self.assertLogs("sanguity.offsite", "WARNING") as logs:
+            Pruning.send_now(self, t)
+        self.assertIn(young[0], self.present())
+        self.assertNotIn(old[0], self.present())
+        self.assertNotIn("zq7", "\n".join(logs.output))
+        self.assertEqual(logs.output[0], "WARNING:sanguity.offsite:off-site: the longest lock noted can't be read, so every "
+                                         "copy sent in the last 365 days is kept")
+        for bad in ("[]", '{"days": 30}', '{"days": 400, "until": 1}', '{"days": true, "until": 1}', "nan"):
+            dbm.meta_set(self.db, offsite.LOCK_META, bad)
+            self.assertIsNone(offsite.lock_most(self.db), bad)
+        offsite.note_lock(self.db, 3, t + 3 * DAY, t)
+        self.assertEqual(offsite.lock_most(self.db), {"days": 365, "until": t + 365 * DAY}, "noting never shortens it")
 
 
 class Checking(Base):
