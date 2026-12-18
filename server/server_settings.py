@@ -215,7 +215,8 @@ def sharing_address(v):
     query or user info; http:// only for a host on the local network (local_host, notify's rule). The host a name
     (letters, digits, - and _ between dots, its last label not a number) or an address, an IPv6 one in [] (and
     nothing else in []), never anything a browser would read otherwise; given back as the origin it is (lower case,
-    an address as written by ipaddress, its brackets kept, no empty port)."""
+    an address as written by ipaddress, its brackets kept, no empty port and not the scheme's own, 443 or 80, as a
+    browser's origin and Host header leave it out)."""
     if v is None or isinstance(v, str) and not v.strip():
         return ""
     says = ("The sharing address is an address like https://share.example.org: https://, then a name (and a port, if it "
@@ -242,6 +243,7 @@ def sharing_address(v):
     if scheme == "http" and not local_host(host):
         raise Refused(f"“{v[:60]}” would open shared links unencrypted over the internet: use https://. http:// is only "
                       "for an address on your own network (like 192.168.1.20, or a name like share.lan).")
+    port = None if port == {"https": 443, "http": 80}[scheme] else port
     return f"{scheme}://{f'[{ip}]' if ip and ip.version == 6 else ip or host}{'' if port is None else f':{port}'}"
 
 
