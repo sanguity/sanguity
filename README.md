@@ -564,7 +564,6 @@ receiver first finds it so (`SLOT_GRACE_DAYS` on the receiver, 7); what a restor
 One phone app, Life Dashboard, uploads to that address from either phone; give it the upload address and the secret,
 and it signs each upload with the secret. Right after a secret is made, the **Phone and watch** section also shows a
 pairing code to scan with Life Dashboard's own QR scanner, which takes both.
-The receiver is checked on every change against the [Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol)'s own checker, release 1.4.0 (tests/protocol/README.md says what it checks).
 The section's live check asks the server for a new upload every 5 seconds while its setup steps are open (and while it
 waits for the first upload with a secret), every 30 seconds with them closed, and only while the section is in view
 and the tab is visible.
@@ -586,6 +585,10 @@ and the tab is visible.
 
 The steps are on the **Phone and watch** section too. Repeated and overlapping uploads count once, and the days are made the same way as
   for an uploaded Apple Health export, so both phones give the same Body and activity tab.
+
+The receiver is checked on every change against the
+[Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol)'s own checker, release 1.4.0
+(tests/protocol/README.md says what it checks).
 
 Garmin Connect, Fitbit, Withings and most other watches and scales reach Sanguity this way, with no integration of
 their own: turn on their app's sync to Health Connect (Android) or Apple Health (iPhone), and the phone app above
