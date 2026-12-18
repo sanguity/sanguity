@@ -7,8 +7,9 @@ port clients reach directly.
   Hsts             (#1177) Strict-Transport-Security on each answer, when HTTPS_HSTS is on (off by default)
   NginxHeaders     (#1587) nginx.conf's security headers on each answer, refusals too, where it sets none of its own
   Limits           nginx.conf's caps per location: the methods a location takes (405) and the most a request may send
-                   (413: said by its Content-Length before anything is read, else as the body arrives). Under the URL
-                   base as without it. The pages and their files take GET and HEAD only, nothing sent.
+                   (413: said by its Content-Length before anything is read, else as the body arrives; it closes the
+                   connection, as nginx's does). Under the URL base as without it. The pages and their files take GET
+                   and HEAD only, nothing sent.
   ToBase           (#1178) under a URL base, as docker/web.py has nginx do: the base alone and / are sent to <base>/,
                    unless a proxy in front took the base off (it sent X-Forwarded-For or X-Forwarded-Prefix); then
                    (#1518) X-Forwarded-Host, -Proto and -For dropped, so the app never reads one a client sent
@@ -41,10 +42,13 @@ def rule(path):
 
 
 async def _answer(send, status, text):
+    """This listener's own refusal. (request body limits) A 413 closes the connection once it's sent, as nginx's does:
+    the rest of the body isn't waited for."""
     body = text.encode()
+    close = [(b"connection", b"close")] if status == 413 else []
     await send({"type": "http.response.start", "status": status, "headers": [
         (b"content-type", b"text/plain; charset=utf-8"), (b"content-length", str(len(body)).encode()),
-        (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff")]})
+        (b"cache-control", b"no-store"), (b"x-content-type-options", b"nosniff"), *close]})
     await send({"type": "http.response.body", "body": body})
 
 
