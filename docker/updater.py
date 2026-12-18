@@ -1,15 +1,423 @@
-"""The updater (#1598), for a release install's optional one-click updates.
+"""The updater (#1598), for a release install's optional one-click updates: the side that reads the app's mailbox and
+runs the update (docs/superpowers/specs/2026-12-11-updater-design.md §5). The app (server/updater.py) decides who may
+ask and makes the backup; this decides what runs, and checks what it acts on itself.
 
-This first part only says its version and checks that Docker's command line and Compose are there. Its request
-reading, heartbeat and runner come in later slices. No network module: the standard library only.
+One image (ghcr.io/sanguity/sanguity-updater), three kinds of container:
+
+  updater   compose's service (profile "updater"): `watch`. The Docker socket and DATA_DIR/updater at /mailbox, no
+            network, root with CHOWN and DAC_OVERRIDE only. A heartbeat every minute, request.json read every 2 seconds;
+            a good request claimed and handed to a runner. It never mounts the install's folder: it reads the install's
+            compose labels over the socket, and a check container looks at the files.
+  runner    one per run, started by the updater (`docker run -d --rm` from its own image ID): `run ID --updater C`. The
+            socket, the mailbox and the install's folder D at D; no network; root with CHOWN and DAC_OVERRIDE. It
+            prepares (both images pulled by digest and checked, the new image's files read without running it), waits
+            for the app's backup and takes it (the commit point), stops Sanguity, keeps copies of .env and the compose
+            file, writes the new version in, starts it, checks it, writes done, and updates the updater last. A
+            container of its own, so the updater's recreation doesn't stop it.
+  check     the file side of the ready check: `check --dir D --env E --file F...`, with only D mounted (no socket, no
+            mailbox), no network, read-only, DAC_OVERRIDE only. It prints one line of JSON and writes nothing.
+
+The mailbox, protocol 1 (server/updater.py's, by value: a test compares the two). Each file a JSON object with exactly
+its keys: heartbeat.json and status.json written here; request.json, backup.json, started.json and cancel.json by the
+app; taken.json is backup.json renamed by the runner (the commit point), withdrawn.json renamed by the app.
+
+The rules, the app's with PUID for the app's own uid:
+  - the folder: a real folder (never a link), PUID's, nobody else able to write in it; otherwise nothing is read from
+    it or written to it, and the log says what's wrong;
+  - a file read: opened O_NOFOLLOW | O_NONBLOCK; a regular file, PUID's or root's, at most MOST bytes; a JSON object
+    with exactly its keys, each of its kind (a bool is never an int), protocol 1. What a file holds is never logged;
+  - a file written: a temp file of its own (O_EXCL | O_NOFOLLOW, mode 0600), fsynced, handed to PUID:PGID, then
+    os.replace'd (a link planted at the name is replaced, never followed), then the folder fsynced.
+
+Every Docker call is a fixed list of arguments (no shell) run with a minimal environment and a time limit; its output is
+read only for what was asked (JSON from a narrow --format, an ID, a tar) and never printed, logged, relayed or stored.
+The log says fixed words with versions, run ids, basenames, state names and exit codes only.
+
+The standard library only, and no network module: its containers have no network.
 """
-import os
-import shutil
-import subprocess
-import sys
+import contextlib, errno, io, json, os, re, secrets, shutil, signal, stat, subprocess, sys, tarfile, threading, time
 
-USAGE = "usage: updater.py version | tools"
+USAGE = ("usage: updater.py version | tools | alive | watch | check --dir D --env E --file F... | "
+         "run ID --updater CONTAINER")
 
+PROTOCOL = 1
+MOST = 16 * 1024
+MAILBOX = "/mailbox"
+HEARTBEAT, STATUS, REQUEST, BACKUP, TAKEN, WITHDRAWN, STARTED, CANCEL = (
+    "heartbeat.json", "status.json", "request.json", "backup.json", "taken.json", "withdrawn.json", "started.json",
+    "cancel.json")
+# protocol 1, by value: the image has no server/ (a test compares them with server/updater.py's)
+RUN_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+LABEL = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,39}")
+BACKUP_NAME = re.compile(r"sanguity-backup-\d{8}-\d{6}\.tar\.gz")
+ENV_LINE = re.compile(r"^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+UPDATER_STATES = ("preparing", "ready_for_backup", "applying", "rolling_back", "done", "rolled_back", "failed",
+                  "cancelled", "stuck")
+ENDINGS = ("done", "rolled_back", "failed", "cancelled", "stuck")
+IMAGE_NAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)+")
+CONTAINER_ID = re.compile(r"[0-9a-f]{12}|[0-9a-f]{64}")
+X_IMAGE = re.compile(r"^x-image: &image \$\{SANGUITY_IMAGE:-[^}\s]+\}:\$\{SANGUITY_VERSION:-[^}\s]*\}[ \t]*\r?$", re.M)
+BUILD = re.compile(r"^[ \t]+build:", re.M)
+RELAY = re.compile(r"updater run [0-9a-f]{8}: [^\x00-\x1f\x7f]{1,4000}")
+TICK, POLL, FRESH, AHEAD = 60, 2, 180, 60
+CHECK_EVERY = 600
+STATUS_EVERY = 60          # (carry-over) at most 300: status.json at least every 5 minutes, through applying
+OLDEST, COOL = 600, 600    # (design §5.2, §6)
+BACKUP_WAIT_MOST = 4 * 3600
+STARTED_WAIT = 120
+UP_WAIT = 1200             # up's --wait-timeout (design §5.3 step 4); server/updater.py's QUIET_APPLYING is 1800
+TIMEOUT = {"inspect": 60, "config": 120, "pull": 3600, "stop": 300, "up": UP_WAIT + 300, "exec": 60, "self": 300,
+           "start": 120, "check": 120}
+RUN_LABEL, CHECK_LABEL = "org.sanguity.updater.run", "org.sanguity.updater.check"
+COMPOSE = "com.docker.compose."
+SOCKET = "/var/run/docker.sock"
+
+# ---------------------------------------------------------------- the words (each one line; the app cleans them again)
+
+# the heartbeat's why_not (at most 500 characters: the app shows "One-click update isn't available: <why_not>")
+W_SELF = "The updater can't find its own container (HOSTNAME): don't give it a hostname in the compose file."
+W_LABELS = "The updater wasn't started by docker compose (its container has no compose labels)."
+W_PATHS = ("The compose files and .env must be in the install's folder, with no : or , in their paths, for the updater "
+           "to edit them.")
+W_MOUNTS = ("The updater's container doesn't mount the Docker socket and DATA_DIR/updater as compose.release.yaml has "
+            "them.")
+W_IMAGE = "SANGUITY_IMAGE isn't an image name like ghcr.io/sanguity/sanguity."
+W_NO_APP = "Sanguity's app isn't running."
+W_OTHER_IMAGE = "The app doesn't run an image of SANGUITY_IMAGE, so the updater won't change it."
+W_NO_VERSION = "The app's image doesn't say which release it is (a number like 1.2.3)."
+W_CHECKOUT = "This install was built from a checkout."
+W_NOT_RELEASE = ("The compose file isn't the release's (compose.release.yaml), so updates are made by the release's "
+                 "steps.")
+W_NO_ENV = "There's no {name} in the install's folder."
+W_NOT_PLAIN = "{name} is a link or not a file, so the updater doesn't edit it."
+W_CANT_READ = "Can't read {name}: check its owner."
+W_CANT_WRITE = "Can't write {name}: check its owner."
+W_FOLDER = "Can't write in the install's folder: check its owner."
+W_CHECK = "The updater couldn't check the install's files (exit {code})."
+W_UNDER_WAY = "An update is under way."
+
+# status.json's stage (at most 200 characters)
+S_START = "Starting the update"
+S_DOWNLOAD = "Downloading Sanguity {to}"
+S_CHECK = "Checking Sanguity {to}'s images"
+S_BACKUP = "Waiting for the backup"
+S_STOP = "Stopping Sanguity {from}"
+S_COPY = "Keeping copies of {env} and {compose}"
+S_WRITE = "Writing Sanguity {to} into {files}"
+S_UP = "Starting Sanguity {to}"
+S_VERIFY = "Checking that Sanguity {to} started"
+
+# refused or failed before the stop (failed; the app shows "couldn't update Sanguity from {from} to {to}: {why}")
+F_NOT_NEWER = "Sanguity {to} isn't newer than the version running ({from}), so it wasn't installed. Nothing was changed."
+F_COOLING = ("The last update ended less than 10 minutes ago without updating, so the updater waits before trying "
+             "again. Nothing was changed.")
+F_NOT_READY = "The updater isn't ready: {why} Nothing was changed."
+F_RUNNER = "Couldn't start the update's runner (exit {code}). Nothing was changed."
+F_PULL = "Couldn't download Sanguity {to}'s {which} image (exit {code}). Nothing was changed."
+F_DIGEST = ("Sanguity {to}'s {which} image doesn't match the digest its release lists, so it wasn't installed. Nothing "
+            "was changed.")
+F_LABEL = "Sanguity {to}'s {which} image says it is another version, so it wasn't installed. Nothing was changed."
+F_READ = "Couldn't read {what} from Sanguity {to}'s image (exit {code}). Nothing was changed."
+F_POLICY_ODD = ("Sanguity {to}'s image doesn't say how it may be installed (docker/update.json), so it wasn't installed. "
+                "Nothing was changed.")
+F_RELEASE = ("Sanguity {to}'s image holds the update rules of release {release}, so it wasn't installed. Nothing was "
+             "changed.")
+F_FROM = ("Sanguity {to} can be installed with one click only from {one_click_from} on, and this server runs {from}: "
+          "update by the release's steps. Nothing was changed.")
+F_MANUAL = ("Sanguity {to} asks for steps by hand (its release's upgrade notes), so it isn't installed with one click: "
+            "update by the release's steps. Nothing was changed.")
+F_EDITED = ("The compose file was changed by hand, and Sanguity {to} changes it too, so this update is made by the "
+            "release's steps (a merge could undo your changes). Nothing was changed.")
+F_OLD_UNREADABLE = ("The compose file of the version running ({from}) can't be read from its image, so the updater can't "
+                    "tell whether yours was changed by hand: update by the release's steps. Nothing was changed.")
+F_OTHER_IMAGES = ("With Sanguity {to} written in, the compose files would still run another version of Sanguity's images "
+                  "(a compose override may name one), so it wasn't installed. Nothing was changed.")
+F_NOT_LOCAL = ("The compose files name an image this machine doesn't have, and the update downloads only Sanguity's: run "
+               "docker compose up -d once, then try again. Nothing was changed.")
+F_SERVICES = ("With Sanguity {to}'s compose file, the install wouldn't have setup, app, web and receiver, so it wasn't "
+              "installed. Nothing was changed.")
+F_COMPOSE = ("Couldn't read the install's compose files with Sanguity {to} written in (exit {code}). Nothing was "
+             "changed.")
+F_FILES = "{why} Nothing was changed."
+F_BACKUP_WAIT = "The backup before updating didn't come within 4 hours, so the update stopped. Nothing was changed."
+F_TAKEN_ODD = ("The backup handed over for the update wasn't one the updater reads, so the update stopped. Nothing was "
+               "changed.")
+F_RENAME = ("Couldn't take the backup handed over for the update (its folder, DATA_DIR/updater, can't be changed), so "
+            "the update stopped. Nothing was changed.")
+F_INTERRUPTED = ("The update stopped before it was applied (the updater or its runner was stopped). Nothing was "
+                 "changed.")
+F_ERROR = "The update stopped on an error of the updater's own ({kind}). Nothing was changed."
+POLICY_WHAT, COMPOSE_WHAT = "its update rules (docker/update.json)", "its compose file"
+
+# after the stop: the stand-in, stuck with the way back by hand, until slice 4's rollback (each one line, at most 2000)
+A_STOP = "Sanguity {from} couldn't be stopped (exit {code})."
+A_COPY = "Couldn't keep a copy of {name} ({error})."
+A_WRITE = "Couldn't write {name} ({error})."
+A_UP = "Sanguity {to} didn't start and answer its health checks within 20 minutes (exit {code})."
+A_VERSION = "The app runs {version}, not {to}."
+A_IMAGE = "The app doesn't run the image just checked."
+A_STARTED = "Sanguity {to} didn't say it started within 2 minutes (started.json)."
+A_ERROR = "An error of the updater's own ({kind})."
+STUCK_STOPPED = ("The update to {to} stopped at \"{stage}\": {why} The files weren't changed. To start Sanguity {from} "
+                 "again, run docker compose up -d in the install's folder.")
+STUCK_EDITED = ("The update to {to} stopped at \"{stage}\": {why} {env} and {compose} were changed, but Sanguity {to} "
+                "wasn't started. To go back: in the install's folder, put back {env} and {compose} from their copies "
+                "ending .before-update-{from}, then run docker compose up -d.")
+STUCK_STARTED = ("The update to {to} stopped at \"{stage}\": {why} Sanguity {to} may have started and changed the data. "
+                 "To go back: in the install's folder, put back {env} and {compose} from their copies ending "
+                 ".before-update-{from}, then run "
+                 "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes, "
+                 "then docker compose up -d.")
+STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the updater or its runner was stopped), so "
+                     "the updater can't tell how far it got. To go back: in the install's folder, put back .env and the "
+                     "compose file from their copies ending .before-update- and the version you had, if they're there, "
+                     "then run "
+                     "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes, "
+                     "then docker compose up -d.")
+NEW_VERSION, SOME_BACKUP = "the new version", "NAME"
+SOME_BACKUP_SAID = " (NAME: the backup made just before the update, the newest in the backups folder)"
+ANOTHER_VERSION = "another version"
+
+# the log: "updater: ..." (the updater) or "updater run <id[:8]>: ..." (a runner)
+L_STARTED = "{version}: watching for requests"
+L_STOPPING = "stopping"
+L_READY = "ready"
+L_NOT_READY = "not ready: {why}"
+L_FOLDER = "its folder (DATA_DIR/updater) {what}: run docker compose up -d, so setup makes it again (PUID's, chmod 700)"
+L_ENV = ("PUID and PGID must be numbers, and PUID not 0 (in .env, as for the other services): nothing is read or "
+         "written until they are")
+L_NO_VERSION = "its image doesn't say its version (SANGUITY_IMAGE_VERSION): nothing is written"
+L_UNREAD = "{name} left unread ({reason})"
+L_OLD = "update {run} left: asked over 10 minutes ago"
+L_AHEAD = "update {run} left: asked at a time ahead of this machine's clock"
+L_ASKED = "update {run} asked: {from} to {to}"
+L_REFUSED = "update {run} refused: {why}"
+L_RUNNER = "update {run}: the runner started"
+L_GONE = "update {run}: its runner stopped before it said how the update ended"
+L_ENDED = "{state}"
+L_ENDED_WHY = "{state}: {message}"
+L_SELF = ("the updater itself couldn't be updated to {to} (exit {code}): Sanguity is updated; run docker compose up -d "
+          "updater in the install's folder")
+L_ERROR = "stopped by an error of its own ({kind})"
+L_STATUS = "status.json couldn't be written"
+L_ODD = "stopped a round on an error of its own ({kind})"
+
+PREFIX = "updater: "   # (run_main: "updater run <id[:8]>: ")
+_said = set()          # what was logged once (once()), each key until what it's about is right again
+_said_lock = threading.Lock()
+
+
+def say(text):
+    """A line of the log: fixed words, with versions, run ids, basenames, state names and exit codes filled in."""
+    print(PREFIX + text, flush=True)
+
+
+def once(key, words):
+    """words logged the first time for key (until forget()), then not again. Returns None."""
+    with _said_lock:
+        if key in _said:
+            return None
+        _said.add(key)
+    say(words)
+    return None
+
+
+def forget(kind, name=None):
+    """The keys of once() of this kind (and name) logged again from now: what they were about is right again."""
+    with _said_lock:
+        _said.difference_update({k for k in _said if k[0] == kind and (name is None or k[1] == name)})
+
+
+# ---------------------------------------------------------------- the mailbox (R1)
+
+def puid():
+    """(uid, gid) the mailbox's files are handed to, from PUID and PGID, or None: not numbers, or PUID 0."""
+    uid, gid = os.environ.get("PUID", ""), os.environ.get("PGID", "")
+    if not (re.fullmatch(r"\d{1,10}", uid) and re.fullmatch(r"\d{1,10}", gid)) or int(uid) == 0:
+        return once(("env",), L_ENV)
+    return int(uid), int(gid)
+
+
+def folder_ok():
+    """The mailbox's path when it's as setup makes it, else None (logged once for each thing wrong): a folder of its
+    own (never a link), PUID's, nobody else able to write in it. As the app's _folder_ok, with PUID for its uid."""
+    ids = puid()
+    if ids is None:
+        return None
+    try:
+        st = os.lstat(MAILBOX)
+    except FileNotFoundError:
+        what = "isn't there"
+    except OSError as e:
+        what = f"can't be looked at ({e.strerror or 'refused'})"
+    else:
+        if stat.S_ISLNK(st.st_mode):
+            what = "is a link, not a folder"
+        elif not stat.S_ISDIR(st.st_mode):
+            what = "isn't a folder"
+        elif st.st_uid != ids[0]:
+            what = f"belongs to uid {st.st_uid}, not PUID ({ids[0]})"
+        elif st.st_mode & 0o022:
+            what = f"can be written by others than its owner (mode {stat.S_IMODE(st.st_mode):o})"
+        else:
+            forget("folder")
+            return MAILBOX
+    return once(("folder", what), L_FOLDER.format(what=what))
+
+
+def _int(v):
+    return type(v) is int and v >= 0
+
+
+def _bool(v):
+    return type(v) is bool
+
+
+def _str(n):
+    return lambda v: type(v) is str and len(v) <= n
+
+
+def _opt(t):
+    return lambda v: v is None or t(v)
+
+
+def _id(v):
+    return type(v) is str and RUN_ID.fullmatch(v) is not None
+
+
+def _ver(v):
+    return type(v) is str and len(v) <= 40 and VERSION.fullmatch(v) is not None
+
+
+def _label(v):
+    return type(v) is str and LABEL.fullmatch(v) is not None
+
+
+def _digest(v):
+    return type(v) is str and DIGEST.fullmatch(v) is not None
+
+
+def _state(v):
+    return type(v) is str and v in UPDATER_STATES
+
+
+def _proto(v):
+    return type(v) is int and v == PROTOCOL
+
+
+def _name(v):
+    return type(v) is str and BACKUP_NAME.fullmatch(v) is not None
+
+
+_HANDED = {"protocol": (True, _proto), "id": (True, _id), "name": (True, _name), "schema": (True, _int),
+           "ok": (True, lambda v: v is True), "at": (True, _int)}
+SHAPES = {   # file -> {key: (required, its test)}
+    HEARTBEAT: {"protocol": (True, _proto), "updater": (True, _label), "at": (True, _int), "project": (True, _str(300)),
+                "ready": (True, _bool), "why_not": (True, _opt(_str(500)))},
+    REQUEST: {"protocol": (True, _proto), "id": (True, _id), "to": (True, _ver), "digest": (True, _digest),
+              "updater_digest": (True, _digest), "at": (True, _int)},
+    STATUS: {"protocol": (True, _proto), "id": (True, _id), "state": (True, _state), "at": (True, _int),
+             "stage": (False, _opt(_str(200))), "message": (False, _opt(_str(4000)))},
+    BACKUP: _HANDED, TAKEN: _HANDED, WITHDRAWN: _HANDED,
+    STARTED: {"protocol": (True, _proto), "id": (True, _id), "version": (True, _ver), "schema": (True, _int),
+              "at": (True, _int)},
+    CANCEL: {"protocol": (True, _proto), "id": (True, _id), "at": (True, _int)},
+}
+
+
+def _refuse(name, reason):
+    return once(("unread", name, reason), L_UNREAD.format(name=name, reason=reason))
+
+
+def read(name):
+    """A mailbox file as a dict, or None: not there, or refused (the rules above; logged once for each file and reason,
+    until a good read). What it holds is never logged."""
+    p = folder_ok()
+    if p is None:
+        return None
+    uid = puid()[0]
+    try:
+        fd = os.open(os.path.join(p, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        return _refuse(name, "a link" if e.errno == errno.ELOOP else "can't be opened")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return _refuse(name, "not a file")
+        if st.st_uid not in (uid, 0):
+            return _refuse(name, "another owner")
+        if st.st_size > MOST:
+            return _refuse(name, "too big")
+        data = b""
+        while len(data) <= MOST and (chunk := os.read(fd, MOST + 1 - len(data))):
+            data += chunk
+    except OSError:
+        return _refuse(name, "can't be read")
+    finally:
+        os.close(fd)
+    if len(data) > MOST:
+        return _refuse(name, "too big")
+    try:
+        doc = json.loads(data)
+    except (ValueError, RecursionError):
+        return _refuse(name, "not JSON")
+    if not isinstance(doc, dict):
+        return _refuse(name, "not an object")
+    shape = SHAPES[name]
+    if set(doc) - set(shape):
+        return _refuse(name, "unknown keys")
+    if any(need and k not in doc for k, (need, _) in shape.items()):
+        return _refuse(name, "missing keys")
+    if not all(test(doc[k]) for k, (_, test) in shape.items() if k in doc):
+        return _refuse(name, "a value of the wrong kind")
+    forget("unread", name)
+    return doc
+
+
+def write(name, doc):
+    """A mailbox file written whole: a temp file of its own, fsynced, handed to PUID:PGID, then put in place (a link
+    planted at the name is replaced, never followed), then the folder fsynced. Raises OSError, leaving nothing of it,
+    when the folder isn't as setup makes it or the write fails."""
+    p = folder_ok()
+    if p is None:
+        raise OSError(errno.EACCES, "the mailbox isn't as setup makes it")
+    uid, gid = puid()
+    data = json.dumps(doc, separators=(",", ":")).encode()
+    tmp = os.path.join(p, f".{name}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fsync(fd)
+            os.fchown(fd, uid, gid)
+        finally:
+            os.close(fd)
+        os.replace(tmp, os.path.join(p, name))
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+    _fsync_folder(p)
+
+
+def _fsync_folder(p):
+    try:   # (a filesystem that can't fsync a folder: the file is in place all the same)
+        fd = os.open(p, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------- the stub's: version and tools
 
 def version() -> str:
     return os.environ.get("SANGUITY_IMAGE_VERSION", "")
