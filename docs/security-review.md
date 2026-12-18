@@ -109,6 +109,7 @@ check changes without updating the list, and it exercises this table against a l
 | Accounts, require two-factor, sign-in notices, account activity | No | No | No | Yes (with their own second factor) | No | No |
 | Connected-source apps (vendor setup), lab-name matches, install settings, backups | No | No | No | Yes (with their own second factor; the most powerful changes, and every change to an install setting (#1006), also need a fresh check) | No | No |
 | The update notice (#1597): a newer release's upgrade notes (GitHub's text, shown as text only, never markup or links), Back up now, how to update; "Updated to" once after an update, and dismissing it (`POST /api/settings/install/updates/seen`) | No | No | No | Yes (with their own second factor) | No | No |
+| One-click update (#1598): what it can do now, Update now, Cancel and the run's progress (`/api/settings/install/updates/oneclick`, `apply`, `cancel`, `run`); never on the sharing port, hidden in the demo (`tests/test_updater.py` `Routes`) | No | No | No | Yes (with their own second factor; Update now and Cancel also need a fresh check) | No | No |
 | The provider directory: search it | Yes | Yes | Yes | Yes | No | No |
 | The provider directory: add or update Epic's and Oracle Health's lists, the weekly update (#992, `/api/provider-directory`) | No | No | No | Yes (with their own second factor; turning the weekly update on or off also needs a fresh check) | No | No |
 | Text recognition (#1129): a document's recognised text, the search of documents' text | Yes | Yes | Yes | No | No | No |
@@ -1586,6 +1587,46 @@ plain on purpose (`AtRest`).
   revoked link keeps its record; and logs itself in Install activity (#1522). Tests: `tests/test_backups.py`
   `test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything`, `test_21_a_restore_that_fails_part_way`,
   `test_21d_a_stop_just_before_the_guarded_step`, `test_13g_a_restore_keeps_todays_activity_and_logs_itself`.
+
+### One-click update, the app side (#1598)
+- Two sides, two jobs: the app decides who may ask, the optional updater (a separate container) decides what runs, and
+  each checks what it acts on itself. There is no network, token or shared secret between them: the channel is the
+  mailbox folder `DATA_DIR/updater` (protocol 1), and the trust is the filesystem's. Only the app and the updater mount
+  it. The app uses it only when it's a real folder (`lstat`, not a link), owned by the app's user, with no group or other
+  write bit; otherwise it reads and writes nothing there, and says why (`server/updater.py`).
+- Each file the app reads is opened `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, and `fstat` must say a regular file, owned by
+  the app's user or root, at most 16 KB; it must be a JSON object with exactly its keys and types (a bool is never an
+  int) and `protocol == 1`, or it's left unread (logged once per file and reason, never its content). Each file the app
+  writes goes to a temp file made `O_EXCL | O_NOFOLLOW`, mode 0600, fsynced, then `os.replace`d over the name (a link
+  planted there is replaced, never followed), and the folder fsynced. Tests: `Mailbox.*`.
+- Admins only, with their own second factor, never on the sharing listener (no entry there: the bare 404), hidden in the
+  demo (and `apply` refuses there too); Update now and Cancel also need a fresh check (`reauth_required`, audited with
+  "update Sanguity" or "cancel an update") and pass the CSRF guard. The only input is `{"version"}` (40 characters at
+  most, any other key refused), a confirmation that must equal the newer release the app's own check found: the run's
+  id (a new UUID4), the version and both image digests (from the release the update check fetched over TLS) are the
+  server's, so the caller chooses no version, image, digest, repository or command, nor an older version.
+- What can't be forged: a status for another run is ignored (its id must name the open run); `done` while the old
+  version still runs fails the run (the app compares its own version); text from the updater is cleaned and bounded
+  before it's kept or shown (as text only); a cancel or a timeout racing the hand-over loses to one rename, the
+  commit point (`backup.json` to `taken.json` by the runner, or to `withdrawn.json` by the app: only one wins). Tests:
+  `Finish.test_status_for_another_run_is_ignored`, `Finish.test_done_on_the_wrong_version_fails`,
+  `Finish.test_messages_are_cleaned`, `Cancel.test_too_late_once_taken`, `Timeouts.test_taken_is_not_a_timeout`,
+  `Apply.test_refusals_write_no_request`, `Routes.*`.
+- The freeze: from the backup before updating until the run ends, every write to the API waits (503 with Retry-After
+  and code `updating`, route_policy's mode "updating"), but signing out and proving it's you (and Cancel) go on, and
+  reads go on; writes in flight are waited for (at most 10 minutes, then the run fails and the freeze lifts), and every
+  background writer pauses where it writes (each thread classified, `updater.PAUSES`, `Pauses.*`). It's kept in meta,
+  so a restart keeps it until the run ends; one left by a run that has ended is lifted at start.
+- The backup before updating is an ordinary backup (origin `update`, by "updater"), named in the database before the
+  copy, never pruned while its run is open, and checked before the updater is told it's there.
+- `restore --rollback` (the command line, the app stopped) restores without the access merge only the backup whose own
+  database names it as an open run's backup, and only one this install's key opens (`_check_key`), so it can't be
+  crafted; anything else is refused before anything is moved (`Rollback.test_refuses_*`). Today's data is moved aside
+  as for any restore; today's activity entries since are kept.
+- No secrets in logs: the app's log gets run ids, state names and versions only, never a file's content, the updater's
+  why-not, a message, the project path or an environment line; activity details are sealed as every detail is;
+  `update_runs` holds versions, states, the backup's name and cleaned messages only (plain, on purpose);
+  `request.json` holds only public values (versions, image digests, a UUID and a time).
 
 ### Sign in with OIDC (#1109)
 - One provider per install (`server/oidc.py`, `routes_oidc.py`): the authorization code flow with PKCE (S256), `state`
