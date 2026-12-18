@@ -10,7 +10,7 @@ The zip:
                       under another test, #1097, labmap.for_export); the journal (notes, symptoms, side effects and moods
                       people wrote, journal.py) as its "journal" list, each photo an entry lists naming its file below
                       ("file"); the medication log (#235, med_log.py) as "doses" and medication reminders (#162) as
-                      "reminders"; the insurance plans (#1137, insurance.py) as "insurance", each side's photo naming
+                      "reminders"; each medication's supply settings (refill 3, #1667, med_supply.py) as "supply"; the insurance plans (#1137, insurance.py) as "insurance", each side's photo naming
                       its file below ("front", "back"); the documents' catalogue (#1401, doccat.for_export) as
                       "docCatalog", each document's Kind, From, tags (by name), note, Kept at and Inbox state by the key
                       of its record, and the profile's tags as "docTags"; the links between documents and records
@@ -45,7 +45,7 @@ and which import each record came from (they load as one import, "Sanguity data 
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (bidi, calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
+from . import (bidi, calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, med_supply, medications, oop,
                profiles as prof, records, settings, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -81,6 +81,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
     if data is None and not shown:   # nothing imported, but what people wrote or decided still goes (#589)
         own = {k: v for k, v in (("journal", journal.listing(db, pid)), ("reminders", med_reminders.listing(db, pid)),
                                  ("doses", med_log.listing(db, pid)), ("medEntries", medications.listing(db, pid)),
+                                 ("supply", med_supply.listing(db, pid)),   # (refill 3)
                                  ("costPlans", costplan.plans(db, pid)), ("costBills", costplan.bills(db, pid)),
                                  ("familyEntries", family.listing(db, pid)),
                                  ("insurance", insurance.for_export(db, pid)),
@@ -363,6 +364,7 @@ no longer need.
                      the medication log ("doses": {len(got.get('doses') or [])} logged; a phone's are in watch/daily.json) and
                      the medication reminders ("reminders": {len(got.get('reminders') or [])}) and the medications of
                      your own and your changes to those of the records ("medEntries": {len(got.get('medEntries') or [])}),
+                     each medication's supply settings ("supply": {len(got.get('supply') or [])}),
                      and the plan years and bills typed in on Costs ("costPlans": {len(got.get('costPlans') or [])},
                      "costBills": {len(got.get('costBills') or [])}; a bill's file is among the documents),
                      the family history of your own and the records' you hid ("familyEntries": {len(got.get('familyEntries') or [])}),
@@ -465,7 +467,7 @@ def strip_all(db):
     return sum(strip_uploads(db, pid) for (pid,) in db.execute("SELECT DISTINCT profile_id FROM uploads WHERE state='ready'").fetchall())
 
 
-PARTS = ("journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "followups", "requests",
+PARTS = ("journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "followups", "requests",
          "prep", "docCatalog", "docTags", "docLinks")   # what people wrote, beside the records and their corrections
 KEY_MAX, BY_MAX = 4000, 200
 
@@ -648,7 +650,7 @@ def _checked_parts(data):
     "doses", "reminders"}, each a list of what its table keeps, or ValueError saying which one can't be loaded and
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
-    out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
+    out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance", "followups",
                            "requests", "prep", "docCatalog", "docTags", "docLinks")}
     checks = (("edits", ("corrections", "edits"), "correction", _edit),
               ("same", ("corrections", "same"), "same-result decision", None),
@@ -657,6 +659,7 @@ def _checked_parts(data):
               ("doses", ("doses",), "logged dose", _dose),
               ("reminders", ("reminders",), "medication reminder", _reminder),
               ("medEntries", ("medEntries",), "medication of your own or change", _med_entry),
+              ("supply", ("supply",), "medication supply setting", med_supply.from_export),   # (refill 3, #1667)
               ("costPlans", ("costPlans",), "plan year", _cost_plan),
               ("costBills", ("costBills",), "bill", _cost_bill),
               ("familyEntries", ("familyEntries",), "family history entry", family.restore_body),   # (#1134)
@@ -725,7 +728,8 @@ def brings(data):
     out = {"corrections": len(got["edits"]) + len(got["same"]) + len(got["marks"]) + len(got["labmaps"]) + len(got["refiled"]),
            "journal": len(got["journal"]),
            "photos": sum(len(x.get("photos") or []) for x, _ in got["journal"]), "doses": len(got["doses"]),
-           "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "costPlans": len(got["costPlans"]),
+           "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "supply": len(got["supply"]),
+           "costPlans": len(got["costPlans"]),
            "costBills": len(got["costBills"]), "familyEntries": len(got["familyEntries"]), "insurance": len(got["insurance"]),
            "followups": len(got["followups"]), "requests": len(got["requests"]),
            "prep": sum(len(b["items"]) for _, b in got["prep"]),   # (visit-prep 8) items, not preps (Ruling 6)
@@ -745,14 +749,14 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     Nothing of the profile's own is changed: a correction of the same record (the same kind of edit), a decision on
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
     left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
-    "reminders", "here", "photos_missing"}: what was put back.
+    "reminders", "supply", "here", "photos_missing"}: what was put back.
 
     (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
     data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
     the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
-    n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
+    n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
                        "followups", "requests", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
@@ -867,9 +871,9 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             db.execute("UPDATE journal SET body=? WHERE id=?", (_enc({**body, "photos": pics}), jid))
     # (#1191) an export from before medications were grouped as now: what it keeps by a medication's key, keyed as the
     # medication its records have is now: their titles as corrected (its renames, put back above), as its marks were kept
-    marked = got["doses"] or got["reminders"] or got["medEntries"]
+    marked = got["doses"] or got["reminders"] or got["medEntries"] or got["supply"]
     old = medications.rekeyed(edits.apply(db, pid, json.loads(json.dumps(data)))) if marked else {}
-    for field, part in (("med", "doses"), ("med", "reminders"), ("key", "medEntries")):
+    for field, part in (("med", "doses"), ("med", "reminders"), ("key", "medEntries"), ("med", "supply")):
         for _, body in got[part]:
             if not body.get("own") and body.get(field) in old:
                 body[field] = old[body[field]]
@@ -908,6 +912,19 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         if body.get("own"):
             mapped("med", x, mid)
         n["medEntries"] += 1
+    # (refill 3, #1667) each medication's supply settings: one for a medication that has its own here already is
+    # left as the profile has it
+    keys = {b.get("med") for _, b in med_supply._rows(db, pid)}
+    for x, body in got["supply"]:
+        if body["med"] in keys:
+            n["here"] += 1
+            continue
+        keys.add(body["med"])
+        by, at, changed, changed_by = _who(x)
+        db.execute("""INSERT INTO med_supply(profile_id, body, created_by, created_name, created, changed_by, changed_name,
+                      changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""",
+                   (pid, med_supply._enc(body), by, at or dbm.now(), changed_by, changed))
+        n["supply"] += 1
     # (#1127, #1128) the plan years and bills typed in on Costs: one the same as one here is left
     for part, table, kind in (("costPlans", "cost_plans", "plan"), ("costBills", "cost_bills", "bill")):
         ids = []
@@ -979,7 +996,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["docLinks_dropped"] += dropped
         n["here"] += here
     doccat.move_profile(db, pid)
-    if any(n[k] for k in ("corrections", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
+    if any(n[k] for k in ("corrections", "journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance", "followups",
                           "requests", "docLinks")):
         records._bump(db, pid)
     return n

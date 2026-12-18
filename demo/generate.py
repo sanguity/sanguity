@@ -704,11 +704,12 @@ for i in range(28):
 # ------------------------------------------------------------------ the profile's own: what people write (#1176 F4)
 # The rest of an export's own parts (server/export.py PARTS, and "insurance"), so every page has something: a journal
 # with side effects in the first cycles, a rash with its photo, two notes (one with a photo of a walk) and a month of
-# moods; an over-the-counter medication of the person's own; two plan years and two bills on Costs; a family history
-# entry of their own; the insurance plan with photos of its card; two follow-ups and two records requests; four
-# document tags and the documents' catalogue (#1401): the insurer's letters tagged Insurance and From it, the discharge
-# papers Hospital stay, the dental letter Dental with where the paper copy is kept, a note and a From on the treatment
-# summary, and the two lately added papers in the Inbox (filed: false). School forms is a tag no document holds yet.
+# moods; an over-the-counter medication of the person's own; a medication's usual days' supply (refill 3); two plan
+# years and two bills on Costs; a family history entry of their own; the insurance plan with photos of its card; two
+# follow-ups and two records requests; four document tags and the documents' catalogue (#1401): the insurer's letters
+# tagged Insurance and From it, the discharge papers Hospital stay, the dental letter Dental with where the paper copy
+# is kept, a note and a From on the treatment summary, and the two lately added papers in the Inbox (filed: false).
+# School forms is a tag no document holds yet.
 # The PET/CT report has no row: demo-profile.json's keyDocs mark makes it the Key document (doccat.move_profile, which
 # leaves a row already there as it is, spec 5.1). In the
 # export's shapes (export.check_parts takes each), each photo named as an export names it and written beside data.json
@@ -759,6 +760,8 @@ OWN = {
     "journal": JOURNAL,
     "medEntries": [mine(TX_END + timedelta(days=60), 18, 10, id=1, key="own:de300001", own=True, name="Vitamin D3 1,000 IU capsule",
                         dose="1 capsule daily", route="Oral", start=(TX_END + timedelta(days=60)).isoformat(), status="Active")],
+    "supply": [mine(END - timedelta(days=20), 19, 45, id=1, med="acyclovir", name="Acyclovir 400 mg tablet", usual_days=30,
+                    usual_qty=None, counts=[], lead=None, remind=False, off=False)],   # (refill 3, #1667; slice 8: the three bases)
     "costPlans": [mine(END - timedelta(days=30), 19, 0, id=i + 1, start=f"{y}-01-01", deductible=1500.0, oop=4000.0)   # claim()'s
                   for i, y in enumerate((END.year - 1, END.year))],
     "costBills": [mine(stay_end + timedelta(days=20), 18, 30, id=1, service=stay_end.isoformat(), provider=HOSPITAL, amount=1240.0),

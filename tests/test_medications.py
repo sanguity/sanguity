@@ -997,11 +997,14 @@ class InTheRecords(unittest.TestCase):
             data = {**records_of(med("a", "2026-01-10T08:00:00", "Vitamin B12 1000 mcg tablet", status="Active"),
                                  med("b", "2026-02-01T08:00:00", "Vitamin B6 50 mg tablet", status="Active")),
                     "doses": [{"med": "vitamin b", "name": "Vitamin B6 50 mg tablet", "t": "2026-11-02T08:00", "status": "taken"}],
-                    "medEntries": [{"key": "vitamin b", "stop": "2026-11-10", "status": "Stopped"}]}
+                    "medEntries": [{"key": "vitamin b", "stop": "2026-11-10", "status": "Stopped"}],
+                    "supply": [{"med": "vitamin b", "name": "Vitamin B6 50 mg tablet", "usual_days": 30}]}
             with dbm.transaction(db):
                 export.restore(db, two, data, lambda name: None, [])
             self.assertEqual([medications.get(db, two, x["id"])["key"] for x in medications.listing(db, two)], ["vitamin b6"])
             self.assertEqual([x["med"] for x in med_log.listing(db, two)], ["vitamin b6"])
+            from server import med_supply
+            self.assertEqual([x["med"] for x in med_supply.listing(db, two)], ["vitamin b6"])
             profiles.delete_profile(db, two)
             # ...its records as its renames have them: a dose kept by the renamed title's key from before
             three = profiles.create_profile(db, "An export from before, renamed (fictional)", owner_id=uid)
