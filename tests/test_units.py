@@ -298,6 +298,90 @@ class Joins(unittest.TestCase):
         self.assertEqual(page_js(show % json.dumps(nounit), also=("same.js",)), [[None, [13.0]], ["g/dL", [14.1, 13.1]]])
 
 
+class NamedApart(unittest.TestCase):
+    """(needs-a-look 4, #1648) A test's results in a unit with no exact conversion to its chart's are charted apart and
+    named for their unit (units.name_apart, from records._assemble): never a second chart of the same name. A person's
+    choice keeps them so (apart) or joins them by 1 (alias, only where may_alias allows); keys follow the test."""
+    PT = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
+
+    def vitd(self, unit, pts=None, **kw):
+        return lab("Vitamin D, 25-OH", unit, self.PT if pts is None else pts, loinc="1989-3") | kw
+
+    def test_a_unit_with_no_exact_conversion_is_named_for_it(self):
+        labs = [self.vitd("ng/mL"), self.vitd("nmol/L"), self.vitd("nmol/l"), self.vitd(" nmol/L ", pts=[], txt=[["2026-10-03T08:00:00", "See note"]]),
+                self.vitd("nmol/L", pts=[]),
+                lab("Hemoglobin", "g/dL", self.PT), lab("Hemoglobin", "g/L", self.PT),
+                lab("Creatinine", "mg/dL", self.PT, loinc="2160-0"), lab("Creatinine", "mmol/L", self.PT, loinc="14683-7"),
+                lab("Weight", "lb", self.PT), lab("Weight", "kg", self.PT),
+                lab("TSH", "mIU/L", self.PT), lab("TSH", "", self.PT), lab("TSH", "ratio", self.PT),
+                {**lab("Vitamin D, 25-OH", "IU", self.PT), "watch": True}]
+        asked = []
+        data = units.name_apart({"labs": labs}, lambda *a: asked.append(a))
+        named = "Vitamin D, 25-OH (nmol/L)"
+        self.assertEqual([s["name"] for s in data["labs"]],
+                         ["Vitamin D, 25-OH", named, named, named, "Vitamin D, 25-OH", "Hemoglobin", "Hemoglobin", "Creatinine",
+                          "Creatinine", "Weight", "Weight", "TSH", "TSH", "TSH", "Vitamin D, 25-OH"])
+        self.assertEqual(data["labs"][1][units.ASKED], {"test": "Vitamin D, 25-OH", "to": "ng/mL", "code": "1989-3", "chosen": None})
+        self.assertEqual([units.ASKED in s for s in data["labs"]], [False, True, True, True] + [False] * 11)
+        self.assertEqual([s["unit"] for s in data["labs"][1:4]], ["nmol/L", "nmol/l", " nmol/L "], "the units as reported")
+        self.assertEqual(asked, [("Vitamin D, 25-OH", "1989-3", u) for u in ("nmol/L", "nmol/l", " nmol/L ")], "asked once a series")
+        again = json.dumps(data, sort_keys=True)
+        self.assertEqual(json.dumps(units.name_apart(data, lambda *a: None), sort_keys=True), again, "the same, named again")
+
+    def test_a_choice_names_or_joins(self):
+        said = lambda choice, to: (lambda test, code, unit: {"choice": choice, "to_unit": to})   # noqa: E731
+        d = units.name_apart({"labs": [self.vitd("ng/mL"), self.vitd("nmol/L")]}, said("apart", "ng/mL"))
+        self.assertEqual((d["labs"][1]["name"], d["labs"][1][units.ASKED]["chosen"]), ("Vitamin D, 25-OH (nmol/L)", "apart"))
+        glucose = lambda: [lab("Glucose", "mg/dL", self.PT), lab("Glucose", "mg per dL", [["2026-11-02T08:10:00", 92.0, None, None, "", "92"]])]   # noqa: E731
+        d = units.name_apart({"labs": glucose()}, said("alias", "mg/dL"))
+        alias = d["labs"][1]
+        self.assertEqual((alias["name"], alias[units.ALIAS], units.ASKED in alias), ("Glucose", "mg/dL", False))
+        units.annotate(d)
+        self.assertEqual(alias["join"], ["mg/dL", 1.0])
+        self.assertEqual(alias["conv"], d["labs"][0]["conv"], "the chart's conversions: in the person's units as it is")
+        self.assertTrue(alias["conv"])
+        self.assertNotIn("join", d["labs"][0])
+        # an alias made against another unit (the chart's unit since) is asked again; so is one may_alias refuses
+        d = units.name_apart({"labs": glucose()}, said("alias", "mmol/L"))
+        self.assertEqual((d["labs"][1]["name"], d["labs"][1][units.ASKED]["chosen"]), ("Glucose (mg per dL)", None))
+        d = units.name_apart({"labs": [self.vitd("ng/mL"), self.vitd("nmol/L")]}, said("alias", "ng/mL"))
+        self.assertEqual((d["labs"][1]["name"], d["labs"][1][units.ASKED]["chosen"], units.ALIAS in d["labs"][1]),
+                         ("Vitamin D, 25-OH (nmol/L)", None, False))
+        # without the marker (an exact factor since, or none said): annotate joins nothing by 1
+        units.annotate(d)
+        self.assertNotIn("join", d["labs"][1])
+        # nothing to ask: the choices aren't read
+        asked = []
+        units.name_apart({"labs": [lab("Hemoglobin", "g/dL", self.PT), lab("Hemoglobin", "g/L", self.PT)]}, lambda *a: asked.append(a))
+        self.assertEqual(asked, [])
+
+    def test_may_alias(self):
+        for canon, a, b, want in (("Glucose, Blood", "mg per dL", "mg/dL", True),
+                                  ("Glucose, Blood", "mmol/L", "mg/dL", False),   # both placed: a molar mass, never by 1
+                                  ("Lipase", "U/L", "units/L", True),
+                                  ("TSH", "mIU/L", "uIU/mL", True),               # one unit (a thousandth per a thousandth)
+                                  (None, "IU/mL", "IU/L", False),                 # a power of ten apart
+                                  (None, "kg", "g", False),
+                                  (None, "cells/uL", "cells/L", False),
+                                  ("Hemoglobin A1c", "%", "mmol/mol", False),    # a percent beside a ratio of units
+                                  (None, "%", "percent", True),
+                                  (None, "mcg/L", "ug/L", False)):               # both placed
+            with self.subTest(a=a, b=b):
+                self.assertIs(units.may_alias(canon, a, b), want)
+                self.assertIs(units.may_alias(canon, b, a), want, "either way round")
+
+    def test_the_test_not_the_name(self):
+        from server import labmap
+        before = self.vitd("nmol/L", key="loinc:1989-3|nmol/L")
+        renamed = units.name_apart({"labs": [self.vitd("ng/mL"), dict(before)]}, lambda *a: None)["labs"][1]
+        self.assertEqual((renamed["name"], units.test_of(renamed), units.test_of(before)), ("Vitamin D, 25-OH (nmol/L)", "Vitamin D, 25-OH", "Vitamin D, 25-OH"))
+        self.assertEqual(units._canon(renamed), units._canon(before))
+        self.assertEqual(cm.point_key(renamed, self.PT[0]), cm.point_key(before, self.PT[0]))
+        self.assertNotIn(units.ASKED, labmap.series_body({**renamed}), "never kept from a file (WORKED_OUT)")
+        self.assertNotIn(units.ALIAS, labmap.series_body({**renamed, units.ALIAS: "ng/mL"}))
+        self.assertEqual(units.test_of({"name": "X", units.ASKED: "not a dict"}), "X", "a marker from a file isn't read")
+
+
 class Served(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

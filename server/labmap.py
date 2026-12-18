@@ -51,7 +51,7 @@ serum, urine...) is part of it: "Ketones, Blood" isn't "Ketones" written another
 """
 import collections, copy, difflib, json
 
-from . import crypto, db as dbm, security as sec
+from . import crypto, db as dbm, security as sec, units
 from .importers import common
 
 SUGGESTIONS = 3            # per series, at most
@@ -177,8 +177,9 @@ def as_reported(db, pid):
 # ---------------------------------------------------------------- what's there to match to
 
 JOINED_FROM = "joinedFrom"   # (#1695) a served series charted as its lab by listed: the name it was charted under before
-WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk", JOINED_FROM)   # a series' marks worked out each time its profile's
-# records are put together (crossmatch.apply, copies and unlisted; units.annotate), never kept from a file
+WORKED_OUT = ("same", "apart", "unlisted", "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS)   # a series' marks worked out
+# each time its profile's records are put together (crossmatch.apply, copies and unlisted; units.annotate and, #1648,
+# name_apart), never kept from a file
 SRC_FMT = "src_fmt"   # (#1549) a loaded export's series: the importer it came from (records.store), for its matches
 
 

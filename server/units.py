@@ -22,6 +22,16 @@ records._assemble): {choice: [unit, a, b]}, the value in that unit being value x
 of the "units" setting (settings.py): "conventional" (mg/dL, g/dL) or "si" (mmol/L, umol/L, g/L) for lab tests,
 "lb" or "kg" for weights, "F" or "C" for temperatures, "cm" or "ftin" for heights. A choice the series is already in,
 or has no exact conversion to, is left out. The page keeps the value and unit as reported beside the converted one (www/js/units.js).
+
+A unit with no exact conversion (needs-a-look 4, #1648): a test's series in a unit this table can't convert to its
+chart's (its name's first series, as annotate joins) was a second chart of the same name. name_apart, from
+records._assemble, names it for its unit ("Vitamin D, 25-OH (nmol/L)": ASKED), so every reader charts it apart, and
+Waiting for you asks what it is (look.unit_items). A person's choice is read for it (unitchoices.py): kept apart, still
+named; or the same unit written another way (ALIAS, only where may_alias allows: never a unit this table places beside
+another it places, two a power of ten apart, nor a percent beside a ratio of units), which annotate joins to the chart by
+a factor of 1, the values as reported. An exact factor always wins: a choice is read only where there's none. Its keys
+(crossmatch.point_key), drawer rows and Same result follow the test, not the name (test_of). Weights, temperatures and
+lengths are never named so: conversions() puts them in the person's unit already.
 """
 import math, re
 from decimal import Decimal
@@ -56,6 +66,10 @@ IN_CM = Decimal("2.54")
 _LENGTH = {"cm": "cm", "in": "in", "[in_i]": "in", "inch": "in", "inches": "in"}
 LENGTH_UNITS = {"cm": "cm", "ftin": "in"}   # #194: a chart of heights in feet and inches is drawn in inches
 
+ASKED = "unitAsk"     # (needs-a-look 4, #1648) on a series name_apart named for its unit: {"test", "to", "code", "chosen"}
+ALIAS = "unitAlias"   # (needs-a-look 4) on a series said to be its chart's unit written another way: that unit
+_PREFIX = {"": 0, "k": 3, "d": -1, "c": -2, "m": -3, "u": -6, "n": -9, "p": -12, "f": -15}   # (_apart_by_ten's)
+
 
 def _unit(canon, u):
     u = common.unit_for(canon, u)
@@ -72,6 +86,47 @@ def _scale(u):
             dim = kind + (":eq" if top.endswith("eq") else "")
             return dim, table[top] - _VOL[bottom]
     return None
+
+
+def _placed(canon, u):
+    """Whether this table can place unit u: a prefix per volume (_scale), or a weight, temperature or length."""
+    k = _key(u)
+    return _scale(_unit(canon, u)) is not None or k in _WEIGHT or k in _TEMP or k in _LENGTH
+
+
+def _kin(ua, ub):
+    """Both weights, both temperatures or both lengths: conversions() puts those in the person's unit (Owner question 9)."""
+    a, b = _key(ua), _key(ub)
+    return any(a in t and b in t for t in (_WEIGHT, _TEMP, _LENGTH))
+
+
+def _apart_by_ten(ua, ub):
+    """(Owner question 6) One base unit a power of ten other than 1 apart: "IU/mL" and "IU/L", "kg" and "g", "cells/uL"
+    and "cells/L" ("mIU/L" and "uIU/mL" are one unit)."""
+    def parts(u):
+        u = str(u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u").replace("mcg", "ug")
+        top, _, bottom = u.partition("/")
+        vol = _VOL.get(bottom) if bottom else 0
+        return (top, vol) if top and vol is not None else None
+    a, b = parts(ua), parts(ub)
+    if not a or not b:
+        return False
+    for pa, ea in _PREFIX.items():
+        for pb, eb in _PREFIX.items():
+            base = a[0][len(pa):]
+            if a[0].startswith(pa) and b[0].startswith(pb) and base and base == b[0][len(pb):]:
+                return ea - a[1] != eb - b[1]
+    return False
+
+
+def may_alias(canon, ua, ub):
+    """(#1648) Whether a person may say ua and ub are one unit written two ways (joined by a factor of 1): only where
+    this table can't place both (_placed: "mg per dL" beside "mg/dL", never "mmol/L" beside "mg/dL"), never two a power of
+    ten apart, nor a percent beside a ratio of units (Owner question 6 (b))."""
+    if (_placed(canon, ua) and _placed(canon, ub)) or _apart_by_ten(ua, ub):
+        return False
+    a, b = str(ua or "").strip(), str(ub or "").strip()
+    return not ((a == "%" and "/" in b) or (b == "%" and "/" in a))
 
 
 def exact_factor(canon, ua, ub):
@@ -158,8 +213,58 @@ def _code(s):
 
 
 def _canon(s):
-    name = str(s.get("name") or "").strip()
+    name = str(test_of(s) or "").strip()
     return common.canonical_lab(name, _loinc(s)) or name
+
+
+def test_of(s):
+    """A lab series' test as the records chart it, before name_apart named it for its unit: its name, else (one named so)
+    the name it had. What its results' keys (crossmatch.point_key), its drawer rows and Same result find it by."""
+    a = s.get(ASKED)
+    return a["test"] if isinstance(a, dict) and isinstance(a.get("test"), str) else s.get("name")
+
+
+def name_apart(data, choice_of):
+    """(needs-a-look 4, #1648) Name each lab series in a unit with no exact conversion to its name's first series' (the
+    one annotate joins to: the first with results and a unit) for its unit, "<test> (<unit>)", the unit spelled as the
+    first series of that test and unit's form spells it, so every reader charts it apart. Only where the two units' forms
+    (common.unit_key) are both something and differ, the two have one code (_code: else two tests, as annotate), there's
+    no exact factor (lab_factor: an exact join always wins), and they aren't both weights, temperatures or lengths (_kin);
+    a series with results or text results, never a watch's. choice_of(test, code, unit) gives the person's choice
+    ({"choice", "to_unit"}, unitchoices.py) or None, asked only for such a series: "alias" made against the chart's unit
+    as it is now, where may_alias still holds, leaves the name and marks it ALIAS (annotate joins it by 1); anything else
+    names it and marks it ASKED: {"test", "to": the chart's unit, "code", "chosen": "apart" or None (asked again)}.
+    Names it gave before are put back first, so naming again gives the same. Returns data."""
+    labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
+    for s in labs:   # (again: the names it gave put back first)
+        a = s.pop(ASKED, None)
+        if isinstance(a, dict) and isinstance(a.get("test"), str):
+            s["name"] = a["test"]
+        s.pop(ALIAS, None)
+    named = lambda s: not s.get("watch") and isinstance(s.get("name"), str) and isinstance(s.get("unit"), str)   # noqa: E731 (annotate's)
+    first = {}
+    for s in labs:
+        if named(s) and isinstance(s.get("pts"), list) and s["pts"]:
+            first.setdefault(s["name"], s)
+    spelled = {}   # (test, unit_key) -> the unit as its first series of it spells it
+    for s in labs:
+        f = first.get(s["name"]) if named(s) else None
+        if f is None or f is s or not (s.get("pts") or s.get("txt")):
+            continue
+        uk, fk = common.unit_key(s["unit"]), common.unit_key(f["unit"])
+        if uk == fk or not uk or not fk or _kin(s["unit"], f["unit"]):
+            continue
+        code = _code(s)
+        if code != _code(f) or lab_factor(_canon(s), s["unit"], f["unit"]) is not None:
+            continue
+        test, said = s["name"], choice_of(s["name"], code, s["unit"]) or {}
+        if (said.get("choice") == "alias" and common.unit_key(said.get("to_unit")) == fk
+                and may_alias(_canon(s), s["unit"], f["unit"])):
+            s[ALIAS] = f["unit"]
+            continue
+        s[ASKED] = {"test": test, "to": f["unit"], "code": code, "chosen": "apart" if said.get("choice") == "apart" else None}
+        s["name"] = f"{test} ({spelled.setdefault((test, uk), s['unit'].strip())})"
+    return data
 
 
 def annotate(data):
@@ -173,7 +278,9 @@ def annotate(data):
     none (a series without one taking the code lab-aliases.json gives its name: _code), as two codes are two tests of
     one name (a urine creatinine in mmol/L beside a serum one in µmol/L): the page shows such a series in the first's
     unit, so it's one chart, unless the person's own unit choice (conv) puts them in one already (www/js/units.js
-    applyUnits). The values stay as reported; a unit with no exact conversion is a series of its own, as before."""
+    applyUnits). The values stay as reported; a unit with no exact conversion is a series of its own, named for its unit
+    (name_apart); and (#1648) join [to, 1.0] for a series said to be in the first's unit written another way (ALIAS,
+    name_apart), with the first's conv."""
     labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
     for s in labs:
         s["uk"] = common.unit_key(s.get("unit"))
@@ -197,6 +304,13 @@ def annotate(data):
         f = lab_factor(_canon(s), s["unit"], to)
         if f is not None:
             s["join"] = [to, _num(f)]
+        elif s.get(ALIAS) and common.unit_key(s[ALIAS]) == common.unit_key(to) and may_alias(_canon(s), s["unit"], to):
+            s["join"] = [to, 1.0]   # (#1648) the person's word: one unit, the values as reported
+            c = conversions(_canon(s), to)   # in the person's units as the chart's first is
+            if c:
+                s["conv"] = c
+            else:
+                s.pop("conv", None)
     data["unitConv"] = {"lb": conversions(None, "lb")}
     return data
 
