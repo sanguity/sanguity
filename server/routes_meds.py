@@ -6,7 +6,8 @@ the same way ("doses" in the records). The CSRF check in main.guard covers each 
 in the profile's activity log as "medication" (what was done, how many times a day or the dose's status, never the
 medication or a note). Each change's reply carries what it changed (#271), as the records list it, so the records page
 updates in place: "reminders" or "doses", the one added or changed; "removed", the id of one removed. Its X-Records-Rev
-header is the records' revision after it (records.stamp, #405)."""
+header is the records' revision after it (records.stamp, #405). A medication's supply numbers for refill running low
+(#1667, med_supply.py) are read and set the same way, in the section at the end."""
 from datetime import timedelta
 from typing import List, Optional, Union
 

@@ -77,6 +77,7 @@ check changes without updating the list, and it exercises this table against a l
 | What's new on Labs → Latest (#1259): `GET …/latest/seen` (which imports brought results new to you), `PUT …/latest/seen` (you left Latest: your marker moves on) | Their own marker | Their own marker | Their own marker | No (404) | No | No |
 | What's new since the last import (#1670): `GET …/news` (what others' imports brought since your marker: counts, days, the results their report or a range from settings flags), `GET …/news/import/{iid}` (the same for one import of the profile), `PUT …/news/seen` (Done: your marker moves on) | Read; their own marker | Read; their own marker | Read; their own marker | No (404) | No | No |
 | Medication reminders (#162): `…/medications/reminders` | Read | Set, change, turn off, remove | Set, change, turn off, remove | No | No | Each time as a recurring event, "Medication" unless the feed is set to full details; on unless the feed's person turns them off |
+| A medication's supply numbers for refill running low (#1667): `GET …/medications/supply` (each current medication's count for today), `PUT …/medications/supply` (its usual supply, days before, Remind me, not counted), `POST …/medications/supply/counts` and `DELETE …/medications/supply/counts/{i}` (what's left on a day) | Read | Set; note and remove counts | Set; note and remove counts | No (404) | No | No |
 | The phone's and watch's measures in a visit summary or a share link (#225): home blood pressure, glucose, temperature, blood oxygen, respiratory rate, VO2 max, immunizations, BMI and growth | Read (summary) | Read (summary) | Read (summary; ticks them for a link) | No | Only the measures its owner ticked (each unticked by default), in the link's dates; cycle tracking never | No |
 | About this person: birth date, sex used for reference ranges, height history (#194) | Read | Change; add and remove heights | Change; add and remove heights | No | Only if its owner ticks About this person (unticked by default) | No |
 | Import history | Read | Undo, rename | Undo, rename | No | No | No |
@@ -847,6 +848,9 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   medication or the note. A phone's doses arrive with the watch data (Health Auto Export, sealed like the rest of it).
 - Your own medications and your changes to the records' (#1091, `med_entries`): the same again, the body (the
   medication's key and every field) encrypted; the activity log says only what was done.
+- A medication's supply numbers (#1667, `med_supply`): the same again, the body (the medication's key and name, its
+  usual supply, counts, days before, Remind me, not counted) encrypted; the activity log says only which part
+  changed. Its count is worked out on each read; see Refill running low below.
 - Costs' tax-year report (#1136): a zip streamed to anyone who can read the profile (nothing in it they can't open on
   Costs), logged as an export with its year. Its names hold only row numbers and dates (`receipts/003-2026-03-21.pdf`),
   never a payee's or a file's name; a CSV cell that would start a formula is written as text. The tax year's first
@@ -1051,6 +1055,38 @@ plain on purpose (`AtRest`).
   (`test_a_missing_prep_moves_with_what_it_holds`, `test_moving_or_removing_a_missing_prep_never_puts_the_records_together`);
   `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`, `prep_pull_check`, `prep_after_check`, `prep_missing_check`,
   `prep_export_check`, `prep_demo_check`.
+
+### Refill running low (#1667)
+- **Input:** a current medication's grouping key, in the body and never the path, so no request line names a
+  medication; a usual days' supply (whole, 1-400), a usual quantity (above 0, at most 100,000, a unit of 1-40
+  characters), days before (whole, 1-60), Remind me and not counted (true or false only); a count's day (a real day,
+  no later than the person's today, with a day's grace for a browser ahead of the server), its amount left (0-100,000)
+  and unit. A number is taken as sent, never text or true (422); one out of bounds is refused in words (400,
+  `med_supply.SAYS`). Only a current medication of this profile (the records list it, its latest listing open, not
+  hidden), else 404; a count is removed by its place, checked against the row's version.
+- **Roles:** every member reads each current medication's count (`GET …/medications/supply`); owners and editors set
+  its numbers and note or remove counts; anyone else gets 404; every change needs the page's header (`main.guard`).
+- **Stored:** `med_supply.body`, encrypted (`atrest.FIELDS`); who set it and when are plain. In no share link: a link
+  shows records, and this is the person's own count.
+- **Logged:** each change as `"medication"` with the part that changed (`supply.usual`, `supply.lead`,
+  `supply.remind.on` or `.off`, `supply.uncounted` or `supply.counted`, `supply.count.add` or `.delete`), never the
+  medication, an amount or a day; nothing when nothing changed, and nothing in the demo.
+- **Older pages:** a change of the numbers and a count's removal carry the row's version (`was`, #1563); a save by
+  someone else since is refused (409). A count added carries none: it adds, and changes nothing anyone saved.
+- **Words:** no advice: every refusal and the count's words (`supply.WORDS`) pass the deny list ("take", "should",
+  "must", "need to", "overdue", "missed", "refill now", "due").
+- **Compute:** the count is worked out on each read, from the kept records (`records.served`), never put together
+  there; one profile's arithmetic over at most 400 days.
+- **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is.
+- Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
+  `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
+  `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,
+  `test_a_count_noted_removed_and_noted_again`, `test_only_a_current_medication`,
+  `test_a_viewer_reads_only_and_every_change_needs_the_pages_header`), `Changes.test_no_words_of_advice_in_the_routes_refusals`,
+  `Clean.test_no_words_of_advice_in_its_settings`, `Profile.test_supply_settings_are_sealed_and_one_a_medication`;
+  `tests/test_security_refresh.py` `test_medication_supply_read_by_a_member_set_by_an_editor`;
+  `tests/test_demo_mode.py` `test_medication_supply_is_read_and_its_numbers_hidden`; `tests/test_activity_words.py`
+  `test_a_medications_supply_entries`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
@@ -1501,13 +1537,15 @@ plain on purpose (`AtRest`).
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of
-  one's own or one's change to the records', an insurance plan and a bill are listed with their version (`rev`), which
-  the page sends back with a change (`was`); the change's transaction compares it with the row's as saved now, and
+  one's own or one's change to the records', an insurance plan, a bill and a medication's supply numbers (#1667) are
+  listed with their version (`rev`), which the page sends back with a change (`was`); the change's transaction
+  compares it with the row's as saved now, and
   refuses (409) one someone else saved since, a missing one included (`server/stale.py` `check`, `held`). The
   version is a hash of the row's stored, encrypted body with its changed time, never of the plain text, so it says
   nothing of what the row holds; every save encrypts afresh, so each save has its own.
 - Tests: `tests/test_calendar.py` `test_a_save_from_an_older_page_is_refused_and_done_is_sent_alone`;
-  `tests/test_insurance.py` `test_a_save_from_an_older_page_is_refused`.
+  `tests/test_insurance.py` `test_a_save_from_an_older_page_is_refused`; `tests/test_supply.py`
+  `test_a_change_from_an_older_page_is_refused`.
 
 ### About this person (#194)
 - Birth date, sex used for reference ranges and height history are three profile settings (`person.*`), sealed like

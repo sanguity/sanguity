@@ -286,7 +286,8 @@ class SecurityReviewTests(unittest.TestCase):
     FEATURES = {"follow-ups": ("#1138",), "records requests": ("#1133",), "family history": ("#1134",),
                 "key documents": ("#1135",), "plan years and bills": ("#1127", "#1128"), "insurance cards": ("#1137", "#1168"),
                 "notifications": ("#1130",), "text recognition": ("#1129",), "emergency card": ("#1126", "#1162"),
-                "spots": ("#1139",), "photos": ("#161",), "diagnostic report": ("#1118",)}
+                "spots": ("#1139",), "photos": ("#161",), "diagnostic report": ("#1118",),
+                "refill running low": ("#1667",)}
 
     def test_each_feature_since_0_2_0_has_a_section_naming_its_tests(self):   # #1471
         text = read(REVIEW)
