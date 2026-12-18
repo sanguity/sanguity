@@ -2480,6 +2480,7 @@ class Backups(unittest.TestCase):
             self.assertNotIn("offsite.uid", got)
             self.assertNotIn("offsite.recovery", got)
             self.assertIn(manage.OFFSITE_PHRASE_THEN, said)
+            self.assertNotIn("the backup schedule", said, "off-site keys alone are no backup schedule")
             self.assertEqual(manage.OFFSITE_PHRASE_THEN,
                              "The recovery phrase for off-site copies wasn't brought back with the backup: it may be older "
                              "than the one the copies' key envelope is under now. Make a new one under Settings → Install → "
