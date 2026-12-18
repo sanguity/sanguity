@@ -3881,7 +3881,10 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 /* (#1673, claim appeals 2) Costs' appeals: a claim's chip (after its status and a space), the Which claims menu, the
    Appeals card, the Summary's line, the drawer's Show its words */
 .cost-show{min-width:0}
-@media (max-width:640px),(pointer:coarse){ .cost-show{min-height:44px} }
+.apl-lines{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-1)}
+.apl-lines .cell-btn{display:block;width:100%;text-align:start;overflow-wrap:anywhere}
+.apl-fold>summary{cursor:pointer;padding-block:var(--sp-1)}
+@media (max-width:640px),(pointer:coarse){ .apl-lines .cell-btn,.apl-fold>summary,.cost-show{min-height:44px} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}

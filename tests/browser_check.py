@@ -5593,6 +5593,34 @@ def appeals_costs_check(browser, base, cookies, check):
               and "denied, not appealed" in line["unappealed"][1], [shown, line])
         check("…Reset filters: no search, type, Denied or Appealed left, the menu at All claims; no bare checkbox in Costs' Claims",
               reset == ["", "", False, "", ""] and not bare, [reset, bare])
+
+        # ---- 3. the Appeals card: first beside the claims, the open ones a line each with the date the rule gives, the decided folded
+        CARD = """() => { const c = document.getElementById('aplCard'), f = c?.querySelector('details.apl-fold');
+            return c && {first: document.querySelector('#view-costs .cost-side > *') === c, head: c.querySelector('h3')?.textContent,
+              open: [...c.querySelectorAll(':scope > .apl-lines .apl-line')].map(b => b.textContent), fold: f?.querySelector('summary')?.textContent ?? null,
+              folded: f ? !f.open : null, rest: [...(f?.querySelectorAll('.apl-line') || [])].map(b => b.textContent)}; }"""
+        claims(pg, "")
+        got = js(CARD)
+        pg.click("#aplCard details.apl-fold > summary")
+        pg.wait_for_timeout(100)
+        opened = js(CARD)
+        js("renderCosts()")
+        again = js(CARD)
+        check("…the Appeals card is first beside the claims, “Appeals”: the open appeals, the newest claim first, “Lakeside Clinic (fictional), <its "
+              "day> · Sent · decision due by <day>” and “Harbor Imaging (fictional), <its day> · Drafting · file by <day>”; the decided under "
+              "“Decided (1)”, folded",
+              got and got["first"] and got["head"] == "Appeals"
+              and got["open"] == [f"{PROV}, {day(D(-25))} · Sent · decision due by {day(D(50))}", f"Harbor Imaging (fictional), {day(D(-30))} · Drafting · file by {day(D(158))}"]
+              and got["fold"] == "Decided (1)" and got["folded"] is True, got)
+        check("…opened, its fold reads “Lakeside Clinic (fictional), <its day> · Decided · Approved”, and stays open as Costs is drawn again",
+              opened and opened["folded"] is False and opened["rest"] == [f"{PROV}, {day(D(-40))} · Decided · Approved"]
+              and again and again["folded"] is False and again["rest"] == opened["rest"], [opened, again])
+        pg.locator("#aplCard > .apl-lines .apl-line").first.click()
+        pg.wait_for_function(f"state.selEv === {C['A']} && !document.querySelector('#dbody .details-wait') && !!document.querySelector('#dbody .apl-item')", timeout=10000)
+        sect = js(APL_SECT_JS)
+        check("…its first line opens the claim's drawer, “Office visit 2673 (fictional)”, with its Appeal section",
+              js("document.getElementById('dtitle').textContent") == TITLES["A"] and sect and sect["head"] == "Appeal" and len(sect["items"]) == 1, sect)
+        js("closeDrawer()")
     finally:
         try:
             if made["imp"]:

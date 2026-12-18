@@ -252,6 +252,7 @@ function drawCosts() {
   const tile = statTile;
   // (#1304) the figures, the chart and the claims in the main column, the breakdowns beside them
   const main = el("div"), side = [];
+  { const ac = aplCostsCard(); if (ac) side.push(ac); }   // (#1673) the Appeals card first beside the claims
   costFigures(main, claimFigures(rows),
   [tile("Discounts & not covered", usd(Math.max(0, billed - paid - owe)), "network discounts, write-offs, denials"),
     tile("Claims", rows.length.toLocaleString("en-US"), `${rows.filter(r => r.kind === "pharmacy").length} pharmacy claims`),
