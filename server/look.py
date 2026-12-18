@@ -304,29 +304,44 @@ class TooMany(Exception):
 
 
 def say(db, pid, who, kind, ref):
-    """An answer of who's ({"id", "username"}) to the item ref that Waiting for you lists now (records_part's "dates",
-    the first LISTED): "date_ok", the date is right. A record is answered by its key (edits.key_of, checked to hash back
-    to ref), a day of lab results result by result (points(), less those answered), one batch (lookmarks.write). Call
-    inside the transaction that writes it: the list and the records page are read as kept (never assembled again).
-    Returns (the answer's first row id, how many rows, the item's title as kept); raises Gone or TooMany."""
-    x = next((x for x in records_part(db, pid, who["id"])["dates"] if x["ref"] == ref), None) if kind == "date_ok" else None
+    """An answer of who's ({"id", "username"}) to the item ref that Waiting for you lists now (records_part's, the first
+    LISTED of its section): "date_ok", the date is right, of a date that can't be right ("dates"); "not_same_visit", not
+    the same, of the same visit twice ("same", kind "visit"; needs-a-look 3). A record is answered by its key
+    (edits.key_of, checked to hash back to ref), a day of lab results result by result (points(), less those answered),
+    one batch (lookmarks.write), a pair of records by both keys (lookmarks.target("event", a, b), checked to hash back
+    to ref). Call inside the transaction that writes it: the list and the records page are read as kept (never
+    assembled again). Returns (the answer's first row id, how many rows, the item's title as kept); raises Gone or
+    TooMany."""
+    part = records_part(db, pid, who["id"])
+    listed = (part["dates"] if kind == "date_ok"
+              else [x for x in part["same"] if x.get("kind") == "visit"] if kind == "not_same_visit" else [])
+    x = next((x for x in listed if x["ref"] == ref), None)
     got = records.page(db, pid) if x else None
     if got is None:
         raise Gone()
     data = json.loads(got[0])
-    if x["kind"] == "lab":   # a day of an import's lab results
+    if kind == "not_same_visit":   # two records of one appointment, by both keys
+        by = {e.get("id"): e for e in data.get("events") or [] if isinstance(e, dict)}
+        a, b = by.get(x["a"]["event"]), by.get(x["b"]["event"])
+        keys = [("event", edits.key_of(a), edits.key_of(b))] if a is not None and b is not None else []
+        if keys and (keys[0][1] == keys[0][2] or lookmarks.target(*keys[0]) != ref):
+            keys = []
+        label = x["a"]["label"]
+    elif x["kind"] == "lab":   # a day of an import's lab results
         found = points(data, x["imp"]["id"], x["t"], lookmarks.said(db, pid).get(kind, frozenset()))
         if len(found) > lookmarks.MOST:
             raise TooMany()
         keys = [("result", k, None) for k in found]
+        label = x["imp"]["label"]
     else:
         e = next((e for e in data.get("events") or [] if isinstance(e, dict) and e.get("id") == x["event"]), None)
         keys = [("event", edits.key_of(e), None)] if e is not None else []
         if keys and lookmarks.target("event", keys[0][1]) != ref:
             keys = []
+        label = x["imp"]["label"]
     if not keys:
         raise Gone()
-    mid, n = lookmarks.write(db, pid, who, kind, keys, {"title": x["title"], "t": x["t"], "why": x["why"], "label": x["imp"]["label"]})
+    mid, n = lookmarks.write(db, pid, who, kind, keys, {"title": x["title"], "t": x["t"], "why": x.get("why"), "label": label})
     if not n:
         raise Gone()
     return mid, n, lookmarks._cut(x["title"], lookmarks.TITLE_MAX)   # (as kept: the activity log's title)

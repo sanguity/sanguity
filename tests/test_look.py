@@ -906,6 +906,96 @@ class Visits(Profiles):
         self.unedit(merged)
         self.assertEqual(len({y["ref"] for y in self.visits()}), 3, "the merge undone: three items, one per pair")
 
+    # ---------------------------------------------------------------- Not the same (look.say, lookmarks.py)
+
+    def test_not_the_same_stays_gone(self):
+        ia, ib = self.two()
+        (x,) = self.visits()
+        mid, n, title = self.say(x["ref"], "not_same_visit")
+        self.assertEqual((n, title), (1, "Oncology follow-up (fictional)"))
+        got = self.listing()[0]
+        self.assertEqual(([y for y in got["same"] if y["kind"] == "visit"], got["counts"]["same"]), ([], 0))
+        self.assertEqual({k: got["said"]["items"][0][k] for k in ("id", "kind", "of", "title", "t", "why", "label", "n", "by")},
+                         {"id": mid, "kind": "not_same_visit", "of": "event", "title": "Oncology follow-up (fictional)", "t": "2026-12-03",
+                          "why": None, "label": "Visits A", "n": 1, "by": "robin"})
+        db = self.db()
+        (row,) = db.execute("SELECT target, value FROM look_marks WHERE profile_id=?", (self.pid,)).fetchall()
+        self.assertEqual(row["target"], lookmarks.target("event", "b:enc-1", "a:enc-1"))
+        self.assertNotIn("enc-1", row["value"], "the keys sealed")
+        self.store(visit("b:enc-1", title="oncology follow up (fictional)"), "Visits B again")   # one record twice: still answered
+        self.assertEqual(self.visits(), [])
+        r = self.robin.post(f"/api/profiles/{self.pid}/imports/{ib}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.store(visit("b:enc-1", title="oncology follow up (fictional)"), "Visits B, a third time")   # undone, then again
+        self.assertEqual(self.visits(), [])
+        # Export everything, loaded into another profile: answered there too
+        checked = lookmarks.check_export({"corrections": {"look": lookmarks.for_export(db, self.pid)}})
+        with dbm.transaction(db):
+            other = profiles.create_profile(db, "Visits copy (fictional)", owner_id=self.uid)
+            self.assertEqual(lookmarks.restore(db, other, checked), (1, 0))
+        for data, name in ((visit("a:enc-1"), "Visits A"), (visit("b:enc-1", title="oncology follow up (fictional)"), "Visits B")):
+            with dbm.transaction(db):
+                records.store(db, other, data, "dataset")
+        self.assertEqual([y for y in look.listing(db, other, self.uid)["same"] if y["kind"] == "visit"], [])
+        with dbm.transaction(db):   # Ask again: listed again, by the same ref
+            self.assertEqual(lookmarks.remove(db, self.pid, mid), {"kind": "not_same_visit", "title": "Oncology follow-up (fictional)", "n": 1})
+        self.assertEqual([y["ref"] for y in self.visits()], [x["ref"]])
+
+    def test_the_marks_routes_take_a_pair(self):
+        self.two()
+        (x,) = self.robin.get(f"/api/profiles/{self.pid}/look").json()["same"]
+        body = {"ref": x["ref"], "kind": "not_same_visit"}
+        r = self.robin.post(self.marks(), json=body, headers=H)
+        self.assertEqual((r.status_code, r.json()["n"]), (201, 1), r.text)
+        mid = r.json()["id"]
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/look").json()["same"], [])
+        for again in (body, {**body, "kind": "date_ok"}):   # answered already; and a pair isn't a date
+            r = self.robin.post(self.marks(), json=again, headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (409, look.GONE), again)
+        r = self.robin.delete(f"{self.marks()}/{mid}", headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "n": 1}), r.text)
+        self.assertEqual(self.logged(), [{"action": "not_same_visit", "title": "Oncology follow-up (fictional)"},
+                                         {"action": "not_same_visit", "title": "Oncology follow-up (fictional)", "undone": True}])
+        r = self.robin.post(self.marks(), json={**body, "kind": "date_ok"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, look.GONE), "listed again, and still not a date")
+        for who, code in ((self.kim, 403), (self.lee, 404), (client(), 401)):
+            self.assertEqual(who.post(self.marks(), json=body, headers=H).status_code, code)
+        self.assertEqual(self.robin.post(self.marks(), json=body).status_code, 403, "main.guard, as every change")
+        self.assertEqual(self.part()["said"], [], "nothing written by a refusal")
+
+    def test_say_refuses_a_pair(self):
+        self.two()
+        (x,) = self.visits()
+        with self.assertRaises(look.Gone):
+            self.say("0" * 32, "not_same_visit")
+        with self.assertRaises(look.Gone):
+            self.say(x["ref"])   # (date_ok) a pair isn't a date
+        self.edit(event=x["a"]["event"], action="merge", other=x["b"]["event"])
+        with self.assertRaises(look.Gone):
+            self.say(x["ref"], "not_same_visit")   # the other left the records meanwhile
+        self.assertEqual(self.part()["said"], [])
+        # a list kept whose records were since read otherwise (its pair's ids now other records): refused, by the keys
+        stale = {**self.part(), "same": [{**x, "b": {**x["b"], "event": x["a"]["event"]}}]}
+        with mock.patch.object(look, "records_part", return_value=stale):   # weakened: a kept list made stale on purpose; say's own check of the keys runs as is
+            with self.assertRaises(look.Gone):
+                self.say(x["ref"], "not_same_visit")
+        self.assertEqual(self.part()["said"], [])
+
+    def test_a_pair_answered_from_the_kept_records(self):
+        self.two()
+        db = self.db()
+        records.page(db, self.pid)   # the records page read once: kept
+        rev = db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]
+        before = self.part()
+        never = AssertionError("the records put together again")
+        with mock.patch.object(records, "assemble", side_effect=never), mock.patch.object(records, "_assemble", side_effect=never):   # weakened: spies; the answer, its listing and its Undo work from the records kept, never putting them together
+            mid, n, _ = self.say(next(y["ref"] for y in before["same"] if y["kind"] == "visit"), "not_same_visit")
+            self.assertEqual(self.visits(), [])
+            with dbm.transaction(db):
+                self.assertEqual(lookmarks.remove(db, self.pid, mid)["n"], n)
+            self.assertEqual(len(self.visits()), 1)
+        self.assertEqual(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev, "an answer isn't a change to the records")
+
 
 # ---------------------------------------------------------------- a lab spreadsheet's matched columns (needs-a-look 2, #1671)
 
