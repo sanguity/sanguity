@@ -242,7 +242,12 @@ class ProblemList(unittest.TestCase):
         for n in ("Status post kidney transplant", "S/P renal transplant"):
             self.assertEqual(self.ids(n), ["kidney-transplant"], n)
         self.assertEqual(self.ids("Multiple myeloma in remission"), ["multiple-myeloma"])
-        self.assertEqual(self.ids("Acute myeloid leukemia not having achieved remission"), ["cancer-treatment"], "a negated remission isn't past")
+        for n in ("Type 2 diabetes mellitus without complications in remission", "T2DM without complications in remission",
+                  "Hodgkin lymphoma not otherwise specified in remission", "Lymphoma without recurrence in remission"):
+            self.assertEqual(self.ids(n), [], f"{n}: a negation reaches remission only through remission's own words")
+        for n in ("not having achieved remission", "not in remission", "failed to achieve remission", "with failed remission",
+                  "no remission", "not yet in complete remission", "never in remission", "not in full or partial remission"):
+            self.assertEqual(self.ids("Acute myeloid leukemia " + n), ["cancer-treatment"], f"{n}: a negated remission isn't past")
         self.assertEqual(self.ids("Multiple myeloma in relapse"), ["multiple-myeloma"], "in relapse is current")
 
     def test_a_family_history_is_never_offered(self):
