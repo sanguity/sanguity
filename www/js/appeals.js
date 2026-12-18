@@ -132,3 +132,147 @@ function openAppeal(id) {
     el("p", {class: "hint apl-hint", text: "Your own record of this appeal. The dates come only from the rule you picked."})));
   showDrawer();
 }
+
+/* ---------------------------------------------------------------- the form: Appeal this claim…, Change…, Next level… */
+// a refusal's words (appeals.py check) -> the field they name, focused: the first that matches, in this order
+const APL_FIELD_OF = [[/^The status/, "#aplStatus"], [/^(The|Give the) decision's date/, "#aplDecided"], [/^(The|Give the) day it was sent/, "#aplFiled"],
+  [/^(The|Give the) denial notice/, "#aplDenied"], [/^Say what was decided|^The outcome/, "#aplOutcome"], [/^The amount/, "#aplAmount"],
+  [/^The plan's reference/, "#aplRef"], [/^The note/, "#aplNote"], [/^Give your own days/, "#aplDaysFile"], [/^Pick a level/, "aplLevel"],
+  [/^Pick (what the care|a choice of care)|choice of care\.$/, "aplCare"], [/^Pick the rules/, "#aplRule"]];
+/* the form, in the drawer. a: the appeal changed (Change…); else a new one, o: {claim: its claim's event id} (Appeal
+   this claim…), {next: the decided appeal before it} (Next level…), and with either {doc: a document linked to it as
+   it's saved, back: the event id of the drawer it came from} (Link to an appeal…). A new one's rule is the card's of
+   the claim's insurer (aplRuleFrom: GET …/insurance, once, as it opens); Next level…'s from the one before
+   (aplNextBody). A refusal says the server's words, focus on the field they name (APL_FIELD_OF); a rule switched draws
+   the levels and care again, keeping those the new rule has, says so, and leaves focus on the menu */
+async function aplForm(a, o = {}) {
+  if (drawerHeld(aplForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  const next = o.next || null, claimId = a ? a.claim : next ? next.claim : o.claim;
+  const e = claimId != null ? byId.get(claimId) || null : null;
+  if (!a && !e) return;   // (a new one: of a claim the records have)
+  let f, from = null;
+  if (a) f = a;
+  else if (next) f = aplNextBody(next);
+  else {
+    const at = drawerNow(), pid = PROFILE.id;
+    let plans = [];
+    try { const r = await api(`profiles/${pid}/insurance`); if (r.ok) plans = (await r.json()).plans || []; } catch (err) { plans = []; }
+    if (at !== drawerNow() || PROFILE?.id !== pid || drawerHolds()) return;   // (another drawn meanwhile, or words typed: left as it is)
+    const cost = aplCost(e);
+    from = aplRuleFrom(plans, {insurer: cost?.ins || DATA.details?.[claimId]?.insurer});
+    f = {claim: claimId, rule: from.rule, status: "drafting", amount: cost?.owe > 0 ? cost.owe : null};
+  }
+  const cost = aplCost(e), share = typeof cost?.owe === "number" ? ` · ${usd2(cost.owe)} your share` : "";
+  const body = drawerHead("claim", a ? "Change the appeal" : next ? "Next level" : "Appeal this claim",
+    e ? `Appeal of ${aplProvider(claimId) || "a claim"} · ${fmtD(e.ts)}${share}` : aplTitle(a), null, e ? [e.ts] : []);
+  drawerStill = a ? () => !!aplById(a.id) : () => !!byId.get(claimId);
+  const msg = el("p", {class: "hint edit-msg", id: "aplMsg", role: "status"});
+  const field = (input, label) => el("div", {class: "jfield"}, el("label", {for: input.id}, ...[].concat(label)), input);
+  const pick = (id, opts, v) => { const s = el("select", {id}, ...Object.entries(opts).map(([k, t]) => el("option", {value: k, text: t}))); s.value = v; return s; };
+  const date = (id, v) => el("input", {type: "date", id, value: v || ""});
+  const own = (id, v) => el("input", {type: "number", id, min: 1, max: 365, step: 1, inputmode: "numeric", value: v ?? ""});
+  const text = (id, v, max) => el("input", {type: "text", id, maxlength: max, autocomplete: "off", value: v ?? ""});
+  const fromHint = from?.card ? el("span", {class: "hint apl-from", text: `(from the ${from.card} card)`}) : null;
+  const rule = pick("aplRule", APL_RULES, APL_RULES[f.rule] ? f.rule : "aca");
+  const note = el("p", {class: "hint apl-rule-note"});
+  const fileIn = own("aplDaysFile", f.days?.file), decideIn = own("aplDaysDecide", f.days?.decide);
+  const days = el("div", {class: "apl-days"}, field(fileIn, "File within (days)"), field(decideIn, "Decide within (days)"));
+  const levelSet = el("fieldset", {id: "aplLevelSet"}), careSet = el("fieldset", {id: "aplCareSet"});
+  const status = pick("aplStatus", APL_STATUS, APL_STATUS[f.status] ? f.status : "drafting");
+  const outcome = pick("aplOutcome", {"": "", ...APL_OUTCOME}, f.outcome || "");
+  const denied = date("aplDenied", f.denied), filed = date("aplFiled", f.filed), decided = date("aplDecided", f.decided);
+  const deniedLabel = el("label", {for: "aplDenied"});
+  const outcomeRow = field(outcome, "Outcome"), decidedRow = field(decided, "Decided");
+  const amount = el("input", {type: "text", id: "aplAmount", inputmode: "decimal", maxlength: 40, autocomplete: "off",
+    value: f.amount != null && isFinite(f.amount) ? Number(f.amount).toFixed(2) : ""});
+  const amountNote = el("p", {class: "hint", text: APL_AMOUNT_NOTE});
+  const ref = text("aplRef", f.ref, 100), words = el("textarea", {id: "aplNote", rows: 3, maxlength: 2000, text: f.note || ""});
+  const picked = set => set.querySelector("input:checked")?.value || null;
+  // a rule's choices as radios, in its order: the one wanted where the rule has it, else its first; none, hidden
+  const radios = (set, name, legend, opts, v) => {
+    const keys = Object.keys(opts), on = keys.includes(v) ? v : keys[0];
+    set.replaceChildren(el("legend", {text: legend}),
+      ...keys.map(k => el("label", {}, el("input", {type: "radio", name, value: k, checked: k === on ? "" : null}), opts[k])));
+    set.hidden = !keys.length;
+  };
+  const level = () => {   // the date the appeal starts from, and the minimum amount at a hearing or a court
+    const lv = picked(levelSet);
+    deniedLabel.textContent = aplNoticeLabel(rule.value, lv);
+    amountNote.hidden = !["alj", "court"].includes(lv);
+  };
+  const ruled = keep => {   // the rule's levels, care, own days and note
+    const r = rule.value;
+    radios(levelSet, "aplLevel", "Level", APL_LEVELS[r], keep.level);
+    radios(careSet, "aplCare", "The care", APL_CARE[r], keep.care);
+    days.hidden = r !== "other";
+    note.textContent = APL_NOTE[r] || "";
+    note.hidden = !APL_NOTE[r];
+    if (fromHint) fromHint.hidden = r !== from.rule;
+    level();
+  };
+  const decidedNow = () => { outcomeRow.hidden = decidedRow.hidden = status.value !== "decided"; };
+  ruled({level: f.level, care: f.care});
+  decidedNow();
+  levelSet.onchange = level;
+  status.onchange = decidedNow;
+  rule.onchange = () => {
+    ruled({level: picked(levelSet), care: picked(careSet)});
+    announce(`The level and care choices now follow ${APL_RULES[rule.value]}.`);   // (focus stays on the menu)
+  };
+  const back = () => {   // where it came from
+    if (a || next) return openAppeal((a || next).id);
+    const x = byId.get(o.back ?? claimId);
+    return x ? openEvent(x) : closeDrawer();
+  };
+  const form = el("form", {class: "jform apl-form", novalidate: true},
+    field(rule, ["Deadlines by", fromHint ? " " : null, fromHint]), note, days, levelSet,
+    el("div", {class: "jwhen"}, field(status, "Status"), outcomeRow),
+    el("div", {class: "jwhen"}, el("div", {class: "jfield"}, deniedLabel, denied), field(filed, "Sent"), decidedRow),
+    careSet, field(amount, "In question"), amountNote, field(ref, "Plan's reference"), field(words, "Note"),
+    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: "Save"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }}),   // (Cancel: what's typed is given up, drawer.js)
+      a ? el("button", {class: "btn needs-server", type: "button", text: "Remove this appeal", onclick: () => aplRemove(a, msg)}) : null), msg);
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const r = rule.value, st = status.value;
+    const bad = r === "other" ? [fileIn, decideIn].find(x => x.value.trim() !== "" && !Number.isInteger(Number(x.value))) : null;
+    if (bad) { sayIn(msg, "Give your own days as whole numbers from 1 to 365.", true); bad.focus(); return; }
+    const n = x => x.value.trim() === "" ? null : Number(x.value);
+    const out = {rule: r, level: picked(levelSet), status: st, care: Object.keys(APL_CARE[r]).length ? picked(careSet) : null,
+      days: r === "other" ? {file: n(fileIn), decide: n(decideIn)} : null, outcome: st === "decided" ? outcome.value || null : null,
+      denied: denied.value || null, filed: filed.value || null, decided: st === "decided" ? decided.value || null : null,
+      prev: a ? a.prev ?? null : next ? next.id : null, amount: amount.value.trim() || null, ref: ref.value.trim() || null,
+      note: words.value.trim() || null,
+      ...(a ? {was: a.rev} : {claim: claimId, ...(o.doc ? {links: [{doc: o.doc}]} : {})})};   // (#1563) a change refused when someone saved it since
+    const at = drawerNow(), j = await ownSend(a ? "PUT" : "POST", a ? `appeals/${a.id}` : "appeals", out, msg,
+      a && (() => aplById(a.id) ? aplForm(aplById(a.id)) : closeDrawer()), "Couldn't save the appeal");
+    if (!j) {
+      const said = msg.textContent, to = APL_FIELD_OF.find(([re]) => re.test(said))?.[1];
+      const x = !to ? null : to.startsWith("#") ? form.querySelector(to) : form.querySelector(`input[name=${to}]:checked`) || form.querySelector(`input[name=${to}]`);
+      if (x && x.isConnected && x.checkVisibility()) x.focus();
+      return;
+    }
+    if (drawerSaved(form, at)) {   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
+      if (a) openAppeal(a.id);
+      else { const x = byId.get(o.back ?? claimId) || byId.get(claimId); if (x) openEvent(x); else closeDrawer(); }
+    }
+    announce(a ? "Saved." : "Appeal added.");
+  };
+  body.append(form);
+  showDrawer();
+  rule.focus({preventScroll: true});
+}
+/* Remove this appeal (Change…'s): its letters' links go with it, the documents stay; Undo, while its claim is in the
+   records, adds it again with them (a new id: the level after it no longer names it as the one before) */
+async function aplRemove(a, msg = null) {
+  const j = await ownSend("DELETE", `appeals/${a.id}`, null, msg);
+  if (!j) return;
+  if (msg) drawerForget(msg);   // (removed: what's typed in its form goes with it)
+  closeDrawer();
+  const claim = a.claim, was = j.removed || {};
+  const t = toast("Removed the appeal.", claim != null && byId.get(claim) ? {action: "Undo", onAction: async () => {
+    const back = await ownSend("POST", "appeals", {...was, prev: was.prev != null && aplById(was.prev) ? was.prev : null, claim, links: j.links || []});   // (#1897) its documents linked again
+    if (back) { openAppeal(back.id); announce("The appeal is back."); }
+  }} : undefined);
+  requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
+}

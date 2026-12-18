@@ -4582,13 +4582,15 @@ APL_SMALL_JS = """sel => [...document.querySelectorAll(`${sel} button, ${sel} se
 def appeals_check(browser, base, cookies, check):
     """(#1673, claim appeals 1b) Appeals of claims on the page, as the owner whose cookies are given, on profile 1, with
     claims and letters of its own typed in (Lakeside Clinic (fictional), Fictional Health Plan): a denied claim's drawer
-    offers Appeal this claim… and reads nothing for it; its Appeal section lists the appeal, its date and the rule's why;
-    the appeal's own drawer, its facts, Documents and Open the claim; a viewer (lee1673) reads both with nothing to
-    change; at 320 px nothing goes past the drawer, and on a touch screen its buttons are 44 px; axe on each. Everything
-    it made goes in finally: the appeals, catalogue rows and links, activity, the viewer and the typed-in records.
-    Returns script errors."""
+    offers Appeal this claim… and reads nothing for it; its form reads the insurance cards once, says what's refused
+    with focus on the field it names, follows a rule switched without moving focus; saved, the claim's Appeal section
+    lists it with its date and the rule's why; the appeal's own drawer, Change… to decided, Next level…, the drawer's
+    question over a note typed, Remove with Undo; a viewer (lee1673) reads both drawers with nothing to change; at 320
+    px nothing goes past the drawer or the form, and on a touch screen their controls are 44 px; axe on each.
+    Everything it made goes in finally: the appeals, catalogue rows and links, activity, the viewer and the typed-in
+    records. Returns script errors."""
     import base64 as b64A, datetime as dtA, json as jsonA
-    from server import db as dbmA, security as secA
+    from server import calendar as calA, db as dbmA, security as secA
     V, VPW = "lee1673", "a fictional viewer passphrase 1673"
     PROV, INS = "Lakeside Clinic (fictional)", "Fictional Health Plan"
     errs, made = [], {"uid": None, "imp": None}
@@ -4602,6 +4604,11 @@ def appeals_check(browser, base, cookies, check):
     pg.on("request", lambda r: reqs.append((r.method, re.sub(r"^.*?/api/", "/api/", r.url))))
     js = pg.evaluate
     asked = lambda part: [x for x in reqs if re.search(rf"/api/profiles/1/{part}(\b|/|\?|$)", x[1])]   # noqa: E731
+    JUDGES = re.compile(r"should|must|deadline", re.I)   # (the form's own label “Deadlines by”, the Copy's, is taken out first)
+    FORM = "#dbody form.apl-form"
+    said = lambda: js("document.getElementById('sgStatus')?.textContent || ''")   # noqa: E731
+    msg = lambda: js("document.getElementById('aplMsg')?.textContent || ''")   # noqa: E731
+    focus_id = lambda: js("document.activeElement?.id || document.activeElement?.tagName")   # noqa: E731
 
     def booted(p):   # the page loaded anew (a goto to the address it's at would only move to its #)
         p.goto("about:blank")
@@ -4613,10 +4620,22 @@ def appeals_check(browser, base, cookies, check):
         p.wait_for_function(f"drawer.classList.contains('open') && state.selEv === {cid} && !document.querySelector('#dbody .details-wait') "
                             "&& !!document.querySelector('#dbody .dgo')", timeout=10000)
 
-    def open_appeal_from_claim(p, cid):   # the claim's drawer, then its first appeal's Open the appeal
+    def open_appeal_from_claim(p, cid, i=0):   # the claim's drawer, then its appeal i's Open the appeal
         open_claim(p, cid)
-        p.click("#dbody .apl-item button")
+        p.locator("#dbody .apl-item button").nth(i).click()
         p.wait_for_function("document.getElementById('dtitle').textContent.includes(' of ') && !!document.querySelector('#dbody .apl-hint')", timeout=10000)
+
+    def act(text):   # one of the drawer's ways elsewhere, by its words
+        pg.locator("#dbody .dgo button", has_text=text).first.click()
+
+    def form_open(title):
+        pg.wait_for_function(f"document.getElementById('dtitle').textContent === {jsonA.dumps(title)} && !!document.querySelector('{FORM} #aplRule')", timeout=10000)
+
+    def save():
+        pg.click(f"{FORM} button[type=submit]")
+
+    def words_ok(text):
+        return not JUDGES.search(text.replace("Deadlines by", ""))
 
     try:
         booted(pg)
@@ -4657,20 +4676,76 @@ def appeals_check(browser, base, cookies, check):
               "appeal and no insurance card", sect is None and go[:1] == ["Appeal this claim…"] and not asked("appeals") and not asked("insurance"),
               [sect, go, reqs])
 
-        # (seeded here: the form comes in Task 3) a first appeal, sent ten days ago
-        r = pg.request.post(base + "/api/profiles/1/appeals", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
-                            data=jsonA.dumps({"claim": C1, "rule": "aca", "level": "internal", "status": "sent", "care": "after", "filed": D(-10),
-                                              "amount": "260.00"}))
-        check("…(a first appeal of it added through the route)", r.status == 201, [r.status, r.text()[:200]])
-        booted(pg)
-        open_claim(pg, C1)
+        # ---- 2. Appeal this claim…: the form, the insurance cards read once, US plan by default, its note once, focus on the menu
+        reqs.clear()
+        act("Appeal this claim…")
+        form_open("Appeal this claim")
+        got = js(f"""() => ({{sub: document.getElementById('dsub').textContent, rule: document.querySelector('#aplRule').selectedOptions[0].textContent,
+            from: document.querySelector('{FORM} .apl-from')?.checkVisibility() ? document.querySelector('{FORM} .apl-from').textContent : '',
+            notes: [...document.querySelectorAll('{FORM} p')].filter(p => p.checkVisibility() && p.textContent === APL_NOTE.aca).length,
+            amount: document.getElementById('aplAmount').value, level: document.querySelector('{FORM} input[name=aplLevel]:checked')?.value,
+            care: document.querySelector('{FORM} input[name=aplCare]:checked')?.value, status: document.getElementById('aplStatus').value}})""")
+        ins = [x for x in reqs if x[1].startswith("/api/profiles/1/insurance")]
+        serious, _ = axe_check(pg, "Appeal this claim's form (#1673)")
+        check("…Appeal this claim… opens “Appeal this claim” (its claim's provider, date and share under it) having read the insurance cards once: "
+              "Deadlines by US plan (Affordable Care Act), not from a card, its note once, First appeal, Already given, Drafting, the share as the "
+              "amount in question, focus on the menu",
+              ins == [("GET", "/api/profiles/1/insurance")] and got == {"sub": f"Appeal of {PROV} · {day(D(-25))} · $260.00 your share",
+              "rule": "US plan (Affordable Care Act)", "from": "", "notes": 1, "amount": "260.00", "level": "internal", "care": "after", "status": "drafting"}
+              and focus_id() == "aplRule", [ins, got, focus_id()])
+        check("…axe finds nothing serious in the form", not serious, serious)
+
+        # ---- 3. refused: the server's words in the form's line, focus on the field they name
+        pg.fill("#aplDenied", D(-20))
+        pg.fill("#aplFiled", D(-21))
+        pg.select_option("#aplStatus", "sent")
+        save()
+        pg.wait_for_function("(document.getElementById('aplMsg')?.textContent || '').length > 0 && !document.getElementById('aplMsg').textContent.startsWith('Saving')", timeout=10000)
+        check("…Save with the day it was sent before the denial notice's: the form's line says so, focus on Sent",
+              msg() == "The day it was sent is before the denial notice's date." and focus_id() == "aplFiled", [msg(), focus_id()])
+
+        # ---- 4. a rule switched: the levels and care follow it, said, focus staying on the menu
+        pg.focus("#aplRule")
+        pg.select_option("#aplRule", "medicare")
+        pg.wait_for_timeout(200)
+        got = js(f"""() => ({{care: document.getElementById('aplCareSet')?.checkVisibility() ?? null,
+            levels: [...document.querySelectorAll('{FORM} input[name=aplLevel]')].map(r => r.labels[0].textContent.trim()),
+            level: document.querySelector('{FORM} input[name=aplLevel]:checked')?.value,
+            note: [...document.querySelectorAll('{FORM} p')].filter(p => p.checkVisibility() && /^These are/.test(p.textContent)).map(p => p.textContent)}})""")
+        serious, _ = axe_check(pg, "the appeal form under Original Medicare (#1673)")
+        check("…Deadlines by switched to Original Medicare (Parts A and B): The care gone, the levels Redetermination to Federal court, the first "
+              "checked, its note, said, focus still on the menu",
+              got == {"care": False, "levels": ["Redetermination", "Reconsideration (QIC)", "Hearing (ALJ)", "Appeals Council", "Federal court"],
+                      "level": "redetermination", "note": [js("APL_NOTE.medicare")]}
+              and "The level and care choices now follow Original Medicare (Parts A and B)." in said() and focus_id() == "aplRule", [got, said(), focus_id()])
+        check("…axe finds nothing serious in it", not serious, serious)
+        for rule in ("ma", "partd", "other"):   # (every rule's form, axe on each)
+            pg.select_option("#aplRule", rule)
+            pg.wait_for_timeout(100)
+            serious += axe_check(pg, f"the appeal form under {rule} (#1673)")[0]
+        days_shown = js("document.querySelector('#dbody .apl-days').checkVisibility()")
+        pg.select_option("#aplRule", "aca")
+        pg.wait_for_timeout(100)
+        check("…and under Medicare Advantage, the drug plan rule and Your own days (its days shown), axe finds nothing serious; back to US plan, "
+              "First appeal and Already given are checked again",
+              not serious and days_shown and js(f"[document.querySelector('{FORM} input[name=aplLevel]:checked')?.value, document.querySelector('{FORM} input[name=aplCare]:checked')?.value]")
+              == ["internal", "after"], [serious, days_shown])
+
+        # ---- 5. saved: “Appeal added.”, the claim's drawer lists it with its date and why
+        form_text = js(f"document.querySelector('{FORM}').innerText")
+        pg.fill("#aplFiled", D(-10))
+        save()
+        pg.wait_for_function(f"state.selEv === {C1} && !!document.querySelector('#dbody .apl-item')", timeout=10000)
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Appeal added.')", timeout=5000)
         sect = js(APL_SECT_JS)
-        check("…its Appeal section: “First appeal · Sent …”, “Decision due by …” and the US plan rule's why, the amount and Open the appeal",
+        check("…Save: “Appeal added.”, the claim's drawer with its Appeal section, “First appeal · Sent …”, “Decision due by …” and the US plan "
+              "rule's why, the amount and Open the appeal",
               sect and sect["head"] == "Appeal" and len(sect["items"]) == 1
               and sect["items"][0][0] == [f"First appeal · Sent {day(D(-10))}", f"Decision due by {day(D(50))}",
-                                                          "(60 days from when you sent it: the US plan rule you picked)", "In question: $260.00",
-                                                          "Open the appeal"]
+                                          "(60 days from when you sent it: the US plan rule you picked)", "In question: $260.00", "Open the appeal"]
               and sect["items"][0][1] == "Open the appeal: First appeal", sect)
+        sect_text = js("[...document.querySelectorAll('#dbody .apl-item, #dbody h4.sect')].map(x => x.innerText).join(' ')")
+        check("…nothing in the form or the Appeal section says should, must or deadline", words_ok(form_text) and words_ok(sect_text), [form_text, sect_text])
 
         # ---- 6. Open the appeal: the appeal's own drawer
         open_appeal_from_claim(pg, C1)
@@ -4686,12 +4761,78 @@ def appeals_check(browser, base, cookies, check):
               and got["hint"] == "Your own record of this appeal. The dates come only from the rule you picked."
               and got["due"] == f"Decision due by {day(D(50))}" and got["acts"][:2] == ["Open the claim", "Change…"] and "Next level…" not in got["acts"], got)
         check("…axe finds nothing serious there", not serious, serious)
-        pg.click("#dbody .dgo button:has-text('Open the claim')")
+        act("Open the claim")
         pg.wait_for_function(f"state.selEv === {C1} && !!document.querySelector('#dbody .apl-item')", timeout=10000)
         check("…its Open the claim returns to the claim's drawer", js("document.getElementById('dtitle').textContent") == "Office visit 1673 (fictional)",
               js("document.getElementById('dtitle').textContent"))
         serious, _ = axe_check(pg, "a claim's drawer with its Appeal section (#1673)")
         check("…axe finds nothing serious in the claim's drawer with its Appeal section", not serious, serious)
+
+        # ---- 7. Change… to decided, upheld: “Saved.”, the next level's date and Next level…
+        open_appeal_from_claim(pg, C1)
+        act("Change…")
+        form_open("Change the appeal")
+        pg.select_option("#aplStatus", "decided")
+        pg.fill("#aplDecided", D(-2))
+        pg.select_option("#aplOutcome", "upheld")
+        save()
+        pg.wait_for_function("!!document.querySelector('#dbody .apl-hint') && (document.getElementById('sgStatus')?.textContent || '').includes('Saved.')", timeout=10000)
+        nxt = calA.add(today + dtA.timedelta(days=-2), 4, "months").isoformat()
+        got = [js("document.querySelector('#dbody .apl-due')?.textContent"), js("document.querySelector('#dbody .apl-why')?.textContent"), js(APL_BTNS_JS, "#dbody .dgo")]
+        check("…Change… to Decided (two days ago), Upheld: “Saved.”, its drawer says “Ask for external review by …” with the rule's why, and "
+              "offers Next level…", got[0] == f"Ask for external review by {day(nxt)}" and got[1] == "(4 months from the decision: the US plan rule you picked)"
+              and "Next level…" in got[2], got)
+
+        # ---- 8. Next level…: External review, from the decision's date, drafting; saved, the claim lists both
+        act("Next level…")
+        form_open("Next level")
+        got = js(f"""() => ({{level: document.querySelector('{FORM} input[name=aplLevel]:checked')?.labels[0].textContent.trim(),
+            label: document.querySelector('label[for=aplDenied]')?.textContent, denied: document.getElementById('aplDenied').value,
+            status: document.getElementById('aplStatus').value}})""")
+        reqs.clear()
+        save()
+        pg.wait_for_function(f"state.selEv === {C1} && document.querySelectorAll('#dbody .apl-item').length === 2", timeout=10000)
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Appeal added.')", timeout=5000)
+        sect = js(APL_SECT_JS)
+        check("…Next level… opens “Next level”: External review checked, “Decision you're appealing, dated” the decision's day, Drafting, and "
+              "reads no insurance card; saved, the claim's Appeals list First appeal, then External review",
+              got == {"level": "External review", "label": "Decision you're appealing, dated", "denied": D(-2), "status": "drafting"}
+              and not asked("insurance") and sect and sect["head"] == "Appeals"
+              and [i[0][0] for i in sect["items"]] == [f"First appeal · Decided {day(D(-2))} · Upheld (the denial stands)", "External review · Drafting"],
+              [got, sect])
+
+        # ---- 9. the drawer's question: a note typed in Change…, another Timeline record opened; Keep editing keeps both
+        open_appeal_from_claim(pg, C1)
+        act("Change…")
+        form_open("Change the appeal")
+        pg.click("#aplNote")
+        pg.keyboard.type("Typed, not saved (fictional)")
+        js(f"""() => [...document.querySelectorAll('#list .tl-row')].find(r => +r.dataset.id !== {C1}).click()""")   # (its click alone: focus stays in the note)
+        asked9 = answer_ask(pg, yes=False)
+        pg.wait_for_timeout(200)
+        kept = [js("document.getElementById('dtitle').textContent"), js("document.getElementById('aplNote')?.value"), focus_id()]
+        check("…a note typed in Change…, then another Timeline record opened: asked first, and Keep editing keeps the form, the words and focus in the note",
+              asked9[0] == "Discard your changes?" and kept == ["Change the appeal", "Typed, not saved (fictional)", "aplNote"], [asked9, kept])
+        pg.fill("#aplNote", "")
+
+        # ---- 14 (the form). 320 px: nothing past the form; a touch screen: its radios' labels, buttons and menus 44 px high
+        pg.set_viewport_size({"width": 320, "height": 760})
+        pg.wait_for_timeout(200)
+        wide = js(APL_WIDE_JS, "#dbody")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…at 320 px nothing in the appeal form goes past the drawer", not wide, wide)
+
+        # ---- 12. Remove this appeal: “Removed the appeal.” with Undo; Undo brings it back, its drawer open
+        pg.click(f"{FORM} button:text-is('Remove this appeal')")
+        pg.wait_for_function("[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent === 'Removed the appeal.')", timeout=10000)
+        gone = [js("drawer.classList.contains('open')"), js("(DATA.appeals || []).length"),
+                js("[...document.querySelectorAll('#sgToasts .sg-toast')].find(t => t.textContent.includes('Removed the appeal.'))?.querySelector('.sg-toast-acts button')?.textContent")]
+        pg.locator("#sgToasts .sg-toast", has_text="Removed the appeal.").locator(".sg-toast-acts button").click()
+        pg.wait_for_function("!!document.querySelector('#dbody .apl-hint') && (document.getElementById('sgStatus')?.textContent || '').includes('The appeal is back.')", timeout=10000)
+        back = [js("document.getElementById('dtitle').textContent"), js("document.querySelector('#dbody dl.facts dd')?.textContent"), js("(DATA.appeals || []).length")]
+        check("…Change…'s Remove this appeal: the drawer closed, the appeal gone, “Removed the appeal.” with Undo; Undo: “The appeal is back.”, "
+              "its drawer open as it was", gone == [False, 1, "Undo"] and back == [f"First appeal of {PROV}", f"Decided {day(D(-2))} · Upheld (the denial stands)", 2],
+              [gone, back])
 
         # ---- 13. a viewer: the section and the appeal's drawer, read only
         made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, secA.hash_password(VPW))).lastrowid
@@ -4709,15 +4850,15 @@ def appeals_check(browser, base, cookies, check):
         open_claim(vp, C1)
         vsect, vgo = vp.evaluate(APL_SECT_JS), vp.evaluate(APL_BTNS_JS, "#dbody .dgo")
         serious, _ = axe_check(vp, "a viewer's claim drawer with its Appeal section (#1673)")
-        open_appeal_from_claim(vp, C1)
+        open_appeal_from_claim(vp, C1, 1)
         vacts = vp.evaluate(APL_BTNS_JS, "#dbody")
         serious += axe_check(vp, "a viewer's appeal drawer (#1673)")[0]
-        check("…a viewer sees the claim's Appeal section with no Appeal this claim…, and the appeal's drawer with Open the claim and no Change…, "
-              "Next level… or Attach a document", vsect and len(vsect["items"]) == 1 and "Appeal this claim…" not in vgo
+        check("…a viewer sees the claim's Appeals with no Appeal this claim…, and an appeal's drawer with Open the claim and no Change…, "
+              "Next level… or Attach a document", vsect and len(vsect["items"]) == 2 and "Appeal this claim…" not in vgo
               and "Open the claim" in vacts and not {"Change…", "Next level…", "Attach a document", "Remove this appeal"} & set(vacts), [vsect, vgo, vacts])
         check("…axe finds nothing serious in a viewer's drawers", not serious, serious)
 
-        # ---- 14. 320 px: nothing past the drawer; a touch screen: its buttons 44 px high
+        # ---- 14. 320 px: nothing past the drawers; a touch screen: their buttons and the form's controls 44 px high
         pg.set_viewport_size({"width": 320, "height": 760})
         open_claim(pg, C1)
         wide = js(APL_WIDE_JS, "#dbody")
@@ -4735,7 +4876,10 @@ def appeals_check(browser, base, cookies, check):
             small = tp.evaluate(APL_SMALL_JS, "#dbody .apl-item") + tp.evaluate(APL_SMALL_JS, "#dbody .dgo")
             open_appeal_from_claim(tp, C1)
             small += tp.evaluate(APL_SMALL_JS, "#dbody")
-            check("…on a touch screen the Appeal section's and the appeal's drawer's buttons are at least 44 px high",
+            tp.locator("#dbody .dgo button", has_text="Change…").first.click()
+            tp.wait_for_function(f"!!document.querySelector('{FORM} #aplRule')", timeout=10000)
+            small += tp.evaluate(APL_SMALL_JS, FORM)
+            check("…on a touch screen the Appeal section's, the appeal's drawer's and its form's radios, buttons and menus are at least 44 px high",
                   tp.evaluate("matchMedia('(pointer: coarse)').matches") and not small, small)
         finally:
             tctx.close()
