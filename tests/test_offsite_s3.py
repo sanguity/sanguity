@@ -10,7 +10,8 @@ Fictional keys and fictional data only.
 
   python3 tests/test_offsite_s3.py
 """
-import hashlib, os, sys, tempfile, unittest
+import ast, contextlib, hashlib, http.client, os, stat, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-offsite-s3-test-")
@@ -21,7 +22,7 @@ for d in ("data", "keys", "backups"):
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-from server import offsite_s3   # noqa: E402
+from server import db as dbm, net, offsite_s3, settings   # noqa: E402
 from tests import fakes3, netguard   # noqa: E402
 
 EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -68,6 +69,7 @@ V_S7_SIG = "013bf54956339f92374d00651c39b10a06ed9014747fe3d8dca2519f0d1ff33b"
 
 
 def setUpModule():
+    dbm.init()
     netguard.install()
 
 
@@ -161,6 +163,430 @@ class Signing(unittest.TestCase):
             self.assertNotIn(SECRET, v)
             self.assertNotIn("AWS4" + SECRET, v)
         self.assertIn(KEY_ID, out["authorization"])
+
+
+E = offsite_s3.S3Error
+PURPOSE = "Off-site backups"   # outside.OFFSITE (Task 4), the permit's purpose
+
+
+def make(fake=None, permit=None, **kw):
+    """A Target at fake (path addressing, folder sanguity), its permit allowing fake's host alone; its waits recorded
+    in .waits instead of slept, and each contact the permit records in .contacts."""
+    contacts, waits = [], []
+    endpoint = kw.pop("endpoint", fake.url if fake else "https://s3.example.test")
+    if permit is None:
+        hosts = kw.pop("hosts", None)
+        permit = net.Permit(PURPOSE, hosts if hosts is not None else {net.host_of(endpoint)},
+                            lambda host, purpose: contacts.append((host, purpose)))
+    args = dict(endpoint=endpoint, bucket=fakes3.BUCKET, prefix="sanguity", region=fakes3.REGION, addressing="path",
+                access_key_id=KEY_ID, secret=SECRET, sleep=waits.append)
+    args.update(kw)
+    t = offsite_s3.Target(permit, **args)
+    t.contacts, t.waits = contacts, waits
+    return t
+
+
+class WithFake(unittest.TestCase):
+    """A fake S3 of its own for each test."""
+    lock, page = False, 1000
+
+    def setUp(self):
+        self.fake = fakes3.FakeS3(lock=self.lock, page=self.page)
+        self.fake.start()
+        self.addCleanup(self.fake.stop)
+        self.dir = tempfile.mkdtemp(dir=TMP)
+
+    def file(self, name, data):
+        path = os.path.join(self.dir, name)
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def stored(self, key):
+        return self.fake.objects[fakes3.BUCKET][key]["data"]
+
+
+def fictional(n, seed=b"zq7"):
+    """n fictional bytes, the same for the same seed."""
+    out, i = bytearray(), 0
+    while len(out) < n:
+        out += hashlib.sha256(seed + i.to_bytes(8, "big")).digest()
+        i += 1
+    return bytes(out[:n])
+
+
+class Address(unittest.TestCase):
+    """What a Target takes, refused before any request: the bucket's name, the address, the addressing, the region,
+    the sign-in."""
+
+    def said(self, sentence, **kw):
+        with self.assertRaises(E) as cm:
+            make(**kw)
+        self.assertEqual(str(cm.exception), sentence)
+        self.assertEqual(cm.exception.said, sentence)
+
+    def test_bucket_names(self):
+        for ok in ("my-sanguity", "a.b-c", "abc", "a" * 63):
+            make(bucket=ok)
+        for bad in ("ab", "A-bucket", "-ab", "ab-", "a..b", "192.168.1.20", "a" * 64, "my_bucket", "my-sanguity\n", ""):
+            with self.subTest(bad=bad):
+                self.said(E.BUCKET_NAME, bucket=bad)
+
+    def test_virtual_host_with_dots_over_https_refused(self):
+        self.said(E.VIRTUAL_DOTS, bucket="a.b-c", addressing="virtual")
+        make(bucket="a.b-c", addressing="path")
+        make(bucket="a.b-c", addressing="virtual", endpoint="http://nas.lan:9000")   # (no certificate to match)
+
+    def test_an_address_with_a_folder_refused(self):
+        for bad in ("https://s3.example.test/foo", "https://s3.example.test/my-sanguity/", "https://s3.example.test?x=1",
+                    "https://key:secret@s3.example.test", "ftp://s3.example.test", "s3.example.test", ""):
+            with self.subTest(bad=bad):
+                self.said(E.ADDRESS_FOLDER, endpoint=bad)
+        make(endpoint="https://s3.example.test/")
+        make(endpoint="https://s3.example.test")
+
+    def test_region_defaults_to_us_east_1(self):
+        self.assertEqual(make(region="").region, "us-east-1")
+        self.assertEqual(make(region="auto").region, "auto")
+
+    def test_the_url_and_host_each_addressing_gives(self):
+        self.assertEqual(make().address("x.sge"), ("/my-sanguity/sanguity/x.sge", "s3.example.test"))
+        self.assertEqual(make(addressing="virtual").address("x.sge"), ("/sanguity/x.sge", "my-sanguity.s3.example.test"))
+        self.assertEqual(make(prefix="").address("x.sge"), ("/my-sanguity/x.sge", "s3.example.test"))
+        self.assertEqual(make(prefix="home/sanguity").address("x.sge"), ("/my-sanguity/home/sanguity/x.sge", "s3.example.test"))
+        self.assertEqual(make(endpoint="http://127.0.0.1:9000").address(None), ("/my-sanguity", "127.0.0.1:9000"))
+        self.assertEqual(make(addressing="virtual").address(None), ("/", "my-sanguity.s3.example.test"))
+
+    def test_no_sign_in_refused_before_any_request(self):
+        fake = fakes3.FakeS3()
+        fake.start()
+        self.addCleanup(fake.stop)
+        for kw in ({"access_key_id": ""}, {"secret": ""}, {"access_key_id": "", "secret": ""}):
+            with self.subTest(**kw):
+                self.said(E.NO_SIGN_IN, fake=fake, **kw)
+        self.assertEqual(fake.requests, [])
+
+
+class Local(WithFake):
+    """http:// only to the local network: a name's every address checked, and the request connected to the address
+    checked, never looked up again; https:// never pinned (net.py checks its certificate for the name)."""
+
+    def test_http_to_a_local_name_is_pinned_to_its_checked_address(self):
+        endpoint = f"http://nas.lan:{self.fake.port}"
+        with mock.patch.object(net, "resolve", return_value=["127.0.0.1"]) as resolve:   # weakened: no DNS in tests; the name's address is the fake's
+            t = make(endpoint=endpoint, addressing="virtual", hosts={f"my-sanguity.nas.lan:{self.fake.port}"})
+            t.write("a.sge", b"zq7 fictional")
+        self.assertEqual(resolve.call_args.args[1], f"http://my-sanguity.nas.lan:{self.fake.port}/")
+        self.assertEqual(self.fake.host_headers, [f"my-sanguity.nas.lan:{self.fake.port}"])
+        self.assertEqual(self.stored("sanguity/a.sge"), b"zq7 fictional")
+        self.assertEqual(t.contacts, [(f"my-sanguity.nas.lan:{self.fake.port}", PURPOSE)])
+
+    def test_http_to_a_name_with_a_public_address_refused(self):
+        for addresses in (["93.184.215.14"], ["127.0.0.1", "93.184.215.14"], []):
+            with self.subTest(addresses=addresses), \
+                    mock.patch.object(net, "resolve", return_value=addresses):   # weakened: no DNS in tests; a name with a public address
+                with self.assertRaises(E) as cm:
+                    make(endpoint=f"http://nas.lan:{self.fake.port}").write("a.sge", b"zq7")
+                self.assertEqual(str(cm.exception), E.NOT_LOCAL.format(host=f"nas.lan:{self.fake.port}"))
+        with self.assertRaises(E) as cm:
+            make(endpoint="http://93.184.215.14:9000").write("a.sge", b"zq7")
+        self.assertEqual(str(cm.exception), E.NOT_LOCAL.format(host="93.184.215.14:9000"))
+        self.assertEqual(self.fake.requests, [])
+
+    def test_https_is_never_pinned(self):
+        t = make(endpoint="https://s3.example.test")
+        with mock.patch.object(net, "connection", wraps=net.connection) as conn:   # weakened: the TLS path is net.py's, tested there; this asserts only the arguments
+            with self.assertRaises(E):
+                t.write("a.sge", b"zq7")
+        self.assertEqual(conn.call_count, offsite_s3.TRIES)
+        self.assertEqual(conn.call_args.args[1], "https://s3.example.test/")
+        self.assertEqual((conn.call_args.kwargs["ip"], conn.call_args.kwargs["timeout"]), (None, 60))
+        self.assertEqual(set(netguard.take()), {"s3.example.test"}, "looked up by net.py (and refused by the guard)")
+
+
+class Objects(WithFake):
+    """One object at a time: written, listed, read, put from a file, got into one, deleted."""
+
+    def test_a_small_object_round_trip(self):
+        t = make(self.fake)
+        t.write("a.sge", b"zq7 fictional small")
+        listed = t.list()
+        self.assertEqual([(x["name"], x["size"]) for x in listed], [("a.sge", 19)])
+        self.assertIsInstance(listed[0]["at"], int)
+        self.assertLessEqual(abs(listed[0]["at"] - self.fake.clock()), 2)
+        self.assertEqual(t.read("a.sge"), b"zq7 fictional small")
+        t.delete("a.sge")
+        self.assertEqual(t.list(), [])
+        self.assertEqual(self.fake.keys(), [])
+
+    def test_put_and_get_a_file(self):
+        data = fictional(3 << 20)
+        path = self.file("sanguity-backup-20261211-030000.tar.gz.sge", data)
+        t = make(self.fake)
+        seen = []
+        t.put("sanguity-backup-20261211-030000.tar.gz.sge", path, hashlib.sha256(data).hexdigest(),
+              progress=lambda d, n: seen.append((d, n)))
+        self.assertEqual(self.stored("sanguity/sanguity-backup-20261211-030000.tar.gz.sge"), data)
+        self.assertEqual(seen[-1], (len(data), len(data)))
+        into = os.path.join(self.dir, "back.sge")
+        self.assertEqual(t.get("sanguity-backup-20261211-030000.tar.gz.sge", into, most=len(data)), len(data))
+        with open(into, "rb") as f:
+            self.assertEqual(f.read(), data)
+        self.assertEqual(stat.S_IMODE(os.stat(into).st_mode), 0o600)
+        with self.assertRaises(FileExistsError):   # made new: never over a file already there
+            t.get("sanguity-backup-20261211-030000.tar.gz.sge", into, most=len(data))
+
+    def test_the_body_s_hash_is_signed_and_checked(self):
+        t = make(self.fake)
+        lie = offsite_s3._digests(b"something else")
+        with mock.patch.object(offsite_s3, "_digests", return_value=lie):   # weakened: the only way to send a body other than the one signed
+            with self.assertRaises(E) as cm:
+                t.write("a.sge", b"zq7 fictional")
+        self.assertEqual(str(cm.exception), E.CHANGED_ON_THE_WAY)
+        self.assertEqual([r[3] for r in self.fake.requests], [400], "refused, and not tried again")
+        self.assertEqual(self.fake.keys(), [])
+
+    def test_a_listing_across_pages(self):
+        self.fake.page = 2
+        for i in range(5):
+            self.fake.put_object(f"sanguity/{i}.sge", b"zq7" * i)
+        got = make(self.fake).list()
+        self.assertEqual([(x["name"], x["size"]) for x in got], [(f"{i}.sge", 3 * i) for i in range(5)])
+        lists = self.fake.seen("GET", "list")
+        self.assertEqual(len(lists), 3)
+        self.assertEqual([("continuation-token" in r[2], r[2]["prefix"]) for r in lists],
+                         [(False, "sanguity/"), (True, "sanguity/"), (True, "sanguity/")])
+
+    def test_a_listing_that_isn_t_whole_or_isn_t_s3_raises(self):
+        self.fake.page = 2
+        for i in range(3):
+            self.fake.put_object(f"sanguity/{i}.sge", b"zq7")
+        t = make(self.fake)
+        for fault, said in ((("drop_token", True), E.LIST_INCOMPLETE), (("foreign_key", "elsewhere/x"), E.LIST_INCOMPLETE),
+                            (("corrupt", {"LastModified": "yesterday"}), E.LIST_INCOMPLETE),
+                            (("corrupt", {"LastModified": "2026-12-11T03:00:00"}), E.LIST_INCOMPLETE),
+                            (("corrupt", {"Size": "-1"}), E.LIST_INCOMPLETE), (("corrupt", {"Size": "1e3"}), E.LIST_INCOMPLETE),
+                            (("corrupt", {"Key": ""}), E.LIST_INCOMPLETE), (("doctype_next", True), E.NOT_S3)):
+            with self.subTest(fault=fault):
+                setattr(self.fake, *fault)
+                got = None
+                with self.assertRaises(E) as cm:
+                    got = t.list()
+                self.assertEqual(str(cm.exception), said)
+                self.assertIsNone(got)
+        self.assertEqual(len(t.list()), 3, "whole again")
+
+    def test_too_many_objects_refused(self):
+        self.fake.page = 1
+        for i in range(3):
+            self.fake.put_object(f"sanguity/{i}.sge", b"zq7")
+        with mock.patch.object(offsite_s3, "LIST_PAGES_MOST", 2):   # weakened: 100 pages of 1000 objects are too slow for a unit test
+            with self.assertRaises(E) as cm:
+                make(self.fake).list()
+        self.assertEqual(str(cm.exception), E.LIST_TOO_MANY)
+        self.assertEqual(len(self.fake.seen("GET", "list")), 2, "no page past the most")
+
+    def test_only_the_folder_s_own_objects_are_listed(self):
+        for key in ("sanguity/a.sge", "sanguity/sub/x", "sanguity/", "other/x", "sanguity-elsewhere/y", "top.sge"):
+            self.fake.put_object(key, b"zq7")
+        self.assertEqual([x["name"] for x in make(self.fake).list()], ["a.sge"])
+        self.assertEqual([x["name"] for x in make(self.fake, prefix="").list()], ["top.sge"])
+
+    def test_a_download_cut_short(self):
+        self.fake.put_object("sanguity/a.sge", fictional(1 << 20))
+        self.fake.truncate_next_get = 10
+        into = os.path.join(self.dir, "a.sge")
+        with self.assertRaises(E) as cm:
+            make(self.fake).get("a.sge", into, most=1 << 20)
+        self.assertEqual(str(cm.exception), E.SHORT)
+        self.assertFalse(os.path.lexists(into))
+
+    def test_a_download_bigger_than_expected_refused(self):
+        self.fake.put_object("sanguity/a.sge", fictional(4096))
+        into = os.path.join(self.dir, "a.sge")
+        with mock.patch.object(http.client.HTTPResponse, "read", autospec=True,
+                               side_effect=http.client.HTTPResponse.read) as read:   # weakened: wraps the real read, to see that none is made
+            with self.assertRaises(E) as cm:
+                make(self.fake).get("a.sge", into, most=4095)
+        self.assertEqual(str(cm.exception), E.WRONG_SIZE)
+        self.assertEqual(read.call_count, 0, "refused on its length, before its body is read")
+        self.assertFalse(os.path.lexists(into))
+
+    def test_deleting_something_already_gone_is_fine(self):
+        make(self.fake).delete("never-there.sge")
+        self.assertEqual([r[3] for r in self.fake.requests], [404])
+
+    def test_a_refused_delete_says_so(self):
+        self.fake.put_object("sanguity/a.sge", b"zq7")
+        self.fake.fail("DELETE", "object", 403, "AccessDenied")
+        with self.assertRaises(E) as cm:
+            make(self.fake).delete("a.sge")
+        self.assertEqual(str(cm.exception), E.NO_DELETE)
+        self.assertEqual(self.fake.keys(), ["sanguity/a.sge"])
+
+    def test_get_of_a_missing_copy(self):
+        into = os.path.join(self.dir, "a.sge")
+        for call in (lambda t: t.get("a.sge", into, most=10), lambda t: t.read("a.sge")):
+            with self.assertRaises(E) as cm:
+                call(make(self.fake))
+            self.assertEqual(str(cm.exception), E.GONE)
+        self.assertFalse(os.path.lexists(into))
+
+    def test_a_small_read_has_its_most(self):
+        self.fake.put_object("sanguity/a.sge", fictional(100))
+        with self.assertRaises(E) as cm:
+            make(self.fake).read("a.sge", most=99)
+        self.assertEqual(str(cm.exception), E.WRONG_SIZE)
+        self.assertEqual(make(self.fake).read("a.sge", most=100), fictional(100))
+
+
+# (code, HTTP status, the sentence): every code allow-listed
+CODES = [("AccessDenied", 403, E.ACCESS_DENIED), ("InvalidAccessKeyId", 403, E.UNKNOWN_KEY),
+         ("SignatureDoesNotMatch", 403, E.WRONG_SECRET), ("NoSuchBucket", 404, E.NO_BUCKET),
+         ("AuthorizationHeaderMalformed", 400, E.WRONG_REGION), ("PermanentRedirect", 301, E.WRONG_REGION),
+         ("RequestTimeTooSkewed", 403, E.SKEWED), ("SlowDown", 503, E.SLOW_DOWN), ("BadDigest", 400, E.CHANGED_ON_THE_WAY),
+         ("XAmzContentSHA256Mismatch", 400, E.CHANGED_ON_THE_WAY), ("EntityTooLarge", 400, E.TOO_LARGE_THERE),
+         ("NoSuchKey", 404, E.GONE), ("InternalError", 500, E.UNAVAILABLE.format(status=500)),
+         ("ServiceUnavailable", 503, E.UNAVAILABLE.format(status=503)), ("Zq7Weird", 400, E.OTHER.format(status=400))]
+
+
+class Errors(WithFake):
+    """What the storage says becomes one of a fixed set of sentences, chosen by its error code; its own words never
+    come back. Connection errors, 500 and 503, SlowDown, RequestTimeout and InternalError are tried 3 times."""
+
+    def test_each_code_its_sentence(self):
+        self.fake.put_object("sanguity/a.sge", b"zq7")
+        for code, status, said in CODES:
+            with self.subTest(code=code):
+                self.fake.fail("GET", "object", status, code, times=offsite_s3.TRIES)
+                t = make(self.fake)
+                with self.assertRaises(E) as cm:
+                    t.read("a.sge")
+                self.assertEqual((str(cm.exception), cm.exception.status), (said, status))
+                self.assertEqual(cm.exception.code, None if code == "Zq7Weird" else code)
+                self.fake.faults.clear()
+        self.assertEqual(make(self.fake).read("a.sge"), b"zq7")
+
+    def test_the_storage_s_words_never_come_back(self):
+        self.fake.message = "zq7-provider-text"
+        self.fake.put_object("sanguity/a.sge", b"zq7")
+        for code, status, _ in CODES:
+            self.fake.fail("GET", "object", status, code, times=offsite_s3.TRIES)
+            with self.assertRaises(E) as cm:
+                make(self.fake).read("a.sge")
+            e = cm.exception
+            for text in (str(e), repr(e), *map(str, e.args), str(e.__context__), str(e.__cause__)):
+                self.assertNotIn("zq7-provider-text", text)
+                self.assertNotIn("RequestId", text)
+            self.assertIsNone(e.__context__)
+            self.fake.faults.clear()
+
+    def test_a_hostile_or_huge_error_body(self):
+        self.fake.put_object("sanguity/a.sge", b"zq7")
+        for fault in ("doctype_next", "huge_next"):
+            with self.subTest(fault=fault):
+                self.fake.fail("GET", "object", 403, "AccessDenied")
+                setattr(self.fake, fault, True)
+                got = []
+                real = http.client.HTTPResponse.read
+
+                def read(resp, *a):
+                    out = real(resp, *a)
+                    got.append(len(out))
+                    return out
+                with mock.patch.object(http.client.HTTPResponse, "read", autospec=True, side_effect=read):   # weakened: wraps the real read, to count what was read
+                    with self.assertRaises(E) as cm:
+                        make(self.fake).read("a.sge")
+                self.assertEqual(str(cm.exception), E.NOT_S3)
+                self.assertLessEqual(sum(got), offsite_s3.XML_MOST + 1)
+
+    def test_retried_then_through(self):
+        self.fake.fail("PUT", "object", 503, "ServiceUnavailable", times=2)
+        t = make(self.fake)
+        t.write("a.sge", b"zq7")
+        self.assertEqual(t.waits, [2, 8])
+        self.assertEqual(self.stored("sanguity/a.sge"), b"zq7")
+        self.assertEqual([r[3] for r in self.fake.requests], [503, 503, 200])
+
+    def test_retries_end(self):
+        self.fake.fail("PUT", "object", 503, "ServiceUnavailable", times=3)
+        t = make(self.fake)
+        with self.assertRaises(E) as cm:
+            t.write("a.sge", b"zq7")
+        self.assertEqual(str(cm.exception), E.UNAVAILABLE.format(status=503))
+        self.assertTrue(cm.exception.retry)
+        self.assertEqual(t.waits, [2, 8])
+        self.assertEqual(len(self.fake.requests), 3)
+        for code, status in (("SlowDown", 503), ("InternalError", 500), ("RequestTimeout", 400), ("Zq7Weird", 500)):
+            self.fake.requests.clear()
+            self.fake.fail("PUT", "object", status, code, times=3)
+            with self.assertRaises(E):
+                make(self.fake).write("a.sge", b"zq7")
+            self.assertEqual(len(self.fake.requests), 3, code)
+
+    def test_a_refusal_isn_t_retried(self):
+        for code, status in (("AccessDenied", 403), ("Zq7Weird", 400), ("Zq7Weird", 502)):
+            self.fake.requests.clear()
+            self.fake.fail("PUT", "object", status, code)
+            t = make(self.fake)
+            with self.assertRaises(E):
+                t.write("a.sge", b"zq7")
+            self.assertEqual((len(self.fake.requests), t.waits), (1, []), code)
+
+    def test_no_error_raised_inside_an_except_block(self):
+        """In offsite_s3.py an except block only ever re-raises what it caught (a bare raise): a new exception raised
+        there would carry the one being handled, and whatever it holds (an answer's line, say), in its __context__."""
+        with open(os.path.join(ROOT, "server", "offsite_s3.py"), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        found = [f"line {n.lineno}: {ast.unparse(n)}" for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler)
+                 for n in ast.walk(h) if isinstance(n, ast.Raise) and n.exc is not None]
+        self.assertEqual(found, [])
+
+    def test_a_connection_error_is_retried_and_said(self):
+        t = make(self.fake)
+        self.fake.stop()
+        with self.assertRaises(E) as cm:
+            t.write("a.sge", b"zq7")
+        self.assertEqual(str(cm.exception), E.UNREACHABLE.format(why="it refused the connection"))
+        self.assertEqual(t.waits, [2, 8])
+        self.assertIsNone(cm.exception.__context__)
+
+
+class Gateway(WithFake):
+    """Every request goes through net.py's gateway under the permit given: Outside connections' switches govern it,
+    and each contact is recorded by its host alone."""
+
+    def setting(self, key, value):
+        def put(v):
+            with contextlib.closing(dbm.connect()) as db:
+                settings.put(db, key, v)
+            settings.forget_saved()
+        put(value)
+        self.addCleanup(put, settings.SETTINGS[key].default)
+
+    def test_off_under_outside_connections_refused_before_anything_is_sent(self):
+        self.setting("outside.none", True)
+        t = make(self.fake)
+        for call in (lambda: t.write("a.sge", b"zq7"), t.list, lambda: t.read("a.sge"), lambda: t.delete("a.sge")):
+            with self.assertRaisesRegex(net.Refused, "No outside connections at all"):
+                call()
+        self.assertEqual((self.fake.requests, t.contacts, t.waits), ([], [], []))
+
+    def test_the_contact_is_recorded_with_its_host_only(self):
+        t = make(self.fake)
+        t.write("a.sge", b"zq7")
+        t.list()
+        t.read("a.sge")
+        self.assertEqual(t.contacts, [(self.fake.host, PURPOSE)])
+        other = make(self.fake)
+        other.list()
+        self.assertEqual(other.contacts, [(self.fake.host, PURPOSE)], "once per permit")
+
+    def test_a_host_the_permit_doesn_t_allow(self):
+        t = make(self.fake, hosts={"s3.example.test"})
+        with self.assertRaisesRegex(net.Refused, "isn't one of the hosts allowed for off-site backups"):
+            t.write("a.sge", b"zq7")
+        self.assertEqual(self.fake.requests, [])
 
 
 if __name__ == "__main__":
