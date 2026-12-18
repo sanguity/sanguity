@@ -38,7 +38,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, crypto, db as dbm, jobs, labmap, main, profiles as prof, twofactor, uploads   # noqa: E402
+from server import accounts, activity, crypto, db as dbm, jobs, labmap, main, profiles as prof, twofactor, units, uploads   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -123,7 +123,8 @@ class LabMapping(unittest.TestCase):
         return whole(self.robin, pid)
 
     def points(self, pid, name):
-        return sorted((p[0][:10], p[1]) for s in self.data(pid)["labs"] if s["name"] == name for p in s["pts"])
+        # (its test's: results in a unit its chart's can't be converted from are named for it, needs-a-look 4, #1648)  # (owner OK pending: Q5's pattern)
+        return sorted((p[0][:10], p[1]) for s in self.data(pid)["labs"] if units.test_of(s) == name for p in s["pts"])
 
     def own(self, pid, c=None):
         r = (c or self.robin).get(f"/api/profiles/{pid}/labmaps")
@@ -967,7 +968,7 @@ class LabMapping(unittest.TestCase):
             self.assertEqual(stored, [tuple(r) for r in db.execute("SELECT id, body FROM series WHERE profile_id=? ORDER BY id", (pid,))])   # untouched
             self.assertEqual(sorted(len(s["pts"]) for s in calendar._series(db, pid) if s["name"] == "Hematocrit"), [1, 1, 1])
             labs = records.assemble(db, pid)["labs"]   # what the summary, share links and exports as shown read
-            self.assertEqual(sorted(p[0][:10] for s in labs if s["name"] == "Hematocrit" for p in s["pts"]), ["2026-01-06", "2026-02-05", "2026-03-05"])
+            self.assertEqual(sorted(p[0][:10] for s in labs if units.test_of(s) == "Hematocrit" for p in s["pts"]), ["2026-01-06", "2026-02-05", "2026-03-05"])   # (its test's, #1648)  # (owner OK pending: Q5's pattern)
         finally:
             db.close()
         self.assertEqual(next(x for x in self.own(pid) if x["id"] == m["id"])["target"], "Hematocrit")
