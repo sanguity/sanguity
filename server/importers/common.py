@@ -724,8 +724,9 @@ def _longest(key, labs):
 def _suffixed(name, labs):
     """(lab, org) for a name "<lab> (<org>)" as resolve_name names a lab of labs in a second unit, or None. The org's
     own brackets are allowed ("TSH (Northfield Clinic (East))"), and the longest lab is read first ("CMV PCR (log)
-    (Northfield Clinic)" is CMV PCR (log)'s)."""
-    if not name.endswith(")"):
+    (Northfield Clinic)" is CMV PCR (log)'s). (#1954) Never a name series_name told apart by its code ("Total Protein
+    (LOINC 2888-6)"): that's another test than the list's of its name, so it isn't shown or known as the list's."""
+    if not name.endswith(")") or " (LOINC " in name:
         return None
     # only a prefix as long as a lab's name can be one: a row name of 1 MiB of " (" copied and looked up each prefix
     # ending at one, quadratic, on every read of the profile

@@ -1440,6 +1440,16 @@ class LabMapping(unittest.TestCase):
                  "Fictional Marker Q": None, "constructor": None, "": None, None: None, 5: None}
         self.assertEqual({n: common.lab_display(n) for n in cases}, cases)
 
+    def test_a_name_told_apart_by_its_code_is_never_the_lists_lab(self):   # #1954
+        """common.series_name's "<name> (LOINC <code>)", a test the list doesn't list by that code: it's never shown by
+        Sanguity's name for the list's lab of its name, nor known as that lab, with a unit's brackets after it too."""
+        from server.importers import common
+        names = ["Total Bilirubin (LOINC 14631-6)", "Total Bilirubin (LOINC 14631-6) (umol/L)", "Creatinine (LOINC 2161-8)",
+                 "Sodium, Blood (LOINC 2955-3)"]
+        self.assertEqual([common.lab_display(n) for n in names], [None] * 4)
+        self.assertEqual([common._known(n) for n in names], [False] * 4)
+        self.assertEqual(common.lab_names(names + ["Total Bilirubin"]), {"Total Bilirubin": "Bilirubin (total)"})
+
     def test_sanguitys_names_for_a_profiles_labs(self):
         """common.lab_names: {name: Sanguity's name} for a profile's series and its rows' own names, a name dropped
         where it would read as another series' name or Sanguity name (letter case, spacing and punctuation aside), a
