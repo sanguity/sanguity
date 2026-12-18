@@ -312,6 +312,26 @@ class Unraid(Base):
         spec.loader.exec_module(check)
         self.assertEqual(self.s.UNRAID_OWN_WORDS, check.LEGACY)
 
+    def test_a_second_copy_of_an_element_or_config_is_named(self):
+        """(review M2) Unraid reads an element's first copy and CA's reading makes a list of them: a generated element,
+        or a Config, that's there twice is named, and writing doesn't choose between the copies."""
+        for change, said in (
+                (lambda t: t.replace("</Overview>\n", "</Overview>\n  <Overview>Hand-written second overview</Overview>\n", 1),
+                 "deploy/unraid/sanguity.xml: Overview is there 2 times (keep one)"),
+                (lambda t: t.replace("<Support>", "<Support>https://example.org/support</Support>\n  <Support>", 1),
+                 "deploy/unraid/sanguity.xml: Support is there 2 times (keep one)"),
+                (lambda t: re.sub(r'(\n  <Config Name="Time zone"[^\n]*)', r"\1\1", t, count=1),
+                 "deploy/unraid/sanguity.xml: Config TZ is there 2 times (keep one)")):
+            with self.subTest(said):
+                tmp = self.tree()
+                self.edit(tmp, UNRAID, change)
+                before = read(tmp, UNRAID)
+                self.assertNotEqual(before, read(ROOT, UNRAID))
+                got = self.s.check(tmp)
+                self.assertEqual(got, [said])
+                self.assertEqual(self.s.write(tmp), ([], got))
+                self.assertEqual(read(tmp, UNRAID), before)
+
     def test_a_config_without_words_is_named(self):
         tmp = self.tree()
         self.edit(tmp, UNRAID, lambda t: t.replace("</Container>", '  <Config Name="N" Target="NEW_VAR" Default="" Mode="" '
