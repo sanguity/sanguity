@@ -64,10 +64,10 @@ function linkRec(x) {
     const ts = m.spans.length ? Math.min(...m.spans.map(s => s.ts)) : NaN;
     return rec(m.name, ts, "med", LINK_KINDS.med, () => openMedication(m), m.own.prescriber || "");
   }
-  if (type === "appeal") {   // (#1673) an appeal of a claim: its own drawer (appeals.js), dated by its claim
+  if (type === "appeal") {   // (#1673) an appeal of a claim: its own drawer (appeals.js), dated by its claim; (claim appeals 3) a dispute by its bill
     const a = typeof aplById === "function" ? aplById(id) : null, c = a && a.claim != null ? byId.get(a.claim) : null;
-    return a ? rec(`Appeal: ${aplTitle(a)} · ${APL_STATUS[a.status]}`, c ? c.ts : dayTs(a.filed || a.denied || zToday()), "claim",
-      LINK_KINDS.appeal, () => openAppeal(id), aplProvider(a.claim)) : null;
+    return a ? rec(`Appeal: ${aplTitle(a)} · ${APL_STATUS[a.status]}`, c ? c.ts : (b => b ? dayTs(b.service) : dayTs(a.filed || a.denied || zToday()))(aplBill(a)),
+      "claim", LINK_KINDS.appeal, () => openAppeal(id), aplWho(a)) : null;
   }
   const oop = DATA.oop || {};
   if (type === "bill") {

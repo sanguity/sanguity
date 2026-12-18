@@ -52,9 +52,9 @@ const WHAT = {
   labmap: d => ({add: "matched a lab name to a test", keep: "kept a lab name as its own test", change: "changed a lab name match", check: "kept a lab name match to check",
     remove: "removed a lab name match", undo: "undid a change to a lab name match"}[d.change] || "changed a lab name match") + (d.moved ? `, moving ${d.moved} saved result${d.moved === 1 ? "" : "s"}` : ""),
   undo: d => `undid an import${d.label ? ` (${d.label})` : ""}, removing what it brought`,
-  edit: d => d.action === "cost" && d.of === "appeal" && d.change === "show" ? (d.others   // claim appeals 2
-      ? "ended other people's choice to show an appeal of a claim's words in their calendar feeds" : "chose what their own calendar feed says of an appeal of a claim") :
-    d.action === "cost" && d.change ? `${{add: "added", change: "changed", remove: "removed"}[d.change] || "changed"} ${d.of === "appeal" ? "an appeal of a claim" : `${d.of === "bill" ? "a bill" : "a plan year"} on Costs`}` :   // #1127, #1128; #1673
+  edit: d => d.action === "cost" && (d.of === "appeal" || d.of === "dispute") && d.change === "show" ? (w => d.others   // claim appeals 2, 3
+      ? `ended other people's choice to show ${w}'s words in their calendar feeds` : `chose what their own calendar feed says of ${w}`)(d.of === "dispute" ? "a dispute of a bill" : "an appeal of a claim") :
+    d.action === "cost" && d.change ? `${{add: "added", change: "changed", remove: "removed"}[d.change] || "changed"} ${d.of === "appeal" ? "an appeal of a claim" : d.of === "dispute" ? "a dispute of a bill" : `${d.of === "bill" ? "a bill" : "a plan year"} on Costs`}` :   // #1127, #1128; #1673
     d.action === "cost" ? `marked ${d.of === "claim" ? "a claim's share" : "an out-of-pocket payment"}` + [   // #55
       "hsa" in d && (d.hsa ? ` as paid with an ${d.hsa}` : d.hsa === "" ? " as paid with neither an HSA nor an FSA" : " to be tagged from what it says"),
       "claim" in d && ({claim: " as paying a claim", none: " as paying no claim"}[d.claim] || " to be matched again"),

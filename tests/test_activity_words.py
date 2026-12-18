@@ -202,6 +202,13 @@ class Words(unittest.TestCase):
         o = {"action": "edit", "detail": {"action": "cost", "of": "appeal", "change": "show", "others": True}}   # an owner's end of the others'
         self.assertEqual(words([o]), ["ended other people's choice to show an appeal of a claim's words in their calendar feeds"])
 
+    def test_a_dispute_of_a_bill(self):   # claim appeals 3 (#1673): what was done, never its bill, amount or note
+        c = lambda ch, **m: {"action": "edit", "detail": {"action": "cost", "of": "dispute", "change": ch, **m}}   # noqa: E731
+        self.assertEqual(words([c("add"), c("change"), c("remove"), c("show"), c("show", others=True)]),
+                         ["added a dispute of a bill", "changed a dispute of a bill", "removed a dispute of a bill",
+                          "chose what their own calendar feed says of a dispute of a bill",
+                          "ended other people's choice to show a dispute of a bill's words in their calendar feeds"])
+
     def test_not_the_same_visit(self):   # needs-a-look 3 (#1671): the older record's title, as an edit's
         e = lambda **x: {"action": "edit", "detail": x}   # noqa: E731
         self.assertEqual(words([e(action="not_same_visit", title="Oncology follow-up (fictional)"),

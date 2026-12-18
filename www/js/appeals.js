@@ -202,8 +202,12 @@ const aplProvider = claimId => {
   const e = claimId != null ? byId.get(claimId) : null;
   return String(aplCost(e)?.prov || DATA?.details?.[claimId]?.provider || "").trim();
 };
-/* "First appeal of Lakeside Clinic", or "… of a claim" when its claim isn't in the records */
-const aplTitle = a => `${aplLevel(a)} of ${aplProvider(a.claim) || "a claim"}`;
+/* (claim appeals 3) who the record is from: its claim's provider, or a dispute's bill's ("" once the bill is removed) */
+const aplWho = a => aplIsBill(a) ? String(aplBill(a)?.provider || "").trim() : aplProvider(a.claim);
+/* "First appeal of Lakeside Clinic", or "… of a claim" when its claim isn't in the records; (claim appeals 3) "Dispute of
+   the bill from Lakeside Clinic", or "Dispute of a bill" once its bill is removed */
+const aplTitle = a => aplIsBill(a) ? (aplWho(a) ? `Dispute of the bill from ${aplWho(a)}` : "Dispute of a bill")
+  : `${aplLevel(a)} of ${aplProvider(a.claim) || "a claim"}`;
 /* the date line and the rule that gave it: [p.apl-due, p.hint.apl-why], none without a date */
 function aplDueParts(a) {
   const d = aplDueLine(a);
@@ -231,32 +235,37 @@ function aplClaimPart(e, d) {
 }
 /* an appeal's own drawer: its date and the rule's why, its facts, Open the claim (while it's in the records), for owners
    and editors Change… and Next level… (a decided one with a level after it, its claim here), the documents linked to
-   it with Attach a document (doc-links.js recDocsPart), and what the dates are */
+   it with Attach a document (doc-links.js recDocsPart), and what the dates are. (claim appeals 3) A dispute's: its bill
+   (while it's here), the provider's reference, Next level… while its bill is here, no Draft a letter (Ruling 8) */
 function openAppeal(id) {
   if (drawerHeld(openAppeal, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
   const a = aplById(id);
   if (!a) return closeDrawer();
   state.selEv = null;
-  const c = a.claim != null ? byId.get(a.claim) || null : null, edit = canEdit();
-  const body = drawerHead("claim", aplTitle(a), "Appeal of a claim" + (c ? " · " + fmtD(c.ts) : ""), null, c ? [c.ts] : []);
+  const bill = aplIsBill(a), bl = aplBill(a), c = !bill && a.claim != null ? byId.get(a.claim) || null : null, edit = canEdit();
+  const body = drawerHead("claim", aplTitle(a), bill ? "Dispute of a bill" + (bl ? " · " + fmtD(dayTs(bl.service)) : "")
+    : "Appeal of a claim" + (c ? " · " + fmtD(c.ts) : ""), null, c ? [c.ts] : []);
   drawerStill = () => !!aplById(id);
   const feed = !ME?.demo;   // (claim appeals 2: the demo serves no calendar feed, calendar.ics is HIDDEN there)
   const due = a.due, longer = due?.what === "decide" && a.rule === "ma" && (a.level === "plan" || a.level === "ire") && (a.care === "before" || a.care === "after");
   const hearing = ["alj", "court"].includes(a.level) || due?.what === "next" && ["alj", "court"].includes(a.next_level);
   body.append(...present(...aplDueParts(a), longer ? el("p", {class: "hint", text: APL_LONGER}) : null,
-    drawerFacts([["Status", aplStatusWords(a)], ["Deadlines by", APL_RULES[a.rule]], ["The care", APL_CARE[a.rule]?.[a.care] || ""],
-      feed ? ["In the calendar feed", aplNotInFeed(a, DATA.appeals) || wordsFeed(a, aplFeedWords(a, aplProvider(a.claim)), APL_FEED_GENERIC)] : null], "facts"),
-    drawerFacts([["In question", a.amount != null ? usd2(a.amount) : ""], ["Plan's reference", a.ref], ["Note", a.note], ["Added by", a.by || ""]]),
+    drawerFacts([["Status", aplStatusWords(a)], ["Deadlines by", (bill ? APL_BILL_RULES : APL_RULES)[a.rule]], ["The care", bill ? "" : APL_CARE[a.rule]?.[a.care] || ""],
+      bill && bl ? ["The bill", `${bl.provider}, ${fmtD(dayTs(bl.service))} · ${usd2(bl.amount)}`] : null,
+      feed ? ["In the calendar feed", aplNotInFeed(a, DATA.appeals) || wordsFeed(a, aplFeedWords(a, aplWho(a)), APL_FEED_GENERIC)] : null], "facts"),
+    drawerFacts([["In question", a.amount != null ? usd2(a.amount) : ""], [bill ? "Provider's reference" : "Plan's reference", a.ref], ["Note", a.note],
+      ["Added by", a.by || ""]]),
     ...(feed ? aplShowPart(a) : []),   // (#1194, claim appeals 2) Show its words, each person's own
     hearing ? el("p", {class: "hint", text: APL_AMOUNT_NOTE}) : null,
-    c ? null : el("p", {class: "hint", text: "Its claim isn't in the records now."}),
+    bill ? (bl ? null : el("p", {class: "hint", text: "Its bill was removed."})) : c ? null : el("p", {class: "hint", text: "Its claim isn't in the records now."}),
     drawerActs(c ? goBtn("Open the claim", () => drawerGuard(() => openEvent(byId.get(a.claim)))) : null,
       edit ? goBtn("Change…", () => aplForm(aplById(id))) : null,
-      edit && c && a.next_level ? goBtn("Next level…", () => aplForm(null, {next: aplById(id)})) : null,
-      goBtn("Draft a letter", () => aplLetterView(id))),   // (claim appeals 2) every member's: it writes nothing
+      edit && (bill ? bl : c) && a.next_level ? goBtn("Next level…", () => aplForm(null, {next: aplById(id)})) : null,
+      bill ? null : goBtn("Draft a letter", () => aplLetterView(id))),   // (claim appeals 2) every member's: it writes nothing; (claim appeals 3) a claim's alone
     // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
     ...(recDocsPart({type: "appeal", id}, {day: a.filed || a.denied || "", again: () => aplById(id) && openAppeal(id)})?.part || []),
-    el("p", {class: "hint apl-hint", text: "Your own record of this appeal. The dates come only from the rule you picked."})));
+    el("p", {class: "hint apl-hint", text: bill ? "Your own record of this dispute. Any dates come only from the days you gave."
+      : "Your own record of this appeal. The dates come only from the rule you picked."})));
   showDrawer();
 }
 
@@ -311,7 +320,7 @@ async function aplLetterView(id) {
 /* ---------------------------------------------------------------- the form: Appeal this claim…, Change…, Next level… */
 // a refusal's words (appeals.py check) -> the field they name, focused: the first that matches, in this order
 const APL_FIELD_OF = [[/^The status/, "#aplStatus"], [/^(The|Give the) decision's date/, "#aplDecided"], [/^(The|Give the) day it was sent/, "#aplFiled"],
-  [/^(The|Give the) denial notice/, "#aplDenied"], [/^Say what was decided|^The outcome/, "#aplOutcome"], [/^The amount/, "#aplAmount"],
+  [/^(The|Give the) denial notice/, "#aplDenied"], [/^(The|Give the) bill's date/, "#aplDenied"], [/^Say what was decided|^The outcome/, "#aplOutcome"], [/^The amount/, "#aplAmount"],
   [/^The plan's reference/, "#aplRef"], [/^The note/, "#aplNote"], [/^Give your own days/, "#aplDaysFile"], [/^Pick a level/, "aplLevel"],
   [/^Pick (what the care|a choice of care)|choice of care\.$/, "aplCare"], [/^Pick the rules/, "#aplRule"]];
 /* the form, in the drawer. a: the appeal changed (Change…); else a new one, o: {claim: its claim's event id} (Appeal
@@ -319,15 +328,21 @@ const APL_FIELD_OF = [[/^The status/, "#aplStatus"], [/^(The|Give the) decision'
    it's saved, back: the event id of the drawer it came from} (Link to an appeal…). A new one's rule is the card's of
    the claim's insurer (aplRuleFrom: GET …/insurance, once, as it opens); Next level…'s from the one before
    (aplNextBody). A refusal says the server's words, focus on the field they name (APL_FIELD_OF); a rule switched draws
-   the levels and care again, keeping those the new rule has, says so, and leaves focus on the menu */
+   the levels and care again, keeping those the new rule has, says so, and leaves focus on the menu. (claim appeals 3)
+   A dispute of a bill: {bill: its id} (Dispute this bill…, costs.js), a dispute's Change… and Next level…; its rules
+   APL_BILL_RULES (No dates first, read from no card), its levels the billing office's then an independent process, no
+   care, the bill's amount in question; saved, its own drawer (a bill has none), Cancel on a new one closing the drawer */
 async function aplForm(a, o = {}) {
   if (drawerHeld(aplForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
-  const next = o.next || null, claimId = a ? a.claim : next ? next.claim : o.claim;
+  const next = o.next || null, bill = a ? aplIsBill(a) : next ? aplIsBill(next) : o.bill != null;
+  const billId = bill ? (a || next)?.bill ?? o.bill : null, claimId = bill ? null : a ? a.claim : next ? next.claim : o.claim;
   const e = claimId != null ? byId.get(claimId) || null : null;
-  if (!a && !e) return;   // (a new one: of a claim the records have)
+  const bl = bill ? (DATA.oop?.bills || []).find(x => x.id === billId) || null : null;
+  if (!a && !(bill ? bl : e)) return;   // (a new one: of a claim the records have, or a bill here)
   let f, from = null;
   if (a) f = a;
   else if (next) f = aplNextBody(next);
+  else if (bill) f = {of: "bill", bill: billId, rule: "none", status: "drafting", amount: bl.amount};
   else {
     const at = drawerNow(), pid = PROFILE.id;
     let plans = [];
@@ -338,9 +353,13 @@ async function aplForm(a, o = {}) {
     f = {claim: claimId, rule: from.rule, status: "drafting", amount: cost?.owe > 0 ? cost.owe : null};
   }
   const cost = aplCost(e), share = typeof cost?.owe === "number" ? ` · ${usd2(cost.owe)} your share` : "";
-  const body = drawerHead("claim", a ? "Change the appeal" : next ? "Next level" : "Appeal this claim",
-    e ? `Appeal of ${aplProvider(claimId) || "a claim"} · ${fmtD(e.ts)}${share}` : aplTitle(a), null, e ? [e.ts] : []);
-  drawerStill = a ? () => !!aplById(a.id) : () => !!byId.get(claimId);
+  const body = drawerHead("claim", a ? (bill ? "Change the dispute" : "Change the appeal") : next ? "Next level" : bill ? "Dispute this bill" : "Appeal this claim",
+    bill ? (bl ? `Dispute of the bill from ${bl.provider} · ${fmtD(dayTs(bl.service))} · ${usd2(bl.amount)} billed` : aplTitle(a))
+      : e ? `Appeal of ${aplProvider(claimId) || "a claim"} · ${fmtD(e.ts)}${share}` : aplTitle(a), null, e ? [e.ts] : []);
+  drawerStill = a ? () => !!aplById(a.id) : bill ? () => (DATA.oop?.bills || []).some(x => x.id === billId) : () => !!byId.get(claimId);
+  // (claim appeals 3) the rules, levels, care and notes of what it's of
+  const rules = bill ? APL_BILL_RULES : APL_RULES, levelsOf = r => bill ? APL_BILL_LEVELS : APL_LEVELS[r], careOf = r => bill ? {} : APL_CARE[r];
+  const noteOf = r => (bill ? APL_BILL_NOTE : APL_NOTE)[r] || "";
   const msg = el("p", {class: "hint edit-msg", id: "aplMsg", role: "status"});
   const field = (input, label) => el("div", {class: "jfield"}, el("label", {for: input.id}, ...[].concat(label)), input);
   const pick = (id, opts, v) => { const s = el("select", {id}, ...Object.entries(opts).map(([k, t]) => el("option", {value: k, text: t}))); s.value = v; return s; };
@@ -348,7 +367,7 @@ async function aplForm(a, o = {}) {
   const own = (id, v) => el("input", {type: "number", id, min: 1, max: 365, step: 1, inputmode: "numeric", value: v ?? ""});
   const text = (id, v, max) => el("input", {type: "text", id, maxlength: max, autocomplete: "off", value: v ?? ""});
   const fromHint = from?.card ? el("span", {class: "hint apl-from", text: `(from the ${from.card} card)`}) : null;
-  const rule = pick("aplRule", APL_RULES, APL_RULES[f.rule] ? f.rule : "aca");
+  const rule = pick("aplRule", rules, rules[f.rule] ? f.rule : bill ? "none" : "aca");
   const note = el("p", {class: "hint apl-rule-note"});
   const fileIn = own("aplDaysFile", f.days?.file), decideIn = own("aplDaysDecide", f.days?.decide);
   const days = el("div", {class: "apl-days"}, field(fileIn, "File within (days)"), field(decideIn, "Decide within (days)"));
@@ -372,16 +391,16 @@ async function aplForm(a, o = {}) {
   };
   const level = () => {   // the date the appeal starts from, and the minimum amount at a hearing or a court
     const lv = picked(levelSet);
-    deniedLabel.textContent = aplNoticeLabel(rule.value, lv);
-    amountNote.hidden = !["alj", "court"].includes(lv);
+    deniedLabel.textContent = aplNoticeLabel(rule.value, lv, bill ? "bill" : "claim");
+    amountNote.hidden = bill || !["alj", "court"].includes(lv);
   };
   const ruled = keep => {   // the rule's levels, care, own days and note
     const r = rule.value;
-    radios(levelSet, "aplLevel", "Level", APL_LEVELS[r], keep.level);
-    radios(careSet, "aplCare", "The care", APL_CARE[r], keep.care);
+    radios(levelSet, "aplLevel", "Level", levelsOf(r), keep.level);
+    radios(careSet, "aplCare", "The care", careOf(r), keep.care);
     days.hidden = r !== "other";
-    note.textContent = APL_NOTE[r] || "";
-    note.hidden = !APL_NOTE[r];
+    note.textContent = noteOf(r);
+    note.hidden = !noteOf(r);
     if (fromHint) fromHint.hidden = r !== from.rule;
     level();
   };
@@ -392,10 +411,11 @@ async function aplForm(a, o = {}) {
   status.onchange = decidedNow;
   rule.onchange = () => {
     ruled({level: picked(levelSet), care: picked(careSet)});
-    announce(`The level and care choices now follow ${APL_RULES[rule.value]}.`);   // (focus stays on the menu)
+    announce(bill ? `The level choices now follow ${APL_BILL_RULES[rule.value]}.` : `The level and care choices now follow ${APL_RULES[rule.value]}.`);   // (focus stays on the menu)
   };
   const back = () => {   // where it came from
     if (a || next) return openAppeal((a || next).id);
+    if (bill) return closeDrawer();   // (a new dispute: its bill has no drawer)
     const x = byId.get(o.back ?? claimId);
     return x ? openEvent(x) : closeDrawer();
   };
@@ -403,24 +423,24 @@ async function aplForm(a, o = {}) {
     field(rule, ["Deadlines by", fromHint ? " " : null, fromHint]), note, days, levelSet,
     el("div", {class: "jwhen"}, field(status, "Status"), outcomeRow),
     el("div", {class: "jwhen"}, el("div", {class: "jfield"}, deniedLabel, denied), field(filed, "Sent"), decidedRow),
-    careSet, field(amount, "In question"), amountNote, field(ref, "Plan's reference"), field(words, "Note"),
+    careSet, field(amount, "In question"), amountNote, field(ref, bill ? "Provider's reference" : "Plan's reference"), field(words, "Note"),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: "Save"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); back(); }}),   // (Cancel: what's typed is given up, drawer.js)
-      a ? el("button", {class: "btn needs-server", type: "button", text: "Remove this appeal", onclick: () => aplRemove(a, msg)}) : null), msg);
+      a ? el("button", {class: "btn needs-server", type: "button", text: bill ? "Remove this dispute" : "Remove this appeal", onclick: () => aplRemove(a, msg)}) : null), msg);
   form.onsubmit = async ev => {
     ev.preventDefault();
     const r = rule.value, st = status.value;
     const bad = r === "other" ? [fileIn, decideIn].find(x => x.value.trim() !== "" && !Number.isInteger(Number(x.value))) : null;
     if (bad) { sayIn(msg, "Give your own days as whole numbers from 1 to 365.", true); bad.focus(); return; }
     const n = x => x.value.trim() === "" ? null : Number(x.value);
-    const out = {rule: r, level: picked(levelSet), status: st, care: Object.keys(APL_CARE[r]).length ? picked(careSet) : null,
+    const out = {rule: r, level: picked(levelSet), status: st, care: Object.keys(careOf(r)).length ? picked(careSet) : null,
       days: r === "other" ? {file: n(fileIn), decide: n(decideIn)} : null, outcome: st === "decided" ? outcome.value || null : null,
       denied: denied.value || null, filed: filed.value || null, decided: st === "decided" ? decided.value || null : null,
       prev: a ? a.prev ?? null : next ? next.id : null, amount: amount.value.trim() || null, ref: ref.value.trim() || null,
       note: words.value.trim() || null,
-      ...(a ? {was: a.rev} : {claim: claimId, ...(o.doc ? {links: [{doc: o.doc}]} : {})})};   // (#1563) a change refused when someone saved it since
+      ...(a ? {was: a.rev} : bill ? {of: "bill", bill: billId} : {claim: claimId, ...(o.doc ? {links: [{doc: o.doc}]} : {})})};   // (#1563) a change refused when someone saved it since
     const at = drawerNow(), j = await ownSend(a ? "PUT" : "POST", a ? `appeals/${a.id}` : "appeals", out, msg,
-      a && (() => aplById(a.id) ? aplForm(aplById(a.id)) : closeDrawer()), "Couldn't save the appeal");
+      a && (() => aplById(a.id) ? aplForm(aplById(a.id)) : closeDrawer()), bill ? "Couldn't save the dispute" : "Couldn't save the appeal");
     if (!j) {
       const said = msg.textContent, to = APL_FIELD_OF.find(([re]) => re.test(said))?.[1];
       const x = !to ? null : to.startsWith("#") ? form.querySelector(to) : form.querySelector(`input[name=${to}]:checked`) || form.querySelector(`input[name=${to}]`);
@@ -429,25 +449,29 @@ async function aplForm(a, o = {}) {
     }
     if (drawerSaved(form, at)) {   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
       if (a) openAppeal(a.id);
+      else if (bill) openAppeal(j.id);   // (claim appeals 3) a new dispute: its own drawer
       else { const x = byId.get(o.back ?? claimId) || byId.get(claimId); if (x) openEvent(x); else closeDrawer(); }
     }
-    announce(a ? "Saved." : "Appeal added.");
+    announce(a ? "Saved." : bill ? "Dispute added." : "Appeal added.");
   };
   body.append(form);
   showDrawer();
   rule.focus({preventScroll: true});
 }
 /* Remove this appeal (Change…'s): its letters' links go with it, the documents stay; Undo, while its claim is in the
-   records, adds it again with them (a new id: the level after it no longer names it as the one before) */
+   records (a dispute's: while its bill is here), adds it again with them (a new id: the level after it no longer names
+   it as the one before) */
 async function aplRemove(a, msg = null) {
   const j = await ownSend("DELETE", `appeals/${a.id}`, null, msg);
   if (!j) return;
   if (msg) drawerForget(msg);   // (removed: what's typed in its form goes with it)
   closeDrawer();
-  const claim = a.claim, was = j.removed || {};
-  const t = toast("Removed the appeal.", claim != null && byId.get(claim) ? {action: "Undo", onAction: async () => {
-    const back = await ownSend("POST", "appeals", {...was, prev: was.prev != null && aplById(was.prev) ? was.prev : null, claim, links: j.links || []});   // (#1897) its documents linked again
-    if (back) { openAppeal(back.id); announce("The appeal is back."); }
+  const bill = aplIsBill(a), claim = a.claim, was = j.removed || {};   // (claim appeals 3: a dispute's removed carries its of and bill)
+  const here = bill ? !!aplBill(a) : claim != null && !!byId.get(claim);
+  const t = toast(bill ? "Removed the dispute." : "Removed the appeal.", here ? {action: "Undo", onAction: async () => {
+    const back = await ownSend("POST", "appeals", {...was, prev: was.prev != null && aplById(was.prev) ? was.prev : null, ...(bill ? {} : {claim}),
+      links: j.links || []});   // (#1897) its documents linked again
+    if (back) { openAppeal(back.id); announce(bill ? "The dispute is back." : "The appeal is back."); }
   }} : undefined);
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }
@@ -460,7 +484,8 @@ function aplPicker({doc}) {
   const linked = docList?.docs?.find(d => d.doc === doc)?.links || [], words = (...xs) => xs.filter(Boolean).join(" ").toLowerCase();
   const appeals = (DATA?.appeals || []).filter(a => !linked.some(l => l.type === "appeal" && l.id === a.id)).map(a => {
     const c = a.claim != null ? byId.get(a.claim) : null, title = aplTitle(a), meta = aplStatusLine(a);
-    return {v: {type: "appeal", id: a.id}, k: "claim", title, meta, _w: words(title, meta, c ? linkDateWords(c.ts) : "")};
+    return {v: {type: "appeal", id: a.id}, k: "claim", title, meta, _w: words(title, meta, c ? linkDateWords(c.ts) : "",
+      (b => b ? linkDateWords(dayTs(b.service)) : "")(aplBill(a)))};   // (claim appeals 3) a dispute's bill's day
   });
   const seen = new Set(), claims = [];
   for (const c of DATA?.costs || []) {
