@@ -1411,6 +1411,54 @@ def demo_appeals_costs_check(browser, base, cookies, check):
     pg.context.close()
 
 
+def demo_bill_dispute_check(browser, base, cookies, check):
+    """(#1673, claim appeals 3) The demo's dispute of the hospital stay's bill: on Costs → Payments and bills that bill's
+    heading ends with “Dispute: partly approved” and it offers Open the dispute (no Dispute this bill…: the demo writes
+    nothing); there's no Bill disputes card (nothing open, no bill gone); the dispute's drawer names the bill's provider,
+    says Decided … · Partly approved, No dates and its reference, with no Next level… and no In the calendar feed, and no
+    should, must or deadline. axe; no script error, nothing refused."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/index.html#overview")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.some(a => a.ref === 'EX-BD-3310')")
+    dsp = pg.evaluate("DATA.appeals.find(a => a.ref === 'EX-BD-3310') || null")
+    bill = pg.evaluate("id => (DATA.oop?.bills || []).find(b => b.id === id) || null", dsp and dsp["bill"])
+
+    def axe2(label):   # light and dark
+        out = []
+        for theme in ("light", "dark"):
+            pg.emulate_media(color_scheme=theme)
+            pg.wait_for_timeout(150)
+            out += axe_check(pg, f"{label}, {theme}")[0]
+        pg.emulate_media(color_scheme="light")
+        return out
+    pg.evaluate("() => { applyPreset('all'); costState.view = 'paid'; switchTab('costs'); renderCosts(); }")
+    demo_until(pg, "!!document.getElementById('billCard')")
+    sect = pg.evaluate("""id => { const s = document.getElementById('bill-' + id); return s && {chip: s.querySelector('h4 .badge.apl-badge')?.textContent ?? null,
+        btns: [...s.querySelectorAll(':scope > .btns button')].map(b => b.textContent.trim())}; }""", dsp and dsp["bill"])
+    card = pg.evaluate("!!document.getElementById('aplBillCard')")
+    serious = axe2("demo: Payments and bills with a disputed bill (#1673, claim appeals 3)")
+    check("demo (#1673, claim appeals 3): on Costs → Payments and bills the hospital stay's bill (its dispute's) ends with “Dispute: partly "
+          "approved” and offers Open the dispute, not Dispute this bill…; no Bill disputes card (nothing open, no bill gone)",
+          dsp and bill and sect and sect["chip"] == "Dispute: partly approved" and "Open the dispute" in sect["btns"]
+          and "Dispute this bill…" not in sect["btns"] and card is False, [dsp and dsp["bill"], bill, sect, card])
+    pg.locator(f"#bill-{dsp['bill'] if dsp else 0} > .btns button", has_text="Open the dispute").first.click()
+    demo_until(pg, "document.getElementById('dtitle').textContent.startsWith('Dispute of ') && !!document.querySelector('#dbody .apl-hint')")
+    got = pg.evaluate("""() => ({title: document.getElementById('dtitle').textContent,
+        facts: Object.fromEntries([...document.querySelectorAll('#dbody dl dt')].map(d => [d.textContent, d.nextElementSibling?.textContent ?? ''])),
+        acts: [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent.trim()), text: document.getElementById('dbody').innerText})""")
+    serious += axe2("demo: a dispute's drawer (#1673, claim appeals 3)")
+    check("…its Open the dispute: “Dispute of the bill from <its provider>”, Status “Decided … · Partly approved”, Deadlines by No dates, its "
+          "Provider's reference, no Next level… and no In the calendar feed; no should, must or deadline",
+          bill and got["title"] == f"Dispute of the bill from {bill['provider']}"
+          and re.fullmatch(r"Decided .+ · Partly approved", got["facts"].get("Status") or "") is not None
+          and got["facts"].get("Deadlines by") == "No dates" and got["facts"].get("Provider's reference") == "EX-BD-3310"
+          and "Next level…" not in got["acts"] and "In the calendar feed" not in got["facts"] and apl_words_ok(got["text"], 1), got)
+    check("…axe finds nothing serious there, light and dark", not serious, serious)
+    refused = [h for h in seen["http"] if not (h[0] != "GET" and h[2] == 403)]
+    check("…no script error, no read refused", not seen["errors"] and not refused, seen)
+    pg.context.close()
+
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
 EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
 # each shown tab of an empty profile, and the next steps its empty state offers
@@ -6014,6 +6062,351 @@ def appeals_costs_check(browser, base, cookies, check):
         sdb.close()
     return errs
 
+
+def appeals_bills_check(browser, base, cookies, check):
+    """(#1673, claim appeals 3) Disputes of providers' bills on Costs, as the owner whose cookies are given, on profile 1,
+    with two bills of its own (Riverside Clinic 3673 (fictional), Harbor Lab 3673 (fictional)) and a decided dispute of
+    the second: each disputed bill's chip after its heading, Open the dispute and Dispute this bill… among its buttons
+    (Remove last); the form with the dispute's own rules (No dates, Your own days) and levels, a refusal with focus on its
+    field, saved as one POST of a bill (no claim) and opening the dispute's drawer; the Bill disputes card right after the
+    bills, its fold; the Summary's line; Next level…; a removed bill's dispute still listed, changed and removed with no
+    Undo; no should, must or deadline; a viewer (lee3673); 320 px and 44 px; axe light and dark. Everything it made goes
+    in finally: the bills, the disputes, links, activity and the viewer. Returns script errors."""
+    import datetime as dtC, json as jsonC
+    from server import db as dbmC, security as secC
+    V, VPW = "lee3673", "a fictional viewer passphrase 3673"
+    PA, PB = "Riverside Clinic 3673 (fictional)", "Harbor Lab 3673 (fictional)"
+    errs, made = [], {"uid": None}
+    sdb = dbmC.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "cost_bills", "doc_links")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    FORM = "#dbody form.apl-form"
+    said = lambda p=pg: p.evaluate("document.getElementById('sgStatus')?.textContent || ''")   # noqa: E731
+    msg = lambda: js("document.getElementById('aplMsg')?.textContent || ''")   # noqa: E731
+    focus_id = lambda p=pg: p.evaluate("document.activeElement?.id || document.activeElement?.tagName")   # noqa: E731
+    posts = []
+    pg.on("request", lambda r: posts.append(jsonC.loads(r.post_data or "null")) if r.method == "POST" and re.search(r"/api/profiles/1/appeals$", r.url) else None)
+
+    def booted(p):   # the page loaded anew
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#timeline")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+
+    def paid(p):   # Costs → Payments and bills, every bill on file
+        p.evaluate("() => { closeDrawer(); applyPreset('all'); costState.view = 'paid'; switchTab('costs'); renderCosts(); }")
+        p.wait_for_function("!!document.getElementById('billCard')", timeout=10000)
+
+    BILL = """id => { const s = document.getElementById('bill-' + id), h = s?.querySelector('h4');
+        return s && {h4: h.textContent, chip: h.querySelector('.badge.apl-badge')?.textContent ?? null,
+          btns: [...s.querySelectorAll(':scope > .btns button')].map(b => b.textContent.trim())}; }"""
+    BCARD = """() => { const c = document.getElementById('aplBillCard'), f = c?.querySelector('details.apl-fold');
+        return c && {after: document.getElementById('billCard')?.nextElementSibling === c, side: !!c.closest('.cost-side'),
+          head: c.querySelector('h3')?.textContent, hint: c.querySelector(':scope > p.hint')?.textContent,
+          open: [...c.querySelectorAll(':scope > .apl-lines .apl-line')].map(b => b.textContent), fold: f?.querySelector('summary')?.textContent ?? null,
+          folded: f ? !f.open : null, rest: [...(f?.querySelectorAll('.apl-line') || [])].map(b => b.textContent)}; }"""
+    FACTS = "() => Object.fromEntries([...document.querySelectorAll('#dbody dl dt')].map(d => [d.textContent, d.nextElementSibling?.textContent ?? '']))"
+    DRAWER = """() => ({title: document.getElementById('dtitle').textContent, sub: document.getElementById('dsub').textContent,
+        due: document.querySelector('#dbody .apl-due')?.textContent ?? null, why: document.querySelector('#dbody .apl-why')?.textContent ?? null,
+        acts: [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent.trim()),
+        hints: [...document.querySelectorAll('#dbody p.hint')].map(p => p.textContent), last: document.querySelector('#dbody .apl-hint')?.textContent ?? null})"""
+
+    def bill_btn(p, bid, text):
+        p.locator(f"#bill-{bid} > .btns button", has_text=text).first.click()
+
+    def dispute_open(p):   # its own drawer drawn
+        p.wait_for_function("document.getElementById('dtitle').textContent.startsWith('Dispute of ') && !!document.querySelector('#dbody .apl-hint')", timeout=10000)
+
+    def form_open(title):
+        pg.wait_for_function(f"document.getElementById('dtitle').textContent === {jsonC.dumps(title)} && !!document.querySelector('{FORM} #aplRule')", timeout=10000)
+
+    def save():
+        pg.click(f"{FORM} button[type=submit]")
+
+    def axe2(p, label):
+        out = []
+        for theme in ("light", "dark"):
+            p.emulate_media(color_scheme=theme)
+            p.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+            p.wait_for_timeout(150)
+            out += axe_check(p, f"{label}, {theme}")[0]
+        p.evaluate("delete document.documentElement.dataset.theme")
+        p.emulate_media(color_scheme=None)
+        return out
+
+    try:
+        booted(pg)
+        today = dtC.date.fromisoformat(js("zToday()"))
+        D = lambda n: (today + dtC.timedelta(days=n)).isoformat()   # noqa: E731
+        day = lambda iso: js("d => fmtD(dayTs(d))", iso)   # noqa: E731
+        post = """async ([path, body]) => { const r = await api(path, {method: 'POST', body: JSON.stringify(body)}); const j = await r.json().catch(() => ({}));
+            if (j.records) storeRecords(j.records); return [r.status, j.id ?? null]; }"""
+        got_a = js(post, ["profiles/1/costs/bills", {"service": D(-30), "provider": PA, "amount": "85.00", "claim": 0}])
+        got_b = js(post, ["profiles/1/costs/bills", {"service": D(-45), "provider": PB, "amount": "120.00", "claim": 0}])
+        booted(pg)
+        bids = js("ps => ps.map(p => (DATA.oop?.bills || []).find(b => b.provider === p)?.id ?? null)", [PA, PB])
+        A, B = bids
+        QB = js(post, ["profiles/1/appeals", {"of": "bill", "bill": B, "rule": "other", "days": {"file": 30}, "status": "decided", "denied": D(-44),
+                                               "filed": D(-40), "decided": D(-20), "outcome": "upheld", "amount": "120"}])
+        QB = QB[1] if QB[0] == 201 else None
+        booted(pg)
+        check("Disputes of bills on Costs (#1673, claim appeals 3): this check's two bills typed in and a decided dispute of the second",
+              got_a[0] == 201 and got_b[0] == 201 and A and B and QB, [got_a, got_b, bids, QB])
+
+        # ---- 1. the Bills card: a disputed bill's chip after its heading; Open the dispute and Dispute this bill… before Change and Remove
+        paid(pg)
+        a1, b1 = js(BILL, A), js(BILL, B)
+        check("…Costs → Payments and bills: the bill with no dispute has no chip and the buttons Dispute this bill…, Change, Remove; the disputed "
+              "one's heading ends with “Dispute: upheld”, its buttons Open the dispute, Dispute this bill…, Change, Remove",
+              a1 and b1 and a1["chip"] is None and a1["btns"] == ["Dispute this bill…", "Change", "Remove"]
+              and b1["chip"] == "Dispute: upheld" and b1["chip"] in b1["h4"] and b1["btns"] == ["Open the dispute", "Dispute this bill…", "Change", "Remove"],
+              [a1, b1])
+
+        # ---- 2. the form: Dispute this bill…, its own rules and levels, a refusal, saved as one POST of a bill, its own drawer
+        bill_btn(pg, A, "Dispute this bill…")
+        form_open("Dispute this bill")
+        got = js(f"""() => ({{sub: document.getElementById('dsub').textContent, focus: document.activeElement?.id,
+            rules: [...document.querySelectorAll('#aplRule option')].map(o => o.textContent), rule: document.getElementById('aplRule').value,
+            note: [...document.querySelectorAll('{FORM} .apl-rule-note')].filter(p => p.checkVisibility()).map(p => p.textContent),
+            levels: [...document.querySelectorAll('{FORM} input[name=aplLevel]')].map(r => r.labels[0].textContent.trim()),
+            level: document.querySelector('{FORM} input[name=aplLevel]:checked')?.value, care: document.getElementById('aplCareSet')?.checkVisibility() ?? null,
+            denied: document.querySelector('label[for=aplDenied]')?.textContent, amount: document.getElementById('aplAmount').value,
+            ref: document.querySelector('label[for=aplRef]')?.textContent}})""")
+        check("…Dispute this bill… opens “Dispute this bill”, “Dispute of the bill from Riverside Clinic 3673 (fictional) · <its day> · $85.00 "
+              "billed”, focus on Deadlines by: No dates (chosen) and Your own days, its note, the levels With the provider's billing office "
+              "(checked) and Independent dispute process, no care, “Bill dated”, $85.00 in question, “Provider's reference”",
+              got == {"sub": f"Dispute of the bill from {PA} · {day(D(-30))} · $85.00 billed", "focus": "aplRule", "rules": ["No dates", "Your own days"],
+                      "rule": "none", "note": [js("APL_BILL_NOTE.none")], "levels": ["With the provider's billing office", "Independent dispute process"],
+                      "level": "provider", "care": False, "denied": "Bill dated", "amount": "85.00", "ref": "Provider's reference"}, got)
+        serious = axe2(pg, "the dispute form (#1673, claim appeals 3)")
+        pg.focus("#aplRule")
+        pg.select_option("#aplRule", "other")
+        pg.wait_for_timeout(200)
+        got = [js("document.querySelector('#dbody .apl-days').checkVisibility()"), js("document.querySelector('#dbody .apl-rule-note').checkVisibility()"),
+               said(), focus_id()]
+        check("…Your own days chosen: its days shown, the note gone, “The level choices now follow Your own days.”, focus still on the menu",
+              got == [True, False, "The level choices now follow Your own days.", "aplRule"], got)
+        pg.select_option("#aplStatus", "sent")
+        pg.fill("#aplDenied", D(-30))
+        pg.fill("#aplFiled", D(-31))
+        save()
+        pg.wait_for_function("(document.getElementById('aplMsg')?.textContent || '').length > 0 && !document.getElementById('aplMsg').textContent.startsWith('Saving')", timeout=10000)
+        check("…Save with the day it was sent before the bill's: “The day it was sent is before the bill's date.”, focus on Sent",
+              [msg(), focus_id()] == ["The day it was sent is before the bill's date.", "aplFiled"], [msg(), focus_id()])
+        pg.fill("#aplFiled", D(-20))
+        pg.fill("#aplDaysDecide", "30")
+        pg.fill("#aplRef", "PR-3673")
+        pg.fill("#aplNote", "Fictional note 3673")
+        form_text = js(f"document.querySelector('{FORM}').innerText")
+        posts.clear()
+        save()
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Dispute added.')", timeout=10000)
+        dispute_open(pg)
+        sent = posts[:]
+        dr, facts = js(DRAWER), js(FACTS)
+        drawer_text = js("document.getElementById('dbody').innerText")
+        QA = js("a => (DATA.appeals || []).filter(x => x.of === 'bill' && x.bill === a).map(x => x.id).pop() ?? null", A)
+        check("…Sent 20 days ago, Decide within 30, a reference and a note: one POST of the dispute, of “bill”, that bill, no claim, no care, the "
+              "days {file: null, decide: 30}; “Dispute added.”",
+              len(sent) == 1 and sent[0].get("of") == "bill" and sent[0].get("bill") == A and "claim" not in sent[0] and sent[0].get("care") is None
+              and sent[0].get("days") == {"file": None, "decide": 30} and QA, sent)
+        check("…its own drawer: “Dispute of the bill from Riverside Clinic 3673 (fictional)”, “Decision due by <day>” and “(30 days from when you "
+              "sent it: your own days)”, its facts (Status, Deadlines by Your own days, The bill, In question, Provider's reference, Note; no The "
+              "care), Change… and neither Open the claim nor Draft a letter, the dispute's own hint last",
+              dr["title"] == f"Dispute of the bill from {PA}" and dr["due"] == f"Decision due by {day(D(10))}"
+              and dr["why"] == "(30 days from when you sent it: your own days)"
+              and {k: facts.get(k) for k in ("Status", "Deadlines by", "The bill", "In question", "Provider's reference", "Note")}
+              == {"Status": f"Sent {day(D(-20))}", "Deadlines by": "Your own days", "The bill": f"{PA}, {day(D(-30))} · $85.00", "In question": "$85.00",
+                  "Provider's reference": "PR-3673", "Note": "Fictional note 3673"}
+              and "The care" not in facts and "Change…" in dr["acts"] and not {"Open the claim", "Draft a letter"} & set(dr["acts"])
+              and dr["last"] == "Your own record of this dispute. Any dates come only from the days you gave.", [dr, facts])
+        serious += axe2(pg, "a dispute's drawer (#1673, claim appeals 3)")
+
+        # ---- 3. the chip after it, and Open the dispute
+        paid(pg)
+        a3 = js(BILL, A)
+        bill_btn(pg, A, "Open the dispute")
+        dispute_open(pg)
+        check("…the bill's heading now ends with “Dispute: sent”, and its Open the dispute opens that drawer",
+              a3 and a3["chip"] == "Dispute: sent" and a3["btns"][:2] == ["Open the dispute", "Dispute this bill…"]
+              and js("document.getElementById('dtitle').textContent") == f"Dispute of the bill from {PA}", a3)
+
+        # ---- 4. the Bill disputes card right after the bills: the open ones, the decided folded and kept open as drawn again
+        paid(pg)
+        c4 = js(BCARD)
+        card_text = js("document.getElementById('aplBillCard')?.innerText || ''")
+        pg.click("#aplBillCard details.apl-fold > summary")
+        pg.wait_for_timeout(100)
+        o4 = js(BCARD)
+        js("renderCosts()")
+        r4 = js(BCARD)
+        check("…the Bill disputes card comes right after the Bills in the side column, “Bill disputes” with its hint, its open line “Riverside "
+              "Clinic 3673 (fictional), <its day> · Sent · decision due by <day>”, “Decided (1)” folded",
+              c4 and c4["after"] and c4["side"] and c4["head"] == "Bill disputes" and c4["hint"] == js("APL_BILL_CARD_HINT")
+              and c4["open"] == [f"{PA}, {day(D(-30))} · Sent · decision due by {day(D(10))}"] and c4["fold"] == "Decided (1)" and c4["folded"] is True, c4)
+        check("…opened, its fold reads “Harbor Lab 3673 (fictional), <its day> · Decided · Upheld (the bill stands) · ask for an independent "
+              "dispute review by <day>”, and stays open as Costs is drawn again",
+              o4 and o4["folded"] is False and o4["rest"] == [f"{PB}, {day(D(-45))} · Decided · Upheld (the bill stands) · ask for an independent dispute review by {day(D(10))}"]
+              and r4 and r4["folded"] is False and r4["rest"] == o4["rest"], [o4, r4])
+        pg.locator("#aplBillCard > .apl-lines .apl-line").first.click()
+        dispute_open(pg)
+        t4 = js("document.getElementById('dtitle').textContent")
+        js("() => { closeDrawer(); applyPreset('all'); Object.assign(costState, {q: '', cat: ''}); costState.view = 'claims'; renderCosts(); }")
+        claims_card = js("document.getElementById('aplCard')?.textContent || ''")
+        check("…its open line opens the dispute's drawer; Claims' Appeals card lists no dispute",
+              t4 == f"Dispute of the bill from {PA}" and "3673" not in claims_card, [t4, claims_card])
+
+        # ---- 5. the Summary: its open appeals and disputes of the year, added up (the page's own sum, the server's bill days)
+        js("summaryState.year = null; costState.view = 'summary'; renderCosts(); scrollTo(0, 0)")
+        pg.wait_for_function("!!document.getElementById('sumCard')", timeout=10000)
+        y = js("summaryYears()[1]")
+        s5 = [js("document.getElementById('sumAppeals')?.textContent ?? null"), js("y => aplSumLine(DATA.appeals, DATA.costs, y, DATA.oop.bills) || null", y)]
+        inside = bool(y and y["start"] <= D(-30) <= y["end"])
+        check("…the Summary's line is the open appeals and disputes of the year shown, “Open appeals and disputes: …” while the dispute's bill is in it",
+              s5[0] == s5[1] and (not inside or (s5[0] or "").startswith("Open appeals and disputes: ")), [y and [y["start"], y["end"]], s5])
+
+        # ---- 6. Next level…: the independent dispute process, from the decision's day, its own days; one POST naming the bill and the one before
+        paid(pg)
+        bill_btn(pg, B, "Open the dispute")
+        dispute_open(pg)
+        acts6 = js(DRAWER)["acts"]
+        pg.locator("#dbody .dgo button", has_text="Next level…").first.click()
+        form_open("Next level")
+        got = js(f"""() => ({{level: document.querySelector('{FORM} input[name=aplLevel]:checked')?.value, label: document.querySelector('label[for=aplDenied]')?.textContent,
+            denied: document.getElementById('aplDenied').value, rule: document.getElementById('aplRule').value, file: document.getElementById('aplDaysFile').value}})""")
+        posts.clear()
+        save()
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Dispute added.')", timeout=10000)
+        dispute_open(pg)
+        sent6, dr6 = posts[:], js(DRAWER)
+        check("…the decided dispute offers Next level…: “Next level”, Independent dispute process checked, “Decision you're disputing, dated” the "
+              "decision's day, Your own days, File within 30; saved, one POST of the bill naming the one before, its drawer “File by <day>” and "
+              "“(30 days from the decision: your own days)”",
+              "Next level…" in acts6 and got == {"level": "independent", "label": "Decision you're disputing, dated", "denied": D(-20), "rule": "other", "file": "30"}
+              and len(sent6) == 1 and {k: sent6[0].get(k) for k in ("prev", "level", "of", "bill")} == {"prev": QB, "level": "independent", "of": "bill", "bill": B}
+              and dr6["due"] == f"File by {day(D(10))}" and dr6["why"] == "(30 days from the decision: your own days)", [acts6, got, sent6, dr6])
+
+        # ---- 7. a removed bill: its dispute stays listed, changed, then removed with no Undo
+        paid(pg)
+        bill_btn(pg, A, "Remove")
+        asked7 = answer_ask(pg, yes=True)
+        pg.wait_for_function(f"!document.getElementById('bill-{A}') && !!document.getElementById('aplBillCard')", timeout=10000)
+        c7 = js(BCARD)
+        check("…Remove of the disputed bill says “Its dispute stays, listed under Bill disputes.”; removed, the Bill disputes card lists its dispute "
+              "as “A bill that was removed · Sent · decision due by <day>”, after the open Next level",
+              asked7[1].endswith(" Its dispute stays, listed under Bill disputes.") and c7
+              and c7["open"] == [f"{PB}, {day(D(-45))} · Independent dispute process · Drafting · file by {day(D(10))}",
+                                 f"A bill that was removed · Sent · decision due by {day(D(10))}"], [asked7, c7])
+        pg.locator("#aplBillCard > .apl-lines .apl-line").last.click()
+        dispute_open(pg)
+        dr7, f7 = js(DRAWER), js(FACTS)
+        check("…its drawer: “Dispute of a bill”, the hint “Its bill was removed.”, no The bill, Change… but no Next level…",
+              dr7["title"] == "Dispute of a bill" and "Its bill was removed." in dr7["hints"] and "The bill" not in f7
+              and "Change…" in dr7["acts"] and "Next level…" not in dr7["acts"], [dr7, f7])
+        puts = []
+        on_put = lambda r: puts.append(r.status) if r.request.method == "PUT" and r.url.endswith(f"/appeals/{QA}") else None   # noqa: E731
+        pg.on("response", on_put)
+        pg.locator("#dbody .dgo button", has_text="Change…").first.click()
+        form_open("Change the dispute")
+        save()
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Saved.')", timeout=10000)
+        dispute_open(pg)
+        pg.remove_listener("response", on_put)
+        still = js("id => !!aplById(id) && aplById(id).billGone === true", QA)
+        check("…Change… then Save with nothing changed: taken (200), still listed with its bill gone", puts == [200] and still, [puts, still])
+        pg.locator("#dbody .dgo button", has_text="Change…").first.click()
+        form_open("Change the dispute")
+        pg.locator(f"{FORM} button", has_text="Remove this dispute").click()
+        pg.wait_for_function("[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(p => p.textContent === 'Removed the dispute.')", timeout=10000)
+        t7 = js("""() => { const t = [...document.querySelectorAll('#sgToasts .sg-toast')].filter(x => x.querySelector('.sg-toast-text')?.textContent === 'Removed the dispute.').pop();
+            return t ? [...t.querySelectorAll('.sg-toast-acts button')].map(b => b.textContent) : null; }""")
+        check("…Remove this dispute: “Removed the dispute.” with no Undo (its bill is gone)", t7 is not None and "Undo" not in t7, t7)
+
+        # ---- 8. words: no should, must or deadline on the card, the drawer or the form (their “Deadlines by” label once)
+        check("…nothing on the Bill disputes card, the dispute's drawer or its form says should, must or deadline (the label “Deadlines by” once "
+              "in the drawer and the form)", card_text and apl_words_ok(card_text) and apl_words_ok(drawer_text, 1) and apl_words_ok(form_text, 1),
+              [card_text, drawer_text, form_text])
+
+        # ---- 11. axe, light and dark: Payments and bills with both cards (the fold open)
+        paid(pg)
+        js("() => { const f = document.querySelector('#aplBillCard details.apl-fold'); if (f) f.open = true; }")
+        serious += axe2(pg, "Payments and bills with the Bill disputes card (#1673, claim appeals 3)")
+        check("…axe finds nothing serious, light and dark, on Payments and bills with both cards, the dispute's drawer or its form", not serious, serious)
+        owner_lines = js(BCARD)
+
+        # ---- 10. 320 px: nothing past the cards, the drawer or the form; a touch screen: their controls 44 px high
+        pg.set_viewport_size({"width": 320, "height": 760})
+        paid(pg)
+        js("() => { const f = document.querySelector('#aplBillCard details.apl-fold'); if (f) f.open = true; }")
+        pg.wait_for_timeout(200)
+        wide = js(APL_WIDE_JS, "#aplBillCard") + js(APL_WIDE_JS, "#billCard")
+        bill_btn(pg, B, "Open the dispute")
+        dispute_open(pg)
+        wide += js(APL_WIDE_JS, "#dbody")
+        pg.locator("#dbody .dgo button", has_text="Change…").first.click()
+        form_open("Change the dispute")
+        wide += js(APL_WIDE_JS, "#dbody")
+        pg.locator(f"{FORM} button", has_text="Cancel").click()
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        js("closeDrawer()")
+        check("…at 320 px nothing in the Bill disputes card, the Bills card, the dispute's drawer or its form goes past them", not wide, wide)
+        SMALL = """sels => sels.flatMap(sel => [...document.querySelectorAll(sel)].filter(e => e.checkVisibility())
+            .map(e => [sel, e.textContent.trim().slice(0, 30) || e.id, Math.round(e.getBoundingClientRect().height)])).filter(x => x[2] < 44)"""
+        tctx = browser.new_context(viewport={"width": 412, "height": 860}, bypass_csp=True, has_touch=True, is_mobile=True, timezone_id="UTC")
+        tctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+        try:
+            tp = tctx.new_page()
+            tp.on("pageerror", lambda e: errs.append(f"(touch) {e}"))
+            booted(tp)
+            paid(tp)
+            tp.evaluate("() => { const f = document.querySelector('#aplBillCard details.apl-fold'); if (f) f.open = true; }")
+            small = tp.evaluate(SMALL, ["#aplBillCard button", "#aplBillCard summary", "#billCard .btns button"])
+            check("…on a touch screen the Bill disputes card's lines and fold and the Bills card's buttons are at least 44 px high",
+                  tp.evaluate("matchMedia('(pointer: coarse)').matches") and not small, small)
+        finally:
+            tctx.close()
+
+        # ---- 9. a viewer: the chip and Open the dispute alone; the card as the owner's; the drawer with Show its words, nothing to change
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, secC.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        booted(vp)
+        paid(vp)
+        vb, vcard = vp.evaluate(BILL, B), vp.evaluate(BCARD)
+        vserious = axe2(vp, "a viewer's Payments and bills with the Bill disputes card (#1673, claim appeals 3)")
+        bill_btn(vp, B, "Open the dispute")
+        dispute_open(vp)
+        vdr = vp.evaluate(DRAWER)
+        vbox = vp.evaluate("!!document.getElementById('aplShow')")
+        vserious += axe2(vp, "a viewer's dispute drawer (#1673, claim appeals 3)")
+        check("…a viewer (lee3673): the disputed bill's chip and Open the dispute alone; the Bill disputes card as the owner's; the dispute's drawer "
+              "with Show its words and no Change… or Next level…",
+              vb and vb["chip"] == "Dispute: drafting" and vb["btns"] == ["Open the dispute"] and vcard and owner_lines
+              and vcard["open"] == owner_lines["open"] and vbox and not {"Change…", "Next level…"} & set(vdr["acts"]), [vb, vcard, owner_lines, vdr, vbox])
+        check("…axe finds nothing serious in a viewer's Payments and bills or dispute drawer, light and dark", not vserious, vserious)
+    finally:
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        for t in ("claim_appeals", "cost_bills", "doc_links", "activity"):
+            sdb.execute(f"DELETE FROM {t} WHERE id > ? AND profile_id=1", (first[t],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=1")   # (the records read again without them, as records._bump)
+        sdb.commit()
+        sdb.close()
+    return errs
 
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
@@ -22831,6 +23224,7 @@ def main():
             prep_demo_check(browser, base, demo_cookies, check)   # (#1668, visit-prep 8)
             demo_appeal_check(browser, base, demo_cookies, check)   # (#1673, claim appeals 1b)
             demo_appeals_costs_check(browser, base, demo_cookies, check)   # (#1673, claim appeals 2)
+            demo_bill_dispute_check(browser, base, demo_cookies, check)   # (#1673, claim appeals 3)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:
@@ -23210,6 +23604,8 @@ def main():
             check("…and no script fails in news_card_check (#1670)", not errs1670, errs1670)
             errs1673b = appeals_costs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 2)
             check("…and no script fails in appeals_costs_check (#1673)", not errs1673b, errs1673b)
+            errs1673c = appeals_bills_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 3)
+            check("…and no script fails in appeals_bills_check (#1673)", not errs1673c, errs1673c)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
