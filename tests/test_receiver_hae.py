@@ -461,6 +461,23 @@ class Upload(unittest.TestCase):
                 self.assertEqual(self.signed_post(text.encode()), 200)
         self.assertEqual(len(self.queued()), len(good))
 
+    def test_a_signed_upload_of_another_major_version_is_refused_and_not_kept(self):   # #1701: R11, R16, R30
+        """"protocol" is "<major>.<minor>": a major other than 1 isn't read as Life Dashboard Protocol 1.x, and is answered
+        400; none, null or a major of 1 is 1.x."""
+        self.queued()
+        day = '"daily_totals":[{"date":"2024-03-09","steps":10}]'
+        upload = lambda protocol: ('{"protocol":%s,"source":"health_connect",%s}' % (protocol, day)).encode()
+        before = len(rx.raw_files("7"))
+        for protocol in ('"2.0"', '"0.9"', '"10.0"', '"v1"', '" 1.1"', '2', '1', '1.1', 'true', '[]', '{}'):
+            with self.subTest(protocol=protocol):
+                self.assertEqual(self.signed_post(upload(protocol)), 400)
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+        for protocol in ('"1.1"', '"1.0"', '"1"', 'null'):
+            with self.subTest(protocol=protocol):
+                self.assertEqual(self.signed_post(upload(protocol)), 200)
+        self.assertEqual(len(self.queued()), 4)
+
     def test_a_health_auto_export_body_nested_past_the_parser_is_answered(self):   # #1701: R39
         """A bearer upload is read as before, but one nested past what the parser can follow still gets an answer: it
         stopped the request without one."""
