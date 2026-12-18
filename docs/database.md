@@ -287,7 +287,8 @@ dates and amounts; a bill's date of service, provider, amount, due date and the 
 encrypted, who typed or changed it and when plain, as `med_entries`'. **claim_appeals** (schema version 69, #1673,
 `server/appeals.py`) holds a profile's appeals of its claims, one row a level: the body (the claim's key, the rule,
 level, status, care, dates, amount in question, the plan's reference and the person's note) is encrypted; who added or
-changed it and when, plain. The records list them as `appeals`. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
+changed it and when, plain. The records list them as `appeals`; a rebuild of the setup build or a re-key that
+moves a claim's key moves its appeals' with its corrections. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
 install's notification server (random, encrypted), with `renewed` (schema version 63, #1558): when it was made new
 along with another change rather than by Make a new topic (a password change or reset, a recovery code's sign-in,
 signing out other devices, another server), for their Notifications card to say

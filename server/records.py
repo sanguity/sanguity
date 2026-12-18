@@ -228,11 +228,11 @@ def rekey_stamped(db):
     importer keys it now: by its stable source (the part before "#", else the server of the connection whose pull saved
     it), plainly ("fhir:<type>/<id>") where that's its import's one server, "fhir:<source>|<type>/<id>" where its import
     mixes servers; its "ver" says that source where it says none. Events (their key_hash, and a lab event's rows'
-    "keys"), the profile-wide lists' entries, and the corrections and Costs marks that find them by key, what a lab
-    event's correction holds among them. -> how many records were keyed again
+    "keys"), the profile-wide lists' entries, and the corrections, Costs marks and appeals of claims (#1673) that find
+    them by key, what a lab event's correction holds among them. -> how many records were keyed again
 
-    Record by record (#1044): one it can't read or key (an event, a list's entry, an import's lists, a correction or
-    Costs mark) is left as it is, named in the app's log and the install log, and the rest are keyed; the mark is
+    Record by record (#1044): one it can't read or key (an event, a list's entry, an import's lists, a correction,
+    Costs mark or appeal) is left as it is, named in the app's log and the install log, and the rest are keyed; the mark is
     cleared only once none was left, so each start-up tries those again, and the app starts whatever they hold."""
     from . import activity, db as dbm, doccat, lookmarks, preview
     if not dbm.meta_get(db, STAMPED_KEYS):
@@ -351,6 +351,7 @@ def rekey_stamped(db):
                     left.append(f"Costs mark {r['id']}")
             doccat.move_keys(db, pid, to, left)   # (#1879) the documents' catalogue rows, found by the same keys
             lookmarks.move_keys(db, pid, to, left)   # (#1671) and Waiting for you's answers about the records
+            appeals.move_keys(db, pid, to, left)   # (#1673) the appeals of claims, by their claim's key
             _bump(db, pid)
         if left:   # tried again at the next start-up
             print(f"Couldn't key {len(left)} record(s) saved before #1022 as they are now, so they were left as they were "
