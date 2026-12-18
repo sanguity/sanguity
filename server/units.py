@@ -102,21 +102,26 @@ def _kin(ua, ub):
 
 def _apart_by_ten(ua, ub):
     """(Owner question 6) One base unit a power of ten other than 1 apart: "IU/mL" and "IU/L", "kg" and "g", "cells/uL"
-    and "cells/L" ("mIU/L" and "uIU/mL" are one unit)."""
+    and "cells/L", and (review I1) over a denominator that isn't a volume, "mg/24h" and "g/24h", "ug/g" and "mg/g"
+    ("mIU/L" and "uIU/mL" are one unit; so are "mg/g" and "ug/mg", "ug/g" and "mg/kg"). Each side is read every way its
+    prefixes allow (a prefix and its base, or the whole as the base); apart where any reading of the two on one base
+    over one base gives powers of ten that differ."""
+    def side(x, vol_ok):
+        if not x:
+            return [(0, "")]
+        if vol_ok and x in _VOL:
+            return [(_VOL[x], "\x00l")]   # a volume, as _VOL places it
+        return [(e, x[len(p):]) for p, e in _PREFIX.items() if x.startswith(p) and x[len(p):]]
+
     def parts(u):
         u = str(u or "").strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u").replace("mcg", "ug")
         top, _, bottom = u.partition("/")
-        vol = _VOL.get(bottom) if bottom else 0
-        return (top, vol) if top and vol is not None else None
+        return (side(top, False), side(bottom, True)) if top else None
     a, b = parts(ua), parts(ub)
     if not a or not b:
         return False
-    for pa, ea in _PREFIX.items():
-        for pb, eb in _PREFIX.items():
-            base = a[0][len(pa):]
-            if a[0].startswith(pa) and b[0].startswith(pb) and base and base == b[0][len(pb):]:
-                return ea - a[1] != eb - b[1]
-    return False
+    return any(ta[1] == tb[1] and ba[1] == bb[1] and ta[0] - ba[0] != tb[0] - bb[0]
+               for ta in a[0] for tb in b[0] for ba in a[1] for bb in b[1])
 
 
 def may_alias(canon, ua, ub):

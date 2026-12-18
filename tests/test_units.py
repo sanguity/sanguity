@@ -365,7 +365,13 @@ class NamedApart(unittest.TestCase):
                                   (None, "cells/uL", "cells/L", False),
                                   ("Hemoglobin A1c", "%", "mmol/mol", False),    # a percent beside a ratio of units
                                   (None, "%", "percent", True),
-                                  (None, "mcg/L", "ug/L", False)):               # both placed
+                                  (None, "mcg/L", "ug/L", False),                # both placed
+                                  # (review I1) a prefix on the amount over a denominator that isn't a volume: 1000x apart
+                                  (None, "mg/24h", "g/24h", False),
+                                  (None, "ug/g", "mg/g", False),
+                                  (None, "mg/kg", "g/kg", False),
+                                  (None, "mg/g", "ug/mg", True),                  # one unit: a thousandth either way
+                                  (None, "ug/g", "mg/kg", True)):                # one unit: a millionth either way
             with self.subTest(a=a, b=b):
                 self.assertIs(units.may_alias(canon, a, b), want)
                 self.assertIs(units.may_alias(canon, b, a), want, "either way round")
