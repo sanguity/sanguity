@@ -1063,10 +1063,12 @@ plain on purpose (`AtRest`).
   `test_member_id_encrypted_and_never_logged`, `test_photos_checked_cleaned_replaced_removed`, `test_read_the_card`,
   `test_suggestions_from_records`, `test_share_link_only_when_ticked`, `test_a_save_from_an_older_page_is_refused`.
 
-### The emergency card (#1126, #1162)
+### The emergency card (#1126, #1162, #1697)
 - **Input:** the card as made in its editor (`PUT …/emergency` {card, was}; `POST …/emergency/preview`): its
   sections, each at most 40 lines of 300 characters, control characters, lone surrogates and bidirectional controls
-  dropped (#1561) (`ecard.check`); for its PDF, the paper and form (fixed choices) and the QR code's rows of 0 and 1,
+  dropped (#1561) (`ecard.check`); up to 5 sections of one's own (#1697: `custom-1` to `custom-5`, a heading of 1 to
+  40 characters cleaned the same way; any other id, or one without a heading, dropped; their lines never from a
+  suggestion); for its PDF, the paper and form (fixed choices) and the QR code's rows of 0 and 1,
   21 to 177 a side, drawn only when the text they're said to encode is the saved card's QR text
   (`routes_emergency._modules`); the server doesn't decode the rows, and the PDF goes only to whoever asked for it.
 - **Who:** anyone the profile is shared with makes its files (the PDF and the lock-screen image) from the saved card;
@@ -1075,12 +1077,15 @@ plain on purpose (`AtRest`).
 - **Limits:** 64 KB a request; a save or a PDF from a page that read an older card is refused (#1192); a card at the
   editor's limits makes its PDFs in a second or two (#1557); the PDF is made in memory, streamed, `no-store`.
 - **At rest:** the sealed profile setting `emergency.card`. Each file made and each save is logged ("emergency":
-  which file, or saved), never what's on it. Nothing goes on the card by itself: the records only suggest.
+  which file, or saved), never what's on it (not a heading of one's own either). Nothing goes on the card by itself:
+  the records only suggest.
 - **Review:** met (4.1.3, 5.1.3, 5.3.1, 6.1.1, 7.1.2, 8.1.1). No finding.
 - **Tests:** `tests/test_emergency.py` `test_card_checked`, `test_2_nothing_automatic_the_records_suggest`,
   `test_3_saved_placed_and_changed_since`, `test_4b_control_characters_are_dropped_from_the_card`,
   `test_4c_a_lone_surrogate_in_any_text_is_a_400_not_a_500`, `test_7_only_signed_in`, `test_9_changed_since`,
-  `test_a_card_at_the_editors_limits_makes_its_pdfs_in_seconds`.
+  `test_a_card_at_the_editors_limits_makes_its_pdfs_in_seconds`, `test_sections_of_ones_own_checked`,
+  `test_a_heading_is_1_to_40_characters_of_text`, `test_a_card_saved_before_is_as_it_was`,
+  `test_9z_sections_of_ones_own_saved_read_back_and_exported`.
 
 ### Notifications (#1130)
 - **Input:** an admin's notification server (the install setting `notify.url`) and its access token (letters, digits
