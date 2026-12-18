@@ -3832,6 +3832,15 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 .prep-pull label.check>input{flex:none;margin-top:3px}
 .prep-pull .prep-in{color:var(--muted);font-size:var(--fs-2);white-space:nowrap}
 @media (max-width:640px),(pointer:coarse){ .prep-pull label.check{min-height:44px;align-items:center} }
+/* after the visit (visit-prep 7): Up next's after rows (the empty card's too), and in the after view each question's
+   Asked / Not asked side by side, the visit offered or matched with its button beside it, a follow-up made from it muted */
+#ovUpEmpty>.up-row{border-bottom:0;padding:var(--sp-2) var(--sp-1);row-gap:var(--sp-1)}
+.up-row.up-after>.n{font-weight:var(--fw-semibold)}
+.prep-after .prep-ticks{border:0;margin:var(--sp-1) 0 0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-4)}
+.prep-after .prep-ticks label{display:inline-flex;align-items:center;gap:var(--sp-1);font-weight:var(--fw-regular)}
+.prep-after .prep-match,.prep-after .prep-offer{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-2)}
+.prep-after .prep-fu{color:var(--ink2);font-size:var(--fs-3)}
+@media (max-width:640px),(pointer:coarse){ .prep-after .prep-ticks label{min-height:44px} #ovUpEmpty>.up-row{min-height:44px} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}

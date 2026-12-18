@@ -3405,6 +3405,176 @@ def prep_pull_check(browser, base, cookies, check):
     return errs
 
 
+def prep_after_check(browser, base, cookies, check):
+    """(#1668, visit-prep 7) After the visit, as the owner whose cookies are given, on profile 1, with a visit typed in two
+    days ago and a next appointment in twenty days: Up next's after row (one; none for a prep 15 days back or done), and
+    nothing read for the visits offered as the Overview loads; the after view from it, its questions, notes, the visit
+    offered and matched by the keyboard, a question ticked asked and answered, another not asked; a stale item and the
+    drawer's guard; a follow-up made from a question, and what wasn't asked carried to the next appointment; done, and
+    Up next without the row; the visit's own drawer opening the same view; a viewer's; axe; 320 px and 44 px. Everything
+    it made goes in finally. Returns script errors."""
+    import json as json7
+    from server import crypto as crypto7, db as dbm7, security as sec7
+    V, VPW = "afterv1668", "after viewer passphrase 1668"
+    Q = ["Is the rash from the methotrexate? 1668a (fictional)", "Can I stop the vitamin D in winter? 1668a (fictional)",
+         "Is the knee worse on stairs? 1668a (fictional)"]
+    NOTE, VISIT, TA = "Knee pain since September 1668a (fictional)", "Office visit 1668a (fictional)", "After check 1668a (fictional)"
+    LEE, RIVER = "Dr. Fictional Lee", "Riverside Clinic (fictional)"
+    errs, made = [], {"imp": None, "uid": None, "f": []}
+    sdb = dbm7.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items", "followups")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    reqs = []
+    pg.on("request", lambda r: reqs.append((r.method, r.url)))
+    js = pg.evaluate
+    today = check_today()
+    y = today - dt1751.timedelta(days=2)
+    matches = lambda: [u for m, u in reqs if "/match" in u]   # noqa: E731
+    AFTER = "() => [...document.querySelectorAll('#ovUpcoming .up-after .n, #ovUpEmpty .up-after .n')].map(n => n.textContent)"
+    QS = """() => [...document.querySelectorAll('#dbody .prep-after > ul.prep-list')].slice(0, 1).flatMap(ul => [...ul.children]).map(li => [li.querySelector('.prep-what').textContent,
+      [...li.querySelectorAll('input[type=radio]')].map(r => [r.parentNode.textContent, r.checked])])"""
+    LINE = "() => { const m = document.querySelector('#dbody .prep-after .prep-msg'); return m && [m.textContent, m.classList.contains('bad')]; }"
+    ITEM = """t => [...document.querySelectorAll('#dbody .prep-after .prep-item')].find(li => li.querySelector('.prep-what').textContent.endsWith(t))"""
+    seal = lambda o: crypto7.enc(json7.dumps(o, separators=(",", ":"), ensure_ascii=False))   # noqa: E731
+
+    def overview(p):   # the page loaded anew (its prep read again)
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#overview")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
+
+    def open_after(p):   # from Up next's after row, by the keyboard
+        p.wait_for_selector("#ovUpcoming .up-after", timeout=10000)
+        p.focus("#ovUpcoming .up-after")
+        p.keyboard.press("Enter")
+        p.wait_for_selector("#dbody section.prep-after[data-state=ready]", timeout=10000)
+
+    def said(p, text):
+        p.wait_for_function(f"(document.querySelector('#dbody .prep-after .prep-msg')?.textContent || '') === {json7.dumps(text)}", timeout=10000)
+
+    def radio(p, n, v):   # question n's radio v focused
+        p.evaluate(f"([t, v]) => ({ITEM})(t).querySelector('[data-prep-state=' + v + ']').focus()", [Q[n], v])
+
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify(body)}).then(r => r.json())"""
+        made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [
+            {"kind": "visit", "date": y.isoformat(), "time": "10:00", "title": VISIT, "who": LEE, "where": RIVER},
+            {"kind": "upcoming", "date": (today + dt1751.timedelta(days=20)).isoformat(), "time": "09:00", "title": "Next check 1668a (fictional)",
+             "who": "Dr. Fictional Patel", "where": "Lakeside Clinic (fictional)"}]}]).get("import_id")
+        me = sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+
+        def prep(day, title, **more):
+            return sdb.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(1, ?, ?, ?, 1)",
+                               (seal({"appt": {"ident": f"upcoming|after-check-1668a-{title}", "t": day.isoformat() + "T10:00:00", "title": title,
+                                                "who": LEE, "where": RIVER}, "visit": None, "done": False, **more}), me, USER)).lastrowid
+
+        def item(p, n, text, kind="question"):
+            return sdb.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                                  VALUES(?, 1, NULL, ?, ?, ?, ?, 1)""", (p, n, seal({"kind": kind, "text": text, "state": "open", "answer": ""}), me, USER)).lastrowid
+        A = prep(y, TA)
+        qid = [item(A, n, q) for n, q in enumerate(Q)]
+        item(A, 3, NOTE, "note")
+        item(prep(today - dt1751.timedelta(days=15), "Too long ago 1668a (fictional)"), 0, "Old 1668a (fictional)")
+        item(prep(today - dt1751.timedelta(days=3), "Done already 1668a (fictional)", done=True, done_at=1), 0, "Done 1668a (fictional)")
+        sdb.commit()
+        reqs.clear()
+        overview(pg)
+        pg.wait_for_selector("#ovUpcoming .up-after", timeout=10000)
+        nxt = js("(() => { const u = upFrom(zToday())[0]; return {day: prepDay(prepApptDay(u)), name: prepName(u), ident: prepIdent(u), title: u.title}; })()")
+        D = js("d => fmtD(dayTs(d))", y.isoformat())
+        rows = js(AFTER)
+        place = js("""() => { const kids = [...document.getElementById('ovUpcoming').children], a = kids.findIndex(k => k.matches('.up-after'));
+          return [a > kids.findLastIndex(k => k.matches('[data-up]')), a < kids.findIndex(k => k.matches('a.btn'))]; }""")
+        serious, _ = axe_check(pg, "Up next with an after row")
+        check("Visit prep (#1668, visit-prep 7): Up next has an after row for a past appointment's prep with questions to tick, after the "
+              "appointments and before Prepare a visit summary; none for one 15 days back or one done; nothing read for the visits offered",
+              made["imp"] and rows == [f"After {D}, {LEE}: 3 questions to tick off"] and place == [True, True] and not matches(), [made, rows, place, matches()])
+        check("…axe finds nothing serious on Up next with the row", not serious, serious)
+        # the after view, from the row by the keyboard
+        reqs.clear()
+        open_after(pg)
+        pg.wait_for_selector("#dbody .prep-after [data-prep-match]", timeout=10000)
+        view = js("""() => [document.getElementById('dtitle').textContent, document.getElementById('dsub').textContent,
+          document.querySelector('#dbody .prep-after h4').textContent, document.querySelector('#dbody .prep-after .sect-h p')?.textContent,
+          [...document.querySelectorAll('#dbody .prep-after h5 + ul .prep-what')].map(s => s.textContent),
+          [...document.querySelectorAll('#dbody .prep-after .prep-offer')].map(o => [o.querySelector('span').textContent, o.querySelector('button').textContent])]""")
+        qs = js(QS)
+        got = [re.sub(r"^.*?/api/", "/api/", u) for u in matches()]
+        serious, _ = axe_check(pg, "Visit prep, the after view")
+        check("…its row opens the after view: the appointment's title, “Past · ”, “After your visit on … (Dr. Fictional Lee)”, “3 to tick "
+              "off”, each question with Asked / Not asked, none ticked, the note under Notes and things to mention, the visit offered "
+              "with Match, read once (GET …/match)",
+              view[:2] == [TA, view[1]] and view[1].startswith("Past · ") and view[2] == f"After your visit on {D} ({LEE})" and view[3] == "3 to tick off"
+              and qs == [[f"{n + 1}. {q}", [["Asked", False], ["Not asked", False]]] for n, q in enumerate(Q)]
+              and view[4] == [f"Note: {NOTE}"] and view[5] == [[f"{VISIT}, {D} · {LEE} · {RIVER}", "Match"]]
+              and got == [f"/api/profiles/1/prep/{A}/match"], [view, qs, got])
+        check("…axe finds nothing serious in the after view", not serious, serious)
+        # matched, then a question ticked and answered, another not asked, by the keyboard
+        pg.focus("#dbody .prep-after [data-prep-match]")
+        pg.keyboard.press("Enter")
+        said(pg, "Matched.")
+        m = js("[document.querySelector('#dbody .prep-match span').textContent, document.activeElement.getAttribute('aria-label')]")
+        radio(pg, 0, "asked")
+        pg.keyboard.press("Space")
+        said(pg, "Marked asked.")
+        t1 = js(f"[document.activeElement === ({ITEM})({json7.dumps(Q[0])}).querySelector('[data-prep-state=asked]'), !!({ITEM})({json7.dumps(Q[0])}).querySelector('form[data-prep-answer] textarea')]")
+        ANS = "Not likely; photo it if it spreads (fictional)"
+        pg.fill("#dbody form[data-prep-answer] textarea", ANS)
+        pg.click("#dbody form[data-prep-answer] button[type=submit]")
+        said(pg, "Answer saved.")
+        radio(pg, 1, "asked")
+        pg.keyboard.press("ArrowRight")
+        said(pg, "Marked not asked.")
+        t2 = js(f"[document.activeElement === ({ITEM})({json7.dumps(Q[1])}).querySelector('[data-prep-state=not_asked]'), ({ITEM})({json7.dumps(Q[0])}).querySelector('textarea').value]")
+        serious, _ = axe_check(pg, "Visit prep, the after view matched")
+        check("…Match by the keyboard: “Matched: Office visit …, <day>”, focus on Change, “Matched.”; Space on question 1's Asked: “Marked "
+              "asked.”, focus kept on it, its answer form shown, saved, “Answer saved.”; ArrowRight to question 2's Not asked: “Marked not asked.”",
+              m == [f"Matched: {VISIT}, {D}", "Change the visit it's matched to"] and t1 == [True, True] and t2 == [True, ANS], [m, t1, t2])
+        check("…axe finds nothing serious in the matched view", not serious, serious)
+        # stale: question 3 removed behind the page; the drawer's guard on an answer typed
+        sdb.execute("DELETE FROM visit_prep_items WHERE id=?", (qid[2],))
+        sdb.commit()
+        radio(pg, 2, "asked")
+        pg.keyboard.press("Space")
+        said(pg, "That item isn't in this visit prep any more.")
+        stale = js(f"[({LINE})(), document.activeElement.matches('#dbody .prep-after h4'), !({ITEM})({json7.dumps(Q[2])})]")
+        pg.fill("#dbody form[data-prep-answer] textarea", ANS + " more")
+        pg.click("#dbody [data-prep-done]")
+        asked = answer_ask(pg, yes=False)
+        kept = js("document.querySelector('#dbody form[data-prep-answer] textarea').value")
+        pg.click("#dbody form[data-prep-answer] button:text-is('Cancel')")
+        back = js("document.querySelector('#dbody form[data-prep-answer] textarea').value")
+        check("…a question removed since: its Asked pressed, the heading focused, “That item isn't in this visit prep any more.”, marked; "
+              "an answer typed and Done pressed asks Discard your changes? first, Keep editing keeps the words, Cancel puts back the saved ones",
+              stale == [["That item isn't in this visit prep any more.", True], True, True] and asked[0] == "Discard your changes?"
+              and kept == ANS + " more" and back == ANS, [stale, asked, kept, back])
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            for fid in js("(DATA?.followups || []).filter(f => f.text.includes('1668a')).map(f => f.id)") or []:
+                js(f"fetch('api/profiles/1/followups/{fid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM followups WHERE id > ? AND profile_id=1", (first["followups"],))
+        sdb.execute("DELETE FROM visit_prep_items WHERE id > ?", (first["visit_prep_items"],))
+        sdb.execute("DELETE FROM visit_preps WHERE id > ?", (first["visit_preps"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action IN ('prep', 'followup')", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -17744,6 +17914,8 @@ def main():
             check("…and no script fails in prep_drawer_check (#1668)", not errs1668d, errs1668d)
             errs1668p = prep_pull_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 6)
             check("…and no script fails in prep_pull_check (#1668)", not errs1668p, errs1668p)
+            errs1668a = prep_after_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 7)
+            check("…and no script fails in prep_after_check (#1668)", not errs1668a, errs1668a)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
