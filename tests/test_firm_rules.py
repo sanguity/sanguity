@@ -210,6 +210,9 @@ XML_READERS = {
     ("server/importers/apple_health.py", "_stream", "xml.etree.ElementTree.iterparse"):
         "Apple Health's export.xml streamed from parse()'s _Guarded reader, which refuses \"<!ENTITY\" before the parser "
         "sees it, each element cleared once read",
+    ("server/offsite_s3.py", "_xml", "xml.parsers.expat.ParserCreate"):
+        "an S3 answer of at most XML_MOST bytes, a DOCTYPE or ENTITY refused (_Unreadable), into (path, text) pairs: no "
+        "tree (offsite 3, #156)",
 }
 # ... the restricted unpickler
 PICKLE_READERS = {
