@@ -443,7 +443,9 @@ async def guard(request: Request, call_next):
     if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
         if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request, own)):
-            _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
+            if mode != route_policy.SHARING_MODE:   # (#1339) as Only's host refusal: from the internet any request
+                # comes, and there's no session there to protect
+                _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
     # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
     # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW

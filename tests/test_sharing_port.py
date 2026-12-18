@@ -488,6 +488,21 @@ class Listener(unittest.TestCase):
         self.assertEqual(said.output, ["DEBUG:sanguity.sharing:request POST (not served) 404",
                                        "DEBUG:sanguity.sharing:request GET (not served) 404"])
 
+    def test_a_cross_site_refusal_is_logged_nowhere(self):
+        """(sharing-port 3's review) As Only's refusal of a foreign name: any request comes from the internet, and there's
+        no session on this port for the cross-site check to protect, so its refusal is still 403 but no security-log
+        line. The app's own port logs it as before."""
+        refused = (403, {"detail": "Request refused (cross-site check)."})
+        with self.assertNoLogs("sanguity.security", logging.INFO):
+            r = self.c.post("/api/share/view", json={"token": self.link})   # without X-Sanguity
+            self.assertEqual((r.status_code, r.json()), refused)
+            r = self.c.post("/api/share/view", json={"token": self.link}, headers={**H, "Origin": "https://elsewhere.example"})
+            self.assertEqual((r.status_code, r.json()), refused)
+        with self.assertLogs("sanguity.security", logging.WARNING) as said:
+            r = plain.post("/api/share/view", json={"token": self.link}, headers={**H, "Origin": "https://elsewhere.example"})
+        self.assertEqual((r.status_code, r.json()), refused)
+        self.assertIn('"event":"csrf.refused"', said.output[0])
+
     def test_wrong_tokens_count_by_the_address_its_trusted_proxies_name(self):
         def wrong(c, xff):
             return c.post("/api/share/view", json={"token": "w" * 43}, headers={**H, "X-Forwarded-For": xff}).status_code
