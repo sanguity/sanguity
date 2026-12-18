@@ -623,6 +623,11 @@ class Suggesting(unittest.TestCase):
         for line in ("Tel. 555 0100 ext", "Fax: (555) 867-5309", "Phone line", "P.O. Box 7 Anytown", "Oct 26, 2026 visit",
                      "1-2-3-4 ab cd", "12B Harbour Lane"):
             self.assertIsNone(docsuggest.title(line), line)
+        for line in ("Telehealth visit summary", "Telemedicine follow-up", "Telephone consult notes", "Faxed copy of results",
+                     "Phones and tablets policy"):   # tel, phone or fax as a word of their own, never the start of one
+            self.assertEqual(docsuggest.title(line), line)
+        for line in ("Tel: ask the front desk", "TEL front desk", "Phone - front desk", "Fax cover sheet"):
+            self.assertIsNone(docsuggest.title(line), line)
         self.assertEqual(docsuggest.title("  Crown\t  appointment  "), "Crown appointment", "whitespace folded")
         self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment", NAMES), "Crown appointment", "a letterhead's name is who it's from")
         self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment"), "DR. AVERY LIN")

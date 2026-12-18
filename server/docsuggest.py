@@ -9,8 +9,9 @@ characters.
   provider(text, names)      the longest of the records' names (names_of) the text holds as whole words, at least 4
                              letters
   title(text, names)         the first line of the text's first SCAN characters that reads as a title: 4 to TITLE_MOST
-                             characters, two words or more, at least half of it letters, and not a date, a phone or an
-                             address line, nor one of the records' names alone (a letterhead's: who it's from)
+                             characters, two words or more, at least half of it letters, and not a date, a phone (7
+                             digits or more, or starting with the word tel, phone or fax) or an address line, nor one
+                             of the records' names alone (a letterhead's: who it's from)
   suggest(text, names, today, have)   those three, each left out when there's none or it's what the document has
 """
 import datetime, re
@@ -33,6 +34,7 @@ _LETTER_WORD = re.compile(r"[^\W\d_]+")
 _ZIP = re.compile(r"(?<!\d)\d{5}(?:-\d{4})?(?!\d)")
 _HOUSE = re.compile(r"^\d+[a-z]?\s", re.I)
 _PO_BOX = re.compile(r"\bp\.?\s*o\.?\s*box\b", re.I)
+_PHONE = re.compile(r"(?:tel|phone|fax)\b", re.I)   # starting with one of these words (never "Telehealth", "Faxed")
 WORDS = "its suggestion isn't one Sanguity makes"
 
 
@@ -87,7 +89,7 @@ def _a_title(line):
         return False
     if any(p.search(line) for p, _ in _DATES):   # a date line
         return False
-    if sum(c.isdigit() for c in line) >= 7 or line.casefold().startswith(("tel", "phone", "fax")):   # a phone line
+    if sum(c.isdigit() for c in line) >= 7 or _PHONE.match(line):   # a phone line
         return False
     if _ZIP.search(line) or _HOUSE.match(line) or _PO_BOX.search(line):   # an address line
         return False
