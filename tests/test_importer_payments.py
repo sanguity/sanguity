@@ -6,7 +6,7 @@ builds no tree), and payments_ofx.py, the accounts, words and merchant codes cho
 
   python3 tests/test_importer_payments.py
 """
-import atexit, collections, json, os, re, shutil, sys, tempfile, types, unittest
+import atexit, collections, decimal, json, os, re, shutil, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -584,6 +584,35 @@ class OfxReading(unittest.TestCase):
 
 
 KEY = "5a" * 32   # a profile's key, the shape jobs._account_key gives
+FIXI = os.path.join(ROOT, "tests", "fixtures", "importers")
+QIFF = os.path.join(FIXI, "payments-qif")
+QK = os.path.join(QIFF, "quicken-categories", "export.qif")
+QB = os.path.join(QIFF, "bank-no-categories", "checking.qif")
+QC = os.path.join(QIFF, "card-dates-either-way", "card.qif")
+QE = os.path.join(QIFF, "european-decimal-comma", "giro.qif")
+
+
+def qif_file(tmp, text, name="s.qif", encoding="utf-8"):
+    p = os.path.join(tmp, name)
+    with open(p, "w", encoding=encoding, newline="") as f:
+        f.write(text)
+    return p
+
+
+def qrec(d, t, p, extra=""):
+    """One record of a QIF bank file: its date, amount and payee, then any other lines (each ending "\\n")."""
+    return f"D{d}\nT{t}\nP{p}\n{extra}^\n"
+
+
+READER = ("A line before any header\n"
+          "!Type:Cat\nNMedical\nE\n^\n"
+          "!Option:AutoSwitch\n!Account\nNEveryday Checking\nTBank\n^\nNRewards Visa\nTCCard\n^\n!Clear:AutoSwitch\n"
+          "!Account\nNEveryday Checking\nTBank\n^\n"
+          "!type: bank \nD1/ 2'26\nT-1.00\nU-9.00\nPFirst\nP Second \nLMedical\nA1 Road (fictional)\nC*\nF\n^\n"
+          "!Account\nNRewards Visa\nTCCard\n^\n"
+          "!TYPE:CCard\nD1/ 3'26\nU-2.00\nPThird\nLGroceries\nEignored\nSMedical\nEPart one\n$-1.50\nSGroceries\n$-0.50\n%25\n^\n"
+          "!Account\nNBrokerage\nTInvst\n^\n!Type:Invst\nD1/ 4'26\nNBuy\nT5.00\n^\n"
+          "!Account\nNCar Loan\nTOth L\n^\n!Type:Oth L\nD1/ 5'26\nT-3.00\nPFourth\n")   # the last record has no ^
 
 
 class Ofx(unittest.TestCase):
@@ -771,6 +800,144 @@ class Ofx(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(re.findall(rf"^(?:import|from)\s+(?!(?:{allowed})\b|\.)(\S+)", src, re.M), [])
                 self.assertEqual(re.findall(r"\bshould\b|\bmust\b|need to|\brecommend", src, re.I), [])
+
+
+class QifReading(unittest.TestCase):
+    """(#1164, finance 5) QIF read safely: recognised by its first header, a line at a time, its records, accounts,
+    split parts, amounts and categories, under the upload's caps."""
+
+    def setUp(self):
+        from server.importers import payments_qif as q
+        self.q, self.tmp = q, tempfile.mkdtemp(prefix="sanguity-qif-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_detect(self):
+        heads = {"!Type:Bank\nD1/2'26\n": 0.98, "\ufeff\n\n  !type: ccard \n": 0.98, "!Account\nNChecking\n^\n": 0.98,
+                 "!Option:AutoSwitch\n": 0.98, "!Clear:AutoSwitch\n": 0.98, "!Type:Cat\nNMedical\n^\n": 0.98,
+                 "!Type:Invst\n": 0.98, "! TYPE : Oth A\n": 0.98, "Date,Payee,Amount\n2026-03-02,Lakeside,-40\n": 0.0,
+                 "OFXHEADER:100\n": 0.0, "": 0.0, "D1/2'26\nT-1\n^\n": 0.0}
+        for text, want in heads.items():
+            with self.subTest(text=text[:20]):
+                self.assertEqual(self.q.detect({"x.txt": qif_file(self.tmp, text, "x.txt")}), want)
+        self.assertEqual(self.q.detect({"x.qif": qif_file(self.tmp, "!Type:Bank\n", "x.qif", "utf-16")}), 0.98)
+        for name in sorted(os.listdir(FIXI)):   # no other importer's fixture is taken for QIF
+            for case in sorted(os.listdir(os.path.join(FIXI, name))) if name != "payments-qif" else []:
+                root = os.path.join(FIXI, name, case)
+                if os.path.isdir(root) and not case.startswith(("_", ".")):
+                    self.assertEqual(self.q.detect(reg.files_in(root)), 0.0, f"{name}/{case}")
+
+    def test_sections_accounts_and_records(self):
+        self.assertEqual(self.q._records(READER, 100, 100), ([
+            {"account": "Everyday Checking", "D": "1/ 2'26", "T": "-1.00", "U": "-9.00", "P": "Second", "M": "", "N": "",
+             "L": "Medical", "parts": [], "over": False},
+            {"account": "Rewards Visa", "D": "1/ 3'26", "T": "", "U": "-2.00", "P": "Third", "M": "", "N": "", "L": "Groceries",
+             "parts": [{"S": "Medical", "E": "Part one", "$": "-1.50"}, {"S": "Groceries", "E": "", "$": "-0.50"}], "over": False},
+            {"account": "Car Loan", "D": "1/ 5'26", "T": "-3.00", "U": "", "P": "Fourth", "M": "", "N": "", "L": "",
+             "parts": [], "over": False}], 2))
+        self.assertEqual(self.q._records(READER.replace("\n", "\r\n"), 100, 100), self.q._records(READER, 100, 100), "CRLF as LF")
+
+    def test_split_lines_and_caps(self):
+        recs, split = self.q._records("!Type:Bank\nD1/2'26\nT-2.51\n" + "SMedical\n$-0.01\n" * 251 + "^\n", 100, 1000)
+        self.assertEqual((len(recs), len(recs[0]["parts"]), recs[0]["over"], split), (1, 250, True, 251))
+        with self.assertRaises(self.q.TooMany) as e:
+            self.q._records("!Type:Bank\n" + "D1/2'26\nT-1\n^\n" * 3, 2, 100)
+        self.assertEqual(e.exception.what, "transactions")
+        with self.assertRaises(self.q.TooMany) as e:
+            self.q._records("!Type:Bank\nD1/2'26\n" + "SMedical\n" * 4 + "^\n", 100, 3)
+        self.assertEqual(e.exception.what, "split lines")
+
+    def test_refusals(self):
+        one = qif_file(self.tmp, "!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC") * 3, "a.qif")
+        two = qif_file(self.tmp, "!Type:Bank\n" + qrec("3/21'26", "-41.00", "LAKESIDE CLINIC") * 3, "b.qif")
+        with self.assertRaises(ValueError) as e:
+            self.q.parse({"notes.csv": FF62})
+        self.assertEqual(str(e.exception), "The upload has no QIF file (.qif) to read.")
+        self.assertEqual(self.q.parse({"a.qif": one, "notes.csv": FF62})["warnings"], ["Not read: notes.csv isn't a QIF file."])
+        lists = qif_file(self.tmp, "!Type:Cat\nNMedical\n^\n!Type:Invst\nD1/ 4'26\nNBuy\nT5.00\n^\n", "lists.qif")
+        with self.assertRaises(ValueError) as e:
+            self.q.parse({"lists.qif": lists})
+        self.assertEqual(str(e.exception), "The upload's QIF files hold no bank, card or cash transactions. Investment accounts "
+                                           "and category lists aren't read as payments.")
+        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:   # weakened: cap shrunk to test it
+            self.q.parse({"a.qif": one, "b.qif": two})
+        self.assertEqual(str(e.exception), "b.qif has more than 5 transactions. Export or download a shorter span of dates and upload that.")
+        self.assertEqual(self.q.parse({"a.qif": one, "b.qif": two})["choices"]["total"], 6)
+        c = qif_file(self.tmp, "!Type:Bank\nD3/20'26\nT-4.00\n" + "SMedical\n$-1.00\n" * 4 + "^\n", "c.qif")
+        with mock.patch.object(self.q, "MAX_PARTS", 3), self.assertRaises(ValueError) as e:   # weakened: cap shrunk to test it
+            self.q.parse({"c.qif": c})
+        self.assertEqual(str(e.exception), "c.qif holds more than 3 split lines, far more than a QIF file of payments does, so it was not read.")
+        big = os.path.join(self.tmp, "big.qif")
+        with open(big, "wb") as f:
+            f.write(b"!Type:Bank\n")
+            f.truncate(50 * 1024 * 1024 + 1)
+        with self.assertRaises(ValueError) as e:
+            self.q.parse({"big.qif": big})
+        self.assertEqual(str(e.exception), "big.qif is larger than 50 MB, too large for a QIF file of payments, so it was not read.")
+
+    def test_a_file_that_cant_be_read_as_text_is_refused_whole(self):
+        """A UTF-16 file whose bytes end half a character in (or hold half a surrogate pair) can't be decoded: the whole
+        upload is refused in words, never read in part and never with the decoder's own message."""
+        for raw in ("!Type:Bank\n".encode("utf-16") + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC").encode("utf-16-le") + b"\x00",
+                    ("!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC") * 100).encode("utf-16") + b"\x00\xd8" + "\n".encode("utf-16-le")):
+            with self.subTest(raw=raw[-6:]):
+                p = os.path.join(self.tmp, "odd.qif")
+                with open(p, "wb") as f:
+                    f.write(raw)
+                self.assertEqual(self.q.detect({"odd.qif": p}), 0.98)
+                with self.assertRaises(ValueError) as e:
+                    self.q.parse({"odd.qif": p})
+                self.assertEqual(str(e.exception), "odd.qif couldn't be read as text, so it was not read.")
+
+    def test_amounts_read_exactly(self):
+        D, a, c = decimal.Decimal, self.q._amount, self.q._comma
+        self.assertEqual([a(x, False) for x in ("-1,450.00", "2,300.00", "-.5", "-2.675", "+3.005", "-19.999999999999", "-1,234,567.891", " -40.00 ")],
+                         [D("-1450.00"), D("2300.00"), D("-0.50"), D("-2.68"), D("3.01"), D("-20.00"), D("-1234567.89"), D("-40.00")])
+        self.assertEqual([a(x, False) for x in ("1e5", "-12,50", "", "-", ".", "1,23.00", "--1", "-\u0664\u0660.00", "$-1.00", "1 234.00")], [None] * 10)
+        self.assertEqual([a(x, True) for x in ("-1.234,56", "-40,00", "1.850,00", "-1,5", "-,5")],
+                         [D("-1234.56"), D("-40.00"), D("1850.00"), D("-1.50"), D("-0.50")])
+        self.assertEqual([a(x, True) for x in ("-1,234.56", "-1.23", "1.2345,00")], [None] * 3)
+        self.assertEqual([c(v) for v in (["-12,50", "-3,00", "-1.234,56"], ["-12,50", "-1.50"], ["-1,450.00"], ["-1,234"], [])],
+                         [True, False, False, False, False])
+
+    def test_categories_and_accounts(self):
+        self.assertEqual([self.q._category(x) for x in ("Medical:Doctor/Family", " Medical : Doctor ", "Medical::Doctor:", "[Everyday Checking]",
+                                                        "[Savings]/Family", "/Family", "", "Groceries")],
+                         [("Medical:Doctor", False), ("Medical:Doctor", False), ("Medical:Doctor", False), ("", True), ("", True),
+                          ("", False), ("", False), ("Groceries", False)])
+        self.assertEqual([self.q._account(x) for x in ("Checking 000123454471", "Visa 0921", "HSA 12345", "  Everyday   Checking ",
+                                                       "Card 4111 2222 3333 5678", "Checking 0001-2345-6789", "Joint 2026", "")],
+                         ["Checking …4471", "Visa 0921", "HSA …2345", "Everyday Checking", "Card …5678", "Checking …6789", "Joint 2026", ""])
+
+    def test_no_account_number_is_split_past_the_mask(self):
+        """A run of digits broken by what isn't a single space or hyphen (two spaces, a tab, a non-breaking space, dots
+        as an old Dutch account number writes them, slashes) is one number all the same: only its last four are shown."""
+        self.assertEqual([self.q._account(x) for x in ("Card 4111  2222  3333  5678", "Card 4111\t2222\t3333\t5678",
+                                                       "Card 4111\u00a02222\u00a03333\u00a05678", "Giro 12.34.56.789",
+                                                       "Loan 12/34/56/78", "Savings\u200b 1234")],
+                         ["Card …5678", "Card …5678", "Card …5678", "Giro …6789", "Loan …5678", "Savings 1234"])
+        self.assertEqual(self.q._category("Medical:\u200b:Doctor"), ("Medical:Doctor", False), "a level that cleans to nothing is dropped")
+
+    def test_large_files_in_bounded_time_and_memory(self):
+        import bounded
+        q = self.q
+
+        def go(build, field=None):
+            def run():
+                try:
+                    recs, split = q._records(build(), pay.MAX_ROWS, q.MAX_PARTS)
+                except q.TooMany as e:
+                    return e.what
+                return [len(recs), split] + ([len(recs[0][field])] if field else [])
+            return run
+        for build, field, want in (
+                (lambda: "!Type:Bank\n" + "P\n" * 25_000_000, None, [1, 0]),   # 50 MB of one-letter lines
+                (lambda: "!Type:Bank\nP" + "x" * 50 * 1024 ** 2 + "\n^\n", "P", [1, 0, 4096]),   # one 50 MB line
+                (lambda: "!Type:Bank\n" + ("D1/2'26\nT-2.50\n" + "SMedical\n$-0.01\n" * 250 + "^\n") * 1001, None, "split lines"),
+                (lambda: "!Type:Bank\n" + "D1/2'26\nT-1\n^\n" * 50_001, None, "transactions")):
+            with self.subTest(want=want):
+                r = bounded.run(go(build, field), cpu_seconds=120, seconds=300, memory_mb=300)
+                self.assertTrue(r.ok, r.why)
+                self.assertEqual(r.value, want)
 
 
 class NonAsciiDigits(unittest.TestCase):

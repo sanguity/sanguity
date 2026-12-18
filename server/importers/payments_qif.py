@@ -1,0 +1,258 @@
+"""QIF files for Costs (#1164, finance 5): what someone paid for care, from a Quicken Interchange Format file, exported
+from Quicken, KMyMoney or another money app, or downloaded from a bank's or card's website. Sanguity connects to
+nothing; this reads the file, nothing more.
+
+A QIF file is lines of text, each a field's letter and its value (D date, T or U amount, P payee, M memo, N check
+number, L category, and S, E and $ for a split part's category, memo and amount), its records each ended by "^", and
+its sections started by header lines ("!Type:Bank", "!Account", "!Option:AutoSwitch"). It is recognised by its first
+non-blank line being such a header, whatever its name, and read a line at a time (_records), never split into a list:
+each line at most MAX_LINE characters and each field MAX_FIELD, at most _payments.MAX_ROWS records and MAX_PARTS split
+lines in the upload and MAX_SPLITS parts in a record, and a file over 50 MB refused by its size before it is read. Only
+the bank, card, cash and other asset or liability sections are read: investment sections, the category, class and
+memorised lists, and any line before the first header are passed over. An "!Account" record names the account of the
+sections after it (outside Quicken's AutoSwitch list, which only lists accounts).
+
+Most of a money app's records are not care, so a QIF upload is read twice (_payments, CHOOSES):
+- first, for what to choose from, with no payments at all. An upload with categories (any record in it with one, as
+  Quicken's and most money apps' exports have) offers them by level: "Medical" with every row under it, "and its
+  subcategories", then "Medical:Doctor" and "Medical:Pharmacy" with theirs. One without (most banks' downloads) offers
+  its accounts or files, to tick as all care (an HSA's card), and the payee words that name care, counted.
+- then with the choice, when only the chosen rows leave parse. A chosen category takes in its subcategories, and a
+  split record counts only its parts under a chosen category, as one payment (their sum and their memos). Money in
+  under a chosen category, or hit by a chosen word, is a refund; in an account or file ticked as all care, money out is
+  kept and money in never is.
+What is remembered of a confirmed choice for the next QIF file (REMEMBERS, jobs._remember_choice) is its categories and
+its words, never a file or account ticked as all care (banks name every download alike) nor how its dates read.
+
+Dates: an apostrophe's year of one or two digits is in the 2000s ("1/ 2'26", as Quicken pads it, is 1/2/2026). Which of
+a numeric date's first two numbers is the day is settled per file by what the file shows (a number over 12 is the day,
+csv_labs._date_order). When nothing in a file settles it (every such date has both numbers 12 or under), the first read
+asks how a sample reads ("Dates such as 4/1/2026 mean"), and a row whose date could be read either way is never
+guessed: read with no answer, it is left out, and the warnings say how many, where, and where to answer. Dotted dates
+are asked too. A two-digit year after a slash is read as csv_labs reads one (00-69 in the 2000s).
+
+Rows: a transfer (an L of "[Account]", or a split whose every part is one) is counted as a transfer and nothing else of
+it is read. A row whose date or amount can't be read, or is too large, is said in the warnings by its file and its
+place in it, never by what it holds; the first read and the chosen one skip the same rows. An amount is read exactly,
+with decimal commas only when the file writes them so (_comma) and in no other shape. The payee is P, else M; the memo
+M, else a check's number as "Check 1042".
+
+Never kept: address lines (A), cleared status (C), flags (F), split percentages (%), a category's class, a split's
+unchosen parts (their categories, memos and amounts), investment sections, every list, an account record's
+description, limit and balance, and of a run of 5 or more digits in an account's name any but its last four ("Giro
+…4471"). QIF holds no account numbers of its own, only the names people give their accounts.
+
+Source keys: "payments-qif:h:" + a hash of the date, payee, amount, account and memo, with the record's own total and
+memo, so a key is the same whatever is chosen and a later export overlapping an earlier one adds only what's new;
+":2" for a repeat within a file. A key an earlier file of the upload made is that row listed twice, left out.
+"""
+import os
+import re
+from decimal import ROUND_HALF_UP, Decimal
+
+from . import _payments as pay
+from . import csv_labs as _csv
+
+NAME = "payments-qif"
+LABEL = "QIF"
+CHOOSES = "qif"
+REMEMBERS = ("categories", "words")
+
+SECTIONS = frozenset({"bank", "cash", "ccard", "otha", "othl"})
+MAX_SPLITS = 250        # parts kept of one split record; one past it is warned and not read
+MAX_PARTS = 250_000     # split lines in an upload
+MAX_LINE = 8192         # characters read of one line, from its start
+MAX_FIELD = 4096        # characters kept of one field's value
+
+NOT_QIF = "Not read: {rel} isn't a QIF file."
+NO_QIF = "The upload has no QIF file (.qif) to read."
+NO_TRANSACTIONS = ("The upload's QIF files hold no bank, card or cash transactions. Investment accounts and category "
+                   "lists aren't read as payments.")
+TOO_MANY = "{rel} has more than {n:,} transactions. Export or download a shorter span of dates and upload that."
+TOO_MANY_PARTS = "{rel} holds more than {n:,} split lines, far more than a QIF file of payments does, so it was not read."
+TOO_BIG = "{rel} is larger than 50 MB, too large for a QIF file of payments, so it was not read."
+NOT_TEXT = "{rel} couldn't be read as text, so it was not read."
+
+# an amount with a decimal point (commas between groups of three) or a decimal comma (dots between them); the lookahead
+# wants a digit first, or the mark and a digit, so neither matches empty text (an empty match at every place of a long
+# text is what tests/test_importer_redos.py times as backtracking)
+_POINT = re.compile(r"([-+]?)(?=[0-9]|\.[0-9])([0-9]{1,3}(?:,[0-9]{3}){1,4}|[0-9]{0,15})(?:\.([0-9]{0,12}))?")
+_COMMA = re.compile(r"([-+]?)(?=[0-9]|,[0-9])([0-9]{1,3}(?:\.[0-9]{3}){1,4}|[0-9]{0,15})(?:,([0-9]{0,12}))?")
+# a run of 5 or more digits in an account's name, single spaces, hyphens, dots or slashes between them
+_LONG = re.compile(r"[0-9](?:[ ./-]?[0-9]){4,}")
+
+
+class TooMany(Exception):
+    """Past the upload's records (what: "transactions") or split lines ("split lines")."""
+
+    def __init__(self, what):
+        super().__init__(what)
+        self.what = what
+
+
+def _header(line):
+    """Whether a line is a QIF header: lower-cased, with its whitespace taken out, it starts "!type", "!option:" or
+    "!clear:", or is "!account"."""
+    h = re.sub(r"\s+", "", (line or "").lower())
+    return h.startswith(("!type", "!option:", "!clear:")) or h == "!account"
+
+
+def _first(path):
+    """A file's first non-blank line, stripped, from its first 4,096 bytes; "" when it has none or can't be read."""
+    try:
+        text = _csv._read_text(path, limit=4096)
+    except (OSError, ValueError):
+        return ""
+    for line in text.split("\n"):
+        if line.strip():
+            return line.strip()
+    return ""
+
+
+def detect(files):
+    """0.98 when any file in the upload is QIF (its first non-blank line a header), whatever its name; else 0."""
+    return 0.98 if any(_header(_first(path)) for _, path in sorted(files.items())) else 0.0
+
+
+def _records(text, room, parts_room):
+    """The transaction records of one QIF file's text, in file order, and how many split lines they hold. Lines are
+    taken one at a time (never split into a list), each at most MAX_LINE characters from its start; a field keeps its
+    last value, at most MAX_FIELD characters. Raises TooMany past `room` records or `parts_room` split lines."""
+    out, parts, kind, account, listing, named, rec = [], 0, None, "", False, None, None
+
+    def close():
+        nonlocal rec, named, account
+        if rec is not None:
+            if len(out) >= room:
+                raise TooMany("transactions")
+            out.append(rec)
+        elif kind == "account" and named is not None and not listing:
+            account = named
+        rec, named = None, None
+
+    i, end = 0, len(text)
+    while i < end:
+        j = text.find("\n", i)
+        j = end if j < 0 else j
+        line, i = text[i:min(j, i + MAX_LINE)].strip(), j + 1
+        if not line:
+            continue
+        if line[0] == "!":
+            close()
+            h = re.sub(r"\s+", "", line.lower())
+            if h.startswith("!type"):
+                kind = h[5:].lstrip(":")
+            elif h == "!account":
+                kind = "account"
+            elif h in ("!option:autoswitch", "!clear:autoswitch"):
+                listing = h.startswith("!option")
+            continue
+        if line[0] == "^":
+            close()
+            continue
+        code, value = line[0].upper(), line[1:].strip()[:MAX_FIELD]
+        if kind == "account":
+            if code == "N":
+                named = value
+            continue
+        if kind not in SECTIONS:
+            continue
+        if rec is None:
+            rec = {"account": account, "D": "", "T": "", "U": "", "P": "", "M": "", "N": "", "L": "", "parts": [], "over": False}
+        if code in ("D", "T", "U", "P", "M", "N", "L"):
+            rec[code] = value
+        elif code == "S":
+            parts += 1
+            if parts > parts_room:
+                raise TooMany("split lines")
+            if len(rec["parts"]) < MAX_SPLITS:
+                rec["parts"].append({"S": value, "E": "", "$": ""})
+            else:
+                rec["over"] = True
+        elif code in ("E", "$") and rec["parts"] and not rec["over"]:
+            rec["parts"][-1][code] = value
+    close()
+    return out, parts
+
+
+def _category(text):
+    """A category as QIF writes it, read: (name, transfer). "[Account]" (a class after it or not) is a transfer;
+    otherwise the class after "/" is dropped and the levels between ":" are each cleaned, the empty ones dropped, so
+    "Medical : Doctor/Family" is "Medical:Doctor". ("", False) for none."""
+    s = (text or "").strip()
+    if s.startswith("["):
+        return "", True
+    levels = [x for x in (pay.clean(x, pay.NAME_MAX) for x in s.split("/", 1)[0].split(":")) if x]
+    return pay.clean(":".join(levels), pay.NAME_MAX).rstrip(": "), False
+
+
+def _ends(value, mark):
+    """Whether a value ends with `mark` and one or two digits ("-12,50" with ",")."""
+    _, sep, tail = value.rpartition(mark)
+    return bool(sep) and 0 < len(tail) <= 2 and tail.isascii() and tail.isdigit()
+
+
+def _comma(values):
+    """Whether a file's amounts are written with decimal commas: some value ends "," and one or two digits ("-12,50"),
+    and none "." and one or two ("-1.50"). Otherwise decimal points."""
+    values = list(values)
+    return any(_ends(v, ",") for v in values) and not any(_ends(v, ".") for v in values)
+
+
+def _amount(text, comma):
+    """An amount as the file writes it (a sign, digits with groups of three, a decimal point, or with `comma` a decimal
+    comma and dots between groups), read exactly and rounded half up to the cent, away from zero; None when it isn't
+    one in that shape."""
+    m = (_COMMA if comma else _POINT).fullmatch((text or "").strip())
+    if not m or not (m[2] or m[3]):
+        return None
+    whole = m[2].replace(",", "").replace(".", "")
+    return Decimal(f"{m[1]}{whole or 0}.{m[3] or 0}").scaleb(2).to_integral_value(ROUND_HALF_UP).scaleb(-2)
+
+
+def _account(name):
+    """An account's name as it's shown and kept: cleaned, then each run of 5 or more digits "…" and its last four
+    ("Giro 000123454471" is "Giro …4471")."""
+    masked = _LONG.sub(lambda m: "…" + "".join(c for c in m[0] if c.isdigit())[-4:], pay.clean(name, MAX_FIELD))
+    return pay.clean(masked, pay.ACCOUNT_MAX)
+
+
+def _files(files):
+    """[(rel, records)] for each QIF file of the upload, sorted, and the warnings for the others. ValueError for none,
+    for a file over 50 MB or that can't be read as text, past _payments.MAX_ROWS records or MAX_PARTS split lines in the
+    upload, and for QIF files with no transaction records at all."""
+    warn, found, n, parts = _csv._Warnings(), [], 0, 0
+    for rel in sorted(files):
+        path = files[rel]
+        if not _header(_first(path)):
+            warn.add(NOT_QIF.format(rel=rel))
+            continue
+        if os.path.getsize(path) > _csv.MAX_BYTES:
+            raise ValueError(TOO_BIG.format(rel=rel))
+        try:
+            text = _csv._read_text(path)
+        except UnicodeError:   # UTF-16 cut half a character in, or half a surrogate pair
+            raise ValueError(NOT_TEXT.format(rel=rel)) from None
+        try:
+            records, split = _records(text, pay.MAX_ROWS - n, MAX_PARTS - parts)
+        except TooMany as e:
+            if e.what == "transactions":
+                raise ValueError(TOO_MANY.format(rel=rel, n=pay.MAX_ROWS)) from None
+            raise ValueError(TOO_MANY_PARTS.format(rel=rel, n=MAX_PARTS)) from None
+        del text
+        n, parts = n + len(records), parts + split
+        found.append((rel, records))
+    if not found:
+        raise ValueError(NO_QIF)
+    if not n:
+        raise ValueError(NO_TRANSACTIONS)
+    return found, warn
+
+
+def parse(files, choose=None, hints=()):
+    """The upload's QIF files, read: {"data": data.json shape, "warnings": [...], "choices": what to choose from}. A
+    first read (choose None) holds no payments. Raises ValueError when no file is QIF, for a file too large or that
+    can't be read, past the upload's caps, or when no QIF file holds a bank, card or cash transaction."""
+    found, warn = _files(files)
+    data = {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": []}}
+    return {"data": data, "warnings": warn.list(), "choices": pay.choices(sum(len(r) for _, r in found), [], [])}
