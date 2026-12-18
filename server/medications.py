@@ -34,7 +34,8 @@ How listings become spans, as plainly as the records allow:
 A rename (edits.py) groups a record as it's shown: under its new name's key it joins a medication of that name, or
 leaves one it shared a key with. What hangs on a medication's key goes with it (#954, follow(), in the rename's own
 transaction): its reminders (med_reminders.py), its doses (med_log.py), the person's changes to it (med_entries:
-Stopped taking, Edit's, Hide; #1191, hidden or not) and the side effects linked to it by name
+Stopped taking, Edit's, Hide; #1191, hidden or not), its supply settings (med_supply.py, refill 3; as the changes, one
+the medication it joins has of its own is kept) and the side effects linked to it by name
 (journal.py) go to the medication its newest record is in now (its newest listing, which names it, else its newest
 fill), and undoing the rename puts back what it moved (back()). A source's rename is the same (#960): a listing or a
 fill its source sends again under another name, updated in place (an upload's, preview.change; a pull's,
@@ -283,9 +284,10 @@ def _newest(m):
 def follow(db, pid, before, gone_only=False):
     """(#954) After a rename (or its undoing, gone_only: only medications no longer there), what hung on each
     medication of before (of_records() then) whose newest record is now in another goes with it to that one: its
-    reminders, doses and the person's changes to it (#1191, med_entries) by key, and the side effects linked to it (by
-    name, given the other's name). Call inside the transaction that changed the records. -> what it moved, for back():
-    {"reminders" | "doses" | "entries": [[id, from key, to key]], "journal": [[id, from name, to name]]}"""
+    reminders, doses, the person's changes to it (#1191, med_entries) and its supply settings (refill 3, med_supply) by
+    key, and the side effects linked to it (by name, given the other's name). Call inside the transaction that changed
+    the records. -> what it moved, for back():
+    {"reminders" | "doses" | "entries" | "supply": [[id, from key, to key]], "journal": [[id, from name, to name]]}"""
     after = of_records(db, pid)
     where, now = {}, {m["key"] for m in after}
     for m in after:
@@ -303,7 +305,7 @@ def follow(db, pid, before, gone_only=False):
 
 def _move(db, pid, to, names=True):
     """What hangs on each key of to goes to to[key]["key"]; names: the side effects linked by name too."""
-    from . import crypto, journal, med_log, med_reminders, records
+    from . import crypto, journal, med_log, med_reminders, med_supply, records
     out = {"reminders": [], "doses": [], "journal": []}
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc)):
         for r in db.execute(f"SELECT id, body FROM {table} WHERE profile_id=?", (pid,)).fetchall():
@@ -328,6 +330,17 @@ def _move(db, pid, to, names=True):
             taken.add(to[k]["key"])
             out["entries"].append([r["id"], k, to[k]["key"]])
             db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": to[k]["key"]}), r["id"]))
+    # (refill 3, #1667) its supply settings (med_supply.py), as the person's changes: with it, unless the one it goes
+    # to has its own, which are kept
+    sup = med_supply._rows(db, pid)
+    taken = {b.get("med") for _, b in sup if b.get("med") not in to}
+    out["supply"] = []
+    for r, b in sup:
+        k = b.get("med")
+        if k in to and to[k]["key"] not in taken:
+            taken.add(to[k]["key"])
+            out["supply"].append([r["id"], k, to[k]["key"]])
+            db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": to[k]["key"]}), r["id"]))
     out = {k: v for k, v in out.items() if v}
     if out:
         records._bump(db, pid)
@@ -391,7 +404,7 @@ def merged(a, b):
 
 def back(db, pid, moved):
     """(#954) Undoing a rename: what follow() moved goes back, each where it was, if it's still where it went."""
-    from . import crypto, journal, med_log, med_reminders, records
+    from . import crypto, journal, med_log, med_reminders, med_supply, records
     n = 0
     for table, field, enc in (("med_reminders", "reminders", med_reminders._enc), ("med_doses", "doses", med_log._enc),
                               ("journal", "journal", journal._enc)):
@@ -407,6 +420,14 @@ def back(db, pid, moved):
         if b and not b.get("own") and b.get("key") == t and frm not in keys:
             db.execute("UPDATE med_entries SET body=? WHERE id=?", (_enc({**b, "key": frm}), i))
             keys.add(frm)
+            n += 1
+    have = {b.get("med") for _, b in med_supply._rows(db, pid)}
+    for i, frm, t in (moved or {}).get("supply") or []:   # (refill 3) unless another row has its key now
+        r = db.execute("SELECT body FROM med_supply WHERE id=? AND profile_id=?", (i, pid)).fetchone()
+        b = json.loads(crypto.dec(r["body"])) if r else None
+        if b and b.get("med") == t and frm not in have:
+            db.execute("UPDATE med_supply SET body=? WHERE id=?", (med_supply._enc({**b, "med": frm}), i))
+            have.add(frm)
             n += 1
     if n:
         records._bump(db, pid)
