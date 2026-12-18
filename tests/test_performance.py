@@ -19,8 +19,10 @@ folder and served by the real backend. On it this measures, and fails when a bud
   - the app's static files (#253): its stylesheets, fonts and SVG icons, in bytes
   - (#328, #1321; ColdLoad) each page's cold load on a slow connection, on the demo profile: Chromium throttled to
     1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app compressed as nginx sends it;
-    each page's first contentful paint, the Overview's ready mark, what a page is sent before its first paint, and how
-    much of each stylesheet and script it uses (python3 tests/test_performance.py ColdLoad runs these alone)
+    each page's first contentful paint, the Overview's ready mark, what a page is sent before its first paint and (the
+    Overview) before its ready mark, the ready mark of a deep link to a tab whose scripts load when it's first opened
+    (#1321, cold-load 2: Labs' charts and Costs, report only), and how much of each stylesheet and script it uses
+    (python3 tests/test_performance.py ColdLoad runs these alone)
 
 Times are the median of several runs and their budgets leave room for CI's slower machines; sizes and element counts
 are exact, so those budgets are tight. docs/performance.md says what each budget is for and what was measured.

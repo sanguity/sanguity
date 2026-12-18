@@ -82,9 +82,9 @@ every machine, the issue's where this slice reaches them and the median measured
 | `static_bytes` | The app's stylesheets, fonts and SVG icons in `www/`, as nginx sends them (#253, below) | 250.2 KB | 320 KB |
 | `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps (#1321, `ColdLoad`, below) | 448 ms (both) | 600 ms |
 | `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 1,248 ms (the Overview, Household) | 1,400 ms; slice 2's goal 1,200 ms |
-| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 6,805 ms | 7,500 ms; slice 2's goal 4,000 ms |
+| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 6,019 ms (the tabs' own scripts later, #1321 slice 2a) | 7,500 ms; slice 2's goal 4,000 ms |
 | `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as nginx sends them, the larger (#1321) | 63.8 KB (sign-in) | 71 KB |
-| `records_sent_bytes` | The same for the records page | 865.9 KB | 953 KB |
+| `records_sent_bytes` | The same for the records page | 716.7 KB (Labs', Body and activity's and Costs' own scripts fetched later) | 953 KB |
 
 Measured on 2026-12-04, with Redesign 8's shell, Overview and chart kit, on a 20-thread desktop (Intel Core Ultra 7
 265K), Chromium headless, one run; the five #1321 rows on 2026-12-18, on the same processor with other work running
@@ -95,7 +95,7 @@ printed at the end of the test's output; `PERF_REPORT=file.json` also writes
 them to a file.
 
 ```sh
-python3 tests/test_performance.py    # about 8 minutes, the cold load (#1321) 2.5 of them; needs Playwright's Chromium, like the browser check
+python3 tests/test_performance.py    # about 9 minutes, the cold load (#1321) 3 of them; needs Playwright's Chromium, like the browser check
 ```
 
 ## The static files (#253)
@@ -148,7 +148,7 @@ at 1400 px, the pages, stylesheets and scripts gzipped as nginx sends them. `Col
 measures it, with the rest of the test or on its own:
 
 ```sh
-python3 tests/test_performance.py ColdLoad    # about 2.5 minutes
+python3 tests/test_performance.py ColdLoad    # about 3 minutes
 ```
 
 It serves the app behind a proxy that compresses as `nginx.conf` does (`NginxGzip`: its `gzip_types`, files of 1 KB
@@ -167,21 +167,23 @@ on #1319's (1,252, 2,216, 5,676 and 2,412 ms), so the columns can be compared. B
 as sent and its scripts from 221 to 578 KB (at 1.6 Mbps each 100 KB is half a second), and sign-in fetched `app.css`
 (its buttons are the app's, #258) and a `util.js` grown from 17 to 107 KB on disk.
 
-| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | Budget |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 600 ms |
-| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 600 ms |
-| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,400 ms |
-| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 7,500 ms |
-| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,400 ms |
-| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,400 ms |
-| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,400 ms |
-| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,400 ms |
-| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,400 ms |
-| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,400 ms |
+| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | Budget |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 600 ms |
+| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 600 ms |
+| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,400 ms |
+| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 7,500 ms |
+| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 1,400 ms |
+| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,400 ms |
+| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 1,400 ms |
+| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 1,400 ms |
+| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 1,400 ms |
+| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 1,400 ms |
 
 **Before** and **defer** (the slice's end) were measured one after the other; each step's column was measured right
-after the commit before it, so its own gain is the difference from its left neighbour.
+after the commit before it, so its own gain is the difference from its left neighbour. **tab scripts** (slice 2a, below)
+was measured right after dev without it, on 2026-12-18 with other work running beside (load 1 to 2.5): dev's paints
+within 8 ms of **defer**'s, its ready 6,926 ms.
 
 - **auth.css.** Sign-in and setup loaded `app.css` (120.9 KB as sent) to draw one form. They load `tokens.css`,
   `base.css` and `auth.css` (3.6 KB as sent) now: the sign-in rules and word-for-word copies of the `app.css` rules
@@ -193,18 +195,28 @@ after the commit before it, so its own gain is the difference from its left neig
   stylesheets are in. The Overview's ready, which needs every script, moves by about 1.5% (6,705 → 6,805 ms), within
   its budget; unthrottled, the records page is ready as soon as before (`page_ready_ms`: the Overview 289 ms on both,
   every tab within 9%, the median of three runs each).
+- **tab scripts** (slice 2a). Labs' scripts (its charts, heatmap, Compare and Latest), Body and activity's and Costs'
+  aren't in the records page's markup now: `app.js` fetches a tab's (`TAB_FILES`, one list) when it's first opened,
+  and all of them in the background once the page is ready, so a tab opened later is drawn at once. What the first
+  load needs of them moved word for word into the scripts it loads (`core.js`, `charts.js`, `lab-ledger.js` and
+  `health-data.js`, Body's reading of its data). The Overview is ready 13% sooner (6,926 → 6,019 ms, dev and this one
+  after the other), sent 166 KB less script before it; a link straight to Labs' charts or to Costs is ready as soon as
+  before or sooner (`cold_deep_ready_ms`: 6,914 → 6,870 ms and 6,928 → 6,368 ms). Unthrottled, every tab's ready and
+  draw stay within 10% of dev's (`page_ready_ms`, `tab_draw_ms`, and the phone's; the Timeline's Show more, 11 ms, was
+  past it in two runs of the two, within 2% in a third).
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
-| | Before | After |
-|---|---:|---:|
-| Sign-in | 1.8 KB page, 132.9 KB CSS, 75.1 KB JS | 1.8 KB page, 15.6 KB CSS, 0.6 KB JS (`theme.js`) |
-| Records (Overview) | 6.7 KB page, 132.9 KB CSS, 246.5 KB JS | 6.7 KB page, 132.3 KB CSS, 40.7 KB JS |
-| Settings | 10.0 KB page, 132.9 KB CSS, 313.2 KB JS | 10.0 KB page, 132.3 KB CSS, 28.9 KB JS |
+| | Before | After | Tab scripts |
+|---|---:|---:|---:|
+| Sign-in | 1.8 KB page, 132.9 KB CSS, 75.1 KB JS | 1.8 KB page, 15.6 KB CSS, 0.6 KB JS (`theme.js`) | the same |
+| Records (Overview) | 6.7 KB page, 132.9 KB CSS, 246.5 KB JS | 6.7 KB page, 132.3 KB CSS, 40.7 KB JS | 6.7 KB page, 133.7 KB CSS, 40.7 KB JS |
+| Settings | 10.0 KB page, 132.9 KB CSS, 313.2 KB JS | 10.0 KB page, 132.3 KB CSS, 28.9 KB JS | the same |
 
 The scripts that arrive before an app page's paint now are the first ones its markup lists, fetched beside the
-stylesheets; nothing waits for them. The Overview is sent 733.6 KB of scripts in all and its records (80.5 KB),
-which is what its ready waits for.
+stylesheets; nothing waits for them. Before the tab scripts the Overview was sent 748.9 KB of scripts before its
+ready and its records (85.8 KB), which is what its ready waits for; now 583.1 KB of scripts
+(`cold_before_ready_by_page`), the tabs' own coming after it.
 
 How much of each file a page uses as it loads (`ColdLoad.test_what_each_page_uses`, report only: Chromium's
 coverage of the rules matched and the code run, on disk):
@@ -214,12 +226,14 @@ coverage of the rules matched and the code run, on disk):
 | Sign-in, before | `app.css` 4.2 of 363.7 KB | 79.9 of 179.6 KB |
 | Sign-in, after | `auth.css` 3.8 of 9.1 KB | 44.7 of 118.1 KB |
 | Records (Overview) | `app.css` 35.1 of 361.6 KB | 714.4 of 1,781.9 KB, in 60 scripts |
+| Records (Overview), tab scripts | `app.css` 35.1 of 366.1 KB | 729.5 of 1,826.0 KB, in 62 scripts (the tabs' own among them, run as they load after the ready) |
 | Settings | `app.css` 14.5 of 361.6 KB | 376.4 of 837.2 KB |
 
-(`tokens.css` counts 13.6 of its 18.2 KB used on every page: each custom property a rule reads counts.) What's left
-for the issue's 1,200 and 4,000 ms is slice 2's: each records tab's scripts loaded when the tab is first opened (the
-Overview runs 40% of what it's sent), and `app.css`'s pages layer split by page (the Overview matches under a tenth of
-`app.css`), with the service worker's install after the page's load measured there.
+(`tokens.css` counts 13.6 of its 18.2 KB used on every page: each custom property a rule reads counts.) Slice 2a
+loaded each records tab's scripts when the tab is first opened (above: the Overview ready in 6,019 ms). What's left
+for the issue's 1,200 and 4,000 ms is slice 2b's: `app.css`'s pages layer split by page (the Overview matches under a
+tenth of `app.css`), and the budgets lowered to what the two measure. The service worker's install, which fetches every
+file as the page loads, is measured in an issue of its own.
 
 nginx listens without HTTP/2 (`nginx.conf`), so a browser fetches over six HTTP/1.1 connections at most; a proxy in
 front that speaks HTTP/2 to the browser shares one connection between the files differently, and its numbers can
