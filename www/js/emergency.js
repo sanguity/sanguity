@@ -7,7 +7,8 @@
      or A4 (the browser's region chooses at first);
    - the lock-screen image, a PNG drawn here on a canvas from the card's lock-screen sections, sized for this screen
      and upright, "More: see the card in my wallet" only with "I carry the printed card" on (off each time). A
-     canvas's PNG holds the picture and nothing else: no text, no time, no place.
+     canvas's PNG holds the picture and nothing else: no text, no time, no place; sections of one's own (#1697), as
+     any, last in the QR code and cut first on the image.
    The QR code (off at first) holds the card's own words (the server chooses them, at most 800 bytes, and says what
    didn't fit), each file's from that file's sections alone: the printed card's (view.qr.text) and, with "On the
    lock-screen image too", the image's (view.qr.lockText). qr.js draws them here, for the preview and the lock screen,
@@ -23,6 +24,13 @@ const EC_QR_MOST = 23;   // the QR code's largest version: 857 bytes at level M,
 const EC_FROM = {records: "From the records", about: "From About this person", insurance: "From Insurance cards"};
 const EC_EXAMPLE = {alerts: "Such as: Irradiated blood products only", contacts: "Name (relationship): phone",
   careteam: "Name, clinic: phone (24-hour line)", devices: "Such as: Port, right chest"};
+const EC_OWN_MOST = 5, EC_HEAD_MOST = 40;   // (#1697) sections of one's own a card holds, and their heading's characters (server/ecard.py)
+const EC_OWN = Array.from({length: EC_OWN_MOST}, (_, n) => `custom-${n + 1}`);
+const ecIsOwn = id => EC_OWN.includes(id);
+/* (#1697) what's left out of a part, said: a built-in section by its heading in lower case ("allergies", "2 of 5
+   allergies"), one of the person's own by theirs as typed ("Pets at home", "2 of 5 lines of Pets at home") */
+const ecLeftSaid = x => ecIsOwn(x.id) ? (x.left === x.of ? x.heading : `${x.left} of ${x.of} lines of ${x.heading}`)
+  : x.left === x.of ? x.heading.toLowerCase() : `${x.left} of ${x.of} ${x.heading.toLowerCase()}`;
 async function drawEmergency(p) {
   const was = EC, box = $("#emergency");
   if (was && was.p === p && (was.loading || was.dirty)) { if (!was.loading) busyPart(box, false); return; }   // drawn again while it loads, or with changes not saved: kept
@@ -225,7 +233,7 @@ function ecQrLeft() {
   const q = EC.view.qr, m = $("#ecQrLeft");
   if (!m) return;
   const said = (where, all, left) => `${where}, ` + (!left.length ? `it holds all of ${all} (at most ${q.most} characters).`
-    : `it holds ${all}; not in it (at most ${q.most} characters, so it scans at wallet size): ` + left.map(x => x.left === x.of ? x.heading.toLowerCase() : `${x.left} of ${x.of} ${x.heading.toLowerCase()}`).join(", ") + ".");
+    : `it holds ${all}; not in it (at most ${q.most} characters, so it scans at wallet size): ` + left.map(ecLeftSaid).join(", ") + ".");
   m.textContent = !q.on ? "" : said("On the printed card", "its sections", q.left) +
     (!q.lock || EC.qrOff ? "" : " " + said("On the lock-screen image", "the lock-screen sections, nothing else", q.lockLeft || []));   // (#1580) left off it: said under the image
 }
@@ -275,7 +283,7 @@ function ecShow() {
   img.alt = "Preview of the lock-screen image: " + cv.lines.join(". ");   // (what it shows, cut short or not)
   EC.qrOff = !!(v.qr.on && v.qr.lock && v.qr.lockText) && !cv.qr;
   $("#ecCut").textContent = [EC.qrOff ? "The QR code is left off the image to make room for the sections." : "",
-    cv.cut.length ? "Cut to fit the screen: " + cv.cut.map(x => `${x.left} of ${x.of} ${x.heading.toLowerCase()}`).join(", ") + " (“and N more” says so on it)." : ""].filter(Boolean).join(" ");
+    cv.cut.length ? "Cut to fit the screen: " + cv.cut.map(ecLeftSaid).join(", ") + " (“and N more” says so on it)." : ""].filter(Boolean).join(" ");
   ecQrLeft();
   ecPdfChars();
 }
@@ -345,7 +353,8 @@ function ecImageLines(v, wallet, keep = {}) {
    clock and notifications have the top), in the largest type that fits, EC_MIN of the width at the least; the QR code
    of the lock-screen sections alone (view.qr.lockText), when the card has one for the lock screen, under them, dark on
    a light square. When even that doesn't fit, the lines start higher (below the clock), then sections are cut short
-   ("and N more", the first line kept): the others first, then allergies, then contacts, then critical alerts, never
+   ("and N more", the first line kept): the others first (the sections of one's own before any, #1697), then
+   allergies, then contacts, then critical alerts, never
    below their first line (#1580); then the QR code is left off the image and the sections cut again in its room; then
    the type goes below EC_MIN, the largest that fits with the lines from below the clock: it never runs off the bottom.
    The canvas says what it shows: lines (their words), cut ([{heading, left, of}]), qr (the QR code on it), size (the
@@ -391,7 +400,7 @@ function ecCanvas(v, wallet) {
     }
   };
   const trim = id => { while (!fit() && (keep[id] ?? count(id)) > 1) keep[id] = (keep[id] ?? count(id)) - 1; };
-  const others = lock.map(x => x.id).filter(id => !["alerts", "allergies", "contacts"].includes(id)).reverse();
+  const ids = lock.map(x => x.id).reverse(), others = [...ids.filter(ecIsOwn), ...ids.filter(id => !ecIsOwn(id) && !["alerts", "allergies", "contacts"].includes(id))];   // (#1697) one's own cut first
   const cut = () => { for (const id of [...others, "allergies", "contacts", "alerts"]) trim(id); return fit(); };
   if (!fit() && !cut() && q) { q = null; foot = H * 0.95; keep = {}; fit() || cut(); }
   if (!fit()) shrink();   // (#1580) smaller type before any section's first line goes
@@ -411,6 +420,6 @@ function ecCanvas(v, wallet) {
     g.fillStyle = tok.getPropertyValue("--lock-bg").trim();
     q.modules.forEach((row, rr) => row.forEach((d, cc) => { if (d) g.fillRect(x0 + (cc + 4) * m, y0 + (rr + 4) * m, Math.ceil(m), Math.ceil(m)); }));
   }
-  const short = lock.filter(x => (keep[x.id] ?? x.lines.length) < x.lines.length).map(x => ({heading: x.heading, left: x.lines.length - keep[x.id], of: x.lines.length}));
+  const short = lock.filter(x => (keep[x.id] ?? x.lines.length) < x.lines.length).map(x => ({id: x.id, heading: x.heading, left: x.lines.length - keep[x.id], of: x.lines.length}));
   return Object.assign(cv, {lines: laid.map(l => l.t), cut: short, qr: !!q, size: s, top, end: y});
 }

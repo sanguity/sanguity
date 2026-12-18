@@ -628,6 +628,28 @@ class OwnSections(unittest.TestCase):
             self.assertTrue(pdf.startswith(b"%PDF"))
             self.assertLess(took, 2, f"{form}: {took:.1f} s")
 
+    def test_lock_screen_image_has_one_only_when_ticked_and_cuts_it_first(self):   # Owner question 1 (b)
+        sections = {"alerts": {"lines": ["DNR"]}, "allergies": {"lines": ["Penicillin, hives"]}, "blood": {"lines": ["O negative"]},
+                    "contacts": {"lines": ["Sam Example: 555 0100", "Alex Example: 555 0101"]},
+                    "medications": {"lock": True, "lines": [f"Fictional medication {k} 5 mg" for k in range(5)]},
+                    "custom-1": {"heading": "Pets at home", "lock": True, "lines": [f"Pet note {k}, short" for k in range(6)]}}
+        card = ecard.check({"order": ["alerts", "custom-1"], "sections": sections, "qr": {"on": False}})
+        got = ec_canvas(emergency.view(card, "Robin (fictional)"))   # (cut by the others first, as before #1697: "and 4 more medications")
+        self.assertIn("and 5 more lines", got["lines"], "its own noun, and cut first: down to its first line")
+        for k in range(5):
+            self.assertIn(f"Fictional medication {k} 5 mg", got["lines"], "every medication kept")
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in got["cut"]], [("custom-1", 5, 6)])
+        sections["custom-1"]["lock"] = False
+        got = ec_canvas(emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": sections}), "Robin (fictional)"))
+        self.assertFalse([t for t in got["lines"] if t.startswith("Pet note") or t == "PETS AT HOME"], "not ticked: not on the image")
+
+    def test_the_pages_limits_and_words_match_the_servers(self):
+        from pagejs import page_js
+        got = page_js("[EC_OWN_MOST, EC_HEAD_MOST, EC_OWN, ecLeftSaid({id: 'custom-1', heading: 'Pets at home', left: 2, of: 5}), "
+                      "ecLeftSaid({id: 'custom-2', heading: 'Pets at home', left: 5, of: 5}), ecLeftSaid({id: 'devices', heading: 'Devices and implants', left: 3, of: 8})]",
+                      ["emergency.js"])
+        self.assertEqual(got, [ecard.MOST_CUSTOM, ecard.MOST_HEADING, list(ecard.CUSTOM), "2 of 5 lines of Pets at home", "Pets at home", "3 of 8 devices and implants"])
+
 
 class Problems(unittest.TestCase):
     def test_allergies(self):
