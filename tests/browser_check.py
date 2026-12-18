@@ -9311,6 +9311,10 @@ def explain_check(check, browser, base, cookies):
         js("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
         check("…a lab with a page and no entry (AST) has its link; a watch series has neither",
               ast == [True, "A", True, "A", True, True] and watch and wt == [True, False, None, True, True, False], [ast, watch, wt])
+        bl = js("explainBody('Blasts Relative').map(n => [n.className, n.textContent, !!n.querySelector?.('a.ex-more')])")
+        check("…an explained lab with no page of its own (Blasts, from the National Cancer Institute) gives its credit and no Read more",
+              bl and ["ex-credit", "Adapted from the National Cancer Institute. Not reviewed by a clinician yet.", False] in bl
+              and not any(m for _, _, m in bl) and js("testPage('Blasts Relative')") is None, bl)
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
