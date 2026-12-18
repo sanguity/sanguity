@@ -312,6 +312,7 @@ Field = collections.namedtuple("Field", "file name where value source")
 # and written ("dump", key) ("yaml", path, after) ("text",) ("xml-text", tag) ("xml-list", tag, after)
 # ("xml-attr", target, attr); value: what store.yaml makes it; source: the store.yaml key it comes from
 TRUENAS_DIR = "deploy/truenas/sanguity/"
+TRUENAS_CATALOG = "https://apps.truenas.com/catalog/sanguity_community/"   # (#1758) generate_metadata.py adds the app's catalog page to sources
 FILES = ("deploy/truenas/sanguity/app.yaml", "deploy/truenas/sanguity/item.yaml", "deploy/truenas/sanguity/README.md",
          "deploy/truenas/sanguity/questions.yaml", "deploy/unraid/sanguity.xml", "deploy/casaos/Sanguity/docker-compose.yml")
 # the TrueNAS questions store.yaml describes, a fixed list (questions.yaml's variables, then the schema's): each with
@@ -370,7 +371,8 @@ def truenas(store, root):
     out = [Field(app, k, ("dump", k), v, src) for k, v, src in (
         ("title", store["name"], "name"), ("description", store["tagline"], "tagline"),
         ("keywords", list(store["keywords"]), "keywords"), ("categories", category, "stores.truenas.category"),
-        ("home", links["home"], "links.home"), ("sources", [links["home"]], "links.home"),
+        ("home", links["home"], "links.home"),
+        ("sources", sorted({links["home"], TRUENAS_CATALOG}), "links.home, and the app's catalog page"),
         ("changelog_url", links["changelog"], "links.changelog"), ("icon", icon, "links.files and icon"),
         ("screenshots", shots, "links.files and screenshots"))]
     out += [Field(item, k, ("dump", k), v, src) for k, v, src in (
@@ -557,14 +559,15 @@ def repeated(text, where, doc=None):
 
 
 def put(text, where, value):
-    """A file's text with the value at where set: app.yaml and item.yaml loaded and dumped whole, in their own form
-    (sorted keys), a README written whole, the rest set in place."""
+    """A file's text with the value at where set: app.yaml and item.yaml loaded and dumped whole, as TrueNAS's
+    generate_metadata.py writes them (its common.py write_yaml: the file's own key order, lines folded at 80, so its
+    check finds nothing to change), a README written whole, the rest set in place."""
     if where[0] == "dump":
         doc = yaml.safe_load(text)
         if not isinstance(doc, dict):
             raise ValueError("it isn't a mapping")
         doc[where[1]] = value
-        return yaml.safe_dump(doc, sort_keys=True, default_flow_style=False, allow_unicode=True, width=10**9)
+        return yaml.safe_dump(doc, default_flow_style=False, sort_keys=False)
     if where[0] == "yaml":
         return yaml_put(text, where[1], value, where[2])
     if where[0] == "text":

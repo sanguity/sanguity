@@ -188,6 +188,14 @@ class Splice(Base):
         got = self.s.xml_put(t, ("xml-list", "Screenshot", "Icon"), ["u"])
         self.assertEqual(got, t.replace("<Screenshot >s</Screenshot>", "<Screenshot>u</Screenshot>"))
 
+    def test_app_yaml_in_the_catalogs_own_form(self):
+        """(#1758) app.yaml and item.yaml as TrueNAS's generate_metadata.py writes them (common.py's write_yaml: the
+        file's own key order, lines folded at 80), so its check finds nothing to change."""
+        got = self.s.put("name: sanguity\ndescription: old\nrisks: []\n", ("dump", "description"), TAGLINE)
+        self.assertEqual(got, "name: sanguity\ndescription: Your medical records, insurance claims and wearable data on one "
+                              "private\n  timeline, on your own server\nrisks: []\n")
+        self.assertEqual(got, yaml.dump(yaml.safe_load(got), default_flow_style=False, sort_keys=False))
+
     def test_what_isnt_there_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nope"):
             self.s.yaml_put("a:\n  b: 1\n", ["nope", "b"], "x")
@@ -200,6 +208,7 @@ class Splice(Base):
 FILES = "https://raw.githubusercontent.com/sanguity/sanguity/main/"
 SHOTS = [FILES + f"docs/screenshots/{n}.png" for n in ("overview", "trends", "timeline", "costs")]
 TAGLINE = "Your medical records, insurance claims and wearable data on one private timeline, on your own server"
+CATALOG_PAGE = "https://apps.truenas.com/catalog/sanguity_community/"
 TRUENAS = "deploy/truenas/sanguity/"
 TRUENAS_README = """# Sanguity
 
@@ -237,7 +246,8 @@ class TrueNAS(Base):
         keywords = ["health", "medical records", "lab results", "wearables"]
         self.assertEqual(self.of("app.yaml"), {
             "title": "Sanguity", "description": TAGLINE, "keywords": keywords, "categories": ["productivity"],
-            "home": "https://github.com/sanguity/sanguity", "sources": ["https://github.com/sanguity/sanguity"],
+            # owner OK 2026-12-18 (#1758 Q4): sources gains the catalog page, as generate_metadata.py adds it
+            "home": "https://github.com/sanguity/sanguity", "sources": [CATALOG_PAGE, "https://github.com/sanguity/sanguity"],
             "changelog_url": "https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md", "icon": icon, "screenshots": SHOTS})
         self.assertEqual(self.of("item.yaml"), {"categories": ["productivity"], "icon_url": icon, "screenshots": SHOTS,
                                                 "tags": keywords})
