@@ -1349,8 +1349,10 @@ plain on purpose (`AtRest`).
   `log.exception("document rules")`, where it happened and never the message (`main.QuietTracebacks`), so no
   document's words reach the log.
 - **Apply and Undo:** Apply runs the one rule (on or off) on every document the records list, keeping what a person
-  set and what an earlier rule holds as the background run does; `{dry: true}` says what it would change and writes nothing. It reads one document's text at a
-  time (`docrules._text`), never a profile's every one. Its reply's Undo is three small fields, `{rule, apply, sig}`:
+  set and what an earlier rule holds as the background run does; `{dry: true}` says what it would change and writes
+  nothing. It reads one document's text at a time (`docrules._text`), never a profile's every one, and does all its
+  reading before it takes the write lock (`docrules.matching`), so other writers wait only for its writes; a rule
+  changed in between is matched again. Its reply's Undo is three small fields, `{rule, apply, sig}`:
   `apply` a random stamp each row it changed records with the value before; `sig` a pepper MAC under its own label
   (`docrules.UNDO_LABEL`) over the profile, the rule and the stamp, checked with `hmac.compare_digest`. Any other undo,
   another profile's or rule's, a changed stamp or a made-up one, is refused (400, "That Undo isn't the one this rule's

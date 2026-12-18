@@ -140,7 +140,7 @@ def label(body):
 
 def run(rules, body, prep, known, only=None):
     """The catalogue row body (a document's, {} for one with no row) as the rules (compiled's) leave it, run in order on
-    the document (prepared's), and what they did ({"kind": bool, "from": bool, "tags": [tag ids added]}). Each rule that
+    the document (prepared's, or the ids of the rules found to match it before: Apply's), and what they did ({"kind": bool, "from": bool, "tags": [tag ids added]}). Each rule that
     is on (only: just that one, on or off, Apply's) and matches adds its tags (those of known, the profile's, at most
     doccat.TAGS_MOST on the document) and sets its Kind and From where it may:
 
@@ -174,7 +174,7 @@ def run(rules, body, prep, known, only=None):
     for r in sorted(rules, key=lambda r: (r["position"], r["id"])):
         if (r["id"] != only) if only is not None else not _on(r["body"]):
             continue
-        if not matches(r, prep):
+        if not (r["id"] in prep if isinstance(prep, (set, frozenset)) else matches(r, prep)):
             continue
         for f in ("kind", "from"):
             v = r["body"].get(f)
@@ -420,16 +420,14 @@ def _profile(db, pid, docs):
 
 # ---------------------------------------------------------------- Apply to existing documents, and its Undo (Task 7)
 
-def apply(db, pid, rid, by, dry):
-    """The profile's rule rid (on or off) run on every document the records list (run, only that rule: what a person set
-    and what an earlier rule holds stay), each by its first record's row (as Details writes it). dry: what it would
-    change, {"would": {"docs", "tags", "kind", "from"}} (documents, and of them those it would tag, set the Kind of, set
-    From on), nothing written. Else each row written (doccat.put, by), each choice recorded with this Apply's stamp,
-    the value before and what held it before ([rule id, value, stamp, before, before's ruled]; a tag [rule id, stamp];
-    a row it made, "made": stamp), one revision move; {"changed": n, "undo": {"rule", "apply": the stamp, "sig"}}.
-    NotFound(NO_RULE) for a rule not the profile's. Call the write inside a transaction."""
-    _one(db, pid, rid)
-    rules, known = load(db, pid), _known(db, pid)
+def matching(db, pid, rid):
+    """Apply's reading, done before its transaction so the write lock is held only for the writes: the profile's rule
+    rid (NotFound(NO_RULE) for another) run on every document the records list, each by its first record (one a
+    row: two documents of one record are its one row). Each document's text is read as it comes (_text), one at a time.
+    Returns (the rule's body as it was run, [the first record's key of each document it matches])."""
+    r = _one(db, pid, rid)
+    body = _body(r["body"])
+    rule = compiled(body, rid, r["position"])
     listed = (records.document_list(db, pid) or (None, {}))[1]
     keys = {}   # document: its first record's key (the lowest id of those linking to it, as doccat.bulk finds it)
     for doc, x in listed.items():
@@ -438,16 +436,41 @@ def apply(db, pid, rid, by, dry):
                 keys[doc] = edits.key_of(edits._event(db, pid, min(x["events"])))
             except edits.EditError:
                 continue
-    have = doccat.rows(db, pid)   # one read: {key_hash: body}
     hashes = records.key_hashes(db, list(keys.values()))
-    changes, seen = [], set()
+    found, seen = [], set()
     for doc, key in keys.items():
         h = hashes.get(key)
-        if not h or h in seen:   # (two documents of one record: its one row)
+        if not h or h in seen:
             continue
         seen.add(h)
+        if matches(rule, prepared(listed[doc].get("title") or "", _text(db, doc))):
+            found.append(key)
+    return body, found
+
+
+def apply(db, pid, rid, by, dry, found=None):
+    """The profile's rule rid (on or off) run on every document the records list (run, only that rule: what a person set
+    and what an earlier rule holds stay), each by its first record's row (as Details writes it). found: matching's,
+    worked out before the transaction (the reading never under the write lock); worked out here when it isn't given or
+    the rule has changed since. dry: what it would change, {"would": {"docs", "tags", "kind", "from"}} (documents, and of
+    them those it would tag, set the Kind of, set From on), nothing written. Else each row read again and written
+    (doccat.put, by), each choice recorded with this Apply's stamp, the value before and what held it before ([rule id,
+    value, stamp, before, before's ruled]; a tag [rule id, stamp]; a row it made, "made": stamp), one revision move;
+    {"changed": n, "undo": {"rule", "apply": the stamp, "sig"}}. NotFound(NO_RULE) for a rule not the profile's. Call
+    the write inside a transaction."""
+    r = _one(db, pid, rid)
+    if found is None or found[0] != _body(r["body"]):
+        found = matching(db, pid, rid)
+    rules, known = load(db, pid), _known(db, pid)
+    have = doccat.rows(db, pid)   # one read: {key_hash: body}
+    hashes = records.key_hashes(db, found[1])
+    changes = []
+    for key in found[1]:
+        h = hashes.get(key)
+        if not h:
+            continue
         was = have.get(h) or {}
-        out, did = run(rules, was, prepared(listed[doc].get("title") or "", _text(db, doc)), known, only=rid)
+        out, did = run(rules, was, {rid}, known, only=rid)
         if did["kind"] or did["from"] or did["tags"]:
             changes.append((key, h in have, was, out, did))
     if dry:

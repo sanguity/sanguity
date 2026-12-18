@@ -1034,6 +1034,37 @@ class Applying(RouteCase):
         self.assertEqual(r.json()["would"]["docs"], 12, r.text)
         self.assertEqual(seen, list(range(1, 13)))
 
+    def test_the_reading_is_done_before_the_write_lock(self):   # other writers wait only for the writes, never the texts
+        inside, seen = [], []
+        real, prepared = dbm.transaction, docrules.prepared
+
+        @contextlib.contextmanager
+        def watched(conn):   # weakened: the transaction as it is, noting while it's held
+            with real(conn):
+                inside.append(1)
+                try:
+                    yield
+                finally:
+                    inside.pop()
+
+        def prep(name, text):   # weakened: prepared as it is, noting whether a transaction is held
+            seen.append(bool(inside))
+            return prepared(name, text)
+
+        with mock.patch.object(dbm, "transaction", watched), mock.patch.object(docrules, "prepared", side_effect=prep):
+            r = self.apply(False)
+        self.assertEqual(r.json()["changed"], 12, r.text)
+        self.assertEqual(len(seen), self.N)
+        self.assertNotIn(True, seen, "a document's text read while the write lock was held")
+
+    def test_a_rule_changed_before_the_writes_runs_as_it_is_then(self):
+        found = docrules.matching(db, self.pid, self.a)
+        with dbm.transaction(db):   # its words changed between the reading and the writes: what it matches is worked out again
+            docrules.change(db, self.pid, self.a, {"words": "no such fictional words"}, UID["eddie"])
+        with dbm.transaction(db):
+            got = docrules.apply(db, self.pid, self.a, UID["eddie"], False, found)
+        self.assertEqual(got["changed"], 0)
+
     def test_apply_changes_and_logs_once(self):
         logged = len(self.logged())
         with mock.patch.object(records, "_bump", wraps=records._bump) as bumped:   # weakened: counted, as it is
