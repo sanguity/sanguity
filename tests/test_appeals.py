@@ -1094,6 +1094,65 @@ class Feed(RouteCase):
             self.assertIn("Sanguity appeal", got[who])
             self.assertNotIn("Lakeside", got[who], who)
 
+    def test_the_choice_is_any_members_own(self):
+        aid = self.made(status="sent", filed="2026-04-02")
+        rev = self.one(aid)["rev"]
+        r = self.at("lee", "PUT", f"/{aid}/show", json={"show": True})   # a viewer's own choice
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["id"], aid)
+        self.assertTrue(r.headers.get("X-Records-Rev"))
+        got = self.one(aid)
+        self.assertEqual(got["show_for"], [{"id": UID["lee"], "name": "lee"}])
+        self.assertNotEqual(got["rev"], rev)
+        self.assertIsNone(got["changed_by"], "a choice is no change of the appeal")
+        self.assertEqual(self.log(), [{"action": "cost", "of": "appeal", "change": c} for c in ("add", "show")])
+        rev = got["rev"]
+        r = self.at("lee", "PUT", f"/{aid}/show", json={"show": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.one(aid)["rev"], rev, "so already: nothing written")
+        self.assertEqual(self.log(), [{"action": "cost", "of": "appeal", "change": c} for c in ("add", "show")], "nor logged")
+        r = self.at("zed", "PUT", f"/{aid}/show", json={"show": True})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such profile."))
+        self.assertEqual(self.at(None, "PUT", f"/{aid}/show", json={"show": True}).status_code, 401)
+        for x in (0, 10 ** 6, 2 ** 63, self.theirs_appeal()):
+            r = self.at("lee", "PUT", f"/{x}/show", json={"show": True})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_APPEAL), x)
+        for bad in ({"show": "yes"}, {}, {"show": True, "note": "x"}, {"show": True, "show_others": "no"}):
+            self.assertEqual(self.at("lee", "PUT", f"/{aid}/show", json=bad).status_code, 422, bad)
+        r = self.at("kim", "PUT", f"/{aid}", json={**FIRST, "status": "sent", "filed": "2026-04-02", "was": self.one(aid)["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.one(aid)["show_for"], [{"id": UID["lee"], "name": "lee"}], "an editor's change keeps it")
+
+    def test_undo_carries_only_ones_own(self):
+        aid = self.made(status="sent", filed="2026-04-02")
+        for who in ("lee", "robin"):
+            self.assertEqual(self.at(who, "PUT", f"/{aid}/show", json={"show": True}).status_code, 200)
+        self.assertEqual(self.one(aid)["show_for"], [{"id": UID["lee"], "name": "lee"}, {"id": UID["robin"], "name": "robin"}])
+        r = self.at("robin", "DELETE", f"/{aid}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIs(r.json()["removed"]["show"], True)
+        self.assertNotIn("show_for", r.json()["removed"], "never who else chose it")
+        back = self.at("robin", "POST", json={**r.json()["removed"], "claim": self.ev["CL-1"], "links": []})
+        self.assertEqual(back.status_code, 201, back.text)
+        self.assertEqual(self.one(back.json()["id"])["show_for"], [{"id": UID["robin"], "name": "robin"}])
+        other = self.made(status="sent", filed="2026-04-02")
+        self.at("lee", "PUT", f"/{other}/show", json={"show": True})
+        r = self.at("kim", "DELETE", f"/{other}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertFalse({"show", "show_for"} & set(r.json()["removed"]), r.json()["removed"])
+
+    def test_an_owner_may_end_the_others(self):
+        aid = self.made(status="sent", filed="2026-04-02")
+        self.at("lee", "PUT", f"/{aid}/show", json={"show": True})
+        r = self.at("kim", "PUT", f"/{aid}/show", json={"show": True, "show_others": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.one(aid)["show_for"], [{"id": UID["lee"], "name": "lee"}, {"id": UID["kim"], "name": "kim"}],
+                         "an editor can't end another's")
+        r = self.at("robin", "PUT", f"/{aid}/show", json={"show": False, "show_others": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn("show_for", self.one(aid))
+        self.assertNotIn("Lakeside", self.feed("lee"))
+
 
 # ---------------------------------------------------------------- the page's words (www/js/appeals.js, claim appeals 1b)
 

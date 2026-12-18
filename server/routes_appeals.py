@@ -7,11 +7,12 @@ never a provider, amount, reference, date or note.
   POST   /api/profiles/{pid}/appeals          {claim: its event id, rule, level, status, care, days, ..., links} -> 201 {"id"}
   PUT    /api/profiles/{pid}/appeals/{aid}    the same but the claim (kept), all of it, with "was": its rev as read (#1563)
   DELETE /api/profiles/{pid}/appeals/{aid}    -> {"removed": what it was but its claim, "links": its documents, for an Undo}
+  PUT    /api/profiles/{pid}/appeals/{aid}/show  {show, show_others}: the caller's own choice for their own calendar feed (#1194), any member
 """
 from typing import List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field, StrictBool, StrictInt
 
 from . import activity, appeals, db as dbm, doccat, records, stale
 from .main import _client_ip, get_db, need, user
@@ -50,6 +51,7 @@ class Appeal(BaseModel):
 class NewAppeal(Appeal):
     claim: Optional[StrictInt] = None          # the claim's event id; kept as its key (appeals.claim_key)
     links: Optional[List[DocBack]] = Field(None, max_length=doccat.RELINK_MOST)   # (#1897) a Remove's Undo: its documents
+    show: Optional[StrictBool] = None   # (claim appeals 2) a Remove's Undo: the caller's own feed choice, put back
 
 
 def _reply(db, pid, reply, status=200):
@@ -86,10 +88,12 @@ def add(pid: int, body: NewAppeal, request: Request, s=Depends(user), db=Depends
     if body.claim is None:
         raise HTTPException(400, appeals.SAY_CLAIM)
     key = _said(appeals.claim_key, db, pid, body.claim)
-    b = _said(appeals.check, {**body.model_dump(exclude={"claim", "links", "was"}), "claim": key})
+    b = _said(appeals.check, {**body.model_dump(exclude={"claim", "links", "was", "show"}), "claim": key})
     with dbm.transaction(db):
         plan = relink_plan(db, pid, body.links)   # (#1897) a Remove's Undo: read before the add writes
         _said(appeals.check_prev, db, pid, b, None)
+        if body.show:   # (#1194) only the caller's own choice comes back with it, never another's
+            b = appeals.with_choice(db, pid, s, b, True)
         aid = _said(appeals.add, db, pid, s, b)
         relink(db, s, pid, {"type": "appeal", "id": aid}, plan, request)
         _log(db, s, pid, "add", request)
@@ -120,4 +124,24 @@ def remove(pid: int, aid: int, request: Request, s=Depends(user), db=Depends(get
         links = doccat.links_to(db, pid, {"type": "appeal", "id": aid})   # (#1897, before remove drops them) for its Undo
         was = appeals.remove(db, pid, aid)
         _log(db, s, pid, "remove", request)
-    return _reply(db, pid, {"removed": {k: v for k, v in was.items() if k != "claim"}, "links": links})
+    mine = any(p.get("id") == s["id"] for p in was.get("show_for") or [])   # (#1194) its Undo puts back the remover's own choice alone
+    return _reply(db, pid, {"removed": {**{k: v for k, v in was.items() if k not in ("claim", "show_for")}, **({"show": True} if mine else {})},
+                            "links": links})
+
+
+class Show(BaseModel):
+    show: StrictBool                               # the caller's own feed (#1194)
+    show_others: Optional[StrictBool] = None       # an owner's False: no longer in anyone else's feed either
+
+    model_config = {"extra": "forbid"}
+
+
+@router.put("/api/profiles/{pid}/appeals/{aid}/show")
+def show(pid: int, aid: int, body: Show, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")   # each person's own choice for their own feed: any member (#1194)
+    with dbm.transaction(db):
+        if not _an_id(aid):
+            raise HTTPException(404, appeals.NO_APPEAL)
+        if _said(appeals.set_show, db, pid, s, aid, body.show, body.show_others):
+            _log(db, s, pid, "show", request)   # (only when it changed anything; never what the appeal says)
+    return _reply(db, pid, {"id": aid})

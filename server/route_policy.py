@@ -239,6 +239,7 @@ DEMO: dict[Route, Verdict] = {
     ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): HIDDEN,
     ("GET", "/api/profiles/{pid}/appeals"): ALLOW, ("POST", "/api/profiles/{pid}/appeals"): HIDDEN,   # appeals of claims (#1673)
     ("PUT", "/api/profiles/{pid}/appeals/{aid}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/appeals/{aid}"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/appeals/{aid}/show"): READ_ONLY,   # an appeal's words in one's own calendar feed: a viewer's own choice (claim appeals 2)
     ("PUT", "/api/profiles/{pid}/medications/listed"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/hidden"): HIDDEN,
     ("POST", "/api/profiles/{pid}/medications/stopped"): HIDDEN,
     ("POST", "/api/profiles/{pid}/medications/again"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/taking"): HIDDEN,
