@@ -114,6 +114,13 @@ class Words(unittest.TestCase):
                           "linked 2 documents to a record",
                           "showed 3 documents' links to the record they came with again"])
 
+    def test_document_rules(self):   # documents 4 (#1402): counts only, never a rule's words, a tag, a Kind or a From
+        d = lambda **x: {"action": "documents", "detail": x}   # noqa: E731
+        self.assertEqual(words([d(change="rule", count=1), d(change="rule", count=1, apply=True), d(change="rule", count=14, apply=True),
+                                d(change="rule", count=1, undo=True), d(change="rule", count=14, undo=True)]),
+                         ["changed the document rules", "applied a document rule to a document", "applied a document rule to 14 documents",
+                          "undid a document rule on a document", "undid a document rule on 14 documents"])
+
     def test_visit_prep_entries(self):   # visit-prep 3 (#1668): what was done, to what kind of item, never its words
         p = lambda **x: {"action": "prep", "detail": x}   # noqa: E731
         self.assertEqual(words([p(change="add", kind="prep"), p(change="change", kind="prep"), p(change="remove", kind="prep"),
@@ -175,6 +182,24 @@ class Words(unittest.TestCase):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]
         self.assertEqual(bare, [])
+
+
+class ReviewWords(unittest.TestCase):
+    def test_every_part_an_export_brings_is_said_in_its_review(self):   # (documents 4, #1402: its rules)
+        # what a loaded export brings besides its records is counted by export.brings and said on its review and its
+        # result by the import review's list (import-jobs.js RESTORED): a part with no words there would go unsaid
+        import inspect, re
+        from server import export
+        counted = re.findall(r'"(\w+)": len\(|"(\w+)": sum\(', inspect.getsource(export.brings))
+        counted = [a or b for a, b in counted]
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            js = f.read()
+        listed = js[js.index("const RESTORED"):js.index("function restoredLine")]
+        said = dict(re.findall(r'\["(\w+)", \["([^"]+)", "[^"]+"\]\]', listed))
+        self.assertIn("docRules", counted)
+        self.assertEqual([k for k in counted if k not in said], [], "a part the review doesn't say")
+        self.assertEqual(said["docRules"], "document rule")
+        self.assertIn('["docRules", ["document rule", "document rules"]]', listed)
 
 
 if __name__ == "__main__":
