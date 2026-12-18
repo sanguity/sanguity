@@ -44,7 +44,7 @@ FIELDS = {
                  "python": VERSION, "sqlite": VERSION, "arch": ARCHES, "made": DAY, "connected_sources": BOOL},
     "server": {"role": ROLES, "https_builtin": BOOL, "url_base_set": BOOL, "public_addresses": INT, "public_https": BOOL,
                "trusted_proxies": ("none", "some", "all"), "proxy_set": BOOL, "proxy_scheme": ("http", "socks5"),
-               "blocked_hosts": INT, "sign_in_provider": BOOL, "oidc_only": BOOL, "notification_server": BOOL,
+               "sharing_port": BOOL, "sharing_proxies": BOOL, "blocked_hosts": INT, "sign_in_provider": BOOL, "oidc_only": BOOL, "notification_server": BOOL,
                "ocr_languages": INT, **{f"connections.{s}": INT for s in connections.STATES}, "demo_profile": BOOL},
     "accounts": {"accounts": INT, "admins": INT, "second_factor": INT, "two_factor_required": BOOL},
     "backups": {"scheduled": BOOL, "keep": INT, "late": BOOL, "last_ok": BOOL, "days_since_last": INT, "encrypted": BOOL},
@@ -91,7 +91,7 @@ SETTINGS_IN = frozenset({
     "UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB",
     "SYNC_HOURS", "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "SHL_MAX_MB", "SHL_MAX_FILES", "CONNECT_TIMEOUT",
     "SHL_TIMEOUT", "OIDC_TIMEOUT", "NOTIFY_TIMEOUT", "DIRECTORY_TIMEOUT", "DOWNLOAD_TIMEOUT", "HASH_PARALLEL",
-    "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL",
+    "SLOT_GRACE_DAYS", "RESTORE_KEEP_DAYS", "HTTPS_PORT", "HTTPS_HSTS", "LOG_LEVEL", "SHARING_TLS",
 })
 
 SETTINGS_OUT = {
@@ -119,6 +119,9 @@ SETTINGS_OUT = {
     "HTTPS_KEY": "Paths; whether built-in HTTPS is on is in This server.",
     "OUTBOUND_PROXY": "An address; whether one is set and its scheme are in This server.",
     "OUTBOUND_PROXY_USER": "A user name for the proxy.",
+    "SHARING_PORT": "A port number; whether the sharing port is on is in This server.",
+    "SHARING_ADDRESS": "An address.",
+    "SHARING_TRUSTED_PROXIES": "Addresses; whether any are set is in This server.",
 }
 
 
@@ -366,6 +369,8 @@ def _server(db):
            "public_addresses": len(origins), "public_https": any(o.startswith("https://") for o in origins),
            "trusted_proxies": _trusted(server_settings.value("FORWARDED_ALLOW_IPS")),
            "proxy_set": bool(proxy), "blocked_hosts": len(outside.blocked()),
+           "sharing_port": server_settings.value("SHARING_PORT") != "",   # (#1339) on or off, never the port
+           "sharing_proxies": bool(server_settings.value("SHARING_TRUSTED_PROXIES")),   # (set or not, never which)
            "sign_in_provider": oidc.configured(oidc.load(db)), "oidc_only": oidc.only(db),
            "notification_server": bool(settings.install_value("notify.url")),
            "ocr_languages": len(settings.install_value("ocr.languages") or []),
