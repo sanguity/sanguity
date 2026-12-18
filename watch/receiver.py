@@ -413,6 +413,13 @@ def strict_json(body):
     return p if isinstance(p, dict) else refuse()
 
 
+def protocol_1(p):
+    """(#1701) Whether a signed upload is the Life Dashboard Protocol's 1.x: without "protocol", with null (R30), or with
+    one whose major is 1, such as "1.1". Another major isn't read as 1.x (R11): answered 400 (R16), nothing kept."""
+    v = p.get("protocol")
+    return v is None or (isinstance(v, str) and v.split(".")[0] == "1")
+
+
 DAY = re.compile(r"\d{4}-\d\d-\d\d")   # a daily total's date
 
 
@@ -2191,8 +2198,10 @@ class H(BaseHTTPRequestHandler):
                 return
         if signed:
             try:
-                strict_json(body)   # (#1701) nothing kept of a body that isn't JSON as the protocol reads it (R29, R39, R42)
+                p = strict_json(body)   # (#1701) nothing kept of a body that isn't JSON as the protocol reads it (R29, R39, R42)
             except ValueError:
+                return self._send(400)
+            if not protocol_1(p):   # (#1701) another major version of the protocol (R11, R16)
                 return self._send(400)
         try:   # cycle records left out unless this profile turned tracking on, before anything is kept (#183)
             body = cycle.keep(body, cycle_on(slot))
