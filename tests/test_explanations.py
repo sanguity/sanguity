@@ -803,6 +803,28 @@ class PageFinds(unittest.TestCase):
             "Glucose, Blood (urine)": [None, None, None],
             "Creatinine": [None, real["2160-0"], page("2160-0")]})
 
+    def test_the_common_other_codes_of_a_covered_test_find_its_entry_and_page(self):
+        # (#1951 follow-up) a blood test coded another common way (serum or plasma, SI units, a method), named as the
+        # importer names it, finds the page of the code the files already list for the test, and its explanation where
+        # the test has one. (name, other code, the listed code or, for D-Dimer, its page's name)
+        cases = [("Glucose, Blood", "1558-6", "2345-7"), ("Glucose, Blood", "14749-6", "2345-7"),
+                 ("Creatinine", "14682-9", "2160-0"), ("Creatinine", "38483-4", "2160-0"),
+                 ("Hemoglobin", "20509-6", "718-7"), ("Hematocrit", "20570-8", "4544-3"),
+                 ("Platelet Count", "26515-7", "777-3"), ("WBC", "26464-8", "6690-2"), ("RBC", "26453-1", "789-8"),
+                 ("Neutrophils Absolute", "26499-4", "751-8"), ("Sodium", "2947-0", "2951-2"),
+                 ("ALT", "1743-4", "1742-6"), ("Hemoglobin A1c", "17856-6", "4548-4"), ("TSH", "11580-8", "3016-3"),
+                 ("INR", "34714-6", "6301-6"), ("D-Dimer", "48065-7", "d-dimer"), ("D-Dimer", "48066-5", "d-dimer")]
+        explained_own = {"2160-0", "718-7", "4544-3", "777-3", "6690-2", "789-8", "751-8", "2951-2", "1742-6"}
+        real, pages = self.real, self.pages
+        for name, code, own in cases:
+            with self.subTest(code=code):
+                n = pages["names"][own] if own == "d-dimer" else pages["codes"][own]
+                want_page = pages["pages"][n]["url"]
+                want_entry = real["codes"].get(own)
+                self.assertEqual(want_entry is not None, own in explained_own)
+                got = self.found([{"name": name, "loinc": code}], [name])[name]
+                self.assertEqual(got[1:], [want_entry, want_page])
+
     def test_a_code_with_no_entry_never_belongs_to_an_entrys_lab(self):
         # the page decides by a series' code alone; within Sanguity's own files that takes no entry away: a code
         # lab_keys knows, with no entry of its own, is never another code of an entry's lab (lab-aliases.json and the
