@@ -76,15 +76,15 @@ def said(db, pid):
 
 
 def write(db, pid, who, kind, keys, shown):
-    """An answer of who's ({"id", "username"}): one row per (of, key, other) in keys, all with one batch, shown ({title,
+    """An answer of who's (the session's account: its "id" and "username"): one row per (of, key, other) in keys, all with one batch, shown ({title,
     t, why, label}: the item as listed) sealed beside each. One answered already is left as it is (INSERT OR IGNORE).
     Call inside a transaction. Returns (the first row's id, how many were written)."""
     if kind not in KINDS:
         raise ValueError(f"No such answer: {kind!r}")
-    base = {"batch": secrets.token_hex(8), "by": (who or {}).get("username"), "title": _cut(shown.get("title"), TITLE_MAX),
+    base = {"batch": secrets.token_hex(8), "by": who["username"] if who is not None else None, "title": _cut(shown.get("title"), TITLE_MAX),
             "t": _cut(shown.get("t"), 10), "why": shown.get("why") if shown.get("why") in WHY else None,
             "label": _cut(shown.get("label"), TITLE_MAX), "n": len(keys)}
-    first, n, now, uid = None, 0, dbm.now(), (who or {}).get("id")
+    first, n, now, uid = None, 0, dbm.now(), who["id"] if who is not None else None
     for of, key, other in keys:
         value = {"of": of, "key": key, **({"other": other} if other is not None else {}), **base}
         c = db.execute("INSERT OR IGNORE INTO look_marks(profile_id, kind, target, value, created, created_by) VALUES(?, ?, ?, ?, ?, ?)",

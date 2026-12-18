@@ -181,6 +181,7 @@ DEMO: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/jobs/{jid}/scan"): HIDDEN,   # an editor's: a scanned read's values decided (scanned lab results 3, #1672)
     ("GET", "/api/profiles/{pid}/jobs/{jid}/scan/page/{n}"): HIDDEN,   # an editor's: a page's sealed picture while the read waits (#1672)
     ("GET", "/api/profiles/{pid}/look"): HIDDEN, ("GET", "/api/profiles/{pid}/look/count"): HIDDEN,   # Waiting for you: editors'
+    ("POST", "/api/profiles/{pid}/look/marks"): HIDDEN, ("DELETE", "/api/profiles/{pid}/look/marks/{mid}"): HIDDEN,   # Waiting for you's answers: editors' (#1671)
     ("POST", "/api/profiles/{pid}/imports/{iid}/undo"): HIDDEN, ("PUT", "/api/profiles/{pid}/imports/{iid}/name"): HIDDEN,
     ("GET", "/api/profiles/{pid}/edits"): HIDDEN, ("POST", "/api/profiles/{pid}/edits"): HIDDEN,
     ("DELETE", "/api/profiles/{pid}/edits/{edit_id}"): HIDDEN, ("GET", "/api/profiles/{pid}/edits/similar"): HIDDEN,
