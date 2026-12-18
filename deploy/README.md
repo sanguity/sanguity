@@ -76,8 +76,8 @@ folders, users) stay written by hand in each template, and `check.py` compares t
   or `>`);
 - (#1758) the TrueNAS catalog's conventions: one category, `health`; default ports in 30000-40000, each its own, and
   test values on other ports; setup as the library's one-shot helper (`setup_as_helper`) on no network, the other
-  three on an internal network of the app's; the labels' and networks' container lists naming exactly `app`, `web`
-  and `receiver`; no legacy question; the first steps in the app's notes; `item.yaml` a copy of `app.yaml`'s fields;
+  three on an internal network of the app's and no other; the labels' container list naming exactly `app`, `web` and
+  `receiver`; no legacy question; the first steps in the app's notes; `item.yaml` a copy of `app.yaml`'s fields;
   the icon and screenshots on TrueNAS's media host or this repository's.
 
 With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library at the commit `check.yml` pins

@@ -44,7 +44,7 @@ and the app's, out of web's and receiver's reach; compose.yaml and CasaOS's have
 (#1758) The TrueNAS app follows its catalog's conventions (CONTRIBUTIONS.md and .github/scripts/ in
 github.com/truenas/apps, at the commit check.yml pins): one category, health; default ports in 30000-40000, each its
 own, which no test values file uses; setup as the library's one-shot helper (setup_as_helper), on no network, and app,
-web and receiver on an internal network of the app's; the labels' and networks' container lists naming exactly app,
+web and receiver on an internal network of the app's and no other; the labels' container list naming exactly app,
 web and receiver; no legacy question; the first steps in the app's notes; item.yaml a copy of app.yaml's fields; the
 icon and screenshots on TrueNAS's media host or this repository's. With --truenas-lib, lib_version is the newest
 library there, with its hash. check.yml's templates job then runs TrueNAS's own check_metadata.py (nothing to change)
@@ -698,9 +698,7 @@ def truenas_conventions(app, item, questions, template, test_values):
     check("truenas: a Labels Configuration group, holding the labels question (#1758)",
           "Labels Configuration" in groups and (qs.get("labels") or {}).get("group") == "Labels Configuration", groups)
     labels = _enum(qs.get("labels"), "label", "containers", "container")
-    nets = _enum(qs.get("network"), "networks", "network", "containers", "container", "name")
-    check("truenas: the labels' and networks' container lists are app, web and receiver (#1758)",
-          labels == TRUENAS_SERVICES and nets == TRUENAS_SERVICES, (labels, nets))
+    check("truenas: the labels' container list is app, web and receiver (#1758)", labels == TRUENAS_SERVICES, labels)
     asked = {a.get("variable") for a in _attrs(qs.get("sanguity"))} & set(TRUENAS_LEGACY)
     check("truenas: no legacy question (Public Origins, Secure Cookie) (#1758)", not asked, sorted(asked))
     ports = {a.get("variable"): next((b["schema"].get("default") for b in _attrs(a) if b.get("variable") == "port_number"), None)
@@ -719,6 +717,15 @@ def truenas_conventions(app, item, questions, template, test_values):
               if net and re.search(r"{%\s*do\s+" + c + r"\.add_network\(" + net.group(1) + r"\)\s*%}", template)}
     check("truenas: app, web and receiver join the app's internal network (create_internal) (#1758)",
           joined == TRUENAS_SERVICES, sorted(joined))
+    # (#1758) and no other: no Networks question (the library joins each container to the networks it names), none in
+    # the test values, and no other add_network or registered network in the template (without the internal one, the
+    # check above fails)
+    asks = [a.get("variable") for a in _attrs(qs.get("network")) if a.get("variable") == "networks"]
+    given = sorted(t for t, tv in test_values.items() if (tv.get("network") or {}).get("networks"))
+    other = [m.group(1) for m in re.finditer(r"\.add_network\(([^)]*)\)", template) if net and m.group(1) != net.group(1)]
+    other += re.findall(r"\bnetworks\.register\(", template)
+    check("truenas: no network but the app's internal one: no Networks question, none in the test values, no other in "
+          "the template (#1758)", not asks and not given and not other, (asks, given, other))
 
 
 def truenas_rendered(label, rendered):

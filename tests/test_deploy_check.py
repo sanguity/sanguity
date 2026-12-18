@@ -5,7 +5,8 @@ Unraid template's ExtraParams drop every capability, add back exactly the all-in
 its own, and take no-new-privileges; one without --cap-drop fails. (#1757) The Unraid template's Overview and Requires
 are plain text; each CasaOS service's own x-casaos describes every variable, port and folder it has, and no command
 has a $. (#1758) The TrueNAS app's library is the newest at the pinned catalog commit, with its hash; its files follow
-the catalog's conventions, and its render runs setup once on no network and the rest on an internal network of its own.
+the catalog's conventions, and its render runs setup once on no network and the rest on an internal network of its own,
+and no other.
 
 Needs PyYAML, as deploy/check.py does: check.yml's templates job runs this on the system Python with Ubuntu's."""
 import copy, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
@@ -396,10 +397,16 @@ class TrueNASCatalog(unittest.TestCase):
             ("Labels Configuration", lambda p: p["questions"].update(
                 groups=[g for g in p["questions"]["groups"] if g["name"] != "Labels Configuration"])),
             ("Labels Configuration", lambda p: q(p, "labels").update(group="Resources Configuration")),
-            ("container lists", enum("labels", "label", "containers", "container", drop="receiver")),
-            ("container lists", enum("labels", "label", "containers", "container", add="permissions")),
-            ("container lists", enum("network", "networks", "network", "containers", "container", "name", add="setup")),
-            ("container lists", lambda p: q(p, "network")["schema"]["attrs"].remove(attr(q(p, "network"), "networks"))),
+            ("container list", enum("labels", "label", "containers", "container", drop="receiver")),
+            ("container list", enum("labels", "label", "containers", "container", add="permissions")),
+            ("no network but the app's internal one", lambda p: q(p, "network")["schema"]["attrs"].append(
+                {"variable": "networks", "label": "Networks", "schema": {"type": "list", "default": [], "items": []}})),
+            ("no network but the app's internal one",
+             lambda p: p["tvs"]["changed-values.yaml"]["network"].update(networks=[{"name": "x", "containers": [{"name": "web"}]}])),
+            ("no network but the app's internal one", template("{% do web.add_network(net) %}\n",
+                                                               '{% do web.add_network(net) %}\n{% do web.add_network("other") %}\n')),
+            ("no network but the app's internal one", template("{% do web.add_network(net) %}\n",
+                                                               '{% do web.add_network(net) %}\n{% do tpl.networks.register("other") %}\n')),
             ("no legacy question", lambda p: q(p, "sanguity")["schema"]["attrs"].append(
                 {"variable": "cookie_secure", "label": "x", "schema": {"type": "string", "default": "auto"}})),
             ("30000-40000", default("web_port", 29999)),
