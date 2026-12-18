@@ -1082,6 +1082,31 @@ class OwnExport(unittest.TestCase):
         self.assertEqual(data["familyEntries"][0]["conditions"][0]["name"], "Breast cancer", "a condition isn't a name")
         self.assertIn("(maiden name ", data["requests"][0]["name"])
 
+    def test_an_appeals_reference_and_note_are_cleaned(self):   # (#1673) appeals of claims: the plan's reference, the note
+        with zipfile.ZipFile(self.src) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        data = json.loads(parts["data.json"])
+        who = {"by": "tpomfrey", "at": 1794298512, "changed": None, "changed_by": None}
+        one = {"of": "claim", "claim": "fict:CL-1", "rule": "aca", "level": "internal", "status": "sent", "care": "after", "days": None,
+               "outcome": None, "denied": "2026-11-01", "filed": "2026-11-05", "decided": None, "prev": None, "amount": 260.0, **who}
+        # (an ID-shaped one was cleaned before; one of words, or short, wasn't)
+        data["appeals"] = [{**one, "id": 1, "ref": "AP-77120-QX", "note": "Called Hortensia about it."},
+                           {**one, "id": 2, "ref": "Case 4471", "note": ""}]
+        parts["data.json"] = json.dumps(data, separators=(",", ":")).encode()
+        src = os.path.join(self.work, "with-appeals.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            for n, b in parts.items():
+                z.writestr(n, b)
+        dst = os.path.join(self.work, "out-appeals.zip")
+        run(src, dst)
+        with zipfile.ZipFile(dst) as z:
+            text = z.read("data.json").decode("utf-8")
+        got = json.loads(text)["appeals"][0]
+        for s in ("AP-77120-QX", "Hortensia", "4471"):
+            self.assertNotIn(s, text, f"{s!r} is still in the copy")
+        self.assertEqual((got["level"], got["rule"], got["status"]), ("internal", "aca", "sent"), "what the dates come from stays")
+        self.assertTrue(got["ref"], "a reference still, made up")
+
     def test_notes_with_no_latin_letter_are_cleaned(self):
         """A note of numbers alone or in another script is replaced, or with --keep-notes cleaned, never kept."""
         src = os.path.join(self.work, "own")

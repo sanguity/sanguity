@@ -1886,6 +1886,8 @@ class Anonymiser:
             return self.username(x)
         if kn in IP_KEYS:
             return self.ip(x)
+        if kn == "ref" and self._near(path) == "appeals":   # (#1673) the plan's reference for an appeal of a claim
+            return self.ident(x)
         if kn in ID_IF_DIGIT and any(c.isdigit() for c in x):
             return self.ident(x)
         if kn == "npi" or self._id_key(k):

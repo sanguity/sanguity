@@ -76,6 +76,8 @@ NO_PREV = "The appeal before this one isn't one Sanguity keeps."
 SAY_CLAIM = "Say which claim this appeal is of."
 RULE_WORDS = "Pick the rules for the dates: US plan, Original Medicare, Medicare Advantage, Medicare drug plan or your own days."
 MOST_SAID = f"A profile keeps at most {MOST} appeals."
+LOAD_PAST = (f"A profile keeps at most {MOST} appeals, and this export would bring it past that. Remove some appeals here or "
+             "in the profile it came from, then load it again.")   # (export.restore, as costplan's plan years and bills)
 OWN_DAYS = f"Give your own days as whole numbers from 1 to {DAYS_MAX}."
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
