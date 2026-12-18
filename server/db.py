@@ -1755,6 +1755,24 @@ SCHEMA = [
     DROP TABLE backup_runs;
     ALTER TABLE backup_runs_upd RENAME TO backup_runs;
     """,
+    # version 77 (LOOK-2, needs-a-look 4, #1648): a person's choice for a test's results in a unit Sanguity can't convert
+    # to its chart's (unit_choices: Keep apart, or the same unit written another way), found by a keyed hash of the test
+    # (its LOINC code, else its name) and the unit's comparable form, its words sealed; the import whose review made it
+    # noted for its Undo (needs-a-look 5), not a reference: import ids are never given again (#588)
+    """
+    CREATE TABLE unit_choices(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        lookup TEXT NOT NULL,
+        value TEXT NOT NULL,
+        import_id INTEGER,
+        used INTEGER NOT NULL DEFAULT 0,
+        created INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed INTEGER,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
+    CREATE UNIQUE INDEX unit_choices_lookup ON unit_choices(profile_id, lookup);
+    """,
 ]
 
 

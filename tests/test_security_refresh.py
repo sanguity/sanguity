@@ -683,6 +683,7 @@ PLAIN = {
     "claim_appeals": {"created_name", "changed_name"},   # #1673: as records_requests'  # owner OK 2026-12-18
     "labmaps": {"lookup", "importer", "created_name", "changed_name"},
     "look_marks": {"kind", "target"},   # (#1671) keyed hashes and a fixed kind, never words (owner OK 2026-12-18)
+    "unit_choices": {"lookup"},   # (#1648) a keyed hash, never words (owner OK 2026-12-18)
     "memberships": {"role"}, "meta": {"k", "v"}, "outside_contacts": {"purpose"},
     "passkeys": {"credential_id", "public_key", "rp_id", "name", "transports"},
     "notify_optins": {"kind"}, "notify_sent": {"key", "kind", "state"},   # (#1130) ids, a kind and a state: never a message

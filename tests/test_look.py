@@ -1131,9 +1131,14 @@ def look1():
     return next(i for i, sql in enumerate(dbm.SCHEMA) if "CREATE TABLE look_marks" in sql)
 
 
+def look2():
+    """The index of step LOOK-2 in db.SCHEMA, found by its SQL, never by its number."""
+    return next(i for i, sql in enumerate(dbm.SCHEMA) if "CREATE TABLE unit_choices" in sql)
+
+
 class Schema(unittest.TestCase):
     """Step LOOK-1: look_marks and csv_maps, and edits made again with result_day in its action CHECK, every row and
-    id kept, its sqlite_sequence row carried over so no id is given again (#588)."""
+    id kept, its sqlite_sequence row carried over so no id is given again (#588). Step LOOK-2: unit_choices."""
 
     def built(self, upto):
         """A database file with the first upto schema steps, as test_ids' version-39 test builds one."""
@@ -1212,6 +1217,27 @@ class Schema(unittest.TestCase):
         self.assertEqual([x(f"SELECT DISTINCT created_by FROM {t}").fetchall() for t in ("look_marks", "csv_maps")], [[(None,)], [(None,)]])
         x("DELETE FROM profiles WHERE id=2")
         self.assertEqual([x(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("look_marks", "csv_maps")], [0, 0])
+
+    def test_look2_the_unit_choices_table(self):
+        db = self.built(look2())
+        x = db.execute
+        self.assertIsNone(x("SELECT 1 FROM sqlite_master WHERE name='unit_choices'").fetchone())
+        dbm.upgrade(db)
+        self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        x("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        x("INSERT INTO users(id, username, pw_hash, created) VALUES(4, 'omar', 'h', 1)")
+        x("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
+        add = "INSERT INTO unit_choices(profile_id, lookup, value, import_id, created, created_by) VALUES(2, ?, 'v', 7, 1, 3)"
+        x(add, ("l1",))
+        with self.assertRaises(sqlite3.IntegrityError):
+            x(add, ("l1",))
+        x("UPDATE unit_choices SET changed=2, changed_by=4")
+        self.assertEqual(x("SELECT used, import_id, changed, changed_by FROM unit_choices").fetchall(), [(0, 7, 2, 4)])
+        self.assertIn("AUTOINCREMENT", x("SELECT sql FROM sqlite_master WHERE type='table' AND name='unit_choices'").fetchone()[0])
+        x("DELETE FROM users WHERE id IN (3, 4)")
+        self.assertEqual(x("SELECT created_by, changed_by FROM unit_choices").fetchall(), [(None, None)])
+        x("DELETE FROM profiles WHERE id=2")
+        self.assertEqual(x("SELECT COUNT(*) FROM unit_choices").fetchone()[0], 0)
 
 
 if __name__ == "__main__":

@@ -69,6 +69,7 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
           ("visit_preps", "id", "body"), ("visit_prep_items", "id", "body"),   # (#1668, PREP-1)
           ("med_supply", "id", "body"),   # (#1667, SUP)
           ("look_marks", "id", "value"), ("csv_maps", "id", "mapping"),   # (#1671, LOOK-1)
+          ("unit_choices", "id", "value"),   # (#1648, LOOK-2)
           ("claim_appeals", "id", "body"))   # (#1673)
 
 
