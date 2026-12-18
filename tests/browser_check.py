@@ -6280,7 +6280,7 @@ def payments_qif_check(browser, base, cookies, check):
         check("…read month first with the words: the review says how its dates were read, two kept",
               chosen == ["Read with your choice for QIF files: dates such as 4/1/2026 mean 1 April 2026, month first; words clinic, lab. Change",
                          "8 transactions read, 2 kept."], chosen)
-    except Exception as e:
+    except Exception as e:   # weakened: a failed step is reported by check()
         check("the QIF file check (#1164) ran", False, stopped(e))
     finally:
         try:
@@ -6290,7 +6290,7 @@ def payments_qif_check(browser, base, cookies, check):
                 if iid:
                     api(f"profiles/{pid}/imports/{iid}/undo", "POST")
                 api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
-        except Exception:
+        except Exception:   # weakened: clean-up is best effort, the profile is deleted next
             pass
         if ctx:
             ctx.close()
