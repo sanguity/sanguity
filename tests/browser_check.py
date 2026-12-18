@@ -3797,10 +3797,21 @@ def prep_missing_check(browser, base, cookies, check):
     """(#1668, visit-prep 7b) A visit prep whose appointment is no longer in the records, as the owner whose cookies are
     given, on profile 1, with an appointment typed in for 25 days on: Up next's missing rows (its day not passed, something
     in it seen; none for an empty one), after the appointments and before the after rows; nothing read for the visits
-    offered nor what may be pulled in. Everything it made goes in finally. Returns script errors."""
+    offered nor what may be pulled in; the missing view from a row, its items read only, Move to another appointment, Keep as it is
+    and Remove; a viewer's, read only, Keep as it is alone; one no longer missing; axe. Everything it made goes in finally.
+    Returns script errors."""
     import json as json8
-    from server import crypto as crypto8, db as dbm8, security as sec8   # noqa: F401
+    from server import crypto as crypto8, db as dbm8, security as sec8
     LEE, RIVER = "Dr. Fictional Lee", "Riverside Clinic (fictional)"
+    V8, VPW8 = "missingv1668", "missing viewer passphrase 1668"
+    MISS = "This appointment isn't in the records any more"
+    WHY = "It may have been cancelled or moved, or the import it came from undone. Its visit prep stays as it is until you choose."
+    VIEW = """() => { const s = document.querySelector('#dbody .prep-missing'), sel = s.querySelector('[data-prep-move-to]');
+      return [document.getElementById('dtitle').textContent, document.getElementById('dsub').textContent, s.querySelector('h4').textContent,
+        s.querySelector('.sect-h p')?.textContent, s.querySelector(':scope > p.hint')?.textContent,
+        [...s.querySelectorAll('.prep-item')].map(li => [li.querySelector('.prep-what').textContent, li.querySelector('.prep-who').textContent]),
+        sel && document.querySelector('label[for="' + sel.id + '"]')?.textContent, s.querySelectorAll('.prep-item button').length,
+        [...s.querySelectorAll('button')].map(b => b.textContent)]; }"""
     errs, made = [], {"imp": None, "uid": None}
     sdb = dbm8.connect()
     first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items")}
@@ -3821,6 +3832,12 @@ def prep_missing_check(browser, base, cookies, check):
         p.goto("about:blank")
         p.goto(base + "/?profile=1#overview")
         p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
+
+    def open_missing(p, k):   # from Up next's missing row, by the keyboard
+        p.wait_for_selector(f'#ovUpcoming [data-missing="{k}"]', timeout=10000)
+        p.focus(f'#ovUpcoming [data-missing="{k}"]')
+        p.keyboard.press("Enter")
+        p.wait_for_selector("#dbody section.prep-missing[data-state=ready]", timeout=10000)
 
     try:
         pg.goto(base + "/?profile=1#overview")
@@ -3871,6 +3888,73 @@ def prep_missing_check(browser, base, cookies, check):
               made["imp"] and rows == [[S, line(5)], [R, line(7)], [M, line(10)], [V, line(12)]] and place == [True, True, True] and after
               and not offers(), [made, rows, place, after, offers()])
         check("…axe finds nothing serious on Up next with missing rows", not serious, serious)
+        TO = f"{D(25)} · Moved-to check 1668m (fictional) · Dr. Fictional Patel"
+        left = [(S, 5), (R, 7), (M, 10), (V, 12)]   # (the missing rows still there: blocks 4 to 6 move or remove some)
+        # 2. the missing view, from M's row by the keyboard
+        js("""() => { window.said1668m = []; new MutationObserver(() => said1668m.push(document.getElementById('sgStatus').textContent))
+          .observe(document.getElementById('sgStatus'), {childList: true, characterData: true, subtree: true}); }""")
+        reqs.clear()
+        open_missing(pg, M)
+        view = js(VIEW)
+        opts = js("[...document.querySelectorAll('#dbody [data-prep-move-to] option')].map(o => o.textContent)")
+        free = js("[...document.querySelectorAll('#dbody [data-prep-move-to] option')].every(o => !o.value || !prepOf(PREP.view, o.value))")
+        serious, _ = axe_check(pg, "Visit prep, the missing view")
+        check("…its row opens the missing view: the appointment's title, “Not in the records · ”, “This appointment isn't in the records "
+              "any more”, “1 question · 1 note”, why, its items read only, Move to another appointment (a select of those to come with "
+              "no prep, labelled), Move, Keep as it is and Remove; nothing read for the visits offered nor what may be pulled in",
+              view[:2] == ["Cancelled check 1668m (fictional)", view[1]] and view[1].startswith("Not in the records · ")
+              and view[2:5] == [MISS, "1 question · 1 note", WHY]
+              and view[5] == [["1. Ask about M 1668m (fictional)", f"Shared · {USER}"], ["Note: Knee pain since September 1668m (fictional)", f"Shared · {USER}"]]
+              and view[6] == "Move to another appointment" and view[7] == 0 and view[8] == ["Move", "Keep as it is", "Remove"]
+              and opts[:1] == ["Choose an appointment"] and TO in opts and free and not offers(), [view, opts, free, offers()])
+        check("…axe finds nothing serious in the missing view", not serious, serious)
+        # 3. Keep as it is: closed, focus back on the row, nothing sent
+        pg.focus("#dbody [data-prep-keep]")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
+        pg.wait_for_function("said1668m.includes('Kept as it is.')", timeout=5000)
+        kept = js(f"""[document.activeElement.matches('#ovUpcoming [data-missing="{M}"]'), !!document.querySelector('#ovUpcoming [data-missing="{M}"]')]""")
+        sent = [(m, u) for m, u in reqs if m != "GET"]
+        check("…Keep as it is: the drawer closed, “Kept as it is.”, focus back on its row, which stays; nothing sent",
+              kept == [True, True] and sent == [], [kept, sent])
+        # 7. a viewer: the row (a shared item they see), the view read only, Keep as it is alone
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V8, sec8.hash_password(VPW8))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V8)
+        vp.fill("#p", VPW8)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        overview(vp)
+        vp.wait_for_selector("#ovUpcoming .up-missing", timeout=10000)
+        vrows = ours(vp.evaluate(MISSING))
+        vafter = vp.evaluate(f"!!document.querySelector('#ovUpcoming .up-after[data-after=\"{P}\"]')")
+        open_missing(vp, V)
+        vv = vp.evaluate("""() => { const s = document.querySelector('#dbody .prep-missing');
+          return [s.querySelectorAll('select, [data-prep-move], [data-prep-drop], .prep-item button').length, !!s.querySelector('[data-prep-keep]'),
+            [...s.querySelectorAll('p.hint')].map(p => p.textContent), [...s.querySelectorAll('.prep-what')].map(x => x.textContent)]; }""")
+        serious, _ = axe_check(vp, "Visit prep, the missing view, a viewer's")
+        check("…a viewer: the missing rows as the owner's (shared items they see), no after row (no question of theirs to tick); the view "
+              "read only, Keep as it is alone, who may move or remove it said",
+              vrows == [[k, line(n)] for k, n in left] and not vafter and vv[:2] == [0, True]
+              and js("PREP_MISSING_VIEWER") in vv[2] and vv[3] == ["1. Ask about V 1668m (fictional)"], [vrows, vafter, vv])
+        check("…axe finds nothing serious in the viewer's missing view", not serious, serious)
+        # 9. no longer missing (its day passed with the view open): its heading, why, nothing to choose
+        sdb.execute("UPDATE visit_preps SET body=? WHERE id=?", (seal({"appt": {"ident": "upcoming|missing-check-1668m-V", "t": day(-1).isoformat() + "T09:00:00",
+                    "title": "Viewer check 1668m (fictional)", "who": LEE, "where": RIVER}, "visit": None, "done": False}), V))
+        sdb.commit()
+        js(f"prepMissingOpen({V})")
+        pg.wait_for_selector("#dbody section.prep-missing[data-state=ready]", timeout=10000)
+        nm = js("""() => { const s = document.querySelector('#dbody .prep-missing'), m = s.querySelector('.prep-msg');
+          return [s.querySelector('h4').textContent, document.activeElement === s.querySelector('h4'), m.textContent, m.classList.contains('bad'), s.querySelectorAll('button, select').length]; }""")
+        serious, _ = axe_check(pg, "Visit prep, a missing view no longer missing")
+        check("…no longer missing (its day passed): “Visit prep”, focused, why, not marked, nothing to choose",
+              nm == ["Visit prep", True, js("PREP_NOT_MISSING"), False, 0], nm)
+        check("…axe finds nothing serious in a view no longer missing", not serious, serious)
     finally:
         try:
             if made["imp"]:
