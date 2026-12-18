@@ -1,0 +1,252 @@
+"""Appeals of claims (#1673): a person's own record of appealing a claim in the profile's records, one record a level,
+each counted to the one date its status looks to by the rule they picked (RULES), its letters linked to it as Documents
+links any record ({"type": "appeal", "id"}). The app works dates out from RULES and nothing else: it never says whether
+to appeal, at which level, or what the outcome may be; the page says "the rule you picked", never "the law says" (as
+records requests, rec_requests.py).
+
+A body (check()): of "claim"; claim, the claim event's key (edits.event_key: found again by it after an undo and a
+re-import, annotate); rule, level, status, care, days (rule "other"), outcome (decided), denied / filed / decided
+(YYYY-MM-DD), prev (the appeal of the level before, made with Next level...), amount, ref, note.
+
+One row each in claim_appeals (schema version 69, db.py): the body encrypted; who added or changed it and when, plain.
+The records list them as "appeals" (annotate, at assembly); Export everything carries them with each claim as its key.
+"""
+import re
+from datetime import date
+
+from . import calendar, costplan
+
+STATUS = ("drafting", "sent", "decided", "withdrawn")
+OUTCOMES = ("approved", "partly", "upheld")
+FIELDS = ("of", "claim", "rule", "level", "status", "care", "days", "outcome", "denied", "filed", "decided", "prev",
+          "amount", "ref", "note")
+MOST, KEY_MAX, REF_MAX, NOTE_MAX, DAYS_MAX = 500, 4000, 100, 2000, 365
+H72, OWN = "72h", "own"   # 72 hours (counted as 3 days on the calendar); the person's own days (rule "other")
+RECEIPT = {"medicare": 5, "ma": 5, "partd": 5}   # Medicare's limits count from the day the notice was got: its date + 5
+CARE = {"aca": ("before", "after", "urgent"), "medicare": (), "ma": ("before", "after", "drug", "urgent"),
+        "partd": ("before", "after", "urgent"), "other": ()}
+FIRST = {"aca": "internal", "other": "internal", "medicare": "redetermination", "ma": "plan", "partd": "redetermination"}
+_ACA = {"before": 30, "after": 60, "urgent": H72}
+_MA = {"before": 30, "after": 60, "drug": 7, "urgent": H72}
+_PD = {"before": 7, "after": 14, "urgent": H72}
+_PD_ALJ = {"before": 90, "after": 90, "urgent": 10}
+# rule -> level -> (file by: (n, "days" | "months"), OWN or None; decision due: n days, {care: n | H72}, OWN or None;
+# the level after it, or None). Each row's source on its line (design 5.2, read 2026-12-11; eCFR title 42 as of
+# 2026-12-07). A change is a RULES edit with its new source and test_the_rules_are_pinned_with_their_sources changed.
+RULES = {
+    "aca": {
+        "internal": ((180, "days"), _ACA, "external"),   # 45 CFR 147.136(b)(2)(i): 29 CFR 2560.503-1(h)(3)(i), (i)(2)(i)-(iii)
+        "internal2": (None, _ACA, "external"),           # plans differ: no file-by of the rule's own
+        "external": ((4, "months"), {"before": 45, "after": 45, "urgent": H72}, None),   # 45 CFR 147.136(c), (d)
+    },
+    "medicare": {
+        "redetermination": ((120, "days"), 60, "reconsideration"),   # 42 CFR 405.942(a), 405.950(a)
+        "reconsideration": ((180, "days"), 60, "alj"),               # 42 CFR 405.962(a), 405.970(a)
+        "alj": ((60, "days"), 90, "council"),                        # 42 CFR 405.1002(a), 405.1014(c), 405.1016(a)
+        "council": ((60, "days"), 90, "court"),                      # 42 CFR 405.1102(a), 405.1100(c)
+        "court": ((60, "days"), None, None),                         # 42 CFR 405.1130, 405.1136(c)
+    },
+    "ma": {
+        "plan": ((60, "days"), _MA, "ire"),        # 42 CFR 422.582(b), 422.590(a)-(c), (e)
+        "ire": (None, _MA, "alj"),                 # 42 CFR 422.590(a)(2), (b)(2), (c)(2), 422.592(a); Medicare.gov, Medicare health plans
+        "alj": ((60, "days"), None, "council"),    # 42 CFR 422.602(b)
+        "council": ((60, "days"), None, "court"),  # 42 CFR 422.608 (applies 405.1102)
+        "court": ((60, "days"), None, None),       # 42 CFR 422.612 (applies 405.1130-405.1136); Medicare.gov
+    },
+    "partd": {
+        "redetermination": ((60, "days"), _PD, "ire"),   # 42 CFR 423.582(b), 423.590(a), (b), (d)
+        "ire": ((60, "days"), _PD, "alj"),               # 42 CFR 423.600(a), (d)
+        "alj": ((60, "days"), _PD_ALJ, "council"),       # 42 CFR 423.2002(a), (d), 423.2016(a), (b)
+        "council": ((60, "days"), _PD_ALJ, "court"),     # 42 CFR 423.2102(a), 423.2100(c), (d)
+        "court": ((60, "days"), None, None),             # Medicare.gov, Medicare drug plans
+    },
+    "other": {"internal": (OWN, OWN, "external"), "internal2": (OWN, OWN, "external"), "external": (OWN, OWN, None)},
+}
+RULE_SAID = {"aca": "the US plan rule you picked", "medicare": "the Original Medicare rule you picked",
+             "ma": "the Medicare Advantage rule you picked", "partd": "the Medicare drug plan rule you picked",
+             "other": "your own days"}
+NEXT_LEAD = {"external": "Ask for external review by", "reconsideration": "Ask for a reconsideration by",
+             "ire": "Ask for independent review by", "alj": "Ask for a hearing by",
+             "council": "Ask the Appeals Council to review it by", "court": "Ask a federal court to review it by"}
+FILE_BY, DUE_BY = "File by", "Decision due by"
+PLAN_SENDS = "Your plan sends this on to independent review"
+NO_CLAIM = "There's no such claim in this profile's records."
+NO_APPEAL = "There's no such appeal in this profile."
+NO_PREV = "The appeal before this one isn't one Sanguity keeps."
+SAY_CLAIM = "Say which claim this appeal is of."
+RULE_WORDS = "Pick the rules for the dates: US plan, Original Medicare, Medicare Advantage, Medicare drug plan or your own days."
+MOST_SAID = f"A profile keeps at most {MOST} appeals."
+OWN_DAYS = f"Give your own days as whole numbers from 1 to {DAYS_MAX}."
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class AppealError(ValueError):
+    """Refused, in words a person reads (400)."""
+
+
+class NotHere(AppealError):
+    """What it names isn't this profile's (404)."""
+
+
+def _day(v, what):
+    if v is None or v == "":
+        return None
+    if not isinstance(v, str) or not _DAY.match(v):
+        raise AppealError(f"Give the {what} as a date (YYYY-MM-DD).")
+    try:
+        d = date.fromisoformat(v)
+    except ValueError:
+        raise AppealError(f"The {what} isn't a day on the calendar.") from None
+    if not calendar.within(d):
+        raise AppealError(f"Give the {what} as a day {calendar.WITHIN}.")
+    return d
+
+
+def _text(v, limit, what):
+    if v is None or v == "":
+        return None
+    if not isinstance(v, str):
+        raise AppealError(f"The {what} is text.")
+    v = v.strip()
+    if len(v) > limit:
+        raise AppealError(f"The {what} is at most {limit:,} characters.")
+    return v or None
+
+
+def _days(v):
+    if v is None:
+        return {"file": None, "decide": None}
+    if not isinstance(v, dict) or set(v) - {"file", "decide"}:
+        raise AppealError(OWN_DAYS)
+    out = {}
+    for k in ("file", "decide"):
+        n = v.get(k)
+        if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= DAYS_MAX):
+            raise AppealError(OWN_DAYS)
+        out[k] = n
+    return out
+
+
+def check(f):
+    """The appeal as kept, checked, every field there (None where not given), or AppealError saying what's wrong. Its
+    claim is a key here (the route makes it from the event id the page sends)."""
+    if not isinstance(f, dict):
+        raise AppealError("There's nothing to save.")
+    for k in f:
+        if k not in FIELDS:
+            raise AppealError(f"An appeal keeps no “{k}”.")
+    if (f.get("of") or "claim") != "claim":
+        raise AppealError("An appeal is of a claim.")
+    claim = f.get("claim")
+    if not isinstance(claim, str) or not claim.strip() or len(claim) > KEY_MAX:
+        raise AppealError(SAY_CLAIM)
+    rule = f.get("rule") or "aca"
+    if not isinstance(rule, str) or rule not in RULES:
+        raise AppealError(RULE_WORDS)
+    level = f.get("level") or FIRST[rule]
+    if not isinstance(level, str) or level not in RULES[rule]:
+        raise AppealError("Pick a level the rule you picked has.")
+    status = f.get("status") or "drafting"
+    if not isinstance(status, str) or status not in STATUS:
+        raise AppealError("The status is drafting, sent, decided or withdrawn.")
+    care = f.get("care") or None
+    if CARE[rule] and care is None:
+        raise AppealError("Pick what the care is.")
+    if care is not None and not CARE[rule]:
+        raise AppealError("The rule you picked has no choice of care.")
+    if care is not None and (not isinstance(care, str) or care not in CARE[rule]):
+        raise AppealError("Pick a choice of care the rule you picked has.")
+    denied = _day(f.get("denied"), "denial notice's date")
+    filed = _day(f.get("filed"), "day it was sent")
+    decided = _day(f.get("decided"), "decision's date")
+    if status in ("sent", "decided") and filed is None:
+        raise AppealError("Give the day it was sent.")
+    if filed and denied and filed < denied:
+        raise AppealError("The day it was sent is before the denial notice's date.")
+    if status == "decided" and decided is None:
+        raise AppealError("Give the decision's date.")
+    if decided and filed and decided < filed:
+        raise AppealError("The decision's date is before the day it was sent.")
+    outcome = None
+    if status == "decided":
+        outcome = f.get("outcome")
+        if not outcome:
+            raise AppealError("Say what was decided.")
+        if not isinstance(outcome, str) or outcome not in OUTCOMES:
+            raise AppealError("The outcome is approved, partly approved or upheld.")
+    prev = f.get("prev")
+    if prev is not None and (isinstance(prev, bool) or not isinstance(prev, int) or prev < 1):
+        raise AppealError(NO_PREV)
+    try:
+        amount = costplan.amount(f.get("amount"), "amount in question", optional=True)
+    except costplan.PlanError as x:
+        raise AppealError(str(x)) from None
+    ref, note = _text(f.get("ref"), REF_MAX, "plan's reference"), _text(f.get("note"), NOTE_MAX, "note")
+    days = _days(f.get("days")) if rule == "other" else None
+    iso = lambda d: d.isoformat() if d else None   # noqa: E731
+    return {"of": "claim", "claim": claim, "rule": rule, "level": level, "status": status, "care": care, "days": days,
+            "outcome": outcome, "denied": iso(denied), "filed": iso(filed), "decided": iso(decided), "prev": prev,
+            "amount": amount, "ref": ref, "note": note}
+
+
+def next_level(b):
+    """The level after a decided appeal whose outcome is upheld or partly, where its rule has one, else None."""
+    if b["status"] != "decided" or b.get("outcome") not in ("upheld", "partly"):
+        return None
+    return RULES[b["rule"]][b["level"]][2]
+
+
+def _file_by(b, level, frm, src):
+    rule = b["rule"]
+    spec = RULES[rule][level][0]
+    if spec == OWN:
+        n = (b.get("days") or {}).get("file")
+        spec = (n, "days") if n else None
+    if spec is None:
+        return None
+    n, unit = spec
+    if rule in RECEIPT:
+        return (calendar.capped(calendar.add, frm, n + RECEIPT[rule], "days"),
+                f"{n} days after you got the {src}, taken as {RECEIPT[rule]} days after its date: {RULE_SAID[rule]}")
+    return calendar.capped(calendar.add, frm, n, unit), f"{n} {unit} from the {src}: {RULE_SAID[rule]}"
+
+
+def _decide_by(b):
+    rule, level = b["rule"], b["level"]
+    spec = RULES[rule][level][1]
+    if spec == OWN:
+        spec = (b.get("days") or {}).get("decide")
+    if isinstance(spec, dict):
+        spec = spec.get(b.get("care"))
+    if not spec:
+        return None
+    n = 3 if spec == H72 else spec
+    sent = "from when your plan sent it on" if (rule, level) == ("ma", "ire") else "from when you sent it"
+    why = f"{'72 hours' if spec == H72 else f'{n} days'} {sent}: {RULE_SAID[rule]}"
+    if rule in RECEIPT:
+        why += "; their count starts when they get it"
+    return calendar.capped(calendar.add, date.fromisoformat(b["filed"]), n, "days"), why
+
+
+def due(b):
+    """The one date the appeal's status looks to, with the rule that gave it, or None: drafting, File by (from the
+    notice's date); sent, Decision due by (from the day sent); decided upheld or partly at a level with a next one, the
+    next level's file-by (from the decision's date), led by what that step is. Worked out from RULES at each read; a
+    day past the calendar reads as its last day (calendar.capped), never an error.
+    -> {"what": "file" | "decide" | "next", "day": "YYYY-MM-DD" | None, "lead", "why"}"""
+    status, rule, level = b["status"], b["rule"], b["level"]
+    if status == "drafting":
+        if (rule, level) == ("ma", "ire"):
+            return {"what": "file", "day": None, "lead": PLAN_SENDS, "why": ""}
+        got = b.get("denied") and _file_by(b, level, date.fromisoformat(b["denied"]),
+                                            "denial" if level == FIRST[rule] else "decision")
+        what, lead = "file", FILE_BY
+    elif status == "sent":
+        got, what, lead = b.get("filed") and _decide_by(b), "decide", DUE_BY
+    elif (nxt := next_level(b)):
+        if (rule, level) == ("ma", "plan"):
+            return {"what": "next", "day": None, "lead": PLAN_SENDS, "why": ""}
+        got, what, lead = _file_by(b, nxt, date.fromisoformat(b["decided"]), "decision"), "next", NEXT_LEAD[nxt]
+    else:
+        return None
+    return {"what": what, "day": got[0].isoformat(), "lead": lead, "why": got[1]} if got else None
