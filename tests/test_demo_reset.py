@@ -183,7 +183,7 @@ class Reset(Scratch):
     def test_reset_moves_the_demo_to_its_new_day(self):
         self.reset("2026-11-14")
         docs = [r[0] for r in DB.execute("SELECT id FROM documents WHERE profile_id=? ORDER BY id", (PID,))]   # (documents 3, #1401, owner OK 2026-12-14) the demo's 8, each kept
-        self.assertEqual(len(docs), 8)
+        self.assertEqual(len(docs), 9)   # claim appeals 1b (#1673): the appeal letter (owner OK 2026-12-18)
         self.assertEqual(self.reset("2026-11-15"), {"id": PID, "end": "2026-11-15"})
         self.assertEqual(demo.profile_id(DB), PID)
         self.assertEqual(json.loads(records.served(DB, PID))["built"], "2026-11-15T06:00:00")
