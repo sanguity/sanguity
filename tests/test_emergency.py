@@ -612,6 +612,27 @@ class OwnSections(unittest.TestCase):
         for h in ("PETS AT HOME", "RELIGIOUS WISHES"):
             self.assertTrue([t for t in under[h] if t.startswith("and ")], (h, under[h]))
 
+    def test_the_wallet_card_cuts_ones_own_before_its_type_gets_smaller(self):   # Owner question 1 (b), review I1
+        """35 medications fit the Letter wallet card in its largest type (8 pt); a 2-line "Pets at home" after them made
+        the whole card, medications too, print at 7.5 pt to keep its 2 lines. At each size one's own give way first: the
+        medications stay at 8 pt, and Pets at home says "and 2 more". (With 36, even none of its lines fits at 8 pt, its
+        heading and "and 2 more" two rows still: then, and only then, the type gets smaller.)"""
+        def drawn(pets):
+            secs = {"alerts": {"lines": ["DNR"]}, "allergies": {"lines": ["Penicillin, hives", "Latex"]},
+                    "contacts": {"lines": ["Sam Example, spouse: 555 0100"]},
+                    "medications": {"lines": [f"Fictional medication {k}, 10 mg daily" for k in range(35)]}}
+            order = ["alerts", "allergies", "contacts", "medications"]
+            if pets:
+                secs["custom-1"], order = {"heading": "Pets at home", "lines": ["Two cats, indoors only", "Neighbour with a key"]}, order + ["custom-1"]
+            return Rules._drawn(emergency.render_pdf(emergency.view(ecard.check({"order": order, "sections": secs}), "Robin"), "letter", "wallet"))
+        meds = lambda d: [r for r in d if r[5].startswith("Fictional medication ")]   # noqa: E731
+        self.assertEqual(sorted({r[3] for r in meds(drawn(False))}), [8.0], "without it: the largest type")
+        d = drawn(True)
+        self.assertEqual((sorted({r[3] for r in meds(d)}), len(meds(d))), ([8.0], 35), "every medication, in the type it has without Pets at home")
+        texts = [r[5] for r in d]
+        self.assertEqual(texts[texts.index("PETS AT HOME") + 1:texts.index("PETS AT HOME") + 2], ["and 2 more: see the full-page card"],
+                         "Pets at home gives way, to none")
+
     def test_a_card_at_the_editors_limits_with_five_of_ones_own_makes_its_pdfs_in_seconds(self):
         import time
         sections = {i: {"print": True, "lines": [{"text": f"{n:02d} " + ("W" * 296 if n % 2 else ("word " * 58).strip() + " " + "m" * 5)}
@@ -642,6 +663,22 @@ class OwnSections(unittest.TestCase):
         sections["custom-1"]["lock"] = False
         got = ec_canvas(emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": sections}), "Robin (fictional)"))
         self.assertFalse([t for t in got["lines"] if t.startswith("Pet note") or t == "PETS AT HOME"], "not ticked: not on the image")
+
+    def test_lock_screen_image_cuts_ones_own_before_its_type_gets_smaller(self):   # Owner question 1 (b), review I1
+        """An 8-line "Pets at home" on the lock screen beside the alerts, an allergy and a contact made the type smaller
+        and smaller (to 36.57 px from 53 on 900x1400) to keep its lines. At each size it gives way first, to its first
+        line ("and 7 more lines": two rows, as a section of two lines is), so the type is the size a 2-line one has."""
+        def canvas(n):
+            secs = {"alerts": {"lines": ["DNR"]}, "allergies": {"lines": ["Penicillin, hives"]}, "contacts": {"lines": ["Sam Example: 555 0100"]},
+                    "custom-1": {"heading": "Pets at home", "lock": True, "lines": [f"Pet note {k}, short" for k in range(n)]}}
+            return ec_canvas(emergency.view(ecard.check({"sections": secs}), "Robin (fictional)"))
+        two, eight = canvas(2), canvas(8)
+        self.assertEqual(two["cut"], [], "two lines fit whole")
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in eight["cut"]], [("custom-1", 7, 8)])
+        self.assertIn("and 7 more lines", eight["lines"])
+        self.assertEqual(eight["size"], two["size"], "the type no smaller than with two lines")
+        for t in ("DNR", "Penicillin, hives", "Sam Example: 555 0100"):
+            self.assertIn(t, eight["lines"])
 
     def test_the_pages_limits_and_words_match_the_servers(self):
         from pagejs import page_js
