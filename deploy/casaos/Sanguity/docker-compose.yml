@@ -29,6 +29,33 @@ services:
       - /DATA/AppData/$AppID/backups:/backups
       - /DATA/AppData/$AppID/watch:/watch
       - /DATA/AppData/$AppID/records:/srv/records:ro
+    x-casaos:
+      envs:
+        - container: PUID
+          description:
+            en_US: The user the app runs as, who owns its files.
+        - container: PGID
+          description:
+            en_US: The group the app runs as.
+      volumes:
+        - container: /run/secrets/sanguity
+          description:
+            en_US: 'The encryption key and the watch receiver''s secret, kept apart from the data and its backups. Keep a copy somewhere safe, not with the backups: without it, the records can''t be read.'
+        - container: /config
+          description:
+            en_US: 'Optional, read-only: sources.json, settings.json and corrections.json.'
+        - container: /data
+          description:
+            en_US: The database and each profile's files.
+        - container: /backups
+          description:
+            en_US: Where Sanguity writes its backups, on the schedule set under Settings, Install, Backups, or with python -m server.manage backup. Copy them off this machine too.
+        - container: /watch
+          description:
+            en_US: Watch and smart-scale data from the phone app.
+        - container: /srv/records
+          description:
+            en_US: 'Optional, read-only: record exports that sources.json describes. Records can also be uploaded in the app.'
 
   # backend: accounts, sessions, profiles and roles; no published port, only nginx (web) reaches it
   app:
@@ -66,6 +93,36 @@ services:
       interval: 60s
       timeout: 5s
       retries: 3
+    x-casaos:
+      envs:
+        - container: SANGUITY_DEPLOYMENT
+          description:
+            en_US: How Sanguity is deployed, named on Settings, Install, About. Leave it as it is.
+        - container: RECEIVER_PORT
+          description:
+            en_US: 'The watch receiver''s published port again: Sanguity can''t see which port is published, and gives this one in the phone app''s upload address. Change both together.'
+        - container: TZ
+          description:
+            en_US: The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or Europe/London.
+      volumes:
+        - container: /run/secrets/sanguity
+          description:
+            en_US: 'The encryption key and the watch receiver''s secret, kept apart from the data and its backups. Keep a copy somewhere safe, not with the backups: without it, the records can''t be read.'
+        - container: /data
+          description:
+            en_US: The database and each profile's files.
+        - container: /backups
+          description:
+            en_US: Where Sanguity writes its backups, on the schedule set under Settings, Install, Backups, or with python -m server.manage backup. Copy them off this machine too.
+        - container: /srv/records
+          description:
+            en_US: 'Optional, read-only: record exports that sources.json describes. Records can also be uploaded in the app.'
+        - container: /watch
+          description:
+            en_US: Watch and smart-scale data from the phone app.
+        - container: /watch/keys
+          description:
+            en_US: The watch receiver's secret for each profile, which the app writes.
 
   # nginx from the same image: the pages, and /api/ passed to the app
   web:
@@ -92,6 +149,15 @@ services:
       interval: 60s
       timeout: 5s
       retries: 3
+    x-casaos:
+      ports:
+        - container: '8080'
+          description:
+            en_US: The web app.
+      volumes:
+        - container: /data/web
+          description:
+            en_US: 'Only the data folder''s web/, read-only: the URL base the app writes for the web server.'
 
   # Health Connect webhook receiver: the phone app posts watch and scale data here
   receiver:
@@ -122,6 +188,28 @@ services:
       interval: 60s
       timeout: 5s
       retries: 3
+    x-casaos:
+      envs:
+        - container: DATA
+          description:
+            en_US: Where the watch receiver keeps its data, inside its container. Leave it as it is.
+        - container: SECRET_FILE
+          description:
+            en_US: The watch receiver's secret, in the key folder. Leave it as it is.
+        - container: TZ
+          description:
+            en_US: The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or Europe/London.
+      ports:
+        - container: '8080'
+          description:
+            en_US: Where the phone app (Health Connect webhook) uploads watch and smart-scale data.
+      volumes:
+        - container: /watch
+          description:
+            en_US: Watch and smart-scale data from the phone app.
+        - container: /run/secrets/sanguity
+          description:
+            en_US: 'The encryption key and the watch receiver''s secret, kept apart from the data and its backups. Keep a copy somewhere safe, not with the backups: without it, the records can''t be read.'
 
 x-casaos:
   id: com.github.sanguity.sanguity
@@ -146,29 +234,24 @@ x-casaos:
     - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/overview.png
     - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/trends.png
     - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/timeline.png
+    - https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/costs.png
   thumbnail: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/overview.png
   title:
     en_US: Sanguity
   tagline:
-    en_US: Your medical records, claims and wearable data on one private timeline
+    en_US: Your medical records, insurance claims and wearable data on one private timeline, on your own server
   description:
     en_US: |
-      Sanguity takes the exports you can download from patient portals and insurers, plus watch and smart-scale
-      data from your phone, and turns them into one place to see lab trends, visits, hospital stays, documents and
-      what your care actually cost. It runs on hardware you control; nothing is sent anywhere else.
+      Sanguity brings together what your patient portals, insurers, phone and watch know about you: lab trends, visits, hospital stays, medications, documents and what your care actually cost. Upload the exports you can download, type records in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps, and talks to no one you haven't connected.
 
-      Several people, one install: each person signs in with their own account, and profiles can be shared as
-      owner, editor or viewer. Records are encrypted at rest.
+      Several people, one install: each person signs in with their own account, and profiles can be shared as owner, editor or viewer.
 
-      Not medical advice: Sanguity shows what your records say. It does not diagnose, interpret results or
-      recommend treatment.
+      Not medical advice: Sanguity shows what your records say. It does not diagnose, interpret results or recommend treatment.
   tips:
     before_install:
       en_US: |
-        After installing, open Sanguity and enter the one-time setup code to create the first account. Find it in
-        the logs of the sanguity-app container (or in /DATA/AppData/sanguity/data/setup-code.txt).
+        After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs of the sanguity-app container, and in setup-code.txt in /DATA/AppData/sanguity/data.
 
-        The encryption key is kept in /DATA/AppData/sanguity/key, apart from the data. Keep a copy of it somewhere
-        other than the data and its backups: without it, the records can't be read.
+        Keep a copy of the encryption key's folder (/DATA/AppData/sanguity/key) somewhere other than the data and its backups: without it, the records can't be read.
   release_notes:
     en_US: See https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md

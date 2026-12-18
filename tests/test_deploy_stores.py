@@ -318,5 +318,60 @@ class Unraid(Base):
                       self.s.check(tmp))
 
 
+CASAOS = "deploy/casaos/Sanguity/docker-compose.yml"
+TIPS = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs of the "
+        "sanguity-app container, and in setup-code.txt in /DATA/AppData/sanguity/data.\n\nKeep a copy of the encryption key's "
+        "folder (/DATA/AppData/sanguity/key) somewhere other than the data and its backups: without it, the records can't be read.\n")
+
+
+class CasaOS(Base):
+    def setUp(self):
+        super().setUp()
+        self.store = self.s.load(ROOT)
+        self.got = {f.name: f.value for f in self.s.fields(self.store, ROOT) if f.file == CASAOS}
+
+    def test_words_links_and_pictures(self):
+        store, got = self.store, self.got
+        self.assertEqual(got["x-casaos.description.en_US"], "\n\n".join([*store["description"], store["not_advice"]]) + "\n")
+        self.assertEqual(got["x-casaos.tips.before_install.en_US"], TIPS)
+        self.assertEqual(got["x-casaos.title.en_US"], "Sanguity")
+        self.assertEqual(got["x-casaos.tagline.en_US"], TAGLINE)
+        self.assertEqual(got["x-casaos.screenshot_link"], SHOTS)
+        self.assertEqual(got["x-casaos.thumbnail"], FILES + "docs/screenshots/overview.png")
+        self.assertEqual(got["x-casaos.icon"], FILES + "docs/logo/sanguity-avatar.png")
+        self.assertEqual(got["x-casaos.author"], "Sanguity")
+        self.assertEqual(got["x-casaos.developer"], "Sanguity")
+        self.assertEqual(got["x-casaos.category"], "Productivity")
+        self.assertEqual(got["x-casaos.support"], "https://github.com/sanguity/sanguity/issues")
+        self.assertEqual(got["x-casaos.release_notes.en_US"], "See https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md")
+        self.assertEqual(len(got), 19)
+
+    def test_each_service_is_described(self):
+        folders, ports = self.store["folders"], self.store["ports"]
+
+        def said(container, text):
+            return {"container": container, "description": {"en_US": text}}
+
+        self.assertEqual(self.got["services.setup.x-casaos"], {
+            "envs": [said("PUID", "The user the app runs as, who owns its files."), said("PGID", "The group the app runs as.")],
+            "volumes": [said(m, folders[m]) for m in ("/run/secrets/sanguity", "/config", "/data", "/backups", "/watch", "/srv/records")]})
+        self.assertEqual(self.got["services.web.x-casaos"]["ports"], [said("8080", "The web app.")])
+        self.assertEqual(self.got["services.web.x-casaos"]["volumes"], [said("/data/web", folders["/data/web"])])
+        self.assertEqual(self.got["services.receiver.x-casaos"]["ports"], [said("8080", ports["receiver"])])
+        self.assertEqual([e["container"] for e in self.got["services.receiver.x-casaos"]["envs"]], ["DATA", "SECRET_FILE", "TZ"])
+        app = self.got["services.app.x-casaos"]
+        self.assertEqual([e["container"] for e in app["envs"]], ["SANGUITY_DEPLOYMENT", "RECEIVER_PORT", "TZ"])
+        self.assertNotIn("ports", app, "its 8443 isn't published (commented out)")
+        self.assertEqual(len(app["volumes"]), 6)
+        self.assertIn(said("/watch/keys", folders["/watch/keys"]), app["volumes"])
+
+    def test_a_variable_without_words_is_named(self):
+        tmp = self.tree()
+        self.edit(tmp, CASAOS, lambda t: self.s.yaml_put(t, ["services", "app", "environment", "NEW_VAR"], "1"))
+        got = [p for p in self.s.check(tmp) if "services.app.x-casaos" in p]
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("has no words in store.yaml (add variables: NEW_VAR)", got[0])
+
+
 if __name__ == "__main__":
     unittest.main()

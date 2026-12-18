@@ -428,10 +428,84 @@ def unraid(store, root):
     return out, missing
 
 
+CASAOS = "deploy/casaos/Sanguity/docker-compose.yml"
+# each published port's role, by its service and container port (the web and receiver containers both listen on 8080)
+CASAOS_PORTS = {("web", "8080"): "web", ("receiver", "8080"): "receiver", ("app", "8443"): "https"}
+
+
+# what a compose service has, read here rather than from deploy/check.py, so that stores.py runs from a copied tree
+def _env_names(svc):
+    env = svc.get("environment") or {}
+    return [str(e).split("=", 1)[0] for e in env] if isinstance(env, list) else [str(k) for k in env]
+
+
+def _container_ports(svc):
+    return [str(p.get("target")) if isinstance(p, dict) else str(p).split(":")[-1].split("/")[0]
+            for p in svc.get("ports") or []]
+
+
+def _targets(svc):
+    out = []
+    for v in svc.get("volumes") or []:
+        if isinstance(v, dict):
+            out.append(str(v.get("target")))
+            continue
+        m = re.fullmatch(r"((?:\$\{[^}]*\}|\$\w+|[^:$])+):([^:]+)(?::(ro|rw))?", str(v))
+        out.append(m.group(2) if m else str(v))
+    return out
+
+
+def casaos(store, root):
+    """(fields, missing words) of the CasaOS app: x-casaos's words, links and pictures, and each service's own x-casaos,
+    describing every variable, port and folder it has (a service with one that has no words is left as it is)."""
+    fr, kn = first_steps(store, "casaos")
+    links, own = store["links"], store["stores"]["casaos"]
+    support, support_from = (own["support"], "stores.casaos.support") if own.get("support") else (links["support"], "links.support")
+    out = [Field(CASAOS, name, ("yaml", name.split("."), None), v, src) for name, v, src in (
+        ("x-casaos.title.en_US", store["name"], "name"),
+        ("x-casaos.tagline.en_US", store["tagline"], "tagline"),
+        ("x-casaos.description.en_US", "\n\n".join([*store["description"], store["not_advice"]]) + "\n", "description and not_advice"),
+        ("x-casaos.tips.before_install.en_US", fr + "\n\n" + kn + "\n", "first_run, key_note and stores.casaos"),
+        ("x-casaos.category", own["category"], "stores.casaos.category"),
+        ("x-casaos.author", store["developer"], "developer"), ("x-casaos.developer", store["developer"], "developer"),
+        ("x-casaos.website", links["home"], "links.home"), ("x-casaos.repo", links["home"], "links.home"),
+        ("x-casaos.support", support, support_from), ("x-casaos.docs", links["docs"], "links.docs"),
+        ("x-casaos.icon", url(store, store["icon"]), "links.files and icon"),
+        ("x-casaos.thumbnail", url(store, store["thumbnail"]), "links.files and thumbnail"),
+        ("x-casaos.screenshot_link", [url(store, p) for p in store["screenshots"]], "links.files and screenshots"),
+        ("x-casaos.release_notes.en_US", "See " + links["changelog"], "links.changelog"))]
+    missing = []
+    if _unreadable(root, CASAOS):
+        return out, missing   # check says why
+    services = (yaml.safe_load(_read(root, CASAOS)) or {}).get("services")
+    for name, svc in (services or {}).items() if isinstance(services, dict) else ():
+        if not isinstance(svc, dict):
+            continue
+        field, said, gaps = f"services.{name}.x-casaos", {"envs": [], "ports": [], "volumes": []}, []
+        for kind, items in (("envs", _env_names(svc)), ("ports", _container_ports(svc)), ("volumes", _targets(svc))):
+            for item in items:
+                key = CASAOS_PORTS.get((name, item)) if kind == "ports" else item
+                if key is None:
+                    gaps.append(f"{CASAOS}: {field} has no words in store.yaml (add ports: a role for {name}'s port {item}, "
+                                "and the role in deploy/stores.py's CASAOS_PORTS)")
+                    continue
+                text, source = words(store, "casaos", key)
+                if text is None:
+                    gaps.append(no_words(CASAOS, field, source, key))
+                    continue
+                said[kind].append({"container": item, "description": {"en_US": text}})
+        if gaps:
+            missing += gaps
+            continue
+        out.append(Field(CASAOS, field, ("yaml", ["services", name, "x-casaos"], None), {k: v for k, v in said.items() if v},
+                         "words for its variables, ports and folders"))
+    return out, missing
+
+
 def collect(store, root=ROOT):
     """(every field store.yaml gives, in FILES' order; what has no words in store.yaml, each as a problem)."""
     out, missing = [], []
-    for part in (truenas, unraid):
+    for part in (truenas, unraid, casaos):
         f, m = part(store, root)
         out += f
         missing += m
