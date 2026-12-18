@@ -43,3 +43,75 @@ makes.
 
 Copy both files from the new tag unchanged, put the tag, its commit and both SHA-256 here, and run the test. The pull
 request's diff shows what changed. Nothing downloads them in CI.
+
+## What the checker is given
+
+- One profile, slot `1` (a fresh install's first profile), with `$LIFE_DASHBOARD_SECRET` as its secret, sealed into
+  `keys/receiver-secrets.json` in the document `server/watch_keys.publish` writes. `"legacy": false`, and `SECRET_FILE`
+  names a file that is never made, so there's no install-wide secret from before #46. An empty secret is no secret:
+  every upload is refused, as on an install where none was made. Unset, the harness doesn't start.
+- Cycle tracking on for that profile (`"cycle": ["1"]`). With it off, cycle records are taken out of every upload before
+  it's archived (`server/cycle.py` `keep`), a deliberate "not kept"; with it on, the checker sees the path where they're
+  kept. Sexual activity is never kept either way.
+- A throwaway key file, `keys/data_key`, made in the checker's folder for the case, and kept if the receiver is started
+  again on it.
+- The receiver's settings as an install has them by default (no `receiver-settings.json`): its time zone is UTC unless
+  the upload gives one.
+- The uploads are posted to `/ingest`, the receiver's one upload path (the checker's URL argument).
+- The receiver runs as Docker runs it: `receiver_harness.py` sets its environment and runs `watch/receiver.py`'s own
+  `__main__` (`runpy`), so the per-profile secrets, signature checks, pacing, throttle, archive and worker are all on
+  the tested path.
+
+## What the receiver stores, as the checker reads it
+
+`--dump` opens slot `1` with the receiver's own `Store` and `catch_up()`: its sealed snapshot, then every upload archived
+since, folded in by the same `ingest`, as the receiver reads them when it starts. Uploads already in the snapshot are
+skipped by their digest, so nothing counts twice, and the dump doesn't depend on the receiver having written its
+snapshot yet. It writes nothing. Its JSON is the protocol's state, by the payload's own field names:
+
+| Table | State |
+|---|---|
+| `samples` (a type in `SAMPLE_TYPES`) | `records[type][uuid] = {"uuid", "time", <its value field>, <blood pressure's diastolic>, "source"}` |
+| `sleep` | `records["sleep"][uuid] = {"uuid", "session_end_time", "duration_seconds", "stages": [{"stage", "duration_seconds"}], "source"}` |
+| `exercise` (not Health Auto Export's) | `records["exercise"][uuid] = {"uuid", "start_time", "end_time", "type", "name", "title", "duration_seconds", "source"}` |
+| `glucose` (Life Dashboard's) | `records["blood_glucose"][uuid] = {"uuid", "time", "milligrams_per_deciliter", "source"}` |
+| `cycle` (Life Dashboard's) | `records[<its payload key>][uuid] = {"uuid", "source"}` |
+| `totals` | `days["daily_totals"][date] = {"date", "steps", "distance_meters", "active_calories", "total_calories"}` |
+| `buckets` | `buckets[type][bucket_start] = {"bucket_start", "bucket_end", "sample_count", "avg", "min", "max", "total"}` |
+
+- Times are written `YYYY-MM-DDTHH:MM:SSZ`, from the Unix second the receiver keeps.
+- A field the receiver holds as NULL or `""` is left out.
+- `hrv` is how the receiver reads each heart rate variability record and bucket: `sdnn` when an iPhone sent it
+  (`"source": "healthkit_ios"`), else `rmssd`. An iPhone's buckets are kept apart, as `heart_rate_variability_sdnn`,
+  and listed under the protocol's type, `heart_rate_variability`.
+- A record sent without a `uuid` is kept by its time, under a key of the receiver's own (`<type>@<time>`); the
+  protocol's state holds only records with a `uuid`, so it isn't listed.
+- Health Auto Export's tables (`hae_*`, `ecg`, `hae_doses`, and its workouts in `exercise`) aren't listed: they aren't
+  the protocol's.
+
+## What the receiver doesn't keep, and why
+
+The receiver keeps what Sanguity's pages read, in its own form; every upload is kept whole too, sealed, in the
+profile's `raw/`, its source of truth. So these are in the archived upload only. The checker holds a receiver to each
+part of the state it prints, whole: what is listed here shows as a difference in the cases that send it.
+
+- Each reading's time as sent: kept as its instant to the second, so fractions of a second and the offset aren't kept.
+- Sleep: each stage's `start_time` and `end_time`, and on an iPhone its `uuid` and `source`. The `sleep` table keeps the
+  session's end and length and each stage's name and length: all the summary uses.
+- Exercise: `kcal` and `meters`.
+- Heart rate variability: `method`. A record or bucket is read by which phone sent it.
+- A blood pressure's pulse is kept, but read from any of four names (`pulse_of`), so it isn't listed under one.
+- Blood glucose: kept in mg/dL (`server/glucose.py` `to_mgdl`), so `millimoles_per_liter` isn't kept as sent;
+  `specimen_source` is kept as `cgm` or `meter`; glucose buckets aren't kept (a CGM's day is made from single readings).
+- Cycle records: their local day and a word, not their time and code. `sexual_activity` is never kept, and
+  `basal_body_temperature` isn't folded in.
+- Buckets: `complete` (it decides how a bucket is merged, then isn't kept) and `sources`.
+- `daily_totals`: only `steps`, `distance_meters`, `active_calories` and `total_calories`; `floors_climbed`,
+  `time_in_daylight_minutes` and the rest aren't kept.
+- Steps, distance and calories as single records: kept as buckets and daily totals only.
+- The record types the receiver doesn't read (`nutrition`, `time_in_daylight`, `walking_steadiness`,
+  `sleeping_wrist_temperature`, `breathing_disturbances` and the others), and the days of `activity_rings` and
+  `screen_time`.
+- Uploads with `"test": true`, or a `source` other than `health_connect`, `healthkit_ios` or none: archived, answered
+  `ok`, not folded in.
+- An Android and an iPhone heart rate variability bucket starting at the same second show as one: the iPhone's.

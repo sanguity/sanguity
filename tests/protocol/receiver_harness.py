@@ -76,6 +76,23 @@ def state(rx, store):
             _put(records, typ, uuid, {"uuid": uuid, "time": _t(t), f1: v, **({f2: v2} if f2 else {}), "source": src})
             if typ == "heart_rate_variability":
                 hrv[uuid] = "sdnn" if app == rx.IOS else "rmssd"
+    for uuid, end, dur, stages, src in db.execute("SELECT uuid, end_t, duration, stages, src FROM sleep ORDER BY uuid"):
+        if not uuid.startswith("sleep@"):
+            _put(records, "sleep", uuid, {"uuid": uuid, "session_end_time": _t(end), "duration_seconds": dur,
+                                          "stages": json.loads(stages or "[]"), "source": src})
+    for uuid, s, e, typ, name, title, dur, src in db.execute(
+            "SELECT uuid, start_t, end_t, type, name, title, duration, src FROM exercise WHERE src IS NOT ? ORDER BY uuid",
+            (HAE,)):
+        if not uuid.startswith("ex@"):
+            _put(records, "exercise", uuid, {"uuid": uuid, "start_time": _t(s), "end_time": _t(e), "type": typ, "name": name,
+                                             "title": title, "duration_seconds": dur, "source": src})
+    for rid, t, v, src in db.execute("SELECT id, t, v, src FROM glucose WHERE app = 'hc' ORDER BY id"):
+        if not rid.startswith("glucose@"):   # kept in mg/dL
+            _put(records, "blood_glucose", rid, {"uuid": rid, "time": _t(t), "milligrams_per_deciliter": v, "source": src})
+    key = {kind: k for k, kind in rx.cycle.HC.items()}
+    for kind, rid, src in db.execute("SELECT kind, id, src FROM cycle WHERE app = 'hc' ORDER BY kind, id"):
+        if not rid.startswith(f"{kind}@"):   # kept: a local day and a word, not the protocol's fields as sent (README)
+            _put(records, key[kind], rid, {"uuid": rid, "source": src})
     for day, steps, dist, act, tot in db.execute("SELECT day, steps, distance, active_cal, total_cal FROM totals ORDER BY day"):
         _put(days, "daily_totals", day, {"date": day, "steps": steps, "distance_meters": dist, "active_calories": act,
                                          "total_calories": tot})

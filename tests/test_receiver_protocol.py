@@ -142,5 +142,127 @@ class Harness(unittest.TestCase):
         self.assertNotIn(SECRET, out + self.said)
 
 
+class State(unittest.TestCase):
+    """What the dump lists of each kind the receiver keeps, by the protocol's names: through the receiver's own Store."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(dir=TMP)
+        self.old = rx.DATA, rx.KEYS_FILE
+        rx.DATA, rx.KEYS_FILE = self.dir, os.path.join(self.dir, "keys", "receiver-secrets.json")
+        os.makedirs(os.path.dirname(rx.KEYS_FILE))
+        crypto.write_file(rx.KEYS_FILE, json.dumps(harness.keys_doc(SECRET)).encode())
+        rx._keys.update(sig=False, doc=None)
+        self.store = rx.Store(harness.SLOT)
+
+    def tearDown(self):
+        rx.DATA, rx.KEYS_FILE = self.old
+        rx._keys.update(sig=False, doc=None)
+
+    def ingest(self, p):   # as tests/test_receiver_ios.py, with the cycle records the receiver archives (_keep)
+        b = rx.cycle.keep(json.dumps(p).encode(), rx.cycle_on(harness.SLOT))
+        return self.store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
+
+    def kept(self):
+        return harness.state(rx, self.store)
+
+    def test_samples_buckets_and_totals_by_the_protocols_names(self):
+        self.ingest(hc(heart_rate=[{"uuid": "hr-1701a", "bpm": 61, "time": "2026-12-01T08:00:00Z", "source": WATCH},
+                                   {"uuid": "hr-1701b#0", "bpm": 64, "time": "2026-12-01T08:05:00.250Z", "source": WATCH}],
+                       weight=[{"uuid": "w-1701", "kilograms": 70.4, "time": "2026-12-01T07:00:00Z"}], steps=STEPS,
+                       daily_totals=[{"date": "2026-12-01", "steps": 4321, "distance_meters": 3100.5, "active_calories": 210}]))
+        kept = self.kept()
+        self.assertEqual(kept["records"], {   # each to the second; no source sent, none listed
+            "heart_rate": {"hr-1701a": {"uuid": "hr-1701a", "time": "2026-12-01T08:00:00Z", "bpm": 61, "source": WATCH},
+                           "hr-1701b#0": {"uuid": "hr-1701b#0", "time": "2026-12-01T08:05:00Z", "bpm": 64, "source": WATCH}},
+            "weight": {"w-1701": {"uuid": "w-1701", "time": "2026-12-01T07:00:00Z", "kilograms": 70.4}}})
+        self.assertEqual(kept["days"], {"daily_totals": {"2026-12-01": {
+            "date": "2026-12-01", "steps": 4321, "distance_meters": 3100.5, "active_calories": 210}}})
+        self.assertEqual(kept["buckets"], STEPS_KEPT)
+        self.assertEqual(kept["hrv"], {})
+
+    def test_sleep_and_exercise_as_kept(self):
+        self.ingest(hc(sleep=[{"uuid": "sl-1701", "session_end_time": "2026-12-01T13:00:00Z", "duration_seconds": 28800,
+                               "source": WATCH,
+                               "stages": [{"stage": "light", "start_time": "2026-12-01T05:00:00Z",
+                                           "end_time": "2026-12-01T09:00:00Z", "duration_seconds": 14400},
+                                          {"stage": "deep", "start_time": "2026-12-01T09:00:00Z",
+                                           "end_time": "2026-12-01T13:00:00Z", "duration_seconds": 14400}]}],
+                       exercise=[{"uuid": "ex-1701", "type": "running", "title": "Morning run (fictional)",
+                                  "start_time": "2026-12-01T15:00:00Z", "end_time": "2026-12-01T15:30:00Z",
+                                  "duration_seconds": 1800, "source": WATCH}]))
+        self.assertEqual(self.kept()["records"], {   # the stages' times aren't kept (README)
+            "sleep": {"sl-1701": {"uuid": "sl-1701", "session_end_time": "2026-12-01T13:00:00Z", "duration_seconds": 28800,
+                                  "stages": [{"stage": "light", "duration_seconds": 14400},
+                                             {"stage": "deep", "duration_seconds": 14400}], "source": WATCH}},
+            "exercise": {"ex-1701": {"uuid": "ex-1701", "start_time": "2026-12-01T15:00:00Z", "end_time": "2026-12-01T15:30:00Z",
+                                     "type": "running", "title": "Morning run (fictional)", "duration_seconds": 1800,
+                                     "source": WATCH}}})
+
+    def test_blood_pressure_and_glucose_in_mg_dl(self):
+        self.ingest(hc(blood_pressure=[{"uuid": "bp-1701", "systolic": 118, "diastolic": 76, "time": "2026-12-01T14:05:00Z",
+                                        "source": "Fictional Cuff (1701)"}],
+                       blood_glucose=[{"uuid": "bg-1701", "millimoles_per_liter": 5.5, "time": "2026-12-01T14:10:00Z",
+                                       "source": "Fictional Meter (1701)"}]))
+        self.assertEqual(self.kept()["records"], {
+            "blood_pressure": {"bp-1701": {"uuid": "bp-1701", "time": "2026-12-01T14:05:00Z", "systolic": 118, "diastolic": 76,
+                                           "source": "Fictional Cuff (1701)"}},
+            "blood_glucose": {"bg-1701": {"uuid": "bg-1701", "time": "2026-12-01T14:10:00Z",
+                                          "milligrams_per_deciliter": glucose.to_mgdl(5.5, "mmol/L"),
+                                          "source": "Fictional Meter (1701)"}}})
+
+    def test_hrv_read_by_the_phone_that_sent_it(self):
+        start, end = "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z"
+        self.ingest({**hc(heart_rate_variability=[{"bucket_start": start, "bucket_end": end, "sample_count": 4, "avg": 40,
+                                                   "min": 35, "max": 46},
+                                                  {"uuid": "hrv-1701i", "heart_rate_variability_millis": 52,
+                                                   "time": "2026-12-01T07:00:00Z", "source": WATCH}]),
+                     "source": "healthkit_ios"})
+        self.ingest(hc(seq=2, heart_rate_variability=[{"uuid": "hrv-1701a", "heart_rate_variability_millis": 31,
+                                                       "time": "2026-12-01T06:00:00Z", "source": WATCH}]))
+        kept = self.kept()
+        self.assertEqual(kept["buckets"], {"heart_rate_variability": {start: {
+            "bucket_start": start, "bucket_end": end, "sample_count": 4, "avg": 40, "min": 35, "max": 46}}})
+        self.assertEqual(set(kept["records"]["heart_rate_variability"]), {"hrv-1701i", "hrv-1701a"})
+        self.assertEqual(kept["hrv"], {start: "sdnn", "hrv-1701i": "sdnn", "hrv-1701a": "rmssd"})
+        self.assertEqual(self.store.db.execute("SELECT type FROM buckets").fetchall(), [(rx.SDNN,)])   # kept apart
+
+    def test_deleted_records_and_their_series_are_gone(self):
+        self.ingest(hc(heart_rate=[{"uuid": u, "bpm": 60 + i, "time": f"2026-12-01T08:0{i}:00Z", "source": WATCH}
+                                   for i, u in enumerate(("hr-a", "hr-b#0", "hr-b#1"))],
+                       sleep=[{"uuid": "sl-x", "session_end_time": "2026-12-01T13:00:00Z", "duration_seconds": 3600,
+                               "stages": [], "source": WATCH}]))
+        self.ingest(hc(seq=2, deleted_records=[{"type": "heart_rate", "uuid": "hr-b"}, {"type": "sleep", "uuid": "sl-x"}]))
+        self.assertEqual(set(self.kept()["records"]), {"heart_rate"})
+        self.assertEqual(set(self.kept()["records"]["heart_rate"]), {"hr-a"})
+
+    def test_a_test_upload_another_sender_and_health_auto_export_list_nothing(self):
+        keys = {"heart_rate": [{"uuid": "hr-1701a", "bpm": 61, "time": "2026-12-01T08:00:00Z", "source": WATCH}],
+                "steps": STEPS, "daily_totals": [{"date": "2026-12-01", "steps": 4321}]}
+        self.ingest(hc(test=True, **keys))
+        self.ingest({**hc(seq=2, **keys), "source": "com.example.fictional"})
+        self.ingest({"data": {"metrics": [{"name": "step_count", "units": "count", "data": [
+            {"date": "2026-12-01 08:00:00 +0000", "qty": 500, "source": WATCH}]}], "workouts": [
+            {"id": "FICTIONAL-1701", "name": "Outdoor Run", "start": "2026-12-01 09:00:00 +0000",
+             "end": "2026-12-01 09:30:00 +0000", "duration": 1800}]}})
+        self.assertEqual(self.kept(), {"records": {}, "days": {}, "buckets": {}, "hrv": {}})
+
+    def test_cycle_records_listed_by_uuid_and_source(self):
+        self.ingest(hc(menstruation_flow=[{"uuid": "mf-1701", "time": "2026-12-01T12:00:00Z", "flow": 2, "source": WATCH}],
+                       sexual_activity=[{"uuid": "sa-1701", "time": "2026-12-01T12:00:00Z"}]))
+        self.assertEqual(self.kept()["records"], {"menstruation_flow": {"mf-1701": {"uuid": "mf-1701", "source": WATCH}}})
+        self.ingest(hc(seq=2, deleted_records=[{"type": "menstruation_flow", "uuid": "mf-1701"}]))
+        self.assertEqual(self.kept()["records"], {})
+
+    def test_records_sent_without_a_uuid_arent_the_protocols(self):
+        self.ingest(hc(heart_rate=[{"bpm": 61, "time": "2026-12-01T08:00:00Z"}],
+                       exercise=[{"type": "running", "start_time": "2026-12-01T15:00:00Z", "end_time": "2026-12-01T15:30:00Z"}],
+                       sleep=[{"session_end_time": "2026-12-01T13:00:00Z", "duration_seconds": 3600}],
+                       blood_glucose=[{"milligrams_per_deciliter": 99, "time": "2026-12-01T14:10:00Z"}],
+                       menstruation_flow=[{"time": "2026-12-01T12:00:00Z", "flow": 2}]))
+        for table in ("samples", "sleep", "exercise", "glucose", "cycle"):   # kept, by their time
+            self.assertEqual(self.store.db.execute(f"SELECT count(*) FROM {table}").fetchone(), (1,), table)
+        self.assertEqual(self.kept()["records"], {})
+
+
 if __name__ == "__main__":
     unittest.main()
