@@ -42,7 +42,7 @@ visit prep (questions and notes for a visit, #1668), and which import each recor
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
 from . import (bidi, calendar, clock, costplan, crossmatch, crypto, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, med_log, med_reminders, medications, oop,
-               profiles as prof, records, settings, uploads, watch_store)
+               profiles as prof, records, settings, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
 REF = re.compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)""", re.I)
@@ -55,7 +55,8 @@ def plan(db, pid, cycle=False, activity=False, shown=False, reader=None):
     export only (#589: an editor can't read it, GET .../activity). shown: the records as the app shows them instead
     (records.served: every correction and same-result link applied, no "corrections" beside them), for the FHIR export
     (#916), which has nowhere to carry the corrections and nothing on the other side to apply them. reader: the exporting
-account, whose own private visit prep entries alone go in its log (activity.not_private, #1668)."""
+account, whose own private visit prep entries alone go in its log (activity.not_private, #1668), and whose own Only me
+visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export: never another's, none without one)."""
     p = db.execute("SELECT name, watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
     docs = {r["id"]: (crypto.dec(r["path"]), r["ext"]) for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,))}
     log = None
@@ -67,6 +68,8 @@ account, whose own private visit prep entries alone go in its log (activity.not_
         for e in log:
             e["detail"] = json.loads(crypto.dec(e["detail"])) if e["detail"] else {}
             e["detail"].pop("key", None)
+    # (visit-prep 8) every prep with its shared items, and the reader's own Only me ones apart; not records, nor FHIR's
+    prep, prep_own = ([], []) if shown else visitprep.for_export(db, pid, reader)
     if shown:
         data = json.loads(records.served(db, pid) or b"null")   # a copy of what the page reads, its own to change
     else:
@@ -79,7 +82,8 @@ account, whose own private visit prep entries alone go in its log (activity.not_
                                  ("insurance", insurance.for_export(db, pid)),
                                  *zip(("docCatalog", "docTags"), doccat.for_export(db, pid)),   # (#1401)
                                  ("docLinks", doccat.links_for_export(db, pid)),   # (documents 3b)
-                                 ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True))) if v}   # (#1138, #1133)
+                                 ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True)),   # (#1138, #1133)
+                                 ("prep", prep)) if v}   # (visit-prep 8)
         data = {"events": [], "details": {}, "labs": [], "costs": [], **own} if own or _has_corrections(db, pid) else None
     if data is not None and not shown and (fixes := corrections(db, pid, data["events"])):
         data["corrections"] = fixes
@@ -88,6 +92,8 @@ account, whose own private visit prep entries alone go in its log (activity.not_
     if data is not None and not shown:   # (#1401) the documents' catalogue and tags: their own tables too
         cat, tag_list = doccat.for_export(db, pid)
         data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list), ("docLinks", doccat.links_for_export(db, pid))) if v})
+    if data is not None and not shown and prep:   # (visit-prep 8) their own tables too
+        data["prep"] = prep
     from . import jobs   # (jobs imports this module)
     held = jobs.held_back(db, pid)   # (#1164) files still being read, or a payments file waiting for its choice
     watch =watch_store.load(db, pid)   # the merged summary (receiver + imports), or None
@@ -102,7 +108,8 @@ account, whose own private visit prep entries alone go in its log (activity.not_
             "settings": settings.to_file(db, pid), "watch": watch, "waves": waves,
             "cycle": cycle_tracking.for_export(db, pid) if cycle else None,
             "photos": journal_photos.stored(db, pid),   # #161
-            "cards": [] if shown else insurance.stored(db, pid)}   # #1137
+            "cards": [] if shown else insurance.stored(db, pid),   # #1137
+            "prepOwn": prep_own}   # (visit-prep 8) the reader's own Only me items: prep/only-me.json
 
 
 def _doc_names(db, pid, data, docs):
@@ -223,6 +230,16 @@ def _uploads_cycle_json(stored):
     """(#1205) The (upload id, relpath) of each uploaded export of Sanguity's cycle/cycle.json among stored
     ((upload id, relpath, sealed file), uploads.stored_files): Export everything leaves them out unless its cycle box
     is ticked, as it leaves out its own."""
+    return _uploads_part(stored, ("cycle", "cycle.json"))
+
+
+ONLY_ME = "prep/only-me.json"   # (visit-prep 8) the exporting account's own Only me visit prep items
+
+
+def _uploads_part(stored, part):
+    """The (upload id, relpath) of each uploaded export of Sanguity's file part (its path's pieces, as the export
+    names it) among stored ((upload id, relpath, sealed file), uploads.stored_files): an export found by its README.txt
+    beside a data.json (exports_in)."""
     by = {}
     for up, rel, path in stored:
         by.setdefault(up, {})[rel] = path
@@ -235,7 +252,7 @@ def _uploads_cycle_json(stored):
     out = set()
     for up, files in by.items():
         for base in exports_in(files, lambda rel: head(files, rel)):
-            if (cj := posixpath.join(base, "cycle", "cycle.json")) in files:
+            if (cj := posixpath.join(base, *part)) in files:
                 out.add((up, cj))
     return out
 
@@ -307,10 +324,15 @@ def stream(p, exported_by, now=None, uid=None):
         yield add_bytes(f"watch/ecg/{name}.json", raw)
     if p.get("cycle"):   # ticked in for this export (#183)
         yield add_bytes("cycle/cycle.json", json.dumps(p["cycle"], indent=1, ensure_ascii=False).encode())
+    if p.get("prepOwn"):   # (visit-prep 8) the exporting account's own Only me items, theirs alone
+        yield add_bytes(ONLY_ME, json.dumps(p["prepOwn"], indent=1, ensure_ascii=False).encode())
     unticked = set() if p.get("cycle") else _uploads_cycle_json(p["uploads"])
+    # (visit-prep 8) never an uploaded export's prep/only-me.json: its uploader's own, read back for them alone as it's
+    # saved (jobs._prep_own), whoever exports, the uploader too
+    theirs = _uploads_part(p["uploads"], ONLY_ME.split("/"))
     for upload_id, rel, path in p["uploads"]:   # an Apple Health export's cycle records only when ticked in (#1205)
-        if (upload_id, rel) in unticked:   # nor an uploaded export of Sanguity's cycle/cycle.json (kept while it's on)
-            continue
+        if (upload_id, rel) in unticked or (upload_id, rel) in theirs:   # nor an uploaded export of Sanguity's
+            continue                                                     # cycle/cycle.json (kept while it's on)
         if os.path.isfile(path):
             yield from add_file(f"uploads/{upload_id}/{rel}", path, not rel.lower().endswith(STORED),
                                 cycle_tracking.handed_out(rel, path, bool(p.get("cycle")),
@@ -343,8 +365,9 @@ no longer need.
                      the follow-ups noted ("followups": {len(got.get('followups') or [])}) and the records
                      requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
                      catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
-                     and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])})
-  settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
+                     and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])}),
+                     and the visit preps with their shared questions and notes ("prep": {len(got.get('prep') or [])})
+{f"  {ONLY_ME}  your own Only me questions and notes for visits: {sum(len(g.get('items') or []) for g in p['prepOwn'])}" + chr(10) if p.get('prepOwn') else ''}  settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
   documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}
@@ -355,9 +378,9 @@ To load it into a Sanguity install (into an empty profile, or replacing one's re
   python -m server.manage create-profile "Name" USERNAME      (prints the new profile's number)
   python -m server.manage import PROFILE_NUMBER /path/to/this.zip
 That brings back the records, the corrections made to them (which can still be undone there), the journal and its
-photos, the medication log and reminders, the insurance cards, the settings, documents, watch data and uploads. Uploaded on a profile's
+photos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's
 import page instead, the records with their documents, corrections, journal, medication log and reminders are added
-to that profile's. Neither brings back the activity log, who the profile is shared with, share links, calendar
+to that profile's, visit prep's too (your Only me ones only for you). Neither brings back the activity log, who the profile is shared with, share links, calendar
 feeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they
 arrive as one import).
 """
@@ -369,12 +392,14 @@ arrive as one import).
 # ---------------------------------------------------------------- loading an export
 
 ALLOWED = re.compile(r"^(data\.json|settings\.json|README\.txt|activity\.json|watch/daily\.json|watch/ecg/[0-9a-f]{16}\.json|"
-                     r"cycle/cycle\.json|documents/[^/]+/.+|uploads/\d+/.+|journal/photos/\d+\.(?:jpg|png|webp)|"
+                     r"cycle/cycle\.json|prep/only-me\.json|documents/[^/]+/.+|uploads/\d+/.+|journal/photos/\d+\.(?:jpg|png|webp)|"
                      r"insurance/\d+-(?:front|back)\.(?:jpg|png|webp))$")
 WAVE = re.compile(r"^watch/ecg/([0-9a-f]{16})\.json$")   # (#225) kept as the app keeps them: gzipped, then sealed
 LEFT_OUT = {"cycle/cycle.json",   # cycle records (#183): not loaded into the profile, nor kept in its folder
-            "activity.json"}     # nor the activity log: history from the other install, its owners' only (#589, #918)
+            "activity.json",     # nor the activity log: history from the other install, its owners' only (#589, #918)
+            ONLY_ME}             # nor someone's own Only me visit prep items: the command line has no account (visit-prep 8)
 UPLOAD = re.compile(r"^uploads/(\d+)/(.+)$")
+ONLY_ME_IN = re.compile(r"(?:^|/)prep/only-me\.json$")   # (visit-prep 8) at any depth of an upload
 DOC_FILE = re.compile(r"^documents/([^/]+)/([^/]+)$")   # a document's own file, not one of an HTML record's parts
 # a zip that unpacks to more than this is refused before anything is written (a damaged or hostile archive could
 # otherwise fill the disk); far above any real profile's records
@@ -425,7 +450,7 @@ def strip_all(db):
 
 
 PARTS = ("journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "followups", "requests",
-         "docCatalog", "docTags", "docLinks")   # what people wrote, beside the records and their corrections
+         "prep", "docCatalog", "docTags", "docLinks")   # what people wrote, beside the records and their corrections
 KEY_MAX, BY_MAX = 4000, 200
 
 
@@ -608,7 +633,7 @@ def _checked_parts(data):
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
     out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                           "requests", "docCatalog", "docTags", "docLinks")}
+                           "requests", "prep", "docCatalog", "docTags", "docLinks")}
     checks = (("edits", ("corrections", "edits"), "correction", _edit),
               ("same", ("corrections", "same"), "same-result decision", None),
               ("marks", ("corrections", "marks"), "Costs mark", None),
@@ -622,6 +647,7 @@ def _checked_parts(data):
               ("insurance", ("insurance",), "insurance plan", insurance.check),   # (#1137)
               ("followups", ("followups",), "follow-up", followups.from_export),   # (#1138)
               ("requests", ("requests",), "records request", rec_requests.from_export),   # (#1133)
+              ("prep", ("prep",), "visit prep", visitprep.from_export),   # (visit-prep 8)
               ("docCatalog", ("docCatalog",), "document catalogue entry", doccat.from_export),   # (#1401)
               ("docTags", ("docTags",), "document tag", doccat.tag_from_export),
               ("docLinks", ("docLinks",), "document link", doccat.link_from_export))   # (documents 3b)
@@ -652,6 +678,8 @@ def _checked_parts(data):
         if len(out[name]) > cap:   # as typing one more in is refused: thousands made every read of the profile slow
             raise ValueError(f"The export has {len(out[name]):,} {what}, and a profile keeps at most {cap:,} {what}. "
                              f"Remove some {what} in the profile it came from, then export it again.")
+    if len(out["prep"]) > visitprep.PREPS_MAX:   # (visit-prep 8) with the profile's own, visitprep.restore refuses too
+        raise ValueError(visitprep.EXPORT_PREPS.format(n=len(out["prep"])))
     # (#1401) as making one more is refused; with the profile's own, doccat.restore refuses past them too
     for n, cap, what in (
             (sum(c["body"].get("kind") == "key" for _, c in out["docCatalog"]), keydocs.MOST, "key documents"),
@@ -675,11 +703,12 @@ def brings(data):
            "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "costPlans": len(got["costPlans"]),
            "costBills": len(got["costBills"]), "familyEntries": len(got["familyEntries"]), "insurance": len(got["insurance"]),
            "followups": len(got["followups"]), "requests": len(got["requests"]),
+           "prep": sum(len(b["items"]) for _, b in got["prep"]),   # (visit-prep 8) items, not preps (Ruling 6)
            "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"]), "docLinks": len(got["docLinks"])}
     return {k: n for k, n in out.items() if n}
 
 
-def restore(db, pid, data, photo, written):
+def restore(db, pid, data, photo, written, own=None, owner=None):
     """Put back what an export's data.json brings besides the records (#589): its corrections, same-result decisions and
     Costs marks (which find their records by key, so they apply to the records loaded with them, and can be undone
     like any made here), the journal with its photos, the medication log and reminders. Call inside the transaction
@@ -690,11 +719,15 @@ def restore(db, pid, data, photo, written):
     Nothing of the profile's own is changed: a correction of the same record (the same kind of edit), a decision on
     the same pair, a mark on the same payment, or the same entry (written by the same person at the same moment) is
     left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
-    "reminders", "here", "photos_missing"}: what was put back."""
+    "reminders", "here", "photos_missing"}: what was put back.
+
+    (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
+    data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
+    the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
+                       "followups", "requests", "prep", "prepOwn", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -893,6 +926,19 @@ def restore(db, pid, data, photo, written):
         mapped("request", x, db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                       changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid)
         n["requests"] += 1
+    # (visit-prep 8) visit prep, its references to the journal and follow-ups through idmap; Only me items only for owner
+    mine = []
+    if owner and own:
+        if not isinstance(own, list):
+            raise ValueError("The export's prep/only-me.json isn't a list, so it can't be loaded.")
+        for k, x in enumerate(own):
+            try:
+                mine.append(visitprep.own_from_export(x))
+            except ValueError as e:
+                _fail("question or note of your own for a visit", k, str(e).rstrip(".") + ".")
+    if got["prep"] or mine:
+        for k, v in visitprep.restore(db, pid, [b for _, b in got["prep"]], mine, owner, idmap).items():
+            n[k] += v
     # (#1401) the documents' catalogue: tags first (by name, made where missing), then rows (by key; one here already is
     # "here", as the profile has it); then a key document an older export kept in its settings.json (stored before this,
     # import_dataset) is the catalogue's, as settings.put moves it
@@ -1021,6 +1067,8 @@ def _import_archive(db, pid, archive, new):
             if not ALLOWED.match(i.filename) or ".." in parts or "" in parts:
                 raise ValueError(f"unexpected entry in the zip: {i.filename}")
             if (m := UPLOAD.match(i.filename)):
+                if ONLY_ME_IN.search(m.group(2)):   # (visit-prep 8) someone's own Only me items: never put back with an upload
+                    continue
                 sent.setdefault(int(m.group(1)), []).append((m.group(2), i))
                 continue
             if i.filename in LEFT_OUT or i.filename.startswith(("journal/", "insurance/")):   # a photo: restore() keeps it (#589, #1137)

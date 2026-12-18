@@ -1118,6 +1118,151 @@ class Export(unittest.TestCase):
         self.assertFalse([n for n in on_disk if "fictional" in n], on_disk)
 
 
+class PrepExport(unittest.TestCase):
+    """(visit-prep 8, #1668) Visit prep in Export everything: every prep with its shared items in data.json, the
+    exporting account's own Only me items in prep/only-me.json, never another's; loaded again, shared items come back
+    shared and the own ones only for the account that uploaded the export, never through the command line."""
+    APPT = {"t": D(10) + "T09:00:00", "title": "Check-up (fictional)", "who": "Dr. Fictional Rowe", "where": "Clinic (fictional)"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        cls.uid = {}
+        for n, pw in {**PW, "vic": "violet anchor drizzle moss"}.items():
+            r = db.execute("SELECT id FROM users WHERE username=?", (n,)).fetchone()
+            cls.uid[n] = r[0] if r else accounts.create(db, n, password=pw)[0]
+        cls.pw = {**PW, "vic": "violet anchor drizzle moss"}
+        cls.pid = prof.create_profile(db, "Prep Example (fictional)", owner_id=cls.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor'), (?, ?, 'editor')",
+                   (cls.uid["lee"], cls.pid, cls.uid["vic"], cls.pid))   # (Export everything is an editor's: vic writes nothing)
+        with dbm.transaction(db):
+            records.store(db, cls.pid, {**FILE, "upcoming": [cls.APPT]}, "dataset")
+        db.close()
+        cls.c = {}
+        for n in cls.pw:
+            c = client()
+            assert c.post("/api/login", json={"username": n, "password": cls.pw[n]}, headers=H).status_code == 200
+            cls.c[n] = c
+        from server import visitprep
+        cls.ident = visitprep.ident(cls.APPT)
+        p = f"/api/profiles/{cls.pid}/prep"
+        r = cls.c["lee"].post(p, json={"appt_ident": cls.ident}, headers=H)
+        assert r.status_code == 201, r.text
+        cls.prep = r.json()["id"]
+        for who, text, kind, private in (("lee", "Shared 1668x (fictional)?", "question", False),
+                                         ("lee", "Lee only 1668x (fictional)?", "question", True),
+                                         ("robin", "Robin only 1668x (fictional)", "note", True)):
+            r = cls.c[who].post(f"{p}/{cls.prep}/items", json={"kind": kind, "text": text, "private": private}, headers=H)
+            assert r.status_code == 201, r.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def export(self, who="robin", pid=None):
+        r = self.c[who].get(f"/api/profiles/{pid or self.pid}/export")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return r.content
+
+    def entries(self, blob):
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            return {n: z.read(n) for n in z.namelist()}
+
+    def test_an_owners_export_holds_the_shared_preps_and_their_own_only(self):
+        z = self.entries(self.export("robin"))
+        prep = json.loads(z["data.json"])["prep"]
+        self.assertEqual([(p["appt"]["ident"] if p["appt"] else None, [i["text"] for i in p["items"]]) for p in prep],
+                         [(self.ident, ["Shared 1668x (fictional)?"])])
+        own = json.loads(z["prep/only-me.json"])
+        self.assertEqual([(g["appt_ident"], [i["text"] for i in g["items"]]) for g in own], [(self.ident, ["Robin only 1668x (fictional)"])])
+        self.assertFalse([n for n, b in z.items() if b"Lee only 1668x" in b], "never another account's")
+        z = self.entries(self.export("lee"))
+        self.assertEqual([i["text"] for g in json.loads(z["prep/only-me.json"]) for i in g["items"]], ["Lee only 1668x (fictional)?"])
+        self.assertFalse([n for n, b in z.items() if b"Robin only 1668x" in b])
+
+    def test_an_export_without_own_items_has_no_only_me_file(self):
+        z = self.entries(self.export("vic"))
+        self.assertNotIn("prep/only-me.json", z)
+        self.assertIn(b"Shared 1668x", z["data.json"])
+        self.assertFalse([n for n, b in z.items() if b"only 1668x" in b])
+
+    def test_the_readme_names_the_parts(self):
+        readme = self.entries(self.export("robin"))["README.txt"].decode()
+        self.assertIn('"prep": 1', readme)
+        self.assertIn("prep/only-me.json  your own Only me questions and notes for visits: 1", readme)
+        self.assertNotIn("prep/only-me.json  your own", self.entries(self.export("vic"))["README.txt"].decode())
+
+    def test_fhir_has_no_prep(self):
+        db = dbm.connect()
+        try:
+            p = export.plan(db, self.pid, shown=True, reader=self.uid["robin"])
+        finally:
+            db.close()
+        self.assertNotIn("prep", p["data"])
+        self.assertEqual(p["prepOwn"], [])
+
+    def test_check_parts_and_brings(self):
+        data = json.loads(self.entries(self.export("robin"))["data.json"])
+        self.assertEqual(export.brings(data).get("prep"), 1)
+        bad = {**data, "prep": [{**data["prep"][0], "items": [{"kind": "photo", "text": "x"}]}]}
+        with self.assertRaises(ValueError) as e:
+            export.check_parts(bad)
+        self.assertTrue(str(e.exception).startswith("The export's visit prep 1 can't be loaded: That isn't something"), e.exception)
+        many = {**data, "prep": [{"appt": {"ident": f"upcoming|k{i}"}, "items": []} for i in range(201)]}
+        with self.assertRaises(ValueError) as e:
+            export.check_parts(many)
+        self.assertEqual(str(e.exception), "The export has 201 visit preps, and a profile keeps at most 200 visit preps. "
+                                           "Remove some in the profile it came from, then export it again.")
+        with self.assertRaises(ValueError) as e:
+            export.check_parts({**data, "prep": {"not": "a list"}})
+
+    def new_profile(self, name, editor=True):
+        db = dbm.connect()
+        try:
+            pid = prof.create_profile(db, name, owner_id=self.uid["robin"])
+            if editor:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uid["lee"], pid))
+            return pid
+        finally:
+            db.close()
+
+    def items(self, pid):
+        """Every item of the profile, whoever's: [(text, private_to)]."""
+        from server import visitprep
+        db = dbm.connect()
+        try:
+            return sorted((visitprep._open(b)["text"], p) for b, p in
+                          db.execute("SELECT body, private_to FROM visit_prep_items WHERE profile_id=?", (pid,)))
+        finally:
+            db.close()
+
+    def test_the_command_line_brings_back_shared_items_only(self):
+        archive = os.path.join(TMP, "prep-1668.zip")
+        with open(archive, "wb") as f:
+            f.write(self.export("robin"))
+        pid = self.new_profile("Prep, command line (fictional)")
+        for _ in range(2):   # a second load adds nothing
+            db = dbm.connect()
+            try:
+                export.import_archive(db, pid, archive)
+            finally:
+                db.close()
+            self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
+
+    def test_records_never_store_prep(self):
+        self.assertIn("prep", records.SERVED)
+        pid = self.new_profile("Prep, stored (fictional)")
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                iid = records.store(db, pid, {**PULL, "prep": [{"appt": None, "items": []}]}, "upload", fmt="sanguity")
+            meta = db.execute("SELECT meta FROM imports WHERE id=?", (iid,)).fetchone()[0]
+        finally:
+            db.close()
+        self.assertNotIn("prep", records._dec(meta) or {})
+
+
 class HtmlParts(unittest.TestCase):
     """(#1881) An HTML record's pictures and styles in Export everything: one file linked two ways is one zip entry."""
 
