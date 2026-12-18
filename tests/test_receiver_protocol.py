@@ -249,11 +249,28 @@ class State(unittest.TestCase):
         self.assertEqual(set(self.kept()["records"]), {"heart_rate"})
         self.assertEqual(set(self.kept()["records"]["heart_rate"]), {"hr-a"})
 
-    def test_a_test_upload_another_sender_and_health_auto_export_list_nothing(self):
+    def test_another_senders_upload_is_listed_its_hrv_by_its_method(self):
+        """(#1701, R4) Folded in whatever its source (owner, 2026-12-18); its HRV read by its "method", else unknown (R28)."""
+        start, end = "2026-12-01T08:00:00Z", "2026-12-01T09:00:00Z"
+        self.ingest({**UPLOAD, "source": "com.example.fictional", "heart_rate_variability": [
+            {"uuid": "hrv-1701o", "heart_rate_variability_millis": 44, "time": "2026-12-01T05:00:00Z", "source": WATCH},
+            {"uuid": "hrv-1701s", "heart_rate_variability_millis": 38, "method": "sdnn", "time": "2026-12-01T06:00:00Z",
+             "source": WATCH},
+            {"bucket_start": start, "bucket_end": end, "sample_count": 4, "avg": 40, "min": 35, "max": 46}]})
+        kept = self.kept()
+        self.assertEqual({part: kept[part] for part in ("days", "buckets")},
+                         {"days": KEPT["days"], "buckets": {**STEPS_KEPT, "heart_rate_variability": {start: {
+                             "bucket_start": start, "bucket_end": end, "sample_count": 4, "avg": 40, "min": 35, "max": 46}}}})
+        self.assertEqual(set(kept["records"]), {"heart_rate", "heart_rate_variability"})
+        self.assertEqual(kept["hrv"], {"hrv-1701o": "unknown", "hrv-1701s": "sdnn", start: "unknown"})
+        self.assertEqual(self.store.db.execute("SELECT type FROM buckets WHERE type != 'steps'").fetchall(),
+                         [(rx.HRV_UNKNOWN,)])   # kept apart, on no line
+
+    def test_a_test_upload_and_health_auto_export_list_nothing(self):
         keys = {"heart_rate": [{"uuid": "hr-1701a", "bpm": 61, "time": "2026-12-01T08:00:00Z", "source": WATCH}],
                 "steps": STEPS, "daily_totals": [{"date": "2026-12-01", "steps": 4321}]}
         self.ingest(hc(test=True, **keys))
-        self.ingest({**hc(seq=2, **keys), "source": "com.example.fictional"})
+        self.ingest({**hc(seq=2, **keys), "source": "com.example.fictional", "test": True})
         self.ingest({"data": {"metrics": [{"name": "step_count", "units": "count", "data": [
             {"date": "2026-12-01 08:00:00 +0000", "qty": 500, "source": WATCH}]}], "workouts": [
             {"id": "FICTIONAL-1701", "name": "Outdoor Run", "start": "2026-12-01 09:00:00 +0000",

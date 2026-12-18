@@ -5,7 +5,7 @@ readings say Apple Health. All data here is fictional, written for these tests.
 
   python tests/test_receiver_ios.py
 """
-import hashlib, importlib.util, json, os, sys, tempfile, unittest
+import hashlib, importlib.util, json, os, sqlite3, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -178,6 +178,108 @@ class IPhone(Base):
         self.store.save() if hasattr(self.store, "save") else None
         cols = [r[1] for r in self.store.db.execute("PRAGMA table_info(samples)")]
         self.assertIn("app", cols)
+
+
+OTHER = "com.example.fictionalband"   # (#1701) another sender of the Life Dashboard Protocol, with a source of its own
+
+
+def other(seq=1, **keys):
+    return upload(OTHER, seq, **keys)
+
+
+def hrv_by(day_utc, ms, method=None):
+    return [{**r, **({"method": method} if method is not None else {})} for r in hrv(day_utc, ms)]
+
+
+def hrv_bucket(day_utc, avg, method=None):
+    return [{"bucket_start": f"{day_utc}T14:00:00Z", "bucket_end": f"{day_utc}T15:00:00Z", "sample_count": 4, "avg": avg,
+             "min": avg - 5, "max": avg + 5, **({"method": method} if method is not None else {})}]
+
+
+class AnotherSender(Base):
+    """(#1701, R4) An upload from another sender, whatever its source, is folded in as the Android app's is (owner,
+    2026-12-18). Its HRV is read by its own "method" (R28); without one it is kept as neither RMSSD nor SDNN, on no
+    line. An iPhone's HRV stays SDNN and Health Connect's RMSSD."""
+
+    def test_its_upload_shows_as_the_android_apps_would(self):
+        self.assertNotIn(self.ingest(other(**everyday())), ("skipped", "duplicate"))
+        android_store = rx.Store("9")
+        self.ingest(android(**everyday()), android_store)
+        a, b = self.store.summary(), android_store.summary()
+        for k in ("hr_avg", "weight", "sleep_h", "sleep_deep_min", "steps", "distance_km"):
+            self.assertEqual(pts(a, k), pts(b, k), k)
+        self.assertTrue(pts(a, "steps"), "nothing came in")
+        self.assertEqual(a["exercise"], b["exercise"])
+
+    def test_its_test_upload_is_still_skipped(self):
+        self.assertEqual(self.ingest(other(test=True, **everyday())), "skipped")
+        self.assertEqual(pts(self.store.summary(), "steps"), {})
+
+    def test_its_hrv_without_a_method_is_kept_on_no_line(self):
+        self.ingest(android(heart_rate_variability=hrv(D1, 30)))
+        self.ingest(other(seq=2, heart_rate_variability=hrv_by(D2, 50)))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 30}, {}))   # not RMSSD's, nor SDNN's
+        self.assertEqual(self.store.db.execute("SELECT v FROM samples WHERE uuid=?", (f"hrv-{D2}",)).fetchall(), [(50,)])
+
+    def test_alone_its_hrv_without_a_method_makes_no_line(self):
+        self.ingest(other(heart_rate_variability=hrv_by(D1, 50) + hrv_bucket(D2, 44)))
+        s = self.store.summary()
+        self.assertNotIn("hrv", names(s))
+        self.assertNotIn("hrv_sdnn", names(s))
+        self.assertEqual(self.store.db.execute("SELECT type, avg FROM buckets").fetchall(), [(rx.HRV_UNKNOWN, 44)])
+
+    def test_its_hrv_buckets_without_a_method_are_kept_on_no_line(self):
+        self.ingest(android(heart_rate_variability=hrv_bucket(D1, 30)))
+        self.ingest(other(seq=2, heart_rate_variability=hrv_bucket(D2, 44)))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 30}, {}))
+
+    def test_its_hrv_with_a_method_is_read_by_it(self):
+        self.ingest(android(heart_rate_variability=hrv(D1, 30)))
+        self.ingest(other(seq=2, heart_rate_variability=hrv_by("2024-03-08", 34, "rmssd") + hrv_by(D2, 48, "sdnn")))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({"2024-03-08": 34, D1: 30}, {D2: 48}))
+
+    def test_its_hrv_buckets_with_a_method_are_read_by_it(self):
+        self.ingest(android(heart_rate_variability=hrv_bucket(D1, 30)))
+        self.ingest(other(seq=2, heart_rate_variability=hrv_bucket("2024-03-08", 34, "rmssd") + hrv_bucket(D2, 48, "sdnn")))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({"2024-03-08": 34, D1: 30}, {D2: 48}))
+
+    def test_a_method_that_isnt_rmssd_or_sdnn_is_none(self):
+        self.ingest(other(heart_rate_variability=hrv_by(D1, 50, "RMSSD") + hrv_bucket(D2, 44, ["sdnn"])))
+        self.ingest(android(seq=2, heart_rate_variability=hrv_by("2024-03-08", 30, "x")))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({"2024-03-08": 30}, {}))   # Health Connect's: by its source
+
+    def test_a_deleted_hrv_of_its_goes(self):
+        self.ingest(other(heart_rate_variability=hrv_by(D1, 42, "rmssd")))
+        self.ingest(other(seq=2, deleted_records=[{"type": "heart_rate_variability", "uuid": f"hrv-{D1}"}]))
+        self.assertEqual(pts(self.store.summary(), "hrv"), {})
+
+    def test_a_database_from_before_reads_its_hrv_by_the_phone_that_sent_it(self):
+        """A watch.db from before #1701: its HRV samples have no method. They load, read as before: an iPhone's SDNN,
+        an Android's RMSSD; new ones keep their method."""
+        old = sqlite3.connect(":memory:")
+        old.executescript("""
+            CREATE TABLE processed(seq INTEGER, digest TEXT PRIMARY KEY, at TEXT);
+            CREATE TABLE samples(type TEXT, uuid TEXT, t INTEGER, day TEXT, v REAL, v2 REAL, src TEXT, v3 REAL, app TEXT,
+                PRIMARY KEY(type, uuid));
+            CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT);""")
+        old.execute("INSERT INTO samples VALUES('heart_rate_variability', 'hrv-a', 1710000000, ?, 30, NULL, ?, NULL, NULL)", (D1, WATCH))
+        old.execute("INSERT INTO samples VALUES('heart_rate_variability', 'hrv-i', 1710086400, ?, 48, NULL, ?, NULL, ?)", (D2, WATCH, rx.IOS))
+        old.execute("INSERT INTO meta VALUES('saved', '20240310000000000000')")
+        old.commit()
+        crypto.write_file(os.path.join(self.dir, "watch.db"), old.serialize())
+        store = rx.Store()
+        self.assertIn("method", {r[1] for r in store.db.execute("PRAGMA table_info(samples)")})
+        s = store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 30}, {D2: 48}))
+        self.ingest(other(heart_rate_variability=hrv_by("2024-03-08", 50)), store)
+        store.save()
+        s = rx.Store().summary()   # saved and loaded again
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 30}, {D2: 48}))
 
 
 if __name__ == "__main__":

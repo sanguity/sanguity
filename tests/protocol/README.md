@@ -86,9 +86,13 @@ nothing else ("A receiver that keeps less" in the protocol's `vectors/README.md`
 
 - Times are written `YYYY-MM-DDTHH:MM:SSZ`, from the Unix second the receiver keeps.
 - A field the receiver holds as NULL or `""` is left out.
-- `hrv` is how the receiver reads each heart rate variability record and bucket: `sdnn` when an iPhone sent it
-  (`"source": "healthkit_ios"`), else `rmssd`. An iPhone's buckets are kept apart, as `heart_rate_variability_sdnn`,
-  and listed under the protocol's type, `heart_rate_variability`.
+- `hrv` is how the receiver reads each heart rate variability record and bucket (R28): by its `method`, `rmssd` or
+  `sdnn`; without one, `sdnn` when an iPhone sent it (`"source": "healthkit_ios"`), `rmssd` when Health Connect did
+  (`health_connect`, or no `source`), and `unknown` when another sender did (any other `source`). A record keeps it in
+  `samples.method` (rows from before #1701 have none, and are read by `app`: which phone sent them). Buckets of SDNN and
+  of an unknown method are kept apart, as `heart_rate_variability_sdnn` and `heart_rate_variability_unknown`, and listed
+  under the protocol's type, `heart_rate_variability`. The summary draws RMSSD on `hrv` and SDNN on its own line;
+  an unknown method on none.
 - A record sent without a `uuid` is kept by its time, under a key of the receiver's own (`<type>@<time>`); the
   protocol's state holds only records with a `uuid`, so it isn't listed.
 - Health Auto Export's tables (`hae_*`, `ecg`, `hae_doses`, and its workouts in `exercise`) aren't listed: they aren't
@@ -106,7 +110,8 @@ and `buckets` whole, so it counted each of these as a difference.)
 - Sleep: each stage's `start_time` and `end_time`, and on an iPhone its `uuid` and `source`. The `sleep` table keeps the
   session's end and length and each stage's name and length: all the summary uses.
 - Exercise: `kcal` and `meters`.
-- Heart rate variability: `method`. A record or bucket is read by which phone sent it.
+- Heart rate variability: `method` as sent. It is kept as how the record or bucket is read, which the dump prints as
+  `hrv`, not as the record's field; one that isn't `rmssd` or `sdnn` is read as if there were none.
 - A blood pressure's pulse is kept, but read from any of four names (`pulse_of`), so it isn't listed under one.
 - Blood glucose: kept in mg/dL (`server/glucose.py` `to_mgdl`), so `millimoles_per_liter` isn't kept as sent;
   `specimen_source` is kept as `cgm` or `meter`; glucose buckets aren't kept (a CGM's day is made from single readings).
@@ -119,6 +124,8 @@ and `buckets` whole, so it counted each of these as a difference.)
 - The record types the receiver doesn't read (`nutrition`, `time_in_daylight`, `walking_steadiness`,
   `sleeping_wrist_temperature`, `breathing_disturbances` and the others), and the days of `activity_rings` and
   `screen_time`.
-- Uploads with `"test": true`, or a `source` other than `health_connect`, `healthkit_ios` or none: archived, answered
-  `ok`, not folded in.
-- An Android and an iPhone heart rate variability bucket starting at the same second show as one: the iPhone's.
+- Uploads with `"test": true`: archived, answered `ok`, not folded in. An upload from another sender, whatever its
+  `source`, is folded in as the Android app's is (R4; the owner, 2026-12-18); only `healthkit_ios` gets the iPhone's
+  rules.
+- Heart rate variability buckets of two methods starting at the same second (from two senders) show as one: SDNN's or
+  the unknown method's, listed last.
