@@ -51460,14 +51460,16 @@ def main():
             ctx1321.add_cookies([c for c in page.context.cookies() if c["name"] == "sg_session"])
             ctx1321.add_init_script("""new MutationObserver((_, o) => { const b = document.getElementById('logout');
                 if (b) { o.disconnect(); window.__out1321 = typeof b.onclick === 'function'; } }).observe(document, {childList: true, subtree: true});""")
-            p1321 = ctx1321.new_page()
-            p1321.on("pageerror", lambda e: problems.append(f"script error (Log out as it's shown, #1321): {e}"))
             out1321 = {}
-            for at1321 in ("/?profile=1", "/settings.html", "/sources.html?profile=1", "/sharing.html?profile=1", "/guide.html", "/help.html", "/household.html"):
-                p1321.goto(base + at1321)
-                p1321.wait_for_function("window.__out1321 !== undefined", timeout=10000)
-                out1321[at1321] = p1321.evaluate("window.__out1321")
-            ctx1321.close()
+            try:   # (the context is closed whatever a step does)
+                p1321 = ctx1321.new_page()
+                p1321.on("pageerror", lambda e: problems.append(f"script error (Log out as it's shown, #1321): {e}"))
+                for at1321 in ("/?profile=1", "/settings.html", "/sources.html?profile=1", "/sharing.html?profile=1", "/guide.html", "/help.html", "/household.html"):
+                    p1321.goto(base + at1321)
+                    p1321.wait_for_function("window.__out1321 !== undefined", timeout=10000)
+                    out1321[at1321] = p1321.evaluate("window.__out1321")
+            finally:
+                ctx1321.close()
             check("Log out works from the moment it's shown (cold load 1, #1321): on every page with the top bar it's set up as your menu is built, "
                   "before the page's own script runs (a press in between did nothing)", len(out1321) == 7 and all(out1321.values()), out1321)
             # log out ends the session: the API now refuses
