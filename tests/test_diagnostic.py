@@ -351,6 +351,11 @@ class Profiles(People):
             self.assertFalse({"id", "name", "uid", "pid"} & set(p))
             self.assertLessEqual(set(p), set(diagnostic.FIELDS["profile"]))
 
+    def test_news_seen_says_only_whether_the_account_has_a_marker(self):   # whats-new 1 (#1670), F6
+        got = {p["role"]: p["news_seen"] for p in diagnostic.build(self.db, self.session("vic"))["profiles"]}
+        self.assertEqual(got, {"owner": True, "viewer": False})   # p1 made with vic its owner (whats_new.start); p2 shared by hand
+        self.assertEqual(diagnostic.FIELDS["profile"]["news_seen"], diagnostic.BOOL)
+
     def test_order_is_shuffled(self):
         with mock.patch.object(diagnostic.random.SystemRandom, "shuffle", side_effect=lambda x: x.reverse()) as sh:
             diagnostic.build(self.db, self.session("vic"))
