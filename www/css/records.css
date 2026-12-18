@@ -1,0 +1,1077 @@
+/* Sanguity · the records page's (index.html) own styles (#1321): the rules of app.css's pages layer only that page can
+   match, moved here word for word, in app.css's order, each in its @media or @container as there. It alone
+   links this sheet, right after app.css; tests/test_css_tokens.py keeps it so (PAGE_SHEETS). */
+@layer reset, tokens, base, components, pages, utilities;
+
+@layer pages {
+.pagefoot{padding:var(--sp-2) var(--sp-5) var(--sp-5)}
+.pagefoot .meta{color:var(--muted);font-size:var(--fs-2);margin:var(--sp-1) 0 0}
+.pagefoot #footVer a{white-space:normal}   /* the version, "0.3.0-dev (abc1234)" in a checkout, wraps at its spaces (#1405) */
+/* (these rules' comment is in app.css, with the first of them) */
+.kind-check{display:flex;align-items:center;gap:var(--sp-2);min-height:44px;font-size:var(--fs-3);cursor:pointer}
+.kind-check>.key{color:var(--tone)}
+.period-pill{display:inline-flex;align-items:center;gap:var(--sp-2);max-width:100%;min-height:44px;margin:0;padding:var(--sp-1) var(--sp-4);border:1px solid var(--axis);
+  border-radius:var(--r-chip);background:var(--raised);color:var(--ink);font:inherit;font-weight:var(--fw-medium);cursor:pointer}
+/* its words two lines at most, then "…", the pill shrinking to its row on a phone (#658) */
+.period-pill>.pill-l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+.period-pill[aria-expanded="true"]{background:var(--hover)}
+/* (these rules' comment is in app.css, with the first of them) */
+.range-note{color:var(--ink2);font-size:var(--fs-2);margin:var(--sp-2) 0 var(--sp-2)}
+.tiles + .range-note{margin:-8px 0 var(--sp-4)}
+/* (these rules' comment is in app.css, with the first of them) */
+#tl{width:100%;display:block;touch-action:pan-y;cursor:grab;user-select:none}
+#tl.dragging{cursor:grabbing}
+/* the Timeline's Events card (#277, timeline.js): the kinds and the search under its heading, the line of counts, then
+   the events by day under month headings, each month skipped by the browser while off screen. A day's date once, its
+   number over its weekday; each row its kind's icon, the title with its kind small beside it, and what it's about */
+.tl-filters{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;margin:var(--sp-2) 0 var(--sp-3)}
+#tlEvents>.tl-sum{margin:0}   /* the card's hint (#1292), under its title's row (on a phone, under the row of List workouts and the sort that wraps under the title) */
+/* the Timeline | Journal switch (#1292): in the page header, which every tab shares, so shown only with the Timeline
+   tab; at the headline's right where there's room, under it on a phone, the period's pill beside it there (#696) */
+main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
+#tabHd>.tl-head{margin:var(--sp-3) 0 0}
+@media (min-width:701px){
+  main:has(>#view-timeline:not([hidden])) #tabHd:has(>.tl-head:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 var(--sp-5);align-items:start}
+  #tabHd>:not(.tl-head){grid-column:1}
+  #tabHd>.page-bar{grid-column:1 / -1}   /* the bar across, the switch beside the headline under it */
+  #tabHd>.tl-head{grid-column:2;grid-row:2 / span 2;margin:var(--sp-3) 0 0}
+}
+/* on the narrowest phones (320 px) the switch's buttons a little narrower, so the pill and it still share one row (#696) */
+@media (max-width:340px){ #tabHd>.tl-head>#tlView>button{padding-inline:var(--sp-2)} }
+/* a row not yet on screen isn't drawn (#1294): its height till then a row's (padding aside) of a title and a line under
+   it, as most are, in em so it grows with the text; once drawn, the height it had (auto). A month each, at 800 px, made
+   two years' list a third taller on load than once scrolled, its scrollbar jumping and blank under its last rows */
+.tl-row{content-visibility:auto;contain-intrinsic-size:auto var(--tl-row-h,2.8em)}
+@media (max-width:480px){ .tl-row{--tl-row-h:3.6em} }   /* a phone's wrap: the title, its kind, what it's about */
+@media (max-width:360px){ .tl-row{--tl-row-h:4.8em} }   /* the narrowest's more */
+.tl-day{position:relative;padding-left:3.5em;border-bottom:1px solid var(--grid);
+  min-height:calc(1.1 * (var(--fs-5) + var(--fs-1)) + 2 * var(--sp-1) + 2 * var(--sp-2))}   /* its badge's height, a day of one short row too */
+/* the day's badge, as Up next's (.up-date): its date in a box */
+.tl-day>.dd{position:absolute;left:0;top:var(--sp-2);width:3em;display:grid;justify-items:center;padding:var(--sp-1) 0;line-height:1.1;border-radius:var(--r-md);background:var(--hover);color:var(--muted);font-size:var(--fs-1);font-weight:var(--fw-medium)}
+@media (max-width:700px){ .tl-day{padding-left:2.75em} .tl-day>.dd{width:2.5em} }   /* on a phone the box as narrow as the date was, the text its room at 200% text */
+.tl-more{margin:var(--sp-3) 0 0;align-self:flex-start}
+#list .tl-row{scroll-margin-top:calc(1.45 * var(--fs-3) + var(--sp-5))}   /* a row given focus is scrolled clear of the month heading stuck above
+   it: its line (body's 1.45) grows with the text, as the heading's does (44 px as usual; #739: 62 px at 200% over a 44 px margin) */
+/* the Timeline list's row (timeline.js); its own class, so the pages' rows of buttons (.acct .row) aren't styled like it (#246) */
+.tl-row{position:relative;padding:var(--sp-2) var(--sp-2) var(--sp-2) calc(var(--sp-2) + 1em + var(--sp-2));cursor:pointer;border-radius:var(--r-sm);overflow-wrap:anywhere}
+.tl-row:hover,.tl-row.sel{background:var(--hover)}
+.tl-row:focus-visible{outline-offset:-2px}   /* its ring inside it: outside, a month's heading hid its top, the next month's its foot (#976) */
+.tl-row>.key{position:absolute;left:var(--sp-2);top:calc(var(--sp-2) + .3em)}   /* its kind's icon, in its lane's colour (#354) */
+.tl-row .t{margin-right:var(--sp-2);font-weight:var(--fw-medium)}
+.tl-row .k>.tl-abn{margin-left:var(--sp-2);white-space:normal;align-items:baseline}   /* its words wrap, whole, at 200% text on a phone (#849) */
+.tl-row .tl-abn::before{content:"▲"}   /* the Overview's mark (.st), drawn: the count's words are what's said (#1294) */
+@container tl-list (width < 13em){   /* (#1458: with text at 200% on a phone the date box took a third of the line and the titles broke mid-word) the day's date above its rows, on a line of its own */
+  .tl-day{padding-left:0;min-height:0}
+  .tl-day>.dd{position:static;width:auto;display:flex;align-items:baseline;justify-content:start;gap:var(--sp-2);margin-top:var(--sp-2);padding:0;background:none}
+}
+@media (min-width:1100px){ @container tl-list (min-width:50em){
+  .tl-row{display:grid;grid-template-columns:minmax(0,1fr) calc(12.5 * var(--fs-1)) calc(14.5 * var(--fs-1));column-gap:var(--sp-3);align-items:baseline}
+  .tl-row>.t{grid-area:1 / 1;margin:0}
+  .tl-row .kl{grid-area:1 / 2}   /* (its look the .k's, inherited) */
+  .tl-row .k>.tl-abn{grid-area:1 / 3;margin:0;justify-self:start}
+  .tl-row>.tl-tags{grid-column:1}   /* under the title and what it's about */
+} }
+/* (documents 3, #1401) a document's tags (util-app.js docTagChip) and "In the Inbox" (.doc-inbox, the Documents page's) on
+   its own line under the row's words; and the Tags filter's toggle chips (core.js renderTagChips), their own row after
+   the kinds and the search, each the tag's chip and its count; in the phone's Filters sheet, checkboxes as the kinds' */
+.tl-row>.tl-tags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1);margin-top:var(--sp-1)}
+.tag-filter{flex:1 0 100%;gap:var(--sp-1) var(--sp-2)}
+.tag-filter[hidden],.tag-checks[hidden]{display:none}
+.tag-toggle .tag-chip{font-size:var(--fs-1)}
+.tl-sub{margin-left:var(--sp-5)}   /* a day's workouts, opened from their folded row */
+.tl-fold>.key{color:var(--ink2)}   /* the Watch lane's */
+.series-list{position:relative;max-height:calc(100vh - 210px);overflow:auto;padding:0}   /* positioned, so a row's hidden words (.vh, absolute) are placed and clipped in the list, not by the page: a long list stretched the page past its footer */
+.series-list .grp{padding:var(--sp-3) var(--card-pad) var(--sp-1);margin:0}
+.srow{display:grid;grid-template-columns:18px 1fr auto;gap:var(--sp-2);align-items:center;padding:var(--sp-1) var(--card-pad,var(--sp-4));   /* the card's inset, as a chart's (#353) */
+  cursor:pointer;border-top:1px solid var(--grid)}
+.srow:hover{background:var(--hover)}
+.srow .nm{font-size:var(--fs-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .lv{font-size:var(--fs-2);color:var(--ink2);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.ev-track .hd .unit{color:var(--muted);font-size:var(--fs-2)}
+.chart .hd>.lab-name>.rename-btn{flex:none;margin-block:0;position:relative;top:1px}   /* beside its last line, the ✎'s middle on the text's (#373; without the 1 px, 1.3–1.7 px off), its 24 px in the line: a seg wrapped under it clear of it */
+.chart .hd>.view-seg{grid-area:seg;margin:0}
+.chart .hd>.rdiff{grid-area:rdiff}
+.chart>.chart-find{margin:var(--sp-2) 0 var(--sp-1)}   /* what its results say, as the featured trend's (.ov-feat-find) */
+.chart .hd>.rec-line{display:none}   /* its name in the records, in the hint (.unit>.rec) but in a narrow card */
+/* (these rules' comment is in app.css, with the first of them) */
+.test-page:not(.tq)>.i-circle-question-mark{display:none}
+@container (max-width:48rem){
+  .chart .hd>.view-seg{flex:none;margin:0 calc(var(--sp-7) + var(--sp-1)) 0 auto}
+  .chart .hd .test-page{margin:0;min-width:24px;vertical-align:middle}   /* the hint's gap its only room: a 4 px margin more put the ? of "mg/dL · 36 results · 1 outside reference range" on a line of its own at 360 px (#1316) */
+  .chart .hd .test-page>*{display:none}
+  .chart .hd .test-page>.i-circle-question-mark{display:block;font-size:var(--fs-5)}
+  .chart .hd>.rec-line{display:block;font-size:var(--fs-2);color:var(--muted)}
+  .charts>.chart>.chart-find{font-size:var(--fs-4)}   /* over .ov-feat-find's */
+}
+.ck-held,.ck-held body{overflow-anchor:none}   /* a chart's gesture makes up for what grows over it itself (charts.js panZoom, #985) */
+.ck-hold{min-height:var(--ck-hold)}   /* the page held as tall as it was till a gesture's charts are drawn anew (charts.js panZoom, #985) */
+.scroll-held,.scroll-held body{overflow-anchor:none}   /* the page redrawn with focus off it, its scroll kept as it was (store.js keepFocus, #271); on the body too, where Chrome reads the page's own: on <html> alone the page still anchored */
+/* (these rules' comment is in app.css, with the first of them) */
+.toolbar{display:flex;gap:var(--sp-4);align-items:center;flex-wrap:wrap;margin:0 0 var(--sp-3)}
+/* Labs' event track (#294, event-track.js): one card over the charts, under the top bar while they scroll where it's
+   short enough (.stuck); what has focus in a chart scrolls clear of it (--track-h, 2.4.11). Names joined to their marks
+   by leaders, a milestone's a flag in its own ink */
+.ev-track.stuck{position:sticky;top:var(--bar-h,0px);z-index:2}
+@media (max-height:500px){.ev-track.stuck{top:0}}   /* the bar scrolls away there (#651) */
+.ev-name[data-ti]{cursor:pointer}
+.tip .ev-tip>svg,.ev-track td>.icon{vertical-align:-2px;margin-right:var(--sp-1)}   /* a tooltip's mark, a table row's icon */
+/* (these rules' comment is in app.css, with the first of them) */
+.ov-out-say{margin:0 0 var(--sp-1);font-weight:var(--fw-semibold)}
+.ov-out{margin-bottom:var(--sp-4)}
+.tiles.ov-read{--tile:min(140px,calc(50% - var(--sp-3)));--n:99;--k:99;--f:max(var(--tile),var(--tile-em));
+  grid-template-columns:repeat(auto-fit,minmax(clamp((100% - (var(--n) - 1) * var(--sp-3)) / var(--n) - 1px,(var(--n) * var(--f) + (var(--n) - 1) * var(--sp-3) - 100%) * 999,
+    clamp((100% - (var(--k) - 1) * var(--sp-3)) / var(--k) - 1px,(var(--k) * var(--f) + (var(--k) - 1) * var(--sp-3) - 100%) * 999,min(100%,var(--f)))),1fr))}
+/* Readings' tiles (#1278): all --n in a row where each gets --f, else --k a row (half of them, rounded up: five as three
+   and two, four as two and two), else as many as fit (two a row on a phone, as .tiles, #722). So the demo's five aren't
+   four and a lone Weight at 1440, as auto-fit alone gave. Where even --k don't fit, a lone last tile can still come
+   (five on a phone as two, two and one; seven at 600 px as three, three and one), and more than eight are always as
+   many as fit. The clamps are .stats.three's trick; --n and --k from the tile count, below */
+.tiles.ov-read:has(>:nth-child(1):last-child){--n:1;--k:1}
+.tiles.ov-read:has(>:nth-child(2):last-child){--n:2;--k:1}
+.tiles.ov-read:has(>:nth-child(3):last-child){--n:3;--k:2}
+.tiles.ov-read:has(>:nth-child(4):last-child){--n:4;--k:2}
+.tiles.ov-read:has(>:nth-child(5):last-child){--n:5;--k:3}
+.tiles.ov-read:has(>:nth-child(6):last-child){--n:6;--k:3}
+.tiles.ov-read:has(>:nth-child(7):last-child){--n:7;--k:4}
+.tiles.ov-read:has(>:nth-child(8):last-child){--n:8;--k:4}
+.ov-cols{display:grid;grid-template-columns:1.2fr 1fr;gap:0 var(--sp-5);align-items:start}
+/* heatmap */
+/* overflow-x:clip (not auto) so the wrapper is not a scroll container and the month axis can stick to the window bottom
+   (over a phone's tabs, #268) */
+.hm-wrap{overflow-x:clip}
+#hmAxis{display:block;position:sticky;bottom:var(--tabbar,0px);background:var(--surface);z-index:1}
+#hm .hm-proc{fill:var(--c-procedure)}   /* a procedure's shape over its column (#301) */
+/* the key, as the Overview's calendar's (.ov-cal-key, #1300): one line where there's room, each part kept whole */
+.hm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-3);font-size:var(--fs-1);color:var(--muted);margin:var(--sp-1) 0 var(--sp-2)}
+.hm-legend>span>i:first-child{margin-right:2px}
+.hm-legend>span:first-child>i{border-block:1px solid var(--field-line)}   /* the bare wash is faint on the card: edged as the Labs chart's band key is (.legend i.refband) */
+.hm-legend>.hm-key{display:block;white-space:normal}   /* (its marks' words wrap where a ◆ and "zoom in" make them long) */
+/* labs compared (#297, compare.js): a slot per lab, its key (chartkit.js ckSeriesKey) beside its pick and its readout
+   under it; each line in its slot's ink and dash; a dumbbell's row marked while it's hovered or stepped to */
+.cmp-pick{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4);align-items:start;margin:var(--sp-3) 0}
+.cmp-slot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--sp-1) var(--sp-2);align-items:center;flex:1 1 14em;max-width:24em}
+@media (max-width:640px){   /* a phone: the milestone's name over its select, and every select all the room there is, as its text can't wrap (#808) */
+  .cmp-slot:has(>label){grid-template-columns:minmax(0,1fr)}
+}
+.cmp-slot>.read{grid-column:2;font-size:var(--fs-2);color:var(--ink2)}
+#labsCompare svg:not(.icon,.cmp-k){width:100%;display:block}
+.db-hl{fill:var(--hover)}
+.db-lab{font-weight:var(--fw-semibold)}
+@media (max-width:700px){#labsCompare>.card{--card-pad:var(--sp-2)}}   /* a chart's card's padding on a phone, as Labs' charts' (#615) */
+/* Labs' Latest (#993, latest.js): a row a lab (.ov-row), a link to its chart, edge to edge. A ledger row as the
+   Overview's Key labs (#1297): lab | latest | where in its range | 6 months | change, each panel's columns named over
+   its rows (.lab-cols), in the same columns; on a phone, or where the card is too narrow for them, stacked: the name and
+   value (its column at most 30%, its number kept whole, its unit under it where need be), then the strip, the 6 months
+   and the change each the row's whole width, so a long day and age or 200% text never squeeze the name to nothing */
+.lt-list{list-style:none;margin:0 calc(-1*var(--card-pad));padding:0}
+.lab-cols.lt-cols{margin:var(--sp-1) calc(-1*var(--card-pad)) 0;padding:0 var(--card-pad) var(--sp-1)}
+.lab-cols.lt-cols>:nth-child(5){grid-area:chg}
+.lt-row>.lbl{grid-area:lbl;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2)}
+.lt-row>.lbl>.n{font-size:var(--fs-3);color:var(--ink)}
+.lt-row>.lbl>.r{flex-basis:100%;font-size:var(--fs-1)}
+.lt-row>.v{grid-area:val;text-align:right}
+.lt-v{display:block}
+.lt-v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' */
+.lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
+.lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
+.lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
+.lt-row>.lt-pos{grid-area:pos;display:grid;gap:var(--sp-1)}
+.lt-row>.c{grid-area:chg;text-align:right;font-size:var(--fs-2);color:var(--ink2);font-variant-numeric:tabular-nums}
+#ltRows>.lab-panel{font-size:var(--fs-4);line-height:1.3;margin:0 0 2px}   /* a panel's name the size of Key labs' (.ov-panel) */
+#ltRows>.lt-list+.lab-panel{margin-top:var(--sp-4)}
+#labsLatest{container-type:inline-size}
+@media (max-width:640px){
+  .lab-cols.lt-cols{display:none}
+  .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
+}
+/* …and the same wherever the card is too narrow for the row, by its own width, as Key labs' (#1272): about 140 px for a
+   lab's name, the strip's 64 and the 6 months' 120, the gaps, and the value and change, which grow with the text (about
+   5em and 9em), so 200% text stacks the rows sooner */
+@container (width < calc(394px + 18em)){
+  .lab-cols.lt-cols{display:none}
+  .lt-row :is(.c>.s,.lt-day)>.nw{white-space:normal}
+}
+@container (width < 13em){     /* (these rules' comment is in app.css, with the first of them) */
+  .lt-row>:is(.v,.lt-orig,.c){text-align:left}
+}
+.lt-show{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-2)}   /* Show (#1259) */
+#labsLatest .lab-find{flex-wrap:wrap}#labsLatest .lab-find input{flex-basis:12em}   /* its count under the box where both don't fit (#994) */
+@media (max-width:900px){.ov-cols{grid-template-columns:minmax(0,1fr)}}
+.charts>.ck-foot{position:sticky;bottom:var(--tabbar,0px);z-index:1;margin:0;padding-block:0 var(--sp-1);user-select:none;-webkit-user-select:none}
+html:has(#view-labs:not([hidden]) #labsChart:not([hidden]) .ck-foot){scroll-padding-bottom:calc(var(--sg-room,var(--tabbar,0px)) + var(--foot-h,42px) + 8px)}   /* its height, trends.js (#651) */
+/* (these rules' comment is in app.css, with the first of them) */
+.stayband{fill:var(--stay)}
+/* a result's rows in the drawer as the Overview's Key labs ledger (drawer.js resultTable, #1295): a row each, the test |
+   its value, its flag under it | its range, where the value sits in it, the 6 months up to this draw. Still a table to
+   a screen reader, four cells a row (#988); each row a grid on its table's one set of columns (subgrid), the range's
+   cell across the last three, its strip and sparkline in two of them. Each panel is its own table, so the value's and
+   the range's columns start at least as wide as a usual value and range, for a lab day's panels to line up under each
+   other; one wider than that widens its own panel's only. A range on one line (#980). Where the row
+   doesn't fit (a phone, or larger text), each result a few lines: the test; its value and its flag beside it (#829);
+   its range, strip and sparkline; an empty cell hidden from sight only */
+.res-wrap{container-type:inline-size}
+.res-wrap tr.link:hover{background:var(--hover)}
+.res-wrap td .val{font-weight:var(--fw-semibold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.res-wrap td .val small{font-size:var(--fs-1);font-weight:var(--fw-regular);color:var(--muted)}
+.res-wrap .rng-t{grid-area:1/1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.res-wrap td.rng>.orig{grid-area:2/1/3/-1}
+.res-wrap td.rng>svg.ck-pos{grid-area:1/2}
+.res-wrap td.rng>svg.spark{grid-area:1/3;width:64px;height:24px;overflow:visible}   /* a ▲ at its end whole */
+@container (width < 28em){
+  .res-wrap .rng-t::before{content:"Ref range " / "";color:var(--muted)}
+}
+/* …and where even that's too narrow (text at 200% on a phone), the range, strip and sparkline wrap as they fit */
+@container (width < 20em){
+  .res-wrap td.rng>svg.ck-pos{flex:1 1 48px;min-width:48px;width:auto}
+  .res-wrap td.rng>svg.spark{flex:none}
+  .res-wrap td.rng>.orig{order:1;flex-basis:100%}
+}
+/* a head too narrow for its title beside the icon and the buttons (320 px; a phone with text at 150% or 200%: #1062, the title
+   broke a letter or two a line and the head took most of the sheet): the icon and the buttons on a row, the title the
+   whole width under them. The title's flex-basis is 0, so where there's room it never wraps under them */
+@container (width < 18.75rem){
+  #drawer .dh>.dtl{order:1;flex-basis:100%}
+}
+#drawer .dtl{flex:1;min-width:0;overflow-wrap:anywhere}
+#drawer .dkind{flex:none;display:grid;place-items:center;width:var(--sp-6);height:var(--sp-6);border-radius:var(--r-md);color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,transparent)}
+/* docked at 1200 px and wider (drawerFit): the page moves over for it, drawn again for the width it has */
+html.sg-docked{--dock:min(600px,40vw)}
+html.sg-docked body{margin-right:var(--dock)}
+html.sg-docked #drawer{width:var(--dock)}
+/* the page laid out for the room docking leaves it (#395): as at 900 px or narrower while that's at most 900 px */
+@media (max-width:1500px){
+  html.sg-docked :is(.layout,.ov-cols){grid-template-columns:minmax(0,1fr)}
+  html.sg-docked .series-list{max-height:300px}
+}
+/* a lab's name, opening its panel (lab-panel.js, #296), and the panel's strip of every result */
+.lab-open{text-decoration:underline dotted;text-underline-offset:.2em;position:relative;z-index:1}   /* over a ✎ beside it, its touch target (#373) */
+.lab-strip{display:block;width:100%}
+.dnote{color:var(--ink2)}
+.dgo{margin-top:var(--sp-4)}
+.dgo:not(:has(.btn)){display:none}
+.res-t{color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-regular)}
+.doc-img{max-width:100%;border-radius:var(--r-md)}
+.doc-card{display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-4);border:1px solid var(--ring);border-radius:var(--r-md);margin:0}   /* a PDF the browser can't show in a page (#636, #1113) */
+@media (max-width:700px){#dwide{display:none}}
+#dwide[aria-pressed="true"] .i-chevrons-left-right,#dwide:not([aria-pressed="true"]) .i-chevrons-right-left{display:none}   /* wider, or narrower once wide (#257) */
+/* (these rules' comment is in app.css, with the first of them) */
+.edits .edit-line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-2);padding:var(--sp-1) 0}
+/* (these rules' comment is in app.css, with the first of them) */
+.edits .similar-list{list-style:none;margin:var(--sp-1) 0 0;padding:0;max-height:180px;overflow:auto}
+.msg .mh{font-size:var(--fs-2);color:var(--muted);margin-bottom:var(--sp-1)}
+.doc-words{max-height:20em;overflow:auto;overflow-wrap:anywhere}   /* a scan's text (#1129, drawer.js docText) */
+.sect-h{margin:var(--sp-5) 0 var(--sp-2)}
+.sect-h>.sect{margin:0}
+.dlist{margin:0;padding-left:var(--sp-4)}   /* a list under a section's heading in the drawer (#333) */
+/* (these rules' comment is in app.css, with the first of them) */
+details.res summary .res-t{font-family:var(--font-ui,system-ui,sans-serif)}
+.stay-key{background:var(--stay);border:1px solid var(--stay-line)}   /* a hospital stay's shading, with its edge to be seen (#450) */
+/* (these rules' comment is in app.css, with the first of them) */
+@media (max-width:900px){
+  .series-list{max-height:300px}
+}
+/* phones */
+.ftoggle{display:none}
+@media (max-width:700px){
+  .ftoggle{display:inline-block;margin-left:auto;order:-1}   /* beside the Events heading (#tlEvents h3, below) */
+  #tlEvents h3{order:-2;flex:1 0 calc(100% - 7em)}   /* Filters beside it, the rest under them */
+  #tlEvents .spacer{display:none}
+  .tl-filters{display:none}   /* the kinds and the search: in the Filters sheet (core.js) */
+  .toolbar{gap:var(--sp-2) var(--sp-3)}
+  .ov-cols{grid-template-columns:minmax(0,1fr)!important}   /* the screen's width, its content wrapping: fits 320 px (#202) */
+  .series-list{max-height:260px}
+}
+/* (these rules' comment is in app.css, with the first of them) */
+.sync-warn{margin:var(--sp-3) var(--sp-5) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--crit);background:var(--surface);border-radius:var(--r-sm);font-size:var(--fs-3);overflow-wrap:anywhere}
+.sync-warn.quiet{border-left-color:var(--grid);color:var(--ink2);font-size:var(--fs-3)}
+@media (max-width:600px){.sync-warn{margin:var(--sp-2) var(--sp-3) 0}}
+/* ---- the journal (journal.js, #49): marks sized by severity, shaped by kind */
+.jmark{cursor:pointer}
+.jrow-label{font-size:var(--fs-1);fill:var(--muted)}
+.jlegend svg{flex:none}
+.legend .jlegend.keys{flex-wrap:wrap;column-gap:var(--sp-2)}   /* a kind's keys, each shape with its word, wrap as words do (#301) */
+.jfilters{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-1) 0 var(--sp-2)}
+.jlist{display:flex;flex-direction:column;margin-bottom:var(--sp-3)}
+.jrow{display:grid;grid-template-columns:86px 18px 1fr auto;gap:var(--sp-2);align-items:center;text-align:left;border:0;border-bottom:1px solid var(--grid);background:none;padding:var(--sp-2) var(--sp-2);cursor:pointer;border-radius:var(--r-sm);width:100%}
+.jrow:hover,.jrow:focus-visible{background:var(--hover)}
+.jrow .t{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.jnote{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 var(--sp-3)}
+.jsev{display:inline-flex;align-items:center;gap:var(--sp-2)}
+.jsev-bar{display:inline-block;width:90px;height:8px;border-radius:var(--r-sm);border:1px solid var(--ring);background:var(--raised);overflow:hidden}
+.jkinds{align-self:flex-start;max-width:100%}
+.jsev-in{display:flex;align-items:center;gap:var(--sp-2)}
+.jsev-out{font-variant-numeric:tabular-nums;color:var(--ink);min-width:9.5em}
+.jadd{margin-top:var(--sp-4)}
+/* Add a medication (#1683): its stop fields behind "It has stopped", and How often, the schedule's fields, in a group of its own */
+.mm-stopped,.mm-often{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.mm-often{margin:var(--sp-2) 0 0;padding:var(--sp-3) 0 0;border:0;border-top:1px solid var(--line)}
+/* (these rules' comment is in app.css, with the first of them) */
+@media (max-width:640px){.jrow{grid-template-columns:72px 18px 1fr auto}}
+@media (forced-colors:active){.jmark,.jsev-bar span{forced-color-adjust:none}}
+/* (these rules' comment is in app.css, with the first of them) */
+.jhome .jlist{margin-bottom:var(--sp-2)}
+.jhome .jmore{margin-bottom:0}
+/* ---- journal: symptom groups, photos, where on the body, mood (#161; journal.js, journal-body.js) */
+.jbfigs{display:flex;gap:var(--sp-3);justify-content:center}
+.jbfig{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;flex:1 1 0;max-width:150px;min-width:0}
+.jbody{display:block;width:100%;max-width:150px;height:auto;overflow:visible}
+.jbody .jreg{fill:var(--raised);stroke:var(--axis);stroke-width:.8;stroke-linejoin:round}
+.jbody .jreg:focus{outline:none}
+.jbody .jreg:focus-visible{stroke:var(--mark-sel);stroke-width:2}
+.jbpick .jreg{cursor:pointer}
+.jbpick .jreg:hover{fill:var(--hover)}
+.jbody .jreg.on{fill:var(--c-journal);fill-opacity:.8;stroke:var(--mark-sel);stroke-width:2}
+.jbody .jreg.on:focus-visible{stroke-width:3}   /* focus on a picked region still shows, heavier than its outline */
+.jbside{font-size:9px;   /* not the type scale (#255): the figure's own units, its 100-wide viewBox drawn 64 to 170 px wide */
+  fill:var(--muted);font-weight:var(--fw-semibold)}
+.jbpick{display:flex;flex-direction:column;gap:var(--sp-1);padding:var(--sp-1) 0 2px}
+.jbsaid-row{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap}
+.jbsaid{margin:2px 0;font-size:var(--fs-3);color:var(--ink2);flex:1 1 200px;min-width:0}
+.jwhere{border:1px solid var(--grid);border-radius:var(--r-md);padding:2px var(--sp-3)}
+.jwhere-sum{color:var(--ink)}
+.jbmini{justify-content:flex-start;gap:var(--sp-2);margin:2px 0 var(--sp-3)}
+.jbmini .jbfig{flex:0 0 64px}
+.jbmini .jbside{display:none}
+.jbmap{margin:var(--sp-2) 0}
+.jbmap .jbfig{max-width:170px}
+.jbmap .jbody{max-width:170px}
+.jbmap .jreg.has{cursor:pointer;fill:var(--c-journal)}
+.jbmap .jreg.s1{fill-opacity:.2}.jbmap .jreg.s2{fill-opacity:.4}.jbmap .jreg.s3{fill-opacity:.62}.jbmap .jreg.s4{fill-opacity:.85}
+.jbmap .jreg.has:hover,.jbmap .jreg.has:focus-visible{stroke:var(--mark-sel);stroke-width:2}
+.jbn{font-size:7.5px;   /* the same, a count inside a region of the figure */
+  font-weight:var(--fw-bold);fill:var(--ink);stroke:var(--surface);stroke-width:2.4px;paint-order:stroke;pointer-events:none}
+.jwhere-map{border-top:1px solid var(--grid);margin-top:var(--sp-3);padding-top:var(--sp-2)}
+.jwhere-map .list-hd{flex-wrap:wrap;gap:var(--sp-2)}
+.jpics-edit{margin:var(--sp-1) 0 0}
+.jpics-edit .jpic{max-width:none;flex:1 1 100%;flex-direction:row;align-items:flex-start;gap:var(--sp-2)}
+.jpics-edit .jpic img{width:84px;height:84px;flex:none}
+.jpics-edit figcaption .btn{align-self:flex-start;margin:0}
+/* one spot over time (#1139, journal-spots.js): two photos side by side, or one over the other with a slider (--at:
+   where its line is, set as it moves) */
+.jspot-cmp{display:grid;gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.jspot-cmp>.seg{justify-self:start}
+.jshot-when{display:block}
+.jpic.jshot{max-width:none;flex:1 1 0}
+.jpic.jshot-slide{max-width:none}
+.jpics.jshots{flex-wrap:nowrap}
+.jshot-frame{position:relative;overflow:hidden;aspect-ratio:4 / 3;width:100%;border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised)}
+.jshot-frame .jshot-fit{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;border:0;border-radius:0}
+.jshot-frame .jshot-top{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--at, 50%)) 0 0)}
+.jshot-line{position:absolute;top:0;bottom:0;left:calc(var(--at, 50%) - 1px);width:0;border-left:2px solid var(--surface);outline:1px solid var(--ink)}
+/* (these rules' comment is in app.css, with the first of them) */
+.jphoto-msg:empty{display:none}
+.jsev-out.off{opacity:.55}
+.jgroup-btns{margin:2px 0 var(--sp-2)}
+.jgroup-line{margin:0}
+.jgroups{list-style:none;margin:var(--sp-2) 0;padding:0}
+.jgroups .t{display:flex;flex-direction:column;min-width:0;flex:1 1 180px;overflow-wrap:anywhere}
+.jgroups .btns{margin:0}
+.jgf-row{border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin:0;display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
+.jgf-had{display:flex;gap:var(--sp-2);align-items:center;color:var(--ink)}
+.jgf-rest{display:flex;flex-direction:column;gap:var(--sp-2)}
+.jgf-rest[hidden]{display:none}
+.jmood{cursor:pointer}
+.jmood:focus{outline:none}
+.jmood:focus-visible>rect:first-child,.jmood.sel>rect:first-child{stroke:var(--mark-sel);stroke-width:2}
+@media (forced-colors:active){.jbody .jreg,.jmood rect{forced-color-adjust:none}.jbody .jreg,.jbody .jreg:is(:focus-visible,.on),.jbmap .jreg.has:is(:hover,:focus-visible),.jmood:is(:focus-visible,.sel)>rect:first-child{stroke:CanvasText}.jbody .jreg.on,.jbmap .jreg.has{fill:Highlight}}
+
+.offline-note{color:var(--ink2)}
+.offline-saves{margin:0 0 var(--sp-2)}   /* the drawer's and Costs' editor's line saying why (offline.js, #456) */
+/* (these rules' comment is in app.css, with the first of them) */
+.tv-bar,.tv-form{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.tv-form{margin-top:var(--sp-2)}
+.tv .tv-msg:empty{display:none}
+/* ---- Labs: the name filter in the lab list's header, and the chart overlays apart from the legend (#192). The
+   list's header (filter, what's selected, saved views) stays at the top while its rows scroll */
+.series-hd{position:sticky;top:0;z-index:1;background:var(--surface);padding:var(--sp-3) var(--card-pad) var(--sp-2);border-bottom:1px solid var(--grid);display:flex;flex-direction:column;gap:var(--sp-2)}
+.series-hd .tv{padding:0}
+#tvBox:empty{display:none}
+.series-sel{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
+.lab-find{display:flex;gap:var(--sp-2);align-items:center;min-width:0}
+:is(#labsHeatmap,#labsLatest) .lab-find{flex:0 1 300px;margin-left:var(--sp-2)}
+.lab-none{padding:var(--sp-2) var(--sp-4);margin:0!important}
+/* the charts' one header (#279: Labs'; #442: Body and activity's too): the view (Labs'), Show on charts, then its
+   Legend and ⓘ at the end (menus' popovers, nav.js, of words), the caption under them (Labs' range note, kept out of
+   the chart options' group, #444; Body's sync status is its page header's second line, #1281) */
+.chart-bar{gap:var(--sp-2) var(--sp-3);margin:0 0 var(--sp-1)}   /* 12 px apart, so Labs' four overlays, its Legend and ⓘ share the switch's row beside the sidebar at 1400 px (#1316) */
+.labs-head>.range-note{margin:0 0 var(--sp-3)}
+.overlays{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.overlays .lbl{font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2)}
+.chart-aids{display:flex;align-items:center;gap:var(--sp-1);margin-left:auto}
+.series-list summary.grp:hover{color:var(--ink)}
+.grp-all{margin:0 var(--sp-2) 0 0;vertical-align:middle}   /* a panel's checkbox, ahead of its name (#1696) */
+.grp-all-l{cursor:pointer;display:inline-flex;align-items:center}
+.series-list .grp-h{display:flex;align-items:center;padding:var(--sp-3) var(--card-pad) var(--sp-1)}   /* a panel's checkbox and its heading on one row, the box not in the heading (#1738) */
+.series-list .grp-h>.grp{padding:0;flex:1 1 auto;min-width:0}
+.grp-h>.grp-all-b{display:inline-flex;align-items:center;position:relative;cursor:pointer;margin-right:var(--sp-2)}
+.grp-all-b>.grp-all{margin:0;position:relative;z-index:1}   /* its gap on the label, so the label is the box's size; over its label's ::after target */
+.grp-other-w{position:relative}
+.grp-other-w>.grp-all-o{position:absolute;left:calc(var(--card-pad) - var(--sp-1));top:var(--sp-2);z-index:1;display:flex;align-items:center;justify-content:center;min-width:var(--sp-5);min-height:var(--sp-5);cursor:pointer}   /* Other's, beside its summary, a 24 px target (WCAG 2.5.8) */
+.grp-all-o>.grp-all{width:var(--sp-5);height:var(--sp-5);margin:0}
+.grp-other-w .grp-other>summary{padding-left:calc(var(--card-pad) + var(--sp-5) + var(--sp-1))}
+@media (max-width:640px),(pointer:coarse){ .grp-all-l,.grp-other-w>.grp-all-o{min-height:44px;min-width:44px} .grp-other-w>.grp-all-o{top:0} }   /* a finger's target, as the rest (#258) */
+/* a panel's box beside its heading (#1738): its 44 px target around it, not in the row: the box and its row keep their
+   size and place, and a see-through ::after takes the touch (as the ✎'s, .rename-btn), from 8 px left of the box, inside
+   the list (which clips), over the start of the panel's name (a label for the same box) */
+@media (max-width:640px),(pointer:coarse){ .grp-h>.grp-all-b::after{content:"";position:absolute;width:44px;height:44px;left:calc(var(--sp-2) * -1);top:50%;translate:0 -50%} }
+.series-list summary.grp:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.grp-n{font-weight:var(--fw-regular);color:var(--muted)}
+.chart-aids .pop>.menu-list{margin-left:var(--sp-3)}   /* a Legend 12 px from a phone's edge (#441), on Labs and Body (#442) */
+.show-box{display:contents}
+@media (max-width:700px){
+  .chart-bar{gap:var(--sp-2)}
+  .show-box{display:flex;flex-direction:column;gap:var(--sp-3);flex:1 1 100%;padding:var(--sp-3);border:1px solid var(--ring);border-radius:var(--r-md);background:var(--surface)}
+  .show-box>.chart-aids{display:flex;flex-wrap:wrap;align-items:center;margin:0}
+  .show-box .lg-hd{display:block;font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2)}
+  .show-box .chart-aids>.pop:not(.info){display:contents}
+  .show-box .chart-aids>.pop:not(.info)>.btn{display:none}
+  .show-box .legend.menu-list:not(:popover-open,.sg-measure){display:flex;flex-direction:row;order:1;flex-basis:100%;position:static;min-width:0;max-width:none;max-height:none;
+    margin:var(--sp-1) 0 0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;overflow:visible;color:var(--ink2)}
+  #view-health .h-secbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:var(--sp-3) calc(-1 * var(--sp-3)) var(--sp-1);padding:0 var(--sp-3)}
+  main>[id^=view-] .card>.list-hd>:has(+.spacer+.view-seg:last-child){flex:1 1 auto;max-width:100%}
+}
+@media (max-width:700px){:is(#labsHeatmap,#labsLatest) .lab-find{flex:1 1 100%;margin-left:0}}
+
+/* ---- renaming where a name is shown (#38): the ✎ beside a lab, tag or source, and its small form (js/rename.js), a
+   popover (#363) placed beside the ✎ by the script */
+.rename-btn{margin:0 0 0 2px}   /* the quiet small button (#353) */
+.rename-box{position:fixed;inset:auto;margin:0;background:var(--raised);color:var(--ink);border:1px solid var(--ring);border-radius:var(--r-md);box-shadow:var(--shadow-2);padding:var(--sp-3);width:320px;max-width:calc(100vw - 32px);box-sizing:border-box;flex-direction:column;gap:var(--sp-2);font-size:var(--fs-3)}
+.rename-box:popover-open{display:flex}
+.rename-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.rename-msg:empty,.rename-same:empty{display:none}
+#hm text.row.renamable{cursor:pointer}
+/* printed (#1276): a records tab or a signed-in page without the app's controls: no top bar, sidebar, rail or phone
+   tabs (header.topbar, Manage's links in it), no skip link, toasts or group bar, and Settings' own sidebar gone too;
+   an open record's drawer isn't printed either, docked or not (a fixed panel over the page's right side), nor the
+   room a docked one keeps. The room they took given back (the body's padding, --bar-h, --tabbar, --tabbar-room and
+   --sg-foot 0), the page white and light, its content the page's whole width from the left margin. !important where
+   the screen's rule wins otherwise: --bar-h is set on the element by nav.js and --sg-foot by util.js (sgFoot), and
+   the sidebar's and rail's rules come later. A share link's page, below */
+@media print{
+  html.sg-docked body{margin-right:0}
+}   .medchanges:not(.med-ledger){margin:0;padding-left:var(--sp-4)}   /* your own's "Started again" list (medmine.js, #1161) */
+/* (#1290) a medication's drawer (meds.js openMedication): its finding, its own small chart over its dates, its listings,
+   changes and fills as Up next's dated rows (.ov-row.up-row) */
+.med-find{margin-top:var(--sp-2)}
+.med-ledger{list-style:none;margin:0;padding:0}
+.med-ledger>li>.n{text-align:left;justify-self:start}
+/* the Medications tab (#275, medications.js). Current and Past as the Overview's ledger rows (#1288, .ov-row): the last
+   fill's date badge, the name with its words and when under it, the strip of its six months (ckSpanStrip, at a
+   sparkline's 120 px, as Key labs' column) and its schedule; in columns under a header where the card has the room
+   (by the card's own width: beside Today at 1100 px it's about 500 px), else stacked beside the badge, the strip the
+   column's width. Each fact's name for a screen reader (.med-k) */
+.card:has(>.med-rows){container-type:inline-size}
+.med-rows{list-style:none;margin:0 0 var(--sp-2);padding:0}
+.med-rows>li{cursor:pointer}
+.med-k{position:absolute;clip-path:inset(50%)}
+.med-rows>.med-row{row-gap:2px;align-items:start}
+.med-cols{font-size:var(--fs-1);color:var(--muted);padding:0 var(--sp-1) var(--sp-1);border-bottom:1px solid var(--axis)}
+.med-cols>:nth-child(1){grid-area:date;text-align:center}.med-cols>:nth-child(2){grid-area:n}.med-cols>:nth-child(3){grid-area:strip}.med-cols>:nth-child(4){grid-area:sched}
+.med-row>.med-costs{grid-area:c;justify-self:start;font-size:var(--fs-2)}
+.med-row>svg.ck-span{grid-area:strip;align-self:center}
+.med-row>.med-sched{grid-area:sched;font-size:var(--fs-2);color:var(--ink2)}
+.med-rows>.med-row:last-child{border-bottom:0}
+@container (width < 29.375rem){
+  .med-row>svg.ck-span{margin-top:var(--sp-1)}
+}
+.med-past>summary>h2{display:inline}   /* in the tab's card-title h2 style, as Today and Current are (#442, #1316) */
+.med-past>summary>.hint{display:block;margin-top:2px}   /* its one line, seen while it's closed (#1287) */
+.med-past[open]>summary{margin-bottom:var(--sp-2)}
+.med-lane{display:block;width:100%}
+.med-lane text.medname{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}   /* (#1289) a name over its bars (600 px and less): the milestones' and gridlines' lines stop at its letters */
+/* (#1287) the tab laid out as the Overview is (.ov-grid): the headline in the page header, then two columns where
+   there's room, what's listed (Current, Past, the lane) on the left and Today, the schedules and Hidden on the right; in
+   one column Today first. Its lists are lighter than Key labs, so two columns hold down to 960 px; the side gets 2/5 of
+   the room, so Today's buttons and the Schedules hint fit. Where the main column is under about 520 px (1100 and 960
+   to 1000 px wide, the sidebar or the rail beside it) a name, As listed and Last fill wrap onto three or four lines,
+   each cell still whole; docked, the drawer takes up to 600 px more, one column as the Overview's */
+.med-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 var(--sp-5);align-items:start}
+.med-main{grid-column:1;grid-row:1 / span 2}
+.med-side-top{grid-column:2;grid-row:1}
+.med-side-rec{grid-column:2;grid-row:2}
+@media (max-width:959px){
+  .med-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .med-main,.med-side-top,.med-side-rec{grid-column:1;grid-row:auto}
+}
+@media (max-width:1899px){
+  html.sg-docked .med-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  html.sg-docked :is(.med-main,.med-side-top,.med-side-rec){grid-column:1;grid-row:auto}
+}
+#view-medications .ov-card-h{justify-content:flex-start;align-items:center}
+#view-medications .ov-card-h>.btn{margin-left:auto}   /* Add a medication on its heading's right, an ⓘ beside the heading */
+.med-scheds{list-style:none;margin:var(--sp-2) 0 0;padding:0}
+.med-scheds .cell-btn{text-align:left}
+/* (#1743) a name of 200 letters with no space wraps in the rows, Today and the schedules, and in the drawer's heading, not widening the page;
+   break-word with max-width keeps an ordinary word whole (#1365): only a word wider than its row is broken */
+#view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:break-word;max-width:100%}
+#view-medications :is(.ov-row,.dose-row,li){min-width:0}
+/* (#1291) Today: all three buttons beside each dose; on a phone, each dose one line as the Overview's (#440): its time,
+   its name, Taken and the ⋯ with Taken late and Skipped (medlog.js todayDoses), every dose still listed */
+@media not (max-width:700px){ #medToday .dose-narrow{display:none} }
+@media (max-width:700px){
+  #medToday .dose-wide{display:none}
+  #medToday .dose-slot{flex-basis:64px}
+  #medToday :not(.logged)>.dose-med{flex-basis:min-content}   /* its longest word is its least room: where that and the time and buttons don't fit one line, the name goes on a line of its own, breaking at spaces (#1365); with doses logged, they wrap under it, as on the Overview */
+}
+#medToday>.dose-week{font-weight:var(--fw-regular);color:var(--muted);font-size:var(--fs-3)}   /* this week's count in the card's hint style */
+/* ---- a medication's schedule and its reminders (#1094, #162, meds.js) */
+.mr-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.mr-item{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);border:1px solid var(--grid);border-radius:var(--r-md);padding:var(--sp-1) var(--sp-3)}
+.mr-says{flex:1 1 220px;min-width:0;color:var(--ink)}
+.mr-state{flex:1 1 100%;order:3;font-size:var(--fs-2);color:var(--ink2)}
+.mr-item:is(.ended,.paused) .mr-says{color:var(--ink2)}
+.mr-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.mr-times{display:flex;flex-direction:column;gap:var(--sp-3)}
+.mr-days{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.mr-add{align-self:flex-start}
+/* (these rules' comment is in app.css, with the first of them) */
+.dose-item{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--sp-2);border-bottom:1px solid var(--grid);padding:var(--sp-1) 0}
+.dose-says{flex:1 1 200px;min-width:0}
+.dose-src,.dose-note{flex:1 1 100%;font-size:var(--fs-2);color:var(--ink2);padding-left:var(--sp-5)}
+.dose-note{white-space:pre-wrap;color:var(--ink)}
+.dose-item .mr-acts{padding-left:var(--sp-5)}
+.dose-week{margin:var(--sp-1) 0 var(--sp-2);font-weight:var(--fw-semibold)}
+/* (#1290) its last 8 weeks as a calendar (ckCalendar), this week's words beside it; under them where there's no room */
+.dose-cal{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);align-items:flex-start;margin-bottom:var(--sp-2)}
+.dose-cal-says{flex:1 1 10em;min-width:0}
+.dose-cal-says>.dose-week{margin-top:0}
+table.data.doseweeks td:first-child,table.data.doseweeks th:first-child{text-align:left}
+/* out of pocket (#55): a payment counted once, the editor under its row */
+table.data.oop tr.oop-dup td{color:var(--muted)}
+table.data.oop tr:has(+.oop-open){background:var(--hover)}   /* the open one, its editor in the row under it (#448) */
+.oop-edit{border:1px solid var(--ring);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);margin-top:var(--sp-2)}
+.oop-form{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);align-items:flex-end}
+details.more.cost-more>:not(summary){max-width:none;color:var(--ink);font-size:var(--fs-3)}
+.cost-figs>.stats:has(+details.cost-more){margin-bottom:0}   /* More figures a tile's margin under the tiles, so the claims' share plot is all on a 1400 × 900 window's first screen (#1303) */
+#view-costs .tablewrap{container-type:inline-size;max-height:none;overflow:visible}   /* no box scrolling inside the page (#456) */
+#view-costs table.data th{top:var(--bar-h,0px);z-index:1;box-shadow:inset 0 -1px var(--axis)}   /* the headers stick under the top bar, as the page scrolls, their rule with them */
+#view-costs td *{scroll-margin-top:var(--th-h,40px)}   /* focus not under them (2.4.11), however many lines they wrap to (--th-h, costs.js, #476) */
+@media (max-height:500px){ #view-costs table.data th{top:0} }   /* the top bar scrolls away there */
+.cost-bar{display:inline-block;height:8px;border-radius:2px}
+/* a group's bars the row's whole width, every row's on one scale, and its note whole on a line under them (#481:
+   beside them, each row's bars had what its note left, and a smaller cost could get a longer bar) */
+.cost-bars{display:grid;gap:2px}
+.cost-bar-run{display:flex;gap:2px;min-width:0}
+@media (forced-colors:active){ .cost-bar{forced-color-adjust:none;background:CanvasText!important} }
+/* the Summary's deductible and out-of-pocket max (#1305, costs.js planMeter): a row each in Key labs' columns, its name
+   (a note under it), what's met of the limit, its strip (chartkit.js ckMeter) and what's left; where the card is too
+   narrow (before the name would wrap), the strip on a line of its own under the name and what's left under it, so
+   every row's strip is the card's width and their ends line up, as a lab's row folds */
+#planCard{container-type:inline-size}
+.plan-row>.v{grid-area:v;text-align:right;white-space:nowrap}
+.plan-row>svg.ck-meter{grid-area:bar}
+.plan-row>.s.plan-unsaid{grid-column:3 / -1;text-align:left}
+.plan-note{flex-basis:100%;font-size:var(--fs-1);color:var(--muted);font-weight:var(--fw-regular)}
+@container (width < 40rem){
+  .plan-row>.s.plan-unsaid{grid-column:1 / -1}
+}
+/* chart text #346's rule doesn't reach (its own rule later or more specific), and the heatmap's axis, an SVG that
+   keeps its theme's background: in the system's colours (#657) */
+@media (forced-colors:active){ #hmAxis{background:Canvas} }
+#view-costs .ov-card-h{align-items:center;margin-bottom:2px}
+#view-costs .ov-card-h>.set-hd{min-width:0}
+.cost-hd-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin-left:auto}
+#view-costs h4.sub{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:0 0 var(--sp-1);color:var(--ink2)}
+.cost-year{display:inline-flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-2);color:var(--ink2);max-width:100%}
+.cost-from{display:inline-flex;align-items:center;gap:var(--sp-1);max-width:100%}   /* where the claims came from, its ⓘ beside it (#1301) */
+/* (#1304) a Costs view in two columns where there's room, as the Overview's (.ov-grid): its figures, chart and list on
+   the left (.cost-main), the cards beside them on the right (.cost-side), the list under the left's top (.cost-foot) so
+   one column keeps the view's order. Two from 1100 px (the sidebar's), one under it and docked until the drawer leaves
+   the room 1100 px has (1700 px, the drawer 600). Beside, the breakdowns one under another */
+.cost-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--sp-5);align-items:start}
+@media (min-width:1100px){
+  .cost-grid{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+  .cost-main{grid-column:1;grid-row:1}
+  .cost-side{grid-column:2;grid-row:1 / span 2}
+  .cost-foot{grid-row:2}
+  .cost-side .ov-cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:1100px) and (max-width:1699px){
+  html.sg-docked .cost-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  html.sg-docked :is(.cost-main,.cost-side,.cost-foot){grid-column:1;grid-row:auto}
+}
+/* (these rules' comment is in app.css, with the first of them) */
+.period-more-btn{display:inline-flex;align-items:center;gap:var(--sp-2);min-height:32px;margin:0;border:1px solid var(--axis);border-radius:var(--r-sm);background:var(--raised);
+  padding:var(--sp-1) var(--sp-2);color:var(--ink2);font-weight:var(--fw-medium);line-height:1.45;white-space:nowrap;cursor:pointer}
+.period-more-btn:hover{color:var(--ink)}
+@media (max-width:640px),(pointer:coarse){ .period-more-btn{min-height:44px} }
+.period-more-btn[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
+.period-more-btn.on{background:color-mix(in srgb,var(--accent) 15%,var(--raised));color:var(--ink);font-weight:var(--fw-semibold);box-shadow:inset 0 -2px 0 var(--accent)}
+.period-words{color:var(--ink2);font-size:var(--fs-3)}
+/* the overview strip (#295, charts.js): its own line under the period bar; on a phone the charts' header's last. The
+   window and its grips in the accent (a control's, not the data's); the grip whose range input has focus filled */
+.ck-strip{position:relative;flex:1 1 100%;min-width:0;touch-action:pan-y;cursor:grab}
+@media (max-width:700px){ .ck-strip{flex-basis:160px} }   /* beside the pill or Show where there's room */
+.ck-strip:is([data-grab=a],[data-grab=b]){cursor:ew-resize}
+.ck-strip[data-grab=ms]{cursor:pointer}
+.ck-strip:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+.ck-strip:has(input:first-of-type:focus-visible) .sb-a,.ck-strip:has(input:last-of-type:focus-visible) .sb-b{fill:var(--accent)}
+@media (forced-colors:active){ .ck-strip{--accent:Highlight} }
+@media (forced-colors:active){
+  .period-more-btn.on{forced-color-adjust:none;background:Highlight;color:HighlightText;box-shadow:none;border-color:Highlight}
+}
+@media (max-width:1699px){   /* docked, the drawer takes up to 600 px more: one column (as the Overview's, above) */
+  html.sg-docked .src .src-cols:has(>#srcLatest){grid-template-columns:minmax(0,1fr)}
+  html.sg-docked .src :is(.src-cols-main,#srcLatest){grid-column:1;grid-row:auto}
+}
+/* (these rules' comment is in app.css, with the first of them) */
+.kind-more{display:inline-flex;align-items:center;margin:0 0 0 -1px;border:1px solid var(--axis);border-radius:0 var(--r-chip) var(--r-chip) 0;background:transparent;
+  padding:0 var(--sp-3) 0 var(--sp-2);color:var(--ink2);font:inherit;font-size:var(--fs-3);font-weight:var(--fw-bold);line-height:1;cursor:pointer}
+.kind-more:hover,.kind-more[aria-expanded="true"]{color:var(--ink);background:var(--hover)}
+.kind>.toggle[aria-pressed="true"]+.kind-more{background:color-mix(in srgb,var(--accent) 15%,var(--raised));border-color:var(--accent);color:var(--ink)}
+.kind>.toggle[aria-pressed="true"]+.kind-more:hover,.kind>.toggle[aria-pressed="true"]+.kind-more[aria-expanded="true"]{background:color-mix(in srgb,var(--accent) 28%,var(--raised))}
+@media (max-width:700px){ .kind-more{padding:0 var(--sp-3) 0 var(--sp-3)} }
+/* 1100 px and wider (#1267): the chips tighter (smaller words, less room inside and between them), and the chips' box
+   out of the layout so the search follows the last chip and fills what's left of its row, not a row of its own: the
+   kinds and the search two rows at 1440 px, not four. (The box keeps its role and name: display:contents leaves a
+   group in the accessibility tree.) A shown chip's count stays --ink2: --muted on its tint is 4.3:1, under 4.5 */
+@media (min-width:1100px){
+  .tl-filters{gap:var(--sp-1)}
+    /* (these rules' comment is in app.css, with the first of them) */
+  #chips .kind-more{padding:0 var(--sp-1);min-width:25px;justify-content:center}
+  .tl-filters>.search-box{flex:1 1 150px;max-width:320px}
+  .tl-filters .search{min-width:0;width:100%}
+}
+@media (forced-colors:active){
+  .kind-more{background:Canvas;color:CanvasText;border:1px dashed CanvasText}
+  .kind>.toggle[aria-pressed="true"]+.kind-more,.kind>.toggle[aria-pressed="true"]+.kind-more:is(:hover,[aria-expanded="true"]){forced-color-adjust:none;background:Highlight;color:HighlightText;border:1px solid Highlight}
+  .kind-more:focus-visible{outline-color:CanvasText}
+}
+
+/* ---- what the filters leave out (#190, filters.js): one line under a tab's filters while any narrows what's shown,
+   "Showing 3 of 11 kinds · matching “visit” · Reset filters", marked by an accent bar at its start; Reset as a link
+   (the ink's colour, underlined in the accent: the accent itself is too light for small text on the light theme).
+   The Timeline's has the records bar's whole last row (kept on a phone with the panel closed); the counts' caption
+   sits under the Timeline's tiles */
+.fsum{margin:0 0 var(--sp-2);padding:1px 0 1px var(--sp-2);border-left:3px solid var(--accent);font-size:var(--fs-3);line-height:1.5;color:var(--ink2);overflow-wrap:anywhere}
+.fsum-t{color:var(--ink)}
+.fsum-act{white-space:nowrap}
+.fsum-sep{color:var(--muted)}
+.fsum-reset{border:0;background:none;padding:2px var(--sp-1);margin:-2px 0 -2px -4px;color:var(--ink);font:inherit;font-weight:var(--fw-semibold);text-decoration:underline 2px var(--accent);text-underline-offset:3px;cursor:pointer;border-radius:var(--r-sm);white-space:nowrap}
+.fsum-reset:hover{color:var(--accent)}
+.fsum-reset:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.series-hd .fsum{margin:0}
+.list-hd + .fsum{margin:var(--sp-1) 0 var(--sp-2)}
+@media (max-width:700px){ .fsum-reset{padding:var(--sp-1) var(--sp-2);margin:-6px 0 -6px -6px} }
+@media (forced-colors:active){
+  .fsum{border-left-color:CanvasText}
+  .fsum-reset{color:LinkText}
+  .fsum-reset:focus-visible{outline-color:CanvasText}
+}
+
+/* ---- charts for everyone (#60): Chart | Table on every chart (a small pick-one .seg, #193), the tables in the
+   existing look, a ring on a chart that has keyboard focus, and the marks that say "out of range" without colour:
+   ▲ above the range, ▼ below, on the Labs charts, the heatmap's cells, the Overview's sparklines and their legends */
+.view-seg{flex:none}   /* the small size (.seg.view-seg, components) */
+:is(.chart,.ev-track) .hd .view-seg{align-self:center;margin-left:auto}   /* at its line's end (a chart's after a long readout, #865) */
+@media (max-width:640px){.ev-track .hd .unit{order:1;flex-basis:100%}}   /* its Chart | Table beside its name, the counts under */
+.chart-table{max-height:360px}
+/* a heatmap cell's ▲, ▼ or ◆ in a data ink, not --ink (#1264): --ink2 on the range's wash, the grey and the lightest red, the card's colour
+   on the three deepest reds (#1300) and on the green in range (#1108), 3:1 or more on each in light and dark */
+.hm-mark{fill:var(--ink2);pointer-events:none}.hm-mark.deep,[data-inrange=green] .hm-mark.mid{fill:var(--surface)}
+@media (forced-colors:active){.hm-mark,.hm-mark.deep,[data-inrange=green] .hm-mark.mid{fill:var(--ink2)}}   /* --surface is Canvas there, on cells that keep the app's colours */
+.abn-key{color:var(--crit);font-size:var(--fs-1);letter-spacing:-1px}
+.hm-table{max-height:70vh}
+.hm-table td{position:relative}   /* holds its visually-hidden "high"/"low", which would otherwise widen the page */
+.hm-table thead th:first-child{left:0;z-index:3}
+/* on a phone the names wrap, the ✎ and ? together under them, in a column of about 40% of the box: a date's column is seen
+   whole beside it, at 320 px too (#469, 1.4.10) */
+@media (max-width:640px){ .hm-table tbody th[scope=row]{white-space:normal;overflow-wrap:anywhere;min-width:36vw;max-width:36vw} .hm-acts{white-space:nowrap} 
+  .hm-table th>.lab-open{white-space:inherit;display:inline-block;margin-bottom:var(--sp-1)} }   /* its name wrapping as before, clear of the ✎ and ? under it (#296) */
+.hm-table tr.grp span{position:sticky;left:var(--sp-2)}   /* its name stays in view scrolled sideways (#464), the cell being the row's width */
+/* (these rules' comment is in app.css, with the first of them) */
+.chart .hd .rdiff .nw{white-space:nowrap}
+.costs-ways{display:inline-block;text-align:start;max-width:60ch;margin:0 0 var(--sp-3);padding-inline-start:1.2em}   /* Costs' ways in (#1163) */
+.costs-ways li+li{margin-top:var(--sp-2)}
+.rename-btn{margin-top:-5px;margin-bottom:-5px}   /* the ✎: a 24 px target, the line as before (2.5.8) */
+/* on a phone or touch screen (#373) the ✎'s 44 px target is drawn around its line, not in it: the button stays 24 px, so
+   its icon keeps its text's line and the row its height, and a see-through ::after 10 px out on every side takes the
+   touch. A link or name button beside it stays on top of that, keeping all of its own target. */
+@media (max-width:640px),(pointer:coarse){
+  .rename-btn{min-width:24px;min-height:24px;position:relative}
+  .rename-btn::after{content:"";position:absolute;inset:-10px}
+  .tablewrap tr:last-child .rename-btn::after{bottom:0}   /* not past a table's last row: its scroller would scroll (#379) */
+  :has(>.rename-btn)>:is(a,.cell-btn,button.test-page){position:relative;z-index:1}   /* (a lab's ? as a button too, #1520) */
+}
+/* ---- blood glucose on Body and activity (#181, health.js): the period's time in ranges as rows of the ledger (#1285),
+   a range a row: its name, a bar of its share out of the whole in its colour (below 70's with its part below 54), the share */
+.glu-tir{margin:2px 0 var(--sp-3);container-type:inline-size}
+.glu-tir>.ov-row>.v{text-align:right;white-space:nowrap}
+@container (width < 24em){     /* (these rules' comment is in app.css, with the first of them) */
+  .glu-tir>.ov-row>.g-bar{grid-column:1/-1;grid-row:2} }
+.g-bar{display:flex;height:8px;border-radius:2px;overflow:hidden;background:var(--grid)}
+@media (forced-colors:active){ .g-bar{forced-color-adjust:none;outline:1px solid CanvasText}
+  .g-bar .g-gt180{background-image:repeating-linear-gradient(-45deg,Canvas 0 2px,transparent 0 4px)} }   /* not under 54's alone by colour (#1014) */
+
+/* (these rules' comment is in app.css, with the first of them) */
+.vital-list{list-style:none;margin:2px 0 0;padding:0;font-size:var(--fs-3)}
+.vital-link{margin:var(--sp-2) 0 0}
+
+/* ---- Body and activity's sections (#276, health.js): a bar, then each an h2 and cards (their h3s as a card's h2) */
+.h-secbar{margin:0 0 var(--sp-2)}
+/* its tiles (#1282): one strip above them, the Overview's Readings' (.ov-read): up to six in a row (the demo's six at
+   1440 px), more than six in two rows, so seven are four and three and nine five and four, not eight and a lone one
+   (--n a row where each fits, else --k a row, as .ov-read's). The tiles in a row line up by its subgrid, each change
+   line as tall as its own words (#624) */
+.tiles.ov-read.h-tiles:has(>:nth-child(7):last-child),.tiles.ov-read.h-tiles:has(>:nth-child(8):last-child){--n:4;--k:2}
+.tiles.ov-read.h-tiles:has(>:nth-child(9):last-child){--n:5;--k:3}
+/* forced colours miss SVG: its marks in the app's ink, and in the data's grey and the second series' colour (#1265),
+   in the system's (#975: 1.18:1, the theme opposite); the rings, medications' and doses' marks on the system's
+   background too (#1038), not the heatmap's .hm-mark on its cells */
+@media (forced-colors:active){ #view-health{--ink:CanvasText;--ink2:CanvasText;--muted:CanvasText;--other:CanvasText;--other-mark:CanvasText;--series-2:CanvasText} .med-lane text.medname{stroke:Canvas} }   /* (#1289: ○ hollow, each mark ringed off its bar) */
+
+/* ---- menstrual cycle tracking, opt-in (#183, cycle.js and sources-cycle.js): its own colour (--c-cycle in
+   tokens.css), the lane's and charts' marks (their shapes: util-app.js KIND_SHAPE), and the Sources card's lists */
+.cymark{cursor:pointer}
+@media (forced-colors:active){ .cymark{forced-color-adjust:none} }
+
+/* ---- ECG recordings in the drawer (#182, ecg.js): the trace drawn small, 10 seconds a row, its readout and summary */
+.ecg-trace{margin:var(--sp-1) 0 var(--sp-2)}
+.ecg-svg{display:block;width:100%;height:auto;border-radius:var(--r-sm);background:var(--surface);touch-action:pan-y}
+.ecg-grid{stroke:var(--grid);stroke-width:1}
+.ecg-zero{stroke:var(--axis)}
+.ecg-tick{font-size:var(--fs-1);fill:var(--ink2);font-variant-numeric:tabular-nums}
+.ecg-line{fill:none;stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.ecg-cursor{stroke:var(--cursor);stroke-width:1.5}
+.ecg-readout{margin:2px 0 0;font-size:var(--fs-3);color:var(--ink2);font-variant-numeric:tabular-nums;min-height:1.4em}
+.ecg-sum{width:auto;margin:var(--sp-2) 0 var(--sp-3);font-size:var(--fs-3)}
+.ecg-note{color:var(--ink2)}
+@media (forced-colors:active){ .ecg-line{stroke:CanvasText} .ecg-cursor{stroke:Highlight} }
+
+/* ---- heart rate zones on workouts (#197, health.js): five steps of one hue (--zone1 to --zone5, tokens.css),
+   checked for step and surface contrast; the zones table in the card and the drawer */
+.zones-tbl{border-collapse:collapse;font-size:var(--fs-3);margin:var(--sp-2) 0;min-width:min(100%,320px)}
+.zone-key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:var(--sp-2)}
+.zone-line{margin:var(--sp-1) 0}
+
+
+/* ---- BMI over time on Body and activity (#195, health.js): under the weight chart; the WHO's adult categories,
+   when turned on, as bands with their edges dashed and their ranges named */
+.bmi{margin-top:var(--sp-3)}
+.bmi .toolbar{margin:0 0 var(--sp-1)}
+.band-edge{stroke-dasharray:3 3}
+
+/* ---- children's growth on Body and activity (#196, health.js): the chart set picked as a pair, each measure's chart
+   over the publisher's percentile curves (the 50th stronger, each named at its end), two to a row when there's room */
+.growth-set{margin:2px 0 var(--sp-3)}
+.growth-one{margin:2px 0 var(--sp-2);font-size:var(--fs-3);color:var(--ink2)}
+.growth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--sp-2) var(--sp-4)}
+.growth-cell .sub{margin:var(--sp-2) 0 2px}
+.growth-curve{fill:none;stroke:var(--ink2);stroke-width:1;opacity:.55}
+.growth-curve.mid{stroke-width:1.8;opacity:.8}
+.growth-src{margin-top:var(--sp-3)}
+
+/* ---- targets of your own for home readings (#234, targets.js): a band or line on a chart, labelled; a card's line
+   about its target; the editor on Settings → About this person */
+.tgt-band{fill:color-mix(in srgb,var(--ink2) 10%,transparent);pointer-events:none}
+.tgt-edge{stroke:var(--ink2);stroke-width:1.25;stroke-dasharray:3 3;pointer-events:none}
+.tgt-label{font-size:var(--fs-1);font-weight:var(--fw-semibold);fill:var(--ink2);pointer-events:none;paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.glu-own{border-top:1px solid var(--grid);padding-top:var(--sp-2)}
+
+/* ---- "What is this test?" links (#163): beside a lab on Labs (its chart and the list), the heatmap, the Overview's
+   tiles and the drawer's results; the words, or a 24 px "?" where space is short (2.5.8) */
+.test-page{color:var(--accent);font-size:var(--fs-2);display:inline-flex;align-items:center;gap:var(--sp-1);min-height:24px;text-underline-offset:2px;white-space:nowrap}
+.test-page:hover{color:var(--ink)}
+.test-page.tq{justify-content:center;min-width:24px;vertical-align:middle;text-decoration:none}
+.test-page.tq .icon{font-size:var(--fs-5)}   /* Lucide's circle-question-mark: a 15 px circle, as the bordered "?" was (#257) */
+/* a lab's ? with an explanation (#1520, explain.js): a button looking as the link does; its words in one popover for the
+   page, placed beside the ? from the script (placeAt: --ex-top, --ex-left, --ex-room), with an ⓘ's looks */
+button.test-page{background:none;border:0;padding:0;font:inherit;font-size:var(--fs-2);cursor:pointer}
+.explain-pop{position:fixed;inset:auto;top:var(--ex-top,auto);left:var(--ex-left,auto);margin:0;width:auto;height:auto;max-width:min(360px,calc(100vw - 16px));
+  max-height:var(--ex-room,none);overflow:auto;background:var(--raised);color:var(--ink2);border:1px solid var(--ring);border-radius:var(--r-md);
+  box-shadow:var(--shadow-2);padding:var(--sp-2) var(--sp-3);font-size:var(--fs-2)}
+.explain-pop:popover-open{display:flex;flex-direction:column;gap:var(--sp-2)}
+.explain-pop .ex-title,:is(.explain-pop,.ex-about) .ex-k{font-weight:var(--fw-semibold);color:var(--ink)}
+.explain-pop .ex-k{margin-bottom:calc(-1 * var(--sp-1))}
+:is(.explain-pop,.ex-about) .ex-more{display:inline-flex;align-items:center;gap:var(--sp-1);color:var(--accent);min-height:24px}
+/* a lab's panel: "About this test" (#1520, lab-panel.js labAbout), closed under its heading, the drawer's quiet details
+   look (details.more); open, the same words as the popover */
+.ex-about{margin:0 0 var(--sp-3);color:var(--ink2);font-size:var(--fs-2)}
+.ex-about>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ex-about>:not(summary){margin:var(--sp-2) 0 0;max-width:72ch}
+.srow.has-tq{grid-template-columns:18px minmax(0,1fr) auto auto}
+.srow .test-page.tq{margin:-5px 0}   /* a 24 px target, the row as before */
+/* the drawer's results (#355): 24 px lines, the ✎ and ? filling theirs, in line with the text and clear of the name above;
+   taller with large text, so its lines never overlap (#1364) */
+td:has(>.cell-btn~.test-page.tq){line-height:max(24px,1.5em)}
+td:has(>.cell-btn~.test-page.tq)>.cell-btn{padding:0;margin:0}
+td:has(>.cell-btn~.test-page.tq)>small{line-height:1.2}   /* inside its line, not a pixel taller (#373) */
+td:has(>.cell-btn~.test-page.tq)>:is(.rename-btn,.test-page.tq){vertical-align:top;margin-top:0;margin-bottom:0}
+/* and never on a line of their own (#373): the name, or the name in the records after it, keeps their room at the end of
+   its last line, which they take back, so they follow its last word, taking it down with them when both don't fit */
+td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small):has(+.rename-btn){margin-right:var(--sp-7)}   /* the ✎ and ?, 24 px each */
+td:has(>.cell-btn~.test-page.tq)>.rename-btn{margin-left:calc(-1 * var(--sp-7))}
+td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small):has(+.test-page.tq){margin-right:var(--sp-5)}
+td:has(>.cell-btn~.test-page.tq)>:is(.cell-btn,small)+.test-page.tq{margin-left:calc(-1 * var(--sp-5))}
+#hm .hm-tq{cursor:pointer;color:var(--accent)}
+#hm .hm-tq circle{fill:var(--surface);stroke:none}   /* what's clicked, under the icon (#257) */
+#hm .hm-tq:hover{color:var(--ink)}
+#hm .hm-tq:hover circle{fill:var(--hover)}
+/* the page beside the docked drawer (1500 px, #395) takes the room beside the sidebar as the room it had: so from the
+   sidebar's 248 px more. (The visit summary's panes, the Sharing form and the emergency card's editor go by their own
+   width, #1275.) */
+@media (min-width:1501px) and (max-width:1748px){
+  html.sg-docked body:has(>header.topbar) :is(.layout,.ov-cols){grid-template-columns:minmax(0,1fr)}
+  html.sg-docked body:has(>header.topbar) .series-list{max-height:300px}
+}
+/* the records page's header (#1316, index.html #tabHd): a bar on the page's ground first, the tab's name (its h1) at
+   its left, the Overview's period and Add (nav.js, beside the sidebar and its rail) at its right; on the Overview it
+   stays at the top as the page scrolls. The headline under it is the page's large type (an h2, .page-title). On a
+   phone the name is said, not shown (the tab bar says it), Add is in the top bar, and the period fills the row */
+#tabHd{margin-top:0}
+.page-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);margin:calc(var(--sp-4) * -1) 0 0;padding:var(--sp-4) 0;background:var(--page)}
+.page-bar-title{margin:0 auto 0 0;min-width:0;font-size:var(--fs-5);font-weight:var(--fw-semibold);line-height:1.3;letter-spacing:-.01em;overflow-wrap:break-word}
+.page-bar-tools{display:flex;min-width:0;max-width:100%}
+.page-bar-tools:empty,.page-bar-add:not(:has(>:not([hidden]))){display:none}   /* nothing in it, or only a hidden Add (a viewer who can't add) */
+.page-bar-tools .seg{flex-wrap:wrap}
+.page-bar-add #addMenuBtn{min-height:40px;border-color:transparent;border-radius:var(--r-md);background:var(--accent-fill);color:var(--on-accent);font-weight:var(--fw-semibold);padding-inline:var(--sp-3) var(--sp-4)}
+.page-bar-add #addMenuBtn:is(:hover,[aria-expanded="true"]){background:color-mix(in srgb,var(--accent-fill) 86%,var(--on-accent))}
+.page-bar-add #addMenuBtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-bar-add #addMenuBtn>.menu-caret{color:inherit}
+@media (pointer:coarse){.page-bar-add #addMenuBtn{min-height:44px}}   /* a touch target, as every button (the id outranks the touch rule) */
+#tabHd>#tabHead{margin-top:var(--sp-3)}
+@media (min-width:701px){
+  /* (the header's box let go of on the Overview, so the bar stays stuck over the whole page, not only over the header) */
+  main:has(>#view-overview:not([hidden])) #tabHd{display:contents}
+  main:has(>#view-overview:not([hidden])) .page-bar{position:sticky;top:0;z-index:5}
+}
+@media (max-width:700px){
+  .page-bar{margin:0;padding:0}
+  .page-bar-title{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}   /* said, not shown (.vh's) */
+  .page-bar-tools{flex:1 1 100%}
+  .page-bar:has(>.page-bar-tools:not(:empty)){margin-bottom:var(--sp-3)}
+  #tabHd>#tabHead{margin-top:0}
+}
+
+/* ---- the Overview's layout (overview.js renderOverview): the headline (the page header's, above), then two columns
+   where there's room, the labs and readings on the left (.ov-main); on the right Up next (.ov-side-next), today's
+   doses (.ov-side-top), then the follow-ups and the record (.ov-side-rec). Narrower, beside the rail, the labs across
+   the page, then Up next and the doses beside the record; on a phone one column, today's doses first (#440: ovOrder
+   puts them first in the page there, after Up next wider) */
+.ov-grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:0 var(--sp-5);align-items:start}
+.ov-main{grid-column:1;grid-row:1 / span 3}
+.ov-side-next{grid-column:2;grid-row:1}
+.ov-side-top{grid-column:2;grid-row:2}
+.ov-side-rec{grid-column:2;grid-row:3}
+@media (max-width:1299px){   /* the main column across the page where it hasn't the room beside the side one: narrower, Key labs' names broke letter by letter */
+  .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
+  .ov-main{grid-column:1 / -1;grid-row:1}
+  .ov-side-next{grid-column:1;grid-row:2}
+  .ov-side-top{grid-column:1;grid-row:3}
+  .ov-side-rec{grid-column:2;grid-row:2 / span 2}
+}
+@media (max-width:1899px){   /* docked, the drawer takes up to 600 px more: so too until there's the room 1300 px has undocked */
+  html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr}
+  html.sg-docked .ov-main{grid-column:1 / -1;grid-row:1}
+  html.sg-docked .ov-side-next{grid-column:1;grid-row:2}
+  html.sg-docked .ov-side-top{grid-column:1;grid-row:3}
+  html.sg-docked .ov-side-rec{grid-column:2;grid-row:2 / span 2}
+}
+@media (max-width:1299px){ html.sg-docked .ov-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none} html.sg-docked :is(.ov-main,.ov-side){grid-column:1;grid-row:auto} }
+@media (max-width:700px){   /* a phone: one column, in the page's order */
+  .ov-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .ov-main,.ov-side{grid-column:1;grid-row:auto}
+}
+/* insurance costs (#1279): your share as one figure, its months as a sparkline beside it (under it where the column is
+   narrow), then what insurance paid and what was billed as ledger rows; its foot the featured trend's (.ov-feat-foot).
+   The figure's line is 1.25 em, the display font's own height, so its digits stay inside its box (at 1.1 they ran 3 px
+   past it with text at 200%) */
+.ov-cost-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2) var(--sp-5);margin:var(--sp-3) 0 var(--sp-1)}
+.ov-cost-fig{display:grid;gap:2px}
+.ov-cost-fig .lbl{font-size:var(--fs-2);color:var(--ink2)}
+.ov-cost-spark{flex:1 1 140px;min-width:0;display:grid;gap:2px}
+#ovCosts>.ov-row:has(+.ov-feat-foot){border-bottom:0}
+/* the featured trend */
+.ov-feat-find{font-family:var(--font-display);font-size:var(--fs-5);font-weight:var(--fw-semibold);letter-spacing:-.01em;line-height:1.25;margin:var(--sp-3) 0 var(--sp-2);text-wrap:balance}
+#ovFeatured>.ov-feat-find{line-height:1.5;max-width:30em}   /* the featured trend's own, as the mockup's (the other tabs' findings keep theirs) */
+#ovFeatured>.ov-card-h{flex-direction:column;align-items:flex-start;gap:0}   /* its title, then the labs to pick on their own row (#1316) */
+#ovFeatured .ov-feat-pick{margin-top:var(--sp-3);justify-content:flex-start}
+/* (these rules' comment is in app.css, with the first of them) */
+.ov-feat-key .abn-key{font-size:var(--fs-2);letter-spacing:0}
+.ov-feat-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-3)}
+.lab-cols{font-size:var(--fs-2);color:var(--muted);padding:0 var(--sp-2) var(--sp-2);margin-top:var(--sp-3)}
+.card:has(>.tiles.lab-list>.tile-tq)>.lab-cols{padding-right:calc(var(--sp-2) + var(--sp-1) + var(--sp-5))}   /* the ? beside each row's change: the column's name over the change, not over the ? */
+.lab-cols>:nth-child(1){grid-area:lbl}.lab-cols>:nth-child(2){grid-area:val;text-align:right}.lab-cols>:nth-child(3){grid-area:pos}
+.lab-cols>:nth-child(4){grid-area:spark}.lab-cols>:nth-child(5){grid-area:delta;text-align:right}
+.tiles.lab-list{display:block;margin:0 0 var(--sp-3)}
+.tiles.lab-list>.tile-tq>.test-page{margin:0 var(--sp-1) 0 0;align-self:center}
+.tiles.lab-list .tile.lab-row{width:100%;padding:var(--sp-3) var(--sp-2);border-radius:0}
+.tiles.lab-list .tile.lab-row:hover{background:var(--hover)}
+.tiles.lab-list .lab-row>.lbl{grid-area:lbl;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-2);font-size:var(--fs-3);color:var(--ink);font-weight:var(--fw-medium);margin:0}
+.tiles.lab-list .lab-row>.lbl .st{margin-left:0}
+.lab-ref{flex-basis:100%;font-size:var(--fs-2);color:var(--muted);font-weight:var(--fw-regular)}
+.tiles.lab-list .lab-row>.val small{font-weight:var(--fw-regular)}
+.lab-row>.val>.asof{flex-basis:100%;text-align:right;font-size:var(--fs-1);font-weight:var(--fw-regular);color:var(--muted);line-height:1.2}   /* "as of Sep 4": a value older than the latest draw, under it */
+.tiles.lab-list .lab-row:has(.st.hi,.st.lo,.st.flag)>.val{color:var(--crit)}
+.tiles.lab-list .lab-row>svg.ck-pos{grid-area:pos;margin:0}
+.tiles.lab-list .lab-row>.delta>.sgn{font-size:var(--fs-2);white-space:nowrap}   /* the change, "+0.4": the column's figure, its date under it smaller */
+.tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){grid-area:spark;width:128px;height:30px;margin:0}
+@media (max-width:640px){
+  .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){width:110px;justify-self:end}
+  .tiles.lab-list .lab-row>svg:not(.icon){margin-top:var(--sp-2)}
+  .tiles.lab-list .tile.lab-row>.delta{min-height:0}
+}
+/* …and the same wherever its card is too narrow for the row, by the card's own width (#1272: beside the rail with text
+   at 200%, a change ran 62 px past the page). The row's least width is its fixed columns and gaps, and its name's and
+   change's words, which grow with the text (the change's column too, #722): 560 px with text at its size, 840 at 200%,
+   so a lab's name keeps its words whole beside them */
+.card:has(>.tiles.lab-list){container-type:inline-size}
+@container (width < calc(280px + 20em)){
+  .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){width:110px;justify-self:end}
+  .tiles.lab-list .lab-row>svg:not(.icon){margin-top:var(--sp-2)}
+  .tiles.lab-list .tile.lab-row>.delta{min-height:0}
+}
+@container (width < 13em){     /* (these rules' comment is in app.css, with the first of them) */
+  .tiles.lab-list .lab-row>svg:not(.icon,.ck-pos){justify-self:start}
+}
+@media (max-width:640px),(pointer:coarse){   /* each row's ? a 44 px target on a touch screen, beside the row, not over its last 12 px (#1316: a target over
+     another is two at once, phone_fits); the room round the ? its gap from the change; the column names over it kept clear */
+  .tiles.lab-list>.tile-tq>.test-page{min-width:44px;min-height:44px;margin:0;justify-content:center}
+  .tiles.lab-list>.tile-tq>.tile.lab-row{padding-right:0}
+  .card:has(>.tiles.lab-list>.tile-tq)>.lab-cols{padding-right:calc(var(--sp-6) + var(--sp-3))}   /* the ?'s 44 px */
+}
+/* (#1673) appeals of claims: the claim drawer's Appeal section, an appeal's drawer and its form (appeals.js) */
+.apl-item{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-1);padding-block:var(--sp-2);border-top:1px solid var(--grid)}
+.sect+.apl-item{border-top:0}
+.apl-item>.btns{margin:0}
+.apl-due{font-weight:var(--fw-semibold)}
+.apl-form fieldset>legend{padding:0;margin-bottom:var(--sp-1);color:var(--ink2);font-size:var(--fs-3)}
+.apl-form fieldset label{display:inline-flex;align-items:center;gap:var(--sp-1)}
+.apl-form .apl-days{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+@media (max-width:640px),(pointer:coarse){ .apl-form fieldset label,.apl-form select,.apl-item .btn{min-height:44px} }
+/* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
+#ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
+#ovProblems .prob-row[hidden]{display:none}
+#ovProblems .pill{grid-column:2;grid-row:1;font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--ink2);background:var(--hover);border-radius:var(--r-pill);padding:0 var(--sp-2);white-space:nowrap}
+#ovProblems .prob-row:hover{background:none}
+/* Recent activity: a rule between rows (none over the first), the kind's icon, the title and its date on one line, what
+   the record adds muted under the title; nothing cut short: a long title or line wraps */
+#ovRecent>.rec-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--sp-3);row-gap:2px;align-items:baseline;border-bottom:0;border-top:1px solid var(--ring);border-radius:0;padding:var(--sp-2) var(--sp-1)}
+#ovRecent>.ov-h+.rec-row{border-top:0}
+#ovRecent{container-type:inline-size}
+@container (width < 12em){   /* (#1458: “workouts” broken at 900 px with text at 200%) the time under the title, not a column of its own beside it */
+  #ovRecent>.rec-row{grid-template-columns:auto minmax(0,1fr)}
+  #ovRecent>.rec-row>.r{justify-self:start}
+}
+#ovRecent>.rec-row>.n,#ovRecent>.rec-row>.s{overflow-wrap:anywhere}
+#ovRecent>.rec-row>.r{margin:0;white-space:nowrap}
+/* Body and activity (overview.js ovReadings): its tiles as the design draws them, outlined on the card rather than
+   filled, the label muted, the value a size down at 600 and its sparkline 36 px; then the watch's steps as a calendar,
+   under a heading in the cards' title size */
+#ovReadings .tile{background:none;border-color:var(--ring)}
+#ovReadings button.tile:hover{border-color:var(--axis)}
+#ovReadings .tile .lbl{color:var(--muted)}
+#ovReadings .tile .val{font-size:var(--fs-6);font-weight:var(--fw-semibold);letter-spacing:-.02em}
+#ovReadings .tile>svg:not(.icon){height:36px}
+.ov-steps-h{font-size:var(--fs-4);font-weight:var(--fw-semibold);margin:var(--sp-5) 0 var(--sp-2)}
+#ovReadings>.ov-steps-h:nth-child(2){margin-top:var(--sp-3)}   /* (steps alone, no tiles: just under the title) */
+
+/* the Documents tab (documents 1, #1399; documents.js): its search, sort and Filters on one row; the facets beside the
+   list, a sheet on a phone (Filters); each row a button: the record's kind icon, its title, "date · Kind · Source"
+   ("date · Kind" on a phone), and the words around a match in its text */
+.doc-tools{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3)}
+.doc-tools>.search-box{flex:1 1 16em;max-width:32em}
+.doc-body{display:grid;grid-template-columns:minmax(10em,14em) minmax(0,1fr);gap:var(--sp-4);align-items:start}
+.doc-body>.doc-main:only-child{grid-column:1/-1}
+#docFacets{display:grid;gap:var(--sp-3);min-width:0}
+#docFacets:empty{display:none}
+.doc-facet{border:0;margin:0;padding:0;min-width:0;display:grid;gap:var(--sp-1)}
+.doc-check{display:flex;gap:var(--sp-2);align-items:baseline;font-size:var(--fs-3);overflow-wrap:anywhere}
+.doc-count{color:var(--muted);font-size:var(--fs-3);margin:0 0 var(--sp-2)}
+.doc-list{list-style:none;margin:0;padding:0;display:grid}
+.doc-row{display:flex;gap:var(--sp-3);align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:var(--r-sm);
+  padding:var(--sp-2);color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.doc-row:hover{background:var(--hover)}
+.doc-row>.doc-ico{flex:none;margin-top:2px;color:var(--muted)}
+.doc-txt{display:grid;gap:2px;min-width:0}
+.doc-t{color:var(--ink);font-weight:var(--fw-medium);overflow-wrap:anywhere}
+.doc-m{color:var(--muted);font-size:var(--fs-2)}
+.doc-snip{color:var(--ink2);font-size:var(--fs-2);overflow-wrap:anywhere}
+/* the catalogue on the list (documents 3, #1401; documents.js): the views above the facets (the Inbox, every document),
+   a row's checkbox before it and its Mark filed after it (owners and editors), its tags' chips and "In the Inbox" */
+.doc-views{display:grid;gap:var(--sp-1)}
+.doc-view{text-align:left;background:none;border:1px solid transparent;border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-2);
+  color:var(--ink);font:inherit;font-size:var(--fs-3);cursor:pointer;min-height:32px;overflow-wrap:anywhere}
+.doc-view:hover{background:var(--hover)}
+.doc-view[aria-pressed=true]{background:var(--hover);border-color:var(--ring);font-weight:var(--fw-semibold)}
+.doc-list>li>.doc-row{flex:1 1 auto;min-width:0}
+.doc-pick{flex:none;width:24px;height:24px;margin:var(--sp-2) 0 0 var(--sp-1)}   /* (24 px on every pointer: WCAG 2.5.8's target size) */
+.doc-file{flex:none;align-self:center;margin:0}
+.doc-file[aria-busy=true]{cursor:progress}
+.doc-list .doc-tags{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.doc-inbox{justify-self:start;padding:0 var(--sp-2);border:1px solid var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
+/* (documents 3b, #1766) a document whose links are all gone: "Not linked to any record", as "In the Inbox", its edge dashed */
+.doc-unlinked{justify-self:start;padding:0 var(--sp-2);border:1px dashed var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
+@media (max-width:640px),(pointer:coarse){ .doc-view{min-height:44px} }
+/* (documents 4, #1402) an Inbox row's suggestions from its text, on a line of their own under the row: what's suggested,
+   then Use these and Not these (owners and editors), the buttons wrapping under the words on a narrow screen */
+.doc-list>li:has(>.doc-suggest){flex-wrap:wrap}
+.doc-suggest{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:0;padding:0 var(--sp-2) var(--sp-2);
+  color:var(--ink2);font-size:var(--fs-2)}
+.doc-suggest>span{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+/* the bulk bar (documents 3, #1401; doc-bulk.js): over the list while documents are chosen, its count then its
+   controls, wrapping on a narrow screen; From…'s small form and what the server refused under it */
+.doc-bulk{display:grid;gap:var(--sp-2);margin:0 0 var(--sp-2);padding:var(--sp-2);border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised)}
+.doc-bulk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.doc-bulk-bar[aria-busy=true]{cursor:progress}
+.doc-bulk-n{font-weight:var(--fw-semibold);font-size:var(--fs-3);margin-right:var(--sp-2)}
+.doc-bulk-menu[hidden]{display:none}
+.doc-bulk-tag{display:flex;align-items:center}
+.doc-bulk-from{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2)}
+.doc-bulk-from[hidden]{display:none}
+.doc-bulk-msg{margin:0}
+.doc-bulk-msg:empty{display:none}
+@media (max-width:640px),(pointer:coarse){ .doc-bulk-bar .btn{min-height:44px} }
+@media (forced-colors:active){ .doc-view[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px} }
+/* the page's head and Add documents (documents 2, #1400; doc-add.js): the files listed in order, each moved or taken out
+   by its own buttons (a finger's 44 px on a phone), how to add them, and what the server refused, said in the dialog */
+.doc-head{display:flex;justify-content:flex-end;margin-bottom:var(--sp-3)}
+/* a document's Details in its drawer (documents 3, #1401; doc-details.js): the list, and the form Edit opens under it.
+   A tag's chip is its name on one of the twelve grounds (tokens.css --tag-N), with an edge in --field-line, 3:1 on the
+   card, since the palest grounds barely stand off white; in forced colours the system's edge and text, no ground */
+.doc-cat{margin:0 0 var(--sp-3);font-size:var(--fs-3)}
+.doc-cat>.btns{margin:0 0 var(--sp-2)}
+.doc-cat .doc-note{white-space:pre-line}
+.doc-cat .doc-ruled-line{display:block;overflow-wrap:anywhere}   /* (documents 4, #1402) "Set by a rule": a line each */
+.doc-cat .doc-filed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.doc-cat .doc-tags{margin:var(--sp-2) 0;padding:0;border:0;min-width:0}
+.doc-cat .tag-picks{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);margin-bottom:var(--sp-2)}
+.doc-cat .tag-new{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--sp-2)}
+.doc-cat .tag-new[hidden]{display:none}
+/* (these rules' comment is in app.css, with the first of them) */
+.link-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);padding:var(--sp-1) 0;min-width:0}
+.link-open{flex:1 1 12rem;min-width:0;text-align:left;background:none;border:0;border-radius:var(--r-sm);padding:var(--sp-1);
+  color:var(--accent);font:inherit;cursor:pointer;min-height:32px;overflow-wrap:anywhere;text-decoration:underline}
+.link-open:hover{background:var(--hover)}
+.link-t{flex:1 1 12rem;min-width:0;padding:var(--sp-1);overflow-wrap:anywhere}
+.link-from,.link-here,.link-gone{padding:0 var(--sp-2);border:1px solid var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
+.link-gone{border-style:dashed}
+.link-un{margin:0}
+.rec-pick-dlg{width:min(36rem,calc(100vw - 2 * var(--sp-3)))}
+.rec-pick-find{display:flex;flex-direction:column;gap:var(--sp-1)}
+.rec-pick-find[hidden]{display:none}
+.rec-pick-how{border:0;margin:0 0 var(--sp-2);padding:0;display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-4)}
+.rec-pick{max-height:50vh;overflow-y:auto;margin:var(--sp-2) 0 0;padding:0;border:0;min-width:0}
+.rec-pick-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);width:100%;
+  border:1px solid transparent;border-radius:var(--r-sm);padding:var(--sp-1) var(--sp-2);color:var(--ink);cursor:pointer;min-height:44px}
+.rec-pick-row:hover{background:var(--hover)}
+.rec-pick-row:has(>input:checked){background:var(--hover);border-color:var(--accent);font-weight:var(--fw-semibold)}
+.rec-pick-row:has(>input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.rec-pick-t{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
+.rec-pick-m{color:var(--muted);font-size:var(--fs-2)}
+.rec-pick-acts{margin-top:var(--sp-3)}
+@media (max-width:640px),(pointer:coarse){ .link-open,.link-un{min-height:44px} }
+@media (forced-colors:active){ .rec-pick-row:has(>input:checked){outline:2px solid Highlight;outline-offset:-2px} }
+.tag-chips{display:inline-flex;flex-wrap:wrap;gap:var(--sp-1)}
+/* (these rules' comment is in app.css, with the first of them) */
+.doc-more{margin-top:var(--sp-3)}
+.doc-more:empty,.doc-empty:empty{display:none}
+.doc-sheet>#docFacets{display:grid}
+/* (these rules' comment is in app.css, with the first of them) */
+@media (max-width:700px){
+  .doc-body{grid-template-columns:minmax(0,1fr)}
+  .doc-src{display:none}
+}
+/* (these rules' comment is in app.css, with the first of them) */
+.scan-from,.scan-fixed{margin:var(--sp-2) 0 0}
+}

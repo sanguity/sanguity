@@ -7408,6 +7408,112 @@ def lazy_ways_in_check(browser, base, cookies, check):
     return errs
 
 
+# (#1321, cold-load 2b) a page's computed styles with sheets added after its own (add: their hrefs, in order): every
+# element's (and its ::before's and ::after's, where they have content) signature read, the sheets added, read again,
+# then each sheet of add switched off to read the properties of those that differ (the first 400; one whose
+# properties then read the same, as a row a content-visibility skips may, isn't one: at most 20 kept); animations
+# ended (an endless one held at its start) before each read. {n: elements read, diffs: ["path: prop: was → now"]}
+STYLES1321_JS = r"""async (add) => {
+  const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const still = async () => {
+    await frames();
+    for (const a of document.getAnimations()) { if (a.effect?.getTiming().iterations === Infinity) { a.pause(); a.currentTime = 0; } else a.finish(); }
+    await frames();
+  };
+  const PSEUDO = ['::before', '::after'];
+  const all = () => [...document.querySelectorAll('*')];
+  const sig = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { const v = s[i] + ':' + s.getPropertyValue(s[i]) + ';';
+    for (let j = 0; j < v.length; j++) { h ^= v.charCodeAt(j); h = Math.imul(h, 16777619); } } return h >>> 0; };
+  const one = e => [sig(getComputedStyle(e)), ...PSEUDO.map(p => { const s = getComputedStyle(e, p); return /^(none|normal)$/.test(s.content) ? 0 : sig(s); })];
+  const path = e => { const bits = []; for (let x = e; x && x.nodeType === 1 && bits.length < 4; x = x.parentElement)
+    bits.unshift(x.localName + (x.id ? '#' + x.id : x.classList.length ? '.' + [...x.classList].slice(0, 2).join('.') : '')); return bits.join('>'); };
+  const props = (e, p) => { const s = getComputedStyle(e, p || null); return Object.fromEntries(Array.from(s, k => [k, s.getPropertyValue(k)])); };
+  await still();
+  const els = all(), was = els.map(one);
+  const links = [];
+  for (const href of add) await new Promise((ok, no) => {
+    const l = el('link', {rel: 'stylesheet', href, onload: ok, onerror: () => no(new Error('no ' + href))});
+    (links.at(-1) || [...document.querySelectorAll('link[rel=stylesheet]')].at(-1)).after(l); links.push(l); });
+  await still();
+  const now = all().filter(e => !links.includes(e));
+  if (now.length !== els.length) { links.forEach(l => l.remove()); return {n: els.length, diffs: [`the page's elements changed: ${els.length} → ${now.length}`]}; }
+  const odd = [];
+  els.forEach((e, i) => { const a = was[i], b = one(e); [0, 1, 2].forEach(k => { if (a[k] !== b[k] && odd.length < 400) odd.push([e, k ? PSEUDO[k - 1] : '']); }); });
+  const after = odd.map(([e, p]) => props(e, p));
+  links.forEach(l => l.disabled = true);
+  await still();
+  const before = odd.map(([e, p]) => props(e, p));
+  links.forEach(l => l.remove());
+  await still();
+  const diffs = odd.map(([e, p], i) => [path(e) + p, Object.keys(after[i]).filter(k => after[i][k] !== before[i][k]).map(k => `${k}: ${before[i][k]} → ${after[i][k]}`)])
+    .filter(([, ks]) => ks.length).slice(0, 20).map(([at, ks]) => at + ': ' + ks.slice(0, 5).join('; '));
+  return {n: els.length, diffs}; }"""
+# (#1321) the states page_sheets_check draws each page in: (label, address, then a script and what it waits for)
+SHEET_STATES = {
+    "index.html": [("Overview", "/?profile=1#overview", None, None)]
+    + [(f"{t}", f"/?profile=1#{t}", None, None) for t in ("timeline", "health", "medications", "documents")]
+    + [(f"Labs, {v}", f"/?profile=1#labs-{v}", None, None) for v in ("chart", "heatmap", "compare", "latest")]
+    + [(f"Costs, {v}", f"/?profile=1#costs{'' if v == 'summary' else '-' + v}", None, None) for v in ("summary", "claims", "paid")]
+    + [("the drawer on a visit", "/?profile=1#timeline", "() => openEvent(EV.find(e => e.k === 'visit' && !e.hidden))",
+        "document.getElementById('drawer').open && document.getElementById('dbody').childElementCount > 0")],
+    "help.html": [("Help", "/help.html", None, None)],
+}
+SHEET_READY = {"index.html": "typeof booted !== 'undefined' && booted && tabsAllIn && typeof EV !== 'undefined' && EV.length > 0"}
+
+
+def page_sheets_check(browser, base, cookies, check):
+    """(#1321, cold-load 2b) each page with a stylesheet of its own (the sheet its markup links after app.css), and Help
+    (a page with none), in each of its states (SHEET_STATES) at 1400 and 375 px, light: every element's computed style
+    unchanged with every other page's sheet added after its own (none of their rules matches here), and again with
+    app.css added after those (none of its own sheet's rules wins by coming after app.css's); each page fetches its own
+    sheet and no other page's, and axe finds nothing serious in its first state. Returns script errors."""
+    errs, seen, diffs, read, fetched, axe, owns = [], [], {}, {}, {}, [], {}
+    sheets = sorted(f for f in os.listdir(os.path.join(ROOT, "www", "css")) if f not in ("tokens.css", "base.css", "app.css", "auth.css", "summary.css"))
+    try:
+        for page, states in SHEET_STATES.items():
+            with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
+                links = re.findall(r'<link rel="stylesheet" href="css/([\w.-]+)">', f.read())
+            own = owns[page] = [s for s in links if s in sheets]
+            others = ["css/" + s for s in sheets if s not in own]
+            for width in (1400, 375):
+                ctx = browser.new_context(viewport={"width": width, "height": 900}, color_scheme="light", bypass_csp=True, service_workers="block")
+                ctx.add_cookies(cookies)
+                pg = ctx.new_page()
+                pg.on("pageerror", lambda e, page=page: errs.append(f"{page}: {e}"))
+                try:
+                    for n, (label, address, how, wait) in enumerate(states):
+                        name = f"{page}, {label}, {width} px"
+                        pg.goto("about:blank")   # (each state from a fresh load: an address with only its # changed isn't one)
+                        pg.goto(base + address)
+                        pg.wait_for_load_state("load")
+                        if page in SHEET_READY:
+                            pg.wait_for_function(SHEET_READY[page], timeout=20000)
+                        if how:
+                            pg.evaluate(how)
+                            pg.wait_for_function(wait, timeout=10000)
+                        if n == 0:
+                            fetched[f"{page}, {width} px"] = sorted({u.split("/css/")[1] for u in pg.evaluate(
+                                "performance.getEntriesByType('resource').map(r => new URL(r.name).pathname)") if "/css/" in u})
+                            if width == 1400:
+                                axe += axe_check(pg, name)[0]
+                        for what, add in (("the other pages' sheets", others), ("app.css again after them", others + ["css/app.css"])):
+                            got = pg.evaluate(STYLES1321_JS, add)
+                            read[f"{name}, {what}"] = got["n"]
+                            if got["diffs"]:
+                                diffs[f"{name}, {what}"] = got["diffs"]
+                finally:
+                    ctx.close()
+    except Exception as e:
+        seen.append(stopped(e))
+    want = sum(len(s) for s in SHEET_STATES.values()) * 4
+    check("page sheets (#1321, cold-load 2b): on each page with one and on Help, in each state at 1400 and 375 px, every element's "
+          "computed style unchanged with every other page's sheet added after its own, and with app.css again after those",
+          not seen and not diffs and len(read) == want and all(n > 50 for n in read.values()), [seen, diffs, read if seen or diffs else len(read)])
+    check("…each page fetches its own sheet and no other page's (#1321)",
+          len(fetched) == 2 * len(SHEET_STATES) and all([s for s in got if s in sheets] == owns[k.split(",")[0]] for k, got in fetched.items()), fetched)
+    check("…axe finds nothing serious on them, each in its first state (#1321)", not axe, axe)
+    return errs
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -53394,6 +53500,8 @@ def main():
             check("…and no script fails on the sign-in page (#1685)", not errs1685, errs1685)
             errs1321 = signin_sheet_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 1) sign-in and setup on auth.css
             check("…and no script fails in signin_sheet_check (#1321)", not errs1321, errs1321)
+            errs1321s = page_sheets_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 2b) each page's own stylesheet
+            check("…and no script fails in page_sheets_check (#1321)", not errs1321s, errs1321s)
 
         except Skip:   # #1029: a part this run leaves out
             pass
