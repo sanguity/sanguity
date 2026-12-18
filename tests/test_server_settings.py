@@ -842,19 +842,25 @@ class SharingPort(unittest.TestCase):
     def test_e2_trusted_proxies_never_a_network_wider_than_a_proxys(self):
         """(request body limits) The sharing port's and the receiver's trusted proxies, in front of ports anyone can
         reach, take no network wider than an IPv4 /8 or an IPv6 /29 (the widest of Cloudflare's published ranges), nor
-        networks that together are one; an IPv4-mapped IPv6 network counts as its IPv4 one, and one holding them all as
-        every IPv4 address. The app's own trusted proxies, behind nginx, keep their rule. A value saved before that
+        networks that together are one, but a private IPv6 network (inside fc00::/7) at any width, as IPv4's 10.0.0.0/8;
+        an IPv4-mapped or NAT64 IPv6 network counts as its IPv4 one, and one holding them all as every IPv4 address. The
+        app's own trusted proxies, behind nginx, keep their rule. A value saved before that
         they don't take now doesn't stop a start: it's left at its default (none), said in the log at each start with
         where to set it again, and the receiver's copy is written without it."""
         for v, words in (("0.0.0.0/7", "can't include 0.0.0.0/7"), ("10.0.0.1, 128.0.0.0/2", "can't include 128.0.0.0/2"),
                          ("2000::/16", "can't include 2000::/16"), ("2a00::/28", "can't include 2a00::/28"),
                          ("::ffff:0.0.0.0/103", "can't include ::ffff:0.0.0.0/103"), ("::/80", "can't include ::/80"),
-                         ("1.0.0.0/8, 0.0.0.0/8", "can't include networks that together make 0.0.0.0/7")):
+                         ("1.0.0.0/8, 0.0.0.0/8", "can't include networks that together make 0.0.0.0/7"),
+                         ("64:ff9b::/96", "can't include 64:ff9b::/96"), ("64:ff9b::/97", "can't include 64:ff9b::/97"),
+                         ("64:ff9b::/64", "can't include 64:ff9b::/64"), ("fc00::/7, fe00::/7", "can't include fe00::/7"),
+                         ("::ffff:0.0.0.0/104, 64:ff9b::100:0/104", "can't include networks that together make 0.0.0.0/7"),
+                         ("fd00::/8, 2a06:98c0::/29, 2a06:98c8::/29", "can't include networks that together make 2a06:98c0::/28")):
             self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies " + words)
             self.refused({"RECEIVER_TRUSTED_PROXIES": v}, "The receiver's trusted proxies " + words)
             self.refused({"SHARING_TRUSTED_PROXIES": v}, "no wider than /8 for IPv4 or /29 for IPv6")
         for v in ("10.0.0.0/8", "172.16.0.0/12, 192.168.0.0/16", "2a06:98c0::/29", "fd12:3456:789a::/48",
-                  "::ffff:10.0.0.0/104", "104.16.0.0/13, 2400:cb00::/32, 10.0.0.2"):
+                  "::ffff:10.0.0.0/104", "104.16.0.0/13, 2400:cb00::/32, 10.0.0.2", "64:ff9b::a00:0/104", "fd00::/8",
+                  "fc00::/7", "fc00::/8, fd00::/8", "10.0.0.5, 172.16.0.0/12, fd00::/8"):
             self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": v, "RECEIVER_TRUSTED_PROXIES": v}).status_code, 200, v)
             self.assertEqual((ss.next_values()["SHARING_TRUSTED_PROXIES"], ss.next_values()["RECEIVER_TRUSTED_PROXIES"]), (v, v))
         self.assertEqual(ss.proxies("0.0.0.0/7, 10.0.0.1"), "0.0.0.0/7, 10.0.0.1", "the app's own keep their rule")
