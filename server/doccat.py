@@ -1072,16 +1072,17 @@ def relink(db, pid, ref, plan, by):
 KEY_MAX = 4000   # a row's key in an export, as export.KEY_MAX
 
 
-def for_export(db, pid):
+def for_export(db, pid, rules=None):
     """(docCatalog, docTags) of data.json: [{key, kind?, keyKind?, from?, tags?, note?, kept?, filed?, suggest?, ruled?}]
     in row order, each row's tags by name (a tag gone left out; none: no "tags"), every row, its record still here or
     not; and [{name, colour}] of the profile's tags, by name. (documents 4, #1402) A row's "ruled" names each rule by its
     place in docRules (docrules.for_export; 0 for one gone) and each tag by name: {"kind"?: [place, value], "from"?:
-    [place, value], "tags"?: [[name, place]]}, an Apply's stamp and before values left out; "suggest" as it is."""
+    [place, value], "tags"?: [[name, place]]}, an Apply's stamp and before values left out; "suggest" as it is. rules:
+    docrules.for_export's, read once by the export for docRules too (so the places are of the list it carries)."""
     from . import docrules
     tag_list = tags(db, pid)
     names = {t["id"]: t["name"] for t in tag_list}
-    places = docrules.for_export(db, pid)[1]
+    places = (rules or docrules.for_export(db, pid))[1]
     cat = []
     for r in db.execute("SELECT key, body FROM doc_catalog WHERE profile_id=? ORDER BY id", (pid,)):
         body = _dec(r["body"])

@@ -82,6 +82,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
         data = json.loads(records.served(db, pid) or b"null")   # a copy of what the page reads, its own to change
     else:
         data = records.assemble(db, pid, raw=True)   # as imported: what loading the export stores again (#589)
+    rules = docrules.for_export(db, pid) if not shown else None   # (documents 4) read once: docRules and the rows' places
     if data is None and not shown:   # nothing imported, but what people wrote or decided still goes (#589)
         own = {k: v for k, v in (("journal", journal.listing(db, pid)), ("reminders", med_reminders.listing(db, pid)),
                                  ("doses", med_log.listing(db, pid)), ("medEntries", medications.listing(db, pid)),
@@ -89,8 +90,8 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
                                  ("costPlans", costplan.plans(db, pid)), ("costBills", costplan.bills(db, pid)),
                                  ("familyEntries", family.listing(db, pid)),
                                  ("insurance", insurance.for_export(db, pid)),
-                                 *zip(("docCatalog", "docTags"), doccat.for_export(db, pid)),   # (#1401)
-                                 ("docRules", docrules.for_export(db, pid)[0]),   # (documents 4, #1402)
+                                 *zip(("docCatalog", "docTags"), doccat.for_export(db, pid, rules)),   # (#1401)
+                                 ("docRules", rules[0]),   # (documents 4, #1402)
                                  ("docLinks", doccat.links_for_export(db, pid)),   # (documents 3b)
                                  ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True)),   # (#1138, #1133)
                                  ("prep", prep)) if v}   # (visit-prep 8)
@@ -101,9 +102,9 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
     if data is not None and not shown and (plans := insurance.for_export(db, pid)):   # (#1137) not records: their own table
         data["insurance"] = plans
     if data is not None and not shown:   # (#1401) the documents' catalogue and tags: their own tables too
-        cat, tag_list = doccat.for_export(db, pid)
+        cat, tag_list = doccat.for_export(db, pid, rules)
         data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list), ("docLinks", doccat.links_for_export(db, pid)),
-                                        ("docRules", docrules.for_export(db, pid)[0])) if v})   # (documents 4, #1402)
+                                        ("docRules", rules[0])) if v})   # (documents 4, #1402)
     if data is not None and not shown and prep:   # (visit-prep 8) their own tables too
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)

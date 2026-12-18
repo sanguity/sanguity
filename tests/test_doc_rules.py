@@ -1280,6 +1280,19 @@ class Exported(RouteCase):
         self.assertGreaterEqual(n["here"], 3)
         self.assertEqual(len(docrules.listing(db, new)), 1)
 
+    def test_the_rules_are_read_once(self):   # the rows' places and docRules from one reading, never two that may differ
+        for pid in (self.pid, prof.create_profile(db, "Robin, rules only (fictional)", owner_id=UID["robin"])):
+            if pid != self.pid:   # (a profile with nothing imported: what people wrote still goes)
+                with dbm.transaction(db):
+                    tid = doccat.make_tag(db, pid, "Insurance (fictional)", 2)["id"]
+                    docrules.make(db, pid, {**RULE, "tags": [tid]}, UID["robin"])
+                    doccat.put(db, pid, "fhir:DocumentReference/rules-only", {"kind": "insurance", "filed": True,
+                                                                                "ruled": {"kind": [1, "insurance"]}}, None)
+            with mock.patch.object(docrules, "for_export", wraps=docrules.for_export) as read:   # weakened: counted, as it is
+                data = export.plan(db, pid)["data"]
+            self.assertEqual(read.call_count, 1, pid)
+            self.assertEqual(len(data["docRules"]), 1, pid)
+
     def test_a_rule_gone_is_place_0(self):
         other = prof.create_profile(db, "Robin, gone (fictional)", owner_id=UID["robin"])
         with dbm.transaction(db):
