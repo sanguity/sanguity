@@ -667,7 +667,9 @@ def _read_envelope(ctx, name, entropy, written=None):
     try:
         blob = ctx.target.read(name)
     except offsite_s3.S3Error as e:
-        if e.said not in (offsite_s3.S3Error.GONE, offsite_s3.S3Error.WRONG_SIZE):
+        if e.said == offsite_s3.S3Error.WRONG_SIZE:
+            return None if written is None else False   # too large to be an envelope: one that doesn't open
+        if e.said != offsite_s3.S3Error.GONE:
             raise
     if written is not None and blob != written:
         return False

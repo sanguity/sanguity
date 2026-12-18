@@ -828,6 +828,19 @@ class Envelope(Base):
         self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], theirs)
         self.assertEqual(r["result"]["envelope"], "sanguity-keys-1.sge", "ours, rewritten in its own place")
 
+    def test_an_object_too_large_to_be_an_envelope_holds_the_lease(self):   # Q5 (b): an envelope that doesn't open
+        configure(self.db, self.fake)
+        names = Pruning.seed(self, range(1, 425, 7))   # copies retention would otherwise delete
+        too_large = b"z" * (offsite_s3.SMALL_MOST + 1)
+        self.fake.put_object("sanguity/sanguity-keys.sge", too_large, at=int(time.time()))
+        Pruning.send_now(self)
+        self.assertIs(json.loads(self.last("upload")["result"])["lease"], True)
+        r = self.last("prune")
+        self.assertEqual((r["state"], r["message"], json.loads(r["result"])["deleted"]), ("done", offsite_jobs.Refused.LEASE, 0))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(Pruning.present(self)[:-1], names)
+        self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], too_large, "never overwritten")
+
     def test_another_writer_with_the_same_phrase_holds_the_lease_and_keeps_its_keys(self):
         t = int(time.time())
         theirs = offsite.seal_envelope(P1, [K9], "other", t - DAY)
