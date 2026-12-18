@@ -494,6 +494,13 @@ function toggleEditor(value, changed, ro, setting) {   // a switch (#259), named
   const input = el("input", {type: "checkbox", role: "switch", id: setting.key, "aria-label": setting.label, checked: value ? "" : null, disabled: ro, onchange: changed});
   return {node: el("label", {class: "check switch"}, input), get: () => input.checked};
 }
+/* (refill 5, #1667) a whole number from the setting's min to its max (meds.refillLead: 1 to 60), named by its heading;
+   empty: none, which the server refuses in its words. (admin-sources.js has its own numberEditor, on settings.html too) */
+function wholeEditor(value, changed, ro, setting) {
+  const input = el("input", {type: "number", step: 1, min: setting.min, max: setting.max, value: value ?? "", disabled: ro, oninput: changed,
+    class: "set-num", id: setting.key, "aria-label": setting.label});
+  return {node: input, get: () => input.value === "" ? null : +input.value};
+}
 /* (household 4, #1669) Profiles on Household: each of your profiles ticked when Household lists it; saves the ones unticked, only yours (an id of a profile you're no longer on goes at the next save); the stored value until a box is touched, so null (the demo left off) isn't a change */
 function profilesEditor(value, changed, ro, st) {
   const left = sgHouseholdLeft(value, ME);
@@ -505,7 +512,7 @@ function profilesEditor(value, changed, ro, st) {
   return {node, get: () => touched ? ME.profiles.filter(p => !node.querySelector(`#household-left-${p.id}`).checked).map(p => p.id) : value};
 }
 const EDITORS = {labs: labsEditor, tiles: tilesEditor, names: namesEditor, rules: rulesEditor, tabs: tabsEditor, theme: themeEditor,
-  milestones: milestonesEditor, choices: choicesEditor, choice: choiceEditor, toggle: toggleEditor, profiles: profilesEditor};
+  milestones: milestonesEditor, choices: choicesEditor, choice: choiceEditor, toggle: toggleEditor, profiles: profilesEditor, number: wholeEditor};
 
 /* ---------------------------------------------------------------- dates and times (#42): each person's own time
    zone and date format (dates.js uses them on every page) */
@@ -793,7 +800,7 @@ const quoted = labels => labels.map((l, i) => (i === 0 ? "" : i === labels.lengt
    card keeps its items and section (sgItems, sgSec), and sgChanged() and sgTidy() for after a save; sgWith, what else
    it was drawn with (drawnWith). A section of a tab's (#1165: Settings → Dashboard's, TAB_OF) is named by it, with a
    link to it. */
-const TAB_OF = {overview: "overview", trends: "labs", health: "health", costs: "costs"};
+const TAB_OF = {overview: "overview", trends: "labs", health: "health", costs: "costs", meds: "medications"};   // (refill 5: Medications')
 const drawnWith = () => JSON.stringify([NICK, RANGE_CFG, LAB_NAMES.length, LAB_SHOWN]);
 function sectionCard(sec, opts = {}) {
   const msg = el("span", {class: "msg set-msg"}); sayIn(msg, opts.note || "", false, {say: !opts.quiet});   // said too (util.js, #209), or by a toast
@@ -1141,9 +1148,9 @@ async function load(note, force, all = false) {
     }
     return sectionCard(sec, {note: said, quiet: !!(note && note.quiet)});
   });
-  // (#1165) Tabs after the other sections of Dashboard (the server's order puts Costs' after it), as the tabs' own last
-  { const tb = cards.findIndex(c => c.id === "sec-tabs"), co = cards.findIndex(c => c.id === "sec-costs");
-    if (tb >= 0 && co > tb) cards.splice(co, 0, ...cards.splice(tb, 1)); }
+  // (#1165) Tabs after the other sections of Dashboard (the server's order puts Costs' and Medications' after it), as the tabs' own last
+  { const tb = cards.findIndex(c => c.id === "sec-tabs"), last = Math.max(...["sec-costs", "sec-meds"].map(id => cards.findIndex(c => c.id === id)));
+    if (tb >= 0 && last > tb) cards.splice(last, 0, ...cards.splice(tb, 1)); }
   // (#1097) Lab name matches (lab-matches.js, its card in the page) between Names and Ranges, as its group lists it
   const lm = $("#labmatches"), at = cards.findIndex(c => c.id === "sec-names");
   if (lm && at >= 0) cards.splice(at + 1, 0, lm);

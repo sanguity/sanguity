@@ -25,7 +25,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, clock, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, stale, supply   # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, export, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, stale, supply   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -648,7 +648,7 @@ class Setting(unittest.TestCase):
         self.assertEqual((supply.LEAD_SETTING, supply.LEAD), ("meds.refillLead", 7))
         d = settings.SETTINGS[supply.LEAD_SETTING]
         self.assertEqual((d.scope, d.section, d.kind, d.default, d.private, d.screen, d.readers, d.records),
-                         ("profile", "meds", "number", supply.LEAD, True, False, None, False))
+                         ("profile", "meds", "number", supply.LEAD, True, True, None, False))   # on the screen since refill 5 (refill 3 Q7; owner OK 2026-12-18)
         self.assertEqual((d.public()["min"], d.public()["max"]), (1, 60))
         self.assertIn(("meds", "Medications", "When a medication's supply is said to be running low."), settings.SECTIONS)
         self.assertEqual([d.clean(v) for v in (1, 60, 14.0)], [1, 60, 14])
@@ -931,6 +931,19 @@ class Routes(unittest.TestCase):
         db = dbm.connect()
         self.addCleanup(db.close)
         self.assertEqual((med_supply.listing(db, self.pid), self.logged()), ([], []), "nothing kept, nothing logged")
+
+
+# ---------------------------------------------------------------- refill 5: the pages (www/js/supply.js)
+
+class Pages(unittest.TestCase):
+    """(refill 5) where supply.js is loaded and what the page's other scripts do with a supply reply."""
+    def read(self, *p):
+        with open(os.path.join(ROOT, *p), encoding="utf-8") as f:
+            return f.read()
+
+    def test_an_import_says_supply_settings_put_back(self):
+        self.assertIn('["supply", ["medication\'s supply settings", "medications\' supply settings"]]', self.read("www", "js", "import-jobs.js"))
+        self.assertIn("supply", export.PARTS)
 
 
 if __name__ == "__main__":

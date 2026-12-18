@@ -1267,11 +1267,11 @@ define("journal.groups", "journal", "Symptom groups", [], _groups_check, kind="g
 
 # ---------------------------------------------------------------- refill running low (#1667, refill 3)
 # How many days before a supply ends its count says it's running low (supply.py; a medication's own lead, med_supply,
-# wins). Its default is supply.LEAD. Sealed, as every private one is. Not on the Settings screen until the Medications
-# page shows supplies (refill 5).
+# wins). Its default is supply.LEAD. Sealed, as every private one is. On Profile → Dashboard → Medications since refill
+# 5, where the Medications page shows supplies.
 section("meds", "Medications", "When a medication's supply is said to be running low.")
 define("meds.refillLead", "meds", "Days before a supply ends to say it's running low", 7,
-       whole(1, 60, "The days before a supply ends"), kind="number", screen=False,
+       whole(1, 60, "The days before a supply ends"), kind="number",
        help="From 1 to 60. A medication with its own number of days uses that instead.")
 
 
