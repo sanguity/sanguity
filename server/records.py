@@ -1141,13 +1141,14 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
-             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": []}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": [], "appeal_provs": {}}
     if data is not None:
         from . import doccat
         made = {}
         links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
         entry["doc_links"] = links
         entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
+        entry["appeal_provs"] = appeals.claim_providers(data)   # (claim appeals 2) who each appeal's claim was from: the feed's words
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
@@ -1221,6 +1222,12 @@ def appeal_list(db, pid):
     """(#1673) The profile's appeals as the records list them (appeals.annotate), from the entry kept; [] when none."""
     e = _entry(db, pid)
     return (e and e["appeals"]) or []
+
+
+def appeal_providers(db, pid):
+    """(claim appeals 2) {appeal id: who its claim was from} (appeals.claim_providers), from the entry kept; {} when none."""
+    e = _entry(db, pid)
+    return (e and e["appeal_provs"]) or {}
 
 
 def served(db, pid):

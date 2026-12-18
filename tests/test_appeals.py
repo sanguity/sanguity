@@ -556,6 +556,38 @@ class Kept(KeptCase):
         self.assertNotIn("Fictional note 1673", r.text)
         self.assertNotIn("AP-1", r.text)
 
+    def test_a_choice_is_kept_and_a_change_keeps_it(self):   # (claim appeals 2) each person's own feed choice, in the body
+        aid = added(self.pid, self.ev["CL-2"], status="sent", filed="2026-04-02")
+        rev = listed(self.pid)[0]["rev"]
+        with dbm.transaction(DB):
+            self.assertTrue(appeals.set_show(DB, self.pid, WHO["lee"], aid, True))
+        got = listed(self.pid)[0]
+        self.assertEqual(got["show_for"], [{"id": UID["lee"], "name": "lee"}])
+        self.assertNotEqual(got["rev"], rev, "a choice rewrites the body: its version moves")
+        self.assertIsNone(got["changed_by"], "a choice is no change of the appeal")
+        rev = got["rev"]
+        with dbm.transaction(DB):
+            self.assertFalse(appeals.set_show(DB, self.pid, WHO["lee"], aid, True), "so already: nothing written")
+        self.assertEqual(listed(self.pid)[0]["rev"], rev)
+        with dbm.transaction(DB):
+            appeals.change(DB, self.pid, WHO["kim"], aid, appeals.check({"claim": appeals.get(DB, self.pid, aid)["claim"], "care": "after",
+                                                                         "status": "sent", "filed": "2026-04-02", "note": "n"}))
+        self.assertEqual(listed(self.pid)[0]["show_for"], [{"id": UID["lee"], "name": "lee"}], "another's change keeps it")
+        self.assertEqual([x.get("show_for") for x in appeals.for_export(DB, self.pid)], [None], "never exported")
+        self.assertNotIn("show_for", appeals.from_export({**appeals.for_export(DB, self.pid)[0], "show_for": [{"id": 1, "name": "x"}]}))
+        with dbm.transaction(DB):
+            self.assertTrue(appeals.set_show(DB, self.pid, WHO["lee"], aid, False))
+        self.assertNotIn("show_for", listed(self.pid)[0])
+        with dbm.transaction(DB), self.assertRaises(appeals.NotHere):
+            appeals.set_show(DB, self.pid, WHO["lee"], 10 ** 6, True)
+
+    def test_who_each_claim_was_from(self):   # (claim appeals 2) the feed's words name it as the page does
+        a = added(self.pid, self.ev["CL-2"], status="sent", filed="2026-04-02")
+        with dbm.transaction(DB):
+            appeals.add(DB, self.pid, WHO["kim"], appeals.check({"claim": "fict:nothing", "care": "after"}))
+        self.assertEqual(appeals.claim_providers(records.assemble(DB, self.pid)), {a: LAKESIDE})
+        self.assertEqual(records.appeal_providers(DB, self.pid), {a: LAKESIDE})
+
 
 # ---------------------------------------------------------------- the routes
 

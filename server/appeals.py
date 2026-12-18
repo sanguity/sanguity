@@ -10,6 +10,8 @@ re-import, annotate); rule, level, status, care, days (rule "other"), outcome (d
 
 One row each in claim_appeals (schema version 75, db.py): the body encrypted; who added or changed it and when, plain.
 The records list them as "appeals" (annotate, at assembly); Export everything carries them with each claim as its key.
+Each person's own choice to show an appeal's words in their own calendar feed is its show_for (#1194, set_show), never
+exported; the feed lists each open appeal on its next date (feed_events, calendar.build).
 """
 import json, re
 from datetime import date
@@ -70,6 +72,11 @@ NEXT_LEAD = {"external": "Ask for external review by", "reconsideration": "Ask f
              "council": "Ask the Appeals Council to review it by", "court": "Ask a federal court to review it by"}
 FILE_BY, DUE_BY = "File by", "Decision due by"
 PLAN_SENDS = "Your plan sends this on to independent review"
+# (claim appeals 2) the calendar feed: each open appeal on its next date, "Sanguity appeal" unless the feed's own person
+# chose its words (#1194, show_for), and only in a full feed (#1570)
+GENERIC = "Sanguity appeal"
+FEED_SAID = {"file": "Appeal file-by date", "decide": "Appeal decision due", "next": "Appeal next-level date"}
+FEED_DESC = "A date from the rule picked for an appeal of a claim. Details are in Sanguity."
 NO_CLAIM = "There's no such claim in this profile's records."
 NO_APPEAL = "There's no such appeal in this profile."
 NO_PREV = "The appeal before this one isn't one Sanguity keeps."
@@ -293,9 +300,37 @@ def add(db, pid, who, body):
 def change(db, pid, who, aid, body):
     """Appeal aid's body replaced by body (check()'d; call inside a transaction)."""
     from . import records
+    was = get(db, pid, aid)
+    if was and was.get("show_for"):   # (claim appeals 2) each person's feed choice is their own (set_show): a change keeps it
+        body = {**body, "show_for": was["show_for"]}
     db.execute("UPDATE claim_appeals SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
                (_enc(body), who["id"], who["username"], dbm.now(), aid, pid))
     records._bump(db, pid)
+
+
+def with_choice(db, pid, who, body, show, others=None, was=None):
+    """(#1194) body with show_for as who's choice for their own feed leaves it (calendar.keep_words_choice): show
+    True or False, who's own; others False, an owner's end of everyone else's. None left: no show_for at all."""
+    b = calendar.keep_words_choice(db, pid, who, {**body, "show": show, **({} if others is None else {"show_others": others})}, was)
+    if not b["show_for"]:
+        b.pop("show_for")
+    return b
+
+
+def set_show(db, pid, who, aid, show, others=None):
+    """(claim appeals 2) who's own choice of whether appeal aid's words show in their own calendar feed (call inside a
+    transaction). Who changed the appeal and when stay as they were. -> True when it changed anything (written, the
+    records' revision moved), False when it was so already; NotHere with no such appeal."""
+    from . import records
+    was = get(db, pid, aid)
+    if was is None:
+        raise NotHere(NO_APPEAL)
+    b = with_choice(db, pid, who, was, show, others, was)
+    if b.get("show_for") == was.get("show_for"):
+        return False
+    db.execute("UPDATE claim_appeals SET body=? WHERE id=? AND profile_id=?", (_enc(b), aid, pid))
+    records._bump(db, pid)
+    return True
 
 
 def remove(db, pid, aid):
@@ -399,10 +434,28 @@ def annotate(db, pid, data):
     data["appeals"] = out
 
 
+def claim_providers(data):
+    """(claim appeals 2, records._entry) {appeal id: who its claim was from}, as the page says it (appeals.js
+    aplProvider): the claim's Costs row's provider, else its details'; none for an appeal whose claim isn't in the
+    records now. Of annotate's data["appeals"]."""
+    costs = {c.get("id"): c for c in data.get("costs") or [] if isinstance(c, dict)}
+    details, out = data.get("details") or {}, {}
+    for a in data.get("appeals") or []:
+        eid = a.get("claim")
+        if eid is None:
+            continue
+        d = details.get(str(eid))
+        p = str((costs.get(eid) or {}).get("prov") or (d.get("provider") if isinstance(d, dict) else "") or "").strip()
+        if p:
+            out[a["id"]] = p
+    return out
+
+
 def for_export(db, pid):
     """The appeals as kept, for Export everything (the records' raw "appeals"): each body with its claim's key, its id
-    (what a document link and a later level's prev name it by) and who wrote it when."""
-    return [{"id": r["id"], **b, "by": r["created_name"], "at": r["created"], "changed": r["changed"],
+    (what a document link and a later level's prev name it by) and who wrote it when; never who chose its words for
+    their feed (show_for: this install's accounts)."""
+    return [{"id": r["id"], **{k: v for k, v in b.items() if k != "show_for"}, "by": r["created_name"], "at": r["created"], "changed": r["changed"],
              "changed_by": r["changed_name"]} for r, b in _rows(db, pid)]
 
 
@@ -410,4 +463,4 @@ def from_export(x):
     """An appeal an export lists (for_export's), as kept here, or ValueError (AppealError is one)."""
     if not isinstance(x, dict):
         raise ValueError("it isn't an object")
-    return check({k: v for k, v in x.items() if k not in ("id", "by", "at", "changed", "changed_by")})
+    return check({k: v for k, v in x.items() if k not in ("id", "by", "at", "changed", "changed_by", "show_for")})
