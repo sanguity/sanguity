@@ -721,14 +721,15 @@ class TemplatesJob(unittest.TestCase):
 
 
 class UpdaterJob(unittest.TestCase):
-    """(#1598, design §7 path 1) The updater job: an install of 9.0.0 with the updater, updated by Update now to 9.0.1,
-    its images from a local registry pinned by digest; the logs when it fails; everything removed after."""
+    """(#1598, design §7 paths 1 and 2) The updater job: an install of 9.0.0 with the updater, updated by Update now to
+    9.0.1, then to a 9.0.2 that stops after migrating, which goes back; its images from a local registry pinned by
+    digest; the logs when it fails; everything removed after."""
 
     def test_path_1(self):
         job = workflow()["jobs"]["updater"]
         self.assertEqual(job["needs"], "changes")
         self.assertEqual(job["if"], "needs.changes.outputs.image == 'true'")
-        self.assertLessEqual(job["timeout-minutes"], 40)
+        self.assertLessEqual(job["timeout-minutes"], 75)   # owner OK 2026-12-18 (updater 4): was 40; path 2 may wait out up's 20 minutes
         runs = [str(st.get("run", "")) for st in job["steps"]]
         self.assertTrue([r for r in runs if re.search(r"docker run -d --name registry .*registry:2@sha256:[0-9a-f]{64}", r)])
         self.assertTrue([r for r in runs if 'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1' in r])
@@ -752,6 +753,29 @@ class UpdaterJob(unittest.TestCase):
         self.assertIn("docker compose down -v", last["run"])
         self.assertIn("docker rm -f registry", last["run"])
         self.assertNotIn("updater", workflow()["jobs"]["check"].get("needs", []), "an image job, as docker and upgrade")
+
+    def test_path_2(self):
+        """(Updater 4) A 9.0.2 whose app stops after its schema step, built in CI only (server/db.py put back after),
+        is gone back from: rolled_back, its table gone, the newest run saying so; each inverted check ends its step."""
+        job = workflow()["jobs"]["updater"]
+        self.assertLessEqual(job["timeout-minutes"], 75)
+        runs = [str(st.get("run", "")) for st in job["steps"]]
+        build = [r for r in runs if 'SCHEMA.append("CREATE TABLE made_by_9_0_2(x INTEGER);")' in r]
+        self.assertEqual(len(build), 1)
+        self.assertIn("git checkout -- docker/update.json compose.release.yaml server/db.py", build[0])
+        self.assertLess(build[0].index("made_by_9_0_2"), build[0].index("build 9.0.2"))
+        self.assertLess(build[0].index("build 9.0.2"), build[0].index("git checkout -- "))
+        self.assertTrue([r for r in runs if 'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.2 --expect rolled_back' in r])
+        checks = [r for r in runs if "made_by_9_0_2'" in r and "rolled_back" in r]
+        self.assertTrue(checks)
+        self.assertIn("is None", checks[0].split("made_by_9_0_2'", 1)[1].splitlines()[0], "absent")
+        self.assertIn("r['state'] == 'rolled_back'", checks[0])
+        inverted = [line.strip() for r in runs for line in r.splitlines() if line.strip().startswith("! ")]
+        self.assertGreaterEqual(len(inverted), 4)
+        for line in inverted:
+            self.assertRegex(line, r"\|\| \{ echo .+; exit 1; \}$")
+        dump = [st for st in job["steps"] if st.get("if") == "failure()"]
+        self.assertIn("updater-path2.log", dump[0]["run"])
 
 
 def release_workflow():

@@ -1191,13 +1191,15 @@ jobs:
           rm -f .env
           (cd "$RUNNER_TEMP/previous" 2>/dev/null && docker compose down -v) || true
 
-  # (#1598) One-click update, the success path (design §7, path 1): an install of 9.0.0 with the updater is updated by
-  # Update now to 9.0.1, its images from a local registry as from ghcr.io (slice 4 adds path 2, the rollback)
+  # (#1598) One-click update (design §7), its images from a local registry as from ghcr.io. Path 1, the success path: an
+  # install of 9.0.0 with the updater is updated by Update now to 9.0.1. Path 2, the rollback (updater 4): then Update
+  # now to a 9.0.2 that stops after migrating goes back to 9.0.1, its files, data and schema as before (75 minutes: its
+  # up may wait out --wait-timeout 1200 before it goes back)
   updater:
     needs: changes
     if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       REG: localhost:5000/sanguity
     steps:
@@ -1208,7 +1210,7 @@ jobs:
       - name: A local registry, in ghcr.io's place
         run: docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373   # registry 2.8.3
 
-      - name: "Sanguity 9.0.0 and 9.0.1, the app's image and the updater's, pushed there (9.0.1's compose file has one line more, so the update replaces it)"
+      - name: "Sanguity 9.0.0, 9.0.1 and 9.0.2, the app's image and the updater's, pushed there (9.0.1's compose file has one line more, so the update replaces it; 9.0.2 stops after migrating)"
         run: |
           set -e
           build() {
@@ -1221,13 +1223,26 @@ jobs:
           sed 's/\${SANGUITY_VERSION:-latest}/\${SANGUITY_VERSION:-9.0.0}/' compose.release.yaml > "$RUNNER_TEMP/compose-9.0.0.yaml"
           echo "# (CI) 9.0.1's compose file: this line more" >> compose.release.yaml
           build 9.0.1
-          git checkout -- docker/update.json compose.release.yaml
-          for i in "$REG" "$REG-updater"; do
-            d=$(docker image inspect --format '{{index .RepoDigests 0}}' "$i:9.0.1" | cut -d@ -f2)
-            echo "${i##*/}" "$d"; test -n "$d"
-            echo "$( [ "$i" = "$REG" ] && echo APP || echo UPD )_DIGEST=$d" >> "$GITHUB_ENV"
+          # (path 2) 9.0.2: one schema step more, then the app stops after migrating; its compose file 9.0.1's, so left
+          cat >> server/db.py <<'EOF'
+
+          # (CI, the updater job's path 2) Sanguity 9.0.2: one schema step more, then the app stops after migrating
+          SCHEMA.append("CREATE TABLE made_by_9_0_2(x INTEGER);")
+          _init_before_9_0_2 = init
+          def init():
+              _init_before_9_0_2()
+              raise SystemExit("(CI) Sanguity 9.0.2 stops after migrating")
+          EOF
+          build 9.0.2
+          git checkout -- docker/update.json compose.release.yaml server/db.py
+          for v in 9.0.1 9.0.2; do
+            for i in "$REG" "$REG-updater"; do
+              d=$(docker image inspect --format '{{index .RepoDigests 0}}' "$i:$v" | cut -d@ -f2)
+              echo "${i##*/}" "$v" "$d"; test -n "$d"
+              echo "$( [ "$i" = "$REG" ] && echo APP || echo UPD )$( [ "$v" = 9.0.2 ] && echo 2 )_DIGEST=$d" >> "$GITHUB_ENV"
+            done
           done
-          docker image rm "$REG:9.0.1" "$REG-updater:9.0.1"   # the update downloads them, as from ghcr.io
+          docker image rm "$REG:9.0.1" "$REG-updater:9.0.1" "$REG:9.0.2" "$REG-updater:9.0.2"   # the update downloads them, as from ghcr.io
 
       - name: An install of 9.0.0 with the updater (COMPOSE_PROFILES=updater); its .env holds a fictional secret
         run: |
@@ -1291,6 +1306,66 @@ jobs:
           assert r['state'] == 'done' and r['from_version'] == '9.0.0' and r['to_version'] == '9.0.1', dict(r)
           assert 'fictional-1598' not in repr(dict(r))"
 
+      - name: Sanguity finds 9.0.2 (path 2), the updater on 9.0.1 ready again
+        run: |
+          cd "$RUNNER_TEMP/install"
+          cp -p .env "$RUNNER_TEMP/env-before-2"; cp -p compose.yaml "$RUNNER_TEMP/compose-before-2"
+          docker compose exec -T app python3 -c "from server import db as dbm; print(dbm.connect().execute('PRAGMA user_version').fetchone()[0])" > "$RUNNER_TEMP/schema-before"
+          ready() { docker compose exec -T app python3 -c "import sys; from server import updater; h = updater.heartbeat(); print(h and (h['ready'], h['why_not'], h['updater'])); sys.exit(0 if h and h['ready'] and h['fresh'] and h['updater'] == '9.0.1' else 1)"; }
+          for i in $(seq 1 60); do ready && break; sleep 5; done; ready
+          docker compose exec -T -e APP="$APP2_DIGEST" -e UPD="$UPD2_DIGEST" app python3 -c "
+          import json, os
+          from server import db as dbm, updates
+          d = dbm.connect()
+          dbm.meta_set(d, updates.META, json.dumps({'checked': dbm.now(), 'latest': '9.0.2', 'url': updates.RELEASES_PAGE + 'tag/v9.0.2',
+                                                   'notes': None, 'digests': {'app': os.environ['APP'], 'updater': os.environ['UPD']}}))"
+
+      - name: Update now to 9.0.2, followed to rolled_back
+        run: |
+          cd "$RUNNER_TEMP/install"
+          docker compose logs -f --no-color updater > "$RUNNER_TEMP/updater-path2.log" 2>&1 &
+          start=$(date +%s)
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.2 --expect rolled_back
+          echo "path 2 took $(( ($(date +%s) - start) / 60 )) minutes"
+
+      - name: "Rolled back (design §7, path 2): 9.0.1, .env and the compose file, the data and the schema as before, sign-in, the updater on 9.0.1, no secret anywhere"
+        run: |
+          cd "$RUNNER_TEMP/install"
+          test "$(docker compose exec -T app printenv SANGUITY_IMAGE_VERSION)" = 9.0.1
+          cmp .env "$RUNNER_TEMP/env-before-2"
+          cmp compose.yaml "$RUNNER_TEMP/compose-before-2"
+          test -f .env.before-update-9.0.1
+          docker compose exec -T -e SCHEMA="$(cat "$RUNNER_TEMP/schema-before")" app python3 -c "
+          import os
+          from server import db as dbm
+          d = dbm.connect()
+          assert d.execute('PRAGMA user_version').fetchone()[0] == int(os.environ['SCHEMA'])
+          assert d.execute(\"SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_2'\").fetchone() is None, 'made_by_9_0_2 is there'
+          r = d.execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()
+          assert r['state'] == 'rolled_back' and r['from_version'] == '9.0.1' and r['to_version'] == '9.0.2', dict(r)
+          assert 'went back to 9.0.1' in r['message'], r['message']
+          assert 'fictional-1598' not in repr(dict(r))
+          n = d.execute(\"SELECT COUNT(*) FROM activity WHERE action='update.rollback'\").fetchone()[0]
+          assert n == 1, n"
+          docker compose exec -T app python3 -m server.manage list | sort | diff "$RUNNER_TEMP/list-before" -
+          ls -d data/before-restore-*
+          test "$(ls -d data/before-restore-* | wc -l)" = 1
+          python3 -c "
+          import glob, sqlite3, sys
+          (folder,) = glob.glob('data/before-restore-*')
+          v = sqlite3.connect(folder + '/sanguity.db').execute('PRAGMA user_version').fetchone()[0]
+          assert v == int(sys.argv[1]) + 1, v" "$(cat "$RUNNER_TEMP/schema-before")"
+          python3 -c "import json; s = json.load(open('data/updater/status.json')); assert s['state'] == 'rolled_back', s['state']"
+          python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --signed-in
+          test "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q updater)")" = "$REG-updater:9.0.1"
+          for i in $(seq 1 30); do [ -z "$(docker ps -aq --filter label=org.sanguity.updater.run)" ] && break; sleep 2; done
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.run)"
+          test -z "$(docker ps -aq --filter label=org.sanguity.updater.check)"
+          grep -q 'updater run [0-9a-f]\{8\}: rolled_back' "$RUNNER_TEMP/updater-path2.log"
+          grep -q "Sanguity 9\.0\.2's app said: .*(CI) Sanguity 9\.0\.2 stops after migrating" "$RUNNER_TEMP/updater-path2.log"
+          ! grep -v "app said: " "$RUNNER_TEMP/updater-path2.log" | grep -q Traceback || { echo "a traceback in the updater's log"; exit 1; }
+          ! sudo grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-path2.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
+
       - name: Show the containers, their logs and the mailbox
         if: failure()
         run: |
@@ -1298,8 +1373,8 @@ jobs:
           cd "$RUNNER_TEMP/install"
           docker compose ps -a; docker ps -a
           docker compose logs --no-color
-          cat "$RUNNER_TEMP/updater-before.log"
-          ls -la data/updater; cat data/updater/status.json data/updater/heartbeat.json
+          cat "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-path2.log"
+          ls -la data data/updater; cat data/updater/status.json data/updater/heartbeat.json
 
       - name: Stop and remove
         if: always()

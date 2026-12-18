@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""(#1598) Update now from outside, as an admin's page does it (check.yml's updater job, design §7 path 1). Stdlib only.
+"""(#1598) Update now from outside, as an admin's page does it (check.yml's updater job, design §7 paths 1 and 2).
+Stdlib only.
 
-  python3 tests/updater_path.py --to 9.0.1 [--base URL]    sign in (docker_smoke.py's account), turn the update check
-                                                           on, see Update now offered, press it for 9.0.1 and follow the
-                                                           run to its end: 0 when it ends done
-  python3 tests/updater_path.py --signed-in [--base URL]   sign in, then /api/me answers
+  python3 tests/updater_path.py --to 9.0.1 [--expect done|rolled_back] [--base URL]
+        sign in (docker_smoke.py's account), turn the update check on, see Update now offered, press it for 9.0.1 and
+        follow the run to its end: 0 when it ends as expected (done unless said: path 2's ends rolled_back)
+  python3 tests/updater_path.py --signed-in [--base URL]
+        sign in, then /api/me answers
 
-Changes carry the X-Sanguity header and this site's Origin, as the pages do. While the app restarts on the new version,
-a refused or reset connection, and nginx's 502 or 503, are waited out.
+Changes carry the X-Sanguity header and this site's Origin, as the pages do. While the app restarts on the new version
+(or the old one again), a refused or reset connection, and nginx's 502 or 503, are waited out; a 401 while following
+(a rollback's restore signs everyone out) is answered by signing in again.
 """
 import argparse, http.cookiejar, json, os, sys, time, urllib.error, urllib.request
 
@@ -15,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from docker_smoke import USER, PW, fetch, _wait_for  # noqa: E402
 
-FOLLOW = 25 * 60   # seconds the run is followed at most (the runner's own limits end it well before)
+FOLLOW = 40 * 60   # seconds the run is followed at most (path 2's up may wait out its 20 minutes, then go back)
 EVERY = 5
 ENDINGS = ("done", "rolled_back", "failed", "cancelled", "stuck")
 UPDATES = "/api/settings/install/updates"
@@ -40,19 +43,26 @@ class Site:
         except ValueError:
             return st, None
 
-    def sign_in(self):
+    def sign_in(self, again=False):
+        """Signed in: True; else, again, False (the caller tries later); else the script stops, saying why."""
         st, got = self.req("/api/login", {"username": USER, "password": PW})
-        if st != 200:
+        if st != 200 and not again:
             sys.exit(f"couldn't sign in ({st})")
+        return st == 200
 
 
-def follow(site, run):
-    """The run, polled every EVERY seconds for at most FOLLOW: each new state and stage printed; at its end, 0 for done,
-    else its state and message printed and 1."""
+def follow(site, run, expect="done"):
+    """The run, polled every EVERY seconds for at most FOLLOW: each new state and stage printed; at its end, 0 when it
+    ended as expect says, else its state and message printed and 1."""
     end, said = time.time() + FOLLOW, None
     while time.time() < end:
         try:
             st, got = site.req(UPDATES + "/run")
+            if st == 401:   # (a rollback's restore signs everyone out) signed in again, then asked again
+                print("signed out: signing in again", flush=True)
+                if not site.sign_in(again=True):
+                    time.sleep(EVERY)
+                continue
         except (ConnectionError, urllib.error.URLError):   # the app restarting: waited out
             _wait_for(site.base)
             continue
@@ -67,10 +77,8 @@ def follow(site, run):
             said = (r.get("state"), r.get("stage"))
             print(f"{said[0]}: {said[1] or ''}", flush=True)
         if r.get("run") == run and r.get("state") in ENDINGS:
-            if r["state"] == "done":
-                return 0
             print(f"ended {r['state']}: {r.get('message')}")
-            return 1
+            return 0 if r["state"] == expect else 1
         time.sleep(EVERY)
     print(f"the run didn't end within {FOLLOW // 60} minutes")
     return 1
@@ -82,6 +90,7 @@ def main():
     what = ap.add_mutually_exclusive_group(required=True)
     what.add_argument("--to", help="the version Update now installs")
     what.add_argument("--signed-in", action="store_true")
+    ap.add_argument("--expect", choices=("done", "rolled_back"), default="done", help="how the run must end")
     a = ap.parse_args()
     site = Site(a.base)
     site.sign_in()
@@ -102,7 +111,7 @@ def main():
         print(f"Update now was refused ({st}): {got}")
         return 1
     print(f"run {got['run']}: to {a.to}", flush=True)
-    return follow(site, got["run"])
+    return follow(site, got["run"], a.expect)
 
 
 if __name__ == "__main__":
