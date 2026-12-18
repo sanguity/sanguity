@@ -556,6 +556,47 @@ class Listener(unittest.TestCase):
         self.assertEqual(self.c.request("GET", "/share.html", content=b"x").status_code, 413, "a page takes nothing")
         self.assertEqual(self.c.post("/api/share/view", json={"token": self.link}, headers=H).status_code, 200, "within them")
 
+    def test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere(self):
+        """(sharing-port 3's review) A visitor who sends less of a body than its Content-Length says, then goes, gets
+        nothing and the route never runs, as nginx reads a whole body before passing a request on: else every such
+        request from the internet was an error in the log and in the diagnostic report's recent errors."""
+        import asyncio
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+                 "path": "/api/share/view", "raw_path": b"/api/share/view", "query_string": b"", "root_path": "",
+                 "client": ("203.0.113.5", 50000), "server": ("share.example.test", 80),
+                 "headers": [(b"host", b"share.example.test"), (b"x-sanguity", b"1"), (b"content-type", b"application/json"),
+                             (b"content-length", b"100")]}
+
+        def receiving(*parts):   # each (body, more to come), then the visitor gone
+            left = [{"type": "http.request", "body": b, "more_body": more} for b, more in parts]
+
+            async def receive():
+                return left.pop(0) if left else {"type": "http.disconnect"}
+            return receive
+
+        def ask(app, receive):
+            said, raised = [], []
+
+            async def send(msg):
+                said.append(msg)
+            try:
+                asyncio.run(app(scope, receive, send))
+            except Exception as e:   # what uvicorn logs as "Exception in ASGI application"
+                raised.append(type(e).__name__)
+            return said, raised
+        self.assertEqual(ask(self.app, receiving((b'{"token":"', True), (self.link[:10].encode(), True))), ([], []))
+        seen = []
+
+        async def behind(scope, receive, send):
+            seen.append(await starlette.requests.Request(scope, receive).body())
+            await PlainTextResponse("behind")(scope, receive, send)
+        only = listener.Only(behind, main.app, "https://share.example.test")
+        self.assertEqual(ask(only, receiving((b'{"token":"', True))), ([], []))
+        self.assertEqual(seen, [], "the route never ran")
+        whole = b'{"token":"' + b"z" * 43 + b'"}'
+        said, raised = ask(only, receiving((whole[:9], True), (whole[9:], False)))
+        self.assertEqual((said[0]["status"], raised, seen), (200, [], [whole]), "a whole body reaches it as it was sent")
+
     def test_each_address_gets_120_requests_a_minute(self):
         self.assertEqual([self.c.get("/robots.txt").status_code for _ in range(119)], [200] * 119)   # (setUp's was the 1st)
         for path in ("/robots.txt", "/share.html", "/login.html", "/api/share/view"):
