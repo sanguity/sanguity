@@ -28,7 +28,8 @@
 
    No period bar here: the period is the one every tab shares (core.js), so "every year" set on Documents would move
    the Timeline's and Labs'; the Year facet says which year instead. Offline, only a sentence: documents' files are
-   never kept offline, so a list of them would only lead to errors. Kept for the visit (not saved): docState.
+   never kept offline, so a list of them would only lead to errors. Kept for the visit: docState (saved as a view of
+   one's own by doc-views.js, documents 5).
    Owners and editors add their own from the head's Add documents (doc-add.js, documents 2, #1400).
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
@@ -36,7 +37,7 @@ const DOC_KINDS = {letter: "Letter", report: "Report", imaging: "Imaging", lab: 
   rx: "Prescription", bill: "Bill or statement", insurance: "Insurance", appeal: "Appeal", form: "Form or consent", key: "Key document", other: "Other"};
 const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would cost the tab its element budget)
 const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set(), linked: new Set()},
-  key: false, shown: DOC_PAGE, picked: new Set()};
+  key: false, shown: DOC_PAGE, picked: new Set(), pid: null};   // pid: the profile its tags and Froms are of (documents 5)
 let docList = null;   // {pid, docs} once loaded; {pid, loading: true} on its way; {pid, failed: true}
 let docSeq = 0, docTimer = null, docFound = {pid: null, q: "", snips: new Map()};   // the text search's last answer
 let docUI = null;
@@ -89,7 +90,8 @@ async function docFocusFirst(pid, doc = null) {
 /* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, cat (its
    catalogue: the first record's doc), inbox (added by hand, not filed yet), tags (the ids of the profile's tags it
    has), from, linked (its links to records still here: documents 3b, doc-links.js), suggest (documents 4, #1402: the
-   date, From and title its text suggests, {date?, from?, title?}, while it's in the Inbox; else null), words}] */
+   date, From and title its text suggests, {date?, from?, title?}, while it's in the Inbox; else null), words, ids (its
+   records shown: documents 5, a saved view's card finds it by its text with them)}] */
 function docRows() {
   if (!docList || !docList.docs) return [];
   const out = [], tagOf = new Map((DATA?.docTags || []).map(t => [t.id, t]));
@@ -101,18 +103,33 @@ function docRows() {
     const tags = (Array.isArray(cat.tags) ? cat.tags : []).filter(t => tagOf.has(t)), from = typeof cat.from === "string" ? cat.from : "";
     const linked = (Array.isArray(d.links) ? d.links : []).filter(l => !l.gone).length;
     out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc), cat, inbox: cat.filed === false, tags, from, linked,
-      suggest: docSuggested(cat),
+      suggest: docSuggested(cat), ids: evs.map(x => x.id),
       words: [e.title, DOC_KINDS[kind], source, ...tags.map(t => tagOf.get(t).name), from, typeof cat.note === "string" ? cat.note : ""].join(" ").toLowerCase()});
   }
   return out;
 }
 const docInboxCount = () => docRows().filter(r => r.inbox).length;
 const docFacetsOn = () => Object.values(docState.facets).reduce((n, s) => n + s.size, 0) + (docState.key ? 1 : 0);
-function docPasses(r) {
-  const f = docState.facets;
-  return (docState.view !== "inbox" || r.inbox) && (!f.kind.size || f.kind.has(r.kind)) && (!f.tag.size || r.tags.some(t => f.tag.has(t)))
-    && (!f.from.size || f.from.has(r.from)) && (!f.year.size || f.year.has(r.year)) && (!f.source.size || f.source.has(r.source)) && (!docState.key || r.key)
+function docPasses(r, st = docState) {
+  const f = st.facets;
+  return (st.view !== "inbox" || r.inbox) && (!f.kind.size || f.kind.has(r.kind)) && (!f.tag.size || r.tags.some(t => f.tag.has(t)))
+    && (!f.from.size || f.from.has(r.from)) && (!f.year.size || f.year.has(r.year)) && (!f.source.size || f.source.has(r.source)) && (!st.key || r.key)
     && (!f.linked.has("none") || !r.linked);
+}
+/* (documents 5, #1402) the rows st shows, in its order: its view and facets (docPasses), then its search: every word in
+   a row's words, else hit(r), found in its text (the words around the match, "" for none to show), or undefined. The
+   tab's one rule, and a saved view's card's (doc-views.js docViewFill) */
+function docMatch(all, st, hit) {
+  const words = docWords(st.q.trim()), rows = [];
+  for (const r of all) {
+    if (!docPasses(r, st)) continue;
+    if (!words.length || words.every(w => r.words.includes(w))) { rows.push({...r, snip: null}); continue; }
+    const h = hit(r);
+    if (h != null) rows.push({...r, snip: h || null});
+  }
+  const title = r => (r.e.title || "").toLowerCase();
+  return rows.sort(st.sort === "title" ? (a, b) => title(a).localeCompare(title(b)) || b.e.ts - a.e.ts
+    : st.sort === "old" ? (a, b) => a.e.ts - b.e.ts || a.doc.localeCompare(b.doc) : (a, b) => b.e.ts - a.e.ts || a.doc.localeCompare(b.doc));
 }
 /* the text search: from 3 letters, 300 ms after the last key; its answer kept only for the query and profile it was asked for */
 function docTextSearch() {
@@ -187,6 +204,10 @@ function renderDocuments() {
     return;
   }
   if (!docUI) docBuild();
+  if (docState.pid !== PROFILE.id) {   // (documents 5, #1402) another profile: its tags and Froms aren't this one's
+    if (docState.pid != null) { docState.facets.tag.clear(); docState.facets.from.clear(); }
+    docState.pid = PROFILE.id;
+  }
   if (docUI.q.value !== docState.q) docUI.q.value = docState.q;
   docUI.sort.value = docState.sort;
   docUI.head.hidden = !canEdit();   // (offline it isn't drawn: above)
@@ -197,10 +218,10 @@ function renderDocuments() {
   docDraw();
 }
 /* one facet: a fieldset of labelled checkboxes, each with its count; none drawn with fewer values than least (a Kind
-   or a Year every document shares says nothing; a tag or a From only some have does). pick: a row's value, or its
-   values (its tags); text: a value's words, or a node (a tag's chip) */
+   or a Year every document shares says nothing; a tag or a From only some have does); drawn whenever one of its
+   values is ticked. pick: a row's value, or its values (its tags); text: a value's words, or a node (a tag's chip) */
 function docFacet(name, legend, values, rows, pick, least = 2) {
-  if (values.length < least) return null;
+  if (values.length < least && !values.some(([v]) => docState.facets[name].has(v))) return null;
   const on = docState.facets[name];
   return el("fieldset", {class: "doc-facet"}, el("legend", {text: legend}), ...values.map(([v, text], i) => {
     const id = `docF-${name}-${i}`, n = rows.filter(r => [].concat(pick(r)).includes(v)).length;
@@ -244,29 +265,28 @@ function docDraw() {
   const views = el("div", {class: "doc-views", role: "group", "aria-label": "Documents shown"},
     view("docViewInbox", "inbox", `Inbox (${inboxN})`), view("docViewAll", "all", `All documents (${total})`));
   const tagOf = new Map((DATA.docTags || []).map(t => [t.id, t]));
-  // a facet's value no longer on any document (a tag deleted, a From changed): dropped, so a filter not shown can't
-  // narrow the list or count in Filters (n)
-  const hasTag = new Set(all.flatMap(r => r.tags)), hasFrom = new Set(all.map(r => r.from).filter(Boolean));
-  for (const t of docState.facets.tag) if (!hasTag.has(t)) docState.facets.tag.delete(t);
-  for (const f of docState.facets.from) if (!hasFrom.has(f)) docState.facets.from.delete(f);
-  const tagVals = [...new Set(all.flatMap(r => r.tags))].map(t => tagOf.get(t)).sort((a, b) => a.name.localeCompare(b.name)).map(t => [t.id, docTagChip(t)]);
-  const froms = [...new Set(all.map(r => r.from).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(f => [f, f]);
-  const kinds = Object.keys(DOC_KINDS).filter(k => all.some(r => r.kind === k)).map(k => [k, DOC_KINDS[k]]);
-  const years = [...new Set(all.map(r => r.year))].sort((a, b) => b.localeCompare(a)).map(y => [y, y]);
-  const sources = [...new Set(all.map(r => r.source).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(s => [s, s]);
+  // (documents 5, #1402) a value ticked that no document has now (a tag deleted, a From changed, or a saved view's from
+  // before either) is kept, ticked with (0), so what narrows the list is always shown and a view never widens unseen
+  const on = docState.facets, tagName = t => tagOf.get(t)?.name ?? "";
+  const tagVals = [...new Set([...all.flatMap(r => r.tags), ...on.tag])]
+    .sort((a, b) => (tagOf.has(a) ? 0 : 1) - (tagOf.has(b) ? 0 : 1) || tagName(a).localeCompare(tagName(b)))
+    .map(t => [t, tagOf.has(t) ? docTagChip(tagOf.get(t)) : "Deleted tag"]);
+  const froms = [...new Set([...all.map(r => r.from).filter(Boolean), ...on.from])].sort((a, b) => a.localeCompare(b)).map(f => [f, f]);
+  const kinds = Object.keys(DOC_KINDS).filter(k => on.kind.has(k) || all.some(r => r.kind === k)).map(k => [k, DOC_KINDS[k]]);
+  const years = [...new Set([...all.map(r => r.year), ...on.year])].sort((a, b) => b.localeCompare(a)).map(y => [y, y]);
+  const sources = [...new Set([...all.map(r => r.source).filter(Boolean), ...on.source])].sort((a, b) => a.localeCompare(b)).map(s => [s, s]);
   const keys = all.filter(r => r.key).length;
-  // (documents 3b, #1766) Linked: one choice, "Not linked to any record", while any document is (none left: it's dropped)
+  // (documents 3b, #1766) Linked: one choice, "Not linked to any record", drawn while any document is, or while ticked
   const unlinked = all.filter(r => !r.linked).length;
-  if (!unlinked) docState.facets.linked.clear();
   let linkedBox = null;
-  if (unlinked) {
+  if (unlinked || on.linked.has("none")) {
     const u = el("input", {type: "checkbox", id: "docF-linked-none", checked: docState.facets.linked.has("none") || null});
     u.addEventListener("change", () => { u.checked ? docState.facets.linked.add("none") : docState.facets.linked.delete("none"); docState.shown = DOC_PAGE; keepFocus(docDraw); });
     linkedBox = el("fieldset", {class: "doc-facet"}, el("legend", {text: "Linked"}),
       el("div", {class: "doc-check"}, u, el("label", {for: "docF-linked-none"}, "Not linked to any record", el("span", {class: "muted", text: ` (${unlinked})`}))));
   }
   let keyBox = null;
-  if (keys) {
+  if (keys || docState.key) {   // (documents 5) drawn while ticked too
     const k = el("input", {type: "checkbox", id: "docKeyOnly", checked: docState.key || null});
     k.addEventListener("change", () => { docState.key = k.checked; docState.shown = DOC_PAGE; keepFocus(docDraw); });
     keyBox = el("div", {class: "doc-check doc-key"}, k, el("label", {for: "docKeyOnly"}, "Key documents only", el("span", {class: "muted", text: ` (${keys})`})));
@@ -277,18 +297,9 @@ function docDraw() {
   const nOn = docFacetsOn();
   btn.textContent = nOn ? `Filters (${nOn})` : "Filters";
   // the search: every word in its title, Kind or source; or found in its text (from the server, for this query)
-  const q = docState.q.trim(), words = docWords(q);
+  const q = docState.q.trim();
   const snips = docFound.q === q && docFound.pid === (PROFILE && PROFILE.id) ? docFound.snips : new Map();
-  const rows = [];
-  for (const r of all) {
-    if (!docPasses(r)) continue;
-    const byWords = !words.length || words.every(w => r.words.includes(w));
-    if (byWords) rows.push({...r, snip: null});
-    else if (snips.has(r.doc)) rows.push({...r, snip: snips.get(r.doc)});
-  }
-  const title = r => (r.e.title || "").toLowerCase();
-  rows.sort(docState.sort === "title" ? (a, b) => title(a).localeCompare(title(b)) || b.e.ts - a.e.ts
-    : docState.sort === "old" ? (a, b) => a.e.ts - b.e.ts || a.doc.localeCompare(b.doc) : (a, b) => b.e.ts - a.e.ts || a.doc.localeCompare(b.doc));
+  const rows = docMatch(all, docState, r => snips.get(r.doc));
   count.textContent = rows.length === total && !q && !nOn ? docCount(total) : `${rows.length} of ${docCount(total)}`;
   if (docState.view === "inbox" && !inboxN) {   // nothing waiting: said, whatever else is set
     list.replaceChildren(); count.textContent = "";

@@ -15879,6 +15879,88 @@ def doc_rules_1402_check(check, browser, base, cookies):
     return errs
 
 
+def dv1402_console(page, errs, refusals):
+    """docs1401_console's, but for the refusals the check asks for (refusals["n"] of them: a 409 to PUT …/doc-views, a
+    save made from views changed since in another tab), and Chromium's console line for each, which doesn't say which
+    request it was."""
+    page.on("pageerror", lambda e: errs.append(str(e)))
+
+    def expected(r):
+        if r.status == 409 and refusals["n"] > 0 and r.url.endswith("/doc-views") and r.request.method == "PUT":
+            refusals["n"] -= 1
+            refusals["lines"] += 1
+            return True
+        return False
+
+    def console(m):
+        if m.type != "error":
+            return
+        if refusals["lines"] > 0 and "status of 409" in m.text:
+            refusals["lines"] -= 1
+            return
+        errs.append(f"console error: {m.text}")
+    page.on("console", console)
+    docs_refused(page, errs, expected)
+
+
+# the Documents tab's Tags facet as drawn: [each value's label, its box ticked]
+DV1402_TAGS = """(f => f ? [...f.querySelectorAll('.doc-check')].map(c => [c.querySelector('label').textContent, c.querySelector('input').checked]) : null)
+    ([...document.querySelectorAll('#docFacets fieldset')].find(f => f.querySelector('legend').textContent === 'Tags'))"""
+
+
+def doc_views_1402_check(check, browser, base, cookies):
+    """(documents 5, #1402) Saved views of the Documents tab, and their Overview cards, as the owner whose cookies are
+    given, on a new profile of their own (deleted after) with seven fictional PDFs added and a tag "Dental (fictional)"
+    on six of them. A ticked filter no document has now (a deleted tag) stays ticked, shown with (0), and narrows the
+    list to nothing. Returns script errors."""
+    errs, name, held = [], "Dot 1402 (fictional)", {}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    refusals = {"n": 0, "lines": 0}   # (the 409 asked for below)
+    dv1402_console(page, errs, refusals)
+    js = page.evaluate
+    titles = [f"view letter {i} 1402" for i in range(1, 8)]
+
+    def docs_ready(pg, pid):
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList && !!docList.docs "
+                             "&& !!document.querySelector('#docList .doc-row, #view-documents .doc-empty .empty-state')", timeout=20000)
+    try:
+        pid = docs1401_profile(page, base, name, titles, held)
+        tid = js(f"api('profiles/{pid}/doc-tags', {{method: 'POST', body: JSON.stringify({{name: 'Dental (fictional)', colour: 4}})}}).then(r => r.json()).then(j => j.tag.id)")
+        six = js("docRows().map(r => r.doc).sort().slice(0, 6)")
+        tagged = js(f"api('profiles/{pid}/documents/bulk', {{method: 'POST', body: JSON.stringify({{docs: {json.dumps(six)}, add_tags: [{tid}]}})}}).then(r => r.status)")
+
+        # ---- a tag ticked that the profile no longer has (as a saved view from before its delete would tick it): kept,
+        # ticked, "Deleted tag (0)", and the list narrowed to nothing, never widened unseen
+        undo = js(f"api('profiles/{pid}/doc-tags/{tid}', {{method: 'DELETE'}}).then(r => r.json()).then(j => j.undo)")
+        page.reload()
+        docs_ready(page, pid)
+        js(f"docState.facets.tag.add({tid}); docDraw()")
+        gone = js(f"""[{DV1402_TAGS}, document.getElementById('docCount').textContent, document.querySelector('#view-documents .doc-empty')?.textContent.trim(),
+            document.querySelectorAll('#docList .doc-row').length]""")
+        check("Documents 5 (#1402): a ticked tag the profile no longer has (deleted since) stays ticked in Tags as “Deleted tag (0)”, and the list says "
+              "“0 of 7 documents”, “No documents with these filters.”: what narrows the list is always shown",
+              tagged == 200 and gone[0] == [["Deleted tag (0)", True]] and gone[1] == "0 of 7 documents"
+              and (gone[2] or "").startswith("No documents with these filters.") and gone[3] == 0, [tagged, gone])
+        js("docClear()")
+        back = js(f"api('profiles/{pid}/doc-tags/{tid}/restore', {{method: 'POST', body: JSON.stringify({{undo: {json.dumps(undo)}}})}}).then(r => r.status)")
+        page.reload()
+        docs_ready(page, pid)
+        restored = js(DV1402_TAGS)
+        check("…the tag restored (its Undo), it's back on its six documents, unticked (documents 5, #1402)",
+              back == 201 and restored == [["Dental (fictional) (6)", False]], [back, restored])
+    except Exception as e:
+        check("Saved views of Documents and their Overview cards (documents 5, #1402) ran", False, stopped(e))
+    finally:
+        if held.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
+            try:
+                docs1401_gone(page, base, held["pid"], name)
+            except Exception as e:
+                check("…(documents 5, #1402) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
 DOC_LINKS_ROWS = "[...document.querySelectorAll('#docLinks li')].map(li => [li.querySelector('.link-open, .link-t').textContent, [...li.querySelectorAll('.link-from, .link-here, .link-gone')].map(s => s.textContent), !!li.querySelector('.link-un')])"
 
 
