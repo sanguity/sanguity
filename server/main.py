@@ -109,6 +109,7 @@ def background_workers() -> list:
     return [jobs,
             sync,   # connected sources' scheduled pulls (#91)
             backup_jobs,   # Back up now, scheduled backups and checks (#200)
+            updater,   # (#1598) the one-click update's watcher: the backup before it, its timeouts, finishing it
             notify,   # notifications to the install's own server, once one is set and someone turns them on (#1130)
             directory_update,   # the provider directory's lists, when an admin asks and weekly if turned on (#992)
             ocr]   # scanned documents' text, for finding them (#1129)
@@ -216,6 +217,7 @@ async def lifespan(app):
             from . import insurance   # a card's photo no plan names (#1137): a stop between writing it and saving its row
             insurance.sweep_all(db)
             backup_jobs.recover(db)   # backups and checks a stop interrupted (#200)
+            updater.at_start(db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
             ocr.recover(db)   # a document whose reading a stop interrupted twice: not read again (#1129)
             with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
                 accounts.end_lost_access(db)
