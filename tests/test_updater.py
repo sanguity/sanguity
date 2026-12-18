@@ -1793,6 +1793,72 @@ class EndByHand(unittest.TestCase):
         self.assertIn("1 minute ago", self.refused("--yes"))
         self.unchanged()
 
+    def test_applying_waits_out_the_runners_longest_silence(self):   # (re-review N1)
+        """The runner writes applying, then waits up to 20 minutes for the new version (design §5.3 step 4: up --wait
+        --wait-timeout 1200), writing nothing: once it applies or rolls back, 30 minutes, not 15."""
+        for state in ("applying", "rolling_back"):
+            with self.subTest(state):
+                reset()
+                self.stuck(state=state, quiet=25 * 60)
+                said = self.refused("--yes")
+                self.assertIn("25 minutes ago", said)
+                self.assertIn("30 minutes", said)
+                self.unchanged(state)
+        reset()
+        self.stuck(quiet=31 * 60)
+        self.assertIn("Ended the update", self.end("--yes"))
+
+    def test_before_it_applies_fifteen_minutes_are_enough(self):
+        self.stuck(state="backing_up", quiet=16 * 60)   # the backup handed over 16 minutes ago, not taken
+        self.assertIn("Ended the update", self.end("--yes"))
+
+    def test_started_json_is_a_sign_of_life(self):   # (re-review N1) the new version started on it 10 minutes ago
+        self.stuck(quiet=3600)
+        put("started.json", {**read("started.json"), "at": self.T - 600})
+        self.assertIn("10 minutes ago", self.refused("--yes"))
+        self.unchanged()
+        self.assertTrue(os.path.exists(box("started.json")), "left for the runner's verify step")
+
+    def test_refuses_with_a_sign_it_cant_read(self):   # (re-review N1) never skipped
+        self.stuck(quiet=3600)
+        status(R, "applying", at=self.T - 60)
+        os.chmod(box("status.json"), 0)   # a runner that didn't hand it to the app's user
+        said = self.refused("--yes")
+        self.assertIn("status.json", said)
+        self.assertIn("not one Sanguity reads", said)
+        self.unchanged()
+        os.chmod(box("status.json"), 0o600)
+        put("status.json", {"protocol": 1, "id": R, "state": "applying", "at": self.T - 60, "progress": 40})
+        self.assertIn("not one Sanguity reads", self.refused("--yes"), "a key protocol 1 hasn't")
+        self.unchanged()
+        status(R, "applying", at=self.T - 3600)
+        os.chmod(box("started.json"), 0)
+        self.assertIn("started.json", self.refused("--yes"))
+        self.unchanged()
+
+    def test_refuses_without_the_folder(self):   # (re-review N1) moved away: its signs can't be read
+        self.stuck(quiet=600)
+        os.rename(box(), box() + ".elsewhere")
+        self.addCleanup(shutil.rmtree, box() + ".elsewhere", True)
+        said = self.refused("--yes")
+        self.assertIn("isn't there", said)
+        self.assertEqual(self.db.execute("SELECT state FROM update_runs").fetchone()[0], "applying")
+        self.assertIsNotNone(dbm.meta_get(self.db, "update.freeze"))
+
+    def test_a_time_ahead_of_the_clock_is_left_out_and_said(self):   # (re-review N1) never blocking for good
+        self.stuck(quiet=3600)
+        status(R, "applying", at=(self.T - 3600) * 1000)   # milliseconds: far ahead, read as seconds
+        said = self.end("--yes")
+        self.assertIn("ahead of this server's clock", said)
+        self.assertIn("status.json", said)
+        self.assertIn("Ended the update", said)
+
+    def test_a_time_just_ahead_still_counts(self):   # (another clock a little ahead: within a minute, it's now)
+        self.stuck(quiet=3600)
+        status(R, "applying", at=self.T + 30)
+        self.assertIn("1 minute ago", self.refused("--yes"))
+        self.unchanged()
+
     def test_refuses_with_the_folder_odd(self):
         self.stuck()
         os.chmod(box(), 0o770)

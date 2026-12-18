@@ -970,18 +970,35 @@ def at_start(db, now=None):
 # ---------------------------------------------------------------- the way out by hand (review I3): server.manage update --end
 
 ENDED_BY_HAND = "Ended by hand from the command line."
-STILL_AT_WORK = ("This update last showed a sign of life {ago} ago (asked for, written about by the updater, or its backup "
-                 "handed over), so the updater's runner may still be at work on it: ending it now could leave Sanguity "
-                 "half updated. Wait until 15 minutes pass without one, then try again. To tell: in the updater's folder (DATA_DIR/updater), status.json's \"at\" is when the updater "
-                 "last wrote about the update (seconds since 1970), and taken.json is there once its runner took the "
-                 "backup; the updater's own log says what it's doing.")
+QUIET = SILENT   # (to_end) before the runner applies: the app's own timeout for a silent updater (R10)
+# Once it applies or rolls back: longer than the runner's longest designed silence, its wait for the new (or old) version
+# to start, `docker compose up -d --wait --wait-timeout 1200` (design §5.3 step 4: 20 minutes, no status written then).
+QUIET_APPLYING = 1800
+AHEAD = 60   # seconds a sign's time may be ahead of this clock and still count (as heartbeat()'s fresh allows)
+STILL_AT_WORK = ("This update last showed a sign of life {ago} ago ({what}), so the updater's runner may still be at work "
+                 "on it: ending it now could leave Sanguity half updated. Wait until {wait} minutes pass without one "
+                 "({why}), then try again. To tell: in the updater's folder (DATA_DIR/updater), status.json's \"at\" is "
+                 "when the updater last wrote about the update (seconds since 1970), taken.json is there once its runner "
+                 "took the backup, and started.json once a version started on it; the updater's own log says what it's "
+                 "doing.")
+WAIT_WHY = {QUIET: "the time the app itself gives a silent updater",
+            QUIET_APPLYING: "once it applies or goes back: its runner waits up to 20 minutes for a version to start, "
+                            "writing nothing"}
+SIGNS = {"created": "asked for", STATUS: "the updater's status", BACKUP: "the backup handed over",
+         TAKEN: "the runner took the backup", STARTED: "a version started on it"}
+UNREADABLE_SIGN = ("The updater's folder holds {name}, but not one Sanguity reads (its owner, its mode or what it holds), "
+                   "so Sanguity can't tell whether the update is still at work: let the updater write it again, or give "
+                   "it to the app's user (chown) with chmod 600, then try again.")
+FOLDER_MISSING_END = ("The updater's folder (DATA_DIR/updater) isn't there, so Sanguity can't tell whether the update is "
+                      "still at work, nor tell the updater to stand down: if it was moved, put it back; else make it as "
+                      "setup does (a folder of the app's user's, chmod 700), then try again.")
 FOLDER_ODD_END = ("The updater's folder (DATA_DIR/updater) or a file in it isn't as setup makes it (a folder of Sanguity's "
                   "own that nobody else can write, its files Sanguity's), so Sanguity can't tell whether the update is "
                   "still at work, nor clear what it left: give them back to the app's user (chown) with chmod 700 for the "
                   "folder, then try again.")
 ENDED_SAID_START = ("The updater says this update ended ({state}): start the app (or restart it), and it records how, lifting "
                     "the freeze.")
-RUNNER_TOOK = ("The updater's runner took the backup just now, so it's at work: wait until it has been quiet for 15 "
+RUNNER_TOOK = ("The updater's runner took the backup just now, so it's at work: wait until it has been quiet for 30 "
                "minutes, then try again.")
 
 
@@ -990,36 +1007,52 @@ def _ago(seconds):
     return f"{m} minute{'' if m == 1 else 's'}"
 
 
-def _last_sign(r):
-    """When the updater last showed a sign of work on the open run r: the latest of the run's start, its status's time
-    (one naming r, not an ending) and the backup handed over (backup.json or taken.json naming r: when it was handed)."""
-    st = _status_of(r)
-    signs = [r["created"], st["at"] if st and st["state"] not in ENDINGS else 0]
-    for name in (BACKUP, TAKEN):
+def _signs(r, now):
+    """(to_end) The updater's signs of life on the open run r, each (when, what): the run's start, its status (one naming
+    r, not an ending), the backup handed over (backup.json), taken (taken.json) and a version started on it
+    (started.json). Returns (the signs, the names whose time is more than AHEAD ahead of now: left out, never blocking
+    for good). Raises Refused when one is there but isn't one the app reads (never skipped)."""
+    signs, ahead = [(r["created"], "created")], []
+    for name in (STATUS, BACKUP, TAKEN, STARTED):
         doc = _read(name)
-        if doc is not None and doc["id"] == r["run"]:
-            signs.append(doc["at"])
-    return max(signs)
+        if doc is None:
+            if os.path.lexists(os.path.join(folder(), name)):
+                raise Refused(409, UNREADABLE_SIGN.format(name=name))
+            continue
+        if doc["id"] != r["run"] or (name == STATUS and doc["state"] in ENDINGS):
+            continue
+        if doc["at"] > now + AHEAD:
+            ahead.append(name)
+            continue
+        signs.append((doc["at"], name))
+    return signs, ahead
 
 
 def to_end(db, now=None):
-    """(server.manage update --end) The open run that may be ended by hand, or None when none is open; raises Refused
-    while the updater shows a sign of work on it (within SILENT), or while its folder isn't as setup makes it (its
-    signs can't be read, nor what it left cleared), or once the updater has said how it ended (the app records that
-    at its next poll or start, _finish)."""
+    """(server.manage update --end) The open run that may be ended by hand and the signs left out as ahead of this clock
+    ((run, [names])), or None when none is open. Raises Refused (never skipping a case it can't read): while its folder
+    isn't there or isn't as setup makes it, or a sign in it isn't one the app reads; once the updater has said how it
+    ended (the app records that at its next poll or start, _finish); and while the run showed a sign of life within
+    QUIET, or QUIET_APPLYING once it applies or goes back (the runner's longest designed silence)."""
     now = now or dbm.now()
     r = _open(db)
     if r is None:
         return None
-    if _folder_ok() is None and _there():
-        raise Refused(409, FOLDER_ODD_END)
+    if _folder_ok() is None:
+        raise Refused(409, FOLDER_ODD_END if _there() else FOLDER_MISSING_END)
     st = _status_of(r)
     if st and st["state"] in ENDINGS:
         raise Refused(409, ENDED_SAID_START.format(state=st["state"].replace("_", " ")))
-    quiet = now - _last_sign(r)
-    if quiet < SILENT:
-        raise Refused(409, STILL_AT_WORK.format(ago=_ago(quiet)))
-    return r
+    signs, ahead = _signs(r, now)
+    names = {n for _, n in signs}
+    applying = (r["state"] in ("applying", "rolling_back") or bool(names & {TAKEN, STARTED})
+                or bool(st and st["state"] in ("applying", "rolling_back")))
+    wait = QUIET_APPLYING if applying else QUIET
+    at, what = max(signs)
+    if now - at < wait:
+        raise Refused(409, STILL_AT_WORK.format(ago=_ago(max(0, now - at)), what=SIGNS[what], wait=wait // 60,
+                                                why=WAIT_WHY[wait]))
+    return r, ahead
 
 
 def end_by_hand(db, now=None):
@@ -1031,9 +1064,10 @@ def end_by_hand(db, now=None):
     the files cleared, whether cancel.json was written), or None when none is open."""
     with _steps:
         now = now or dbm.now()
-        r = to_end(db, now)
-        if r is None:
+        got = to_end(db, now)
+        if got is None:
             return None
+        r = got[0]
         run, p, told = r["run"], _folder_ok(), False
         if p is not None:
             offered = _names(BACKUP, run)
