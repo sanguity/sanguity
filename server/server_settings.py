@@ -205,13 +205,17 @@ def port_or_off(what, lo=1024, hi=65535):
 
 
 _HOST_NAME = re.compile(r"[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*")
+# (#1339's review) a last label a browser reads as a number (the URL standard's IPv4 parser: digits, octal by a leading
+# 0, or 0x and hex), so the whole host as an IPv4 address its own way: http://134744072 is 8.8.8.8 to it
+_NUMBER_LABEL = re.compile(r"\d+|0x[0-9a-f]*")
 
 
 def sharing_address(v):
     """(#1339) The address people open shared links at: "" (none), or an origin, https://name[:port], with no path,
     query or user info; http:// only for a host on the local network (local_host, notify's rule). The host a name
-    (letters, digits, - and _ between dots) or an address, never anything a browser would read otherwise; given back
-    as the origin it is (lower case, an address as written by ipaddress, no empty port)."""
+    (letters, digits, - and _ between dots, its last label not a number) or an address, an IPv6 one in [] (and
+    nothing else in []), never anything a browser would read otherwise; given back as the origin it is (lower case,
+    an address as written by ipaddress, its brackets kept, no empty port)."""
     if v is None or isinstance(v, str) and not v.strip():
         return ""
     says = ("The sharing address is an address like https://share.example.org: https://, then a name (and a port, if it "
@@ -231,8 +235,9 @@ def sharing_address(v):
         ip = ipaddress.ip_address(host) if "%" not in host else None   # (never a zone: an origin has none)
     except ValueError:
         ip = None
-    if (scheme not in ("http", "https") or not (ip or len(host) <= 253 and _HOST_NAME.fullmatch(host)) or port == 0
-            or u.path not in ("", "/") or "?" in v or "#" in v or any(c.isspace() for c in v)):
+    name = not ip and len(host) <= 253 and _HOST_NAME.fullmatch(host) and not _NUMBER_LABEL.fullmatch(host.rsplit(".", 1)[-1])
+    if (scheme not in ("http", "https") or not (ip or name) or u.netloc.startswith("[") != bool(ip and ip.version == 6)
+            or port == 0 or u.path not in ("", "/") or "?" in v or "#" in v or any(c.isspace() for c in v)):
         raise Refused(says)
     if scheme == "http" and not local_host(host):
         raise Refused(f"“{v[:60]}” would open shared links unencrypted over the internet: use https://. http:// is only "

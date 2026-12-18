@@ -802,6 +802,22 @@ class SharingPort(unittest.TestCase):
         self.assertIn("Not saved: The sharing address is an address like", str(stop.exception.code))
         self.assertEqual(ss.next_values(), {})
 
+    def test_c4_a_host_a_browser_reads_as_another_is_refused(self):
+        """(sharing-port 2's review, M1) A name whose last label is a number (all digits, or 0x and hex) is an address
+        to a browser, read as IPv4 in its own way (http://134744072 opens 8.8.8.8, https://1.2.3 opens 1.2.0.3, octal
+        0177 is 127): refused unless it is an address as written; one in [] is an IPv6 address, kept in its brackets,
+        or refused (https://[v1.x] isn't the name v1.x)."""
+        for v in ("http://134744072", "https://1.2.3", "https://share.123", "http://0x7f000001", "http://0177.0.0.1",
+                  "http://010.0.0.1", "https://a.0x", "https://share.0x1F", "https://[v1.x]", "https://[v1.x]:8443"):
+            with self.assertRaises(ss.Refused, msg=repr(v)):
+                ss.sharing_address(v)
+        for v, want in {"https://203.0.113.9": "https://203.0.113.9", "http://192.168.1.20:8444": "http://192.168.1.20:8444",
+                        "http://[fd00::5]": "http://[fd00::5]", "https://[2001:DB8::1]:8443": "https://[2001:db8::1]:8443",
+                        "https://123share.example.test": "https://123share.example.test", "https://share.test1": "https://share.test1",
+                        "https://0x.example.test": "https://0x.example.test", "http://nas": "http://nas"}.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        self.refused({"SHARING_ADDRESS": "http://134744072"}, "The sharing address is an address like https://share.example.org")
+
     def test_e_trusted_proxies_never_every_address(self):
         for v in ("*", "0.0.0.0/0", "::/0", "0.0.0.0/1, 128.0.0.0/1", "10.0.0.1, *"):
             self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies can't be every address")
