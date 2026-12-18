@@ -1613,9 +1613,10 @@ plain on purpose (`AtRest`).
   `Finish.test_status_for_another_run_is_ignored`, `Finish.test_done_on_the_wrong_version_fails`,
   `Finish.test_messages_are_cleaned`, `Cancel.test_too_late_once_taken`, `Timeouts.test_taken_is_not_a_timeout`,
   `Apply.test_refusals_write_no_request`, `Routes.*`.
-- The freeze: from the backup before updating until the run ends, every write to the API waits (503 with Retry-After
-  and code `updating`, route_policy's mode "updating"), but signing out and proving it's you (and Cancel) go on, and
-  reads go on; writes in flight are waited for (at most 10 minutes, then the run fails and the freeze lifts), and every
+- The freeze: from the backup before updating until the run ends, every write to the API on the app's own port waits
+  (503 with Retry-After and code `updating`, route_policy's mode "updating"), but signing out and proving it's you (and
+  Cancel) go on, and reads go on; share links on the sharing port go on too (its listener's mark wins, R3), what they
+  log kept by a rollback; writes in flight are waited for (at most 10 minutes, then the run fails and the freeze lifts), and every
   background writer pauses where it writes (each thread classified, `updater.PAUSES`, `Pauses.*`). It's kept in meta,
   so a restart keeps it until the run ends; one left by a run that has ended is lifted at start.
 - The backup before updating is an ordinary backup (origin `update`, by "updater"), named in the database before the
