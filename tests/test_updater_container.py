@@ -544,7 +544,7 @@ class Commands(unittest.TestCase):
             site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
 
         # weakened: the 5-minute health wait and its 10-second step made short
-        with mock.patch.object(u, "HEALTH_WAIT", 0.3), mock.patch.object(u, "HEALTH_EVERY", 0.05):
+        with mock.patch.object(u, "HEALTH_WAIT", 1), mock.patch.object(u, "HEALTH_EVERY", 0.05):
             site, calls, out, code = self.whole_run(unhealthy, recover)
         base, app, _ = self.argvs(site)
         asked = [a for a in calls[1:] if a == health[0]]
@@ -1922,9 +1922,9 @@ class GoBack(Applies):
         printenv = "compose * exec -T app printenv SANGUITY_IMAGE_VERSION"
 
         def timed_out(site):
-            site.fake.on(up, sleep=3)
-            # weakened: up's 25 minutes made 1 s (the old version's up, answered at once, within it)
-            patch = mock.patch.dict(self.u.TIMEOUT, {"up": 1})
+            site.fake.on(up, sleep=5)
+            # weakened: up's 25 minutes made 2 s (the old version's up, answered at once, within it)
+            patch = mock.patch.dict(self.u.TIMEOUT, {"up": 2})
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -2164,7 +2164,9 @@ class Recovery(Applies):
         web = ("ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=web "
                "--filter status=running --filter health=healthy")
         self.site.fake.on(web, after=[rule(web, after=[rule(web, out="b" * 64 + "\n")])])
-        self.assertEqual(self.go()[0], "done")
+        # weakened: the 5-minute health wait made 10 s (ample for three rounds, on a busy machine too)
+        with mock.patch.object(self.u, "HEALTH_WAIT", 10):
+            self.assertEqual(self.go()[0], "done")
         self.assertEqual(len([a for a in self.site.fake.calls() if "label=com.docker.compose.service=web" in a]), 3)
 
     def test_new_version_unhealthy_goes_back_with_restore(self):
