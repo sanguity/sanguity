@@ -556,11 +556,11 @@ class Calendar(unittest.TestCase):
         dated = lambda kind: [{"ident": f"{kind}|1", "day": day, "summary": "Sanguity " + kind, "words": None}]   # noqa: E731
         db = dbm.connect()
         try:
-            with mock.patch.object(calendar, "appointments", lambda *a: [bare]), \
-                    mock.patch.object(med_reminders, "feed_events", lambda *a: ([reminder], {})), \
-                    mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")), \
-                    mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")), \
-                    mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal")):   # weakened: one of each kind, fictional, so every description is built here
+            with (mock.patch.object(calendar, "appointments", lambda *a: [bare]),   # weakened: fictional appointment
+                  mock.patch.object(med_reminders, "feed_events", lambda *a: ([reminder], {})),   # weakened: fictional reminder
+                  mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")),   # weakened: fictional follow-up
+                  mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")),   # weakened: fictional request
+                  mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal"))):   # weakened: one of each kind, fictional, so every description is built here
                 for details in ("minimal", "full"):
                     feed = {"profile_id": self.pid, "profile_name": "x", "details": details, "labs": 0, "tz": "UTC",
                             "user_id": self.uid["robin"]}

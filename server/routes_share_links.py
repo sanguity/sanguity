@@ -23,8 +23,9 @@ The view is the one API route that needs no sign-in, so it gives nothing away: a
 expired or revoked, or whose maker is no longer an owner, and on the sharing port (#1339) a link not marked for the
 internet, and a body that isn't JSON, all get the same bare 404. It ignores any cookie the browser sends and sets
 none (nginx strips them before it, too), and it's throttled per address for wrong tokens and per link for every view
-(share_links.throttle). A view through the sharing port is logged with "via": "internet". It's a POST so the token travels in
-the body, never in a URL (ASVS 8.1.3); the usual cross-site check applies, which the share page passes like any.
+(share_links.throttle).
+A view through the sharing port is logged with "via": "internet". It's a POST so the token travels in the body, never
+in a URL (ASVS 8.1.3); the usual cross-site check applies, which the share page passes like any.
 """
 import json
 from typing import List, Optional

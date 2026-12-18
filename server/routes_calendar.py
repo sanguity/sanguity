@@ -111,7 +111,8 @@ def rotate(pid: int, request: Request, body: Optional[RotateIn] = None, s=Depend
 
 @router.patch("/api/profiles/{pid}/calendar")
 def change(pid: int, body: FeedPatch, request: Request, s=Depends(user), db=Depends(get_db)):
-    """How much the feed says, and whether it lists expected labs and medication reminders; the address stays the same."""
+    """How much the feed says, whether it lists expected labs and medication reminders, and (#1339) whether it may be
+    fetched through the sharing port; the address stays the same."""
     need(db, s, pid, "viewer")
     _only_while_sharing(body.internet)
     with dbm.transaction(db):
