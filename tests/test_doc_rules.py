@@ -940,5 +940,154 @@ class Logs(RunCase):
             self.assertNotIn(word, text)
 
 
+
+class Applying(RouteCase):
+    """Apply to existing documents (POST …/{rid}/apply): said first ({dry: true}, nothing written), then applied, logged
+    once, with an Undo of three small fields, signed (#1880), that puts back only what's still as the rule left it."""
+    name = "Robin, applying (fictional)"
+    N, HAVE, MINE = 30, 12, 2   # documents; with the insurer in their text; of those, with a Kind a person set
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        events = [{"id": i, "t": DAY + "T09:00:00", "k": "document", "title": f"Paper {i}", "key": f"fhir:DocumentReference/apply-{i}"}
+                  for i in range(1, cls.N + 1)]
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "apply-set"), events,
+                            {f"paper{i}.pdf": f"%PDF-1.4 fictional paper {i}".encode() for i in range(1, cls.N + 1)}))
+        listed = records.document_list(db, cls.pid)[1]
+        cls.doc = {x["title"]: d for d, x in listed.items()}
+        for i in range(1, cls.HAVE + 1):
+            db.execute("INSERT INTO document_text(doc_id, state, source, tries, at, body) VALUES(?, 'found', 'layer', 1, 0, ?)",
+                       (cls.doc[f"Paper {i}"], crypto.enc(f"Paper {i} from Example Health Plan, fictional")))
+
+    def setUp(self):
+        self.clear_rules()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_catalog WHERE profile_id=?", (self.pid,))
+            for i in range(1, self.MINE + 1):
+                doccat.put(db, self.pid, f"fhir:DocumentReference/apply-{i}", {"kind": "letter", "filed": True}, UID["robin"])
+            records._bump(db, self.pid)
+        self.a = self.make_rule(tags=[self.ins])
+
+    def bodies(self):
+        return {r["key_hash"]: crypto.dec(r["body"]) for r in db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=?", (self.pid,))}
+
+    def apply(self, dry, who="eddie", rid=None):
+        return self.call(who, "POST", f"{self.base}/{rid or self.a}/apply", {"dry": dry})
+
+    def undo(self, u, who="eddie", rid=None):
+        return self.call(who, "POST", f"{self.base}/{rid or self.a}/undo", {"undo": u})
+
+    def docs(self):
+        data = json.loads(records.served(db, self.pid))
+        return {e["title"]: e["doc"] for e in data["events"]}
+
+    def test_dry_counts_and_writes_nothing(self):
+        before, logged = self.bodies(), len(self.logged())
+        r = self.apply(True)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"would": {"docs": 12, "tags": 12, "kind": 10, "from": 12}})
+        self.assertEqual(self.bodies(), before)
+        self.assertEqual(len(self.logged()), logged)
+
+    def test_apply_changes_and_logs_once(self):
+        logged = len(self.logged())
+        with mock.patch.object(records, "_bump", wraps=records._bump) as bumped:   # weakened: counted, as it is
+            r = self.apply(False)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual(got["changed"], 12)
+        self.assertEqual(set(got["undo"]), {"rule", "apply", "sig"})
+        self.assertEqual(got["undo"]["rule"], self.a)
+        self.assertRegex(got["undo"]["apply"], r"^[0-9a-f]{16}$")
+        self.assertRegex(got["undo"]["sig"], r"^[0-9a-f]{64}$")
+        self.assertEqual(bumped.call_count, 1)
+        docs = self.docs()
+        self.assertEqual(sorted(t for t, d in docs.items() if d["tags"] == [self.ins]), sorted(f"Paper {i}" for i in range(1, 13)))
+        self.assertEqual([docs[f"Paper {i}"]["kind"] for i in (1, 2)], ["letter", "letter"], "a person's Kind kept")
+        self.assertEqual({docs[f"Paper {i}"]["kind"] for i in range(3, 13)}, {"insurance"})
+        self.assertEqual({docs[f"Paper {i}"]["from"] for i in range(1, 13)}, {INSURER})
+        self.assertEqual({docs[f"Paper {i}"]["kind"] for i in range(13, 31)}, {"other"}, "the rest as they were")
+        self.assertEqual(docs["Paper 3"]["ruled"], {"kind": self.a, "from": self.a, "tags": {str(self.ins): self.a}})
+        self.assertNotIn("filed", docs["Paper 3"], "never filed")
+        self.assertEqual(self.logged()[logged:], [("documents", {"change": "rule", "count": 12, "apply": True})])
+        r = self.apply(False)   # again: nothing more to change, nothing logged
+        self.assertEqual(r.json()["changed"], 0)
+        self.assertEqual(len(self.logged()), logged + 1)
+
+    def test_undo_restores(self):
+        before = self.bodies()
+        u = self.apply(False).json()["undo"]
+        logged = len(self.logged())
+        r = self.undo(u)
+        self.assertEqual((r.status_code, r.json()), (200, {"restored": 12, "kept": 0}), r.text)
+        self.assertEqual({h: json.loads(b) for h, b in self.bodies().items()}, {h: json.loads(b) for h, b in before.items()},
+                         "every body as before; the rows the Apply made gone")
+        self.assertEqual(self.logged()[logged:], [("documents", {"change": "rule", "count": 12, "undo": True})])
+        r = self.undo(u)   # again: nothing of it left
+        self.assertEqual(r.json(), {"restored": 0, "kept": 0})
+        self.assertEqual(len(self.logged()), logged + 1)
+
+    def test_undo_keeps_what_changed_since(self):
+        u = self.apply(False).json()["undo"]
+        url = f"/api/profiles/{self.pid}/documents/{{}}/details"
+        self.assertEqual(self.call("eddie", "PUT", url.format(self.doc["Paper 1"]), {"tags": []}).status_code, 200)
+        self.assertEqual(self.call("eddie", "PUT", url.format(self.doc["Paper 5"]), {"kind": "report"}).status_code, 200)
+        kept = {t: self.docs()[t] for t in ("Paper 1", "Paper 5")}
+        r = self.undo(u)
+        self.assertEqual(r.json(), {"restored": 10, "kept": 2})
+        docs = self.docs()
+        self.assertEqual({t: docs[t] for t in kept}, kept, "the two changed since left whole, as they are")
+        self.assertEqual((docs["Paper 1"]["tags"], docs["Paper 1"]["from"]), ([], INSURER), "left as the person left it")
+        self.assertEqual((docs["Paper 5"]["kind"], docs["Paper 5"]["tags"], docs["Paper 5"]["from"]), ("report", [self.ins], INSURER))
+        self.assertEqual((docs["Paper 2"]["kind"], docs["Paper 2"]["tags"]), ("letter", []))
+        self.assertNotIn("from", docs["Paper 2"])
+        self.assertEqual((docs["Paper 3"]["kind"], docs["Paper 3"]["tags"]), ("other", []))
+
+    def test_a_forged_undo(self):
+        u = self.apply(False).json()["undo"]
+        b = self.make_rule(words="Another phrase entirely")
+        other = prof.create_profile(db, "Another's (fictional)", owner_id=UID["robin"])
+        flip = lambda c: "0" if c != "0" else "1"   # noqa: E731
+        forged = [{**u, "sig": u["sig"][:-1] + flip(u["sig"][-1])}, {**u, "sig": flip(u["sig"][0]) + u["sig"][1:]},
+                  {**u, "rule": b}, {**u, "apply": "0" * 16}, {**u, "sig": docrules._sign(db, other, self.a, u["apply"])},
+                  {"rule": self.a, "apply": u["apply"]}, {**u, "apply": u["apply"].upper()}, {**u, "sig": ""}, {}]
+        before = self.bodies()
+        for x in forged:
+            r = self.undo(x)
+            self.assertEqual((r.status_code, r.json().get("detail")),
+                             (400, "That Undo isn't the one this rule's Apply gave, so nothing was changed."), x)
+        r = self.undo(u, rid=b)   # the undo of another rule's Apply
+        self.assertEqual((r.status_code, r.json().get("detail")), (400, "That Undo isn't the one this rule's Apply gave, so nothing was changed."))
+        self.assertEqual(self.undo({**u, "sig": "x" * 65}).status_code, 422)
+        self.assertEqual(self.bodies(), before, "nothing written")
+        self.assertEqual(self.undo(u).json(), {"restored": 12, "kept": 0}, "the genuine one still works")
+
+    def test_roles_and_an_off_rule(self):
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.apply(True, who).status_code, want, who)
+            self.assertEqual(self.undo({"rule": self.a, "apply": "0" * 16, "sig": "0" * 64}, who).status_code, want, who)
+        other = prof.create_profile(db, "Stan's, apply (fictional)", owner_id=UID["stan"])
+        with dbm.transaction(db):
+            theirs = docrules.make(db, other, {"words": "fictional", "kind": "letter"}, UID["stan"])
+        for r in (self.apply(True, rid=theirs), self.undo({"rule": theirs, "apply": "0" * 16, "sig": "0" * 64}, rid=theirs)):
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That rule isn't one of this profile's."))
+        self.assertEqual(self.call("eddie", "PUT", f"{self.base}/{self.a}", {"on": False}).status_code, 200)
+        self.assertEqual(self.apply(True).json(), {"would": {"docs": 12, "tags": 12, "kind": 10, "from": 12}}, "an off rule applies")
+        self.assertEqual(self.apply(False).json()["changed"], 12)
+        self.assertEqual(self.call("eddie", "POST", f"{self.base}/{self.a}/apply", {"dry": "yes"}).status_code, 422)
+
+    def test_the_undo_is_small(self):
+        u = self.apply(False).json()["undo"]
+        self.assertLess(len(json.dumps(u)), 200)
+
+    def test_an_earlier_rule_keeps_its_place(self):
+        first = self.make_rule(words="Paper", match="any", kind="bill", tags=[], **{"from": ""})
+        self.call("eddie", "PUT", f"{self.base}/{first}", {"move": "up"})
+        self.call("eddie", "POST", f"{self.base}/{first}/apply", {"dry": False})
+        r = self.apply(True)
+        self.assertEqual(r.json(), {"would": {"docs": 12, "tags": 12, "kind": 0, "from": 12}}, "the Kind is the first rule's")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

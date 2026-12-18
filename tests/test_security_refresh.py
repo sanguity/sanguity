@@ -157,6 +157,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/doc-rules"): (USER, "viewer"),   # documents 4 (#1402): the profile's document rules
     ("POST", "/api/profiles/{pid}/doc-rules"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-rules/{rid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/doc-rules/{rid}"): (USER, "editor"),
+    ("POST", "/api/profiles/{pid}/doc-rules/{rid}/apply"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-rules/{rid}/undo"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/documents/{doc}/links"): (USER, "editor"),   # documents 3b (#1766): a document linked to a record
     ("DELETE", "/api/profiles/{pid}/documents/{doc}/links/{rec_hash}"): (USER, "editor"),   # documents 3b (#1766): and unlinked
     ("GET", "/api/profiles/{pid}/doc-zip"): (USER, "viewer"),   # documents 3 (#1401): several documents as one zip
