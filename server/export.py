@@ -50,7 +50,7 @@ and which import each record came from (they load as one import, "Sanguity data 
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
 from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
-               profiles as prof, records, settings, uploads, visitprep, watch_store)
+               profiles as prof, records, settings, unitchoices, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
 REF = re.compile(r"""(?:src|href)\s*=\s*["']([^"'#?]+)""", re.I)
@@ -151,7 +151,7 @@ def _dec(text):
 
 def _has_corrections(db, pid):
     return any(db.execute(f"SELECT 1 FROM {t} WHERE profile_id=? LIMIT 1", (pid,)).fetchone()
-               for t in ("edits", "same_results", "cost_marks", "labmaps", "look_marks", "csv_maps"))
+               for t in ("edits", "same_results", "cost_marks", "labmaps", "look_marks", "csv_maps", "unit_choices"))
 
 
 def corrections(db, pid, events):
@@ -166,6 +166,7 @@ def corrections(db, pid, events):
       look   [{kind, of, key, other?, value, at, by}]   Waiting for you's answers, each by the key of what it answers
                                              (#1671, lookmarks.for_export)
       columns [{headers, columns, at, by}]   a lab spreadsheet's columns matched by hand (#1671, csvmap.for_export)
+      units  [{test, unit, loinc, choice, to_unit, at, by}]   the unit choices (#1648, unitchoices.for_export)
     events: the records as imported (assemble(raw=True)), which a rule's entries are found in."""
     users = {r["id"]: r["username"] for r in db.execute("SELECT id, username FROM users")}
     out = {"edits": [], "same": [], "marks": []}
@@ -194,7 +195,8 @@ def corrections(db, pid, events):
         out["marks"].append({"key": crypto.dec(r["target_key"]), "value": value, "at": r["at"],
                              "by": users.get(r["created_by"]) or value.get("by")})
     out.update(labmap.for_export(db, pid))   # (#1097)
-    out.update({k: v for k, v in (("look", lookmarks.for_export(db, pid)), ("columns", csvmap.for_export(db, pid))) if v})   # (#1671)
+    out.update({k: v for k, v in (("look", lookmarks.for_export(db, pid)), ("columns", csvmap.for_export(db, pid)),   # (#1671)
+                                  ("units", unitchoices.for_export(db, pid))) if v})   # (#1648)
     return out if any(out.values()) else None
 
 
@@ -372,7 +374,7 @@ no longer need.
 
   data.json          the records as they were imported ({len(included)} documents linked), hidden and merged ones too,
                      with the corrections made to them in Sanguity ("corrections": {len(fixes.get('edits') or [])} edits, {len(fixes.get('same') or [])} same-result
-                     decisions, {len(fixes.get('marks') or [])} Costs marks, {lookmarks.answers(fixes.get('look'))} Waiting for you answers, {len(fixes.get('columns') or [])} spreadsheet column matches), the journal ("journal": {len(got.get('journal') or [])} entries),
+                     decisions, {len(fixes.get('marks') or [])} Costs marks, {lookmarks.answers(fixes.get('look'))} Waiting for you answers, {len(fixes.get('columns') or [])} spreadsheet column matches, {len(fixes.get('units') or [])} unit choices), the journal ("journal": {len(got.get('journal') or [])} entries),
                      the medication log ("doses": {len(got.get('doses') or [])} logged; a phone's are in watch/daily.json) and
                      the medication reminders ("reminders": {len(got.get('reminders') or [])}) and the medications of
                      your own and your changes to those of the records ("medEntries": {len(got.get('medEntries') or [])}),
@@ -660,7 +662,7 @@ def check_parts(data):
 
 def _checked_parts(data):
     """What an export's data.json brings besides its records, checked (#589): {"edits", "same", "marks", "journal",
-    "doses", "reminders", …, "look", "columns" (#1671)}, each a list of what its table keeps, or ValueError saying which one can't be loaded and
+    "doses", "reminders", …, "look", "columns" (#1671), "units" (#1648)}, each a list of what its table keeps, or ValueError saying which one can't be loaded and
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
     out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance", "followups",
@@ -737,6 +739,7 @@ def _checked_parts(data):
                              f"Remove some in the profile it came from, then export it again.")
     out["labmaps"], out["refiled"] = labmap.check_export(data)   # (#1097)
     out["look"], out["columns"] = lookmarks.check_export(data), csvmap.check_export(data)   # (#1671) pure: no database, no pepper
+    out["units"] = unitchoices.check_export(data)   # (#1648) pure
     return out
 
 
@@ -745,7 +748,7 @@ def brings(data):
     "reminders"} with those it has (each the number in the file: what the profile has already is left as it is)."""
     got = check_parts(data)
     out = {"corrections": len(got["edits"]) + len(got["same"]) + len(got["marks"]) + len(got["labmaps"]) + len(got["refiled"])
-                          + len(got["look"]) + len(got["columns"]),
+                          + len(got["look"]) + len(got["columns"]) + len(got["units"]),
            "journal": len(got["journal"]),
            "photos": sum(len(x.get("photos") or []) for x, _ in got["journal"]), "doses": len(got["doses"]),
            "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "supply": len(got["supply"]),
@@ -836,8 +839,10 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     added = labmap.from_export(db, pid, data)
     n["corrections"] += added
     n["here"] += len(got["labmaps"]) - added
-    # (#1671) Waiting for you's answers and the spreadsheet columns matched: by their keys and header rows, hashed here
-    for added, here in (lookmarks.restore(db, pid, got["look"]), csvmap.restore(db, pid, got["columns"])):
+    # (#1671) Waiting for you's answers and the spreadsheet columns matched: by their keys and header rows, hashed here;
+    # (#1648) the unit choices, by test and unit
+    for added, here in (lookmarks.restore(db, pid, got["look"]), csvmap.restore(db, pid, got["columns"]),
+                        unitchoices.restore(db, pid, got["units"])):
         n["corrections"] += added
         n["here"] += here
     marked = {r[0] for r in db.execute("SELECT target FROM cost_marks WHERE profile_id=?", (pid,))}

@@ -601,6 +601,118 @@ class Export(unittest.TestCase):
             finally:
                 db.close()
 
+    def unit_chosen(self, name):
+        """(#1648) A profile of its own with Vitamin D in ng/mL then nmol/L, and Glucose in mg/dL then "mg per dL",
+        answered in Waiting for you: Vitamin D's nmol/L kept apart, "mg per dL" the same unit as mg/dL. (its id, its
+        export)."""
+        src = self.new_profile(name)
+        lab = lambda n, unit, key, t, v, **kw: {"name": n, "unit": unit, "key": key, "panel": "", "txt": [], **kw,   # noqa: E731
+                                                "pts": [[t, v, None, None, "", str(v)]]}
+        db = dbm.connect()
+        try:
+            for x, unit_d, unit_g, t in (("a", "ng/mL", "mg/dL", D(-60) + "T09:00:00"), ("b", "nmol/L", "mg per dL", D(-30) + "T09:00:00")):
+                with dbm.transaction(db):
+                    records.store(db, src, {"events": [], "details": {}, "costs": [], "labs": [
+                        lab("Vitamin D, 25-OH", unit_d, f"{x}:vitd", t, 30 if x == "a" else 75, loinc="1989-3"),
+                        lab("Glucose", unit_g, f"{x}:glu", t, 95 if x == "a" else 92)]}, "upload", fmt="csv")
+        finally:
+            db.close()
+        items = {x["test"]: x for x in self.robin.get(f"/api/profiles/{src}/look").json()["units"]}
+        self.assertEqual(sorted(items), ["Glucose", "Vitamin D, 25-OH"])
+        for test, choice in (("Vitamin D, 25-OH", "apart"), ("Glucose", "alias")):
+            r = self.robin.post(f"/api/profiles/{src}/look/units", json={"ref": items[test]["ref"], "choice": choice}, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+        r = self.robin.get(f"/api/profiles/{src}/export")
+        self.assertEqual(r.status_code, 200)
+        return src, r.content
+
+    def charted_units(self, pid):
+        """Each lab series as served: (name, unit, join, chosen)."""
+        return sorted((s["name"], s["unit"], s.get("join"), (s.get("unitAsk") or {}).get("chosen")) for s in self.data(pid)["labs"])
+
+    def test_unit_choices_go_with_it(self):   # needs-a-look 4 (#1648)
+        """A profile's unit choices (Keep apart, the same unit written another way) come back with its export, loaded
+        either way, by test and unit: nothing asked again, the charts as in the source; loaded again, nothing twice."""
+        src, content = self.unit_chosen("Units 1648 (fictional)")
+        z = zipfile.ZipFile(io.BytesIO(content))
+        data = json.loads(z.read("data.json"))
+        got = sorted(data["corrections"]["units"], key=lambda x: x["test"])
+        self.assertEqual([{k: v for k, v in x.items() if k not in ("at", "by")} for x in got],
+                         [{"test": "Glucose", "unit": "mg per dL", "loinc": units._code({"name": "Glucose"}), "choice": "alias", "to_unit": "mg/dL"},
+                          {"test": "Vitamin D, 25-OH", "unit": "nmol/L", "loinc": "1989-3", "choice": "apart", "to_unit": "ng/mL"}])
+        self.assertTrue(all(isinstance(x["at"], int) and x["by"] == "robin" for x in got))
+        self.assertIn("0 spreadsheet column matches, 2 unit choices", " ".join(z.read("README.txt").decode().split()))
+        want = self.charted_units(src)
+        self.assertIn(("Vitamin D, 25-OH (nmol/L)", "nmol/L", None, "apart"), want)
+        self.assertIn(("Glucose", "mg per dL", ["mg/dL", 1.0], None), want)
+        archive = os.path.join(TMP, "units-1648.zip")
+        with open(archive, "wb") as f:
+            f.write(content)
+        by_command = self.new_profile("Units copy 1648 (fictional)")
+        db = dbm.connect()
+        try:
+            export.import_archive(db, by_command, archive)
+            export.import_archive(db, by_command, archive)   # again: nothing twice
+            with dbm.transaction(db):
+                again = export.restore(db, by_command, data, lambda name: None, [])
+        finally:
+            db.close()
+        self.assertEqual((again["corrections"], again["here"]), (0, 2), "a third time: each one here already")
+        by_upload = self.new_profile("Units upload 1648 (fictional)")
+        db = dbm.connect()
+        try:
+            up = uploads.create(db, by_upload, None)
+            uploads.add_file(db, by_upload, up, "sanguity-export.zip", io.BytesIO(content))
+            uploads.finish(db, by_upload, up)
+        finally:
+            db.close()
+        r = self.robin.post(f"/api/profiles/{by_upload}/uploads/{up}/import", headers=H)
+        jid, end = r.json()["id"], time.time() + 30
+        while time.time() < end:
+            j = self.robin.get(f"/api/profiles/{by_upload}/jobs/{jid}").json()
+            if j["state"] == "preview":
+                self.assertEqual(j.get("restores"), {"corrections": 2}, j)
+                self.robin.post(f"/api/profiles/{by_upload}/jobs/{jid}/confirm", headers=H)
+            elif j["state"] in ("done", "failed", "discarded"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(j["state"], "done", j)
+        for pid in (by_command, by_upload):
+            look_now = self.robin.get(f"/api/profiles/{pid}/look").json()
+            self.assertEqual((look_now["units"], look_now["counts"]["units"], look_now["said"]["n"]), ([], 0, 2), pid)
+            self.assertEqual(self.charted_units(pid), want, pid)
+            db = dbm.connect()
+            try:
+                self.assertEqual([tuple(r) for r in db.execute("SELECT import_id, used FROM unit_choices WHERE profile_id=?", (pid,))],
+                                 [(None, 0), (None, 0)], "no Undo takes them")
+            finally:
+                db.close()
+
+    def test_a_damaged_unit_choice_refuses_the_export_whole(self):   # needs-a-look 4 (#1648)
+        from server import security
+        src, content = self.unit_chosen("Units damaged 1648 (fictional)")
+        z = zipfile.ZipFile(io.BytesIO(content))
+        data = json.loads(z.read("data.json"))
+        with mock.patch.object(security, "_pepper", None):   # weakened: no pepper, as in the importer's sandboxed child
+            self.assertEqual(export.brings(data), {"corrections": 2})
+        data["corrections"]["units"][0]["choice"] = "other"
+        with self.assertRaises(ValueError) as e:
+            export.check_parts(data)
+        self.assertEqual(str(e.exception), "The export's unit choice 1 can't be loaded: its choice isn't one Sanguity keeps.")
+        path = os.path.join(TMP, "bad-1648.zip")
+        with zipfile.ZipFile(path, "w") as out:
+            for name in z.namelist():
+                out.writestr(name, json.dumps(data) if name == "data.json" else z.read(name))
+        pid = self.new_profile("Units refused 1648 (fictional)")
+        db = dbm.connect()
+        try:
+            with self.assertRaisesRegex(ValueError, "unit choice 1 can't be loaded"):
+                export.import_archive(db, pid, path)
+            self.assertIsNone(records.assemble(db, pid))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+        finally:
+            db.close()
+
     def test_a_loaded_exports_match_covers_its_results(self):   # #1549
         """After an Export everything load, a lab name match covers the loaded results it filed: the load is one import
         of the data file's format, so a match (keyed on its importer, "csv") covered none of them: it counted 0 results,
