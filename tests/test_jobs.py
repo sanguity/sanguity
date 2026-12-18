@@ -27,6 +27,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "expo
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
+from server.importers import csv_labs   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -303,6 +304,21 @@ class Jobs(unittest.TestCase):
         self.assertIn("anonymised sample", j["message"])
         self.assertIsNone(j["importer"])
         self.assertEqual(count(self.pid), before)
+
+    def test_a_spreadsheet_nothing_reads_says_what_it_lacks(self):   # #1383
+        before = count(self.pid)
+        for rel, head, lacks in (("lab 1383.csv", "Date,Lab test,Number,Unit", "the result value"),           # two of three
+                                 ("drawn 1383.csv", "Drawn on,Lab test,Number,Unit", "the date or the result value"),
+                                 ("one 1383.csv", "Notes", "the date, the test name or the result value")):   # one column
+            j = self.wait(self.start(self.upload({rel: head + "\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"})))
+            self.assertEqual((j["state"], j["importer"]), ("failed", "csv"), rel)
+            self.assertEqual(j["message"], f"{rel} has no column for {lacks}, so it can't be read as a lab spreadsheet. "
+                                           f"Columns found: {', '.join(head.split(','))}. {csv_labs.NEEDS} Nothing was saved.")
+            self.assertNotIn("didn't recognise", j["message"])
+        self.assertEqual(count(self.pid), before)
+        j = self.wait(self.start(self.upload({"lab 1383.csv": "Date,Lab test,Number,Unit\n2025-03-14,A,1,g/dL\n",
+                                              "photo.jpg": b"\xff\xd8not records"})))   # not spreadsheets alone
+        self.assertEqual((j["state"], j["importer"], j["message"]), ("failed", None, jobs.no_match_message() + " Nothing was saved."))
 
     def test_failures_leave_nothing_behind(self):
         cases = {"raises in parse": ({"boom.txt": "x"}, None),
