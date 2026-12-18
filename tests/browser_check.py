@@ -3846,6 +3846,8 @@ def prep_missing_check(browser, base, cookies, check):
             body: JSON.stringify(body)}).then(r => r.json())"""
         made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [
             {"kind": "upcoming", "date": day(25).isoformat(), "time": "09:00", "title": "Moved-to check 1668m (fictional)",
+             "who": "Dr. Fictional Patel", "where": "Lakeside Clinic (fictional)"},
+            {"kind": "upcoming", "date": day(30).isoformat(), "time": "09:00", "title": "Taken check 1668m (fictional)",
              "who": "Dr. Fictional Patel", "where": "Lakeside Clinic (fictional)"}]}]).get("import_id")
         me = sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
 
@@ -3924,9 +3926,43 @@ def prep_missing_check(browser, base, cookies, check):
         pg.keyboard.press("Enter")
         none = js("""() => { const m = document.querySelector('#dbody .prep-missing .prep-msg');
           return [m.textContent, m.classList.contains('bad'), document.activeElement.matches('#dbody [data-prep-move-to]')]; }""")
+        # (fix round, M2) another member's prep made on the one chosen meanwhile: refused, the select read again without it
+        TAKEN = f"{D(30)} · Taken check 1668m (fictional) · Dr. Fictional Patel"
+        pg.select_option("#dbody [data-prep-move-to]", label=TAKEN)
+        tid = js("document.querySelector('#dbody [data-prep-move-to]').value")
+        sdb.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(1, ?, ?, ?, 1)",
+                    (seal({"appt": {"ident": tid, "t": day(30).isoformat() + "T09:00:00", "title": "Taken check 1668m (fictional)",
+                                    "who": "Dr. Fictional Patel", "where": "Lakeside Clinic (fictional)"}, "visit": None, "done": False}), me, USER))
+        sdb.commit()
+        pg.focus("#dbody [data-prep-move]")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("""(document.querySelector('#dbody .prep-missing .prep-msg')?.textContent || '') === "There's already a visit prep for that appointment." """, timeout=10000)
+        taken = js(f"""() => {{ const m = document.querySelector('#dbody .prep-missing .prep-msg');
+          return [[...document.querySelectorAll('#dbody [data-prep-move-to] option')].some(o => o.textContent === {json8.dumps(TAKEN)}),
+            m.classList.contains('bad'), document.activeElement.matches('#dbody [data-prep-move-to]')]; }}""")
+        check("…(fix round) Move to one another member gave a prep meanwhile: the server's words, marked, the select read again without "
+              "it, focus on the select", taken == [False, True, True], taken)
+        # (fix round, M3) Keep and Remove held while the move is on its way: Keep pressed then closes nothing
+        held = []
+        pg.route(f"**/api/profiles/1/prep/{M}", lambda route: held.append(route) if route.request.method == "PUT" else route.continue_())
+        reqs.clear()
         pg.select_option("#dbody [data-prep-move-to]", label=TO)
         pg.focus("#dbody [data-prep-move]")
         pg.keyboard.press("Enter")
+        for _ in range(100):
+            if held:
+                break
+            pg.wait_for_timeout(50)
+        busy = js("[...document.querySelectorAll('#dbody .prep-missing :is([data-prep-keep], [data-prep-drop], [data-prep-move])')].map(b => b.getAttribute('aria-disabled'))")
+        pg.focus("#dbody [data-prep-keep]")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(300)
+        still = js("drawer.classList.contains('open')")
+        if held:
+            held[0].continue_()
+        pg.unroute(f"**/api/profiles/1/prep/{M}")
+        check("…(fix round) while the move is on its way, Keep as it is, Remove and Move are held (aria-disabled): Keep pressed leaves the "
+              "drawer open, so the move's outcome is said", busy == ["true", "true", "true"] and still, [busy, still, len(held)])
         pg.wait_for_function("document.getElementById('dtitle').textContent === 'Moved-to check 1668m (fictional)'", timeout=10000)
         pg.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
         pg.wait_for_function(f"said1668m.some(t => t.includes({json8.dumps(f'Moved to {D(25)}, Dr. Fictional Patel.')}))", timeout=5000)   # (with “Saving…” within a moment: said together)
@@ -3983,12 +4019,15 @@ def prep_missing_check(browser, base, cookies, check):
         pg.wait_for_function("!drawer.classList.contains('open')", timeout=10000)
         pg.wait_for_function("said1668m.some(t => t.includes('Visit prep removed.'))", timeout=5000)
         gone = [sdb.execute("SELECT COUNT(*) FROM visit_preps WHERE id=?", (R,)).fetchone()[0],
-                js(f"""!!document.querySelector('#ovUpcoming [data-missing="{R}"]')"""), js(f"document.activeElement.matches('#ovUpcoming > .up-row') && document.activeElement.dataset.missing === '{V}'")]
+                js(f"""!!document.querySelector('#ovUpcoming [data-missing="{R}"]')"""), js(f"document.activeElement.matches('#ovUpcoming > .up-row') && document.activeElement.dataset.missing === '{V}'"),
+                js("""(() => { const b = document.activeElement.getBoundingClientRect(), h = document.querySelector('header.topbar')?.getBoundingClientRect();
+                  return b.top >= (h && h.height < innerHeight - 1 ? h.bottom : 0) && b.bottom <= innerHeight; })()""")]
         dels = [re.sub(r"^.*?/api/", "/api/", u) for m, u in reqs if m == "DELETE"]
         check("…Remove asks first (“Remove this visit prep?”, what goes and what's kept); Cancel: nothing sent, focus back on Remove; "
-              "Remove: sent once (DELETE …/prep/<id>), the drawer closed, “Visit prep removed.”, its row gone, focus on the row now in its place (V's)",
+              "Remove: sent once (DELETE …/prep/<id>), the drawer closed, “Visit prep removed.”, its row gone, focus on the row now in its place (V's), "
+              "in sight (fix round, M1)",
               asked == ["Remove this visit prep?", js("PREP_DROP_SAYS")] and back and sent0 == [] and dels == [f"/api/profiles/1/prep/{R}"]
-              and gone == [0, False, True], [asked, back, sent0, dels, gone])
+              and gone == [0, False, True, True], [asked, back, sent0, dels, gone])
         check("…axe finds nothing serious in Remove this visit prep?", not serious, serious)
         left.remove((R, 7))
         # 7. a viewer: the row (a shared item they see), the view read only, Keep as it is alone
