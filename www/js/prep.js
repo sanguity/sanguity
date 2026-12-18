@@ -745,3 +745,40 @@ function prepMovePart(sect, p, msg) {
   return el("div", {class: "prep-move"}, el("label", {for: id, text: "Move to another appointment"}), sel,
     el("button", {class: "btn needs-server", type: "button", "data-prep-move": "", text: "Move", onclick: () => PREP_AT.guard(() => prepMove(sect, p, sel, msg))}));
 }
+/* PUT …/prep/{id} {appt_ident}: once, a second press while it's on its way none; then that appointment's own drawer,
+   its Prepare section holding what was moved. Refused: said on the line (SAME_APPT), or, gone (404), drawn again */
+async function prepMove(sect, p, sel, msg) {
+  if (!sel.value) { sayIn(msg, "Choose an appointment first.", true); sel.focus(); return; }
+  if (sect.dataset.moving) return;
+  const pid = PREP_AT.pid(), at = PREP_AT.now(), ident = sel.value, paint = x => prepMissingDraw(sect, p.id, x);
+  sect.dataset.moving = "1";
+  try {
+    const j = await prepChange(sect, null, msg, "PUT", `/${p.id}`, {appt_ident: ident}, {draw: false, paint, pid});
+    if (!j || PREP_AT.pid() !== pid || at !== PREP_AT.now() || !sect.isConnected) return;
+    const u = upFrom(zToday()).find(x => prepIdent(x) === ident);
+    if (u) { openUpcoming(u); announce(prepMoved(u)); }
+    else paint({focus: "head", say: prepMoved(j.preps?.find(x => x.id === p.id)?.appt || {})});   // (the page's records changed meanwhile)
+  } finally { delete sect.dataset.moving; }
+}
+/* DELETE …/prep/{id}, asked first (no Undo: a prep can't be put back, owner 2026-12-18); the drawer closed once it's
+   gone. Opened from its row, focus goes to the row now in its place in Up next (else Prepare a visit summary): its own
+   row is gone, and a page laid out again as the drawer undocks would otherwise send it to whatever is in sight */
+async function prepDrop(sect, p, msg) {
+  if (sect.dataset.moving) return;
+  if (!await ask({title: "Remove this visit prep?", message: PREP_DROP_SAYS, action: "Remove", danger: true})) return;
+  const pid = PREP_AT.pid(), at = PREP_AT.now(), paint = x => prepMissingDraw(sect, p.id, x);
+  if (sect.dataset.moving || !sect.isConnected) return;   // (pressed twice, both asked: sent once)
+  const from = drawerBack(), rows = () => [...document.querySelectorAll("#ovUpcoming > .up-row, #ovUpEmpty > .up-row")];
+  const place = from?.matches?.(`.up-missing[data-missing="${p.id}"]`) ? rows().indexOf(from) : -1;
+  sect.dataset.moving = "1";
+  try {
+    const j = await prepChange(sect, null, msg, "DELETE", `/${p.id}`, null, {draw: false, paint, pid});
+    if (!j || PREP_AT.pid() !== pid || at !== PREP_AT.now() || !sect.isConnected) return;
+    closeDrawer({force: true});   // (nothing typed in it: the view has no form)
+    if (place >= 0 && !document.activeElement?.closest?.("#ovUpcoming, #ovUpEmpty")) {
+      const r = rows();
+      (r[Math.min(place, r.length - 1)] || document.querySelector("#ovUpcoming > a.btn, #ovUpEmpty > a.btn"))?.focus({preventScroll: true});
+    }
+    announce("Visit prep removed.");
+  } finally { delete sect.dataset.moving; }
+}
