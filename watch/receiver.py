@@ -2239,7 +2239,9 @@ class H(BaseHTTPRequestHandler):
             if body is None:   # it went before its body was all here
                 self.close_connection = True
                 return
-        if refusal(body, signed):   # (#1701) nothing kept of it: nested past 64 levels, not an object, or (signed) not R29's
+        why = refusal(body, signed)   # (#1701) nothing kept of it: nested past 64 levels, not an object, or (signed) not R29's
+        if why:
+            log(f"refused: an upload {why}, from", who)   # (so an owner whose phone shows failures finds why; no words of it)
             return self._send(400)
         try:   # cycle records left out unless this profile turned tracking on, before anything is kept (#183)
             body = cycle.keep(body, cycle_on(slot))

@@ -445,6 +445,32 @@ class Upload(unittest.TestCase):
         self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
         self.assertEqual(self.queued(), [], "nor folded in")
 
+    def test_each_upload_refused_400_is_logged_without_its_words(self):   # #1701
+        """An owner whose phone shows failed uploads finds why in the receiver's log: one line each, saying why and from
+        where, with nothing the upload held."""
+        import contextlib, io
+        word = "fictional-word-1701"
+        sent = [(self.signed_post, '{"source":"health_connect","note":"%s","steps":NaN}' % word),
+                (self.signed_post, '{"protocol":"2.0","source":"health_connect","note":"%s"}' % word),
+                (self.signed_post, '["%s"]' % word),
+                (self.bearer_post, '["%s"]' % word),
+                (self.bearer_post, '{"data":{"metrics":%s"%s"%s}}' % ("[" * 70, word, "]" * 70))]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual([post(text.encode()) for post, text in sent], [400] * len(sent))
+        self.assertEqual(self.queued(), [])
+        lines = [line for line in out.getvalue().splitlines() if "refused:" in line]
+        self.assertEqual(len(lines), len(sent), out.getvalue())
+        for line, why in zip(lines, ("isn't JSON as the Life Dashboard Protocol reads it", "of another major version",
+                                     "isn't JSON as the Life Dashboard Protocol reads it", "nested past 64 levels",
+                                     "nested past 64 levels")):
+            self.assertIn(why, line)
+            self.assertIn("from 127.0.0.1", line)
+            self.assertNotIn(word, line)
+
+    def bearer_post(self, b):
+        return self.post(b, Authorization="Bearer fictional-second-profile-secret")
+
     def test_a_signed_body_read_strictly_isnt_held_while_it_is_read_again(self):   # #1701
         """What the strict parse made of a signed upload (as large as the upload, in memory) is let go before the
         upload is read again to be kept (cycle.keep), so the two are never held at once."""
