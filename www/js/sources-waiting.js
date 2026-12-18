@@ -65,10 +65,12 @@
     dates: {box: $("#lookDates"), title: "Dates that can't be right"},
   };
   for (const s of Object.values(SECTIONS)) { s.list = s.box.querySelector("ul"); s.h = s.box.querySelector("h2"); s.all = false; }
-  // Your answers (needs-a-look 2): drawn as a section is, its summary saying how many; not one of SECTIONS (not waiting)
+  // Your answers (needs-a-look 2): drawn as a section is, its summary's heading saying how many (a heading, so moving
+  // by headings finds it, as Meds' Past medications'); focus on the summary. Not one of SECTIONS (not waiting)
   const SAID = {box: $("#lookSaid"), title: "Your answers", all: false};
   SAID.list = SAID.box.querySelector("ul");
-  SAID.h = SAID.box.querySelector("summary");
+  SAID.h = SAID.box.querySelector("summary>h2");
+  SAID.sum = SAID.box.querySelector("summary");
 
   /* focus after an action in a section: on what's at the item's place now (the next item), else the section's title,
      else the page's (cancel's rule, #490) */
@@ -221,7 +223,7 @@
     await load();
     const b = !SAID.box.hidden && SAID.list.children[at]?.querySelector("button");
     if (b) return b.focus();
-    const h = !SAID.box.hidden ? SAID.h : $("#groupTitle");
+    const h = !SAID.box.hidden ? SAID.sum : $("#groupTitle");
     if (h === $("#groupTitle")) h.tabIndex = -1;
     h.focus();
   }

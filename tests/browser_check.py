@@ -35297,6 +35297,8 @@ def main():
             check("…Your answers (1) lists it with Ask again",
                   said_ok[:2] == ["Your answers (1)", True] and len(said_ok[2]) == 1 and said_ok[2][0][0] == ok_row[1]
                   and said_ok[2][0][1].startswith("Said the date is right") and said_ok[2][0][2] == ["Ask again"], [ok_row, said_ok])
+            said_h = js("[...document.querySelectorAll('#lookSaid > summary > h2')].map(h => h.textContent)")
+            check("…Your answers is a heading, an h2 in its summary, so moving by headings finds it (review M9)", said_h == ["Your answers (1)"], said_h)
             page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
             page.wait_for_function(f"!!document.querySelector('#lookDates li[data-ref=\"{ok_row[0]}\"]') && document.getElementById('lookSaid').hidden", timeout=10000)
             undo_ok = js("[document.querySelector('#lookDates h2').textContent, document.getElementById('lookSaid').hidden]")
