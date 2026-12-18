@@ -303,12 +303,27 @@ class Count(unittest.TestCase):
 
     def test_no_words_of_advice(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
-        self.assertEqual([w for w in supply.WORDS.values() if bad.search(w)], [])
+        self.assertEqual([w for w in [*supply.WORDS.values(), *supply.FEED.values()] if bad.search(w)], [])
 
     def test_it_reads_no_clock(self):   # today is always given (server/clock.py through the caller)
         with open(os.path.join(ROOT, "server", "supply.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertEqual([x for x in ("date.today(", "datetime.now(", "time.time(", "clock.now", "clock.today", "clock.time") if x in src], [])
+
+    def test_the_feeds_day(self):   # refill 6: lead days before the end, or today once they've begun; none past the end
+        e = lambda **k: {"end": "2026-12-20", "lead": 7, "remind": True, "off": False, **k}   # noqa: E731
+        self.assertEqual(supply.remind_day(e(), T), date(2026, 12, 13))
+        self.assertEqual(supply.remind_day(e(lead=3), T), date(2026, 12, 17), "the medication's own days before")
+        self.assertEqual(supply.remind_day(e(end="2026-12-15"), T), T, "its days before begun: today")
+        self.assertEqual(supply.remind_day(e(end="2026-12-10"), T), T, "it ends today")
+        for x in (e(end="2026-12-09"), e(end=None), e(remind=False), e(off=True), e(end="soon")):
+            self.assertIsNone(supply.remind_day(x, T), x)
+
+    def test_the_feeds_words(self):   # refill 6: generic unless Full; Full names it as kept, its end day
+        e = {"name": "Fictorin\u202e 10 mg\ntablet", "end": "2026-12-20"}
+        self.assertEqual(supply.feed_said(e, False), "Sanguity refill")
+        self.assertEqual(supply.feed_said(e, True), "Supply: Fictorin 10 mg tablet, counted to 2026-12-20")
+        self.assertEqual(supply.feed_said({"name": " \u202e ", "end": "2026-12-20"}, True), "Sanguity refill", "no name: the generic words")
 
 
 def ev(i, t, k, title):

@@ -14,7 +14,7 @@ early (an earlier end, or no basis), never late.
 It states a count from the records, never what to do: every sentence it can give is in WORDS, none says a dose is due,
 to take, change or stop one, or to refill. It never reads a clock (today is always an argument, from server/clock.py
 through its caller; a stamp is read through clock.shown), stores nothing and logs nothing. estimate() is its one entry
-for a profile; the rest are the pure steps it is made of.
+for a profile, feed_events() the calendar feed's (refill 6); the rest are the pure steps they are made of.
 """
 import json, math, re
 from datetime import date, timedelta, datetime
@@ -419,3 +419,48 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
             + [d for d in phone_doses if isinstance(d, dict) and medications.med_key(d.get("name")) == key]
         out[key] = count(m, [r for r in lines if isinstance(r, dict) and r.get("med") == key], mine, today, own.get(key), lead)
     return out
+
+
+# ---------------------------------------------------------------- the calendar feed (refill 6)
+
+# A medication's supply with Remind me on, as an all-day event in each calendar feed that lists medication reminders
+# (calendar.build): "Sanguity refill" in every feed, its name and the day its count ends only in a feed its own person
+# set to Full, as a medication reminder's name (#1570); never a dose, an amount or an instruction
+FEED = {"generic": "Sanguity refill",
+        "full": "Supply: {name}, counted to {day}",
+        "desc": "Remind me, set on a medication's supply in Sanguity: its count is running low. Details are in Sanguity."}
+
+
+def remind_day(e, today):
+    """The day a count() is in the calendar feed: lead days before its end, or today once those have begun; None with
+    Remind me off, the count turned off, no end (As needed, not counted) or an end before today. today: a date."""
+    end = _date(e.get("end")) if e.get("remind") and not e.get("off") else None
+    if end is None or end < today:
+        return None
+    lead = e.get("lead")
+    lead = lead if isinstance(lead, int) and not isinstance(lead, bool) and lead >= 0 else LEAD
+    return max(end - timedelta(days=lead), today)
+
+
+def feed_said(e, full):
+    """A count()'s event summary: FEED's generic words, or in a Full feed its name (direction controls left out, spaces
+    one, as med_supply keeps a name) and its end day."""
+    from . import bidi
+    name = " ".join(bidi.strip(str(e.get("name") or "")).split())
+    return FEED["full"].format(name=name, day=e["end"]) if full and name else FEED["generic"]
+
+
+def feed_events(db, pid, full, today):
+    """What the calendar feed lists for the profile's supplies: [{ident, day (a date), summary}], soonest first: each
+    current medication whose settings have Remind me on and whose count ends today or later (remind_day). The count is
+    worked out only when some row has Remind me on; Remind me itself is read from it (estimate's own rows, by key)."""
+    from . import med_supply
+    rows = med_supply.listing(db, pid)
+    if not any(r.get("remind") and not r.get("off") for r in rows):
+        return []
+    out = []
+    for key, e in estimate(db, pid, today, own={r["med"]: r for r in rows}).items():
+        day = remind_day(e, today)
+        if day is not None:
+            out.append({"ident": "supply|" + key, "day": day, "summary": feed_said(e, full)})
+    return sorted(out, key=lambda x: (x["day"], x["ident"]))
