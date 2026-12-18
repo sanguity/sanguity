@@ -476,6 +476,20 @@ class Summary(Brought):
         self.assertEqual(sorted(set(mine.values()) - {"kim"}),
                          ["a connected source", "a removed account", "the command line", "the setup build"])
 
+    def test_a_fetched_attachment_says_what_import_history_says(self):   # (review M1) news only for its document
+        iid = self.store({"events": [], "details": {}, "costs": [], "labs": []}, "sync", job=("kim", None))
+        db = self.db()
+        db.execute("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES('fictional-attachment', ?, 'fictional.pdf', 'pdf', ?)",
+                   (self.pid, iid))
+        db.execute("UPDATE imports SET note=? WHERE id=?", (records._enc({"fetched": "Letter (fictional)", "counts": {"documents": 1},
+                                                                          "label": "Attachment from Example Clinic (fictional), fetched"}), iid))
+        got = whats_new.news(db, self.uid["robin"], self.pid, T)
+        (one,) = got["imports"]
+        hist = next(e for e in history.entries(db, self.pid) if e.get("id") == iid)
+        self.assertEqual((one["id"], one["label"], one["counts"]), (iid, hist["label"], {"results": 0, "kinds": {}, "documents": 1}))
+        self.assertEqual(one["label"], "Attachment from Example Clinic (fictional), fetched")
+        self.assertEqual(got["counts"], {"results": 0, "kinds": {}, "documents": 1})
+
     def test_sixty_flagged_fifty_listed(self):
         self.store(draw("2026-12-09", [(f"Test {n:02} (fictional)", "U/L", 99, 1, 10, "") for n in range(1, 61)]), "sync")
         db = self.db()
