@@ -162,7 +162,9 @@ function legendSync() { for (const k of document.querySelectorAll("#view-labs .c
 {
   const legend = document.querySelector("#view-labs .chart-legend");
   const key = (k, words) => el("span", {class: "jlegend marks-key", "data-legend": k, hidden: true}, shapeKey(KIND_SHAPE[k], {fill: CAT_OF[k].color}), words);
-  if (legend) legend.append(key("procedure", "Procedure"), key("imaging", "Imaging"));
+  // after the markup's Hospital stay, before the keys journal.js, cycle.js and medlog.js add, which may be in first
+  // (#1321: this script loads when Labs is first opened, or once the page is ready)
+  legend?.querySelector(".stay-key")?.parentElement.after(key("procedure", "Procedure"), key("imaging", "Imaging"));
   legend?.querySelector(".abn-key")?.parentElement.after(el("span", {"data-legend": "flagged", hidden: true},
     el("b", {class: "abn-key", "aria-hidden": "true", text: "◆"}), "Flagged on its report"));
   // the header's Legend and ⓘ (#279, index.html): each opens under its button as a menu does (nav.js), words, not items

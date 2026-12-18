@@ -96,6 +96,8 @@ TAB_CROSSINGS = {
     ("drawer.js", "openEvent"): {"openHealth"},   # through tabThen
     ("health-data.js", "hAgain"): {"renderHealth"},   # only with Body's scripts in
     ("overview.js", "homeTiles"): {"openVital"},   # through tabThen
+    # the whole palette (SgPalette, one IIFE) counts as one place: a new call in it to a tab script's function passes
+    # unseen if the name's listed here, so gate it as openLab's and costJump's are (tabIn/tabThen) and list it
     ("palette.js", "SgPalette"): {"costJump", "openLab"},   # costJump through tabThen; openLab is the palette's own, which waits for Labs'
     ("nav.js", "SgNav"): {"footH"},   # nav's own function of that name (trends.js has one too)
 }

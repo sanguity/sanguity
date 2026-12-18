@@ -23272,6 +23272,15 @@ def main():
             check("…and the Legend lists only the kinds drawn in these dates (#301): Procedure while procedures are on the charts, none of them in a month without",
                   all(shown == drawn for _, shown, drawn in all301 + none301) and ["procedure", True, True] in all301
                   and not any(shown for k, shown, _ in none301 if k in ("procedure", "imaging")), [all301, none301])
+            # (#1321) the Legend's keys in dev's order, whenever Labs' scripts came in (after the page's ready): the markup's,
+            # Flagged after Out of range, Procedure and Imaging after Hospital stay, then Journal, Mood, Cycle and Doses as
+            # their scripts add them
+            order301 = js("""[...document.querySelectorAll('#legendList > span')].map(s => s.dataset.legend
+              || (s.id === 'doseLegend' ? 'doses' : s.querySelector(':scope > i, :scope > b')?.className || s.textContent)) """)
+            want301 = ["lab-key", "refband", "abn-key", "flagged", "stay-key", "procedure", "imaging", "journal", "mood", "cycle", "doses"]
+            check("…the Legend's keys in their order: Value, Reference range, Out of range, Flagged, Hospital stay, Procedure, "
+                  "Imaging, Journal, Mood, Cycle, Doses, whenever Labs' scripts load (#301, #1321)",
+                  order301 == [k for k in want301 if k in order301] and set(want301[:9]) <= set(order301), order301)
             js("state.marks = window._marks250; renderCharts()")
             settle(200)
             off = js("[...document.querySelectorAll('#view-labs .chart-legend .marks-key')].every(k => k.hidden) === !state.marks")
