@@ -488,6 +488,20 @@ class OfxReading(unittest.TestCase):
             self.assertTrue(str(e.exception).startswith(said), e.exception)
             self.assertTrue(str(e.exception).endswith(". It may be cut short or damaged; try downloading it again."), e.exception)
 
+    def test_an_encoding_that_cant_be_read_is_refused_in_words(self):
+        """(review M2) An OFX 2 file naming an encoding expat can't read (unknown, not a text encoding, multi-byte, a
+        codec that fails) is refused in Q3's words, never a LookupError that crashed the child or a library's own."""
+        said = "s.ofx isn't well-formed XML (the encoding it names can't be read). It may be cut short or damaged; try downloading it again."
+        for enc in ("x-nonexistent", "mbcs", "rot13", "UTF-7", "shift_jis", "utf-32", "idna", "punycode"):
+            raw = f'<?xml version="1.0" encoding="{enc}"?>\n<OFX><NAME>x\x80</NAME></OFX>'.encode("latin-1")
+            with self.subTest(enc=enc):
+                with self.assertRaises(ValueError) as e:
+                    _ofx.statements("s.ofx", raw, "xml", 10)
+                self.assertEqual(str(e.exception), said)
+                with self.assertRaises(ValueError) as e:
+                    _ofx.read_xml("s.ofx", raw, 10)
+                self.assertEqual(str(e.exception), said)
+
     def test_caps(self):
         many = "s.ofx holds more than 3,000,000 tags, far more than a bank or card statement does, so it was not read."
         for raw, how in (((SGML_HEAD + "<A>" * 3_000_001).encode(), "sgml"), ((XML_HEAD + "<A>" * 3_000_001).encode(), "xml")):
