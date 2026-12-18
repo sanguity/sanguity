@@ -116,9 +116,24 @@ function ovNews() {
     counts ? el("p", {class: "news-line", id: "newsCounts", text: counts}) : null,
     ...(rows.length ? [el("h3", {id: "newsFlagsH", text: newsFlagHead(flagged.map(e => e.flag), more)}),
       el("ul", {class: "news-flags", id: "newsFlags", "aria-labelledby": "newsFlagsH"}, ...rows),
+      rows.length > NEWS_PHONE ? el("button", {class: "btn quiet small", type: "button", id: "newsAll", "aria-controls": "newsFlags",
+        "aria-expanded": n.all, text: newsAllWords(rows.length, n.all), onclick: newsAll}) : null,
       more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null] : []),
     links.length ? el("p", {class: "news-go"}, ...links.flatMap((a, i) => [i ? " · " : null, a])) : null,
     el("p", {class: "news-msg", id: "newsMsg"}),   // what Done's failure says (Task 5)
     rows.length ? el("p", {class: "hint news-note", text: RANGE_NOTE + (settings ? RANGE_NOTE_SETTINGS : "")}) : null);
 }
 function newsDone() {}   // (Task 5)
+/* Show all / Show the first 3 (a phone's: app.css hides the rest), kept for the page's next draw; focus stays on it */
+function newsAll(ev) {
+  if (!NEWS) return;
+  NEWS.all = !NEWS.all;
+  document.getElementById("ovNews")?.classList.toggle("news-all", NEWS.all);
+  ev.currentTarget.setAttribute("aria-expanded", String(NEWS.all));
+  ev.currentTarget.textContent = newsAllWords(document.querySelectorAll("#newsFlags > li").length, NEWS.all);
+}
+// wider than a phone, Show all isn't shown: focus on it goes to the list's heading (overview.js OV_PHONE; not in node)
+if (typeof OV_PHONE !== "undefined") OV_PHONE.addEventListener("change", () => {
+  const b = document.getElementById("newsAll"), h = document.getElementById("newsFlagsH");
+  if (b && h && document.activeElement === b && !OV_PHONE.matches) { h.tabIndex = -1; h.focus({preventScroll: true}); }
+});

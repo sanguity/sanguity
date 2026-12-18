@@ -5359,7 +5359,36 @@ def news_card_check(browser, base, cookies, check):
             r.querySelector('.lt-orig')?.textContent ?? null])""", [r[0] for r in rows])
         check("…See them on Labs opens Labs' Latest, where each of the four reads as on the card: its value and unit, flag, range and what was reported",
               latest == rows, [latest, rows])
-        # (Task 4: the phone) (Task 5: Done failing, Done, the GET failing)
+        # ---- a phone: the first 3, Show all 4, focus kept; 44 px, 320 px
+        vp.set_viewport_size({"width": 375, "height": 800})
+        overview()
+        vp.wait_for_selector("#ovNews", timeout=10000)
+        state = """() => { const b = document.getElementById('newsAll');
+          return [[...document.querySelectorAll('#ovNews .news-row')].filter(r => r.checkVisibility()).length, b?.checkVisibility() ? b.textContent : null,
+            b?.getAttribute('aria-expanded') ?? null, !!b && document.activeElement === b]; }"""
+        first = vp.evaluate(state)
+        vp.focus("#newsAll")
+        vp.keyboard.press("Enter")
+        opened = vp.evaluate(state)
+        vp.keyboard.press("Enter")
+        closed = vp.evaluate(state)
+        serious, _ = axe_check(vp, "What's new card on a phone (#1670)")
+        check("…on a phone (375 px): the first 3 and Show all 4, which shows all four then the first 3, focus staying on it; axe finds nothing serious",
+              first == [3, "Show all 4", "false", False] and opened == [4, "Show the first 3", "true", True]
+              and closed == [3, "Show all 4", "false", True] and not serious, [first, opened, closed, serious])
+        vp.set_viewport_size({"width": 320, "height": 800})
+        vp.wait_for_function("innerWidth === 320", timeout=5000)
+        fit = vp.evaluate("""() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('#newsDone, #newsAll, #newsLabs, #newsTimeline')]
+          .map(x => [x.id, Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44)]""")
+        check("…at 320 px nothing scrolls sideways, and Done, Show all and the links are 44 px", fit == [0, []], fit)
+        held = vp.evaluate("document.activeElement?.id")
+        vp.set_viewport_size({"width": 1400, "height": 900})
+        vp.wait_for_function("innerWidth === 1400 && !OV_PHONE.matches", timeout=5000)
+        wide = vp.evaluate("""() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r([[...document.querySelectorAll('#ovNews .news-row')]
+          .filter(r => r.checkVisibility()).length, document.getElementById('newsAll').checkVisibility(), document.activeElement?.id]))))""")
+        check("…wider than a phone, all four and no Show all; focus on Show all as the width left a phone's goes to the list's heading",
+              held == "newsAll" and wide == [4, False, "newsFlagsH"], [held, wide])
+        # (Task 5: Done failing, Done, the GET failing)
     finally:
         try:
             if made["pid"]:
