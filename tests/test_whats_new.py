@@ -575,6 +575,67 @@ class Count(Brought):
         self.assertEqual(whats_new._kept, {})
 
 
+# ---------------------------------------------------------------- the routes
+KEYS = {"imports", "imports_more", "counts", "range", "flagged", "flagged_more", "dated_ahead"}
+
+
+class Routes(Case):
+    def url(self, pid=None, rest=""):
+        return f"/api/profiles/{pid or self.pid}/news{rest}"
+
+    def test_a_viewer_reads_and_marks_their_own(self):
+        a = self.store(draw("2026-12-09", [("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L")]), "manual", by="kim")
+        r = self.c["vera"].get(self.url())
+        self.assertEqual(r.status_code, 200, r.text)
+        j = r.json()
+        self.assertEqual(set(j), KEYS | {"since"})
+        self.assertEqual((j["since"]["import"], [i["id"] for i in j["imports"]]), (0, [a]))
+        self.assertEqual(r.headers.get("cache-control"), "no-store")
+        r = self.c["vera"].put(self.url(rest="/seen"), json={"import": a}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["since"]["import"], r.json()["imports"]), (a, []))   # replies as the GET
+        self.assertEqual([i["id"] for i in self.c["robin"].get(self.url()).json()["imports"]], [a], "robin's is robin's")
+        r = self.c["vera"].get(self.url(rest=f"/import/{a}"))
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((set(r.json()), r.json()["imports"][0]["id"]), (KEYS, a))
+
+    def test_no_one_else_reaches_it(self):
+        a = self.store(ONE, "manual", by="kim")
+        o = self.store(ONE, pid=self.other)
+        u = self.store(ONE, "manual", by="kim")
+        self.assertEqual(self.c["robin"].post(f"/api/profiles/{self.pid}/imports/{u}/undo", headers=H).status_code, 200)
+        for path, method, kw in ((self.url(), "GET", {}), (self.url(rest=f"/import/{a}"), "GET", {}),
+                                 (self.url(rest="/seen"), "PUT", {"json": {"import": a}})):
+            r = self.c["zed"].request(method, path, headers=H, **kw)
+            self.assertEqual((r.status_code, r.json()), (404, {"detail": "No such profile."}), f"{method} {path}")
+        for iid, why in ((o, "another profile's"), (u, "undone")):
+            r = self.c["robin"].get(self.url(rest=f"/import/{iid}"))
+            self.assertEqual((r.status_code, r.json()), (404, {"detail": whats_new.NO_IMPORT}), why)
+        self.assertEqual(self.c["robin"].put(self.url(rest="/seen"), json={"import": a}).status_code, 403, "no app header")
+        self.assertEqual(self.c["robin"].put(self.url(rest="/seen"), json={"import": -1}, headers=H).status_code, 422)
+        self.assertEqual(client().get(self.url()).status_code, 401)
+        self.assertEqual(self.db().execute("SELECT COUNT(*) FROM news_seen WHERE user_id=?", (self.uid["zed"],)).fetchone()[0], 0)
+        # vera's marker on robin's other profile: there's no way to it
+        r = self.c["vera"].put(self.url(self.other, "/seen"), json={"import": o}, headers=H)
+        self.assertEqual(r.status_code, 404)
+        self.assertIsNone(whats_new.marker(self.db(), self.uid["vera"], self.other))
+
+    def test_done_is_not_logged(self):
+        a = self.store(ONE, "manual", by="kim")
+        db = self.db()
+        before = db.execute("SELECT COUNT(*) FROM activity WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        self.assertEqual(self.c["robin"].put(self.url(rest="/seen"), json={"import": a}, headers=H).status_code, 200)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM activity WHERE profile_id=?", (self.pid,)).fetchone()[0], before)
+
+    def test_reading_with_nothing_new_reads_no_records(self):
+        self.store(ONE, "manual", by="kim")
+        self.assertEqual(self.c["robin"].put(self.url(rest="/seen"), json={"import": 10**9}, headers=H).status_code, 200)
+        with mock.patch.object(records, "served", side_effect=AssertionError("read")), \
+                mock.patch.object(records, "assemble", side_effect=AssertionError("read")):
+            r = self.c["robin"].get(self.url())
+        self.assertEqual((r.status_code, r.json()["imports"]), (200, []), r.text)
+
+
 class Guard(unittest.TestCase):
     EXEMPT = {("demo.py", "start")}   # the demo's visitor: no marker (Ruling 3)
 

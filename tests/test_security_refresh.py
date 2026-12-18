@@ -34,7 +34,7 @@ sys.path.insert(0, ROOT)
 from fastapi.routing import APIRoute   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, jobs, main, profiles as prof, records, settings, uploads, visitprep   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, jobs, main, profiles as prof, records, settings, uploads, visitprep, whats_new   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -199,6 +199,9 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup"): (USER, "editor"),   # visit prep (#1668, visit-prep 7): a follow-up made from an item  # owner OK 2026-12-17
     # (#1259) what's new on Latest: each person's own marker on a profile they can see, viewers too
     ("GET", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"), ("PUT", "/api/profiles/{pid}/latest/seen"): (USER, "viewer"),
+    # (#1670, whats-new 1) what's new since the last import: what others' imports brought, and each person's own marker, viewers too  # owner OK 2026-12-18
+    ("GET", "/api/profiles/{pid}/news"): (USER, "viewer"), ("GET", "/api/profiles/{pid}/news/import/{iid}"): (USER, "viewer"),
+    ("PUT", "/api/profiles/{pid}/news/seen"): (USER, "viewer"),
     ("GET", "/api/diagnostic"): (USER, None),   # the diagnostic report (#1118)
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)
     ("PUT", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"),
@@ -465,6 +468,22 @@ class Reach(unittest.TestCase):
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
             if want == 200:
                 self.assertEqual(r.headers.get("cache-control"), "no-store")
+
+    def test_whats_new_is_each_members_read_and_own_marker(self):   # whats-new 1 (#1670): viewers too; no one else
+        p = f"/api/profiles/{self.pid}/news"
+        db = dbm.connect()
+        try:
+            iid = db.execute("SELECT MAX(id) FROM imports WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        finally:
+            db.close()
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            for path, method, kw in ((p, "GET", {}), (f"{p}/import/{iid}", "GET", {}), (p + "/seen", "PUT", {"json": {"import": 0}})):
+                r = self.status(who, path, method, **kw)
+                self.assertEqual(r.status_code, want, f"{who} {method} {path}: {r.text[:200]}")
+                if want == 404:
+                    self.assertEqual(r.json()["detail"], "No such profile.", who)
+        r = self.status("olive", f"{p}/import/999999999")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, whats_new.NO_IMPORT))
 
     def test_visit_prep_after_the_visit_reads_and_writes(self):   # visit-prep 7 (#1668): the offers a member's read
         p = f"/api/profiles/{self.pid}/prep/general"
