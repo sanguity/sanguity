@@ -304,6 +304,10 @@ class Dates(unittest.TestCase):
         self.assertEqual(appeals.next_level(up), "ire")
         self.assertEqual(m("alj", care="after", denied="2026-03-03")["day"], "2026-05-07")
         self.assertIsNone(m("alj", care="after", status="sent", filed="2026-03-03"))
+        for level in ("council", "court"):
+            self.assertEqual(m(level, care="after", denied="2026-03-03"),
+                             day("file", "2026-05-07", "File by", f"60 days after you got the decision, taken as 5 days after its date: {ma}"), level)
+            self.assertIsNone(m(level, care="after", status="sent", filed="2026-03-03"), level)
 
     def test_part_d(self):
         pd = said("partd")
@@ -311,6 +315,11 @@ class Dates(unittest.TestCase):
         for care, d in (("before", "2026-03-10"), ("after", "2026-03-17"), ("urgent", "2026-03-06")):
             self.assertEqual(m("redetermination", care, status="sent", filed="2026-03-03")["day"], d, care)
         self.assertEqual(m("redetermination", denied="2026-03-03")["day"], "2026-05-07")
+        theirs = f"from when you sent it: {pd}; their count starts when they get it"
+        for care, d, n in (("before", "2026-03-10", "7 days"), ("after", "2026-03-17", "14 days"), ("urgent", "2026-03-06", "72 hours")):
+            self.assertEqual(m("ire", care, status="sent", filed="2026-03-03"), day("decide", d, "Decision due by", f"{n} {theirs}"), care)
+        self.assertEqual(m("ire", denied="2026-03-03"),
+                         day("file", "2026-05-07", "File by", f"60 days after you got the decision, taken as 5 days after its date: {pd}"))
         self.assertEqual(m("alj", "before", status="sent", filed="2026-03-03")["day"], "2026-06-01")
         self.assertEqual(m("alj", "urgent", status="sent", filed="2026-03-03"),
                          day("decide", "2026-03-13", "Decision due by", f"10 days from when you sent it: {pd}; their count starts when they get it"))
