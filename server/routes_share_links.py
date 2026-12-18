@@ -20,9 +20,10 @@ Making and revoking are logged in the profile's activity as "link", and so is ev
 link", with the viewer's address and never the token.
 
 The view is the one API route that needs no sign-in, so it gives nothing away: a token that's wrong, malformed,
-expired or revoked, or whose maker is no longer an owner, and a body that isn't JSON, all get the same bare 404. It
-ignores any cookie the browser sends and sets none (nginx strips them before it, too), and it's throttled per
-address for wrong tokens and per link for every view (share_links.throttle). It's a POST so the token travels in
+expired or revoked, or whose maker is no longer an owner, and on the sharing port (#1339) a link not marked for the
+internet, and a body that isn't JSON, all get the same bare 404. It ignores any cookie the browser sends and sets
+none (nginx strips them before it, too), and it's throttled per address for wrong tokens and per link for every view
+(share_links.throttle). A view through the sharing port is logged with "via": "internet". It's a POST so the token travels in
 the body, never in a URL (ASVS 8.1.3); the usual cross-site check applies, which the share page passes like any.
 """
 import json
@@ -32,7 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
-from . import activity, db as dbm, profiles as prof, server_settings, share_links as links
+from . import activity, db as dbm, profiles as prof, route_policy, server_settings, share_links as links
 from .main import _audit, _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -125,9 +126,12 @@ def view(request: Request, ask=Depends(_ask), db=Depends(get_db)):
     token, photo, section, card = ask
     ip = _client_ip(request)
     bad = "bad:" + ip
+    outside = route_policy.on_sharing(request.scope)   # (#1339) came in on the sharing port
     # a working token opens its link even while this address is waiting for wrong ones (#203): behind a reverse
     # proxy everyone shares its address, so otherwise a stranger's few wrong tokens would shut out every holder
     link = links.find(db, token)
+    if link is not None and outside and not link["internet"]:
+        link = None   # (#1339) not marked for the internet: there it's a wrong token, answered, counted and logged as one
     if link is None:
         wait = links.throttle.wait(bad)
         if wait:
@@ -158,5 +162,6 @@ def view(request: Request, ask=Depends(_ask), db=Depends(get_db)):
     prof.sync_build(db, link["profile_id"])
     out = links.build(db, link, section=section)
     with dbm.transaction(db):
-        links.viewed(db, link, ip, section)   # a Show all too (#498): what it sends is logged like the view
+        # a Show all too (#498): what it sends is logged like the view; (#1339) through the sharing port, saying so
+        links.viewed(db, link, ip, section, via="internet" if outside else None)
     return JSONResponse(out)

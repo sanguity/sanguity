@@ -253,9 +253,10 @@ def signed_in(username, secret):
     return c
 
 
-def link_and_feed(username, name, internet=False):
+def link_and_feed(username, name, internet=True):
     """A member's profile (fictional), signed in on the main port, with a share link of its visits and a calendar
-    feed: (the member's client, the profile's id, the link's token, the feed's token)."""
+    feed: (the member's client, the profile's id, the link's token, the feed's token). Both marked for the internet
+    unless internet is False (then made with the sharing port's settings in force)."""
     db = dbm.connect()
     uid = accounts.create(db, username, password=PW)[0]
     pid = prof.create_profile(db, name, owner_id=uid)
@@ -268,7 +269,7 @@ def link_and_feed(username, name, internet=False):
     r = c.post(f"/api/profiles/{pid}/links", json={"sections": ["visits"], "internet": internet}, headers=H)
     assert r.status_code == 200, r.text
     link = r.json()["path"].split("#", 1)[1]
-    r = c.post(f"/api/profiles/{pid}/calendar", json={}, headers=H)
+    r = c.post(f"/api/profiles/{pid}/calendar", json={"internet": internet}, headers=H)
     assert r.status_code == 200, r.text
     return c, pid, link, r.json()["path"].split("token=", 1)[1]
 
@@ -287,11 +288,11 @@ class Address(unittest.TestCase):
     any other, the public addresses' included; the cross-site check takes an Origin equal to it."""
     @classmethod
     def setUpClass(cls):
+        in_force(SETTINGS)
         cls.owner, cls.pid, cls.link, cls.feed = link_and_feed("pia", "Pia Example (fictional)")
         with contextlib.closing(dbm.connect()) as db:
             settings.put(db, "host.publicOrigins", ["https://health.example.test"])
         settings.forget_saved()
-        in_force(SETTINGS)
 
     @classmethod
     def tearDownClass(cls):
@@ -380,8 +381,8 @@ class Listener(unittest.TestCase):
     bare 404 the app gives a wrong token, logged nowhere but its method at Debug."""
     @classmethod
     def setUpClass(cls):
-        cls.owner, cls.pid, cls.link, cls.feed = link_and_feed("lena", "Lena Example (fictional)")
         in_force(SETTINGS)
+        cls.owner, cls.pid, cls.link, cls.feed = link_and_feed("lena", "Lena Example (fictional)")
         cls.app = listener.sharing_app(main.app)
 
     @classmethod
@@ -662,6 +663,9 @@ class Marked(unittest.TestCase):
         r = cls.owner.post(f"/api/profiles/{cls.pid}/calendar", json={}, headers=H)
         assert r.status_code == 200, r.text
         cls.feed = r.json()["path"].split("token=", 1)[1]
+        with contextlib.closing(dbm.connect()) as db, dbm.transaction(db):   # (sharing-port 4) only those marked for the internet answer there
+            db.execute("UPDATE share_links SET internet=1 WHERE profile_id=?", (cls.pid,))
+            db.execute("UPDATE calendar_feeds SET internet=1 WHERE profile_id=?", (cls.pid,))
         # the reference: a wrong token's answer (asked once: wrong tokens are rate-limited)
         cls.wrong = sharing.post("/api/share/view", json={"token": "x" * 43}, headers=H)
 
@@ -746,6 +750,100 @@ class Marked(unittest.TestCase):
         self.assertEqual(plain.get("/api/me").status_code, 401)
         self.assertEqual(plain.post("/api/share/view", json={"token": self.link}, headers=H).status_code, 200)
         self.assertEqual(plain.get("/api/nope").json(), {"detail": "Not Found"})   # FastAPI's own, as before
+
+
+class Internet(unittest.TestCase):
+    """(sharing-port 4) On the sharing port only a link or feed marked for the internet answers. Any other is answered,
+    counted and logged as a wrong token is, byte for byte, and its view or fetch touches nothing. On the app's own port
+    every working one answers, as before. A view through the sharing port says so in the profile's activity."""
+    @classmethod
+    def setUpClass(cls):
+        in_force(SETTINGS)
+        cls.out = link_and_feed("nina", "Nina Example (fictional)", internet=True)
+        cls.home = link_and_feed("omar", "Omar Example (fictional)", internet=False)
+        cls.app = listener.sharing_app(main.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        server_settings.reset()
+
+    def setUp(self):
+        for patch in (mock.patch.object(listener, "LIMIT", listener.Window()),   # weakened: each test counts its requests from none
+                      mock.patch.object(share_links, "throttle", share_links.ShareThrottle()),   # weakened: and its wrong tokens
+                      mock.patch.object(feeds, "throttle", feeds.FeedThrottle())):   # weakened: and its wrong feed tokens
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.c = TestClient(self.app, base_url="http://share.example.test", client=("203.0.113.5", 50000))
+
+    def view(self, c, token, **more):
+        return c.post("/api/share/view", json={"token": token, **more}, headers=H)
+
+    def fetch(self, c, pid, token, method="GET"):
+        return c.request(method, f"/api/profiles/{pid}/calendar.ics", params={"token": token})
+
+    def test_a_link_not_marked_is_a_wrong_token_there(self):
+        link = self.home[2]
+        for c in (self.c, sharing):   # the listener, and the app behind it alone (its guard's mark)
+            with self.subTest(c=c):
+                wrong = self.view(c, "x" * 43)
+                for more in ({}, {"section": "visits"}, {"photo": 1}, {"card": 1, "side": "front"}):
+                    same(self, self.view(c, link, **more), wrong)
+        self.assertEqual(self.view(plain, link).status_code, 200, "on the app's own port, as before")
+
+    def test_a_marked_link_answers_on_both(self):
+        for c in (self.c, sharing, plain):
+            self.assertEqual(self.view(c, self.out[2]).status_code, 200)
+
+    def test_a_feed_not_marked_is_a_wrong_token_there(self):
+        _, pid, _, feed = self.home
+        for c in (self.c, sharing):
+            with self.subTest(c=c):
+                wrong = self.fetch(c, pid, "z" * 43)
+                for m in ("GET", "HEAD"):
+                    same(self, self.fetch(c, pid, feed, m), wrong)
+        self.assertEqual(self.fetch(plain, pid, feed).status_code, 200, "on the app's own port, as before")
+        for c in (self.c, sharing, plain):
+            self.assertEqual(self.fetch(c, self.out[1], self.out[3]).status_code, 200)
+
+    def test_counted_as_a_wrong_token(self):
+        strip = lambda r: {k: v for k, v in r.headers.items() if k not in ("date", "retry-after")}   # noqa: E731
+        link = self.home[2]
+        self.assertEqual([self.view(self.c, link).status_code for _ in range(share_links.ShareThrottle.FREE["bad"])], [404] * 10)
+        mine, wrong = self.view(self.c, link), self.view(self.c, "x" * 43)
+        self.assertEqual((mine.status_code, mine.content, strip(mine)), (429, wrong.content, strip(wrong)))
+        self.assertEqual(wrong.status_code, 429, "the unmarked ones were counted as wrong ones")
+        self.assertEqual(self.view(self.c, self.out[2]).status_code, 200, "a marked one still opens from there (#203)")
+        _, pid, _, feed = self.home
+        self.assertEqual([self.fetch(self.c, pid, feed).status_code for _ in range(feeds.FeedThrottle.FREE["bad"])], [404] * 10)
+        mine, wrong = self.fetch(self.c, pid, feed), self.fetch(self.c, pid, "z" * 43)
+        self.assertEqual((mine.status_code, mine.content, strip(mine)), (429, wrong.content, strip(wrong)))
+
+    def test_nothing_counted_or_logged_for_it(self):
+        _, pid, link, feed = self.home
+        def now():
+            with contextlib.closing(dbm.connect()) as db:
+                return (tuple(db.execute("SELECT views, last_viewed FROM share_links WHERE profile_id=?", (pid,)).fetchone()),
+                        db.execute("SELECT last_fetched FROM calendar_feeds WHERE profile_id=?", (pid,)).fetchone()[0],
+                        len(activity.for_profile(db, pid, limit=500)))
+        before = now()
+        events = lambda said: [re.search(r'"event":"([^"]+)"', o).group(1) for o in said.output]   # noqa: E731
+        with self.assertLogs("sanguity.security", logging.INFO) as said:
+            self.view(self.c, link)
+            self.view(self.c, "x" * 43)
+        self.assertEqual(events(said), ["share.refused", "share.refused"], "logged as a wrong token is")
+        with self.assertNoLogs("sanguity.security", logging.INFO):   # (a feed's wrong token is logged nowhere, nor this)
+            self.fetch(self.c, pid, feed)
+        self.assertEqual(now(), before)
+
+    def test_a_view_through_the_sharing_port_says_so(self):
+        owner, pid, link, _ = self.out
+        lid = owner.get(f"/api/profiles/{pid}/links").json()["links"][0]["id"]
+        for c in (plain, self.c, sharing):
+            self.view(c, link)
+        with contextlib.closing(dbm.connect()) as db:
+            views = [e["detail"] for e in activity.for_profile(db, pid, limit=500) if e["detail"].get("change") == "view"]
+        self.assertEqual(sorted(views[:3], key=lambda d: "via" in d),
+                         [{"change": "view", "link": lid}] + [{"change": "view", "link": lid, "via": "internet"}] * 2)
 
 
 class Making(unittest.TestCase):

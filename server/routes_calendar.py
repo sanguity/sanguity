@@ -8,15 +8,16 @@ time. Making, rotating and changing take "internet" (#1339): may be fetched thro
 is on.
 
 The feed, GET /api/profiles/{pid}/calendar.ics?token=..., is the one profile route with no session: a calendar app
-can't sign in, so the token is the credential. It sets no cookie, answers a wrong token or profile with the same
-bare 404, and is throttled (calendar.throttle) per address for wrong tokens and per feed for every fetch.
+can't sign in, so the token is the credential. It sets no cookie, answers a wrong token or profile, and on the
+sharing port (#1339) a feed not marked for the internet, with the same bare 404, and is throttled (calendar.throttle)
+per address for wrong tokens and per feed for every fetch.
 """
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StrictBool
 
-from . import activity, calendar, config, db as dbm, security as sec, server_settings
+from . import activity, calendar, config, db as dbm, route_policy, security as sec, server_settings
 from .main import _client_ip, _request_host, get_db, need, user
 
 router = APIRouter()
@@ -163,8 +164,11 @@ def _bare(status, retry=None):
 def feed(pid: int, request: Request, token: str = "", db=Depends(get_db)):
     ip = _client_ip(request)
     bad = "bad:" + ip
+    outside = route_policy.on_sharing(request.scope)   # (#1339) came in on the sharing port
     # a working token is served even while this address is waiting for wrong ones (#203; as for share links)
     f = calendar.find(db, pid, token)
+    if f is not None and outside and not f["internet"]:
+        f = None   # (#1339) not marked for the internet: there it's a wrong token, answered and counted as one
     if f is None:
         wait = calendar.throttle.wait(bad)
         if wait:
