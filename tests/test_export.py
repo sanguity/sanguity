@@ -1403,6 +1403,19 @@ class PrepExport(unittest.TestCase):
         self.assertIsNone(j.get("restored"))
         self.assertEqual(self.items(pid), [("Robin only 1668x (fictional)", self.uid["robin"]), ("Shared 1668x (fictional)?", None)])
 
+    def test_an_only_me_file_larger_than_any_export_writes_is_left_unread(self):   # (never read whole into memory)
+        from unittest import mock
+        from server import jobs
+        with mock.patch.object(jobs, "ONLY_ME_MOST", 50):
+            pid, up, jid, j = self.loaded_by_upload("Prep, too big (fictional)")
+        self.assertEqual((j["state"], j["restored"]), ("done", {"prep": 1}))
+        self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
+        db = dbm.connect()
+        try:
+            self.assertFalse([n for n in uploads.manifest(db, pid, up) if n.endswith("prep/only-me.json")], "taken out all the same")
+        finally:
+            db.close()
+
     def test_a_hand_made_only_me_file_is_refused_whole(self):   # its items checked as any export's: nothing kept
         blob = self.export("robin")
         src = zipfile.ZipFile(io.BytesIO(blob))
