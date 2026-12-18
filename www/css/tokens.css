@@ -96,7 +96,7 @@
   --tag-9-bg:light-dark(#f4f1ff,#2e2c38); --tag-9-ink:light-dark(#44326e,#ece8fe);
   --tag-10-bg:light-dark(#eabdfe,#4f3958); --tag-10-ink:light-dark(#532c63,#f6e3fe);
   --tag-11-bg:light-dark(#fed1e6,#4f1236); --tag-11-ink:light-dark(#642648,#fee2ef);
-  /* the other kinds (chart activity, letters, medications, claims, the watch's...: CATS, util.js) in one neutral data
+  /* the other kinds (chart activity, letters, medications, claims, the watch's...: CATS, util-app.js) in one neutral data
      grey with their icon (#1265): a mid zinc, 3:1 or more on the card, darker than a hospital stay's --stay-line in
      light and lighter in dark so the two stay apart, and at night no lighter (OKLab L) than the lightest of the
      coloured kinds. Never --ink2 or --muted, which are text: since controls are in ink (--accent), a mark in ink would

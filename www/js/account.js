@@ -115,7 +115,7 @@ async function loadSessions() {
     // its address under it on a phone, where Address and Signed in go for one compact row (#1312, app.css)
     el("td", {class: "sess-dev"}, device(s.agent), s.current ? el("span", {class: "tag", text: "this device"}) : null,
       s.ip ? el("span", {class: "sess-ip", text: s.ip}) : null),
-    // each time kept with its AM or PM (keepDates, util.js; #515: "8:37 / AM" at 320 px)
+    // each time kept with its AM or PM (keepDates, util-app.js; #515: "8:37 / AM" at 320 px)
     el("td", {class: "sess-addr", text: s.ip || "–"}), el("td", {class: "sess-in"}, keepDates(when(s.created))),
     el("td", {class: "sess-last"}, keepDates(when(s.last_seen))),
     // each named for its device (#1198: every row's was "Sign out"), and its going said
@@ -234,7 +234,7 @@ async function startTwoFactor(password) {
   const code = el("input", {inputmode: "numeric", autocomplete: "one-time-code", placeholder: "123 456", "aria-label": "Code from your authenticator app", "aria-describedby": "tfHint", required: true});
   tfHint(`Scan this with ${APPS}, then enter the code it shows. If you can't scan, type the key instead.`, true);
   // its QR code drawn here from the otpauth address (qr.js, #495: the server drew a second one), shown, as it's the way
-  // in; the key under it with the app's one Copy (util.js copyBtn), for typing it in instead
+  // in; the key under it with the app's one Copy (util-app.js copyBtn), for typing it in instead
   const key = el("code", {class: "tf-key", text: s.secret.match(/.{1,4}/g).join(" ")});
   $("#tfBody").replaceChildren(
     el("div", {class: "tf-setup"},
@@ -405,7 +405,7 @@ function pkSay(id, text, bad = false, focus = false) {
    the one before's, else (none left, or the last can't be removed) on the card's heading */
 const pkFocus = at => focusNear([...$("#pkList").querySelectorAll("tbody tr")], at, "td.acts button:last-child", $("#passkeys h2"));
 /* removed elsewhere (#524: its row stayed, "No such passkey." under the Add form, out of sight): the list drawn again,
-   what the server said where it was (util.js goneSay), focus as after a Remove */
+   what the server said where it was (util-app.js goneSay), focus as after a Remove */
 async function pkGone(at, text) {
   await loadPasskeys();
   goneSay([...$("#pkList").querySelectorAll("tbody tr")], at, text, "td.acts button:last-child", $("#passkeys h2"), $("#pkList"));

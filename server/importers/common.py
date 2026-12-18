@@ -667,7 +667,7 @@ def canonical_lab(name=None, loinc=None):
 
 
 # ---- Sanguity's names for labs (#1332): lab-aliases.json's "display", what people read and never a key, a match, an
-# export code or a calendar UID. The order of choice is one everywhere (the page's util.js labNameShown, the visit summary,
+# export code or a calendar UID. The order of choice is one everywhere (the page's util-app.js labNameShown, the visit summary,
 # a lab day's PDF, share links): a name the user gave the lab (Settings → Names, labNicknames), then Sanguity's name for
 # it, then the name in the records.
 
@@ -730,7 +730,7 @@ def _spaced(s):
 # anchored with \Z (Python's $ also matches before a final newline), and nothing calls capitalize() or title().
 
 _A = re.ASCII
-# util.js LAB_WORDS, labWordy, panelPart, panelWord and panelName, ported (#451, #458): a name in capitals in sentence
+# util-app.js LAB_WORDS, labWordy, panelPart, panelWord and panelName, ported (#451, #458): a name in capitals in sentence
 # case, its abbreviations kept. tests/fixtures/lab-name-tidy.json's "panel_name" vectors run through both, so the two
 # never drift: change one, change the other.
 LAB_WORDS = frozenset((
@@ -764,7 +764,7 @@ def _panel_word(m):
 
 
 def panel_name(p):
-    """A name in capitals as the page reads a panel's (util.js panelName, #451, #458): "IRON AND TIBC" -> "Iron and
+    """A name in capitals as the page reads a panel's (util-app.js panelName, #451, #458): "IRON AND TIBC" -> "Iron and
     TIBC", "VITAMIN D, 25-HYDROXY" -> "Vitamin D, 25-hydroxy", "ACTH" kept; one with a lower-case letter as it is."""
     if _HAS_LOWER.search(p):
         return p
@@ -896,7 +896,7 @@ def lab_names(names, rows=(), reserved=()):
     were reported under, a drawer row's own, which aren't tests of their own) whose Sanguity name differs from the name
     beyond its spacing, letter case included ("D-Dimer" is shown as "D-dimer"): what the records the page reads carry
     as "labNames" (records._assemble, #1332). A pure function of the names and lab-aliases.json, the same for everyone
-    who reads the profile (a user's names are applied over it: display_name, util.js labNameShown).
+    who reads the profile (a user's names are applied over it: display_name, util-app.js labNameShown).
     A Sanguity name that would read as another series' name or another series' Sanguity name (letter case, spacing and
     punctuation aside, as _loose has them) is dropped, so two series kept apart never look like one test: beside a
     series "Platelets", "Platelet Count" stays "Platelet Count", and beside "Neutrophils%", "Neutrophils %" stays as it
@@ -937,14 +937,14 @@ def lab_names(names, rows=(), reserved=()):
 
 
 # (#1335) the white space JavaScript's String.prototype.trim takes off (ECMAScript's WhiteSpace and LineTerminator:
-# Unicode's Zs, tab, the line ends, U+FEFF), for the one test of a blank name both sides make (util.js ownText): str.strip
+# Unicode's Zs, tab, the line ends, U+FEFF), for the one test of a blank name both sides make (util-app.js ownText): str.strip
 # alone also takes U+001C-U+001F and U+0085 off and leaves U+FEFF, so a name the page showed nothing for was a rename here
 _JS_SPACE = ("\t\n\v\f\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
              "\u2028\u2029\u202f\u205f\u3000\ufeff")
 
 
 def _name_text(v):
-    """v when it's text that isn't blank as the page has it (util.js ownText: String.trim), else None."""
+    """v when it's text that isn't blank as the page has it (util-app.js ownText: String.trim), else None."""
     return v if isinstance(v, str) and v.strip(_JS_SPACE) else None
 
 
@@ -954,12 +954,12 @@ def _nickname(nicknames, name):
 
 def _loose(s):
     """A name for telling two apart as people read them: letter case and everything but letters and digits aside
-    (util.js looseSame)."""
+    (util-app.js looseSame)."""
     return "".join(c for c in str(s).lower() if c.isalnum())
 
 
 def display_name(name, nicknames=None, shown=None):
-    """The name a lab series is shown by (#1332), as the page's util.js labNameShown gives it: the name the user gave it
+    """The name a lab series is shown by (#1332), as the page's util-app.js labNameShown gives it: the name the user gave it
     (nicknames: Settings → Names, labNicknames; a blank or non-text one is no name, and one equal to name means the
     name in the records), else Sanguity's name for it (shown: the records' "labNames", lab_names), unless that reads as
     a name the user gave another lab, else the name itself."""

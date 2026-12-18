@@ -128,7 +128,7 @@ function forgetWaiting() {
   try { sessionStorage.removeItem("sg-palette"); } catch (e) {}
 }
 // signing out (any page's Log out button) or reaching the sign-in or setup page: whatever the device kept is deleted
-document.addEventListener("sg:logout", () => { SgOffline.forget(); forgetPicks(); forgetWaiting(); });   // util.js's logOut, once it's going ahead (#391)
+document.addEventListener("sg:logout", () => { SgOffline.forget(); forgetPicks(); forgetWaiting(); });   // util-app.js's logOut, once it's going ahead (#391)
 if (/\/(login|setup)\.html$/.test(location.pathname)) { SgOffline.forget(); forgetPicks(); forgetWaiting(); }
 
 /* Log out without the server (#422: offline, or it didn't answer): what the device kept goes at once (sg:logout),
@@ -143,7 +143,7 @@ const SgLogout = (() => {
     try { localStorage.removeItem(KEY); } catch (e) {}
     return true;
   }
-  /* (#432) Log out, online or not, asks the other open tabs first (util.js logOut): elsewhere() resolves to the names
+  /* (#432) Log out, online or not, asks the other open tabs first (util-app.js logOut): elsewhere() resolves to the names
      of the pages whose own "Leave site?" guards hold something not saved, as they answer within ms (600: a tab busy
      drawing, or a phone's in the background, still answers, #436); once it's going
      ahead, tell() sends them all to the sign-in page (signedOutElsewhere below) */
@@ -166,7 +166,7 @@ const SgLogout = (() => {
 const SG_SIGNED_IN = !/\/(login|setup|share)\.html$/.test(location.pathname);   // a page of a sign-in (not a share link's)
 /* (#1501) a page of a sign-in keeps its own address in this tab (sessionStorage), from the app's folder on, for the
    sign-in page to come back to once signed in (login.js askedPage), when this page finds itself signed out. A sign-in
-   that ended or was ended (sgSignedOut below, util.js logOut) takes it away, so the next person to sign in here
+   that ended or was ended (sgSignedOut below, util-app.js logOut) takes it away, so the next person to sign in here
    starts on the records page, not on the last one's page. With it, the account this tab's pages last heard of
    (sg-asked-who, SgIdle heard): one the server ended, found by a page's own request, goes back there only for the
    same account */

@@ -3086,7 +3086,7 @@ class Api(unittest.TestCase):
 
     def test_a_page_polling_doesnt_keep_an_idle_sign_in(self):   # #1063
         """Every authenticated request counted as use, so a page that polls (Phone and watch, every 30 s) kept a sign-in
-        left open past idle sign-out for its whole length. What the page asks on its own is marked (util.js background(),
+        left open past idle sign-out for its whole length. What the page asks on its own is marked (util-app.js background(),
         X-Sanguity-Background) and doesn't extend it; a person's request does. Sessions leaves out the sign-ins idle
         sign-out has ended."""
         db = dbm.connect()

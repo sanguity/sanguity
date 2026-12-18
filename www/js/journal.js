@@ -6,7 +6,7 @@
    mood: kind "mood", its own lane; id: minus the entry's id, so it never meets a record's), drawn in its timeline lane
    and opened in the drawer like any event. Labs shows them as markers in a row of its event track over the charts
    (CHART_LAYERS, trends.js; event-track.js, #294), and moods in a row of their own. Severity is shown by the marker's size, the kind by its
-   shape (util.js KIND_SHAPE, #301: symptom a star, side effect a hexagon, note a bar), a mood and energy by bars'
+   shape (util-app.js KIND_SHAPE, #301: symptom a star, side effect a hexagon, note a bar), a mood and energy by bars'
    heights, and each in its label: never by colour alone. Owners and editors add, change and delete entries
    (server/routes_journal.py); viewers read them. The journal's home is the Timeline tab's Journal view (#277), a card with its filters and search, and the
    body map of where symptoms have been in the dates shown (journal-body.js); Add → Journal entry opens the form for a
@@ -521,7 +521,7 @@ async function jStoreGroups(groups, msg, was = CFG.journal?.groups, stale = null
   if (!free) return false;   // (its save on its way already: drawer.js)
   sayIn(msg, "Saving…");
   try {
-    const r = await saveWhole(`profiles/${PROFILE.id}/settings/journal.groups`, groups, was);   // (util.js, #956)
+    const r = await saveWhole(`profiles/${PROFILE.id}/settings/journal.groups`, groups, was);   // (util-app.js, #956)
     const j = await r.json().catch(() => ({}));
     const said = typeof j.detail === "string" ? j.detail : `Couldn't save the groups (${r.status}).`;
     if (r.status === 409) {

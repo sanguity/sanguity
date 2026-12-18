@@ -96,7 +96,7 @@ function shareLinksPanel(p, {open = false} = {}) {
       return;
     }
     const names = Object.fromEntries(info.sections.map(s => [s.id, s.label]));
-    // each date kept whole (keepDates, util.js), so a date and its time take two lines at most (#505: a word a line at
+    // each date kept whole (keepDates, util-app.js), so a date and its time take two lines at most (#505: a word a line at
     // 768 px); where the list is too narrow for that, it's a cell a line (app.css)
     list.replaceChildren(scrollBox({class: "share-scroll", "aria-label": "Share links"}, el("table", {class: "tbl"},
       el("thead", {}, el("tr", {}, ...["Link", "Shows", "Ends", "Opened", ""].map(thOf))),

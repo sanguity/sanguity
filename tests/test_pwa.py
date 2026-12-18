@@ -306,6 +306,32 @@ class Pwa(unittest.TestCase):
                         seen.setdefault(name, (s, kind))
         self.assertEqual(twice, [], "a top-level name two scripts of one page declare")
 
+    def test_sign_in_loads_only_the_shared_core(self):
+        # (#1321) util.js is split by need: sign-in, setup and the moved pages load it alone, the shared core; every
+        # other page loads util-app.js too, right after pwa.js (a share link's page, which has no pwa.js: right after
+        # util.js). So the core, login.js, setup.js, pwa.js and moved.js name none of util-app.js's top-level names (a
+        # name after a "." is a property, not one of them; comments' and strings' text don't count: test_firm_rules.py
+        # strip_js)
+        sys.path.insert(0, ROOT)
+        from tests.test_firm_rules import strip_js
+        with open(os.path.join(WWW, "js", "util-app.js"), encoding="utf-8") as f:
+            app = {name for name, _ in top_level_names(f.read())}
+        self.assertTrue(app, "util-app.js declares the app's pages' helpers")
+        named = []
+        for script in ("util.js", "login.js", "setup.js", "pwa.js", "moved.js"):
+            with open(os.path.join(WWW, "js", script), encoding="utf-8") as f:
+                code, _ = strip_js(f.read())
+            named += [f"{script}: {n}" for n in sorted(set(re.findall(r"(?<![\w$.])[A-Za-z_$][\w$]*", code)) & app)]
+        self.assertEqual(named, [], "a name of util-app.js's in a script sign-in, setup or a moved page loads")
+        for page in PAGES:
+            with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
+                scripts = re.findall(r'<script src="(js/[^"]+)"', f.read())
+            if page in ("login", "setup", "account", "import", "providers", "connect", "summary", "admin"):
+                self.assertNotIn("js/util-app.js", scripts, page)
+            else:
+                after = "js/util.js" if page == "share" else "js/pwa.js"
+                self.assertEqual(scripts[scripts.index(after) + 1:scripts.index(after) + 2], ["js/util-app.js"], page)
+
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:
             sw = f.read()

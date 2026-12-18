@@ -168,7 +168,7 @@ function presetsBlock(sec) {
     const gs = labGroups(keyLabTiles(plan.keyLabs, LABS, false), LABS);   // by panel, as the Overview shows them (#441)
     const tiles = gs.flatMap(g => [gs.length > 1 ? el("h5", {class: "lab-panel", text: g.panel}) : null, ...g.labs.map(n => {
       const s = labLatest(n), last = s.pts.at(-1);   // its latest as the Overview reads it (settings.js, #845)
-      // its name in the records said as the Overview's tile says it: for the user's rename only (#1335, util.js labRenamed)
+      // its name in the records said as the Overview's tile says it: for the user's rename only (#1335, util-app.js labRenamed)
       return el("div", {class: "tile", "data-lab": n},
         el("span", {class: "lbl"}, el("span", {text: nick(n), "data-tip": labRenamed(n, NICK, LAB_SHOWN) ? n : null}), labRenamed(n, NICK, LAB_SHOWN) ? el("span", {class: "vh", text: ` (${n})`}) : null, before.includes(n) ? null : el("span", {class: "tag pre-new", text: "new"})),
         el("span", {class: "val"}, last[5] || fmtNum(last[1]), el("small", {text: s.unit || ""})),

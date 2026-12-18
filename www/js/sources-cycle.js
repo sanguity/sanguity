@@ -3,7 +3,7 @@
    it: only owners turn it on or off, or delete what's kept); viewers don't see it at all, and aren't told whether it's
    on. The card says plainly what's kept, who sees it, where it never goes, and what deleting reaches and what it
    can't. The Sources page signs in and chooses the profile (sources-page.js). */
-"use strict";   // $, el, api, ask, sayIn, aboutWords, dangerZone come from util.js
+"use strict";   // $, el, api, ask, sayIn, aboutWords come from util.js, dangerZone from util-app.js
 (() => {
   async function call(path, method = "GET", body) {
     const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -40,7 +40,7 @@
       el("li", {text: "Not reached: exports and visit summaries already downloaded with them ticked in."}),
       el("li", {text: "Not reached: your phone. Health Connect or Apple Health, and the app that sends them, keep their own."}));
   /* deleting what's kept, or turning it off (which deletes it too): neither can be undone, so they're in the danger zone
-     (util.js dangerZone, #495), as deleting a profile or removing an account is: each button opens it saying what goes
+     (util-app.js dangerZone, #495), as deleting a profile or removing an account is: each button opens it saying what goes
      and what deleting reaches, and goes ahead once the profile's name is typed exactly */
   function cycleZone(name, msg) {
     let off = false;

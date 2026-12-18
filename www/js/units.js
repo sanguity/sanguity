@@ -115,7 +115,7 @@ function ucOrig(s, p) {
   if (!o) return s && !s.uc && p && p.said ? p.said : "";   // reported in another unit, its series not converted (saidApart)
   return `${o.v}${o.own ? "" : " " + o.uc.from}${o.ref ? ", ref " + o.ref : ""}`;
 }
-/* the drawer's result rows' units as people write them (util.js unitSaid, #1103), after applyUnitsToRows: what's
+/* the drawer's result rows' units as people write them (util-app.js unitSaid, #1103), after applyUnitsToRows: what's
    shown, and what was reported */
 function rowUnitsSaid(details) {
   for (const d of Object.values(details || {})) if (d && Array.isArray(d.rows))

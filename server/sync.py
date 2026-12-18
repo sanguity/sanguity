@@ -1058,7 +1058,7 @@ def _save(db, c, up, delta, full, got, store, names, report, who, ip):
         sent = {own: (eid, j) for eid, owns in mine.items() for j, own in enumerate(owns) if own}
         # a result already here is kept as a copy only with its own row (#868): one whose row is a record the profile
         # has, updated in place below in its own import, would be a result of this pull's import with no lab day of
-        # its own (util.js labDraws put it in every lab day of its date); left out, a duplicate. A row of it is where
+        # its own (util-app.js labDraws put it in every lab day of its date); left out, a duplicate. A row of it is where
         # its own record is here (#899), else new, in this pull's labitem beside its copy
         keys = {str(e.get("id")): e.get("key") for e in delta["events"] if isinstance(e, dict)}   # (each touched)
         for i, ns in dups["at"].items():

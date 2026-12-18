@@ -243,7 +243,7 @@ button.tile{cursor:pointer}
 .tile .val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
 .tile .orig{font-size:var(--fs-1);color:var(--muted)}   /* the value as reported, beside a converted one (#41) */
 .tile .delta{font-size:var(--fs-2);color:var(--ink2);text-wrap:balance}
-.nw{white-space:nowrap}   /* a date kept whole (keepDates, util.js, #330) */
+.nw{white-space:nowrap}   /* a date kept whole (keepDates, util-app.js, #330) */
 .tile>svg:not(.icon){width:100%;height:34px;display:block;margin-top:var(--sp-1)}
 .tile>svg:not(.icon):last-child{margin-top:auto}
 .tile>:has(+svg:last-child){margin-bottom:var(--sp-1)}
@@ -297,7 +297,7 @@ button.tile{cursor:pointer}
 .copy-val-row>.btn{margin:0}
 .notify-new{border-left:3px solid var(--warn);padding:var(--sp-1) 0 var(--sp-1) var(--sp-3);margin:var(--sp-2) 0 var(--sp-3);font-weight:var(--fw-medium)}   /* Notifications' topic made new along with another change (#1558) */
 .copy-val-row code{min-width:0;background:color-mix(in srgb,var(--ink) 5%,var(--raised));padding:1px var(--sp-1);border-radius:var(--r-sm);user-select:all}   /* the row's, a name over it or not (Notifications' topic, #1197) */
-/* ---- the danger zone (#287, dangerZone() in util.js): what can't be undone (deleting a profile, removing an account)
+/* ---- the danger zone (#287, dangerZone() in util-app.js): what can't be undone (deleting a profile, removing an account)
    in one red-edged box of its own, last, apart from the settings: a setting row, its title in red; opened, what goes,
    what to do first, and the name to type before its red button works. */
 .danger-zone{margin-top:var(--sp-4);padding:0 var(--sp-4);border:1px solid var(--crit);border-radius:var(--r-md)}
@@ -780,7 +780,7 @@ main:not(:has(>#view-timeline:not([hidden]))) #tabHd>.tl-head{display:none}
   .tl-row>.tl-tags{grid-column:1}   /* under the title and what it's about */
 } }
 .tl-row .s{display:block;color:var(--ink2);font-size:var(--fs-2)}
-/* (documents 3, #1401) a document's tags (util.js docTagChip) and "In the Inbox" (.doc-inbox, the Documents page's) on
+/* (documents 3, #1401) a document's tags (util-app.js docTagChip) and "In the Inbox" (.doc-inbox, the Documents page's) on
    its own line under the row's words; and the Tags filter's toggle chips (core.js renderTagChips), their own row after
    the kinds and the search, each the tag's chip and its count; in the phone's Filters sheet, checkboxes as the kinds' */
 .tl-row>.tl-tags{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1);margin-top:var(--sp-1)}
@@ -1397,7 +1397,7 @@ dialog.ins-desk:not([open]){display:none}
 .acct .tbl.pk input{width:100%;min-width:7rem}
 .acct .tbl.pk td.acts{display:table-cell;align-content:normal}   /* centred with its row (#524; align-content would set it at the top) */
 .acct .tbl.pk td.acts>.btn+.btn{margin-left:var(--sp-1)}
-.acct .tbl tr.row-msg>td{grid-column:1/-1}   /* a row gone elsewhere: what was said, across (util.js goneSay, #524) */
+.acct .tbl tr.row-msg>td{grid-column:1/-1}   /* a row gone elsewhere: what was said, across (util-app.js goneSay, #524) */
 .acct #sourceList>.row-msg{border-top:1px solid var(--grid);padding:var(--sp-2) 0}   /* …and in a list of sources, a line of its own */
 @container (width < 34rem){   /* (narrow: a line of their own for its buttons, under the columns' names still) */
   .acct .tbl.pk tr{display:grid;grid-template-columns:minmax(0,1fr) 7rem 7rem}
@@ -1420,7 +1420,7 @@ dialog.ins-desk:not([open]){display:none}
   .acct .tbl:not(:where(.share-list *,.share-cq *)) thead{display:none}
   .acct .tbl:not(:where(.share-list *,.share-cq *)) tr{display:grid;grid-template-columns:1fr auto;gap:2px var(--sp-2);border-top:1px solid var(--grid);padding:var(--sp-1) 0}
   .acct .tbl:not(:where(.share-list *,.share-cq *)) td{border:0;padding:0;overflow-wrap:anywhere}   /* a long word wraps, not the page (#342) */
-  /* the hidden headings' names, on the cells (labelCells, util.js, #320): read once, as the headings are gone too */
+  /* the hidden headings' names, on the cells (labelCells, util-app.js, #320): read once, as the headings are gone too */
   .acct .tbl:not(:where(.share-list *,.share-cq *)) td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:var(--fs-2);font-weight:var(--fw-medium);overflow-wrap:normal}
   .acct .activity .tbl td:nth-child(n+3){grid-column:1/-1;overflow-wrap:anywhere}   /* …and an activity log's what and address take the row's width */
   .acct .activity .tbl td:nth-child(2){overflow-wrap:break-word}   /* who, its words whole (#1458: “setup / build” at 200% text) */
@@ -1458,7 +1458,7 @@ dialog.ins-desk:not([open]){display:none}
   .acct #sessList .sess-ip{display:block;color:var(--muted);font-size:var(--fs-2)}
   .acct #sessList :is(td.sess-addr,td.sess-in){display:none}
   .acct #sessList td.sess-last{grid-area:last;color:var(--muted);font-size:var(--fs-2)}
-  /* "Last active" before the time, on its line (its column's name, labelCells in util.js, #320) */
+  /* "Last active" before the time, on its line (its column's name, labelCells in util-app.js, #320) */
   .acct #sessList td.sess-last::before{content:attr(data-label);display:inline;margin-right:.3em;font-weight:var(--fw-medium)}
   .acct #sessList td:last-child{grid-area:act}
 }
@@ -2496,7 +2496,7 @@ body.offline :is(header,dialog.sheet) a.acct[aria-disabled="true"],body.offline 
 /* the medication timeline (#50, meds.js): spans, dose changes, stops and pharmacy fills */
 svg text.medname{fill:var(--ink2);font-size:var(--fs-1)}
 .medbar{fill:var(--other)}   /* (#1289) drawn by chartkit.js ckLane, its shades here, never an attribute: 3:1 or more on the card; the
-   Medications kind's grey, as its chip and key (#1265, util.js CATS), its marks on it in --other-mark, never the text's inks */
+   Medications kind's grey, as its chip and key (#1265, util-app.js CATS), its marks on it in --other-mark, never the text's inks */
 .medbar.alt,.medopen{fill-opacity:.75}   /* every other listing, a new shade at each (as .ck-span-bar.alt); the arrow where no end is given */
 .medopen{fill:var(--other)}
 .medbar.ev:hover,.medbar.ev.sel{stroke:var(--mark-sel);stroke-width:2}
@@ -3007,7 +3007,7 @@ details.more code{overflow-wrap:anywhere}
 
 /* ---- keyboard and screen-reader basics (#209): "Skip to content" (util.js), shown while it has focus; the <main>
    it moves focus to has no ring of its own; less motion when the person asks for it (a script's smooth scrolls go
-   through smoothly(), util.js) */
+   through smoothly(), util-app.js) */
 .skip-link{position:fixed;left:12px;top:8px;z-index:100;padding:var(--sp-2) var(--sp-4);border-radius:var(--r-sm);background:var(--raised);color:var(--ink);border:2px solid var(--accent);font-weight:var(--fw-semibold);font-size:var(--fs-3);text-decoration:none;transform:translateY(calc(-100% - 16px))}
 .skip-link:focus{transform:none;outline:none;box-shadow:var(--shadow-2)}   /* its shadow only when it's shown: hidden, it reached the screen's top (#247) */
 main[tabindex="-1"]:focus{outline:none}
@@ -3021,7 +3021,7 @@ main[tabindex="-1"]:focus{outline:none}
 dialog.sg-ask{width:min(440px,calc(100vw - 32px));padding:var(--sp-4) var(--sp-5) var(--sp-4)}
 .sg-ask h2{margin:0 0 var(--sp-2);font-size:var(--fs-5);font-weight:var(--fw-semibold);line-height:1.3}
 .sg-ask-msg p{margin:0 0 var(--sp-2);color:var(--ink2)}
-.sg-ask-msg .copy-field{width:100%;margin:0 0 var(--sp-2);resize:vertical;font-family:var(--font-mono)}   /* a value to copy by hand (util.js copyBtn, #1733) */
+.sg-ask-msg .copy-field{width:100%;margin:0 0 var(--sp-2);resize:vertical;font-family:var(--font-mono)}   /* a value to copy by hand (util-app.js copyBtn, #1733) */
 .sg-ask-msg label{display:block;margin:var(--sp-3) 0 var(--sp-3);font-weight:var(--fw-medium);font-size:var(--fs-3);color:var(--ink2)}
 .sg-ask-msg input{display:block;width:100%;margin-top:var(--sp-1)}
 .sg-ask-acts{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-4)}
@@ -3147,7 +3147,7 @@ span.pw{display:block}   /* in a label, the field a block of its own (#492) */
 
 
 /* ---- the getting-started guide and empty states (#199): guide.html's steps (guide.js), the way back to it on
-   Sources, and an empty state anywhere (emptyState, util.js): what would appear there, and one next step */
+   Sources, and an empty state anywhere (emptyState, util-app.js): what would appear there, and one next step */
 main.acct.guide{max-width:640px}
 /* the steps as one line (#290): a numbered dot each, its name under it, joined by a rule that's green past each step
    done; a list where six names would run together: 320 px, 412 at 130% text (#803, #1012) */
@@ -3271,7 +3271,7 @@ th>.cell-btn{font-weight:inherit;white-space:nowrap}
   .medbar,.medopen,.medfill,.medfill.ev:is(:hover,.sel),.dosemark{fill:CanvasText} .dosehalo,.dosemark.skipped{fill:Canvas} .med-lane text.medname{stroke:Canvas} }   /* (#1289: ○ hollow, each mark ringed off its bar) */
 
 /* ---- menstrual cycle tracking, opt-in (#183, cycle.js and sources-cycle.js): its own colour (--c-cycle in
-   tokens.css), the lane's and charts' marks (their shapes: util.js KIND_SHAPE), and the Sources card's lists */
+   tokens.css), the lane's and charts' marks (their shapes: util-app.js KIND_SHAPE), and the Sources card's lists */
 .cymark{cursor:pointer}
 .cymark:hover,.cymark:focus-visible,.cymark.sel{stroke:var(--mark-sel);stroke-width:2;outline:none}
 .cy-list{margin:var(--sp-1) 0 var(--sp-3);padding-left:var(--sp-5);font-size:var(--fs-3);color:var(--ink2)}

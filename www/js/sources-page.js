@@ -41,7 +41,7 @@ const SgSources = (() => {
       : g.id === "portals" && typeof connFound === "function" ? connFound() : null});
   const show = (id, opts) => nav.show(id, opts);
   nav.start();
-  /* the way back to the getting-started guide (#199): its links here carry ?guide=records or ?guide=phone (util.js guideBar) */
+  /* the way back to the getting-started guide (#199): its links here carry ?guide=records or ?guide=phone (util-app.js guideBar) */
   const toGuide = guideBar({records: "Getting started: bring in the first records here, then go back to the guide.",
             phone: "Getting started: set up the phone here, then go back to the guide."}, nav.nav);
   // the import history's section comes from its own script (import-history.js), after this one
@@ -74,7 +74,7 @@ const SgSources = (() => {
   sel.addEventListener("change", () => docMsg.replaceChildren());
   function docsAdded(pid, added, focus) {
     if (pid !== +sel.value) return;   // another profile chosen meanwhile
-    docMsg.replaceChildren(...sgAddedLine(pid, added));   // (util.js: the offer on an upload's card says it too, #1863)
+    docMsg.replaceChildren(...sgAddedLine(pid, added));   // (util-app.js: the offer on an upload's card says it too, #1863)
     if (focus) docMsg.focus();
   }
   /* (#1863) a drop while Documents is shown, for its owners and editors: Add documents with the files, as its button */
@@ -96,7 +96,7 @@ const SgSources = (() => {
   }
 
   /* ---------------------------------------------------------------- start */
-  $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
+  $("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
   const ready = (async () => {
     let r;
     try { r = await api("me"); } catch (e) { return null; }

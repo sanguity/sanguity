@@ -121,7 +121,7 @@ const SgPalette = (() => {
   }
   /* the API's records as the palette needs them: the labs' names, and each event with the words the Timeline searches
      (its title, what it's about, its kind's name); a lab day's as the records page has them (store.js labDayWords,
-     #463): its reports' titles and the names of its own tests (util.js labDraws, #470), as the records and Labs name
+     #463): its reports' titles and the names of its own tests (util-app.js labDraws, #470), as the records and Labs name
      them (a visit's Vitals aside). And what the records page adds to the records (#470), with the ids and words it
      gives them there: the watch's workouts (store.js storeWatch) and ECGs (ecg.js ecgLoad), the journal's entries
      (journal.js journalLoad, but where on the body) and cycle tracking's (cycle.js cycleLoad) */
@@ -139,7 +139,7 @@ const SgPalette = (() => {
       items: listed(e).map(i => [ts.get(i), imp.get(i)]), folded: listed(e).flatMap(i => (folded.get(i) || []).map(([x, t, n]) => [x, zParse(t), n]))}));   // (#972)
     const own = labDraws(draws, lab, p => zParse(p[0]), isoDay);
     const labDay = e => { const names = [...new Set(own.get(e.id).map(([x]) => x.name))]; return [...(d.details?.[e.id]?.ids || []).map(i => title.get(i)), ...names, ...names.map(n => labNameShown(n, nick, d.labNames)),
-      ...wordsOnly(d.labs, listed(e).map(i => ts.get(i)))]; };   // (#1436: a result in words only, util.js wordsOnly)
+      ...wordsOnly(d.labs, listed(e).map(i => ts.get(i)))]; };   // (#1436: a result in words only, util-app.js wordsOnly)
     const ev = (e, words, t = zParse(e.t)) => ({id: e.id, k: e.k, title: e.title || "", ts: t, hidden: !!e.hidden, _q: words.filter(Boolean).join(" ").toLowerCase()});
     const events = (d.events || []).map(e => ev(e, [e.title, e.sub, KIND_LABEL[e.k], keyDocWords(e), ...(e.k === "lab" ? labDay(e) : [])], ts.get(e.id)));   // (a key document's kind, #1135)
     const wids = new Set();
@@ -307,7 +307,7 @@ const SgPalette = (() => {
   /* the count the Timeline shows for a search (#463), hit its events found: on the records page its list's, the
      Timeline's own (core.js visible: its period and kinds; timeline.js tlListed: workouts when listed), said as the
      line over it says them; on another page, of everything on file, which is the period it opens with from there
-     (timeline(), #470: its saved period counted no more), in the kinds it shows (its saved ones, util.js savedCats: a
+     (timeline(), #470: its saved period counted no more), in the kinds it shows (its saved ones, util-app.js savedCats: a
      lab result has none, its lab day is listed) and its workouts when it lists them (timeline.js tlWorkListed) */
   const many = n => `${n.toLocaleString("en-US")} event${n === 1 ? "" : "s"}`;
   /* (#1129) the records whose documents' text has lq: null until the server has said, then the list drawn again */
@@ -378,7 +378,7 @@ const SgPalette = (() => {
   const where = x => x.at ? `${x.ctx} ${x.at}` : x.ctx;
   /* (#1335) whether a lab found says its name in the records: when the user renamed it, or when a word typed is in that
      name and not in the one it's shown by (“neutrophil cnt” finds Neutrophils (absolute), in the records Automated Abs
-     Neutrophil Cnt); never for Sanguity's name alone, nor a name that reads as it but for letter case (util.js looseSame) */
+     Neutrophil Cnt); never for Sanguity's name alone, nor a name that reads as it but for letter case (util-app.js looseSame) */
   const recordSaid = (s, words) => !looseSame(s.shown, s.name) && (s.renamed || kept(words).some(w => at(flat(s.name), w) && !at(flat(s.shown), w)));
   function scored(x, words) {
     const s = score(x.title, x.words || "", words, where(x)), n = s >= 0 && x.later ? s + 1.5 : s, g = x.up, own = flat(x.title) + flat(x.words || "");
@@ -408,7 +408,7 @@ const SgPalette = (() => {
       // each word at the start of one of theirs, the most recent first; the rest through the Timeline's search
       // (#463) a record the Timeline hides isn't listed (core.js visible), and a lab result's title is its panel as Labs
       // names it, as the drawer it opens does
-      // (#1129) and those whose documents' text has it (util.js docsFound), after those found by their own words
+      // (#1129) and those whose documents' text has it (util-app.js docsFound), after those found by their own words
       const lq = typed.trim().toLowerCase(), inText = off ? null : textHits(lq), kind = k => KIND_LABEL[k];
       const hit = E.filter(e => !e.hidden && (e._q.includes(lq) || inText?.has(e.id)));
       const found = ranked(hit.map(e => { const title = e.k === "labitem" ? panelName(e.title) : e.title, own = e._q.includes(lq);
@@ -547,7 +547,7 @@ const SgPalette = (() => {
       const t = part ? document.getElementById(id)?.querySelector("h2") : document.getElementById("groupTitle");
       if (!t || t.closest("[hidden]")) return;
       if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
-      focusDrawn(t, {preventScroll: !!part});   // a part: scrolled to by the sidebar already (and drawn first: util.js)
+      focusDrawn(t, {preventScroll: !!part});   // a part: scrolled to by the sidebar already (and drawn first: util-app.js)
     }, {once: true});
     if (location.hash === "#" + id) dispatchEvent(new HashChangeEvent("hashchange", {oldURL: location.href, newURL: location.href}));   // (the page's listeners read newURL: import-records.js)
     else location.hash = id;

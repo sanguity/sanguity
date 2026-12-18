@@ -24,7 +24,7 @@ function ltAge(t) {
     : years < 1 ? `${Math.floor(n / 30.44)} months ago` : `${years} year${years === 1 ? "" : "s"} ago`};
 }
 /* the change to each result at the latest time from the result before that time (#995), in its unit and to the places
-   they're printed with, as a key lab's tile says it (overview.js ovPrev, util.js chgWords: "↑ 0.4", "↓ 12", "no
+   they're printed with, as a key lab's tile says it (overview.js ovPrev, util-app.js chgWords: "↑ 0.4", "↓ 12", "no
    change") and as the lab panel works out its change (lab-panel.js labDec, labSure: never from a value given as "<5",
    "not worked out"); "–" with no result before it in the period. Two at the latest time each have theirs, in the order
    they're said (#982's rule for the lab panel's First to latest: the change to each) */

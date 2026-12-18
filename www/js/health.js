@@ -397,7 +397,7 @@ function hPeriodSay() {
   return p === "all" ? "over everything on file" : `over ${PRESET_TEXT[p] || "this period"}`;
 }
 /* a change d as words, at the size f writes it, with its unit u (" lb"): "up 4.1 lb", "down 2 bpm", or "" where it
-   rounds to none (chgWords, util.js; its arrows said as words in a sentence) */
+   rounds to none (chgWords, util-app.js; its arrows said as words in a sentence) */
 const hUpDown = (d, f, u = "") => { const w = chgWords(d, f(Math.abs(d)), u); return w === "no change" ? "" : `${w[0] === "↑" ? "up" : "down"} ${w.slice(2)}`; };
 /* a measure's change over the period, its first reading in it to its latest: "Weight down 4.1 lb over the last 2
    years, from 182.0 to 177.9 lb"; its one reading; or null with none. pts [[t, v]] in the period, oldest first; du
@@ -492,7 +492,7 @@ function renderHealth() {
   const NO_EARLIER = "no earlier readings to compare";
   // the change as ↑ or ↓ and its size, or "no change" where it rounds to none: never ▲ / ▼, which mark a result's own
   // flags (#301, #615, #298)
-  const chg = (cur, base, f, u = "") => cur == null || base == null ? "" : chgWords(cur - base, f(Math.abs(cur - base)), u);   // (util.js)
+  const chg = (cur, base, f, u = "") => cur == null || base == null ? "" : chgWords(cur - base, f(Math.abs(cur - base)), u);   // (util-app.js)
   // a measure with one reading or none in the period (#736): that one and its date, or the latest before it
   const oneOf = (pIn, all, f, u, what) => pIn.length > 1 ? `${chg(pIn.at(-1)[1], pIn[0][1], f, u)} this period` : pIn.length ? `one reading this period\u00a0· ${fmtD(pIn[0][0])}` : none(all, what);
   const latestW = wIn.length ? wIn[wIn.length - 1] : wAll[wAll.length - 1];

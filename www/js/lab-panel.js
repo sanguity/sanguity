@@ -37,7 +37,7 @@ const labIn = p => labRanged(p) && !flagOut(p[4]);
 const labDec = p => (valueRead(String(p[5] ?? "")) || numberRead(p[1]))?.dec || 0;
 /* a lab's change from result a to result b, as every view says it (Labs > Latest, the lab panel, the Overview's key-lab
    tiles): its amount to the places either result is printed with (labDec), so 0.018 to 0.021 is "0.003" (#1201: the
-   tile rounded it to fmtNum's 2 places, "no change"), and in words ("↑ 0.003", "no change": util.js chgWords) */
+   tile rounded it to fmtNum's 2 places, "no change"), and in words ("↑ 0.003", "no change": util-app.js chgWords) */
 const labChgAmt = (a, b) => Math.abs(b[1] - a[1]).toFixed(Math.max(labDec(a), labDec(b)));
 const labChgWords = (a, b) => chgWords(b[1] - a[1], labChgAmt(a, b));
 /* a result given as the value measured, not as a bound ("<0.5", ">90", ranges.js rangeCmp): a change is worked out only

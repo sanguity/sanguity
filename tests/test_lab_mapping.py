@@ -1469,7 +1469,7 @@ class LabMapping(unittest.TestCase):
                          {"Sodium, Blood (Fictional Clinic)": "Sodium (Fictional Clinic)"}, "a row's name never takes a series' away")
 
     def test_the_name_a_lab_is_shown_by(self):
-        """common.display_name, the order of choice the page's util.js labNameShown has: the user's name (blank or not
+        """common.display_name, the order of choice the page's util-app.js labNameShown has: the user's name (blank or not
         text: none; the same as the name: the name in the records), then Sanguity's unless it reads as a name the user
         gave another lab, then the name"""
         from server.importers import common
@@ -1488,7 +1488,7 @@ class LabMapping(unittest.TestCase):
                                                                          {"Platelet Count": ""}, None, {"Platelet Count": "platelet count"},
                                                                          {"Platelet Count": "PLATELET-COUNT"})],
                          [True, False, False, False, False, False], "a name that reads as the records' (looseSame) is no rename")
-        # (#1335) blank as the page has it (util.js ownText, String.trim), not as str.strip does: "﻿" alone is no
+        # (#1335) blank as the page has it (util-app.js ownText, String.trim), not as str.strip does: "﻿" alone is no
         # name, "\x1f" is one (settings refuses both)
         self.assertEqual([common.display_name("Platelet Count", {"Platelet Count": v}, built) for v in ("﻿", " 　﻿", "\x1f")],
                          ["Platelets", "Platelets", "\x1f"])
@@ -1553,7 +1553,7 @@ class LabMapping(unittest.TestCase):
     TIDY = os.path.join(ROOT, "tests", "fixtures", "lab-name-tidy.json")
 
     def test_panel_names_read_as_the_page_reads_them(self):
-        """common.panel_name, the port of util.js panelName the tidy rules recase by: the #451 and #458 vectors the
+        """common.panel_name, the port of util-app.js panelName the tidy rules recase by: the #451 and #458 vectors the
         page's panelName is held to too (browser_check), so the two never drift"""
         from server.importers import common
         with open(self.TIDY, encoding="utf-8") as f:
@@ -1562,12 +1562,12 @@ class LabMapping(unittest.TestCase):
         for k, names in vectors.items():
             got = {n: common.panel_name(n) for n in names}
             self.assertEqual({n: g for n, g in got.items() if g != names[n]}, {}, f"#{k}'s names")
-        with open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
             js = f.read()
         words = re.search(r'const LAB_WORDS = new Set\(\(((?:"[^"]*"\s*\+?\s*)+)\)\.split', js).group(1)
-        self.assertEqual(set("".join(re.findall(r'"([^"]*)"', words)).split(" ")), set(common.LAB_WORDS), "util.js LAB_WORDS, ported")
+        self.assertEqual(set("".join(re.findall(r'"([^"]*)"', words)).split(" ")), set(common.LAB_WORDS), "util-app.js LAB_WORDS, ported")
         wordy = re.search(r"const labWordy = w => /\^(.*?)/\.test\(w\)\s*&& !/(.*?)\$/\.test\(w\)", js)
-        self.assertEqual((wordy.group(1), wordy.group(2) + r"\Z"), (common._WORDY.pattern, common._HARD_END.pattern), "util.js labWordy, ported")
+        self.assertEqual((wordy.group(1), wordy.group(2) + r"\Z"), (common._WORDY.pattern, common._HARD_END.pattern), "util-app.js labWordy, ported")
 
     def test_a_name_the_list_doesnt_know_is_tidied(self):
         """common.tidy_lab_name over the shared vectors: what each becomes (a trailing ":" or " -", ", Auto" after % or

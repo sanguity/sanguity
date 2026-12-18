@@ -32,7 +32,7 @@
    and Save for them all: "3 changes · Discard · Save". save and discard get the parts shown with changes (had: focus
    was in the bar); save gives back once it's done (or has said in msg what stopped it), each part's data-dirty saying
    what's left; one in a part being drawn again for another profile (inert, settings.js setShow) isn't counted: it's
-   left behind, not saved. A part with changes, shown or not, is asked about before the page is left (logOut() too, util.js) or
+   left behind, not saved. A part with changes, shown or not, is asked about before the page is left (logOut() too, util-app.js) or
    another profile is picked (profile(): the one shown, to put the picker back on if the answer is to stay; keeps(p):
    true for a part another profile doesn't draw again, Settings' Install's, #991). Plain script; all files share one
    scope. */

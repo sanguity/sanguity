@@ -305,7 +305,7 @@ def unlisted(data, hidden):
     hidden, {"events", "details"} of them), no other lab event's row showing them: still in Labs, its charts, share
     links and summaries (the drawer's Hide says so), but on no lab day, as no lab day's drawer shows them. Marked in
     their series, "unlisted": {point index: 1}, and "t<index>" for a text result, so the page counts them on no lab
-    day's badge (util.js labDraws, same.js joinSeries) and lab_faults takes them as having no row. A lab day's badge
+    day's badge (util-app.js labDraws, same.js joinSeries) and lab_faults takes them as having no row. A lab day's badge
     counted them as its import's results that day: 4 against its drawer's 2."""
     gone = _rows(hidden or {})
     if not gone:
@@ -333,7 +333,7 @@ def lab_faults(data, day=None):
     exactly one lab day (in a labitem of its own import on its day, as the drawer finds a row's result, drawer.js
     rowPoint; one result in two reports of its day, CareSpace's, a row in each), every row its result and every labitem
     one lab day; every lab day lists events there are, one at least, and is said for them (common.lab_day_counted: its
-    title, "5 lab results", and its list of tests); and the results it counts (its badge, util.js labDraws: _draws) are
+    title, "5 lab results", and its list of tests); and the results it counts (its badge, util-app.js labDraws: _draws) are
     the ones its rows show (its drawer). A visit's Vitals and the watch's are no lab day's, and a procedure's or a
     study's own results (Epic's bone marrow biopsy, its Cellularity) are in its own rows. data: the records as assembled
     (records.assemble), every record's details with them. day: that day's only (its lab days, labitems and results)."""
@@ -396,7 +396,7 @@ def _folded(e):
 
 
 def _draws(events, details, days, labs):
-    """util.js labDraws over the records, as the page counts a lab day's results (its badge, #905): {lab day id:
+    """util-app.js labDraws over the records, as the page counts a lab day's results (its badge, #905): {lab day id:
     {(series index, point index)}}. A result whose row a lab event merged into another holds (#972: _folded, by its
     import, day and series) is the lab day's that lists that one; else the lab day's (the nearest in time of several)
     that lists a lab event of its import on its day, else one of its import that day, else every lab day of its day;

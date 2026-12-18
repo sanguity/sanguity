@@ -28,7 +28,7 @@ function clearLabFilter() { state.labQ = ""; $("#labQ").value = $("#hmQ").value 
 }
 /* a lab's row given focus scrolls clear of the list's sticky header (#202, 2.4.11) */
 new ResizeObserver(([e]) => { const list = e.target.parentElement; if (list) list.style.scrollPaddingTop = e.target.offsetHeight + 4 + "px"; }).observe($("#series .series-hd"));
-/* the list's labs by panel (#279, labGroups in util.js), the most measured first in each and the panels in that order;
+/* the list's labs by panel (#279, labGroups in util-app.js), the most measured first in each and the panels in that order;
    the labs with no panel in a collapsed Other (open while filtering, or once opened). Series, not names: a lab kept in
    two units is two rows (#438) */
 const byFrequency = list => [...list].sort((a, b) => b.n - a.n || nice(a.name).localeCompare(nice(b.name)));
@@ -163,7 +163,7 @@ function labAxisDraw(svg = $("#charts .ck-axis")) {
   if (svg._h !== h) { svg._h = h; footH(svg.parentElement); }   // (not again each frame of a drag)
 }
 const MARK_KINDS = new Set(["procedure", "imaging"]);
-/* a procedure's or an imaging's mark on the event track over the charts (#294), in its kind's colour and shape (util.js KIND_SHAPE,
+/* a procedure's or an imaging's mark on the event track over the charts (#294), in its kind's colour and shape (util-app.js KIND_SHAPE,
    #301): a plus and a square, never a ● like a result or a ▲ or ▼, which on the same chart say above or below range
    (#250). The Legend draws the same. */
 const evHead = (k, cx, cy) => shapeMark(KIND_SHAPE[k], cx, cy, 3.7, {class: "evhead", "data-k": k, fill: CAT_OF[k].color});
@@ -183,7 +183,7 @@ function legendSync() { for (const k of document.querySelectorAll("#view-labs .c
   if ($("#legendBtn")) menuWire({btn: $("#legendBtn"), list: $("#legendList"), text: true});   // (the ⓘ: util.js aboutWire, #280)
 }
 // the name a lab is shown by: the user's (Settings > Names, or renamed where shown: rename.js), else Sanguity's (the
-// records' labNames, #1332), else the records' own (util.js labNameShown)
+// records' labNames, #1332), else the records' own (util-app.js labNameShown)
 const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);
 /* under a lab's table: the source tags its results carry, each as shown, with the tag in the records and ✎ */
 function tagLine(pts) {

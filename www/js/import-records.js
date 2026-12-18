@@ -103,7 +103,7 @@
   const size = n => n >= 2 ** 20 ? (n / 2 ** 20).toFixed(1) + " MB" : n >= 1024 ? Math.round(n / 1024) + " KB" : n + " bytes";
 
   /* #1310: each chip with its kind's icon in its colour, as the import review and the Overview show the same kinds
-     (util.js kindIcon and CATS' colours; a kind with no category of its own takes the review's icon and colour for it,
+     (util-app.js kindIcon and CATS' colours; a kind with no category of its own takes the review's icon and colour for it,
      import-jobs.js EXTRA, copied here: keep the two in step). The chip stays a neutral ink control: only the icon is
      coloured, by its colour attribute. Procedures' and reports' colours are under 3:1 on a white chip, so their icons
      are drawn in the data's neutral grey, as the uncategorised kinds' are (--other, #1265) */

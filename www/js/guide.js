@@ -7,7 +7,7 @@
    profile that's here has its first step done: a fresh install is asked it once, in setup, and the step here only
    renames it. An export is uploaded in the records step itself, with Sources' drop target (import.js, #281), through
    to its review and Save; the other ways and the phone are on the Sources page, two-factor sign-in and backups on
-   Settings: their links carry ?guide=<step>, and that page shows a way back here (util.js guideBar, #1762). Someone with no profile yet makes one in the first step (also guide.html?new); someone
+   Settings: their links carry ?guide=<step>, and that page shows a way back here (util-app.js guideBar, #1762). Someone with no profile yet makes one in the first step (also guide.html?new); someone
    who can only view a profile is told its owners and editors set it up, with no steps of theirs; where only an admin
    may create a profile (#1001: Settings → Install → Accounts and sign-in → Sign-in rules), someone with none is told to ask one.
 
@@ -42,8 +42,8 @@
   }
   const setGuide = (v, ifUnset = false) => call("settings/user/guide", "PUT", {value: v, if_unset: ifUnset}).catch(() => {});   // a failure only means it opens again
   const records = (pid, hash) => `./?profile=${pid}#${hash}`;
-  $("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
-  $("#guideWhere").append(exportWhere());   // (#1103) where an export comes from: util.js's one list, Help's too (#1689)
+  $("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
+  $("#guideWhere").append(exportWhere());   // (#1103) where an export comes from: util-app.js's one list, Help's too (#1689)
 
   /* ---------------------------------------------------------------- the steps */
   function drawList() {

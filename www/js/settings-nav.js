@@ -97,7 +97,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
       // changed) keeps focus and its words in the bar; the parts after it save without taking focus, theirs said after
       let wait = null;
       const after = [];
-      for (const p of parts) if (ADM[p.id] && p.sgDirty?.own) {   // (#1173: its own changes, util.js cardDirty)
+      for (const p of parts) if (ADM[p.id] && p.sgDirty?.own) {   // (#1173: its own changes, util-app.js cardDirty)
         const m = wait == null ? msg : el("span");
         await ADM[p.id][0](m, had && wait == null);
         if (wait != null && m.textContent) { after.push(" ", ...m.childNodes); sayIn(msg, [wait, ...after], m.classList.contains("bad")); }
@@ -130,7 +130,7 @@ let SET_NAV = null;   // the sidebar (sideNav), for account.js's and admin.js's 
     if (sgMoved()) return;   // what was here and isn't about how things look (moved.js)
     nav.start();
     try { ME = await call("me"); } catch (e) { return; }
-    /* the way back to the getting-started guide (#1762, util.js guideBar): its Sign-in and Backups steps' links here
+    /* the way back to the getting-started guide (#1762, util-app.js guideBar): its Sign-in and Backups steps' links here
        carry ?guide=signin or ?guide=backups (Backups an admin's step, so no bar for anyone else); once backups are on
        (admin-backups.js says so), the bar says that */
     const toDo = {signin: "Getting started: turn on two-factor sign-in here, then go back to the guide.",

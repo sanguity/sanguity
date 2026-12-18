@@ -155,7 +155,7 @@
   /* (#1863) the files an upload set aside (aside: {upload, files}, the job's: PDFs and pictures no importer reads)
      offered as documents: where "review" under the review's notes, "over" under a failed, cancelled or saved card's words.
      Its button adds them (POST …/documents/add, as Add documents does) and the box becomes what came of it: the line
-     saying what was added with the way to them (util.js sgAddedLine), or the server's refusal as an alert, with Add the
+     saying what was added with the way to them (util-app.js sgAddedLine), or the server's refusal as an alert, with Add the
      others when some files weren't already here; the upload is the server's to keep or discard. Focus, when it was in
      the box, goes to what's said. -> the box, or null when nothing was set aside */
   function asideOffer(pid, aside, where) {
@@ -1031,7 +1031,7 @@
     if (c.changed) out.push(["changed", plural(c.changed, CHANGED)]);   // records here updated in place (#920)
     return out.map(part);
   }
-  // a part's icon and colour: a kind's own (util.js kindIcon, its category's --c-*), else the review's for that count (EXTRA)
+  // a part's icon and colour: a kind's own (util-app.js kindIcon, its category's --c-*), else the review's for that count (EXTRA)
   const PART = {labs: "results", entries: "problems", readings: "bp_readings", problem: "problems", payment: "payments",
                 workout: "workouts", home: "heights", vitals: "bp_readings"};   // weight or steps typed in at home: the ruler, not a watch
   function part([k, text]) {

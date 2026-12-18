@@ -208,7 +208,7 @@ const spark = pts => ckSpark(pts.map(([d, v, f, lo, hi, , , e]) => ckPt(zParse(d
    settings", a mark flagged against it and the chart's name, as the table says "(settings)". Each mark's title says
    its value as given, as the table does ("<5", not 5: #718) */
 /* a trend's name in its table, its unit after it kept whole: not "(K/" over "µL)" (#1313); once, where the name ends
-   with it already ("Band neutrophils (%)", util.js unitAfter, #1695) */
+   with it already ("Band neutrophils (%)", util-app.js unitAfter, #1695) */
 const sumLabCell = r => el("td", {}, r.label, unitAfter(r.label, r.unit) ? [" ", el("span", {class: "nw", text: `(${r.unit})`})] : null);
 function sumChart(r) {
   const pts = r.spark.map(([d, v, f, lo, hi, rs, t, e]) => Object.assign(ckPt(zParse(d), v, lo, hi, f, e), {d, rs: rs || undefined, t})), name = r.label + unitAfter(r.label, r.unit);   // (#1695: once)
@@ -275,7 +275,7 @@ function sumFind(s, since, labels) {
 const sinceDay = d => /^\d{4}-\d{2}-\d{2}/.test(d || "") ? fmtDay(d) : (d || "");
 const measureCell = (kind, v) => !v ? v : kind === "day" ? fmtDay(v) : kind === "time" ? fmtDT(zParse(v)) : v;
 function renderPreview(s) {
-  unitsSaid(s);   // every unit as people write it (util.js, #1103)
+  unitsSaid(s);   // every unit as people write it (util-app.js, #1103)
   const box = $("#preview"), since = fmtDay(s.since.date);
   const labels = Object.fromEntries(OPTS.sections.map(x => [x.id, x.label]));
   // its length beside its heading, said only when it changes (not as it's first drawn)
@@ -438,7 +438,7 @@ async function tickSave(st, input) {
   const pid = SUM_PID, msg = $("#sumTickedMsg"), name = $("#profile").selectedOptions[0]?.textContent.replace(/ \([^)]*\)$/, "");
   const value = [...document.querySelectorAll("#sumTickedBoxes input:checked")].map(i => i.value), was = {value: st.value, from: st.from};
   const path = `profiles/${pid}/settings/summary.ticked`, said = `Saved “${st.label}”.`, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  // (#923, #956: util.js saveWhole) refused if changed elsewhere since, and drawn again as it is; a second tick made
+  // (#923, #956: util-app.js saveWhole) refused if changed elsewhere since, and drawn again as it is; a second tick made
   // before the first is answered goes on from it
   const r = await saveWhole(path, value, st.value).catch(e => ({ok: false, status: 0, json: async () => ({detail: e.message})}));
   if (!r.ok) {

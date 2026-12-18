@@ -343,8 +343,8 @@ SHARING_PAGES = frozenset({
     "share.html",
     "css/tokens.css", "css/base.css", "css/app.css",
     "fonts/inter-v4.001-latin.woff2", "fonts/inter-v4.001-latin-ext.woff2",
-    "js/theme.js", "js/util.js", "js/dates.js", "js/ranges.js", "js/chartkit.js", "js/units.js", "js/lab-ledger.js",
-    "js/share.js",
+    "js/theme.js", "js/util.js", "js/util-app.js", "js/dates.js", "js/ranges.js", "js/chartkit.js", "js/units.js",
+    "js/lab-ledger.js", "js/share.js",
     "icons/sprite.svg", "icons/apple-touch-icon.png",
 })
 

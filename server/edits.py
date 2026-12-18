@@ -44,7 +44,7 @@ How each action changes the records:
             (#972), each saying the import and time of the lab event it came in (details' ROWS_FROM), where its
             result finds it (crossmatch._rows, drawer.js rowPoint); the event says those lab events (FOLDED, with
             the series their rows' results are in, records._row_series), so its lab day's badge counts their results
-            (util.js labDraws); it's listed by its own lab day alone, and a lab day left listing nothing goes. Then
+            (util-app.js labDraws); it's listed by its own lab day alone, and a lab day left listing nothing goes. Then
             the second is left out. Only kinds that can be one (#1023, mergeable()): a lab day with a lab day, a lab
             event with a lab event, never either with another kind; one made before that isn't applied.
 
@@ -450,7 +450,7 @@ def _merge(first, second, details):
             d[ROWS_FROM] = _padded(d.get(ROWS_FROM), len(mine)) + [list(x) for x in rows_from(second, b)]
             d["rows"] = mine + theirs
             # and the event the times and imports of the lab events it holds rows of, for its lab day's badge
-            # (crossmatch._draws, util.js labDraws): their results are its lab day's
+            # (crossmatch._draws, util-app.js labDraws): their results are its lab day's
             first[FOLDED] = [*(first.get(FOLDED) or []), [second.get("imp"), second.get("t")], *(second.get(FOLDED) or [])]
             if all(isinstance(n, int) and not isinstance(n, bool) for n in counted):   # its flagged rows, both's
                 first["abn"] = counted[0] + counted[1]

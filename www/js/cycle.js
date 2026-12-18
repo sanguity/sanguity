@@ -42,7 +42,7 @@ async function cycleLoad() {
 }
 
 /* ---------------------------------------------------------------- one mark's shape (a span is a bar): its kind's
-   (util.js KIND_SHAPE, #301), an ovulation test a ring, cervical mucus a cross, spotting a drop */
+   (util-app.js KIND_SHAPE, #301), an ovulation test a ring, cervical mucus a cross, spotting a drop */
 function cycleShape(m, x, y, attrs) {
   const shape = KIND_SHAPE[m.kind] || "ring";
   return shapeMark(shape, x, y, 3.6, shape === "ring" ? {stroke: "var(--c-cycle)", "stroke-width": 1.6, ...attrs} : {fill: "var(--c-cycle)", ...attrs});

@@ -1,7 +1,7 @@
 /* Sanguity · the profile's document tags (#1401, documents 3): the Profile page's Document tags card (#doctags,
    sharing.html), part Dashboard and labs. Each tag is the profile's own (server/doccat.py, its routes
    server/routes_doccat.py): a name, unique on the profile ignoring case, and one of twelve colours (tokens.css
-   --tag-0 … --tag-11, util.js docTagChip). Owners and editors make one (#docTagNew: Name, Colour, Add), rename it,
+   --tag-0 … --tag-11, util-app.js docTagChip). Owners and editors make one (#docTagNew: Name, Colour, Add), rename it,
    recolour it and delete it, which takes it off every document holding it, said first in a question with the number of
    documents it comes off (the list's count, lead ruling F10), and has an Undo in a toast (its restore: the tag back
    with its id on those documents; a 409 in the server's words when a tag of that name was made since). Viewers see

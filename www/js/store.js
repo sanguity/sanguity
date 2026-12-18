@@ -51,7 +51,7 @@ function storeChanged(...parts) {
 }
 /* draw() draws part of the page again; the control that had focus, if draw() replaced it, gives focus to its new self
    (the same id, or the same kind of control with the same name, shown), so a redraw doesn't drop it to the page; an ⓘ left
-   open opens again (util.js aboutKeep); and what focus goes back to when the drawer closes is found again too */
+   open opens again (util-app.js aboutKeep); and what focus goes back to when the drawer closes is found again too */
 /* (its data-* but a change's on its way, util.js sendingFrom: a button sent from and drawn again mid-save is the same one, #1206) */
 const focusKey = x => { const {sending, mine, ...d} = x.dataset;
   return [x.tagName, x.type, x.id || x.getAttribute("aria-label") || (x.labels?.[0] || x).textContent.trim(), JSON.stringify(d)].join("\n"); };
@@ -177,13 +177,13 @@ function storeRecords(data) {
   }
   EV = [...DATA.events];
   STAYS = DATA.events.filter(e => e.k === "stay");
-  for (const e of DATA.events) if (e.k === "lab" && e.sub) e.sub = labDaySub(e);   // its panels as Labs names them (util.js, #451)
+  for (const e of DATA.events) if (e.k === "lab" && e.sub) e.sub = labDaySub(e);   // its panels as Labs names them (util-app.js, #451)
   for (const s of DATA.labs) for (const p of s.pts) p.ts = zParse(p[0]);
   // #44: results with no range of their own (ranges.js). Before the units, since an override is stated in the
   // reported unit and is then converted with the values (#41)
   RANGES_USED = applyRangeOverrides(DATA.labs, rangeConfig(CFG));   // with About this person's birth date and sex (#194)
   saidApart(DATA.labs); applyUnits(DATA.labs); applyUnitsToRows(DATA.labs, DATA.details);   // this person's units, exact conversions only (units.js, #41)
-  // each unit as people write it (util.js unitSaid, #1103): the series', what a converted one came in, the drawer rows'
+  // each unit as people write it (util-app.js unitSaid, #1103): the series', what a converted one came in, the drawer rows'
   for (const s of DATA.labs) { s.unit = unitSaid(s.unit); if (s.uc) s.uc.from = unitSaid(s.uc.from); }
   rowUnitsSaid(DATA.details);
   SERIES = joinSeries(DATA.labs);   // one chart per test, whichever imports brought it (same.js)
@@ -202,7 +202,7 @@ function storeRecords(data) {
 }
 /* a lab day's search words (#459): besides its title, panels and kind, its reports' titles (the panels again, as the
    records spell them) and its tests' names, as the records and Labs name them ("ferritin" finds the draws with a
-   Ferritin result, not only "iron studies"). Its tests are its own results, not its day's (util.js labDraws, #470:
+   Ferritin result, not only "iron studies"). Its tests are its own results, not its day's (util-app.js labDraws, #470:
    an outside lab's creatinine typed in on a clinic draw's day isn't the clinic draw's), kept as e.res [[series,
    point]] for its badge (timeline.js tlAbn, #782), a visit's Vitals aside. Made again when the settings
    change (applySettings): a lab renamed is found by its new name at once, and no longer by the old (#463) */

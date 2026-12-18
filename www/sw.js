@@ -32,7 +32,7 @@ const FILES = [
   "js/import.js", "js/drop.js", "js/journal.js", "js/journal-spots.js", "js/login.js", "js/meds.js", "js/nav.js", "js/offline.js", "js/outside.js", "js/overview.js", "js/providers.js",
   "js/person.js", "js/growth.js", "js/growth-lms.json", "js/pwa.js", "js/ranges.js", "js/rename.js", "js/same.js", "js/settings-nav.js", "js/settings.js", "js/presets.js", "js/setup.js",
   "js/sources.js", "js/summary.js", "js/theme.js", "js/timeline.js", "js/trends.js", "js/trends-views.js", "js/units.js",
-  "js/util.js", "js/share.js", "js/share-links.js", "js/sharing.js", "js/calendar-feed.js", "js/moved.js",
+  "js/util.js", "js/util-app.js", "js/share.js", "js/share-links.js", "js/sharing.js", "js/calendar-feed.js", "js/moved.js",
   "sources.html", "js/moved.js", "js/sources-overview.js", "js/sources-waiting.js", "js/sources-page.js", "js/sources-watch.js",
   "js/admin-backups.js",
   "js/admin-host.js",

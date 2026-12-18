@@ -269,11 +269,11 @@ grouped by it.
 A lab the file doesn't know is shown tidied instead (#1334, `common.tidy_lab_name`, on the server only): a few
 rules that keep what a name means, its capitals recased as the page's `panelName` recases a panel's.
 [`tests/fixtures/lab-name-tidy.json`](tests/fixtures/lab-name-tidy.json) pins both: a change to the rules, to
-`panelName` or its `LAB_WORDS` (www/js/util.js) or to their Python port (`common.panel_name`) comes with vectors
+`panelName` or its `LAB_WORDS` (www/js/util-app.js) or to their Python port (`common.panel_name`) comes with vectors
 there, and `python tests/test_lab_mapping.py` and `tests/browser_check.py` run them.
 
 A page that says a lab's name in the records beside the name it's shown by asks whether the person renamed it
-(`labRenamed` in www/js/util.js, `common.renamed` on the server), never `nice(n) !== n`: Sanguity's name isn't a
+(`labRenamed` in www/js/util-app.js, `common.renamed` on the server), never `nice(n) !== n`: Sanguity's name isn't a
 rename, and most labs have one (#1335); an entry in `labNicknames` is, unless it reads as the name in the records or
 as Sanguity's name for the lab, as the defaults' do (both sides take the records' `labNames`: `labRenamed(n, nick,
 built)`, `common.renamed(name, nick, shown)`). Only the lab's panel, the rename form, the drawer, the palette's

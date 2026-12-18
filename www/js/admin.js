@@ -219,9 +219,9 @@ function showTemp(username, pw, days, id) {
   TEMP.scrollIntoView({block: "nearest"});
 }
 /* the accounts (#287): a row each, its name with badges (admin, two-factor, disabled; "(you)" on your own), where it's
-   signed in, and a ⋯ menu of what can be done to it (util.js rowMenu, as Settings' rows). Your own row has none: none
+   signed in, and a ⋯ menu of what can be done to it (util-app.js rowMenu, as Settings' rows). Your own row has none: none
    of those can be done to your own account here. Removing one is the danger zone's, under the list. On a phone each row
-   is a little card, each value under its column's name (util.js labelCells, #320). */
+   is a little card, each value under its column's name (util-app.js labelCells, #320). */
 const devices = n => n ? plural(n, "device") : "no device";
 /* mine: the account whose ⋯ focus goes back to once drawn again (a change from its row, #493: remembered before it's
    asked or checked, by which time focus has moved on); by default the row focus is in now */
@@ -429,7 +429,7 @@ function ownSay(row, text, bad = false, before = false) {
   m.scrollIntoView({block: "nearest"});
 }
 
-/* removing an account for good (#287): the danger zone under the list (util.js dangerZone, as deleting a profile), the
+/* removing an account for good (#287): the danger zone under the list (util-app.js dangerZone, as deleting a profile), the
    account picked there or by its row's "Remove account…", its username typed before it goes (the server checks it
    again). If they alone own profiles, who takes those over is asked then. others: every account but your own */
 let USERZONE, USERS = new Map();

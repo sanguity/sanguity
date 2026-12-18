@@ -58,7 +58,7 @@ function renderHeatmap(live) {   // live: a frame of a drag (charts.js), at the 
   $("#hmLegend").hidden = $("#hmWrap").hidden = asTable; $("#hmTable").hidden = !asTable;
   const all = hmLabs(), shown = all.filter(labMatch);   // the Labs filter (#192, trends.js)
   labCount("#hmQn", shown.length, all.length);
-  // by panel as in the list (#279, labGroups in util.js): the most measured first, Other last; a panel with one row on
+  // by panel as in the list (#279, labGroups in util-app.js): the most measured first, Other last; a panel with one row on
   // the heatmap in Other too (#300), whatever the filter. grp: a series' panel, by the series, as a lab kept in two
   // units is two rows of one name (#438)
   const grp = new Map(), rows = [];

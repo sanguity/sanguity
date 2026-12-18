@@ -374,7 +374,7 @@ def _series(data, rcfg=None):
                 kept.append(p)
             else:   # the same result again (crossmatch.copies made its copies one): once, from both sources
                 k["src"] += p["src"]
-                k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util.js labDraws)
+                k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util-app.js labDraws)
         pts = [{**(p if p.pop("judged") else _judged(p, name, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
                for p in kept]
         pts.sort(key=lambda p: (str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
