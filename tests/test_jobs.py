@@ -1211,12 +1211,17 @@ class Jobs(unittest.TestCase):
         """Design §7 "Nothing else kept", with an OFX download: 15 rows read, 6 chosen (the card whole, three words) and
         saved; nothing of the other 9, no account or routing number, no FITID, balance or bank name is in the database,
         the profile's files, the log or an Export everything; the file is gone; the choice remembered under "ofx" with
-        the card's label; the unchosen account's lookup named nowhere but the job's own sealed summary."""
+        the card's label; the unchosen account's lookup named nowhere but the job's own sealed summary. The profile's
+        account key (whole or either half) and a chosen row's FITID are nowhere either, with the app and the import jobs
+        (quieted for the rest of this file) logging at Trace (review M4)."""
         self.remember(None)
         caught = []
         catch = logging.Handler()
         catch.emit = lambda rec: caught.append(rec.getMessage())
         logging.getLogger().addHandler(catch)
+        main.set_log_level("trace")
+        quiet = jobs.log.level
+        jobs.log.setLevel(main.TRACE)
         try:
             up = self.ofx()
             jid = self.start(up)
@@ -1232,9 +1237,18 @@ class Jobs(unittest.TestCase):
             self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
             j = self.wait(jid)
         finally:
+            main.set_log_level()
+            jobs.log.setLevel(quiet)
             logging.getLogger().removeHandler(catch)
         self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 6), j)
-        self.nothing_kept(j, up, list(self.NOT_KEPT_OFX), ["1450.0", "86.2", "2300.0", "23.75", "2450.17"], caught, ["statement-1164.ofx"],
+        db = dbm.connect()
+        try:
+            key = jobs._account_key(db, self.pid)
+        finally:
+            db.close()
+        self.assertEqual(len(key), 64)
+        secret = [key, key[:32], key[32:], "202610020001"]   # the key, never stored or logged; a chosen row's FITID
+        self.nothing_kept(j, up, list(self.NOT_KEPT_OFX) + secret, ["1450.0", "86.2", "2300.0", "23.75", "2450.17"], caught, ["statement-1164.ofx"],
                           {"ofx": {"whole": [card], "words": ["clinic", "dental", "pharmacy"], "labels": [f"{card} Card …0921"]}},
                           unchosen=(chk,))
         self.remember(None)
