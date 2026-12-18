@@ -242,6 +242,7 @@ DEMO: dict[Route, Verdict] = {
     ("PUT", "/api/profiles/{pid}/medications/listed"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/hidden"): HIDDEN,
     ("POST", "/api/profiles/{pid}/medications/stopped"): HIDDEN,
     ("POST", "/api/profiles/{pid}/medications/again"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/taking"): HIDDEN,
+    ("PUT", "/api/profiles/{pid}/medications/supply"): HIDDEN,   # refill running low (#1667, refill 4): its numbers set,
     ("POST", "/api/profiles/{pid}/family/own"): HIDDEN,
     ("PUT", "/api/profiles/{pid}/family/own/{eid}"): HIDDEN,
     ("DELETE", "/api/profiles/{pid}/family/own/{eid}"): HIDDEN, ("PUT", "/api/profiles/{pid}/family/hidden"): HIDDEN,

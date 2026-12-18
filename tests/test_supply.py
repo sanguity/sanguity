@@ -25,7 +25,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, clock, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, supply   # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, stale, supply   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -503,7 +503,7 @@ class Profile(unittest.TestCase):
         self.addCleanup(db.close)
         got = supply.estimate(db, self.pid, T, phone_doses=[])
         self.assertEqual((got["fictorin"]["off"], got["fictorin"]["basis"], got["sampladol"]["off"]), (True, "none", False))
-        with dbm.transaction(db):   # put together afresh inside one, as refill 4's writes will
+        with dbm.transaction(db):   # put together afresh inside one (refill 4's writes count after their commit instead)
             self.assertTrue(supply.estimate(db, self.pid, T, phone_doses=[])["fictorin"]["off"])
 
 
@@ -795,6 +795,80 @@ class Routes(unittest.TestCase):
         with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
             r = self.call("vic", "GET")
             self.assertEqual((r.status_code, len(r.json()["estimates"])), (200, 2), r.text[:200])
+
+    def test_an_editor_or_owner_sets_its_numbers(self):
+        set_ = {"med": "fictorin", "usual_days": 30, "usual_qty": {"amount": 60, "unit": "tablets"}, "lead": 10}
+        r = self.call("eli", "PUT", json={**set_, "was": ""})
+        self.assertEqual(r.status_code, 200, r.text)
+        (row,) = r.json()["supply"]
+        self.assertEqual({k: row[k] for k in ("med", "name", "usual_days", "usual_qty", "counts", "lead", "remind", "off", "by", "changed_by")},
+                         {"med": "fictorin", "name": "Fictorin 10 mg tablet", "usual_days": 30, "usual_qty": {"amount": 60.0, "unit": "tablets"},
+                          "counts": [], "lead": 10, "remind": False, "off": False, "by": "eli", "changed_by": None})
+        e = r.json()["estimate"]
+        self.assertEqual((e["key"], e["lead"], e["days_left"], e["low"]), ("fictorin", 10, 10, True), "ten days left: running low at ten")
+        self.assertTrue(r.headers["X-Records-Rev"])
+        r = self.call("nell", "PUT", json={**set_, "remind": True, "off": True, "was": row["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        (again,) = r.json()["supply"]
+        self.assertEqual((again["id"], again["remind"], again["off"], again["changed_by"]), (row["id"], True, True, "nell"), "one row: changed")
+        self.assertEqual((r.json()["estimate"]["basis"], r.json()["estimate"]["off"]), ("none", True))
+        r = self.call("nell", "PUT", json={**set_, "remind": True, "off": True, "was": again["rev"]})
+        self.assertEqual((r.status_code, r.json()["supply"][0]["rev"]), (200, again["rev"]), "nothing changed: nothing written")
+        self.assertEqual(self.logged(), [{"change": "supply.uncounted"}, {"change": "supply.remind.on"},
+                                         {"change": "supply.lead"}, {"change": "supply.usual"}], "newest first; never the medication")
+        r = self.call("eli", "PUT", json={"med": "fictorin", "was": again["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual({k: r.json()["supply"][0][k] for k in ("usual_days", "usual_qty", "lead", "remind", "off")},
+                         {"usual_days": None, "usual_qty": None, "lead": None, "remind": False, "off": False}, "each one not given: cleared")
+        self.assertEqual(r.json()["estimate"]["basis"], "units")
+
+    def test_numbers_refused_in_words(self):
+        for body, say in (({"usual_days": 0}, "usual_days"), ({"usual_days": 401}, "usual_days"), ({"usual_days": 30.5}, "usual_days"),
+                          ({"usual_qty": {"amount": 0, "unit": "tablets"}}, "usual_qty"), ({"usual_qty": {"amount": 60, "unit": "u" * 41}}, "unit"),
+                          ({"lead": 0}, "lead"), ({"lead": 61}, "lead")):
+            r = self.call("eli", "PUT", json={"med": "fictorin", "was": "", **body})
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS[say]}), body)
+        r = self.call("eli", "PUT", content='{"med": "fictorin", "usual_days": Infinity, "was": ""}', headers={**H, "Content-Type": "application/json"})
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS["usual_days"]}), "Infinity")
+        for body in ({"usual_days": "30"}, {"usual_days": True}, {"remind": "yes"}, {"off": 1}, {"usual_qty": {"amount": "60", "unit": "tablets"}}):
+            r = self.call("eli", "PUT", json={"med": "fictorin", "was": "", **body})
+            self.assertEqual(r.status_code, 422, body)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.assertEqual((med_supply.listing(db, self.pid), self.logged()), ([], []), "nothing kept, nothing logged")
+
+    def test_a_change_from_an_older_page_is_refused(self):   # (#1563) as a schedule line's
+        r = self.call("eli", "PUT", json={"med": "fictorin", "usual_days": 30, "was": ""})
+        self.assertEqual(r.status_code, 200, r.text)
+        old = r.json()["supply"][0]["rev"]
+        for was in ("", None, "0" * 20):
+            r = self.call("nell", "PUT", json={"med": "fictorin", "usual_days": 28, **({} if was is None else {"was": was})})
+            self.assertEqual((r.status_code, r.json()), (409, {"detail": stale.CHANGED}), was)
+        self.assertEqual(self.call("nell", "PUT", json={"med": "fictorin", "usual_days": 28, "was": old}).status_code, 200)
+        r = self.call("eli", "PUT", json={"med": "fictorin", "usual_days": 45, "was": old})
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": stale.CHANGED}), "nell saved since")
+        self.assertEqual(self.logged(), [{"change": "supply.usual"}, {"change": "supply.usual"}], "a refused save logs nothing")
+
+    WRITES = (("PUT", "", {"usual_days": 30, "was": ""}),)   # refill 4's writes (Task 4 adds the counts')
+
+    def test_only_a_current_medication(self):
+        for med in ("examplomab", "hidamol", "otherin", "nothing", "x" * 301):
+            for method, path, body in self.WRITES:
+                r = self.call("eli", method, path, json={"med": med, **body})
+                self.assertEqual((r.status_code, r.json()), (404, {"detail": med_supply.NO_MED}), (med[:20], method))
+        self.assertEqual(self.logged(), [])
+
+    def test_a_viewer_reads_only_and_every_change_needs_the_pages_header(self):
+        for method, path, body in self.WRITES:
+            body = {"med": "fictorin", **body}
+            self.assertEqual(self.call("vic", method, path, json=body).status_code, 403, method)
+            self.assertEqual(self.call("stan", method, path, json=body).status_code, 404, method)
+            r = self.call("eli", method, path, headers={}, json=body)
+            self.assertEqual((r.status_code, r.json()), (403, {"detail": "Request refused (cross-site check)."}), method)
+        self.assertEqual(self.call("stan", "GET").status_code, 404)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.assertEqual((med_supply.listing(db, self.pid), self.logged()), ([], []), "nothing kept, nothing logged")
 
 
 if __name__ == "__main__":

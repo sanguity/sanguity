@@ -8,12 +8,12 @@ medication or a note). Each change's reply carries what it changed (#271), as th
 updates in place: "reminders" or "doses", the one added or changed; "removed", the id of one removed. Its X-Records-Rev
 header is the records' revision after it (records.stamp, #405)."""
 from datetime import timedelta
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, StrictFloat, StrictInt
 
-from . import activity, db as dbm, doccat, med_log, med_reminders as mr, medications, records, settings, stale, supply
+from . import activity, db as dbm, doccat, med_log, med_reminders as mr, med_supply, medications, records, settings, stale, supply
 from .main import _client_ip, get_db, need, user
 from .routes_doccat import DocBack, relink, relink_plan
 
@@ -386,6 +386,60 @@ def hide_listed(pid: int, body: Hidden, request: Request, s=Depends(user), db=De
 # X-Records-Rev (records.stamp, #405). Logged as "medication": which part changed, never the medication, an amount or
 # a day.
 
+Number = Optional[Union[StrictInt, StrictFloat]]   # a JSON number as sent, never text or true; its bounds: med_supply
+
+
+class SupplyQty(BaseModel):
+    amount: Number = None           # above 0, at most 100,000
+    unit: Optional[str] = None      # "tablets", "ml"
+
+
+class SupplySet(BaseModel):
+    """A medication's own numbers (PUT): each one not given is none, so a field left empty clears it."""
+    med: str                        # the medication's grouping key (DATA.medications[].key)
+    usual_days: Number = None       # the usual days' supply, 1 to 400
+    usual_qty: Optional[SupplyQty] = None   # the usual quantity
+    lead: Number = None             # days before the end to say it's running low, 1 to 60; none: the profile's
+    remind: StrictBool = False      # Remind me
+    off: StrictBool = False         # not counted
+    was: Optional[str] = None       # the row's rev as the page read it, "" for none yet (stale.py, #1563; none: refused)
+
+
+class SupplyCount(BaseModel):
+    """What's left of a medication on a day (POST): "I have 12 left"."""
+    med: str
+    day: str                        # YYYY-MM-DD, no later than today
+    amount: Number = None           # 0 to 100,000
+    unit: Optional[str] = None      # "tablets", "ml"
+
+
+class SupplyWas(BaseModel):
+    """A count removed (DELETE): its medication and the row's rev as the page read it."""
+    med: str
+    was: Optional[str] = None
+
+
+def _supply_med(db, pid, med):
+    """The name of the profile's current medication of key med (the kept records' listing, as the count reads it), or
+    404."""
+    m = mr.current(db, pid).get(med)
+    if not m or not m["current"]:
+        raise HTTPException(404, med_supply.NO_MED)
+    return str(m.get("name") or med)[:med_supply.TEXT_MAX]
+
+
+def _supply_log(db, s, pid, request, change):
+    activity.log(db, "medication", s, pid, {"change": "supply." + change}, _client_ip(request))
+
+
+def _supply_reply(db, pid, s, med, response, more=None):
+    """A write's reply, counted after its commit from the kept records: the medication's row and its count now."""
+    records.stamp(response, db, pid)
+    today = settings.local_now(db, s["id"]).date()
+    return {"supply": [x for x in med_supply.listing(db, pid) if x["med"] == med],
+            "estimate": supply.estimate(db, pid, today).get(med), **(more or {})}
+
+
 @router.get("/api/profiles/{pid}/medications/supply")
 def list_supply(pid: int, s=Depends(user), db=Depends(get_db)):
     """Each current medication's count for the person's today (supply.estimate, from the kept records: never put
@@ -396,3 +450,24 @@ def list_supply(pid: int, s=Depends(user), db=Depends(get_db)):
     lead = settings.effective(db, pid, None)[supply.LEAD_SETTING][0]
     return {"estimates": list(supply.estimate(db, pid, today, lead=lead).values()), "today": today.isoformat(),
             "lead": lead, "words": supply.WORDS}
+
+
+@router.put("/api/profiles/{pid}/medications/supply")
+def set_supply(pid: int, body: SupplySet, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
+    """A current medication's own numbers: its usual days' supply and quantity, its days before, Remind me, not
+    counted; its counts kept. Logged once for each part that changed; nothing changed, nothing written."""
+    need(db, s, pid, "editor")
+    name = _supply_med(db, pid, body.med)
+    with dbm.transaction(db):
+        have = med_supply.find(db, pid, body.med)
+        try:
+            now = med_supply.with_settings(have and have[1], body.med, name, body.model_dump())
+        except med_supply.SupplyError as x:
+            raise HTTPException(400, str(x))
+        stale.held(body.was, stale.rev(have[0]) if have else stale.NONE)
+        done = med_supply.changes(have and have[1], now)
+        if done:
+            med_supply.put(db, pid, s, now)
+        for change in done:
+            _supply_log(db, s, pid, request, change)
+    return _supply_reply(db, pid, s, body.med, response)
