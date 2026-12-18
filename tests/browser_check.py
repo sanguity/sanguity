@@ -3608,6 +3608,95 @@ def prep_after_check(browser, base, cookies, check):
               and [Q[1], f"Shared · {USER}"] in nitems and tag == f"{n0 + 1} to ask", [carry, after, sent, nitems, nx, tag])
         pg.keyboard.press("Escape")
         pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
+        # the visit's own drawer (Timeline): its line opens the same view, nothing read for the visits offered (it's matched)
+        reqs.clear()
+        js(f"openEvent(EV.find(e => e.k === 'visit' && e.title === {json7.dumps(VISIT)}))")
+        pg.wait_for_selector("#dbody .prep-visit button", timeout=10000)
+        vline = js("document.querySelector('#dbody .prep-visit button').textContent")
+        serious, _ = axe_check(pg, "a visit's drawer with its visit prep's line")
+        pg.click("#dbody .prep-visit button")
+        pg.wait_for_selector("#dbody section.prep-after[data-state=ready]", timeout=10000)
+        vview = js("[document.getElementById('dtitle').textContent, document.querySelector('#dbody .prep-match span')?.textContent]")
+        check("…the matched visit's own drawer: “Visit prep: 1 asked, 1 not asked” (the third removed), which opens the same after view, "
+              "matched; nothing read for the visits offered",
+              vline.startswith("Visit prep: 1 asked, 1 not asked") and vview == [TA, f"Matched: {VISIT}, {D}"] and not matches(), [vline, vview, matches()])
+        check("…axe finds nothing serious in the visit's drawer", not serious, serious)
+        # done, then not done again
+        pg.focus("#dbody [data-prep-done]")
+        pg.keyboard.press("Enter")
+        said(pg, "Marked done.")
+        TD = js("t => fmtD(t)", int(time.time() * 1000))   # (done_at is stamped on the real clock, as dbm.now() is: not the run's)
+        done = js("[document.querySelector('#dbody .prep-done')?.textContent, document.activeElement.matches('#dbody [data-prep-done]') && document.activeElement.textContent]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
+        gone = js(AFTER)
+        check("…Done with this prep: “Marked done.”, “Marked done on <today>.”, focus on its button, now Not done yet; Up next without the row",
+              done == [f"Marked done on {TD}.", "Not done yet"] and gone == [], [done, gone])
+        js(f"openEvent(EV.find(e => e.k === 'visit' && e.title === {json7.dumps(VISIT)}))")
+        pg.wait_for_selector("#dbody .prep-visit button", timeout=10000)
+        pg.click("#dbody .prep-visit button")
+        pg.wait_for_selector("#dbody section.prep-after[data-state=ready] [data-prep-done]", timeout=10000)
+        pg.click("#dbody [data-prep-done]")
+        said(pg, "Marked not done.")
+        undone = js("[document.querySelector('#dbody .prep-done'), document.querySelector('#dbody [data-prep-done]').textContent]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
+        r = js(f"fetch('api/profiles/1/prep/{A}/items/{qid[1]}', {{method: 'PUT', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{state: 'open'}})}}).then(r => r.status)")
+        overview(pg)
+        pg.wait_for_selector("#ovUpcoming .up-after", timeout=10000)
+        again = js(AFTER)
+        check("…Not done yet: “Marked not done.”, its line gone; with question 2 open again, Up next's row is back with one to tick off",
+              undone == [None, "Done with this prep"] and r == 200 and again == [f"After {D}, {LEE}: 1 question to tick off"], [undone, r, again])
+        # a viewer: their own to tick (none here), the shared ones read only, nothing of an owner's or editor's
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec7.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vreqs = []
+        vp.on("request", lambda r: vreqs.append(r.url))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        overview(vp)
+        vp.wait_for_function("typeof PREP !== 'undefined' && PREP?.pid === 1", timeout=10000)
+        vrow = vp.evaluate(AFTER)
+        vp.evaluate(f"openEvent(EV.find(e => e.k === 'visit' && e.title === {json7.dumps(VISIT)}))")
+        vp.wait_for_selector("#dbody .prep-visit button", timeout=10000)
+        vp.click("#dbody .prep-visit button")
+        vp.wait_for_selector("#dbody section.prep-after[data-state=ready]", timeout=10000)
+        vv = vp.evaluate("""() => { const s = document.querySelector('#dbody .prep-after');
+          return [s.querySelectorAll('input[type=radio]').length, [...s.querySelectorAll('.prep-state')].map(x => x.textContent),
+            [...s.querySelectorAll('.prep-own')].map(x => x.textContent).filter(t => t.startsWith('Answer: ')),
+            s.querySelectorAll('[data-prep-match], [data-prep-unmatch], [data-prep-fu], [data-prep-done], [data-prep-carry]').length,
+            [...s.querySelectorAll('p.hint')].map(p => p.textContent)]; }""")
+        serious, _ = axe_check(vp, "Visit prep, a viewer's after view")
+        check("…a viewer: no after row (no question of theirs to tick); the after view from the visit's drawer, the shared questions read "
+              "only (“Asked”, “Not ticked yet”), the answer as written, no Match, Change, Make a follow-up, Done or Carry, what they may "
+              "tick said under it; nothing read for the visits offered",
+              vrow == [] and vv[:4] == [0, ["Asked", "Not ticked yet"], [f"Answer: {ANS}"], 0]
+              and "You can tick and answer your own questions; the shared ones are an owner's or editor's to tick." in vv[4]
+              and not [u for u in vreqs if "/match" in u], [vrow, vv, [u for u in vreqs if "/match" in u]])
+        check("…axe finds nothing serious in the viewer's after view", not serious, serious)
+        # 320 px: the owner's, its offers shown again after Change
+        pg.set_viewport_size({"width": 320, "height": 640})
+        overview(pg)
+        open_after(pg)
+        pg.focus("#dbody [data-prep-unmatch]")
+        pg.keyboard.press("Enter")
+        said(pg, "No longer matched.")
+        pg.wait_for_selector("#dbody .prep-after [data-prep-match]", timeout=10000)
+        pg.wait_for_function("document.activeElement.matches('#dbody [data-prep-match]')", timeout=5000)
+        fit = js("""() => { const b = document.getElementById('dbody'), all = [...document.querySelectorAll('.prep-after .prep-ticks label, .prep-after button, .up-after')].filter(x => x.checkVisibility());
+          return [document.documentElement.scrollWidth - innerWidth, b.scrollWidth - b.clientWidth, all.length, all.map(x => { const r = x.getBoundingClientRect();
+            return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height), x.tagName]; })
+            .filter(([, w, h, t]) => h < 44 || (t === 'BUTTON' && w < 44))]; }""")
+        check("…Change: “No longer matched.”, the visits offered again, focus on the first Match; at 320 px nothing scrolls sideways, and "
+              "the radio buttons' labels, the buttons and Up next's after row are 44 px",
+              fit[0] <= 0 and fit[1] <= 0 and fit[2] >= 5 and fit[3] == [], fit)
     finally:
         try:
             if made["imp"]:
