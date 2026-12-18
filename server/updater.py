@@ -236,17 +236,28 @@ def _names(name, run):
     return doc is not None and doc["id"] == run
 
 
-def _withdraw(run):
+def _withdraw(run, handed=False):
     """(The commit point) backup.json withdrawn before the runner takes it: "withdrawn" when this rename won, "taken"
-    when the runner's did (taken.json names run: it applies), "none" when neither file names run."""
+    when the runner's did (taken.json names run: it applies), "none" when neither file names run. (Review I1) Fail
+    closed: "unknown" when it can't be told once backup.json was handed over (handed): the folder isn't as setup makes
+    it, or a file at either name isn't one the app reads; and whenever the rename fails other than by the runner's
+    winning. The runner, root, isn't bound by the app's checks: it may still take it."""
     p = _folder_ok()
-    if p is not None and _names(BACKUP, run):
+    if p is None:
+        return "unknown" if handed else "none"
+    if _names(BACKUP, run):
         try:
             os.rename(os.path.join(p, BACKUP), os.path.join(p, WITHDRAWN))
             return "withdrawn"
         except FileNotFoundError:   # the runner's rename won
             pass
-    return "taken" if _names(TAKEN, run) else "none"
+        except OSError:
+            return "unknown"
+    if _names(TAKEN, run):
+        return "taken"
+    if handed and any(os.path.lexists(os.path.join(p, n)) and _read(n) is None for n in (BACKUP, TAKEN)):
+        return "unknown"
+    return "none"
 
 
 def clean(text, most):
@@ -557,16 +568,45 @@ def _lift(db, run):
 def _fail(db, r, why, now, stage=None):
     """The app ends the run as failed, for why: backup.json withdrawn (unless the runner took it first: then it applies,
     and the run is moved on to applying instead), cancel.json for the updater, update.fail logged (stage: where it
-    stopped, else the row's state), the freeze lifted. Returns whether it failed the run."""
+    stopped, else the row's state), the freeze lifted. (Review I1) When it can't be told whether the runner may still
+    take backup.json (_withdraw's "unknown"), the run stays open and the freeze on, the page saying why, and each step
+    tries again. Returns whether it failed the run."""
     run = r["run"]
-    if _withdraw(run) == "taken":
+    got = _withdraw(run, _handed(r))
+    if got == "taken":
         _forward(db, r, "applying", None)
+        return False
+    if got == "unknown":   # (review I1) the runner may still take it: the run stays open, the freeze on, tried again
+        _work.setdefault(run, {"since": now})["failing"] = (why, stage)
+        _cant_withdraw(db, r)
         return False
     try:
         _write(CANCEL, {"protocol": PROTOCOL, "id": run, "at": now})
     except OSError:
         log.warning("update %s: %s couldn't be written", run, CANCEL)
     return _end(db, r, "failed", why, "update.fail", {"stage": stage or r["state"], "why": why}, now)
+
+
+CANT_WITHDRAW = ("Couldn't take the backup back from the updater: its folder isn't as setup makes it, or can't be changed, "
+                 "so the update may still go ahead. Changes keep waiting until Sanguity can take it back or the update "
+                 "ends.")
+_cant_said = set()   # runs whose backup couldn't be taken back: logged once each
+
+
+def _handed(r):
+    """Whether backup.json was handed over for the open run r: this process wrote it, or the row's stage says so (a
+    restart since)."""
+    stage = r["stage"] or ""
+    return bool((_work.get(r["run"]) or {}).get("handed")) or stage.startswith(HANDED.split("{")[0]) or stage == CANT_WITHDRAW
+
+
+def _cant_withdraw(db, r):
+    """(Review I1) backup.json couldn't be taken back: said on the page (the row's stage) and in the log, once."""
+    _stage(db, r, CANT_WITHDRAW)
+    if r["run"] not in _cant_said:
+        _cant_said.add(r["run"])
+        log.warning("update %s: the backup handed to the updater couldn't be taken back (its folder can't be checked or "
+                    "changed): the run stays open, the freeze on", r["run"])
 
 
 def _end(db, r, state, message, action, detail, now, stage=None):
@@ -670,7 +710,10 @@ def step(db, now=None, starting=False):
             return True
         if starting and r["state"] == "backing_up":   # the backup this process made, or its check, cut short
             _fail(db, r, RESTARTED, now)
-            return False
+            return _row(db, r)["state"] in OPEN
+        if (failing := (_work.get(r["run"]) or {}).get("failing")):   # (review I1) one that couldn't be taken back yet
+            _fail(db, r, failing[0], now, stage=failing[1])
+            return _row(db, r)["state"] in OPEN
         if st and st["state"] == "preparing":
             r = _forward(db, r, "preparing", clean(st.get("stage"), 200))
         if st and st["state"] == "ready_for_backup" and r["state"] in ("requested", "preparing"):
@@ -701,6 +744,8 @@ def _backup_step(db, r, now):
     """The backup before updating, a turn at a time: once nothing is being written, a backup (origin update), then a
     check of it, then backup.json for the runner. Never blocks: each step comes back on the next poll."""
     from . import backup_jobs
+    if _handed(r):   # handed over (or a restart since, the backup kept for the runner): nothing more to make
+        return
     w = _work.setdefault(r["run"], {"since": now})
     if "backup" not in w:
         if (b := busy()):
@@ -750,15 +795,16 @@ CANCELLED_BY = "Cancelled by {username}."
 def _silent(r, st, now):
     """(R10) Whether the updater has gone silent on the open run r: only while the app waits on it (requested,
     preparing, or backing up once backup.json is handed over), never during the app's own backup and check, never once
-    the runner applies. Its last sign is the latest of the run's start, its status's time and backup.json's; and a
-    heartbeat older than SILENT is silence too (none: counted from the run's start)."""
+    the runner applies. Its last sign is the latest of the run's start, its status's time and backup.json's (or, when
+    that can't be read back, the hand-over's); and a heartbeat older than SILENT is silence too (none: counted from the
+    run's start)."""
     if r["state"] not in CANCELLABLE:
         return False
-    handed = _read(BACKUP)
-    handed = handed if handed is not None and handed["id"] == r["run"] else None
-    if r["state"] == "backing_up" and handed is None:
+    doc = _read(BACKUP)
+    handed_at = doc["at"] if doc is not None and doc["id"] == r["run"] else (_work.get(r["run"]) or {}).get("handed")
+    if r["state"] == "backing_up" and handed_at is None and not _handed(r):
         return False
-    progress = max(r["created"], st["at"] if st else 0, handed["at"] if handed else 0)
+    progress = max(r["created"], st["at"] if st else 0, handed_at or 0)
     hb = _read(HEARTBEAT)
     beat = hb["at"] if hb is not None else r["created"]
     return now - progress > SILENT or now - beat > SILENT
@@ -785,9 +831,13 @@ def cancel(db, who, ip, confirm, now=None):
         if r["state"] not in CANCELLABLE:
             raise Refused(409, TOO_LATE)
         confirm()
-        if _withdraw(r["run"]) == "taken":   # the runner took the backup first: it applies
+        got = _withdraw(r["run"], _handed(r))
+        if got == "taken":   # the runner took the backup first: it applies
             _forward(db, r, "applying", None)
             raise Refused(409, TOO_LATE)
+        if got == "unknown":   # (review I1) it may still take it: the freeze stays
+            _cant_withdraw(db, r)
+            raise Refused(409, CANT_WITHDRAW)
         try:
             _write(CANCEL, {"protocol": PROTOCOL, "id": r["run"], "at": now})
         except OSError:
