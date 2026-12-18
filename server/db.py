@@ -1642,7 +1642,7 @@ SCHEMA = [
                CAST(strftime('%s', 'now') AS INTEGER)
         FROM memberships m JOIN users u ON u.id = m.user_id JOIN profiles p ON p.id = m.profile_id;
     """,
-    # version 69 (LOOK-1, needs-a-look 2, #1671): Waiting for you's answers (look_marks: "the date is right"; needs-a-look
+    # version 72 (LOOK-1, needs-a-look 2, #1671): Waiting for you's answers (look_marks: "the date is right"; needs-a-look
     # 3's "not the same visit"), each found by a keyed hash of what it answers (a record's key, a lab result's point
     # key), its words sealed for Your answers; a lab spreadsheet's matched columns (csv_maps, needs-a-look 7, #1383),
     # found by a keyed hash of its header row evened out. And edits made again with 'result_day' in its action CHECK
