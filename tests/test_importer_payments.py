@@ -502,6 +502,26 @@ class OfxReading(unittest.TestCase):
             _ofx.statements("s.ofx", two, "sgml", 1)
         self.assertEqual(len(ofx_rows(two, room=2)), 2)
 
+    def test_attributes_capped_before_xml_is_parsed(self):
+        """(review M1) An OFX 2 file is refused, before either parser reads it, past MAX_ATTRIBUTES "=" (every
+        attribute has one, however it's spaced): one element with 3 M attributes took 9 s and 1 GB. In OFX 1 an "="
+        is text, never counted."""
+        many = "s.ofx holds more than 100,000 attributes, far more than a bank or card statement does, so it was not read."
+        n = _ofx.MAX_ATTRIBUTES - XML_HEAD.count("=")
+        one = XML_HEAD + "<OFX " + " ".join(f'a{i} = "x"' for i in range(n + 1)) + "/>"
+        spread = XML_HEAD + "<OFX>" + "<A B=''/>" * (n + 1) + "</OFX>"
+        with mock.patch.object(_ofx.common, "refuse_xml_decls", side_effect=AssertionError("read")), \
+                mock.patch.object(_ofx, "read_xml", side_effect=AssertionError("read")):
+            for raw in (one, spread):
+                with self.subTest(raw=raw[len(XML_HEAD):][:20]), self.assertRaises(ValueError) as e:
+                    _ofx.statements("s.ofx", raw.encode(), "xml", 10)
+                self.assertEqual(str(e.exception), many)
+            with self.assertRaises(ValueError):
+                _ofx.statements("s.ofx", spread.encode("utf-16"), "xml", 10)
+        self.assertEqual(_ofx.statements("s.ofx", (XML_HEAD + "<OFX>" + "<A B=''/>" * n + "</OFX>").encode(), "xml", 10), [])
+        memo = ROW.format(d="20261002", a="-1.00", f="Q1", n="LAKESIDE CLINIC", m="=" * (n + 1))
+        self.assertEqual(len(ofx_rows((SGML_HEAD + ONE.format(rows=memo)).encode())), 1)
+
     def test_rows_only_in_a_statements_list(self):
         row = ROW.format(d="20261002", a="-1.00", f="R1", n="LAKESIDE CLINIC", m="")
         for raw in ((SGML_HEAD + "<OFX><INVSTMTMSGSRSV1><INVSTMTTRNRS><INVSTMTRS><INVTRANLIST><INVBANKTRAN>" + row
@@ -524,7 +544,7 @@ class OfxReading(unittest.TestCase):
 
     def test_large_files_in_bounded_time_and_memory(self):
         import bounded
-        for how, raw in (("xml", (XML_HEAD + "<OFX>" + '<A B=""/>' * 2_700_000 + "</OFX>").encode()),
+        for how, raw in (("xml", (XML_HEAD + "<OFX>" + '<A B=""/>' * 90_000 + "<ABCDEF/>" * 2_610_000 + "</OFX>").encode()),   # as many attributes as MAX_ATTRIBUTES lets through, the same 2.7 M elements and 24 MB (review M1)
                          ("sgml", (SGML_HEAD + "<OFX>" + "<NAME>x" * 2_900_000).encode()),
                          ("sgml", (SGML_HEAD + "<OFX><NAME>" + "x" * 20 * 1024 ** 2).encode())):
             with self.subTest(how=how, size=len(raw)):
