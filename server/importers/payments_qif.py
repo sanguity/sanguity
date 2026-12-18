@@ -5,12 +5,13 @@ connects to nothing; this reads the file, nothing more.
 A QIF file is lines of text, each a field's letter and its value (D date, T or U amount, P payee, M memo, N check
 number, L category, and S, E and $ for a split part's category, memo and amount), its records each ended by "^", and
 its sections started by header lines ("!Type:Bank", "!Account", "!Option:AutoSwitch"). It is recognised by its first
-non-blank line being such a header, whatever its name, and read a line at a time (_records), never split into a list:
-each line at most MAX_LINE characters and each field MAX_FIELD, at most _payments.MAX_ROWS records and MAX_PARTS split
-lines in the upload and MAX_SPLITS parts in a record, and a file over 50 MB refused by its size before it is read. Only
-the bank, card, cash and other asset or liability sections are read: investment sections, the category, class and
-memorised lists, and any line before the first header are passed over. An "!Account" record names the account of the
-sections after it (outside Quicken's AutoSwitch list, which only lists accounts).
+non-blank line being such a header, whatever its name, and read a line at a time (_records), never split into a
+list: each line at most MAX_LINE characters and each field MAX_FIELD, at most _payments.MAX_ROWS records, MAX_PARTS
+split lines and MAX_CATEGORIES categories and levels in the upload and MAX_SPLITS parts in a record, and a file over
+50 MB refused by its size before it is read. Only the bank, card, cash and other asset or liability sections are
+read: investment sections, the category, class and memorised lists, and any line before the first header are passed
+over. An "!Account" record names the account of the sections after it (outside Quicken's AutoSwitch list, which only
+lists accounts).
 
 Most of a money app's records are not care, so a QIF upload is read twice (_payments, CHOOSES):
 - first, for what to choose from, with no payments at all. An upload with categories (any record in it with one, as
@@ -65,6 +66,7 @@ MAX_SPLITS = 250        # parts kept of one split record; one past it is warned 
 MAX_PARTS = 250_000     # split lines in an upload
 MAX_LINE = 8192         # characters read of one line, from its start
 MAX_FIELD = 4096        # characters kept of one field's value
+MAX_CATEGORIES = 5_000  # categories and their levels in an upload, as the review counts them
 
 NOT_QIF = "Not read: {rel} isn't a QIF file."
 NO_QIF = "The upload has no QIF file (.qif) to read."
@@ -72,6 +74,8 @@ NO_TRANSACTIONS = ("The upload's QIF files hold no bank, card or cash transactio
                    "lists aren't read as payments.")
 TOO_MANY = "{rel} has more than {n:,} transactions. Export or download a shorter span of dates and upload that."
 TOO_MANY_PARTS = "{rel} holds more than {n:,} split lines, far more than a QIF file of payments does, so it was not read."
+TOO_MANY_CATEGORIES = ("{rel} holds more than {n:,} categories, far more than a QIF file of payments does, so it was not "
+                       "read.")
 TOO_BIG = "{rel} is larger than 50 MB, too large for a QIF file of payments, so it was not read."
 NOT_TEXT = "{rel} couldn't be read as text, so it was not read."
 UNSETTLED = ("Dates such as {sample} could be month first or day first, and nothing in their file settles it. Choose "
@@ -281,9 +285,9 @@ def _account(name):
 
 def _files(files):
     """[(rel, records)] for each QIF file of the upload, sorted, and the warnings for the others. ValueError for none,
-    for a file over 50 MB or that can't be read as text, past _payments.MAX_ROWS records or MAX_PARTS split lines in the
-    upload, and for QIF files with no transaction records at all."""
-    warn, found, n, parts = _csv._Warnings(), [], 0, 0
+    for a file over 50 MB or that can't be read as text, past _payments.MAX_ROWS records, MAX_PARTS split lines or
+    MAX_CATEGORIES categories and levels in the upload, and for QIF files with no transaction records at all."""
+    warn, found, n, parts, levels = _csv._Warnings(), [], 0, 0, set()
     for rel in sorted(files):
         path = files[rel]
         if not _header(_first(path)):
@@ -302,6 +306,11 @@ def _files(files):
                 raise ValueError(TOO_MANY.format(rel=rel, n=pay.MAX_ROWS)) from None
             raise ValueError(TOO_MANY_PARTS.format(rel=rel, n=MAX_PARTS)) from None
         del text
+        for rec in records:   # counted by level as the review counts them: each distinct one past the cap would cost
+            for cat in _cats(rec)[0]:   # memory the upload's other caps don't bound (an export's are a few hundred)
+                levels.update(_levels(cat))
+                if len(levels) > MAX_CATEGORIES:
+                    raise ValueError(TOO_MANY_CATEGORIES.format(rel=rel, n=MAX_CATEGORIES))
         n, parts = n + len(records), parts + split
         found.append((rel, records))
     if not found:
