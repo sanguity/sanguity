@@ -10,8 +10,9 @@ The zip:
                       under another test, #1097, labmap.for_export); the journal (notes, symptoms, side effects and moods
                       people wrote, journal.py) as its "journal" list, each photo an entry lists naming its file below
                       ("file"); the medication log (#235, med_log.py) as "doses" and medication reminders (#162) as
-                      "reminders"; each medication's supply settings (refill 3, #1667, med_supply.py) as "supply"; the insurance plans (#1137, insurance.py) as "insurance", each side's photo naming
-                      its file below ("front", "back"); the documents' catalogue (#1401, doccat.for_export) as
+                      "reminders"; each medication's supply settings (refill 3, #1667, med_supply.py) as "supply"; the
+                      insurance plans (#1137, insurance.py) as "insurance", each side's photo naming its file below
+                      ("front", "back"); the documents' catalogue (#1401, doccat.for_export) as
                       "docCatalog", each document's Kind, From, tags (by name), note, Kept at and Inbox state by the key
                       of its record, and the profile's tags as "docTags"; the links between documents and records
                       (documents 3b, doccat.links_for_export) as "docLinks", each by its document's key and its record's
