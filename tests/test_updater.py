@@ -20,7 +20,7 @@ os.environ.update(SANGUITY_DATA=DATA, SANGUITY_BACKUPS=os.path.join(TMP, "backup
                   SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"), SANGUITY_RECORDS=os.path.join(TMP, "records"),
                   SANGUITY_BUILD=os.path.join(TMP, "no-build"), SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"),
                   SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"), PASSWORD_MIN_LENGTH="12",
-                  SANGUITY_IMAGE_VERSION="9.0.0", SANGUITY_DEPLOYMENT="release")
+                  SANGUITY_IMAGE_VERSION="9.0.0", SANGUITY_DEPLOYMENT="release", SANGUITY_SERVE_STATIC="1")
 for d in ("records", "keys", "backups"):
     os.makedirs(os.path.join(TMP, d))
 sys.path.insert(0, ROOT)
@@ -328,6 +328,135 @@ class Mailbox(unittest.TestCase):
         self.assertEqual(updater.clean("Line one\nAPI_TOKEN=fictional\n  export X=1\nok\u202e", 2000), "Line one\nok")
         self.assertEqual(len(updater.clean("x" * 3000, 2000)), 2000)
         self.assertIsNone(updater.clean(None, 10))
+
+
+# ---------------------------------------------------------------- the freeze
+
+SAID = "Sanguity is updating to 9.0.1. Try again in a few minutes."
+
+
+class Freeze(unittest.TestCase):
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+
+    def freeze(self):
+        from server import updater
+        db = dbm.connect()
+        try:
+            updater.freeze(db, run=R, to="9.0.1")
+        finally:
+            db.close()
+
+    def thaw(self):
+        from server import updater
+        db = dbm.connect()
+        try:
+            updater.thaw(db)
+        finally:
+            db.close()
+
+    def test_mode_of_after_the_mark_and_demo(self):
+        from server import route_policy as rp
+        self.assertIsNone(rp.mode_of({"type": "http"}))
+        self.freeze()
+        self.assertEqual(rp.mode_of({"type": "http"}), "updating")
+        self.assertEqual(rp.mode_of({"type": "http", rp.LISTENER: "sharing"}), "sharing", "the listener's mark wins")
+        # weakened: config.DEMO is the switch, read at call time
+        with mock.patch.object(config, "DEMO", True):
+            self.assertEqual(rp.mode_of({"type": "http"}), "demo")
+        self.thaw()
+        self.assertIsNone(rp.mode_of({"type": "http"}))
+
+    def test_every_write_waits_and_reads_go_on(self):
+        from server import route_policy as rp
+        self.freeze()
+        ada, n = C["ada"], 0
+        for m, t in sorted(rp.api_pairs(main.app)):
+            if m in ("GET", "HEAD") or (m, t) in rp.UPDATING:
+                continue
+            r = ada.request(m, re.sub(r"{[^}]+}", "1", t), headers=H)
+            self.assertEqual(r.status_code, 503, f"{m} {t}: {r.text[:200]}")
+            self.assertEqual(r.headers.get("retry-after"), "60", t)
+            self.assertEqual(r.json(), {"detail": SAID, "code": "updating"}, t)
+            n += 1
+        self.assertGreater(n, 100)
+        for path in ("/api/me", "/api/healthz", "/api/settings/install/instance", "/"):
+            self.assertIn(ada.get(path).status_code, (200, 204), path)
+        r = client().post("/api/login", json={"username": "ada", "password": PW["ada"]}, headers=H)
+        self.assertEqual((r.status_code, r.json()["code"]), (503, "updating"), "signing in waits: it writes a session")
+
+    def test_the_freeze_lets_through_signing_out_and_proving_its_you(self):
+        from server import route_policy as rp
+        for path in ("/api/logout", "/api/me/reauth", "/api/me/reauth/passkey/options", "/api/me/reauth/passkey"):
+            self.assertIs(rp.verdict("updating", "POST", path), rp.ALLOW, path)
+        self.freeze()
+        r = C["vera"].post("/api/me/reauth", json={"password": "not vera's (fictional)"}, headers=H)
+        self.assertNotEqual(r.status_code, 503, r.text)
+        self.assertNotEqual(r.json().get("code"), "updating")
+        self.assertEqual(rp.unclassified("updating", main.app)[1], set(), "UPDATING names only the app's routes")
+
+    def test_a_write_in_flight_is_waited_for(self):
+        from server import updater
+        self.assertTrue(updater.admit())
+        self.freeze()
+        self.assertEqual(updater.busy(), ["a change being saved"])
+        self.assertFalse(updater.admit())
+        self.assertTrue(updater.admit(exempt=True))
+        updater.release()
+        updater.release()
+        self.assertEqual(updater.busy(), [])
+
+    def test_pauses_and_hold(self):
+        from server import updater
+        seen = []
+
+        @updater.pauses("a test turn", skipped=0)
+        def turn():
+            seen.append(updater.busy())
+            return 1
+        self.assertEqual(turn._pauses, "a test turn")
+        self.freeze()
+        self.assertEqual(turn(), 0)
+        self.assertEqual(seen, [], "skipped while frozen")
+        self.thaw()
+        self.assertEqual(turn(), 1)
+        self.assertEqual(seen, [["a test turn"]], "counted while it runs")
+        self.assertEqual(updater.busy(), [])
+
+        self.freeze()
+        passed = threading.Event()
+
+        def worker():
+            with updater.hold("a test"):
+                passed.set()
+        t = threading.Thread(target=worker, daemon=True)
+        t.start()
+        self.assertFalse(passed.wait(0.3), "held while frozen")
+        self.thaw()
+        self.assertTrue(passed.wait(2), "goes on once thawed")
+        t.join(2)
+        self.assertEqual(updater.busy(), [])
+
+    def test_an_exception_still_releases(self):
+        from server import updater
+        c = TestClient(main.app, base_url="http://testserver", raise_server_exceptions=False)
+        # weakened: a route that fails, without breaking one
+        with mock.patch.object(main, "_session", side_effect=RuntimeError("fictional failure")):
+            r = c.post("/api/me/password", json={"current": "x", "new": "y"}, headers=H)
+        self.assertEqual(r.status_code, 500)
+        self.assertEqual(updater.busy(), [], "a write that raised isn't counted any more")
+
+    def test_the_freeze_is_kept_in_meta(self):
+        self.freeze()
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        kept = json.loads(dbm.meta_get(db, "update.freeze"))
+        self.assertEqual(set(kept), {"run", "at"})
+        self.assertEqual(kept["run"], R)
+        self.assertIs(type(kept["at"]), int)
+        self.thaw()
+        self.assertIsNone(dbm.meta_get(db, "update.freeze"))
 
 
 if __name__ == "__main__":

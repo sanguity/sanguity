@@ -258,3 +258,95 @@ def clean(text, most):
     lines = updates.ODD.sub("", str(text).replace("\r\n", "\n").replace("\r", "\n")).split("\n")
     out = "\n".join(l for l in lines if not ENV_LINE.match(l)).strip()[:most].strip()
     return out or None
+
+
+# ---------------------------------------------------------------- the freeze
+
+FROZEN_SAID = "Sanguity is updating to {to}. Try again in a few minutes."   # (design §5.3)
+META = "update.freeze"
+SAVING = "a change being saved"
+_cond = threading.Condition()
+_frozen = None                  # {"run", "to", "at"} while the freeze is on: read by every request (route_policy.mode_of)
+_busy = collections.Counter()   # what's writing now, by its words: requests' changes and background turns
+
+
+def frozen():
+    """{"run", "to", "at"} while an update's freeze is on, else None."""
+    return _frozen
+
+
+def freeze(db, run, to, now=None):
+    """Every write to the API waits from now (route_policy's mode "updating"), and every background writer pauses;
+    kept in meta, so a restart keeps it (at_start)."""
+    global _frozen
+    at = now or dbm.now()
+    with _cond:
+        _frozen = {"run": run, "to": to, "at": at}
+    dbm.meta_set(db, META, json.dumps({"run": run, "at": at}))
+    log.info("update %s: the freeze is on", run)
+
+
+def thaw(db):
+    """The freeze lifted: writes and background turns go on."""
+    global _frozen
+    with _cond:
+        was, _frozen = _frozen, None
+        _cond.notify_all()
+    dbm.meta_set(db, META, None)
+    if was:
+        log.info("update %s: the freeze is lifted", was["run"])
+
+
+def admit(exempt=False):
+    """(main.guard) A write to the API may start: counted until release(). False once the freeze is on, unless the
+    freeze lets it through (exempt)."""
+    with _cond:
+        if _frozen is not None and not exempt:
+            return False
+        _busy[SAVING] += 1
+        return True
+
+
+def release(label=SAVING):
+    with _cond:
+        _busy[label] -= 1
+        if _busy[label] <= 0:
+            del _busy[label]
+        _cond.notify_all()
+
+
+def busy():
+    """What's writing now, by its words (sorted): what the freeze waits for before its backup."""
+    with _cond:
+        return sorted(_busy)
+
+
+def pauses(label, skipped=None):
+    """(F7) A background writer's turn: skipped (returning skipped) while the freeze is on; counted while it runs, so
+    the freeze waits for it (busy). tests/test_updater.py finds each by its _pauses."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def turn(*a, **kw):
+            with _cond:
+                if _frozen is not None:
+                    return skipped
+                _busy[label] += 1
+            try:
+                return fn(*a, **kw)
+            finally:
+                release(label)
+        turn._pauses = label
+        return turn
+    return wrap
+
+
+@contextlib.contextmanager
+def hold(label):
+    """(F7) For a queue's worker (jobs): wait while the freeze is on, then counted as pauses does."""
+    with _cond:
+        _cond.wait_for(lambda: _frozen is None)
+        _busy[label] += 1
+    try:
+        yield
+    finally:
+        release(label)

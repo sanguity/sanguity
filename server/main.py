@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -418,6 +418,15 @@ async def guard(request: Request, call_next):
         if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request)):
             _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
+    # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
+    # that starts once the freeze is on is refused as the freeze refuses it. In mode "updating" only UPDATING's ALLOW
+    # get here, and on the sharing listener its mark wins: both let through.
+    counted = False
+    if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        if updater.admit(exempt=mode in (route_policy.UPDATING_MODE, route_policy.SHARING_MODE)):
+            counted = True
+        else:
+            refused = route_policy.updating_answer(route_policy.READ_ONLY)
     began = time.monotonic()
     try:
         if refused is not None:
@@ -437,6 +446,9 @@ async def guard(request: Request, call_next):
         if (template := getattr(request.scope.get("route"), "path", None)) and hasattr(e, "__dict__"):
             e.sanguity_route = f"{request.method} {template}"
         raise
+    finally:
+        if counted:   # (#1598) every write admitted is released, a route that raised too: a leaked count would hold every freeze
+            updater.release()
     if log.isEnabledFor(logging.DEBUG):   # (#1159) the route's pattern and the status, never the path or a value; at
         # Trace the query's field names, escaped (#1578: a line break in one can't start a line of its own)
         route = getattr(request.scope.get("route"), "path", None) or "(no route)"

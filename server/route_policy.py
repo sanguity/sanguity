@@ -2,8 +2,8 @@
 
 A mode is how this server is being run for the request: "demo" (SANGUITY_DEMO=1, the public demo: the app read-only on
 fictional records only), "sharing" (a request that came in on the sharing-only port, #1339: share links and calendar
-feeds only), and later "updating" (while the updater works). Each mode has a table giving API routes, as (method, path
-template), one verdict:
+feeds only), and "updating" (#1598: while an update's freeze is on, updater.py). Each mode has a table giving API
+routes, as (method, path template), one verdict:
 
 - ALLOW: the request goes through as usual (a read a viewer can make);
 - PREVIEW: it goes through, as it renders without saving (a summary's or a card's preview, a PDF, a search);
@@ -19,9 +19,9 @@ unknown mode HIDDEN for everything. tests/test_demo_mode.py fails until every ro
 so a refused route can't be told from a wrong token.
 
 The mode comes from mode_of: the listener mark (scope[LISTENER], set only by the port the request came in on, never
-read from a header) always wins, then demo mode. Extension rule: a later mode adds itself to MODES with its own Mode;
-"updating" an absent of ALLOW for GET/HEAD and READ_ONLY otherwise, and an answer giving 503 with Retry-After: 60, and
-one check appended to mode_of after the demo check.
+read from a header) always wins, then demo mode, then an update's freeze. Extension rule: a later mode adds itself to
+MODES with its own Mode, and one check appended to mode_of after the others; "updating" (#1598) has an absent of
+ALLOW for GET/HEAD and READ_ONLY otherwise, an answer giving 503 with Retry-After: 60, and every page served.
 """
 import dataclasses, enum
 from typing import Callable, Mapping, Optional
@@ -31,7 +31,7 @@ from fastapi.routing import APIRoute
 from starlette.responses import Response
 from starlette.routing import Match
 
-from . import config
+from . import config, updater
 
 
 class Verdict(enum.Enum):
@@ -347,6 +347,31 @@ SHARING_PAGES = frozenset({
 })
 
 
+# ---------------------------------------------------------------- (#1598) while an update's freeze is on
+# Every page and every read go on; every write waits (503, Retry-After: 60), but the freeze's own way out: signing
+# out, proving it's you (Cancel needs a fresh check) and Cancel. updater.py says when it's on.
+UPDATING_MODE, UPDATING_CODE = "updating", "updating"
+UPDATING: dict[Route, Verdict] = {
+    ("POST", "/api/logout"): ALLOW,
+    ("POST", "/api/me/reauth"): ALLOW, ("POST", "/api/me/reauth/passkey/options"): ALLOW,
+    ("POST", "/api/me/reauth/passkey"): ALLOW,
+}
+
+
+def _writes_wait(method: str) -> Verdict:
+    return ALLOW if method in ("GET", "HEAD") else READ_ONLY
+
+
+def updating_answer(v: Verdict) -> Optional[Response]:
+    """READ_ONLY: 503 with the version it's updating to; anything else goes through (HIDDEN, no route matched:
+    FastAPI's own 404 or 405)."""
+    if v is not READ_ONLY:
+        return None
+    f = updater.frozen() or {}
+    return JSONResponse({"detail": updater.FROZEN_SAID.format(to=f.get("to", "a new version")), "code": UPDATING_CODE},
+                        status_code=503, headers={"Retry-After": "60"})
+
+
 def sharing_answer(v: Verdict) -> Optional[Response]:
     """None lets ALLOW through; anything else is the share route's own bare 404, so a refused route and a wrong token
     answer the same."""
@@ -368,6 +393,7 @@ def not_found(mode: str) -> Response:
 MODES: dict[str, Mode] = {
     "demo": Mode(DEMO, _gets_hidden, demo_answer, DEMO_PAGES, DEMO_DIRS),
     SHARING_MODE: Mode(SHARING, lambda m: HIDDEN, sharing_answer, SHARING_PAGES, ()),
+    UPDATING_MODE: Mode(UPDATING, _writes_wait, updating_answer, frozenset(), ("",)),   # every page
 }
 
 
@@ -412,11 +438,11 @@ def route_of(scope) -> Optional[Route]:
 
 
 def mode_of(scope) -> Optional[str]:
-    """The mode the request is served in: the listener's mark always wins, then demo mode; None for the normal app.
-    Only the mark the listener sets in the scope counts, never a header. A mark with no table (a mistyped listener) is
-    returned as it is, an unknown mode, so verdict refuses everything: fail closed."""
+    """The mode the request is served in: the listener's mark always wins, then demo mode, then an update's freeze
+    (#1598); None for the normal app. Only the mark the listener sets in the scope counts, never a header. A mark with no
+    table (a mistyped listener) is returned as it is, an unknown mode, so verdict refuses everything: fail closed."""
     mark = scope.get(LISTENER)
-    return mark if mark is not None else ("demo" if config.DEMO else None)
+    return mark if mark is not None else ("demo" if config.DEMO else (UPDATING_MODE if updater.frozen() is not None else None))
 
 
 def verdict(mode: str, method: str, template: Optional[str]) -> Verdict:
