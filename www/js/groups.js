@@ -102,7 +102,7 @@ const SG_PAGES = {
      finds: [["Overview tiles", "sec-overview", "key labs home readings start from a condition choose conditions preset use most measured add"], ["Tabs", "sec-tabs", "edit order hide show", "editor"],
        ["Labs", "sec-trends", "lab charts labs selected at first saved views add view no default"],
        ["Body and activity", "sec-health", "workouts visits exercise title contains count"], ["Costs", "sec-costs", "tax year starts month report"],
-       ["Medications", "sec-meds", "supply running low days before refill count"]]},
+       ["Medications", "sec-meds", "supply running low days before ends say refill count"]]},
     {id: "labs", title: "Labs and ranges", icon: "ruler", part: "Dashboard and labs", who: "profile", place: "settings", has: ["sec-names", "labmatches", "sec-ranges"], words: "reference ranges normal high low add",
      finds: [["Names", "sec-names", "name nicknames rename lab names result sources records shown"],   // ("name": a field "Name" here finds it before General's "Name of this server", #524)
        ["Lab name matches", "labmatches", "same test match matched charted with keep separate own test move results add change remove forget aliases import results " +
