@@ -7,7 +7,7 @@ Household reads; the three routes. Fictional data only.
 
   python3 tests/test_whats_new.py
 """
-import ast, contextlib, glob, io, json, os, shutil, sqlite3, sys, tempfile, time, unittest
+import ast, contextlib, glob, io, json, os, re, shutil, sqlite3, sys, tempfile, time, unittest
 from datetime import date
 from unittest import mock
 
@@ -27,6 +27,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, activity, backup, config, db as dbm, history, manage, main, profiles as prof, records, settings, summary, uploads, watch_store, whats_new   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 logging.getLogger("sanguity.backups").setLevel(logging.CRITICAL)
@@ -733,6 +734,54 @@ class Guard(unittest.TestCase):
         self.assertEqual(missing, [], "a membership made without whats_new.start: someone newly given access would see every import as new")
         self.assertLessEqual(self.EXEMPT, found)
         self.assertGreaterEqual(len(found), 7, sorted(found))
+
+
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+NEWS_FILES = ["dates.js", "ranges.js", "news.js"]   # news.js's words, with what they read (flaggedWords, FLAG_OF)
+
+
+@NEEDS_NODE
+class PageWords(unittest.TestCase):
+    """(whats-new 2) the Overview card's words, news.js's pure parts, as the page says them: the imports, what they
+    brought, the flagged heading, Show all; and no word of meaning in any string it has."""
+    def test_the_imports_line(self):
+        got = page_js("""[newsImportsLine({since: {at: 100}, imports: [{label: "Typed in", origin: "manual", by: "Sam", at: 1000},
+              {label: "MyChart export", origin: "upload", by: "Sam", at: 900}], imports_more: 0}, t => "D" + t),
+            newsImportsLine({since: {at: 1}, imports: [{label: "Typed in", origin: "manual", by: null, at: 5}], imports_more: 0}, t => "D" + t),
+            newsImportsLine({since: {at: 1}, imports: [{label: "Epic (fictional)", origin: "sync", by: "a connected source", at: 7},
+              {label: "Sanguity data file", origin: "dataset", by: "the command line", at: 6}, {label: "Lab CSV", origin: "upload", by: "a removed account", at: 4},
+              {label: "Typed in", origin: "manual", by: "Sam", at: 3}], imports_more: 2}, t => "D" + t)]""", NEWS_FILES)
+        self.assertEqual(got, ["2 imports since D100: Typed in (by Sam, D1000), MyChart export (uploaded by Sam, D900)",
+                               "1 import since D1: Typed in (D5)",
+                               "6 imports since D1: Epic (fictional) (by a connected source, D7), Sanguity data file (by the command line, D6), "
+                               "Lab CSV (uploaded by a removed account, D4), and 3 more"])
+
+    def test_the_counts_line(self):
+        got = page_js("""[newsCountsLine({counts: {results: 14, kinds: {letter: 1, visit: 2}}, range: {from: "2026-11-28", to: "2026-12-09"}, dated_ahead: 0}, d => d),
+            newsCountsLine({counts: {results: 1, kinds: {exercise: 1, contact: 2, ecg: 1, study: 1}, workouts: 2, documents: 1, watch_days: 3, readings: 1},
+                            range: {from: "2026-12-09", to: "2026-12-09"}, dated_ahead: 1}, d => d),
+            newsCountsLine({counts: {results: 0, kinds: {}, documents: 2}, range: null, dated_ahead: 0}, d => d),
+            newsCountsLine({counts: {results: 0, kinds: {}}, range: null, dated_ahead: 0}, d => d)]""", NEWS_FILES)
+        self.assertEqual(got, ["14 lab results, 2 visits, 1 letter · records from 2026-11-28 to 2026-12-09",
+                               "1 lab result, 1 report, 3 other records, 1 attached file, 3 days of activity data, 3 workouts, "
+                               "1 reading taken at home · records of 2026-12-09 · 1 result dated ahead of today",
+                               "2 attached files", ""])
+
+    def test_the_flagged_heading_says_them_as_every_view_does(self):   # ranges.js flaggedWords (#819)
+        got = page_js('[newsFlagHead(["L"]), newsFlagHead(["H", "L"]), newsFlagHead(["H", "A", "L", "L"]), newsFlagHead(["A"]), '
+                      'newsFlagHead(["H"], 60), newsMoreLine(1), newsMoreLine(12), newsAllWords(4, false), newsAllWords(4, true)]', NEWS_FILES)
+        self.assertEqual(got, ["1 result outside its reference range", "2 results outside their reference range",
+                               "4 results outside their reference range or flagged on their report",
+                               "1 result outside its reference range or flagged on its report", "61 results outside their reference range",
+                               "1 more isn't listed here.", "12 more aren't listed here.", "Show all 4", "Show the first 3"])
+
+    def test_no_word_of_meaning_in_the_card(self):   # (design §6) every string news.js has, its About words among them
+        with open(os.path.join(ROOT, "www", "js", "news.js"), encoding="utf-8") as f:
+            said = " ".join(a or b for a, b in re.findall(r'"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`', f.read())).lower()
+        self.assertTrue(said)
+        self.assertEqual([w for w in DENY if w in said], [])
+        self.assertIn("These are the flags each report printed or its range gives. Sanguity doesn't say what they mean.",
+                      page_js("NEWS_ABOUT", NEWS_FILES))
 
 
 if __name__ == "__main__":
