@@ -863,6 +863,7 @@ RUN_FILES_DAYS = 7   # an ended run's files in the mailbox, deleted this long af
 PRUNE_EVERY = 3600
 _pruned = [0]
 _started_once = set()   # (run, state) whose started.json this process wrote
+_started_said = set()   # (run, state) whose started.json couldn't be written: logged once each (tried at every poll)
 
 
 def _finish(db, r, st, now):
@@ -897,7 +898,9 @@ def _started(r, state, now):
     try:
         _write(STARTED, {"protocol": PROTOCOL, "id": r["run"], "version": want, "schema": len(dbm.SCHEMA), "at": now})
     except OSError:
-        log.warning("update %s: %s couldn't be written", r["run"], STARTED)
+        if (r["run"], state) not in _started_said:
+            _started_said.add((r["run"], state))
+            log.warning("update %s: %s couldn't be written", r["run"], STARTED)
         return
     _started_once.add((r["run"], state))
 

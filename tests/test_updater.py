@@ -1354,6 +1354,24 @@ class Finish(unittest.TestCase):
         self.assertEqual(read("started.json")["version"], "9.0.0", "the old version started again")
         self.assertEqual(self.db.execute("SELECT state FROM update_runs").fetchone()[0], "rolling_back")
 
+    def test_started_json_unwritten_is_said_once(self):   # (review M3) not at every poll all through applying
+        from server import updater
+        self.frozen_run()
+        status(R, "applying", stage="Starting the new version")
+        os.chmod(box(), 0o500)   # (the folder as setup makes it, but not writable: an odd mount)
+        self.addCleanup(os.chmod, box(), 0o700)
+        with at_version("9.0.1"), self.assertLogs("sanguity.updater", logging.WARNING) as said:
+            for _ in range(3):
+                self.assertTrue(updater.step(self.db))
+            logging.getLogger("sanguity.updater").warning("(the end)")
+        self.assertEqual([m for m in said.output if "started.json" in m],
+                         [f"WARNING:sanguity.updater:update {R}: started.json couldn't be written"], said.output)
+        self.assertFalse(os.path.exists(box("started.json")))
+        os.chmod(box(), 0o700)
+        with at_version("9.0.1"):
+            updater.step(self.db)
+        self.assertEqual(read("started.json")["version"], "9.0.1", "written once it can be")
+
     def test_backing_up_at_start_fails_and_withdraws(self):
         from server import updater
         self.frozen_run()
