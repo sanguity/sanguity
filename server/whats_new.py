@@ -270,9 +270,12 @@ def of_import(db, uid, pid, iid, today):
 
 # ---------------------------------------------------------------- the count, kept (Household, the Overview badge)
 # Putting the records together for a profile with news decrypts all of them: kept here, in memory, per profile, the
-# flagged results of each import, until the records, the day or the range settings change. Never in records'
-# 4-profile cache (as household's digest): a count mustn't push out the profile someone has open.
-_kept, _lock = {}, threading.Lock()
+# flagged results of each import, until the records change. Its day and range settings are each person's (their time
+# zone, their merged settings), so a few of those are kept for the records as they are: members whose days differ
+# don't each put them together again in turn. Never in records' 4-profile cache (as household's digest): a count
+# mustn't push out the profile someone has open.
+_kept, _lock = {}, threading.Lock()   # {pid: {(records_rev, created, day, range settings): {import id: flagged}}}
+KEPT_PER_PROFILE = 4   # days and range settings kept per profile; the least recently used goes first
 
 
 def _flagged_per_import(db, pid, uid, today):
@@ -281,14 +284,19 @@ def _flagged_per_import(db, pid, uid, today):
     rcfg = ranges.config(settings.merged(db, pid, uid))
     key = (r["records_rev"], r["created"], today.isoformat(), json.dumps(rcfg, sort_keys=True))
     with _lock:
-        hit = _kept.get(pid)
-        if hit and hit["key"] == key:
-            return hit["flagged"]
+        hit = (_kept.get(pid) or {}).get(key)
+        if hit is not None:
+            _kept[pid][key] = _kept[pid].pop(key)   # most recently used last
+            return hit
     body = records.cached_body(pid, key[:2])
     data = json.loads(body) if body else (records.assemble(db, pid) or {})
     per = dict(collections.Counter(e["imp"] for e in flagged(data, rcfg, None, today)[0]))
     with _lock:
-        _kept[pid] = {"key": key, "flagged": per}
+        kept = {k: v for k, v in (_kept.get(pid) or {}).items() if k[:2] == key[:2]}   # the records as they are now only
+        kept[key] = per
+        while len(kept) > KEPT_PER_PROFILE:
+            kept.pop(next(iter(kept)))
+        _kept[pid] = kept
     return per
 
 
