@@ -1014,6 +1014,64 @@ class Proxies(unittest.TestCase):
         self.assertNotIn(demo.PROXIES_SAID, r.stderr + r.stdout)
 
 
+class SharingPortRefused(unittest.TestCase):
+    """(#1339, sharing-port 3) Demo mode refuses to start with a sharing port set, in the setting in force or the
+    environment: the sharing listener's mark wins over demo mode (route_policy.mode_of), so the two never run together."""
+    DEMO = {"SANGUITY_DEMO": "1", "FORWARDED_ALLOW_IPS": "172.18.0.2"}
+
+    def test_the_words(self):
+        self.assertEqual(demo.SHARING_SAID, "Demo mode doesn't run with a sharing port: the demo is a site of its own. "
+                         "Take SHARING_PORT out of the environment; where this install took one in before, also run "
+                         "python -m server.manage config reset SHARING_PORT.")
+        for value in (8444, "8444", " 8444 "):
+            with self.assertRaises(SystemExit) as stop:
+                demo.check_sharing("", value)
+            self.assertEqual(str(stop.exception), demo.SHARING_SAID, value)
+        self.assertIsNone(demo.check_sharing("", ""))
+        self.assertIsNone(demo.check_sharing("", "  "))
+
+    def settings_start(self, tmp, env, before=""):
+        """server_settings.start() alone, as python -m server runs it first, in a process of its own on data folder tmp."""
+        script = (f"import sys; sys.path.insert(0, {ROOT!r})\nfrom server import server_settings\n" + before +
+                  "server_settings.start()\nprint('IN FORCE', repr(server_settings.value('SHARING_PORT')), flush=True)\n")
+        return subprocess.run([sys.executable, "-c", script], env={**os.environ, **data_env(tmp), **env},
+                              capture_output=True, text=True, timeout=120)
+
+    def test_python_m_servers_first_step_refuses_it_and_takes_nothing(self):
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-sharing-")
+        r = self.settings_start(tmp, {**self.DEMO, "SHARING_PORT": "8444", "SHARING_ADDRESS": "https://share.example.test"})
+        self.assertEqual(r.returncode, 1, r.stderr[-2000:])
+        self.assertIn(demo.SHARING_SAID, r.stderr)
+        if os.path.exists(os.path.join(tmp, server_settings.FILE_NAME)):
+            with open(os.path.join(tmp, server_settings.FILE_NAME), encoding="utf-8") as f:
+                self.assertNotIn("taken", json.load(f))   # the environment wasn't recorded as taken
+        r = self.settings_start(tmp, self.DEMO)   # SHARING_PORT taken out of the environment, as the words say
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertIn("IN FORCE ''", r.stdout)
+
+    def test_a_value_set_for_the_next_start_is_refused_until_reset(self):   # config set, then config reset
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-sharing-set-")
+        self.assertEqual(self.settings_start(tmp, self.DEMO).returncode, 0)
+        r = self.settings_start(tmp, self.DEMO, before="server_settings.change({'SHARING_PORT': 8444, 'SHARING_ADDRESS': "
+                                "'https://share.example.test'}, by='the command line')\n")
+        self.assertEqual(r.returncode, 1, r.stderr[-2000:])
+        self.assertIn(demo.SHARING_SAID, r.stderr)
+        r = self.settings_start(tmp, self.DEMO, before="server_settings.reset(['SHARING_PORT'])\n")
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertIn("IN FORCE ''", r.stdout)
+
+    def test_the_app_refuses_it_too(self):   # main.lifespan, under python -m server and uvicorn alike
+        tmp = tempfile.mkdtemp(prefix="sanguity-demo-sharing-app-")
+        r = start_app(tmp, {**self.DEMO, "SHARING_PORT": "8444"})
+        self.assertEqual(r.returncode, 1, r.stderr[-2000:])
+        self.assertIn(demo.SHARING_SAID, r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(tmp, "sanguity.db")))   # refused before anything was written
+        tmp = tempfile.mkdtemp(prefix="sanguity-normal-sharing-")
+        r = start_app(tmp, {"SANGUITY_DEMO": "", "SHARING_PORT": "8444"})
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+        self.assertNotIn(demo.SHARING_SAID, r.stderr + r.stdout)
+
+
 def section(path, heading):
     """The text under a Markdown heading, to the next heading of the same or a higher level."""
     with open(path, encoding="utf-8") as f:

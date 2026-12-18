@@ -62,6 +62,9 @@ PROXIES_SAID = ("Demo mode needs FORWARDED_ALLOW_IPS to name your proxy's own ad
                 "count nothing. Set FORWARDED_ALLOW_IPS to the proxy's address in the environment (SANGUITY_DEPLOYMENT, as "
                 "compose.release.yaml sets it, makes * the default); where this install took a value in before, also run "
                 "python -m server.manage config set FORWARDED_ALLOW_IPS ADDRESS.")
+SHARING_SAID = ("Demo mode doesn't run with a sharing port: the demo is a site of its own. Take SHARING_PORT out of "
+                "the environment; where this install took one in before, also run python -m server.manage config "
+                "reset SHARING_PORT.")
 STARTED_SAID = "Demo mode: read-only, fictional records only."
 VISITOR_SECONDS = 7200   # the visitor's session: two hours from each request, never idle-ended
 RESET_ONLY_SAID = ("demo reset runs only in demo mode (SANGUITY_DEMO=1): on any other install the demo profile is a "
@@ -320,6 +323,14 @@ def check_proxies(*texts) -> None:
     plain uvicorn reads) trusts every address."""
     if any(trusts_everyone(t) for t in texts):
         raise SystemExit(PROXIES_SAID)
+
+
+def check_sharing(*values) -> None:
+    """(#1339) Stop the start (exit code 1) if any of values (the setting in force; the environment's SHARING_PORT,
+    which a start takes in once) sets a sharing port: the sharing listener's mark wins over demo mode (route_policy.
+    mode_of), so the two never run together."""
+    if any(str(v).strip() for v in values):
+        raise SystemExit(SHARING_SAID)
 
 
 def start(db):

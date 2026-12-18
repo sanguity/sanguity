@@ -879,6 +879,7 @@ def start(now=None, say=_say):
             from . import demo
             will = clean(doc.get("good")) if doc.get("trying") or "pending" not in doc else clean(doc.get("pending"))
             demo.check_proxies(will.get("FORWARDED_ALLOW_IPS", DEFS["FORWARDED_ALLOW_IPS"].default))
+            demo.check_sharing(will.get("SHARING_PORT", DEFS["SHARING_PORT"].default))   # (#1339)
         if took:
             try:
                 write_doc(doc)

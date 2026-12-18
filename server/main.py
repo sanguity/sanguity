@@ -121,9 +121,10 @@ async def lifespan(app):
     say_settings()
     if config.DEMO:
         # (#1176) first, before the data folder is touched: no proxy trusting everyone (the limits count addresses),
-        # and nginx mustn't serve pages around the policy
+        # and nginx mustn't serve pages around the policy; (#1339) and no sharing port
         demo.check_proxies(restart_settings.value("FORWARDED_ALLOW_IPS"), os.environ.get("FORWARDED_ALLOW_IPS", ""))
         demo.check_serving(SERVES_PAGES)
+        demo.check_sharing(restart_settings.value("SHARING_PORT"), os.environ.get("SHARING_PORT", ""))   # (#1339)
     with backup.app_running_lock():   # held while the app runs, so a restore can tell and refuse
         dbm.init()
         db = dbm.connect()
