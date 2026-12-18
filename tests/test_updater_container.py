@@ -332,6 +332,9 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("create", "--network", "none", "--label"), "org\\.sanguity\\.updater\\.run=[0-9a-f-]{36}", SHA),
     seq(w("cp"), HEX + ":/app/(?:docker/update\\.json|compose\\.release\\.yaml)", w("-")),
     seq(w("rm", "-f", "-v"), HEX),
+    seq(w("compose", "-p"), "[a-z0-9][a-z0-9_-]*", w("--project-directory"), ABS, "-f\x1f" + ABS + "(?:\x1f-f\x1f" + ABS + ")*",
+        w("--env-file"), ABS, "config\x1f--(?:images|services)"),
+    seq(w("image", "inspect", "--format", "{{.Id}}"), "[a-zA-Z0-9][a-zA-Z0-9._/:@-]*"),
 )]
 
 
@@ -459,6 +462,13 @@ class Site:
         self.policy({"release": "9.0.1", "one_click_from": "0.4.0", "manual_steps": False})
         f.on(f"cp {NEW_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": release("9.0.1") + "# 9.0.1\n"})
         f.on(f"cp {OLD_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": release("9.0.0")})
+        self.images([f"{IMAGE}:9.0.1"] * 4 + [f"{IMAGE}-updater:9.0.1"])
+        f.on("image inspect --format {{.Id}} *", out=IMG_APP_NEW + "\n")
+        f.on("compose * config --services", out="setup\napp\nweb\nreceiver\nupdater\n")
+
+    def images(self, names, envfile=None):
+        """What compose's config --images prints for the candidate (each service's image, one a line)."""
+        self.fake.on("compose * config --images", out="".join(n + "\n" for n in names), envfile=envfile)
 
     def policy(self, doc):
         self.fake.on(f"cp {NEW_CID}:/app/docker/update.json -", tar={"update.json": json.dumps(doc)})
@@ -770,6 +780,10 @@ class Runs(unittest.TestCase):
         patch = mock.patch.object(u, "write", side_effect=lambda n, d: (self.statuses.append(d) if n == "status.json" else None) or real(n, d))
         patch.start()
         self.addCleanup(patch.stop)
+        self.scratch = temp(self)
+        patch = mock.patch.object(u, "SCRATCH", self.scratch)   # weakened: the runner's /tmp at a temp folder
+        patch.start()
+        self.addCleanup(patch.stop)
         self.r = u.Runner(RUN, CID)
 
     def stages(self):
@@ -898,6 +912,108 @@ class Prepare(Runs):
         self.setUp()
         self.site.fake.on(f"cp {NEW_CID}:/app/docker/update.json -", tar={"update.json": "{}" + " " * 17000})
         self.stops(self.r.prepare, u.F_READ.format(what="its update rules (docker/update.json)", to="9.0.1", code=0))
+
+
+R0, R1 = release("9.0.0"), release("9.0.1")
+R1X, EDITED = R1 + "# 9.0.1\n", R0 + "# mine\n"
+
+
+class Compose(Runs):
+    """(R12, R13; design §5.4, owner questions 4 and 8) The compose file: left, replaced by the new image's own, or
+    refused; then the candidate, read by compose with the new version written in, must bring Sanguity's two checked
+    images and nothing it doesn't have."""
+
+    def test_normalize(self):
+        n = self.u.normalize
+        self.assertEqual(n("a\r\nimage: x:${SANGUITY_VERSION:-9.0.0}\r\n"), "a\nimage: x:${SANGUITY_VERSION:-}\n")
+        self.assertEqual(n("x:${SANGUITY_VERSION:-latest}"), n("x:${SANGUITY_VERSION:-}"))
+        self.assertEqual(n("x:${OTHER:-9.0.0}"), "x:${OTHER:-9.0.0}")
+
+    def test_the_four_cases(self):
+        decide = self.u.decide
+        for (host, old, new), want in (((R0, R0, R1X), "replace"), ((R0, R0, R1), "leave"), ((EDITED, R0, R1), "leave"),
+                                       ((EDITED, R0, R1X), None), ((R0.replace("\n", "\r\n"), R0, R1X), "replace"),
+                                       ((R1X, None, R1X), "leave"), ((R0, None, R1X), None)):
+            with self.subTest(host=host[-12:], old=old and old[-12:], new=new[-12:]):
+                self.assertEqual(decide(host, old, new), want)
+        # in the runner: refused before any candidate is read, nothing written
+        u = self.u
+        for what, change, words in (("edited", lambda site: put(site.compose, EDITED, 0o644), u.F_EDITED.format(to="9.0.1")),
+                                    ("the old one unreadable", lambda site: site.fake.on(f"cp {OLD_CID}:/app/compose.release.yaml -", code=1),
+                                     u.F_OLD_UNREADABLE.format(**{"from": "9.0.0"}))):
+            with self.subTest(what):
+                self.setUp()
+                change(self.site)
+                before = self.site.tree()
+                self.stops(self.r.prepare, words)
+                self.assertEqual(self.calls("compose"), [])
+                self.assertEqual(self.site.tree(), before)
+                self.assertEqual(os.listdir(self.scratch), [])
+        self.setUp()
+        self.assertIsNone(said(self.r.prepare)[0])
+        self.assertEqual((self.r.decision, self.stages()[-1]), ("replace", ("ready_for_backup", "Waiting for the backup")))
+
+    def test_candidate_images(self):
+        u = self.u
+        seen = os.path.join(temp(self), "env.json")
+        self.site.images([f"{IMAGE}:9.0.1", f"{IMAGE}-updater:9.0.1", "caddy:2"], envfile=seen)
+        self.assertIsNone(said(self.r.prepare)[0])
+        with open(seen, encoding="utf-8") as f:
+            self.assertEqual(json.load(f).get("SANGUITY_VERSION"), "9.0.1")
+        candidate = os.path.join(self.scratch, f"candidate-{RUN[:8]}.yaml")
+        for a in self.calls("compose"):
+            self.assertEqual(a[a.index("-f") + 1], candidate)
+        self.assertEqual(os.listdir(self.scratch), [], "the candidate removed")
+        self.assertEqual([a[-1] for a in self.calls("image") if a[3] == "{{.Id}}"], [IMAGE + ":9.0.1", IMAGE + "-updater:9.0.1", "caddy:2"])
+        other = u.F_OTHER_IMAGES.format(to="9.0.1")
+        for names, words in (([f"{IMAGE}:9.0.1", f"{IMAGE}:9.0.0"], other),
+                             ([f"{IMAGE}:9.0.1", f"{IMAGE}-updater:9.0.0"], other),
+                             ([f"{IMAGE}:9.0.1", f"{IMAGE}@sha256:" + "9" * 64], other),
+                             ([f"{IMAGE}-updater:9.0.1"], other),
+                             ([f"{IMAGE}:9.0.1", "-x"], u.F_COMPOSE.format(to="9.0.1", code=0))):
+            with self.subTest(names=names):
+                self.setUp()
+                self.site.images(names)
+                self.stops(self.r.prepare, words)
+                self.assertEqual(os.listdir(self.scratch), [], "the candidate removed")
+        self.setUp()
+        self.site.images([f"{IMAGE}:9.0.1", "caddy:2"])
+        self.site.fake.on("image inspect --format {{.Id}} caddy:2", code=1)
+        self.stops(self.r.prepare, u.F_NOT_LOCAL)
+        self.setUp()
+        self.site.fake.on("compose * config --images", code=14)
+        self.stops(self.r.prepare, u.F_COMPOSE.format(to="9.0.1", code=14))
+
+    def test_candidate_services_without_the_updater(self):
+        u = self.u
+        self.site.fake.on("compose * config --services", out="setup\napp\nweb\nreceiver\nupdater\nproxy\n")
+        self.assertIsNone(said(self.r.prepare)[0])
+        self.assertEqual(self.r.services, ["setup", "app", "web", "receiver", "proxy"])
+        for out, words in (("setup\napp\nreceiver\nupdater\n", u.F_SERVICES.format(to="9.0.1")),
+                           ("setup\napp\nweb\nreceiver\n--x\n", u.F_COMPOSE.format(to="9.0.1", code=0))):
+            with self.subTest(out=out):
+                self.setUp()
+                self.site.fake.on("compose * config --services", out=out)
+                self.stops(self.r.prepare, words)
+
+    def test_the_compose_file_left_is_read_as_it_is(self):
+        self.site.fake.on(f"cp {NEW_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": R1})
+        self.assertIsNone(said(self.r.prepare)[0])
+        self.assertEqual(self.r.decision, "leave")
+        for a in self.calls("compose"):
+            self.assertEqual(a[a.index("-f") + 1], self.site.compose)
+        self.assertEqual(os.listdir(self.scratch), [])
+
+    def test_an_override_pinning_a_version_is_refused(self):
+        override = os.path.join(self.site.d, "compose.override.yaml")
+        put(override, f"services:\n  app:\n    image: {IMAGE}:9.0.0\n", 0o644)
+        self.site.labels[COMPOSE_LABEL + "project.config_files"] = self.site.compose + "," + override
+        self.site.me()
+        self.site.images([f"{IMAGE}:9.0.1", f"{IMAGE}:9.0.0", f"{IMAGE}-updater:9.0.1"])
+        self.stops(self.r.prepare, self.u.F_OTHER_IMAGES.format(to="9.0.1"))
+        (a,) = self.calls("compose")
+        self.assertEqual([a[i + 1] for i, x in enumerate(a) if x == "-f"],
+                         [os.path.join(self.scratch, f"candidate-{RUN[:8]}.yaml"), override])
 
 
 class Request(unittest.TestCase):

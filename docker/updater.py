@@ -819,6 +819,38 @@ POLICY_PATH, RELEASE_PATH = "/app/docker/update.json", "/app/compose.release.yam
 FILE_MOST = {POLICY_PATH: MOST, RELEASE_PATH: 256 * 1024}   # bytes read of each (a tar of one regular file)
 FILE_WHAT = {POLICY_PATH: POLICY_WHAT, RELEASE_PATH: COMPOSE_WHAT}
 POLICY_KEYS = {"release", "one_click_from", "manual_steps"}
+SCRATCH = "/tmp"   # the runner's own (a tmpfs of its container): the candidate compose file
+NEEDED = ("setup", "app", "web", "receiver")   # the services an install must have (the up list: all but the updater)
+SERVICE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}")
+IMAGE_REF = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,999}")   # an image line of config --images (never an option)
+DEFAULT_VERSION = re.compile(r"\$\{SANGUITY_VERSION:-[^}\n]*\}")
+
+
+def normalize(text):
+    """(R13) A compose file's text as the decision compares it: LF line endings, and every ${SANGUITY_VERSION:-X} the
+    same (the version the release's sed writes in is the one difference expected)."""
+    return DEFAULT_VERSION.sub("${SANGUITY_VERSION:-}", text.replace("\r\n", "\n"))
+
+
+def decide(host, old, new):
+    """(R13, design §5.4) The install's compose file (host) against the running release's (old: None when its image
+    has none) and the new release's (new): "leave" (the release doesn't change it, or it already is the new one),
+    "replace" (it is the running release's own, so the new one replaces it), or None (edited by hand and changed by the
+    release, or no telling): refused."""
+    h, n = normalize(host), normalize(new)
+    if old is None:
+        return "leave" if h == n else None
+    o = normalize(old)
+    if o == n:
+        return "leave"
+    return "replace" if h == o else None
+
+
+def repo_of(ref):
+    """An image reference's repository: without its @digest, and without its :tag (a : after the last /)."""
+    name = ref.split("@", 1)[0]
+    colon = name.rfind(":")
+    return name[:colon] if colon > name.rfind("/") else name
 
 
 class Stop(Exception):
@@ -917,6 +949,55 @@ class Runner:
         except (ValueError, RecursionError):
             doc = None
         self.policy(doc)
+        try:
+            host = _text(self.inst.files[0])
+        except OSError:
+            raise Stop(F_FILES.format(why=W_CANT_READ.format(name=os.path.basename(self.inst.files[0])))) from None
+        if host is None:
+            raise Stop(F_FILES.format(why=W_NOT_RELEASE))
+        self.decision = decide(host, self.old_compose, self.new_compose)
+        if self.decision is None:
+            raise Stop(F_EDITED.format(to=self.to) if self.old_compose is not None
+                       else F_OLD_UNREADABLE.format(**{"from": self.old}))
+        self.candidate()
+        self.stage("ready_for_backup", S_BACKUP)
+
+    def candidate(self):
+        """(R12) The install's compose files as they will be, read by compose with the new version written in
+        (SANGUITY_VERSION in its environment wins over .env's; the new compose file in place of the first, when it is
+        replaced): Sanguity's images only the two just checked, and on this machine every image they name (up never
+        pulls); setup, app, web and receiver among the services. The up list: the services but the updater."""
+        files = self.inst.files
+        path = None
+        if self.decision == "replace":
+            path = os.path.join(SCRATCH, f"candidate-{self.run[:8]}.yaml")
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(self.new_compose.encode("utf-8"))
+            files = [path, *files[1:]]
+        try:
+            base, extra = compose_args(self.inst, files), {"SANGUITY_VERSION": self.to}
+            code, out = docker([*base, "config", "--images"], TIMEOUT["config"], extra)
+            images = list(dict.fromkeys(lines(out)))
+            if code != 0 or not images or not all(IMAGE_REF.fullmatch(i) for i in images):
+                raise Stop(F_COMPOSE.format(to=self.to, code=code))
+            repo = repository()
+            mine = {repo: f"{repo}:{self.to}", repo + "-updater": f"{repo}-updater:{self.to}"}
+            if f"{repo}:{self.to}" not in images or any(mine.get(repo_of(i).lower(), i) != i for i in images):
+                raise Stop(F_OTHER_IMAGES.format(to=self.to))
+            if any(docker(["image", "inspect", "--format", ID_FORMAT, i], TIMEOUT["inspect"])[0] != 0 for i in images):
+                raise Stop(F_NOT_LOCAL)
+            code, out = docker([*base, "config", "--services"], TIMEOUT["config"], extra)
+            services = list(dict.fromkeys(lines(out)))
+            if code != 0 or not all(SERVICE.fullmatch(n) for n in services):
+                raise Stop(F_COMPOSE.format(to=self.to, code=code))
+            if not set(NEEDED) <= set(services):
+                raise Stop(F_SERVICES.format(to=self.to))
+            self.services = [n for n in services if n != "updater"]
+        finally:
+            if path is not None:
+                with contextlib.suppress(OSError):
+                    os.remove(path)
 
     def pull(self, which, repo, digest):
         """One image pulled by the digest the request names, tagged :to, then checked: its RepoDigests hold repo@digest
