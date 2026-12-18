@@ -16,7 +16,7 @@ Fictional data only.
 
   python3 tests/test_sharing_port.py
 """
-import html.parser, logging, os, re, sys, tempfile, unittest
+import html.parser, logging, os, re, sqlite3, sys, tempfile, unittest
 from datetime import date, timedelta
 from unittest import mock
 
@@ -96,6 +96,53 @@ def share_page_files() -> frozenset:
         with open(os.path.join(www, css), encoding="utf-8") as f:
             files |= set(re.findall(r"""url\(["']?\.\./(fonts/[^"')]+)""", f.read()))
     return frozenset(files - {"manifest.webmanifest"})
+
+
+STEP = next((i for i, s in enumerate(dbm.SCHEMA) if "ALTER TABLE share_links ADD COLUMN internet" in s), None)
+
+
+def built(upto):
+    """An in-memory database built step by step through SCHEMA[:upto], as tests/test_visitprep.py does."""
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("PRAGMA foreign_keys=ON")
+    for v, sql in enumerate(dbm.SCHEMA[:upto], start=1):
+        db.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
+    return db
+
+
+class Schema(unittest.TestCase):
+    """Step SHR (sharing-port 2): share_links.internet and calendar_feeds.internet, 1 where the link or feed may be
+    opened through the sharing port; every one made before the step is 0, so turning the port on exposes none of them."""
+    def test_the_step_is_two_columns_and_nothing_else(self):
+        self.assertIsNotNone(STEP, "step SHR is in db.SCHEMA")
+        said = [s.strip() for s in re.sub(r"--[^\n]*", "", dbm.SCHEMA[STEP]).split(";") if s.strip()]
+        self.assertEqual(said, ["ALTER TABLE share_links ADD COLUMN internet INTEGER NOT NULL DEFAULT 0",
+                                "ALTER TABLE calendar_feeds ADD COLUMN internet INTEGER NOT NULL DEFAULT 0"])
+
+    def test_both_tables_have_it(self):
+        db = built(len(dbm.SCHEMA))
+        for t in ("share_links", "calendar_feeds"):
+            col = {r[1]: r for r in db.execute(f"PRAGMA table_info({t})")}["internet"]
+            self.assertEqual((col[2], col[3], col[4]), ("INTEGER", 1, "0"), t)
+
+    def test_an_upgrade_leaves_every_link_and_feed_off_the_internet(self):
+        db = built(STEP)
+        self.assertNotIn("internet", [r[1] for r in db.execute("PRAGMA table_info(share_links)")])
+        db.executescript("""
+            INSERT INTO users(id, username, pw_hash, created) VALUES(1, 'ann', 'fictional', 0);
+            INSERT INTO profiles(id, name, created) VALUES(1, 'Ann Example (fictional)', 0);
+            INSERT INTO share_links(profile_id, created_by, created_name, token_hash, scope, created, expires)
+                VALUES(1, 1, 'ann', 'h-link', 'sealed', 0, 9);
+            INSERT INTO calendar_feeds(profile_id, user_id, token_hash, created) VALUES(1, 1, 'h-feed', 0);""")
+        dbm.upgrade(db)
+        self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertEqual(db.execute("SELECT internet FROM share_links").fetchall(), [(0,)])
+        self.assertEqual(db.execute("SELECT internet FROM calendar_feeds").fetchall(), [(0,)])
+        db.execute("INSERT INTO share_links(profile_id, created_by, created_name, token_hash, scope, created, expires) "
+                   "VALUES(1, 1, 'ann', 'h-new', 'sealed', 0, 9)")   # as share_links.create writes one: 0 unless marked
+        self.assertEqual(db.execute("SELECT internet FROM share_links WHERE token_hash='h-new'").fetchone(), (0,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.execute("UPDATE calendar_feeds SET internet=NULL")
 
 
 class Table(unittest.TestCase):

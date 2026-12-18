@@ -1690,6 +1690,13 @@ SCHEMA = [
     ALTER TABLE edits_look1 RENAME TO edits;
     CREATE INDEX edits_target ON edits(profile_id, target);
     """,
+    # version 69 (SHR, sharing-port 2, #1339): whether a share link or calendar feed may be opened through the sharing
+    # port (Settings → Install → General → Sharing port). Every one made before is 0: turning the port on exposes none.
+    # Plain integers, not secrets: nothing encrypted, nothing for key rotation.
+    """
+    ALTER TABLE share_links ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;     -- 1: may be opened through the sharing port
+    ALTER TABLE calendar_feeds ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;  -- 1: may be fetched through the sharing port
+    """,
 ]
 
 
