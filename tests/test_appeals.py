@@ -1008,6 +1008,103 @@ class Counts(RouteCase):
             self.assertNotIn(w, text, w)
 
 
+def bill_of(pid, provider, service, amount, who="kim"):
+    with dbm.transaction(DB):
+        return costplan.save_bill(DB, pid, WHO[who], costplan.check_bill({"service": service, "provider": provider, "amount": amount}))
+
+
+def no_bills(pid):
+    with dbm.transaction(DB):
+        for x in costplan.bills(DB, pid):
+            costplan.drop_bill(DB, pid, x["id"])
+
+
+class Disputes(RouteCase):   # (claim appeals 3) a dispute of one of the profile's bills
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.their_bill = bill_of(PID2, "Elsewhere (fictional)", "2026-03-01", 10, "zed")
+
+    def setUp(self):
+        super().setUp()
+        no_bills(self.pid)
+        self.b1 = bill_of(self.pid, LAKESIDE, "2026-03-01", 85)
+        self.b2 = bill_of(self.pid, "Harbor Imaging (fictional)", "2026-04-10", 200)
+
+    def dispute(self, who="kim", bill=None, **kw):
+        r = self.at(who, "POST", json={"of": "bill", "bill": bill or self.b1, **kw})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def refused(self, body, who="kim"):
+        r = self.at(who, "POST", json=body)
+        return r.status_code, r.json().get("detail")
+
+    def test_add_change_remove_and_undo(self):
+        r = self.at("kim", "POST", json={"of": "bill", "bill": self.b1, "rule": "other", "days": {"decide": 45}, "status": "sent",
+                                         "denied": "2026-03-01", "filed": "2026-04-02", "amount": 85, "ref": "PR-1", "note": NOTE})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertTrue(r.headers.get("X-Records-Rev"))
+        d = r.json()["id"]
+        self.assertEqual(self.one(d)["bill"], self.b1)
+        r = self.at("kim", "PUT", f"/{d}", json={"rule": "none", "status": "drafting", "was": self.one(d)["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        x = self.one(d)
+        self.assertEqual((x["of"], x["bill"], x["rule"], x["due"]), ("bill", self.b1, "none", None))
+        r = self.at("kim", "DELETE", f"/{d}")
+        self.assertEqual(r.status_code, 200, r.text)
+        removed = r.json()["removed"]
+        self.assertEqual(removed, {"of": "bill", "bill": self.b1, "rule": "none", "level": "provider", "status": "drafting", "care": None,
+                                   "days": None, "outcome": None, "denied": None, "filed": None, "decided": None, "prev": None,
+                                   "amount": None, "ref": None, "note": None})
+        back = self.at("kim", "POST", json={**removed, "links": []})
+        self.assertEqual(back.status_code, 201, back.text)
+        self.assertEqual(self.one(back.json()["id"])["bill"], self.b1)
+        got = self.log()
+        self.assertEqual(got, [{"action": "cost", "of": "dispute", "change": c} for c in ("add", "change", "remove", "add")])
+        for w in (NOTE, "PR-1", "85", "Lakeside", str(self.b1)):
+            self.assertNotIn(w, json.dumps([{k: v for k, v in e.items() if k != "change"} for e in got]), w)
+
+    def test_the_bill_is_this_profiles(self):
+        self.assertEqual(self.refused({"of": "bill"}), (400, appeals.SAY_BILL))
+        for bid in (self.their_bill, 10 ** 6):
+            self.assertEqual(self.refused({"of": "bill", "bill": bid}), (404, appeals.NO_BILL), bid)
+        self.assertEqual(self.refused({"of": "bill", "bill": self.b1, "claim": self.ev["CL-1"]}), (400, appeals.BILL_NO_CLAIM))
+        self.assertEqual(self.refused({"claim": self.ev["CL-1"], **FIRST, "bill": self.b1}), (400, appeals.CLAIM_NO_BILL))
+        self.assertEqual(self.refused({"of": "bill", "bill": self.b1, "rule": "aca"}), (400, appeals.BILL_RULE_WORDS))
+        self.assertEqual(self.refused({"of": "bill", "bill": self.b1}, "lee")[0], 403)
+        self.assertEqual(self.refused({"of": "bill", "bill": self.b1}, "zed"), (404, "No such profile."))
+        self.assertEqual(self.at(None, "POST", json={"of": "bill", "bill": self.b1}).status_code, 401)
+        self.assertEqual(appeals.count(DB, self.pid), 0, "nothing was added")
+
+    def test_the_level_before_is_a_dispute_of_the_same_bill(self):
+        d1 = self.dispute(rule="other", days={"file": 30}, status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
+        d2 = self.dispute(rule="other", days={"file": 30}, level="independent", denied="2026-06-20", prev=d1)
+        self.assertEqual(self.one(d2)["due"]["day"], "2026-07-20")
+        self.assertEqual(self.one(d1)["due"]["day"], "2026-07-20")
+        self.assertEqual(self.refused({"of": "bill", "bill": self.b2, "rule": "other", "level": "independent", "prev": d1}),
+                         (400, appeals.NO_PREV_BILL))
+        self.assertEqual(self.refused({"claim": self.ev["CL-1"], **FIRST, "prev": d1}), (400, "The appeal before this one is of another claim."))
+
+    def test_a_removed_bill_leaves_its_dispute_listed(self):   # (design 8: slice 3's done line)
+        d = self.dispute(rule="other", days={"decide": 45}, status="sent", filed="2026-04-02")
+        r = self.c["kim"].delete(f"/api/profiles/{self.pid}/costs/bills/{self.b1}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        x = self.one(d)
+        self.assertEqual((x["bill"], x.get("billGone"), x["due"]["day"]), (None, True, "2026-05-17"))
+        r = self.at("kim", "PUT", f"/{d}", json={"rule": "other", "days": {"decide": 45}, "status": "sent", "filed": "2026-04-02",
+                                                 "was": x["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(self.one(d).get("billGone"))
+        self.assertEqual(appeals.get(DB, self.pid, d)["bill"], self.b1, "the id it named, kept")
+        self.assertEqual(self.refused({"of": "bill", "bill": self.b1, "rule": "other", "level": "independent", "prev": d}),
+                         (404, appeals.NO_BILL))
+        r = self.c["robin"].get(f"/api/profiles/{self.pid}/data", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([b["id"] for b in r.json()["oop"]["bills"]], [self.b2])
+        self.assertEqual(appeals.count(DB, self.pid), 1)
+
+
 # ---------------------------------------------------------------- Export everything and back
 
 class Export(RouteCase):
@@ -1271,6 +1368,29 @@ class Feed(RouteCase):
         self.assertEqual(len(re.findall(r"(?m)^SUMMARY:", t)), 1, t)
         self.assertNotRegex(t, r"(?m)^SUMMARY:Injected", "the provider's line breaks escaped, never lines of their own")
         self.assertIn("SUMMARY:Appeal decision due: Evil Clinic (fictional)\\nEND:VEVENT\\nBEGIN:VEVENT\\nSUMMARY:Injected\\; one\\, two\r\n", t)
+
+    def test_a_bill_dispute_in_the_feed(self):   # (claim appeals 3) "Sanguity appeal" unless chosen; its bill's provider in one's own
+        with dbm.transaction(DB):
+            bid = costplan.save_bill(DB, self.pid, WHO["kim"], costplan.check_bill({"service": "2026-03-01", "provider": LAKESIDE, "amount": 85}))
+        try:
+            r = self.at("kim", "POST", json={"of": "bill", "bill": bid, "rule": "other", "days": {"decide": 45}, "status": "sent",
+                                             "filed": "2026-04-02", "ref": "PR-1"})
+            self.assertEqual(r.status_code, 201, r.text)
+            aid = r.json()["id"]
+            t = self.feed("robin")
+            self.assertEqual([(d, s) for d, s, _ in events(t)], [("20260517", "Sanguity appeal")])
+            self.assertIn(appeals.FEED_DESC, t)
+            for w in ("Lakeside", "PR-1"):
+                self.assertNotIn(w, unstamped(t), w)
+            self.choose("lee", aid)
+            self.assertEqual([(d, s) for d, s, _ in events(self.feed("lee"))], [("20260517", "Bill dispute decision due: Lakeside Clinic (fictional)")])
+            self.assertEqual([(d, s) for d, s, _ in events(self.feed("lee", "minimal"))], [("20260517", "Sanguity appeal")])
+            r = self.at("kim", "PUT", f"/{aid}", json={"rule": "none", "status": "sent", "filed": "2026-04-02", "was": self.one(aid)["rev"]})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(events(self.feed("lee")), [], "no dates: no event")
+        finally:
+            with dbm.transaction(DB):
+                costplan.drop_bill(DB, self.pid, bid)
 
 
 # ---------------------------------------------------------------- the page's words (www/js/appeals.js, claim appeals 1b)
