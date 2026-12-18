@@ -1871,5 +1871,219 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
                                "2027-02-01 · Appointment · Lakeside Lab", "Moved to 2027-01-14, Dr. Fictional Patel.", "Moved to 2027-02-01.", []])
 
 
+# ---------------------------------------------------------------- export and restore (visit-prep 8)
+
+def _put(pid, prep_id, text, by="robin", private=False, created=100, kind="question", **body):
+    """An item written as a person writes one, at the moment `created` (an export finds an item by it, Ruling 2)."""
+    return DB.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                         VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+                      (prep_id, pid, UID[by] if private else None, visitprep._next_position(DB, pid, prep_id),
+                       visitprep._seal({"kind": kind, "text": text, "ref": None, "state": "open", "answer": "", **body}),
+                       UID[by], by, created)).lastrowid
+
+
+class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and its shared items; the reader's own apart
+    n = 0
+
+    def profile(self, upcoming=(U1,)):
+        ExportRestore.n += 1
+        pid = prof.create_profile(DB, f"Export {ExportRestore.n} (fictional)", owner_id=UID["robin"])
+        DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor'), (?, ?, 'viewer')",
+                   (UID["kim"], pid, UID["lee"], pid))
+        with dbm.transaction(DB):
+            records.store(DB, pid, {"built": "2026-12-01T00:00:00", "source": "fictional", "events": [], "labs": [FERRITIN],
+                                    "upcoming": list(upcoming)}, "dataset")
+        return pid
+
+    def made(self):
+        """Profile A: robin's shared question in U1's prep and Only me note, a shared general note; kim's Only me question."""
+        pid = self.profile()
+        p = DB.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'robin', 50)",
+                       (pid, visitprep._seal({"appt": snap(U1), "visit": None, "done": False}), UID["robin"])).lastrowid
+        q = _put(pid, p, "Shared question (fictional)?", created=101)
+        own = _put(pid, p, "Robin's own note (fictional)", private=True, created=102, kind="note")
+        gen = _put(pid, None, "General note (fictional)", created=103, kind="note")
+        _put(pid, p, "Kim's secret question 1668 (fictional)?", by="kim", private=True, created=104)
+        return pid, p, {"q": q, "own": own, "gen": gen}
+
+    def test_for_export_gives_shared_and_the_readers_own_only(self):
+        pid, p, ids = self.made()
+        shared, own = visitprep.for_export(DB, pid, UID["robin"])
+        it = lambda i, kind, text: {"id": i, "kind": kind, "text": text, "ref": None, "state": "open", "answer": "",   # noqa: E731
+                                    "followup": None, "carried_from": None, "by": "robin", "at": i - ids["q"] + 101,
+                                    "changed": None, "changed_by": None}
+        self.assertEqual(shared, [{"appt": None, "items": [it(ids["gen"], "note", "General note (fictional)")]},
+                                  {"appt": snap(U1), "visit": None, "done": False, "done_at": None, "by": "robin", "at": 50,
+                                   "changed": None, "changed_by": None,
+                                   "items": [it(ids["q"], "question", "Shared question (fictional)?")]}])
+        self.assertEqual(own, [{"appt_ident": visitprep.ident(U1), "items": [it(ids["own"], "note", "Robin's own note (fictional)")]}])
+        self.assertNotIn("Kim's secret", json.dumps((shared, own)))
+        self.assertEqual(visitprep.for_export(DB, pid, None)[1], [], "no account: no one's own")
+        self.assertNotIn("Robin's own", json.dumps(visitprep.for_export(DB, pid, UID["kim"])), "never another's")
+
+    def test_an_item_exports_its_fields_and_no_row_ids_but_its_own(self):
+        pid, _, _ = self.made()
+        shared, own = visitprep.for_export(DB, pid, UID["robin"])
+        for i in [i for b in shared + own for i in b["items"]]:
+            self.assertEqual(set(i), {"id", "kind", "text", "ref", "state", "answer", "followup", "carried_from", "by", "at",
+                                      "changed", "changed_by"})
+
+    def test_a_matched_visit_exports_without_its_id(self):
+        pid, p, _ = self.made()
+        DB.execute("UPDATE visit_preps SET body=? WHERE id=?", (visitprep._seal({"appt": snap(U1), "done": True, "done_at": 70,
+                   "visit": {"id": 7, "t": "2026-12-10", "title": "Office visit (fictional)"}}), p))
+        got = visitprep.for_export(DB, pid, UID["robin"])[0][1]
+        self.assertEqual((got["visit"], got["done"], got["done_at"]), ({"t": "2026-12-10", "title": "Office visit (fictional)"}, True, 70))
+
+    def test_the_readers_moved_draft_exports_as_own_questions(self):
+        pid = self.profile()
+        DB.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                      VALUES(NULL, ?, ?, -1, ?, ?, 'robin', 90)""", (pid, UID["robin"], visitprep._seal("One?\nTwo?"), UID["robin"]))
+        shared, own = visitprep.for_export(DB, pid, UID["robin"])
+        self.assertEqual(shared, [])
+        self.assertEqual([(g["appt_ident"], [(i["kind"], i["text"], i["at"]) for i in g["items"]]) for g in own],
+                         [(None, [("question", "One?", 90), ("question", "Two?", 90)])])
+        self.assertEqual(visitprep.for_export(DB, pid, UID["kim"]), ([], []))
+
+    def test_from_export_refuses_in_plain_words(self):
+        ok = {"appt": snap(U1), "visit": None, "done": False,
+              "items": [{"id": 1, "kind": "question", "text": "Fine (fictional)?", "state": "open"}]}
+        self.assertEqual(visitprep.from_export(ok)["items"][0]["text"], "Fine (fictional)?")
+        item0 = ok["items"][0]
+        for bad, said in (({**ok, "items": [{**item0, "kind": "photo"}]}, visitprep.KIND_SAID),
+                          ({**ok, "items": [{**item0, "state": "maybe"}]}, visitprep.STATE_SAID),
+                          ({**ok, "items": [{**item0, "kind": "result", "ref": {"name": "Ferritin", "unit": "ng/mL"}}]}, visitprep.REF_SAID),
+                          ({**ok, "appt": {"t": "2027-01-14"}}, visitprep.EXPORT_APPT),
+                          ({**ok, "visit": {"t": "x", "title": "Office visit"}}, visitprep.EXPORT_VISIT),
+                          ({**ok, "items": [item0] * 61}, visitprep.EXPORT_ITEMS)):
+            with self.assertRaises(visitprep.PrepError, msg=said) as e:
+                visitprep.from_export(bad)
+            self.assertEqual(str(e.exception), said)
+        with self.assertRaises(visitprep.PrepError):
+            visitprep.own_from_export({"appt_ident": 5, "items": []})
+        self.assertEqual(visitprep.own_from_export({"appt_ident": None, "items": [item0]})["items"][0]["kind"], "question")
+
+    def test_a_reference_dropped_before_exports_and_loads_again(self):   # (Ruling 3: a ref None is kept, never refused)
+        got = visitprep.from_export({"appt": None, "items": [{"id": 3, "kind": "journal", "text": "", "ref": None, "state": "open"}]})
+        self.assertIsNone(got["items"][0]["ref"])
+
+    def round_trip(self):
+        pid, p, ids = self.made()
+        b = self.profile()
+        shared, own = visitprep.for_export(DB, pid, UID["robin"])
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [visitprep.from_export(x) for x in shared], [visitprep.own_from_export(x) for x in own],
+                                  WHO["robin"], {})
+        return pid, b, n, (shared, own)
+
+    def seen(self, pid, who):
+        v = visitprep.preps(DB, pid, UID[who], T)
+        return ([(i["text"], i["kind"], i["state"], i["answer"], i["private"]) for i in v["general"]["items"]],
+                [(x["appt"]["ident"], x["status"], x["done"], [(i["text"], i["kind"], i["state"], i["answer"], i["private"]) for i in x["items"]])
+                 for x in v["preps"]])
+
+    def test_restore_round_trips_into_a_new_profile(self):
+        a, b, n, _ = self.round_trip()
+        self.assertEqual(n, {"prep": 2, "prepOwn": 1, "here": 0})
+        want = self.seen(a, "robin")
+        self.assertEqual(self.seen(b, "robin"), want)
+        self.assertEqual(self.seen(b, "robin")[1][0][3], [("Shared question (fictional)?", "question", "open", "", False),
+                                                          ("Robin's own note (fictional)", "note", "open", "", True)])
+        self.assertEqual(self.seen(b, "kim")[1][0][3], [("Shared question (fictional)?", "question", "open", "", False)])
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (b,)).fetchone()[0], 3,
+                         "nothing of kim's")
+        row = DB.execute("SELECT created_by, created_name, created FROM visit_preps WHERE profile_id=?", (b,)).fetchone()
+        self.assertEqual(tuple(row), (None, "robin", 50))
+        rows = DB.execute("SELECT private_to, created_by, created_name FROM visit_prep_items WHERE profile_id=? ORDER BY id", (b,)).fetchall()
+        self.assertEqual(sorted(map(tuple, rows), key=str), sorted([(None, None, "robin"), (UID["robin"], UID["robin"], "robin"),
+                                                                    (None, None, "robin")], key=str))
+
+    def test_a_second_restore_adds_nothing(self):
+        a, b, _, (shared, own) = self.round_trip()
+        before = DB.execute("SELECT id, body, position FROM visit_prep_items WHERE profile_id=? ORDER BY id", (b,)).fetchall()
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [visitprep.from_export(x) for x in shared], [visitprep.own_from_export(x) for x in own],
+                                  WHO["robin"], {})
+        self.assertEqual(n, {"prep": 0, "prepOwn": 0, "here": 3})
+        self.assertEqual(DB.execute("SELECT id, body, position FROM visit_prep_items WHERE profile_id=? ORDER BY id", (b,)).fetchall(), before)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (b,)).fetchone()[0], 1)
+
+    def test_a_matching_prep_is_kept_as_the_profile_has_it(self):
+        a, _, _ = self.made()
+        b = self.profile()
+        p = DB.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, 'kim', 60)",
+                       (b, visitprep._seal({"appt": snap(U1), "visit": None, "done": True, "done_at": 61}), UID["kim"])).lastrowid
+        shared, _ = visitprep.for_export(DB, a, UID["robin"])
+        with dbm.transaction(DB):
+            visitprep.restore(DB, b, [visitprep.from_export(x) for x in shared], [], None, {})
+        got = visitprep.preps(DB, b, UID["robin"], T)["preps"]
+        self.assertEqual([(x["id"], x["done"], x["by"], [i["text"] for i in x["items"]]) for x in got],
+                         [(p, True, "kim", ["Shared question (fictional)?"])])
+
+    def test_references_remap_or_drop(self):
+        a = self.profile()
+        mk = lambda kind, ref=None, created=0, **more: {"id": created, "kind": kind, "text": "", "ref": ref, "state": "open",   # noqa: E731
+                                                        "by": "robin", "at": created, **more}
+        x = {"appt": None, "items": [mk("journal", {"id": 4}, 201), mk("journal", {"id": 9}, 202),
+                                     {**mk("question", None, 203, followup=2), "text": "Mapped (fictional)?", "state": "asked"},
+                                     {**mk("question", None, 204, followup=3), "text": "Unmapped (fictional)?", "state": "asked"},
+                                     {**mk("question", None, 205), "text": "Not asked (fictional)?", "state": "not_asked"},
+                                     {**mk("question", None, 206, carried_from=205), "text": "Carried (fictional)?"},
+                                     {**mk("question", None, 207, carried_from=999), "text": "From afar (fictional)?"},
+                                     mk("result", {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"}, 208)]}
+        with dbm.transaction(DB):
+            jid = journal.add(DB, a, WHO["robin"], journal.check(DB, a, {"kind": "note", "t": "2026-12-01T09:00",
+                                                                        "title": "Note (fictional)", "note": "Itchy."}))
+            fid = followups.add(DB, a, WHO["robin"], {"text": "Repeat test (fictional)", "done": False})
+        with dbm.transaction(DB):
+            visitprep.restore(DB, a, [visitprep.from_export(x)], [], None, {("journal", 4): jid, ("followup", 2): fid})
+        items = visitprep.preps(DB, a, UID["robin"], T)["general"]["items"]
+        by = {i["at"]: i for i in items}
+        self.assertEqual(by[201]["ref"], {"id": jid})
+        self.assertEqual((by[202]["ref"], by[202]["gone"]), (None, visitprep.GONE_JOURNAL))
+        self.assertEqual((by[203]["followup"], by[204]["followup"]), (fid, None))
+        self.assertEqual((by[206]["carried_from"], by[207]["carried_from"]), (by[205]["id"], None))
+        self.assertEqual(by[208]["ref"], {"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"})
+        self.assertTrue(by[208]["target"], "resolves against the loaded records")
+        raw = [visitprep._open(r[0]) for r in DB.execute("SELECT body FROM visit_prep_items WHERE profile_id=?", (a,))]
+        self.assertFalse([b for b in raw if b.get("followup") is None and "followup" in b], "absent, not null")
+
+    def test_own_items_of_an_unknown_appointment_go_to_the_general_prep(self):
+        b = self.profile()
+        own = [{"appt_ident": "upcoming|2030-01-01|Nowhere (fictional)|x",
+                "items": [{"id": 1, "kind": "note", "text": "Kept all the same (fictional)", "state": "open", "by": "robin", "at": 300}]}]
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [], [visitprep.own_from_export(x) for x in own], WHO["robin"], {})
+        self.assertEqual(n["prepOwn"], 1)
+        self.assertEqual([(i["text"], i["private"]) for i in visitprep.preps(DB, b, UID["robin"], T)["general"]["items"]],
+                         [("Kept all the same (fictional)", True)])
+        self.assertEqual(visitprep.preps(DB, b, UID["kim"], T)["general"]["items"], [])
+
+    def test_own_items_need_an_account(self):   # (the command line has none: no Only me item is ever written without one)
+        b = self.profile()
+        own = [{"appt_ident": None, "items": [{"id": 1, "kind": "note", "text": "Mine (fictional)", "by": "robin", "at": 300}]}]
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [], [visitprep.own_from_export(x) for x in own], None, {})
+        self.assertEqual(n["prepOwn"], 0)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (b,)).fetchone()[0], 0)
+
+    def test_past_the_profiles_limits_is_refused(self):
+        b = self.profile()
+        DB.executemany("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, NULL, 'x', 1)",
+                       [(b, visitprep._seal({"appt": {"ident": f"upcoming|k{i}"}, "visit": None, "done": False}),) for i in range(200)])
+        new = {"appt": snap(U1), "visit": None, "done": False, "items": []}
+        with self.assertRaises(visitprep.PrepError) as e, dbm.transaction(DB):
+            visitprep.restore(DB, b, [visitprep.from_export(new)], [], None, {})
+        self.assertEqual(str(e.exception), visitprep.RESTORE_PREPS)
+        c = self.profile()
+        for k in range(58):
+            _put(c, None, f"Q{k} (fictional)?", created=400 + k)
+        more = {"appt": None, "items": [{"id": k, "kind": "question", "text": f"New {k}?", "by": "robin", "at": 500 + k} for k in range(3)]}
+        with self.assertRaises(visitprep.PrepError) as e, dbm.transaction(DB):
+            visitprep.restore(DB, c, [visitprep.from_export(more)], [], None, {})
+        self.assertEqual(str(e.exception), visitprep.RESTORE_ITEMS)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (c,)).fetchone()[0], 58, "undone")
+
+
 if __name__ == "__main__":
     unittest.main()
