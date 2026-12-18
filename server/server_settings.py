@@ -407,11 +407,12 @@ def full_path(rel):
 
 
 def one_of(choices, what):
+    """One of choices ({word: label}): a string, whatever its case and spaces around it. (#1339's review) Anything
+    else (a list, a dict, a number) is refused in the same words, never tried as a key (a list can't be one)."""
     def check(v):
-        v = v.strip().lower() if isinstance(v, str) else v
-        if v not in choices:
+        if not isinstance(v, str) or v.strip().lower() not in choices:
             raise Refused(f"{what} is one of: {', '.join(choices.values())}.")
-        return v
+        return v.strip().lower()
     check.choices = choices
     return check
 
