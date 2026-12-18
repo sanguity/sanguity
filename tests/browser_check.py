@@ -14601,6 +14601,55 @@ def doc_rules_1402_check(check, browser, base, cookies):
         dp.close()
         check("…its Undo: “Undone: 1 document back as it was.” under the card, and the letter's tag gone from the Documents page (documents 4, #1402)",
               undone == "Undone: 1 document back as it was." and untagged == [], [undone, untagged])
+
+        # ---- a document added with the rule here: the server runs it on the document as it's added (on its file name,
+        # docrules.step on the OCR thread's next turn). Its Details say what the rule set, by the rule's label, for the
+        # owner and the viewer; once a person changes its Kind, the Kind's line goes and the tag's stays
+        stmt = f"{phrase} statement 1402"
+        page.goto(base + f"/?profile={pid}#documents")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        page.wait_for_selector("#docAdd", state="visible", timeout=10000)
+        js(DROP1400_JS, ["#view-documents", [b64_1400(f"{stmt}.pdf", pdf1400(f"{stmt} letterhead"), "application/pdf")]])
+        page.wait_for_selector("#docAddDlg[open]", timeout=10000)
+        page.click("#docAddGo")
+        page.wait_for_function(f"!docAddUI && docRows().length === {len(titles) + 1}", timeout=30000)
+        stmt_doc = js(f"docRows().map(r => r.doc).find(d => !{json.dumps(list(docs.values()))}.includes(d))")
+        for _ in range(150):   # (its run: the thread's next turn after the Add)
+            ran = sdb.execute("SELECT rules_run FROM documents WHERE id=?", (stmt_doc,)).fetchone()
+            if ran and ran[0] == 2:
+                break
+            time.sleep(0.2)
+        ruled = "[...document.querySelectorAll('#docCat .doc-ruled-line')].map(x => x.textContent)"
+
+        def details_of(pg, doc):
+            pg.goto("about:blank")
+            pg.goto(base + f"/?profile={pid}#documents")
+            pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{doc}\"]')", timeout=20000)
+            pg.click(f"#docList .doc-row[data-doc='{doc}']")
+            pg.wait_for_selector("#drawer.open #docCat", timeout=15000)
+            return pg.evaluate(f"[{DOCS1401_DL}.map(([k, v]) => k === 'Kind' ? v : k), {ruled}]")
+        by_rule = [f"Kind, by the rule “{phrase}”", f"Tag {tag}, by the rule “{phrase}”"]
+        owner_sees = details_of(page, stmt_doc)
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"a document's Details with Set by a rule, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        viewer_sees = details_of(p2, stmt_doc)
+        page.click("#docEdit")
+        page.wait_for_function("document.activeElement?.id === 'docTitle'", timeout=10000)
+        page.select_option("#docKind", "letter")
+        page.click("#docCatForm button:text-is('Save')")
+        page.wait_for_function("[...document.querySelectorAll('#docCat dl dt')].some(dt => dt.textContent === 'Kind' && dt.nextElementSibling.textContent === 'Letter')", timeout=15000)
+        rekinded = js(f"[{DOCS1401_DL}.map(([k, v]) => k === 'Kind' ? v : k), {ruled}]")
+        js("closeDrawer({force: true})")
+        check("…a document added once the rule is here (its file name holding the words): its Details say “Set by a rule”, “Kind, by the rule "
+              "“Example Health Plan (fictional)”” and “Tag Insurance (fictional), by the rule …”, as the server ran it on the document added, for "
+              "the owner and the viewer (axe finds nothing serious, light and dark); its Kind changed to Letter by a person, the Kind's line goes, "
+              "the tag's stays (documents 4, #1402)",
+              owner_sees == [["Insurance", "Tags", "Set by a rule", "Filed"], by_rule] and viewer_sees == owner_sees and not found
+              and rekinded == [["Letter", "Tags", "Set by a rule", "Filed"], by_rule[1:]], [owner_sees, viewer_sees, found, rekinded])
     except Exception as e:
         check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
     finally:
