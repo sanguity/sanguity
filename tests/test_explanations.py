@@ -795,9 +795,11 @@ class PageFinds(unittest.TestCase):
             "Creatinine": [None, real["2160-0"], page("2160-0")]})
 
     def test_a_code_with_no_entry_never_belongs_to_an_entrys_lab(self):
-        # the page decides by a series' code alone because a code lab_keys knows, with no entry of its own, is never
-        # another code of an entry's lab (lab-aliases.json and the presets' labs give each lab one code): none of its
-        # spellings finds an entry. Were one to, that series would lose its entry to the code rule
+        # the page decides by a series' code alone; within Sanguity's own files that takes no entry away: a code
+        # lab_keys knows, with no entry of its own, is never another code of an entry's lab (lab-aliases.json and the
+        # presets' labs give each of their labs one code), so none of its spellings finds an entry. Were one to, a
+        # series the importer names by that code would lose its entry to the code rule. (A source's other codes for a
+        # test, which neither file lists, do lose it, #1951)
         codes = set(common._by_loinc()) | {c for c in presets.load().get("labs") or {} if c != "_about"}
         for ix in (self.real, self.pages, self.fix):
             self.assertEqual([(c, s) for c in sorted(codes - set(ix["codes"])) for s in lab_keys.spellings(c)[1]

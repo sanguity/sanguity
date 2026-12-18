@@ -42,9 +42,10 @@ const explainSpecimen = q => {
   return w.join(" ") === "u" || w.some((x, i) => EXPLAIN_SPECIMENS.has(x) || x === "24" && EXPLAIN_SPECIMENS.has("24" + w[i + 1]));
 };
 /* which of an index's entries is a lab's, or null: by its series' LOINC code alone when it has one (a code with no
-   entry is another test's, as urine glucose's 2350-7 is, #1951), else by its name in the records, then that name
-   without its last "(…)" ("Glucose, Blood (mmol/L)") unless the "(…)" names a specimen. A watch's measures have none.
-   The index's own keys alone, so a lab named "constructor" finds nothing */
+   entry may be another test's, as urine glucose's 2350-7 is, #1951; a test coded otherwise than its entry lists finds
+   nothing, never the wrong text), else by its name in the records, then that name without its last "(…)" ("Glucose,
+   Blood (mmol/L)") unless the "(…)" names a specimen. A watch's measures have none. The index's own keys alone, so a
+   lab named "constructor" finds nothing */
 function explainFind(ix, name) {
   if (!ix || !name) return null;
   const s = SERIES.find(x => x.name === name);
