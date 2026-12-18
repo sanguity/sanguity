@@ -142,6 +142,11 @@ def for_export(db, pid):
     return out
 
 
+def answers(rows):
+    """How many answers for_export's rows are: one per batch (a day of lab results is a row a result, one answer)."""
+    return len({x["value"].get("batch") for x in rows or () if isinstance(x, dict) and isinstance(x.get("value"), dict)})
+
+
 def _key(v, what):
     if not isinstance(v, str) or not v.strip() or len(v) > KEY_MAX:
         raise ValueError(f"its {what} isn't text of at most {KEY_MAX} characters")
