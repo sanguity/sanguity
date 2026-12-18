@@ -21,12 +21,12 @@ from . import https_guard, server_settings
 HEAD_SECONDS = 60   # (#1519) nginx's client_header_timeout (its default, as nginx.conf leaves it)
 BODY_SECONDS = 60   # (#1640) nginx's client_body_timeout (its default): the most between two parts of a request body
 # (request body limits) the most a whole request body may take: BODY_LEAST_SECONDS, and a second more for each BODY_RATE
-# bytes of it (its Content-Length, at most its route's cap, https_guard.rule; without a length, the cap). At 200 kbit/s,
-# slower than a slow phone's upload, the largest body, a 4 GB upload (nginx.conf's 4g, UPLOAD_MAX_FILE_MB's 4,096 at
-# most), has about 48 hours, a 25 MB photo about 18 minutes, and a body of 64 KB or less (every other API route's)
-# about a minute
+# bytes of it (its Content-Length, at most its route's cap, https_guard.rule; without a length, the cap). At 16 KB a
+# second, the receiver's own floor for a body (watch/receiver.py's PREAUTH_RATE), the largest body, a 4 GB upload
+# (nginx.conf's 4g, UPLOAD_MAX_FILE_MB's 4,096 at most), has about 73 hours, a 25 MB photo about 28 minutes, and a
+# body of 64 KB or less (every other API route's) about a minute
 BODY_LEAST_SECONDS = 60
-BODY_RATE = 25_000   # bytes a second: 200 kbit/s
+BODY_RATE = 16 * 1024   # bytes a second: 128 kbit/s
 LINGER_SECONDS = 30   # nginx's lingering_time: once a request is answered, the most the rest of its body is waited for
 SEND_SECONDS = 60   # (request body limits) nginx's send_timeout (its default): the most an answer waits with none taken
 MOST_CONNECTIONS = 1024   # a documented cap: docker/nginx-main.conf's worker_connections, which nginx allows per worker
