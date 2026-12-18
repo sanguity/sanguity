@@ -11,7 +11,7 @@ keys only.
 
   python3 tests/test_offsite.py
 """
-import ast, base64, datetime, hashlib, json, os, re, stat, sys, tempfile, time, unittest
+import ast, base64, contextlib, datetime, hashlib, json, os, re, sqlite3, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 from cryptography.exceptions import InvalidTag
@@ -58,6 +58,18 @@ V10 = ("53474531a09f2727000000000000000000000000eda35135ad9fcab4d746ba42016654d0
 V10_SHA = "bd657773ccb05fa07eb2610ea2d3b192f3d768776107659547e078c3e7632332"
 
 
+STEP = next((i for i, s in enumerate(dbm.SCHEMA) if "CREATE TABLE offsite_copies" in s), None)   # step OFF, by its SQL
+
+
+def built(upto, path=":memory:"):
+    """A database built step by step through SCHEMA[:upto], as tests/test_visitprep.py does."""
+    db = sqlite3.connect(path, isolation_level=None)
+    db.execute("PRAGMA foreign_keys=ON")
+    for v, sql in enumerate(dbm.SCHEMA[:upto], start=1):
+        db.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
+    return db
+
+
 def zeros(n):
     return bytes(n)
 
@@ -93,6 +105,78 @@ def setUpModule():
 def tearDownModule():
     netguard.uninstall()
     netguard.check()
+
+
+class Schema(unittest.TestCase):
+    """Step OFF (#156, slice 2): offsite_copies and offsite_runs, as the design's SQL has them (found by their SQL,
+    never by the step's number)."""
+
+    def setUp(self):
+        self.db = built(len(dbm.SCHEMA))
+        self.addCleanup(self.db.close)
+
+    def columns(self, table):
+        return [r[1] for r in self.db.execute(f"PRAGMA table_info({table})")]
+
+    def keys(self, table):
+        return [(r[3], r[2], r[6]) for r in self.db.execute(f"PRAGMA foreign_key_list({table})")]
+
+    def copy(self, name="sanguity-backup-20261201-030000.tar.gz", target="a" * 64, state="present"):
+        self.db.execute("INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state) "
+                        "VALUES(?, ?, 9, ?, '0a0b0c0d', 1, ?)", (target, name, "b" * 64, state))
+
+    def a_run(self, kind="upload", origin="schedule", state="done", created_name="scheduled backup", created_by=None):
+        self.db.execute("INSERT INTO offsite_runs(kind, origin, state, created_by, created_name, created) "
+                        "VALUES(?, ?, ?, ?, ?, 1)", (kind, origin, state, created_by, created_name))
+
+    def test_the_tables(self):
+        self.assertEqual(self.columns("offsite_copies"), ["id", "target", "name", "size", "sha256", "key_id", "uploaded",
+                                                          "checked", "check_ok", "state", "gone"])
+        self.assertEqual(self.columns("offsite_runs"), ["id", "kind", "origin", "state", "file", "stage", "done", "total",
+                                                        "ok", "message", "result", "created_by", "created_name",
+                                                        "created", "started", "finished"])
+        self.assertEqual(self.keys("offsite_runs"), [("created_by", "users", "SET NULL")])
+        self.assertEqual(self.keys("offsite_copies"), [])
+
+    def test_what_each_column_takes(self):
+        self.copy()
+        self.copy(target="c" * 64)                                     # the same backup at another target
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.copy()                                                # twice at one target
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.copy("sanguity-backup-20261202-030000.tar.gz", state="lost")
+        for i, state in enumerate(("deleted", "missing", "expired"), start=3):
+            self.copy(f"sanguity-backup-2026120{i}-030000.tar.gz", state=state)
+        for kind in ("upload", "check", "fetch", "prune", "rekey", "list"):
+            self.a_run(kind=kind)
+        for origin in ("manual", "schedule"):
+            self.a_run(origin=origin)
+        for state in ("queued", "running", "done", "failed"):
+            self.a_run(state=state)
+        for bad in ({"kind": "restore"}, {"origin": "cron"}, {"state": "paused"}, {"created_name": None}):
+            with self.subTest(bad=bad), self.assertRaises(sqlite3.IntegrityError):
+                self.a_run(**bad)
+
+    def test_a_run_outlives_its_account(self):
+        self.db.execute("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        self.a_run(origin="manual", created_by=3, created_name="ines")
+        self.db.execute("DELETE FROM users WHERE id=3")
+        self.assertEqual(self.db.execute("SELECT created_by, created_name FROM offsite_runs").fetchall(), [(None, "ines")])
+
+    def test_an_older_database_gains_them(self):
+        self.assertIsNotNone(STEP)
+        db = built(STEP)
+        self.addCleanup(db.close)
+        db.execute("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        db.execute("INSERT INTO backup_runs(kind, origin, state, file, created_by, created_name, created) "
+                   "VALUES('backup', 'manual', 'done', 'sanguity-backup-20261201-030000.tar.gz', 3, 'ines', 1)")
+        before = db.execute("SELECT * FROM backup_runs").fetchall()
+        dbm.upgrade(db)
+        self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertEqual(db.execute("SELECT * FROM backup_runs").fetchall(), before)
+        for t in ("offsite_copies", "offsite_runs"):
+            self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0], 0, t)
+        self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
 
 class ExplicitKeys(unittest.TestCase):

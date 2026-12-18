@@ -205,7 +205,7 @@ class DraftsMoved(unittest.TestCase):
         db = self.moved()
         x = db.execute
         self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
-        self.assertEqual(len(dbm.SCHEMA), 68)
+        self.assertIn("DROP TABLE summary_drafts;", dbm.SCHEMA[67])   # PREP-2 is version 68; later steps are other slices' (owner OK 2026-12-18)
         self.assertEqual(x("SELECT prep_id, profile_id, private_to, position, created_by, created_name, created FROM visit_prep_items ORDER BY id").fetchall(),
                          [(None, 2, 3, -1, 3, "ines", 11), (None, 2, 4, -1, 4, "otto", 12)])
         self.assertEqual([json.loads(crypto.dec(b)) for (b,) in x("SELECT body FROM visit_prep_items ORDER BY id")], [MOVED[3], MOVED[4]])

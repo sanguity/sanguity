@@ -1576,6 +1576,33 @@ SCHEMA = [
     DROP TRIGGER summary_drafts_unshared;
     DROP TABLE summary_drafts;
     """,
+    # version 69 (OFF, off-site backups 2, #156): off-site copies (offsite.py; sent, listed, checked and pruned by the
+    # off-site thread, slice 3). offsite_copies: a copy at a target (sha256 hex of kind|endpoint|bucket-or-folder|prefix:
+    # a change of target starts afresh), by the local backup's name, with the sealed object's size and sha256 and its
+    # outer key's id (hex: which data key it needs). offsite_runs: what was asked of the off-site thread and how it went,
+    # as backup_runs (version 28). Install-wide, no health information: nothing sealed. A restore keeps today's (backup.py).
+    """
+    CREATE TABLE offsite_copies(
+        id INTEGER PRIMARY KEY,
+        target TEXT NOT NULL,          -- sha256 hex of kind|endpoint|bucket-or-folder|prefix: a change of target starts afresh
+        name TEXT NOT NULL,            -- the local backup's name (backup.NAME)
+        size INTEGER NOT NULL,         -- bytes of the sealed object
+        sha256 TEXT NOT NULL,          -- of the sealed object
+        key_id TEXT NOT NULL,          -- hex of the 4-byte id of K_out (which data key it needs; an id, not a secret)
+        uploaded INTEGER NOT NULL,
+        checked INTEGER, check_ok INTEGER,
+        state TEXT NOT NULL CHECK(state IN ('present', 'deleted', 'missing', 'expired')),
+        gone INTEGER,                  -- when it was deleted or found missing
+        UNIQUE(target, name));
+    CREATE TABLE offsite_runs(        -- as backup_runs (version 28)
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK(kind IN ('upload', 'check', 'fetch', 'prune', 'rekey', 'list')),
+        origin TEXT NOT NULL CHECK(origin IN ('manual', 'schedule')),
+        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),
+        file TEXT, stage TEXT, done INTEGER, total INTEGER, ok INTEGER, message TEXT, result TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
+        created INTEGER NOT NULL, started INTEGER, finished INTEGER);
+    """,
 ]
 
 
