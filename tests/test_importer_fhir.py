@@ -482,6 +482,53 @@ class HealthCard(unittest.TestCase):
         self.assertEqual([e["key"] for e in by_kind(self.parse()["data"], "immunization")], [e["key"] for e in imms])
 
 
+# (#1954) urine tests as labs such as Quest and LabCorp name them, bare, beside blood tests: (name, LOINC code, value, unit)
+UNLISTED = [("Potassium", "2829-0", 60, "mmol/d"), ("Glucose", "2350-7", 100, "mg/dL"), ("Glucose", "2350-7", "Negative", None),
+            ("Creatinine", "2161-8", 120, "mg/dL"), ("Creatinine", "2160-0", 0.9, "mg/dL"), ("Glucose", "2345-7", 92, "mg/dL"),
+            ("Gluc Ser/Pl", "2345-7", 95, "mg/dL"), ("Potassium", None, 4.1, "mmol/L"), ("Microalbumin", "14957-5", 12, "mg/L")]
+# what each importer makes of them: {series: ([values], [text results], its code)}
+UNLISTED_SERIES = {"Potassium (LOINC 2829-0)": ([60], [], "2829-0"), "Glucose (LOINC 2350-7)": ([100], ["Negative"], "2350-7"),
+                   "Creatinine (LOINC 2161-8)": ([120], [], "2161-8"), "Creatinine": ([0.9], [], "2160-0"),
+                   "Glucose, Blood": ([92, 95], [], "2345-7"), "Potassium, Blood": ([4.1], [], None), "Microalbumin": ([12], [], "14957-5")}
+
+
+class UnlistedCodes(unittest.TestCase):
+    """#1954: a lab whose LOINC code lab-aliases.json doesn't list is never named or charted as the list's lab of its
+    name. A 24-hour urine potassium (2829-0) named "Potassium" was "Potassium, Blood", a urine glucose (2350-7) and its
+    "Negative" were "Glucose, Blood", and a urine creatinine (2161-8) named "Creatinine" went into the blood
+    creatinine's series: 0.9 and 120 mg/dL on one chart. A name the list knows is told apart by its code; one it doesn't
+    stays as reported. A code the list knows still names its lab, whatever the name, and a lab without a code is still
+    found by its name."""
+
+    def parse(self, obs):
+        tmp = tempfile.mkdtemp(prefix="sanguity-1954-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        entries = []
+        for i, (name, code, value, unit) in enumerate(obs):
+            o = {"resourceType": "Observation", "id": f"u{i}", "status": "final",
+                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                 "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}] if code else []},
+                 "effectiveDateTime": f"2026-03-0{1 + i % 3}T08:00:00Z"}
+            o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
+            entries.append({"resource": o})
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        return fhir.parse({"b.json": os.path.join(tmp, "b.json")})
+
+    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
+        out = self.parse(UNLISTED)
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s.get("loinc")) for s in out["data"]["labs"]}
+        self.assertEqual(got, UNLISTED_SERIES)
+
+    def test_a_name_read_as_reported_stays_as_it_is(self):   # (#1337)
+        from server.importers import common
+        with common.as_reported(["Potassium"]):
+            labs = self.parse([("Potassium", "2829-0", 60, "mmol/d")])["data"]["labs"]
+        self.assertEqual([s["name"] for s in labs], ["Potassium"])
+
+
 def keys(data):
     return {"events": sorted((e["k"], e["key"]) for e in data["events"]),
             "labs": sorted((s["name"], s.get("key")) for s in data["labs"]),

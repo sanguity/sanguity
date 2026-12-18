@@ -29,8 +29,8 @@ import re
 from datetime import datetime
 
 from .common import text_results
-from .common import (BOUNDS, NUMBER, canonical_lab, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
-                     range_part, range_text, report_flag)
+from .common import (BOUNDS, NUMBER, comparator, lab_day_sub, lab_day_title, loinc_of, number_text, range_edge,
+                     range_part, range_text, report_flag, series_name)
 
 NAME = "csv"
 LABEL = "Lab results spreadsheet (CSV)"
@@ -601,19 +601,26 @@ def dedupe(results):
 
 
 def _base_name(r):
-    """The series a test belongs to: its canonical name when lab-aliases.json knows it (by LOINC code, then by name
-    or alias), else the name as reported. Names nobody knows are mapped later (#23)."""
-    return canonical_lab(r["test"], r["loinc"]) or r["test"]
+    """The series a test belongs to: its canonical name when lab-aliases.json knows it (by its LOINC code when it has
+    one, else by name or alias), else the name as reported, told apart by its code where the list knows the name
+    (common.series_name, #1954). Names nobody knows are mapped later (#23)."""
+    return series_name(r["test"], r["loinc"])
+
+
+def _test(r):
+    """(#1954) A row's test as its series is found: its name and its LOINC code, as one name may be two tests (a urine
+    creatinine beside the blood one)."""
+    return r["test"], str(r["loinc"] or "").strip()
 
 
 def _series_names(results):
-    """Series name per (test, unit): the base name, with the unit added when one series comes in two units. Units are
-    counted per series, so two spellings of one test ("HGB", "Hemoglobin") never mix units."""
-    base = {r["test"]: _base_name(r) for r in results}
+    """Series name per (test, code, unit): the base name, with the unit added when one series comes in two units. Units
+    are counted per series, so two spellings of one test ("HGB", "Hemoglobin") never mix units."""
+    base = {_test(r): _base_name(r) for r in results}
     units = collections.defaultdict(collections.Counter)
     for r in results:
         if r["x"] is not None:
-            units[base[r["test"]]][_unit_key(r["unit"])] += 1
+            units[base[_test(r)]][_unit_key(r["unit"])] += 1
     names = {}
     for test, b in base.items():
         c = units.get(b)
@@ -621,7 +628,7 @@ def _series_names(results):
             continue
         main = c.most_common(1)[0][0]
         for u in c:
-            names[(test, u)] = b if u == main else f"{b} ({u or 'no unit'})"
+            names[(*test, u)] = b if u == main else f"{b} ({u or 'no unit'})"
     return names
 
 
@@ -663,21 +670,21 @@ def build(results, source=SOURCE, sub="Imported spreadsheet"):
     for r in results:
         if r["x"] is None:
             continue
-        name = names[(r["test"], _unit_key(r["unit"]))]
+        name = names[(*_test(r), _unit_key(r["unit"]))]
         s = series.setdefault(name, {"unit": r["unit"], "pts": [], "txt": []})
         s["pts"].append([r["t"], r["x"], r["lo"], r["hi"], r["flag"], r["reported"], source] + ([r["edge"]] if r.get("edge") else []))
         panels[name][r["panel"]] += 1
     for r in results:   # text results go with the test's main series, or one of their own
         if r["x"] is not None:
             continue
-        name = names.get((r["test"], _unit_key(r["unit"])), _base_name(r))
+        name = names.get((*_test(r), _unit_key(r["unit"])), _base_name(r))
         s = series.setdefault(name, {"unit": r["unit"], "pts": [], "txt": []})
         s["txt"].append([r["t"], r["reported"]])
         panels[name][r["panel"]] += 1
     loinc = collections.defaultdict(collections.Counter)
     for r in results:
         if r["loinc"]:
-            loinc[names.get((r["test"], _unit_key(r["unit"])), _base_name(r))][r["loinc"]] += 1
+            loinc[names.get((*_test(r), _unit_key(r["unit"])), _base_name(r))][r["loinc"]] += 1
     for name in series:   # a canonical series without a code in the file takes lab-aliases.json's
         if not loinc[name] and loinc_of(name):
             loinc[name][loinc_of(name)] += 1

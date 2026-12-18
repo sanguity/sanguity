@@ -395,6 +395,23 @@ class Layouts(Written):
         self.assertIn("and 7 more", w[0])
 
 
+class UnlistedCodes(Written):
+    """#1954, as the FHIR importer's test says (tests/test_importer_fhir.py UNLISTED): a lab whose LOINC code
+    lab-aliases.json doesn't list is never named or charted as the list's lab of its name. A spreadsheet's rows of one
+    test name with two codes, or with a code and without one, are two series where their names are."""
+
+    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
+        from tests.test_importer_fhir import UNLISTED, UNLISTED_SERIES
+        rows = "".join(f"2026-03-0{1 + i % 3},{name},{value},{unit or ''},{code or ''}\n" for i, (name, code, value, unit) in enumerate(UNLISTED))
+        out = csv_labs.parse(self.write("labs.csv", "Date,Test,Result,Units,LOINC\n" + rows))
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s["key"].partition("loinc:")[2] or None)
+               for s in out["data"]["labs"]}
+        # (a series with no code in the file takes the one lab-aliases.json gives its name)
+        self.assertEqual(got, {**UNLISTED_SERIES, "Potassium, Blood": ([4.1], [], "2823-3")})
+
+
 class Keys(Written):
     """Stable source keys, so a re-import matches instead of duplicating."""
 

@@ -179,8 +179,10 @@ doesn't know a file's decimal mark, so a drawer row is converted into another un
 text, or a range it left unread ("0,500" where a file's commas group thousands), stays as printed.
 A FHIR `Quantity` with a comparator is a value given as a bound, its number kept with it. `txt` holds results that
 aren't numbers. Name series with
-`common.canonical_lab(name, loinc)` so the same test from two sources lands on one chart (it returns None for labs it
-doesn't know: keep the source's name then), and add a LOINC code when you have one. A series may carry a `key` too,
+`common.series_name(name, loinc)` so the same test from two sources lands on one chart: `lab-aliases.json`'s name
+when it knows the lab, else the source's own. A lab whose code the list doesn't list is never named by a name the list
+gives another code: it keeps the source's name, told apart by its code ("Creatinine (LOINC 2161-8)": a urine
+creatinine is not the blood one, 2160-0, #1954). Add a LOINC code when you have one. A series may carry a `key` too,
 such as `"loinc:718-7"` (see below).
 
 ### Source keys
@@ -295,12 +297,13 @@ by LOINC code, then by the same name written another way, specimen included, wit
 is only offered, never filled in, #546, #569), and the person's choice is remembered for later
 imports. Only the series' `name` changes; its key stays, so name a series however the source does and key it by LOINC
 code (`"loinc:<code>"`, or a `loinc` field) when the source gives one.
-Take a lab's name and code from `lab-aliases.json` only through `common.canonical_lab`, `common.loinc_of` and
-`common.resolve_name`, never `lab_alias()` or `lab_defs()` directly: a name a profile remembered a choice for that the
-list has since made a spelling of a listed lab, or given a code, is read as reported there (`common.as_reported`,
-`labmap.as_reported`, #1337), so the choice is still found and the series keeps its key. A file imported before the
-list gave one of its tests a code, uploaded again, is still found as here: a series keyed `"loinc:<code>"` that the
-profile has no series of is compared with the same importer's series of that test in that unit (`preview.find`).
+Take a lab's name and code from `lab-aliases.json` only through `common.series_name`, `common.canonical_lab`,
+`common.loinc_of` and `common.resolve_name`, never `lab_alias()` or `lab_defs()` directly: a name a profile remembered
+a choice for that the list has since made a spelling of a listed lab, or given a code, is read as reported there
+(`common.as_reported`, `labmap.as_reported`, #1337), so the choice is still found and the series keeps its key. A file
+imported before the list gave one of its tests a code, uploaded again, is still found as here: a series keyed
+`"loinc:<code>"` that the profile has no series of is compared with the same importer's series of that test in that
+unit (`preview.find`).
 Keys only recognise a record coming back from the same source. The same lab result from two sources (a file, then a
 connected source's sync) is spotted by `server/crossmatch.py` instead: the same LOINC code (or canonical series), the
 same collection time to the minute (any time that day when one side has only a date) and the same value once units
@@ -407,7 +410,8 @@ The pieces build.py uses, as plain functions (standard library only):
 |---|---|
 | `iso(s)`, `ymd(s)`, `num(s)`, `strip_html(h)` | Dates to ISO, `YYYY-MM-DD` from the start of a string, the number in `"<0.5"`, HTML to text |
 | `real(s)`, `@says_impossible_dates` | An ISO date or time when it's on the calendar and the clock, else `None` (#1360: `2026-02-30` is never moved to Mar 2); `iso`, `ymd`, fhir's `iso` and ccda's `cda_time` read through it. A `parse` decorated with it adds one warning naming the dates it refused (or, with nothing left to show, says them in its refusal) |
-| `canonical_lab(name=None, loinc=None)` | The series name from [`lab-aliases.json`](../lab-aliases.json), by LOINC code or by name/alias |
+| `canonical_lab(name=None, loinc=None)` | The series name from [`lab-aliases.json`](../lab-aliases.json), by LOINC code or by name/alias; never by a name the list gives another code than the lab's (#1954) |
+| `series_name(name, loinc=None)` | The name an importer gives a lab's series: `canonical_lab`'s, else the source's own, with `" (LOINC <code>)"` after a name the list gives a lab of another code (#1954) |
 | `loinc_of(canon)`, `lab_defs()`, `lab_alias()` | The LOINC code for a series; the alias table itself |
 | `lab_display(name)`, `lab_names(names, rows, reserved)`, `display_name(name, nicknames, shown)` | Sanguity's name for a lab (#1332): `lab-aliases.json`'s `display` for a series named exactly as the lab is there, or `"<that name> (<org or unit>)"` with the same brackets (never through an alias); `{name: Sanguity's name}` for a profile's series and its result rows' own names, one that would read as another series' name left out, a visit's Vitals' and a watch's chart names (`reserved`, `records.watch_charts`) among them (the records' `labNames`, which `python -m server.manage lab-names` prints for the names not in the list, #1336); and the name a series is shown by, the user's (`labNicknames`) before Sanguity's before the name itself. Only what people read: never a key, a match or an export's code. `renamed(name, nicknames, shown)`: whether that name is the user's own rename, one that reads neither as the name itself nor as Sanguity's name for it in the records' `labNames` (`shown`; letter case and punctuation aside, so a default name such as "Platelets" is none), as the page's `labRenamed` has it: only then does a share link's page say the report's name (#1335) |
 | `tidy_lab_name(name)`, `panel_name(p)` | A lab name the list doesn't know as it's shown (#1334): spacing collapsed, a trailing `:` or ` -` dropped, `, Auto` dropped after `%` or `Absolute`, one trailing qualifier bracketed (`%`, ` percent`, ` Absolute`, ` Relative` after a white-cell word, `, UA` as `(urine)`, `, CSF`), capitals recased by `panel_name`, a port of the page's `panelName`; trailing brackets (an org's own brackets too) never changed, and a name outside ASCII or with a bracket elsewhere or unpaired left as it is. `lab_names` sends it under the same guard, and drops one that reads as any name, spelling or display in `lab-aliases.json`. Server only; [`tests/fixtures/lab-name-tidy.json`](../tests/fixtures/lab-name-tidy.json) holds the vectors both languages are checked against |

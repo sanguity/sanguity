@@ -657,13 +657,46 @@ def _unlisted(name):
     return bool(name) and name_norm(name) in _AS_REPORTED.get()
 
 
+def _code_of(loinc):
+    """A LOINC code as a source gave it, as the list is looked up by it: as text, the white space at its ends off."""
+    return str(loinc).strip() if loinc else ""
+
+
 def canonical_lab(name=None, loinc=None):
-    """The canonical series name for a lab, by LOINC code first, then by name or alias (case-insensitive).
-    None when lab-aliases.json doesn't know it: keep the source's own name then. None too for a name read as reported
-    (as_reported, #1337)."""
+    """The canonical series name for a lab, by LOINC code first, then by name or alias (case-insensitive). None when
+    lab-aliases.json doesn't know it: keep the source's own name then (series_name). None too for a name read as
+    reported (as_reported, #1337).
+    (#1954) A lab whose code the list doesn't list is never found by a name the list gives another code: that code may
+    be another test of the name (a 24-hour urine potassium, 2829-0, named "Potassium", is not Potassium, Blood's
+    2823-3; a urine creatinine, 2161-8, named "Creatinine", not the blood one's 2160-0), and Sanguity has no LOINC table
+    to tell a urine code from a blood one. A lab the list gives no code is found by its name, whatever the code: its
+    name is all the list knows it by."""
     if _unlisted(name):
         return None
-    return (loinc and _by_loinc().get(str(loinc).strip())) or (name and lab_alias().get(name.strip().lower())) or None
+    code = _code_of(loinc)
+    if code and code in _by_loinc():
+        return _by_loinc()[code]
+    canon = (name and lab_alias().get(name.strip().lower())) or None
+    return None if code and canon and lab_defs()[canon].get("loinc") else canon
+
+
+CODE_SHOWN = 20   # (#1954) a source's code in a series' name, at most (series_name): a LOINC code is 10 characters at most
+
+
+def series_name(name, loinc=None):
+    """(#1954) The name an importer gives a lab's series from the name and LOINC code its source gives it: the list's
+    (canonical_lab) when it knows the lab; else the name as reported, told apart by its code when it's a name the list
+    gives a lab of another code ("Creatinine (LOINC 2161-8)"). As reported, such a name would read as the list's lab:
+    charted with it (the page joins series by name) and found as it by its name (a condition's labs, a panel), while
+    its code says it may be another test (a urine creatinine beside the blood one). A name read as reported
+    (as_reported, #1337) stays as it is."""
+    canon = canonical_lab(name, loinc)
+    if canon or not isinstance(name, str) or _unlisted(name):
+        return canon or name
+    code = _code_of(loinc)
+    if code and name.strip().lower() in lab_alias():   # (a lab the list gives a code: canonical_lab named any other)
+        return f"{name.strip()} (LOINC {' '.join(code.split())[:CODE_SHOWN]})"
+    return name
 
 
 # ---- Sanguity's names for labs (#1332): lab-aliases.json's "display", what people read and never a key, a match, an

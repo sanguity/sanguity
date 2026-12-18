@@ -187,6 +187,37 @@ class Parse(unittest.TestCase):
         self.assertEqual({s["name"]: s["n"] for s in r["data"]["labs"]}["Hemoglobin"], 2)
 
 
+class UnlistedCodes(unittest.TestCase):
+    """#1954, as the FHIR importer's test says (tests/test_importer_fhir.py UNLISTED): a lab whose LOINC code
+    lab-aliases.json doesn't list is never named or charted as the list's lab of its name, so a urine creatinine named
+    "Creatinine" isn't in the blood creatinine's series. The results go in the fixture's basic metabolic panel, beside
+    its glucose (104 mg/dL, 2345-7)."""
+
+    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
+        from tests.test_importer_fhir import UNLISTED, UNLISTED_SERIES
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
+            s = f.read()
+        old = ('<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n'
+               '                  <statusCode code="completed"/>\n                  <value xsi:type="ST">Yellow</value>')
+        self.assertIn(old, s)
+        obs = []
+        for i, (name, code, value, unit) in enumerate(UNLISTED):
+            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
+            v = f'<value xsi:type="ST">{value}</value>' if isinstance(value, str) else f'<value xsi:type="PQ" value="{value}" unit="{unit}"/>'
+            obs.append(f'<code {c}displayName="{name}"/><effectiveTime value="2026030{1 + i % 3}080000-0500"/>{v}')
+        p = os.path.join(tmp, "x.xml")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(s.replace(old, '</observation></component><component><observation classCode="OBS" moodCode="EVN">'.join(obs)))
+        out = ccda.parse({"x.xml": p})
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        got = {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in out["data"]["labs"]}
+        want = {**UNLISTED_SERIES, "Glucose, Blood": ([92, 95, 104], [], "2345-7")}
+        self.assertEqual({n: got.get(n) for n in want}, want)
+
+
 class Keys(unittest.TestCase):
     """Stable source keys: the same file gives the same keys, and no two records share one."""
     BOTH = ("maple-grove-ccd.xml", "riverbend-visit.xml")

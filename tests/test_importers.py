@@ -447,6 +447,27 @@ class Common(unittest.TestCase):
         self.assertEqual(common.resolve_name("HGB", "g/dL", "Other Clinic", labs), "Hemoglobin")
         self.assertEqual(common.resolve_name("HGB", "g/L", "Other Clinic", labs), "Hemoglobin (Other Clinic)")
 
+    def test_a_code_the_list_doesnt_list_never_finds_a_lab_by_a_name_it_codes_otherwise(self):
+        """#1954: a lab whose LOINC code lab-aliases.json doesn't list is never found by a name the list gives another
+        code, as that code may be another test of the name (a 24-hour urine potassium, 2829-0, named "Potassium"):
+        canonical_lab has no answer for it, and series_name tells the name apart by the code. A code the list knows
+        names its lab whatever the name; a lab with no code, or a blank one, is found by its name, and so is one the list
+        gives no code (its name is all the list has); a name read as reported (#1337) stays as it is."""
+        c, n = common.canonical_lab, common.series_name
+        self.assertEqual([c("Potassium", "2829-0"), c("Glucose", "2350-7"), c("Creatinine", "2161-8"), c("creatinine", " 2161-8 ")], [None] * 4)
+        self.assertEqual([n("Potassium", "2829-0"), n("Glucose", "2350-7"), n("Creatinine", " 2161-8 "), n("CREATININE", "2161-8")],
+                         ["Potassium (LOINC 2829-0)", "Glucose (LOINC 2350-7)", "Creatinine (LOINC 2161-8)", "CREATININE (LOINC 2161-8)"])
+        self.assertEqual([n("Urine Creatinine", "2161-8"), n("Microalbumin", "14957-5")], ["Urine Creatinine", "Microalbumin"])
+        self.assertEqual([c("Glucose", "2345-7"), n("Glucose", "2345-7"), n("Gluc Ser/Pl", " 2345-7")], ["Glucose, Blood"] * 3)
+        self.assertEqual([c("Potassium"), c("Potassium", ""), n("Potassium"), n("Potassium", "  ")], ["Potassium, Blood"] * 4)
+        self.assertEqual([c("D-DIMER", "48065-7"), n("d-dimer quantitative", "48065-7")], ["D-Dimer"] * 2)
+        self.assertEqual([c("Not a lab anyone knows", "2829-0"), n("Not a lab anyone knows", "2829-0")], [None, "Not a lab anyone knows"])
+        with common.as_reported(["Glucose"]):
+            self.assertEqual([n("Glucose", "2350-7"), n("Glucose", "2345-7"), n("Glucose")], ["Glucose"] * 3)
+        # a code as the source wrote it, however long, is cut short: the name stays one importers.check takes
+        long = n("Glucose", "2350-7" + "9" * 5000)
+        self.assertTrue(long.startswith("Glucose (LOINC 2350-7") and len(long) <= 80, long)
+
     def test_a_report_flag(self):
         """#817: one rule for a result's flag from its report, every importer's (CSV and typed in, PDF, FHIR, C-CDA,
         CareSpace, MyChart): H or L as printed, whatever the range; a flag that says no way ("A", "AA", "Abnormal",

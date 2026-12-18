@@ -46,8 +46,9 @@ What becomes what:
                                    docs/fhir-export.md): `watch` metrics and `ecg`, a waveform's SampledData its
                                    samples. Its cycle records are left out, as loading a Sanguity export leaves them
 
-Lab series take their canonical names from lab-aliases.json (by LOINC code, then name or alias), so the same test
-from different sources lines up; names it doesn't know stay as reported, for the mapping step (#23).
+Lab series take their canonical names from lab-aliases.json (by LOINC code, then name or alias: common.series_name),
+so the same test from different sources lines up; names it doesn't know stay as reported, for the mapping step (#23),
+and so does a name it gives a lab of another code than the result's, told apart by that code (#1954).
 Inline (base64) attachments are skipped with a warning for now: the upload has no place to write them yet.
 """
 import hashlib, json, math, posixpath, re, urllib.parse
@@ -55,8 +56,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
 from . import common
-from .common import (JSON_MEMORY, canonical_lab, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
-                     range_edge, range_text, report_flag, unit_split)
+from .common import (JSON_MEMORY, comparator, finite_json, json_cost, json_too_large, not_finite_left_out,
+                     range_edge, range_text, report_flag, series_name, unit_split)
 
 NAME = "fhir"
 LABEL = "FHIR records (Apple Health, Blue Button, patient portals)"
@@ -855,7 +856,7 @@ def parse(files):
             if x != v:   # converted: its value as reported keeps its unit ("37 Cel"), its range (in that unit) left out
                 said, lo, hi, edge = f"{rep} {unit}".strip(), None, None, ""
         else:
-            base = canonical_lab(name, loinc) or name   # the series: lab-aliases.json's name when it knows the test
+            base = series_name(name, loinc)   # the series: lab-aliases.json's name when it knows the test (#1954)
         key = base
         s = labs.get(key)
         if s and s["unit"] and s_unit and unit_split(s["unit"]) != unit_split(s_unit):   # same name, other unit: keep apart (frozen: keys)

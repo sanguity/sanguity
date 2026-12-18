@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from datetime import date
 
 from . import common
-from .common import canonical_lab, comparator, number_text, range_edge, range_text, report_flag, value_number
+from .common import comparator, number_text, range_edge, range_text, report_flag, series_name, value_number
 
 NAME = "ccda"
 LABEL = "C-CDA health summary (XML)"
@@ -409,8 +409,9 @@ class _Out:
 
     def series(self, name, unit, loinc=None, code=None):
         """The series for a test; `code` is (code system OID, code) when the code isn't LOINC. Named canonically
-        when lab-aliases.json knows the test (by LOINC code, then name), so labs from other sources line up."""
-        name = canonical_lab(name, loinc) or name
+        when lab-aliases.json knows the test (by LOINC code, then name: common.series_name, #1954), so labs from other
+        sources line up."""
+        name = series_name(name, loinc)
         s = self.labs.get(name)
         if s is not None and unit and s["unit"] and s["unit"].replace(" ", "").lower() != unit.replace(" ", "").lower():
             name = f"{name} ({unit})"        # same test reported in another unit: its own series, never mixed
