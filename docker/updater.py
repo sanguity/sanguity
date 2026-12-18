@@ -700,6 +700,25 @@ def ready_files(inst):
 
 # ---------------------------------------------------------------- the updater: watch
 
+def parts(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def start_runner(run, inst):
+    """(R4) The runner for run, exactly: from the updater's own image ID, the socket and the mailbox from the updater's
+    own mounts, the install's folder at its own path, no network, read-only, root with CHOWN and DAC_OVERRIDE only, its
+    environment given value by value. Returns docker's exit code (its output, the container's ID, isn't kept)."""
+    uid, gid = puid()
+    code, _ = docker(["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0",
+                      "--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE",
+                      "--security-opt", "no-new-privileges:true", "--label", f"{RUN_LABEL}={run}",
+                      "--name", f"sanguity-updater-run-{run[:8]}", "-e", f"PUID={uid}", "-e", f"PGID={gid}",
+                      "-e", f"SANGUITY_IMAGE={repository()}", "-v", f"{inst.socket}:{SOCKET}",
+                      "-v", f"{inst.mailbox}:{MAILBOX_MOUNT}", "-v", f"{inst.dir}:{inst.dir}", inst.image,
+                      "python3", "-I", "/app/updater.py", "run", run, "--updater", inst.cid], TIMEOUT["start"])
+    return code
+
+
 def runners():
     """The IDs of the runners running (a container labelled RUN_LABEL), or [] (none, or docker can't say)."""
     code, out = docker(["ps", "-q", "--no-trunc", "--filter", f"label={RUN_LABEL}", "--filter", "status=running"],
@@ -715,6 +734,59 @@ class Watcher:
     def __init__(self, now=None):
         self.seen, self.socket, self.files, self.ran, self.relaying = set(), None, None, None, set()
         self.said, self.beat_at = (), None
+        st = read(STATUS)
+        if st is not None and st["state"] in ENDINGS:   # (R3) at start, the last ending counts for the cool-down
+            self.ran = (st["state"], st["at"])
+
+    def take(self, now):
+        """(R3) request.json, checked in this order: an id seen, or the one status.json names, or one asked over OLDEST
+        ago or AHEAD ahead, is left without an answer; a runner at work, the cool-down, not ready (checked again now)
+        and a version not newer than the app's are refused, failed with words (owner question 9). Else claimed (R2):
+        status.json preparing, a heartbeat, then its runner started."""
+        if not LABEL.fullmatch(version()):
+            return
+        req = read(REQUEST)
+        if req is None or req["id"] in self.seen:
+            return
+        run, to = req["id"], req["to"]
+        self.seen.add(run)
+        st = read(STATUS)
+        if st is not None and st["id"] == run:
+            return
+        if now - req["at"] > OLDEST:
+            return say(L_OLD.format(run=run))
+        if req["at"] - now > AHEAD:
+            return say(L_AHEAD.format(run=run))
+        if runners():   # (its status is its own: nothing written)
+            return say(L_REFUSED.format(run=run, why=W_UNDER_WAY))
+        if self.ran is not None and self.ran[0] != "done" and now - self.ran[1] < COOL:
+            return self.refuse(run, F_COOLING, now)
+        ready, why = self.beat(now, force=True)
+        if not ready:
+            return self.refuse(run, F_NOT_READY.format(why=why), now)
+        inst = self.socket[0]
+        old = inst.app[0]
+        say(L_ASKED.format(run=run, to=to, **{"from": old}))
+        if parts(to) <= parts(old):
+            return self.refuse(run, F_NOT_NEWER.format(to=to, **{"from": old}), now)
+        try:
+            write(STATUS, {"protocol": PROTOCOL, "id": run, "state": "preparing", "at": int(now), "stage": S_START,
+                           "message": None})
+        except OSError:   # (folder_ok says why, once): unclaimed, so no runner
+            return None
+        self.beat(now)
+        code = start_runner(run, inst)
+        if code != 0:
+            return self.refuse(run, F_RUNNER.format(code=code), now)
+        say(L_RUNNER.format(run=run))
+
+    def refuse(self, run, words, now):
+        """A request refused: failed with words, so the page says why within seconds. Not a run with a runner, so the
+        cool-down doesn't count it."""
+        say(L_REFUSED.format(run=run, why=words))
+        with contextlib.suppress(OSError):   # (folder_ok says why, once)
+            write(STATUS, {"protocol": PROTOCOL, "id": run, "state": "failed", "at": int(now), "stage": None,
+                           "message": words})
 
     def beat(self, now, force=False):
         """(Design §5.3 step 0) heartbeat.json: ready only when the socket's side (every TICK) and the files' side

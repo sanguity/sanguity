@@ -319,6 +319,12 @@ ALLOWED = [re.compile(r) for r in (
         w("python3", "-I", "/app/updater.py", "check", "--dir"), ABS, w("--env"), ABS, w("--file"), ABS + "(?:\x1f" + ABS + ")*"),
     seq(w("ps", "-q", "--no-trunc", "--filter"), "label=org\\.sanguity\\.updater\\.run(?:=[0-9a-f-]{36})?",
         w("--filter", "status=running")),
+    seq(w("run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
+          "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true", "--label"),
+        "org\\.sanguity\\.updater\\.run=(?P<run>[0-9a-f-]{36})", w("--name"), "sanguity-updater-run-[0-9a-f]{8}",
+        w("-e"), "PUID=[0-9]+", w("-e"), "PGID=[0-9]+", w("-e"), "SANGUITY_IMAGE=[a-z0-9][a-z0-9./:_-]*",
+        w("-v"), ABS + re.escape(":/var/run/docker.sock"), w("-v"), ABS + re.escape(":/mailbox"), w("-v"), ABS + ":" + ABS,
+        SHA, w("python3", "-I", "/app/updater.py", "run"), "(?P=run)", w("--updater"), HEX),
 )]
 
 
@@ -436,6 +442,24 @@ class Site:
         f.on(f"image inspect --format {u.IMAGE_FORMAT} {IMG_APP}", out=image_doc(IMG_APP, [IMAGE + "@sha256:" + "9" * 64], "9.0.0"))
         f.on("run --rm * check *", out='{"ready": true, "why_not": null}\n')
         f.on("ps -q --no-trunc --filter label=org.sanguity.updater.run* --filter status=running", out="")
+        f.on("run -d --rm *", out=RUNNER_CID + "\n")
+
+    def request(self, **over):
+        put(os.path.join(self.mbox, "request.json"), json.dumps(request(**over)))
+
+    def status(self, state, **over):
+        put(os.path.join(self.mbox, "status.json"), json.dumps({"protocol": 1, "id": RUN, "state": state, "at": int(time.time()),
+                                                                  "stage": None, "message": None, **over}))
+
+    def read(self, name):
+        try:
+            with open(os.path.join(self.mbox, name)) as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
+
+    def runner_started(self):
+        return [a for a in self.fake.calls() if a[:2] == ["run", "-d"]]
 
     def tree(self):
         """D as it is: each name's size, mtime_ns and mode."""
@@ -710,6 +734,142 @@ class Heartbeat(unittest.TestCase):
         site.heartbeat()
         os.chmod(site.mbox, 0o770)
         self.assertEqual(said(u.main, ["alive"])[0], 1, "a folder not as setup makes it")
+
+
+class Request(unittest.TestCase):
+    """(R2, R3) A request: never twice, never stale, never a downgrade, a cool-down, then claimed and a runner started."""
+    NOW = 1_800_000_000
+
+    def setUp(self):
+        self.u = load()
+        self.site = Site(self, self.u)
+        self.w = said(self.u.Watcher)[0]
+
+    def take(self, now=None):
+        return said(self.w.take, now or self.NOW)
+
+    def test_a_good_request_starts_a_runner(self):
+        u, site, d = self.u, self.site, self.site.d
+        site.request(at=self.NOW - 5)
+        got, out = self.take()
+        st = site.read("status.json")
+        self.assertEqual((st["id"], st["state"], st["stage"], st["message"]), (RUN, "preparing", "Starting the update", None))
+        self.assertEqual(site.read("heartbeat.json")["at"], self.NOW, "a heartbeat in the same take")
+        self.assertEqual(site.runner_started(), [
+            ["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
+             "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true",
+             "--label", "org.sanguity.updater.run=" + RUN, "--name", "sanguity-updater-run-0f0e0d0c",
+             "-e", f"PUID={os.getuid()}", "-e", f"PGID={os.getgid()}", "-e", "SANGUITY_IMAGE=" + IMAGE,
+             "-v", "/var/run/docker.sock:/var/run/docker.sock", "-v", "/srv/data/updater:/mailbox", "-v", f"{d}:{d}",
+             IMG_UPD, "python3", "-I", "/app/updater.py", "run", RUN, "--updater", CID]])
+        self.assertIn(f"updater: update {RUN} asked: 9.0.0 to 9.0.1\n", out)
+        self.assertIn(f"updater: update {RUN}: the runner started\n", out)
+        self.assertEqual(RUN in self.w.seen, True)
+        self.assertEqual(self.take(), (None, ""), "taken once")
+        self.assertEqual(len(site.runner_started()), 1)
+
+    def test_left_without_an_answer(self):
+        u = self.u
+        good = os.path.join(temp(self), "good.json")
+        put(good, json.dumps(request(at=self.NOW)))
+
+        def text(**over):
+            return lambda site: site.request(**{"at": self.NOW, **over})
+
+        def link(site):
+            os.symlink(good, os.path.join(site.mbox, "request.json"))
+
+        def fifo(site):
+            os.mkfifo(os.path.join(site.mbox, "request.json"), 0o600)
+
+        def big(site):
+            t = json.dumps(request(at=self.NOW))
+            put(os.path.join(site.mbox, "request.json"), t + " " * (16385 - len(t)))
+
+        def named(site):
+            site.status("failed", at=self.NOW - 3000)
+            text()(site)
+
+        def taken_before(site):
+            text()(site)
+            self.w.seen.add(RUN)
+
+        cases = [("a pre-release", text(to="9.0.1-rc.1"), ""), ("a bad digest", text(digest="sha256:XYZ"), ""),
+                 ("an unknown key", text(extra=1), ""), ("16385 bytes", big, ""), ("a link", link, ""), ("a FIFO", fifo, ""),
+                 ("asked over 10 minutes ago", text(at=self.NOW - 601), f"updater: update {RUN} left: asked over 10 minutes ago\n"),
+                 ("ahead", text(at=self.NOW + 61), f"updater: update {RUN} left: asked at a time ahead of this machine's clock\n"),
+                 ("the id status.json names", named, ""), ("an id taken before", taken_before, "")]
+        for what, make, words in cases:
+            with self.subTest(what):
+                self.setUp()
+                make(self.site)
+                before = self.site.read("status.json")
+                got, out = self.take()
+                if words:
+                    self.assertEqual(out, words)
+                else:
+                    self.assertNotIn("asked", out)
+                self.assertEqual(self.site.read("status.json"), before, "no answer")
+                self.assertEqual(self.site.runner_started(), [])
+                self.assertEqual(self.take(), (None, ""), "and nothing more said")
+
+    def refused(self, words):
+        st = self.site.read("status.json")
+        self.assertEqual((st["id"], st["state"], st["message"]), (RUN, "failed", words))
+        self.assertEqual(self.site.runner_started(), [])
+
+    def test_refused_with_words(self):
+        u = self.u
+        for to in ("9.0.0", "8.9.9"):
+            with self.subTest(to=to):
+                self.setUp()
+                self.site.request(to=to, at=self.NOW)
+                got, out = self.take()
+                words = u.F_NOT_NEWER.format(**{"to": to, "from": "9.0.0"})
+                self.refused(words)
+                self.assertIn(f"updater: update {RUN} refused: {words}\n", out)
+        self.setUp()
+        self.site.request(at=self.NOW)
+        self.site.fake.on("ps -q --no-trunc --filter label=org.sanguity.updater.run --filter status=running", out=RUNNER_CID + "\n")
+        got, out = self.take()
+        self.assertIsNone(self.site.read("status.json"), "a runner's status is its own")
+        self.assertEqual(out, f"updater: update {RUN} refused: {u.W_UNDER_WAY}\n")
+        for ran, ok in ((("failed", self.NOW - 599), False), (("failed", self.NOW - 601), True), (("done", self.NOW - 1), True)):
+            with self.subTest(ran=ran):
+                self.setUp()
+                self.site.request(at=self.NOW)
+                self.w.ran = ran
+                self.take()
+                if ok:
+                    self.assertEqual(self.site.read("status.json")["state"], "preparing")
+                    self.assertEqual(len(self.site.runner_started()), 1)
+                else:
+                    self.refused(u.F_COOLING)
+        self.setUp()
+        said(self.w.beat, self.NOW - 10)   # (ready, a moment ago)
+        self.site.fake.on("run --rm * check *", out=json.dumps({"ready": False, "why_not": u.W_NOT_RELEASE}))
+        self.site.request(at=self.NOW)
+        self.take()
+        self.refused(u.F_NOT_READY.format(why=u.W_NOT_RELEASE))
+
+    def test_a_runner_that_wont_start(self):
+        site = self.site
+        site.fake.on("run -d --rm *", code=125)
+        site.request(at=self.NOW)
+        got, out = self.take()
+        st = site.read("status.json")
+        self.assertEqual((st["state"], st["message"]), ("failed", self.u.F_RUNNER.format(code=125)))
+        self.assertIn(RUN, self.w.seen)
+        self.assertIsNone(self.w.ran, "a refusal doesn't start the cool-down")
+
+    def test_at_start_the_last_ending_counts(self):
+        site = self.site
+        site.status("failed", at=self.NOW - 100)
+        self.w = said(self.u.Watcher, self.NOW)[0]
+        site.request(id="1f0e0d0c-0b0a-4908-8706-050403020100", at=self.NOW)
+        self.take()
+        st = site.read("status.json")
+        self.assertEqual((st["id"], st["state"], st["message"]), ("1f0e0d0c-0b0a-4908-8706-050403020100", "failed", self.u.F_COOLING))
 
 
 class Mailbox(unittest.TestCase):
