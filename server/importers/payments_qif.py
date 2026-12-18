@@ -52,6 +52,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
+from .common import ymd
 
 NAME = "payments-qif"
 LABEL = "QIF"
@@ -78,6 +79,11 @@ NOT_TEXT = "{rel} couldn't be read as text, so it was not read."
 # text is what tests/test_importer_redos.py times as backtracking)
 _POINT = re.compile(r"([-+]?)(?=[0-9]|\.[0-9])([0-9]{1,3}(?:,[0-9]{3}){1,4}|[0-9]{0,15})(?:\.([0-9]{0,12}))?")
 _COMMA = re.compile(r"([-+]?)(?=[0-9]|,[0-9])([0-9]{1,3}(?:\.[0-9]{3}){1,4}|[0-9]{0,15})(?:,([0-9]{0,12}))?")
+MONTH_FIRST, DAY_FIRST = "month first", "day first"
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+          "December")
+# a date with an apostrophe before its year, as Quicken writes one ("3/2'26", "12/21'2020"), once its padding is out
+_APOSTROPHE = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})'([0-9]{1,2}|[0-9]{4})")
 # a run of 5 or more digits in an account's name, single spaces, hyphens, dots or slashes between them
 _LONG = re.compile(r"[0-9](?:[ ./-]?[0-9]){4,}")
 
@@ -208,6 +214,54 @@ def _amount(text, comma):
         return None
     whole = m[2].replace(",", "").replace(".", "")
     return Decimal(f"{m[1]}{whole or 0}.{m[3] or 0}").scaleb(2).to_integral_value(ROUND_HALF_UP).scaleb(-2)
+
+
+def _date(text):
+    """A QIF date's text, shaped as csv_labs reads one: stripped, the spaces Quicken pads with after a separator taken
+    out ("1/ 2'26"), and an apostrophe year made four digits ("3/2'26" is 3/2/2026: the apostrophe says the 2000s)."""
+    s = re.sub(r"(?<=[/.'-])\s+", "", (text or "").strip())
+    m = _APOSTROPHE.fullmatch(s)
+    if not m:
+        return s
+    year = int(m[4]) if len(m[4]) == 4 else 2000 + int(m[4])
+    return f"{m[1]}{m[2]}{m[3]}{m[2]}{year}"
+
+
+def _dates(values, answer=None):
+    """One file's D values, read: [(day or None, how)], how "read", "either" (it could be month first or day first and
+    nothing in the file settles it: read by `answer`, "month first" or "day first", and with none it has no day),
+    "bad" (no date) or "gone" (not on the calendar, noted by common.ymd for says_impossible_dates)."""
+    shaped = [_date(v) for v in values]
+    order, guessed = _csv._date_order(shaped)
+    out = []
+    for s in shaped:
+        p = _csv._date_parts(s)
+        if not p or p[2]:
+            out.append((None, "bad"))
+            continue
+        how = "read"
+        if p[0] == "ymd":
+            y, mo, d = p[1]
+        else:
+            a, b, y, sep = p[1]
+            if a > 12 or a == b:
+                d, mo = a, b
+            elif b > 12:
+                d, mo = b, a
+            elif sep in guessed or order.get(sep) is None:
+                how = "either"
+                if answer not in (MONTH_FIRST, DAY_FIRST):
+                    out.append((None, how))
+                    continue
+                d, mo = (a, b) if answer == DAY_FIRST else (b, a)
+            else:
+                d, mo = (a, b) if order[sep] else (b, a)
+        if not 0 < y < 10000:
+            out.append((None, "bad"))
+            continue
+        day = ymd(f"{y:04d}-{mo:02d}-{d:02d}")
+        out.append((day, how) if day else (None, "gone"))
+    return out
 
 
 def _account(name):

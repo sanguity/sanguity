@@ -917,6 +917,30 @@ class QifReading(unittest.TestCase):
                          ["Card …5678", "Card …5678", "Card …5678", "Giro …6789", "Loan …5678", "Savings 1234"])
         self.assertEqual(self.q._category("Medical:\u200b:Doctor"), ("Medical:Doctor", False), "a level that cleans to nothing is dropped")
 
+    def test_dates_shaped(self):
+        self.assertEqual([self.q._date(s) for s in ("3/ 2'26", " 1/ 2' 7", "12/21'2020", "02.03'26", "03/02/2026", "2026-03-02",
+                                                    "25 December 2006", "3/2'206", "3-2'26")],
+                         ["3/2/2026", "1/2/2007", "12/21/2020", "02.03.2026", "03/02/2026", "2026-03-02", "25 December 2006",
+                          "3/2'206", "3-2-2026"])
+
+    def test_dates_read_by_their_file(self):
+        d = self.q._dates
+        self.assertEqual(d(["1/2/2026", "1/13/2026", "2/30/2026"]), [("2026-01-02", "read"), ("2026-01-13", "read"), (None, "gone")])
+        self.assertEqual(d(["13/1/2026", "2/3/2026"]), [("2026-01-13", "read"), ("2026-03-02", "read")])
+        self.assertEqual(d(["2/3/2026", "4/5/2026", "6/6/2026"]), [(None, "either"), (None, "either"), ("2026-06-06", "read")])
+        self.assertEqual(d(["2/3/2026", "4/5/2026"], "month first"), [("2026-02-03", "either"), ("2026-04-05", "either")])
+        self.assertEqual(d(["2/3/2026", "4/5/2026"], "day first"), [("2026-03-02", "either"), ("2026-05-04", "either")])
+        self.assertEqual(d(["2/3/2026"], "sideways"), [(None, "either")])
+        self.assertEqual(d(["13/1/2026", "1/13/2026", "2/3/2026"]), [("2026-01-13", "read"), ("2026-01-13", "read"), (None, "either")],
+                         "both orders in one file: nothing settles the rest")
+        self.assertEqual(d(["02.03.2026", "05.04.2026"]), [(None, "either"), (None, "either")], "dots asked too: never guessed")
+        self.assertEqual(d(["02.03.2026", "15.04.2026"]), [("2026-03-02", "read"), ("2026-04-15", "read")])
+        self.assertEqual(d(["3/ 2'26", "3/13'26"]), [("2026-03-02", "read"), ("2026-03-13", "read")])
+        self.assertEqual(d(["3/2/26", "3/13/26", "3/2/99", "2026-03-02", "25 December 2006"]),
+                         [("2026-03-02", "read"), ("2026-03-13", "read"), ("1999-03-02", "read"), ("2026-03-02", "read"), ("2006-12-25", "read")])
+        self.assertEqual(d(["\u0663/\u0662/\u0662\u0660\u0662\u0666", "3/2/2026 12:00", "", "tomorrow", "3/2'206"]), [(None, "bad")] * 5)
+        self.assertEqual(d(["0000-03-02"]), [(None, "bad")], "a year 0000 is no date, and is warned as one")
+
     def test_large_files_in_bounded_time_and_memory(self):
         import bounded
         q = self.q
