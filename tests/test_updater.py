@@ -598,5 +598,141 @@ class OneClick(unittest.TestCase):
             db.execute("DELETE FROM update_runs")
 
 
+# ---------------------------------------------------------------- Update now
+
+ADA_IP = "203.0.113.9"
+
+
+def ada():
+    return {"id": UID["ada"], "username": "ada"}
+
+
+class Spy:
+    """confirm: the fresh check apply and cancel ask for after their own checks."""
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self):
+        self.calls += 1
+
+
+class Apply(unittest.TestCase):
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_refusals_write_no_request(self):
+        from server import backup_jobs, outside, updater, uploads
+        db = self.db
+
+        def importing(st):
+            up = uploads.create(db, PID[0], UID["olive"])
+            db.execute("INSERT INTO jobs(profile_id, upload_id, created_by, state, created) VALUES(?, ?, ?, 'running', 1)",
+                       (PID[0], up, UID["olive"]))
+            st.callback(db.execute, "DELETE FROM jobs")
+            st.callback(db.execute, "DELETE FROM uploads")
+        cases = [
+            # weakened: the deployment is the environment's
+            ("not a release install", 409, WHY[1], lambda st: st.enter_context(mock.patch.dict(os.environ, SANGUITY_DEPLOYMENT="compose"))),
+            ("the check off", 409, WHY[2], lambda st: install(db, "updates.check", False)),
+            ("no newer release", 409, WHY[3], lambda st: found(db, "9.0.0")),
+            ("another version", 400, WHY[11].format(latest="9.0.1"), "9.0.2"),
+            ("no digests", 409, WHY[5].format(latest="9.0.1"), lambda st: found(db, digests=False)),
+            ("a stale heartbeat", 409, WHY[9], lambda st: heartbeat(at=dbm.now() - 181)),
+            ("not ready", 409, HAND_EDITED, lambda st: heartbeat(ready=False, why_not=HAND_EDITED)),
+            ("no updater", 409, WHY[8], lambda st: os.remove(box("heartbeat.json"))),
+            ("a backup queued", 409, WHY[12], lambda st: backup_jobs.submit(db, "backup", ada())),
+            ("an import running", 409, WHY[13], importing),
+            ("an update under way", 409, WHY[14], lambda st: row(db, "preparing", run=R2)),
+            ("no outside connections", 409, "outside", lambda st: install(db, "outside.none", True)),
+            # weakened: config.DEMO is the switch, read at call time
+            ("the demo", 403, WHY[16], lambda st: st.enter_context(mock.patch.object(config, "DEMO", True))),
+        ]
+        for what, code, words, setup in cases:
+            with self.subTest(what):
+                reset()
+                ready(db)
+                confirm = Spy()
+                with contextlib.ExitStack() as st:
+                    version = "9.0.1"
+                    if isinstance(setup, str):
+                        version = setup
+                    else:
+                        setup(st)
+                    if words == "outside":
+                        words = outside.refusal(updater.PURPOSE, updater.REGISTRY)
+                    with self.assertRaises(updater.Refused) as e:
+                        updater.apply(db, version, ada(), ADA_IP, confirm)
+                self.assertEqual((e.exception.status, str(e.exception)), (code, words))
+                self.assertFalse(os.path.exists(box("request.json")))
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM update_runs WHERE run != ?", (R2,)).fetchone()[0], 0)
+                self.assertEqual(confirm.calls, 0, "the fresh check only after every other")
+
+    def test_success(self):
+        from server import updater
+        db = self.db
+        ready(db)
+        order = []
+        real = updater._open
+
+        def spy_open(d):
+            order.append("checked")
+            return real(d)
+        confirm = Spy()
+        # weakened: a spy around the last check, to see the fresh check comes after it
+        with mock.patch.object(updater, "_open", spy_open):
+            run = updater.apply(db, "9.0.1", ada(), ADA_IP, lambda: (order.append("confirm"), confirm())[1])
+        self.assertEqual(order[-1], "confirm")
+        self.assertIn("checked", order)
+        self.assertEqual(confirm.calls, 1)
+        self.assertTrue(updater.RUN_ID.fullmatch(run))
+        r = db.execute("SELECT * FROM update_runs").fetchone()
+        self.assertEqual((r["run"], r["from_version"], r["to_version"], r["state"], r["created_by"], r["created_name"]),
+                         (run, "9.0.0", "9.0.1", "requested", UID["ada"], "ada"))
+        req = read("request.json")
+        self.assertEqual(req, {"protocol": 1, "id": run, "to": "9.0.1", "digest": A, "updater_digest": U, "at": mock.ANY})
+        self.assertIs(type(req["at"]), int)
+        self.assertEqual(stat.S_IMODE(os.stat(box("request.json")).st_mode), 0o600)
+        self.assertEqual(updater._read(updater.REQUEST), req, "a request this version reads back")
+        entries = activity.for_accounts(db, limit=5)
+        asked = next(e for e in entries if e["action"] == "update.request")
+        self.assertEqual((asked["detail"], asked["actor"], asked["ip"]), ({"from": "9.0.0", "to": "9.0.1"}, "ada", ADA_IP))
+        contact = next(e for e in entries if e["action"] == "outside")
+        self.assertEqual(contact["detail"], {"host": "ghcr.io", "purpose": "One-click update"})
+        self.assertEqual([tuple(r) for r in db.execute("SELECT profile_id, purpose FROM outside_contacts")],
+                         [(None, "One-click update")])
+        db.execute("DELETE FROM outside_contacts")
+
+    def test_an_unwritable_mailbox_fails_the_run(self):
+        from server import updater
+        db = self.db
+        ready(db)
+        os.chmod(box(), 0o500)
+        self.addCleanup(os.chmod, box(), 0o700)
+        with self.assertRaises(updater.Refused) as e:
+            updater.apply(db, "9.0.1", ada(), ADA_IP, Spy())
+        self.assertEqual((e.exception.status, str(e.exception)), (409, WHY[15]))
+        r = db.execute("SELECT * FROM update_runs").fetchone()
+        self.assertEqual((r["state"], r["message"]), ("failed", WHY[15]))
+        self.assertIsNotNone(r["finished"])
+        failed = next(e for e in activity.for_accounts(db, limit=5) if e["action"] == "update.fail")
+        self.assertEqual((failed["actor"], failed["detail"]),
+                         ("updater", {"from": "9.0.0", "to": "9.0.1", "stage": "requested", "why": WHY[15]}))
+        db.execute("DELETE FROM outside_contacts")
+
+    def test_rows_beyond_fifty_go(self):
+        from server import updater
+        db = self.db
+        ready(db)
+        for i in range(52):
+            row(db, "done", run=f"r-{i:02}", created=i + 1)
+        run = updater.apply(db, "9.0.1", ada(), ADA_IP, Spy())
+        runs = [r[0] for r in db.execute("SELECT run FROM update_runs ORDER BY id")]
+        self.assertEqual(runs, [f"r-{i:02}" for i in range(2, 52)] + [run], "the newest 50 ended, and the new one")
+        db.execute("DELETE FROM outside_contacts")
+
+
 if __name__ == "__main__":
     unittest.main()

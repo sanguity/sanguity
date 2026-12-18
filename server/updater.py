@@ -456,3 +456,128 @@ def oneclick(db, now=None):
     return {"available": why is None and not under_way, "why_not": words,
             "updater": {"version": hb["updater"], "seen": hb["at"], "ready": hb["ready"] and hb["fresh"]} if hb else None,
             **run_state(db)}
+
+
+# ---------------------------------------------------------------- Update now
+
+RUNS_KEPT = 50   # ended runs kept (the open one never goes)
+ORDER = {s: i for i, s in enumerate(OPEN)}   # a run only moves forward through these
+_steps = threading.RLock()   # step, apply and cancel: one at a time
+_wake = threading.Event()
+
+
+class Refused(Exception):
+    """Update now or Cancel refused: an HTTP status and the words the page shows."""
+    def __init__(self, status, words):
+        super().__init__(words)
+        self.status = status
+
+
+def wake():
+    _wake.set()
+
+
+def _running():
+    """The version this server runs, as the release's number ("9.0.0")."""
+    from . import general
+    return (general.version()["version"] or "").lstrip("v")
+
+
+def _ended(db):
+    """Ended runs beyond the newest RUNS_KEPT go."""
+    db.execute(f"DELETE FROM update_runs WHERE state NOT IN ({', '.join('?' * len(OPEN))}) AND id NOT IN "
+               f"(SELECT id FROM update_runs WHERE state NOT IN ({', '.join('?' * len(OPEN))}) ORDER BY id DESC LIMIT ?)",
+               (*OPEN, *OPEN, RUNS_KEPT))
+
+
+def apply(db, version, who, ip, confirm, now=None):
+    """Update now (POST .../updates/apply): every check, then confirm() (the fresh check: its HTTPException goes up),
+    then the run's row, update.request and the contact with ghcr.io logged, and request.json handed to the updater.
+    Raises Refused(status, words); returns the run's id. version only confirms which release: everything request.json
+    holds is the server's own (the version and digests updates.check found, a new UUID, the time)."""
+    from . import backup_jobs, outside, updates
+    with _steps:
+        now = now or dbm.now()
+        if config.DEMO:   # (route_policy hides the route in the demo: this is the second wall)
+            raise Refused(403, DEMO_SAID)
+        if _open(db) is not None:
+            raise Refused(409, UNDER_WAY)
+        if (why := _why_not(db, now)):
+            raise Refused(*why)
+        latest = updates.state(db)["latest"]
+        if version != latest:
+            raise Refused(400, NOT_LATEST.format(latest=latest))
+        if backup_jobs._busy(db):
+            raise Refused(409, BACKUP_BUSY)
+        if db.execute("SELECT 1 FROM jobs WHERE state IN ('queued', 'running') LIMIT 1").fetchone():
+            raise Refused(409, IMPORTING)
+        if _open(db) is not None:
+            raise Refused(409, UNDER_WAY)
+        confirm()
+        d, cur = updates.digests(db), _running()
+        import uuid
+        run = str(uuid.uuid4())
+        with dbm.transaction(db):
+            db.execute("""INSERT INTO update_runs(run, from_version, to_version, state, created_by, created_name, created)
+                          VALUES(?, ?, ?, 'requested', ?, ?, ?)""", (run, cur, version, who["id"], who["username"], now))
+            _ended(db)
+            activity.log(db, "update.request", who, None, {"from": cur, "to": version}, ip)
+            outside.record(db, None, REGISTRY, PURPOSE, who, ip)
+        r = db.execute("SELECT * FROM update_runs WHERE run=?", (run,)).fetchone()
+        try:
+            _write(REQUEST, {"protocol": PROTOCOL, "id": run, "to": version, "digest": d["app"],
+                             "updater_digest": d["updater"], "at": now})
+        except OSError:
+            _fail(db, r, NOT_HANDED, now, stage="requested")
+            raise Refused(409, NOT_HANDED) from None
+        log.info("update %s asked: %s to %s", run, cur, version)
+    wake()
+    return run
+
+
+def _forward(db, r, state, stage):
+    """The run moved on to state (never back, ORDER), its stage set when given. Returns the row as it is now."""
+    if r["state"] not in ORDER or ORDER[state] < ORDER[r["state"]]:
+        return r
+    with dbm.transaction(db):
+        moved = db.execute("UPDATE update_runs SET state=?, stage=COALESCE(?, stage) WHERE id=? AND state=?",
+                           (state, stage, r["id"], r["state"])).rowcount
+    if moved and state != r["state"]:
+        log.info("update %s: %s", r["run"], state)
+    return db.execute("SELECT * FROM update_runs WHERE id=?", (r["id"],)).fetchone()
+
+
+def _lift(db, run):
+    """The freeze lifted, if it's this run's."""
+    f = frozen()
+    if f is not None and f["run"] == run:
+        thaw(db)
+
+
+def _fail(db, r, why, now, stage=None):
+    """The app ends the run as failed, for why: backup.json withdrawn (unless the runner took it first: then it applies,
+    and the run is moved on to applying instead), cancel.json for the updater, update.fail logged (stage: where it
+    stopped, else the row's state), the freeze lifted. Returns whether it failed the run."""
+    run = r["run"]
+    if _withdraw(run) == "taken":
+        _forward(db, r, "applying", None)
+        return False
+    try:
+        _write(CANCEL, {"protocol": PROTOCOL, "id": run, "at": now})
+    except OSError:
+        log.warning("update %s: %s couldn't be written", run, CANCEL)
+    with dbm.transaction(db):
+        changed = db.execute(f"UPDATE update_runs SET state='failed', message=?, finished=? WHERE id=? AND state IN "
+                             f"({', '.join('?' * len(OPEN))})", (why, now, r["id"], *OPEN)).rowcount
+        if changed:
+            activity.log(db, "update.fail", None, None, {"from": r["from_version"], "to": r["to_version"],
+                                                         "stage": stage or r["state"], "why": why},
+                         actor=activity.UPDATER)
+    if changed:
+        log.info("update %s: %s", run, "failed")
+    _lift(db, run)
+    _work.pop(run, None)
+    return bool(changed)
+
+
+_work = {}   # run -> the backup before updating, as it goes: {"since", "backup" (its backup_runs id), "check"}

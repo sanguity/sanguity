@@ -121,9 +121,16 @@ Account events (no profile), readable by admins:
   backup.create {"name", "size", "removed"} / backup.check {"name", "ok"} / backup.fail {"error"} / backup.schedule
                 {"schedule", "keep", "from"}: a backup made (Back up now, or actor SCHEDULED_BACKUP), checked by
                 restoring a copy, failing, or the schedule changed (backup_jobs.py, #200)
+  backup.create's {"origin": "update"}: the backup one-click update makes first (#1598), by actor UPDATER
   backup.restore {"name", "kept"}: a backup restored by actor COMMAND_LINE (server.manage restore; backup.restore,
                 #1522): the archive's name, and whether today's access was kept (not in a disaster recovery). Today's
-                entries made since the backup are kept with that access.
+                entries made since the backup are kept with that access. {"rollback": run}: restore --rollback, the
+                backup an update made just before it put back as it was (#1598)
+  update.request {"from", "to"} / update.cancel {"from", "to"}: an admin asked for a one-click update, or cancelled it
+                (updater.py, #1598); update.done {"from", "to", "backup"} / update.rollback {"from", "to", "why"} /
+                update.fail {"from", "to", "stage", "why"} / update.stuck {"from", "to"}: how it ended, by actor UPDATER
+                (and update.cancel by UPDATER when the updater stopped it itself). The updater's words cleaned
+                (updater.clean)
   backup.replaced {"name", ("days")}: what a restore replaced (DATA_DIR/before-restore-<time>/) deleted, by an admin's
                 Delete now, or by actor TIME_LIMIT days after the restore (backup_jobs.sweep_replaced, #595)
   directory.update {"origin", "read": {list: entries}, "failed": {list: why}}: the provider directory's lists read
@@ -157,7 +164,8 @@ ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "ac
                    "labmap.remove", "labmap.undo", "settings.user", "settings.install", "connect.source", "outside",
                    "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced", "directory.update",
                    "records.rekey", "records.copies", "server.restart", "notify.test", "notify.fail", "notify.token", "notify.topic",
-                   "ocr.language", "outside.cleared", "diagnostic")
+                   "ocr.language", "outside.cleared", "diagnostic",
+                   "update.request", "update.cancel", "update.done", "update.rollback", "update.fail", "update.stuck")
 COMMAND_LINE, SETUP_BUILD = "command line", "setup build"
 SCHEDULED_SYNC = "scheduled sync"   # a connected source's pull on its schedule (sync.py)
 SHARE_LINK = "share link"           # whoever holds a share link, opening it (share_links.py)
@@ -167,9 +175,10 @@ ACCESS_ENDED = "access ended"   # what ends with its maker's access: a phone upl
 WEEKLY_DIRECTORY = "weekly directory update"   # the provider directory's lists read again (directory/update.py, #992)
 START_UP = "start-up"   # what the app does as it starts (records.rekey_stamped, #1044)
 NOTIFICATIONS = "notifications"   # the notifications' own sends (notify.py, #1130)
+UPDATER = "updater"   # the one-click update's own entries (updater.py, #1598)
 PRIVATE = "private"   # (#1668) the item of an entry about a visit prep item only its writer sees: theirs alone to read
 SYSTEM = (COMMAND_LINE, SETUP_BUILD, SCHEDULED_SYNC, SHARE_LINK, SCHEDULED_BACKUP, TIME_LIMIT, ACCESS_ENDED, WEEKLY_DIRECTORY, START_UP,
-          NOTIFICATIONS)
+          NOTIFICATIONS, UPDATER)
 
 
 def log(db, action, who=None, profile_id=None, detail=None, ip=None, session_id=None, actor=None, item=None):
