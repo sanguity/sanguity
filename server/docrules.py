@@ -338,8 +338,8 @@ _BY_HAND = "(SELECT id FROM imports WHERE origin = 'manual' AND format = 'docume
 
 
 def step(db):
-    """One turn of the background run (ocr._turn, after doc_sha.step): first every due document of a profile with
-    no rules that wasn't added on Documents marked done (nothing to run), then at most BATCH due ones run: one never
+    """One turn of the background run (ocr._turn, after doc_sha.step): first, when a document never run is here, every
+    due document of a profile with no rules that wasn't added on Documents marked done (nothing to run), then at most BATCH due ones run: one never
     run (rules_run 0), or one run on its name whose text is settled now (read, none, failed, a type never read, or
     no Tesseract). Per profile: its listing (records.document_list) and rules read first, then each row read and
     written in one transaction (doccat.put, by nobody, one revision move). A document added on Documents, in the
@@ -347,9 +347,11 @@ def step(db):
     from . import ocr
     if not db.execute("SELECT 1 FROM documents WHERE rules_run < 2 LIMIT 1").fetchone():
         return False   # (the partial index: no write, no lock, on a turn with nothing due)
-    db.execute(f"""UPDATE documents SET rules_run = 2 WHERE rules_run < 2
-                   AND profile_id NOT IN (SELECT profile_id FROM doc_rules)
-                   AND (import_id IS NULL OR import_id NOT IN {_BY_HAND})""")
+    # only with new documents here: no write lock on each turn while documents wait for their text
+    if db.execute("SELECT 1 FROM documents WHERE rules_run = 0 LIMIT 1").fetchone():
+        db.execute(f"""UPDATE documents SET rules_run = 2 WHERE rules_run < 2
+                       AND profile_id NOT IN (SELECT profile_id FROM doc_rules)
+                       AND (import_id IS NULL OR import_id NOT IN {_BY_HAND})""")
     off = 0 if ocr.available() else 1
     due = db.execute(f"""SELECT d.id, d.profile_id, d.ext, d.import_id IN {_BY_HAND} AS by_hand, t.state, t.tries
                          FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id

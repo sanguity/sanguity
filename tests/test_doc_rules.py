@@ -834,6 +834,22 @@ class Runs(RunCase):
         self.assertEqual(self.run_state(plan["doc"]), 2)
         self.assertEqual(self.served(plan["event"])["doc"]["kind"], "other", "nothing of the failed batch written")
 
+    def test_a_turn_while_text_is_read_writes_nothing(self):   # no write lock, turn after turn, while documents wait for text
+        self.make_rule()
+        notes = self.add("Notes waiting (fictional).pdf", "Fictional notes, waiting for their text")
+        self.addCleanup(db.execute, "UPDATE documents SET rules_run=2 WHERE id=?", (notes["doc"],))   # (never due to later tests)
+        while self.step(available=True):
+            pass
+        self.assertEqual(self.run_state(notes["doc"]), 1, "waiting for its text")
+        said = []
+        db.set_trace_callback(said.append)
+        try:
+            self.assertFalse(self.step(available=True))
+        finally:
+            db.set_trace_callback(None)
+        self.assertEqual([q for q in said if not q.lstrip().upper().startswith("SELECT")], [], "only reads")
+        self.assertEqual(self.run_state(notes["doc"]), 1)
+
     def test_one_broken_document_leaves_its_batch_mates_run(self):   # each then run alone: only the broken one marked done unrun
         self.make_rule()
         added = [self.add(f"Example Health Plan {n} (fictional).pdf", f"A fictional letter {n}") for n in ("one", "broken", "three")]
