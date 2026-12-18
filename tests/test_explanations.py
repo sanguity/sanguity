@@ -79,6 +79,11 @@ _NO_SOURCE = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page de
               "a case), so an entry would have no public-domain source.")
 NO_EXPLANATION = {k: _NO_SOURCE for k in ("NRBC", "771-6", "53115-2", "71695-1", "740-1", "30433-7", "749-2", "30446-9",
                                           "Promyelocytes Relative", "26523-1")}
+# (slice 4) only the A.D.A.M. encyclopedia, whose text is copyrighted, describes these tests: no MedlinePlus lab test page,
+# NCI dictionary entry or CDC page does (#1520, owner process 2026-12-12)
+_ADAM_ONLY = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page describes this test or says why it is done "
+              "(only the A.D.A.M. encyclopedia does, and its text is copyrighted), so an entry would have no public-domain source.")
+NO_EXPLANATION |= {k: _ADAM_ONLY for k in ("Antithrombin Activity", "2955-3", "2828-2")}
 # lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it
 KNOWN_MISSING = {
     "10334-1",
@@ -119,14 +124,12 @@ KNOWN_MISSING = {
     "2701-1",
     "2731-8",
     "2777-1",
-    "2828-2",
     "2842-3",
     "2857-1",
     "2889-4",
     "2890-2",
     "2915-7",
     "29247-4",
-    "2955-3",
     "2956-1",
     "2986-8",
     "3013-0",
@@ -172,7 +175,6 @@ KNOWN_MISSING = {
     "8099-4",
     "8123-2",
     "9318-7",
-    "Antithrombin Activity",
 }
 KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
@@ -615,6 +617,14 @@ class Coverage(unittest.TestCase):
         self.assertEqual(none, set(NO_EXPLANATION) & set(keys))
         self.assertEqual(set(keys) & KNOWN_MISSING, set(), "none of the panel waits for a later slice")
         self.assertEqual(len(keys) - len(none), 23)
+
+    def test_lab_aliases_is_complete(self):   # (#1520 slice 4) each lab-aliases.json lab has an entry, or none planned and why
+        keys = [d.get("loinc") or n for n, d in common.lab_defs().items()]
+        self.assertEqual(len(keys), 74)
+        none = {k for k in keys if explained(k if not presets.loinc_ok(k) else "", k if presets.loinc_ok(k) else None) is None}
+        self.assertEqual(none, set(NO_EXPLANATION) & set(keys))
+        self.assertEqual(set(keys) & KNOWN_MISSING, set(), "none of lab-aliases.json waits for a later slice")
+        self.assertEqual(len(keys) - len(none), 61)
 
     def test_coverage_of_panels_and_units(self):
         panels = set(common._aliases_file()["panels"])
