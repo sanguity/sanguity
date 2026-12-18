@@ -882,6 +882,8 @@ function openEvent(e) {
     const st = (d.status || "").replace(/_/g, " ").toLowerCase();
     facts([["Status", st, /denied/.test(st) ? {class: "abn"} : null], ["Billed", usd(d.billed)], ["Plan paid", usd(d.paid)], ["Your share", usd(d.owe)]]);
     kv([["Insurer", d.insurer], ["Type", d.kind], ["Provider", d.provider], ["Drug", d.drug], ["Claim #", d.claimId], ["Network", (d.network || "").replace(/_/g, " ").toLowerCase()]]);
+    { const ap = typeof aplClaimPart === "function" ? aplClaimPart(e, d) : null;   // its appeals, and Appeal this claim… (appeals.js, #1673)
+      if (ap) { main.push(...ap.part); if (ap.go) go.push(ap.go); } }
     if (d.lines && d.lines.length) main.push(drawerSect("Services billed"), scrollBox({class: "tablewrap", "aria-label": "Services billed", style: {maxHeight: "none"}}, el("table", {class: "data"},
       el("thead", {}, el("tr", {}, ["Date", "Service", "Code", "Billed"].map(h => el("th", {text: h})))),
       el("tbody", {}, d.lines.map(l => el("tr", {}, el("td", {text: recordDate(l.date) || ""}), el("td", {}, l.desc || "", ...(l.denied || []).map(x => el("div", {class: "abn denied", text: "Denied: " + x}))),

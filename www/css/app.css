@@ -3858,6 +3858,17 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 .prep-missing .prep-move select{flex:1 1 12em;min-width:0;max-width:100%}
 .prep-missing .btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}   /* held while a move or removal is on its way */
 @media (max-width:640px),(pointer:coarse){ .prep-after .prep-ticks label{min-height:44px} #ovUpEmpty>.up-row{min-height:44px} .prep-missing .prep-move select{min-height:44px} }
+/* (#1673) appeals of claims: the claim drawer's Appeal section, an appeal's drawer and its form (appeals.js) */
+.apl-item{display:grid;gap:var(--sp-1);padding-block:var(--sp-2);border-top:1px solid var(--grid)}
+.sect+.apl-item{border-top:0}
+.apl-item>p{margin:0}
+.apl-item>.btns{margin:0}
+.apl-due{font-weight:var(--fw-semibold)}
+.apl-form fieldset{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3);border:0;padding:0;margin:0;min-width:0}
+.apl-form fieldset>legend{padding:0;margin-bottom:var(--sp-1);color:var(--ink2);font-size:var(--fs-3)}
+.apl-form fieldset label{display:inline-flex;align-items:center;gap:var(--sp-1)}
+.apl-form .apl-days{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
+@media (max-width:640px),(pointer:coarse){ .apl-form fieldset label,.apl-form select,.apl-item .btn{min-height:44px} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}
