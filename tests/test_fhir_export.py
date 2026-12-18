@@ -676,5 +676,53 @@ class MixedDigits(unittest.TestCase):
         self.assertEqual(fhir_export._amount("30 tablets"), (30, "tablets"))
 
 
+class UnlistedCodes(unittest.TestCase):
+    """#1954: a result an import told apart by a LOINC code lab-aliases.json doesn't list ("Glucose (LOINC 2350-7)", a
+    urine glucose) goes out with its own series' code, never the list's code for its name (the blood glucose's,
+    2345-7): a report's text row ("Negative": no point of its own, its series found by its text result) and a
+    spreadsheet's series, whose code is in its key alone. Read back, each is in its own series again."""
+    RESULTS = [("Glucose", "2350-7", "Negative", None), ("Glucose", "2350-7", 100, "mg/dL"), ("Creatinine", "2161-8", 120, "mg/dL"),
+               ("Creatinine", "2160-0", 0.9, "mg/dL")]
+    BACK = {"Glucose (LOINC 2350-7)": ([100], ["Negative"]), "Creatinine (LOINC 2161-8)": ([120], []), "Creatinine": ([0.9], [])}
+
+    def imported(self, kind):
+        from server.importers import csv_labs, fhir
+        tmp = tempfile.mkdtemp(prefix="sanguity-1954-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        if kind == "csv":
+            with open(os.path.join(tmp, "l.csv"), "w", encoding="utf-8") as f:
+                f.write("Date,Test,Result,Units,LOINC\n" + "".join(f"2026-03-01,{n},{v},{u or ''},{c}\n" for n, c, v, u in self.RESULTS))
+            return csv_labs.parse({"l.csv": os.path.join(tmp, "l.csv")})["data"]
+        entries = []
+        for i, (name, code, value, unit) in enumerate(self.RESULTS):
+            o = {"resourceType": "Observation", "id": f"u{i}", "status": "final",
+                 "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
+                 "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}]}, "effectiveDateTime": "2026-03-01T08:00:00Z"}
+            o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
+            entries.append({"resource": o})
+        entries.append({"resource": {"resourceType": "DiagnosticReport", "id": "r1", "status": "final", "code": {"text": "Panel"},
+                                     "effectiveDateTime": "2026-03-01T08:00:00Z", "result": [{"reference": f"Observation/u{i}"} for i in range(4)]}})
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": entries}, f)
+        return fhir.parse({"b.json": os.path.join(tmp, "b.json")})["data"]
+
+    def test_a_result_goes_out_with_its_own_series_code(self):
+        from server.importers import fhir
+        for kind in ("fhir", "csv"):
+            with self.subTest(kind=kind):
+                res = list(fhir_export._labs(fhir_export.Bundle({"pid": 1, "created": 0}, None), json.loads(json.dumps(self.imported(kind))), set()))
+                sent = sorted((o["code"]["text"], str(o.get("valueString") or o["valueQuantity"]["value"]), [c["code"] for c in o["code"]["coding"]])
+                              for o in res if o["resourceType"] == "Observation")
+                self.assertEqual(sent, [("Creatinine", "0.9", ["2160-0"]), ("Creatinine", "120", ["2161-8"]), ("Glucose", "100", ["2350-7"]),
+                                        ("Glucose", "Negative", ["2350-7"])])
+                tmp = tempfile.mkdtemp(prefix="sanguity-1954-")
+                self.addCleanup(shutil.rmtree, tmp, True)
+                p = os.path.join(tmp, "export.json")
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": r} for r in res]}, f)
+                back = fhir.parse({"export.json": p})["data"]["labs"]
+                self.assertEqual({s["name"]: (sorted(x[1] for x in s["pts"]), [t[1] for t in s["txt"]]) for s in back}, self.BACK)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -48,9 +48,11 @@ order they come.
 
 ## What becomes what
 
-US Core's conventions are followed where they apply: LOINC codes for vital signs and, where Sanguity knows them
-([lab-aliases.json](../lab-aliases.json)), for lab results; UCUM units (`mm[Hg]`, `Cel`, `[lb_av]`, `10*3/uL`...)
-beside the unit as reported; CVX vaccine codes; RxNorm and NDC drug codes; HL7's category and status code systems.
+US Core's conventions are followed where they apply: LOINC codes for vital signs and for lab results, the code a
+result was imported with (its series', a text result's too) or, where it came without one, the one Sanguity knows for
+its name ([lab-aliases.json](../lab-aliases.json)); never the list's code for a result an import told apart by its own
+("Creatinine (LOINC 2161-8)", #1954); UCUM units (`mm[Hg]`, `Cel`, `[lb_av]`, `10*3/uL`...) beside the unit as
+reported; CVX vaccine codes; RxNorm and NDC drug codes; HL7's category and status code systems.
 Vital signs whose unit is a UCUM unit claim FHIR's own vital-signs profiles (`meta.profile`: `bp`, `heartrate`,
 `bodyweight`, `bodyheight`, `bodytemp`, `oxygensat`, `resprate`). Resources don't claim US Core profiles: US Core's
 Patient needs an identifier from a health system and an administrative gender, which Sanguity doesn't hold.

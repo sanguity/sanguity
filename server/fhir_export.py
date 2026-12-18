@@ -499,8 +499,33 @@ def _named(series, name):
     return False
 
 
+def _text_index(data):
+    """(#1954) A report's row with no point of its own (a text result, "Negative"): the series whose text result it is,
+    for its code, as a row with a point takes its point's series'. -> series(time, name, text as printed, import), its
+    day's nearest named for it (as find() takes a point), or None."""
+    days = collections.defaultdict(list)
+    for s in data.get("labs") or []:
+        for x in (s.get("txt") or []) if isinstance(s, dict) else []:
+            if isinstance(x, list) and len(x) >= 2:
+                days[str(x[0])[:10]].append((str(x[0]), str(x[1]).strip(), s))
+
+    def held(at, name, text, imp=None):
+        here = sorted(((t, s) for t, said, s in days.get(str(at)[:10], ()) if said == str(text or "").strip()
+                       and (imp is None or s.get("imp") in (None, imp))), key=lambda x: _apart(x[0], at))
+        return next((s for _, s in here if str(s.get("name") or "").strip().lower() == name.lower()), None) \
+            or next((s for _, s in here if _named(s, name)), None)
+    return held
+
+
 def _loinc(s, name=None):
-    return (s or {}).get("loinc") or common.loinc_of((s or {}).get("name")) or (common.loinc_of(common.canonical_lab(name)) if name else None)
+    """A result's LOINC code: its series' own, else lab-aliases.json's for the series' name, else the one the series'
+    source key names ("loinc:2161-8": a spreadsheet's series has no other); else, with no series, the list's for the
+    result's name. (#1954) A series an import told apart by a code the list doesn't list ("Creatinine (LOINC
+    2161-8)") never goes out with the code the list gives its name (the blood creatinine's)."""
+    s = s or {}
+    key = str(s.get("key") or "")
+    keyed = key[6:].split("|")[0].strip() if key.startswith("loinc:") else None
+    return s.get("loinc") or common.loinc_of(s.get("name")) or keyed or (common.loinc_of(common.canonical_lab(name)) if name else None)
 
 
 def _edge(p):
@@ -533,7 +558,7 @@ def _labs(b, data, used):
     """DiagnosticReports for the lab reports, their results as Observations; then every lab series' point that no
     report holds, and the clinic weights. A result that came from several sources goes once, as the page shows it
     (#947: _copy), in each report that holds it."""
-    (series, by_day), row_number = _series_index(data), _row_number(data)
+    (series, by_day), row_number, held = _series_index(data), _row_number(data), _text_index(data)
     details = data.get("details") or {}
     sent = {}   # (#947) a result's copy (_copy) -> its Observation, once sent
     for e in data.get("events") or []:
@@ -571,7 +596,8 @@ def _labs(b, data, used):
                     continue
             num = p[1] if p else row_number(str(at)[:16], name, row[1])   # the number it was imported as (#870)
             # at its result's own time where it has one, as the importers read an Observation's (the report's is the event's)
-            o = _lab_obs(b, (b.keyed(e), "row", n), name, _loinc(s, name), b.t(p[0]) or t if p else t, row[1], num, row[2] or (s or {}).get("unit"),
+            own = s or held(at, name, row[1], imp)   # (#1954) a text result's row: its series', for its code
+            o = _lab_obs(b, (b.keyed(e), "row", n), name, _loinc(own, name), b.t(p[0]) or t if p else t, row[1], num, row[2] or (s or {}).get("unit"),
                          p[2] if p and len(p) > 2 else None, p[3] if p and len(p) > 3 else None, row[3], row[4], False,
                          [x for x in (lab,) if x], d.get("status"), _edge(p), imported=p is not None)
             results.append(o)
