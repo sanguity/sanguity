@@ -1438,6 +1438,14 @@ class Plain(unittest.TestCase):
         self.assertEqual(self.pc.parse(files, choose={"all": False, "words": ["clinic"]})["choice"]["left_out"], [],
                          "a row of zero not chosen isn't said")
 
+    def test_a_file_authors_marks_and_long_runs(self):
+        """(finance 7) What a file's author can write: a payee of nothing but direction and zero-width marks is no payee,
+        and a cell of 100,000 digits is kept as its last four, read in bounded time."""
+        out = self.pc.parse(self.write("Date,Paid to,Amount,Memo\n2026-03-02,\u202e\u200b,40.00,\n2026-03-03,Lakeside Clinic (fictional),5.00,"
+                                       + "4" * 100_000 + "\n"))
+        self.assertEqual([(p["payee"], p["memo"]) for p in self.pays(out)], [("Lakeside Clinic (fictional)", "…4444")])
+        self.assertEqual(out["warnings"], ["Skipped 1 row with no payee: p.csv line 2."])
+
     def test_nothing_chosen_is_no_refusal(self):
         out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})
         self.assertEqual((self.pays(out), out["choice"]["kept"], out["choice"]["read"]), ([], 0, 5))

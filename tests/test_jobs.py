@@ -1510,6 +1510,15 @@ class Jobs(unittest.TestCase):
         self.assertEqual(again["state"], "discarded", "all of it here already: saved so, a choice is remembered all the same (_remember_choice)")
         self.assertEqual(self.remembered(), {"csv": {"words": ["clinic"]}}, "words read with every row ticked aren't remembered either")
 
+    def test_1164_csv_reads_whole_even_with_every_row_off_written_by_hand(self):
+        """(finance 7) A payments spreadsheet's choice written into the setting by hand with Every row is care off: the
+        next file is read whole all the same, the words beside it for Change; "all" is never read from the setting."""
+        self.remember({"csv": {"all": False, "words": ["dental"]}})
+        self.addCleanup(self.remember, None)
+        j = self.wait(self.start(self.bank()), confirm=False)
+        self.addCleanup(self.discard, j["id"])
+        self.assertEqual((j["choice"]["kept"], j["choice"]["applied"]), (8, {"all": True, "words": ["dental"]}))
+
     def test_1164_csv_left_waiting_7_days_is_discarded_and_held_back_meanwhile(self):
         """(finance 7, design §5.4) A payments spreadsheet waiting is left out of Export everything, and discarded with
         its file after 7 days."""
