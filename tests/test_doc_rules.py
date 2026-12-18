@@ -5,7 +5,7 @@ document's text, Apply and its Undo, export and restore. Fictional data only.
 
   python3 tests/test_doc_rules.py
 """
-import contextlib, io, json, os, sys, tempfile, timeit, unittest
+import contextlib, datetime, io, json, os, sys, tempfile, timeit, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, config, crypto, db as dbm, doccat, docrules, main, ocr, profiles as prof, records  # noqa: E402
+from server import accounts, config, crypto, db as dbm, doccat, docrules, docsuggest, main, ocr, profiles as prof, records  # noqa: E402
 
 db = None
 
@@ -570,6 +570,88 @@ class Served(RouteCase):
             self.assertEqual(str(got.exception), "There's nothing to change.")
         self.assertEqual(doccat.clean({"note": "n"}, set(), was), {**was, "note": "n"}, "ruled and suggest kept by any other change")
         self.assertEqual(doccat.clean({"ruled": {}, "kind": "bill"}, set(), was)["ruled"], was["ruled"], "ruled is never a change's")
+
+
+
+T = datetime.date(2026, 12, 18)
+NAMES = ["Dr. Lin", "Dr. Avery Lin", "Harbour Dental", "Lab"]
+
+
+class Suggesting(unittest.TestCase):
+    """docsuggest (Spec 5): a date, who it's from and a title from a document's own text, for filing it only: the
+    document's own words, a date in it, or a name the records already hold."""
+
+    def test_the_first_full_date_never_after_today(self):
+        date = docsuggest.date
+        self.assertEqual(date("Seen 10/26/2026 and 2026-11-02", T), "2026-10-26")
+        for text in ("Oct 26, 2026", "October 26 2026", "26 October 2026", "2026-10-26", "Oct. 26, 2026",
+                     "October 26th, 2026", "26 Oct 2026"):
+            self.assertEqual(date(text, T), "2026-10-26", text)
+        self.assertEqual(date("Sept 9, 2026", T), "2026-09-09")
+        self.assertEqual(date("Next visit 01/02/2027. Written 2026-10-26", T), "2026-10-26", "one after today passed by")
+        self.assertEqual(date("2026-12-18", T), "2026-12-18", "today itself")
+        self.assertIsNone(date("13/45/2026", T))
+        self.assertIsNone(date("02/30/2026 and 1899-01-01", T))
+        self.assertEqual(date("Date of birth: 04/05/1960  Letter of 11/30/2026", T), "2026-11-30")
+        self.assertEqual(date("DOB 04/05/1960. This letter was written 11/30/2026", T), "2026-11-30")
+        self.assertIsNone(date("DOB 04/05/1960, seen 11/30/2026", T), "within 24 characters of \"dob\": passed by too")
+        self.assertEqual(date("Born:\n4 May 1960\nPrinted 2026-11-30", T), "2026-11-30")
+        self.assertIsNone(date("x" * 2000 + " 2026-10-26", T), "only the first 2,000 characters")
+        self.assertIsNone(date("", T))
+        self.assertIsNone(date(None, T))
+
+    def test_the_longest_name_of_the_records_as_whole_words(self):
+        self.assertEqual(docsuggest.provider("Dear patient, Dr. Avery Lin writes", NAMES), "Dr. Avery Lin")
+        self.assertEqual(docsuggest.provider("Dear patient, DR LIN writes", NAMES), "Dr. Lin")
+        self.assertIsNone(docsuggest.provider("Dr. Lindqvist", NAMES))
+        self.assertIsNone(docsuggest.provider("Results from the Lab", NAMES), "3 letters are never enough")
+        self.assertIsNone(docsuggest.provider("", NAMES))
+        self.assertEqual(docsuggest.provider("Harbour Dental and Dr. Lin", ["Dr. Lin", "Harbour Dental", "x" * 201]), "Harbour Dental")
+
+    def test_the_title_is_the_first_line_that_reads_as_one(self):
+        self.assertEqual(docsuggest.title("12/01/2026\n555-867-5309\n42 Harbour Road\nPO Box 12\nCrown appointment\nMore"),
+                         "Crown appointment")
+        self.assertIsNone(docsuggest.title("OK\nA"))
+        self.assertEqual(docsuggest.title("Long " + "x" * 76 + "\nShort title here"), "Short title here", "81 characters passed by")
+        self.assertEqual(docsuggest.title("Anytown, CA 90210\nVisit summary"), "Visit summary")
+        for line in ("Tel. 555 0100 ext", "Fax: (555) 867-5309", "Phone line", "P.O. Box 7 Anytown", "Oct 26, 2026 visit",
+                     "1-2-3-4 ab cd", "12B Harbour Lane"):
+            self.assertIsNone(docsuggest.title(line), line)
+        self.assertEqual(docsuggest.title("  Crown\t  appointment  "), "Crown appointment", "whitespace folded")
+
+    def test_what_the_document_has_already_is_left_out(self):
+        text = "Crown appointment\nSeen 10/26/2026 by Dr. Lin"
+        self.assertEqual(docsuggest.suggest(text, NAMES, T, {"title": "crown appointment", "date": "2026-10-26", "from": ""}),
+                         {"from": "Dr. Lin"})
+        self.assertEqual(docsuggest.suggest(text, NAMES, T, {}), {"title": "Crown appointment", "date": "2026-10-26", "from": "Dr. Lin"})
+        self.assertEqual(docsuggest.suggest(text, NAMES, T, {"from": "DR. LIN"}), {"title": "Crown appointment", "date": "2026-10-26"})
+        self.assertEqual(docsuggest.suggest("", NAMES, T, {}), {})
+
+    def test_only_filing_never_what_it_says(self):
+        line = "Your results: HbA1c 9.1 high. Please call Dr. Lin."
+        got = docsuggest.suggest(line, NAMES, T, {})
+        self.assertLessEqual(set(got), {"title", "date", "from"})
+        self.assertEqual(got, {"title": line, "from": "Dr. Lin"}, "the document's own line as written and a name the records hold: no words of the app's own")
+
+    def test_names_of_the_records(self):
+        data = {"events": [{"k": "visit", "who": "Dr. Avery Lin", "sub": "Harbour Dental · Lakeside Clinic", "doc": {"from": "Example Health Plan"}},
+                           {"k": "lab", "who": "", "sub": "Not a place · Nor this"},
+                           {"k": "imaging", "sub": "Riverside Imaging"}, {"k": "visit", "who": "dr. avery lin"}, "damaged",
+                           {"k": "letter", "doc": {"from": "x" * 201}}]}
+        self.assertEqual(sorted(docsuggest.names_of(data)),
+                         ["Dr. Avery Lin", "Example Health Plan", "Harbour Dental", "Lakeside Clinic", "Riverside Imaging"])
+        many = {"events": [{"k": "visit", "who": f"Dr. Fictional {n}"} for n in range(300)]}
+        self.assertEqual(len(docsuggest.names_of(many)), 200)
+
+    def test_an_exports_suggestion_is_checked(self):
+        ok = {"date": "2026-10-26", "title": "Crown appointment", "from": "  Dr.   Lin "}
+        self.assertEqual(docsuggest.from_export(ok), {**ok, "from": "Dr. Lin"})
+        self.assertIs(docsuggest.from_export(False), False)
+        for bad in (True, "x", {"date": "2026-02-30"}, {"title": "x" * 81}, {"from": "x" * 201}, {"note": "x"}, {"date": 3},
+                    {"title": " \u202e "}, ["x"]):
+            with self.assertRaises(ValueError, msg=bad) as got:
+                docsuggest.from_export(bad)
+            self.assertEqual(str(got.exception), "its suggestion isn't one Sanguity makes", bad)
 
 
 if __name__ == "__main__":
