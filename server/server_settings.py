@@ -328,9 +328,27 @@ define("SLOT_GRACE_DAYS", "Phone receiver", "Unclaimed data, kept", whole(1, 365
        default=7, read=_days, receiver=True, app=False)
 
 
-def _published_proxies(v, every):
+# (request body limits) the widest network a published port's trusted proxies take, by its prefix: an IPv4 /8, an IPv6
+# /29 (the widest of Cloudflare's published ranges). An IPv4-mapped IPv6 network counts as its IPv4 one, and one
+# holding every IPv4-mapped address as every IPv4 address.
+PROXY_PREFIX = {4: 8, 6: 29}
+MAPPED = ipaddress.ip_network("::ffff:0:0/96")
+
+
+def _as_ipv4(n):
+    """n, or for an IPv6 network of IPv4-mapped addresses (::ffff:a.b.c.d/N) its IPv4 one (a.b.c.d/N-96); one holding
+    them all, every IPv4 address."""
+    if n.version == 6 and n.subnet_of(MAPPED):
+        return ipaddress.ip_network((int(n.network_address) & 0xFFFFFFFF, n.prefixlen - 96))
+    if n.version == 6 and n.supernet_of(MAPPED):
+        return ipaddress.ip_network("0.0.0.0/0")
+    return n
+
+
+def _published_proxies(v, whose, every):
     """(#1221.3, #1339) The reverse proxies in front of a port anyone can reach: "" (none), or addresses and networks
-    as proxies() takes them, never every address (every: the Refused saying why, for whose port)."""
+    as proxies() takes them, never every address (every: the Refused saying why, for whose port) and (request body
+    limits) no network wider than PROXY_PREFIX's, alone or as networks that together make one."""
     if v is None or isinstance(v, str) and not v.strip() or isinstance(v, list) and not v:
         return ""
     items = v if isinstance(v, list) else str(v).split(",")
@@ -343,24 +361,37 @@ def _published_proxies(v, every):
     if any(str(i).strip() == "*" for i in items) or any(
             c.prefixlen == 0 for version in (4, 6) for c in ipaddress.collapse_addresses(n for n in nets if n.version == version)):
         raise every
+    narrower = f"a network no wider than /{PROXY_PREFIX[4]} for IPv4 or /{PROXY_PREFIX[6]} for IPv6."
+    held = [(n, _as_ipv4(n)) for n in nets]
+    for n, h in held:
+        if h.prefixlen < PROXY_PREFIX[h.version]:
+            raise Refused(f"{whose} trusted proxies can't include {n}: that's wider than a proxy's network. Give the "
+                          f"reverse proxy's own address, or {narrower}")
+    for version in (4, 6):
+        for c in ipaddress.collapse_addresses(h for _, h in held if h.version == version):
+            if c.prefixlen < PROXY_PREFIX[version]:
+                raise Refused(f"{whose} trusted proxies can't include networks that together make {c}: that's wider "
+                              f"than a proxy's network. Give the reverse proxy's own address, or {narrower}")
     return proxies(v)
 
 
 def receiver_proxies(v):
     """(#1221.3) The reverse proxies in front of the phone receiver, whose X-Forwarded-For it believes: "" (none: every
     upload counted by the address it comes from, as before), or addresses and networks, comma-separated, as proxies()
-    takes them, never every address: the receiver's port is published, so anyone could then claim any address."""
-    return _published_proxies(v, Refused("The receiver's trusted proxies can't be every address: its port is reachable by "
-                                         "anyone, who could then claim any address as theirs. Give the reverse proxy's own "
-                                         "address or network."))
+    takes them, never every address: the receiver's port is published, so anyone could then claim any address. (request
+    body limits) Nor a network wider than PROXY_PREFIX's."""
+    return _published_proxies(v, "The receiver's", Refused(
+        "The receiver's trusted proxies can't be every address: its port is reachable by anyone, who could then claim "
+        "any address as theirs. Give the reverse proxy's own address or network."))
 
 
 def sharing_proxies(v):
     """(#1339) The reverse proxies or tunnel connectors in front of the sharing port, whose X-Forwarded-For it believes
-    (sharing-port 3): as the receiver's, never every address."""
-    return _published_proxies(v, Refused("The sharing port's trusted proxies can't be every address: anyone can reach "
-                                         "that port, and could then claim any address as theirs. Give the reverse proxy's "
-                                         "own address or network."))
+    (sharing-port 3): as the receiver's, never every address, nor (request body limits) a network wider than
+    PROXY_PREFIX's."""
+    return _published_proxies(v, "The sharing port's", Refused(
+        "The sharing port's trusted proxies can't be every address: anyone can reach that port, and could then claim "
+        "any address as theirs. Give the reverse proxy's own address or network."))
 
 
 define("RECEIVER_TRUSTED_PROXIES", "Phone receiver", "Receiver's trusted proxies", receiver_proxies, kind="text", default="",
@@ -539,7 +570,8 @@ define("SHARING_TRUSTED_PROXIES", "Sharing port", "Sharing port's trusted proxie
        read=sharing_proxies,
        help="Only if a reverse proxy or tunnel passes requests on to the sharing port: its address or network as the "
             "app sees it, comma-separated. A visitor is then counted by the address the proxy names, so a stranger's "
-            "tries hold up only the stranger. Never every address. None: by the address each request comes from.")
+            "tries hold up only the stranger. Never every address, nor a network wider than /8 for IPv4 or /29 for "
+            "IPv6. None: by the address each request comes from.")
 RISKY = {"Address": "URL_BASE", "Built-in HTTPS": "HTTPS_CERT", "Outbound proxy": "OUTBOUND_PROXY",
          "Sharing port": "SHARING_PORT"}   # confirmed first
 
@@ -754,6 +786,22 @@ def write_doc(doc):
     _write(path(), doc)
 
 
+def left_out(values):
+    """(request body limits) [(name, why)] of values ({name: value}, as saved) that their checks refuse: a rule made
+    stricter since one was saved. clean leaves each at its default; start says so in the log."""
+    out = []
+    for name, v in (values.items() if isinstance(values, dict) else ()):
+        if (d := DEFS.get(name)) is None:
+            continue
+        try:
+            d.check(v)
+        except Refused as e:
+            out.append((name, str(e)))
+        except (TypeError, ValueError):
+            out.append((name, "It isn't a value it takes."))
+    return out
+
+
 def clean(values):
     """{name: value} of those that pass their check; the rest are left out (their default), never an error."""
     out = {}
@@ -833,6 +881,11 @@ def start(now=None, say=_say):
                 _started = pending
         else:
             _started = good
+        # (request body limits) a saved value its check refuses now never stops a start: at its default, and said
+        for name, why in left_out(doc.get("pending") if _state["tried"] else doc.get("good")):
+            shown = DEFS[name].default if DEFS[name].default != "" else "empty (its default)"
+            say(f"[settings] {name}'s saved value isn't taken any more, so it's {shown} until it's set again on "
+                f"{where(name)}. {why}")
         if not _state["fell_back"]:   # (#1158) the receiver reads only its copy: the values this start uses
             write_receiver(_started, say)
         write_web(_started, say)
