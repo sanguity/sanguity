@@ -14650,6 +14650,72 @@ def doc_rules_1402_check(check, browser, base, cookies):
               "the tag's stays (documents 4, #1402)",
               owner_sees == [["Insurance", "Tags", "Set by a rule", "Filed"], by_rule] and viewer_sees == owner_sees and not found
               and rekinded == [["Letter", "Tags", "Set by a rule", "Filed"], by_rule[1:]], [owner_sees, viewer_sees, found, rekinded])
+
+        # ---- the Inbox's suggestions: two documents added by hand, their text read (put in as text recognition leaves
+        # it) and the server's run of them again (docrules.step): each Inbox row says its suggestion, a viewer's without
+        # buttons; Use these files one with them, Not these puts the other's away
+        from server import crypto as crypto1402, docrules as docrules1402
+        crown, root = docs["dentist note 1402"], docs["crown note 1402"]
+        for d, text in ((crown, "Crown appointment (fictional)\n10/26/2026\nBring the night guard."), (root, "Root canal follow-up (fictional)\nNovember 2, 2026")):
+            sdb.execute("INSERT OR REPLACE INTO document_text(doc_id, state, source, pages, read, tries, at, body) VALUES(?, 'found', 'ocr', 1, 1, 1, 0, ?)",
+                        (d, crypto1402.enc(text)))
+            sdb.execute("UPDATE documents SET rules_run=0 WHERE id=?", (d,))
+        sdb.commit()
+        for _ in range(20):   # (other profiles' documents due before them run first, twenty a turn)
+            docrules1402.step(sdb)
+            if sdb.execute("SELECT COUNT(*) FROM documents WHERE id IN (?, ?) AND rules_run = 2", (crown, root)).fetchone()[0] == 2:
+                break
+        offer = """[...document.querySelectorAll('#docList li')].filter(li => li.querySelector('.doc-suggest')).map(li => [li.querySelector('.doc-row').dataset.doc,
+            li.querySelector('.doc-suggest > span').textContent, [...li.querySelectorAll('.doc-suggest button')].map(b => [b.textContent,
+            b.getAttribute('aria-describedby') === 'docT-' + li.querySelector('.doc-row').dataset.doc])])"""
+
+        def inbox(pg):
+            pg.goto("about:blank")
+            pg.goto(base + f"/?profile={pid}#documents")
+            pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{root}\"]')", timeout=20000)
+            pg.click("#docViewInbox")
+            pg.wait_for_function("document.getElementById('docViewInbox').getAttribute('aria-pressed') === 'true'", timeout=5000)
+            return pg.evaluate(offer)
+        seen = sorted(inbox(page))
+        day = js("[fmtD(dayTs('2026-10-26')), fmtD(dayTs('2026-11-02'))]")
+        both = [[crown, f"Suggested: {day[0]} · “Crown appointment (fictional)”", [["Use these", True], ["Not these", True]]],
+                [root, f"Suggested: {day[1]} · “Root canal follow-up (fictional)”", [["Use these", True], ["Not these", True]]]]
+        viewer_offer = sorted(inbox(p2))
+        found = []
+        for w in (1400, 412, 320):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            if w != 1400:
+                found += phone_fits(page, f"the Inbox's suggestions, {w} px")
+            if w != 320:
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    page.wait_for_timeout(250)
+                    found += axe_check(page, f"the Inbox's suggestions, {w} px, {theme}")[0]
+                js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.wait_for_timeout(300)
+        check("…the Inbox's rows of two documents added by hand, once their text is read: “Suggested: Oct 26, 2026 · “Crown appointment "
+              "(fictional)”” with Use these and Not these, each read with the row's title; a viewer sees the line without them; axe finds nothing "
+              "serious, light and dark, at 1400 and 412 px; it fits 412 and 320 px (documents 4, #1402)",
+              day == ["Oct 26, 2026", "Nov 2, 2026"] and seen == sorted(both) and viewer_offer == sorted([[d, t, []] for d, t, _ in both]) and not found,
+              [day, seen, viewer_offer, found])
+        order = js("[...document.querySelectorAll('#docList .doc-row')].map(b => b.dataset.doc)")
+        page.click(f"#docList li:has(.doc-row[data-doc='{crown}']) .doc-suggest button:text-is('Use these')")
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes('Filed, with the suggestions.')", timeout=15000)
+        page.wait_for_function(f"!document.querySelector('#docList .doc-row[data-doc=\"{crown}\"]') && document.activeElement?.classList.contains('doc-row')", timeout=15000)
+        used = js(f"""(r => [r.cat.filed, r.e.title, fmtD(r.e.ts), 'suggest' in r.cat, document.activeElement.dataset.doc, document.getElementById('docViewInbox').textContent])(
+            docRows().find(r => r.doc === '{crown}'))""")
+        page.click(f"#docList li:has(.doc-row[data-doc='{root}']) .doc-suggest button:text-is('Not these')")
+        page.wait_for_function(f"({DOCS1401_TOASTS}).includes('Suggestions dismissed.')", timeout=15000)
+        page.wait_for_function(f"!document.querySelector('#docList .doc-suggest') && document.activeElement?.matches('.doc-file[data-doc=\"{root}\"]')", timeout=15000)
+        put_away = js(f"""(r => [r.cat.filed, r.e.title, 'suggest' in r.cat, document.getElementById('docViewInbox').textContent, !!document.querySelector('#docList .doc-row[data-doc="{root}"]')])(
+            docRows().find(r => r.doc === '{root}'))""")
+        check("…Use these: the toast “Filed, with the suggestions.”, the document out of the Inbox titled and dated as suggested, focus on the next "
+              "row; Not these: the toast “Suggestions dismissed.”, the row still in the Inbox without its line, focus on its Mark filed (documents 4, #1402)",
+              sorted(order) == sorted([crown, root])
+              and used == [True, "Crown appointment (fictional)", day[0], False, root, "Inbox (1)"]
+              and put_away == [False, "crown note 1402", False, "Inbox (1)", True], [order, used, put_away])
     except Exception as e:
         check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
     finally:
