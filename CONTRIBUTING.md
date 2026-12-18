@@ -207,6 +207,8 @@ has the details):
   code; name a code `lab-aliases.json` doesn't know in the file's own `labs`, with the spellings labs print.
 - Leave `"reviewed": false`: a clinician's review of each definition before it ships is recommended.
 - Run `python tests/test_condition_presets.py`: codes and check digits, no lab twice, a source each.
+- Where an ICD-10-CM or SNOMED CT code names exactly the condition, list it (`icd10`, `snomed`), and `after` if what's
+  followed once it's past is a preset ([docs/condition-presets.md](docs/condition-presets.md)).
 - Word it as what's "commonly followed for" the condition, never as a test anyone should have.
 
 ### Adding a lab, a spelling or a code to `lab-aliases.json`
