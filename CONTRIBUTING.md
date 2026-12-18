@@ -312,10 +312,10 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   through `server/net.py`: in the tests that guard the network (`tests/netguard.py`), a connection the app's code
   makes around it is refused, even to a test server.
 - **XML, pickles and code from strings only where they're safe.** XML is parsed only by the importers' hardened
-  readers (C-CDA's `load_bytes`, Apple Health's), a pickle read only by `server/sandbox.py`'s restricted unpickler,
-  and nothing runs a shell (`shell=True`, `os.system`), `eval`, `exec` or YAML. `tests/test_firm_rules.py` holds these
-  and the scripts' no markup from strings, each exception listed there with its reason. **When a review finds the same
-  kind of bug twice, its pattern is added to that test.**
+  readers (C-CDA's `load_bytes`, OFX 2's `_ofx.read_xml`, Apple Health's), a pickle read only by `server/sandbox.py`'s
+  restricted unpickler, and nothing runs a shell (`shell=True`, `os.system`), `eval`, `exec` or YAML.
+  `tests/test_firm_rules.py` holds these and the scripts' no markup from strings, each exception listed there with its
+  reason. **When a review finds the same kind of bug twice, its pattern is added to that test.**
 - **Not medical advice.** Sanguity shows what the records say. It doesn't diagnose, interpret or recommend, and
   its wording shouldn't either.
 
