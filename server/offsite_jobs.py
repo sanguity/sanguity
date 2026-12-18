@@ -207,6 +207,8 @@ def submit(db, kind, who=None, ip=None, name=None, origin="manual", actor=None, 
     session row); else actor names who did (activity.COMMAND_LINE), the schedule's by default."""
     if kind not in KINDS or origin not in ("manual", "schedule"):
         raise ValueError("Not an off-site run.")
+    if kind in ("check", "fetch") or name is not None:
+        name = backup_named(name)
     with dbm.transaction(db):
         if _busy(db):
             raise Busy(Refused.BUSY)
@@ -218,6 +220,16 @@ def submit(db, kind, who=None, ip=None, name=None, origin="manual", actor=None, 
     _ips[rid] = ip
     wake()
     return rid
+
+
+def backup_named(name):
+    """The backup's name for name, a backup's (sanguity-backup-YYYYMMDD-HHMMSS.tar.gz) or its copy's (.sge); else
+    Refused(NOT_A_NAME)."""
+    if isinstance(name, str) and offsite.NAME.fullmatch(name):
+        name = offsite.backup_name(name)
+    if not (isinstance(name, str) and backup.NAME.fullmatch(name)):
+        raise Refused(Refused.NOT_A_NAME)
+    return name
 
 
 def run_queued():
@@ -290,6 +302,24 @@ def _list_due(db, now):
                       (now - LIST_EVERY,)).fetchone() is None
 
 
+def _check_due(db, cfg, tid, now):
+    """The newest copy at this target, when a check is due: CHECK_EVERY after the first copy was sent there or the
+    last check of one, whichever is later; CHECK_RETRY after a check that failed. None otherwise, or while checks
+    are off."""
+    if cfg.check not in CHECK_EVERY:
+        return None
+    first, newest, checked = db.execute("""SELECT MIN(uploaded), MAX(CASE WHEN state='present' THEN name END),
+                                           MAX(checked) FROM offsite_copies WHERE target=?""", (tid,)).fetchone()
+    if newest is None:
+        return None
+    at = max(first, checked or 0) + CHECK_EVERY[cfg.check]
+    last = db.execute("""SELECT state, ok, created, finished FROM offsite_runs WHERE kind='check'
+                         AND state IN ('done', 'failed') ORDER BY id DESC LIMIT 1""").fetchone()
+    if last is not None and (last["state"] == "failed" or not last["ok"]):
+        at = (last["finished"] or last["created"]) + CHECK_RETRY
+    return newest if now >= at else None
+
+
 def _due(db, kind, name=None, now=None):
     """Queue and run one of the schedule's runs; its row, or None when another got in first."""
     try:
@@ -332,6 +362,11 @@ def run_due(now=None):
             if r is None:
                 return made
             made.append(r["id"])
+        name = None if _stop.is_set() else _check_due(db, cfg, tid, t)
+        if name is not None:
+            r = _due(db, "check", name, now)
+            if r is not None:
+                made.append(r["id"])
     finally:
         db.close()
     return made
@@ -723,12 +758,149 @@ def _prune(db, r, ctx):
     _done(db, ctx, result={"deleted": deleted, **env})
 
 
+def _copy_row(db, ctx, name):
+    r = db.execute("SELECT * FROM offsite_copies WHERE target=? AND name=? AND state='present'", (ctx.tid, name)).fetchone()
+    if r is None:
+        raise Refused(Refused.NO_COPY)
+    return r
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while piece := f.read(1 << 20):
+            h.update(piece)
+    return h.hexdigest()
+
+
+class _NotGood(Exception):
+    """The copy itself isn't good (its message says how): a check's finding, not a failure to make one."""
+
+
+def _bring(db, ctx, row, work):
+    """The copy of row brought back into work and opened, as the local backup it holds; its path. In this order,
+    before anything else reads it: room for it (ROOM_GET), its size and SHA-256 as sent (WRONG_SIZE, SHA_DIFFERS),
+    opened with the key file's keys and the older ones kept (every chunk authenticated: offsite.unseal_file), then
+    backup.verify and its name bound to its manifest (offsite.check_name). _NotGood for a copy that isn't good;
+    S3Error (or net.Refused) for the storage."""
+    _room(ROOM_GET * row["size"], Refused.NO_ROOM_GET)
+    name, obj = row["name"], offsite.object_name(row["name"])
+    got = os.path.join(work, obj)
+    ctx.stage("downloading")
+    bad = None
+    try:
+        ctx.target.get(obj, got, lambda d, t: ctx.say("downloading", d, t), most=row["size"])
+    except offsite_s3.S3Error as e:
+        if e.said != offsite_s3.S3Error.WRONG_SIZE:
+            raise
+        bad = e.said
+    if bad is None and os.path.getsize(got) != row["size"]:
+        bad = offsite_s3.S3Error.WRONG_SIZE
+    if bad is None and _sha256(got) != row["sha256"]:
+        bad = Refused.SHA_DIFFERS
+    if bad is not None:
+        raise _NotGood(bad)
+    ctx.stage("opening")
+    remembered = []
+    with contextlib.suppress(crypto.KeyError_):   # (unreadable: the key file's keys alone, and status says so)
+        remembered = offsite.remember_keys(db, needed(db))
+    local = os.path.join(work, name)
+    refused = None
+    try:
+        offsite.unseal_file(got, local, data_keys=list(crypto.keyring.load()[1].values()) + remembered)
+        os.remove(got)
+        manifest = backup.verify(local, lambda d, t: ctx.say("opening", d, t))
+        offsite.check_name(name, manifest)
+    except offsite.Refused as e:
+        refused = str(e)
+    except backup.BackupError as e:
+        refused = str(e)
+    if refused is not None:
+        raise _NotGood(Refused.CHECK_FAILED + refused)
+    return local
+
+
 def _check(db, r, ctx):
-    raise NotImplementedError
+    """A copy brought back (_bring), then restored into a temporary folder and compared, as Check a backup does
+    (backup.check). The copy's row records when and whether it passed; a failure to reach the storage records
+    nothing."""
+    name = r["file"]
+    row = _copy_row(db, ctx, name)
+    work = _work()
+    try:
+        try:
+            local = _bring(db, ctx, row, work)
+        except _NotGood as e:
+            ok, said = False, str(e)
+        else:
+            got = backup.check(local, ctx.say)
+            ok, said = bool(got["ok"]), None if got["ok"] else Refused.CHECK_FAILED + " ".join(got["problems"])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    now = ctx.now()
+    db.execute("UPDATE offsite_copies SET checked=?, check_ok=? WHERE id=?", (now, int(ok), row["id"]))
+    ctx.note("offsite.check", {"name": name, "ok": ok})
+    _done(db, ctx, message=said, ok=ok, result={"name": name, "ok": ok})
 
 
 def _fetch(db, r, ctx):
-    raise NotImplementedError
+    """A copy brought back (_bring) into the backups folder as an ordinary backup (mode 600), never over a file
+    already there: the same backup there already is SAME_HERE, another DIFFERENT_HERE."""
+    name = r["file"]
+    row = _copy_row(db, ctx, name)
+    dest = os.path.join(appconfig.BACKUP_DIR, name)
+    work = _work()
+    try:
+        try:
+            local = _bring(db, ctx, row, work)
+        except _NotGood as e:
+            said = str(e)
+            local = None
+        if local is None:
+            raise Refused(said[len(Refused.CHECK_FAILED):] if said.startswith(Refused.CHECK_FAILED) else said)
+        ctx.stage("restoring")
+        placed = _place(local, dest)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if placed == "different":
+        raise Refused(Refused.DIFFERENT_HERE)
+    if placed == "same":
+        _done(db, ctx, message=Refused.SAME_HERE, result={"name": name})
+        return
+    ctx.note("offsite.fetch", {"name": name})
+    _done(db, ctx, message=Refused.FETCHED, result={"name": name})
+
+
+def _place(local, dest):
+    """local put at dest, never over a file there: "placed", or "same" / "different" for what's there already.
+    Linked (local is in the run's folder, beside it), else copied to dest.part (made new) and that linked."""
+    def here():
+        return "same" if os.path.isfile(dest) and not os.path.islink(dest) and _sha256(dest) == _sha256(local) else "different"
+    if os.path.lexists(dest):
+        return here()
+    os.chmod(local, 0o600)
+    try:
+        os.link(local, dest)
+        return "placed"
+    except FileExistsError:
+        return here()
+    except OSError:   # (another file system, or one without links)
+        pass
+    part = dest + ".part"
+    fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with open(local, "rb") as src, os.fdopen(fd, "wb") as out:
+            shutil.copyfileobj(src, out, 1 << 20)
+            out.flush()
+            os.fsync(out.fileno())
+        try:
+            os.link(part, dest)
+        except FileExistsError:
+            return here()
+        return "placed"
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(part)
 
 
 # ---------------------------------------------------------------- start-up

@@ -941,7 +941,9 @@ class Pruning(Base):
         self.assertTrue(all(c["gone"] for c in copies(self.db) if c["state"] == "deleted"))
         self.assertEqual({k[len("sanguity/"):-len(".sge")] for k in self.fake.keys() if k.endswith(".tar.gz.sge")}, kept)
         self.assertEqual(noted(self.db, "offsite.prune"), [("scheduled backup", {"deleted": len(gone)})])
-        self.assertEqual([r["kind"] for r in runs(self.db)], ["upload", "prune", "list"])
+        self.assertEqual([r["kind"] for r in runs(self.db)], ["upload", "prune", "list", "check"],
+                         "the module's order; a check too, as the first copies there were sent over a month ago")
+        self.assertEqual((self.last("check")["file"], self.last("check")["ok"]), (names[-1], 1))
         dels = [r[1] for r in self.fake.seen("DELETE", "object")]
         self.assertEqual(dels, sorted(dels), "oldest first")
 
@@ -1065,6 +1067,212 @@ class Pruning(Base):
         self.assertEqual(json.loads(self.last("prune")["result"])["deleted"], 1)
         self.assertEqual(self.envelope()["keys"], [k2])
         self.assertIsNone(dbm.meta_get(self.db, offsite.KEYS_META))
+
+
+class Checking(Base):
+    """A copy checked by bringing it back: its size and SHA-256 as sent, opened (every chunk authenticated), its name
+    bound to its manifest, then restored into a temporary folder and compared (backup.check); nothing left behind.
+    Due a month (or a week) after the first copy, again a day after one that failed."""
+
+    def sent(self, *stamps, **over):
+        """A backup made and sent for each stamp, in turn."""
+        configure(self.db, self.fake, **over)
+        names = []
+        for stamp in stamps:
+            names += self.backups(stamp)
+            offsite_jobs.run_due()
+        self.assertEqual({c["name"] for c in copies(self.db)}, set(names))
+        return names
+
+    def row(self, name):
+        return next(c for c in copies(self.db) if c["name"] == name)
+
+    def test_a_good_copy_passes(self):
+        name, = self.sent(D1)
+        t = int(time.time())
+        r = self.ask("check", now=t, name=name)
+        self.assertEqual((r["state"], r["ok"], r["message"], r["file"]), ("done", 1, None, name))
+        self.assertEqual((self.row(name)["checked"], self.row(name)["check_ok"]), (t, 1))
+        self.assertEqual(noted(self.db, "offsite.check"), [("scheduled backup", {"name": name, "ok": True})])
+        self.assertEqual(leftovers(), [])
+        r = self.ask("check", name=f"{name}.sge", actor=activity.COMMAND_LINE)   # a copy's name does too
+        self.assertEqual((r["file"], r["ok"]), (name, 1))
+        self.assertEqual(noted(self.db, "offsite.check")[-1][0], "command line")
+
+    def test_a_changed_byte_at_the_storage_fails(self):
+        name, = self.sent(D1)
+        obj = self.stored(name)
+        obj["data"] = obj["data"][:100] + bytes([obj["data"][100] ^ 1]) + obj["data"][101:]
+        r = self.ask("check", name=name)
+        self.assertEqual((r["state"], r["ok"], r["message"]),
+                         ("done", 0, "The copy downloaded isn't the one Sanguity sent: its SHA-256 differs."))
+        self.assertEqual(self.row(name)["check_ok"], 0)
+        self.assertEqual(noted(self.db, "offsite.check"), [("scheduled backup", {"name": name, "ok": False})])
+        self.assertEqual(leftovers(), [])
+
+    def test_a_copy_of_another_size_fails(self):
+        name, = self.sent(D1)
+        self.stored(name)["data"] += b"zq7"
+        r = self.ask("check", name=name)
+        self.assertEqual((r["state"], r["ok"], r["message"]), ("done", 0, offsite_s3.S3Error.WRONG_SIZE))
+        self.stored(name)["data"] = self.stored(name)["data"][:-10]
+        r = self.ask("check", name=name)
+        self.assertEqual((r["state"], r["ok"], r["message"]), ("done", 0, offsite_s3.S3Error.WRONG_SIZE))
+
+    def test_a_copy_resealed_with_a_matching_hash_but_damaged_fails(self):
+        name, = self.sent(D1)
+        obj = self.stored(name)
+        obj["data"] = obj["data"][:-20] + bytes([obj["data"][-20] ^ 1]) + obj["data"][-19:]
+        self.db.execute("UPDATE offsite_copies SET sha256=? WHERE name=?", (hashlib.sha256(obj["data"]).hexdigest(), name))
+        r = self.ask("check", name=name)
+        self.assertEqual((r["state"], r["ok"], r["message"]),
+                         ("done", 0, "That copy failed its check: " + offsite.Refused.DAMAGED))
+        self.assertEqual(leftovers(), [])
+
+    def test_two_copies_names_swapped_are_refused(self):
+        a, b = self.sent(D1, D2)
+        oa, ob = self.stored(a), self.stored(b)
+        oa["data"], ob["data"] = ob["data"], oa["data"]
+        ra, rb = self.row(a), self.row(b)
+        self.db.execute("UPDATE offsite_copies SET sha256=?, size=? WHERE name=?", (rb["sha256"], rb["size"], a))
+        self.db.execute("UPDATE offsite_copies SET sha256=?, size=? WHERE name=?", (ra["sha256"], ra["size"], b))
+        with mock.patch.object(offsite_jobs.backup, "check", wraps=backup.check) as checked:   # weakened: only that it isn't reached
+            for name in (a, b):
+                r = self.ask("check", name=name)
+                self.assertEqual((r["state"], r["ok"], r["message"]),
+                                 ("done", 0, "That copy failed its check: This copy holds a different backup than its name says."))
+        checked.assert_not_called()
+        self.assertEqual(leftovers(), [])
+
+    def test_no_copy_of_that_backup(self):
+        configure(self.db, self.fake)
+        r = self.ask("check", name=f"sanguity-backup-{D1}.tar.gz")
+        self.assertEqual((r["state"], r["message"]), ("failed", "There's no copy of that backup at the storage."))
+
+    def test_the_storage_unreachable_isn_t_a_failed_copy(self):
+        name, = self.sent(D1)
+        self.fake.fail("GET", "object", 403, "AccessDenied")
+        r = self.ask("check", name=name)
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.S3Error.ACCESS_DENIED))
+        self.assertEqual((self.row(name)["checked"], self.row(name)["check_ok"]), (None, None))
+
+    def test_due_monthly(self):
+        self.backups(D1)
+        configure(self.db, self.fake)
+        t = int(time.time())
+        offsite_jobs.run_due(t)
+        self.assertEqual(runs(self.db, "check"), [])
+        offsite_jobs.run_due(t + 30 * DAY - 1)
+        self.assertEqual(runs(self.db, "check"), [])
+        offsite_jobs.run_due(t + 30 * DAY)
+        r = self.last("check")
+        self.assertEqual((r["state"], r["ok"], r["origin"], r["file"]), ("done", 1, "schedule", f"sanguity-backup-{D1}.tar.gz"))
+        offsite_jobs.run_due(t + 60 * DAY - 1)
+        self.assertEqual(len(runs(self.db, "check")), 1)
+        obj = self.stored(f"sanguity-backup-{D1}.tar.gz")
+        obj["data"] = obj["data"][:-1] + bytes([obj["data"][-1] ^ 1])
+        offsite_jobs.run_due(t + 60 * DAY)
+        self.assertEqual((len(runs(self.db, "check")), self.last("check")["ok"]), (2, 0))
+        offsite_jobs.run_due(t + 61 * DAY - 1)
+        self.assertEqual(len(runs(self.db, "check")), 2)
+        offsite_jobs.run_due(t + 61 * DAY)
+        self.assertEqual(len(runs(self.db, "check")), 3, "a failed check, again a day later")
+        settings.put(self.db, "offsite.check", "off")
+        offsite_jobs.run_due(t + 99 * DAY)
+        self.assertEqual(len(runs(self.db, "check")), 3)
+        settings.put(self.db, "offsite.check", "weekly")
+        self.db.execute("UPDATE offsite_runs SET ok=1 WHERE kind='check'")
+        offsite_jobs.run_due(t + 61 * DAY + 7 * DAY - 1)
+        self.assertEqual(len(runs(self.db, "check")), 3)
+        offsite_jobs.run_due(t + 61 * DAY + 7 * DAY)
+        self.assertEqual(len(runs(self.db, "check")), 4)
+
+    def test_no_room(self):
+        name, = self.sent(D1)
+        size = self.row(name)["size"]
+        with mock.patch.object(offsite_jobs.shutil, "disk_usage", return_value=shutil._ntuple_diskusage(10 << 30, 10 << 30, 0)):   # weakened: a full disk can't be made in a test
+            r = self.ask("check", name=name)
+        self.assertEqual((r["state"], r["message"]), ("failed", "There isn't room in the backups folder to bring a copy "
+                                                                f"back and check it: about {-(-int(size * 2.2) // (1 << 20))} MB more is needed."))
+        self.assertEqual(self.fake.seen("GET", "object"), [r for r in self.fake.seen("GET", "object") if "sanguity-keys" in r[1]])
+
+
+class Fetching(Base):
+    """A copy brought back into the backups folder as an ordinary backup (mode 600), never over one already there."""
+
+    sent = Checking.sent
+
+    def test_a_copy_comes_back_as_a_backup(self):
+        name, = self.sent(D1)
+        local = os.path.join(FOLDER, name)
+        want = read(local)
+        os.remove(local)
+        r = self.ask("fetch", name=name, actor=activity.COMMAND_LINE)
+        self.assertEqual((r["state"], r["message"]), ("done", "Now a backup on this server. The schedule's pruning treats "
+                         "it as any other: restore it before the next scheduled backup if it's older than the ones kept."))
+        self.assertEqual(read(local), want)
+        self.assertEqual(os.stat(local).st_mode & 0o777, 0o600)
+        backup.verify(local)
+        self.assertEqual(noted(self.db, "offsite.fetch"), [("command line", {"name": name})])
+        self.assertEqual(leftovers(), [])
+        self.assertEqual(sorted(os.listdir(FOLDER)), [name])
+
+    def test_the_same_backup_here_already(self):
+        name, = self.sent(D1)
+        local = os.path.join(FOLDER, name)
+        os.utime(local, (1_700_000_000, 1_700_000_000))
+        before = os.stat(local)
+        r = self.ask("fetch", name=name)
+        self.assertEqual((r["state"], r["message"]), ("done", "That backup is here already, unchanged."))
+        after = os.stat(local)
+        self.assertEqual((after.st_ino, after.st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+        self.assertEqual(noted(self.db, "offsite.fetch"), [])
+        self.assertEqual(leftovers(), [])
+
+    def test_a_different_backup_of_that_name_is_refused(self):
+        name, = self.sent(D1)
+        local = os.path.join(FOLDER, name)
+        write(local, b"zq7 another file of that name")
+        r = self.ask("fetch", name=name)
+        self.assertEqual((r["state"], r["message"]), ("failed", "A different backup of that name is already here."))
+        self.assertEqual(read(local), b"zq7 another file of that name")
+        self.assertEqual(leftovers(), [])
+
+    def test_a_swapped_copy_writes_nothing(self):
+        a, b = self.sent(D1, D2)
+        oa, ob = self.stored(a), self.stored(b)
+        oa["data"] = ob["data"]
+        self.db.execute("UPDATE offsite_copies SET sha256=?, size=? WHERE name=?",
+                        (hashlib.sha256(ob["data"]).hexdigest(), len(ob["data"]), a))
+        os.remove(os.path.join(FOLDER, a))
+        before = sorted(os.listdir(FOLDER))
+        r = self.ask("fetch", name=a)
+        self.assertEqual((r["state"], r["message"]), ("failed", "This copy holds a different backup than its name says."))
+        self.assertEqual(sorted(os.listdir(FOLDER)), before)
+
+    def test_a_name_that_isn_t_one(self):
+        configure(self.db, self.fake)
+        for kind in ("check", "fetch"):
+            for name in ("../x", "sanguity-backup-1.tar.gz", f"sanguity-backup-{D1}.tar.gz\n", None, "",
+                         f"../sanguity-backup-{D1}.tar.gz", f"sanguity-backup-{D1}.tar.gz.sge.sge", 7):
+                with self.subTest(kind=kind, name=name), self.assertRaises(offsite_jobs.Refused) as cm:
+                    offsite_jobs.submit(self.db, kind, name=name)
+                self.assertEqual(str(cm.exception), "That isn't a backup's name, like sanguity-backup-20261211-030000.tar.gz.")
+        self.assertEqual(runs(self.db), [])
+
+    def test_an_old_key_s_copy_opens(self):
+        k1 = crypto.keyring.load()[0]
+        name, = self.sent(D1)
+        want = read(os.path.join(FOLDER, name))
+        rotate()
+        offsite_jobs.recover(self.db)
+        atrest.seal_everything(self.db)
+        drop_line(KEY_FILE, k1)
+        crypto.keyring.reset()
+        os.remove(os.path.join(FOLDER, name))
+        r = self.ask("fetch", name=name)
+        self.assertEqual((r["state"], r["message"]), ("done", offsite_jobs.Refused.FETCHED))
+        self.assertEqual(read(os.path.join(FOLDER, name)), want)
 
 
 class Rekey(Base):
