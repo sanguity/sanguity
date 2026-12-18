@@ -846,6 +846,21 @@ class QifReading(unittest.TestCase):
             self.q._records("!Type:Bank\nD1/2'26\n" + "SMedical\n" * 4 + "^\n", 100, 3)
         self.assertEqual(e.exception.what, "split lines")
 
+    def test_a_date_or_amount_cut_short_is_unreadable(self):
+        """A date or amount line longer than MAX_LINE, or its value longer than MAX_FIELD, is cut: it reads as "?" and is
+        warned as unreadable, never read as the shorter date or amount its start writes. A payee is cut and kept."""
+        pad = " " * 8190
+        body = ("!Type:Bank\n" + f"D3/20'26{pad}/1999\nT-40.00\nPA\n^\n" + f"D3/21'26\nT-40.00{pad}123\nPB\n^\n"
+                + f"D3/22'26\nT-40.00{' ' * 5000}1\nPC\n^\n" + f"D3/23'26\nPD\nSMedical\n$-1.00{' ' * 5000}2\n^\n"
+                + f"D3/24'26\nT-1.00\nP{'x' * 9000}\n^\n")
+        recs, _ = self.q._records(body, 100, 100)
+        self.assertEqual([(r["D"], r["T"], [p["$"] for p in r["parts"]], len(r["P"])) for r in recs],
+                         [("?", "-40.00", [], 1), ("3/21'26", "?", [], 1), ("3/22'26", "?", [], 1), ("3/23'26", "", ["?"], 1),
+                          ("3/24'26", "-1.00", [], 4096)])
+        self.assertEqual(self.q.parse({"s.qif": qif_file(self.tmp, body)})["warnings"], [
+            "Skipped 1 row with a date that couldn't be read: s.qif transaction 1.",
+            "Skipped 3 rows with an amount that couldn't be read: s.qif transaction 2, s.qif transaction 3, s.qif transaction 4."])
+
     def test_refusals(self):
         one = qif_file(self.tmp, "!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC") * 3, "a.qif")
         two = qif_file(self.tmp, "!Type:Bank\n" + qrec("3/21'26", "-41.00", "LAKESIDE CLINIC") * 3, "b.qif")

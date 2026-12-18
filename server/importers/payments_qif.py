@@ -145,7 +145,8 @@ def detect(files):
 def _records(text, room, parts_room):
     """The transaction records of one QIF file's text, in file order, and how many split lines they hold. Lines are
     taken one at a time (never split into a list), each at most MAX_LINE characters from its start; a field keeps its
-    last value, at most MAX_FIELD characters. Raises TooMany past `room` records or `parts_room` split lines."""
+    last value, at most MAX_FIELD characters, and a date or amount cut by either is "?", unreadable. Raises TooMany past
+    `room` records or `parts_room` split lines."""
     out, parts, kind, account, listing, named, rec = [], 0, None, "", False, None, None
 
     def close():
@@ -162,6 +163,7 @@ def _records(text, room, parts_room):
     while i < end:
         j = text.find("\n", i)
         j = end if j < 0 else j
+        cut = j - i > MAX_LINE
         line, i = text[i:min(j, i + MAX_LINE)].strip(), j + 1
         if not line:
             continue
@@ -178,7 +180,10 @@ def _records(text, room, parts_room):
         if line[0] == "^":
             close()
             continue
-        code, value = line[0].upper(), line[1:].strip()[:MAX_FIELD]
+        code, value = line[0].upper(), line[1:].strip()
+        if (cut or len(value) > MAX_FIELD) and code in ("D", "T", "U", "$"):
+            value = "?"   # a date or amount cut short is unreadable, never read as a shorter one
+        value = value[:MAX_FIELD]
         if kind == "account":
             if code == "N":
                 named = value
