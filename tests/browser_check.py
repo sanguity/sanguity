@@ -13569,7 +13569,8 @@ def supply_check(browser, base, cookies, check):
     pill, the Current row's words, the Overview's line and its link; a usual supply and days before saved; the count
     removed, its Undo; not counted and counted again; the guard; the keyboard; the Overview's first load (one GET of the
     count, nothing put together); offline; a viewer's; Profile → Dashboard → Medications; axe at 1400 and 375 px, light
-    and dark; 320 px and 400% text. Everything it made goes in finally. Returns script errors.
+    and dark; 320 px and 400% text; Remind me by the keyboard, the feed built from it, Sharing's words (refill 6).
+    Everything it made goes in finally. Returns script errors.
 
     (A count noted for a demo medication isn't shown: its fills' days' supply ended earlier, and the earlier end is
     shown, supply.count; so the one counted here is a medication of its own, which no fill counts.)"""
@@ -13899,19 +13900,95 @@ def supply_check(browser, base, cookies, check):
               [removed, toast, focus, writes()])
         # 9. not counted, then counted again
         reqs.clear()
-        pg.focus(f"{SECT} .toggle")
+        pg.focus(f"{SECT} .toggle.sup-off")
         pg.keyboard.press("Space")
         pg.wait_for_function(f"document.querySelector('{SECT} .sup-now')?.textContent === 'Not counted: you chose not to count this one.'", timeout=10000)
         tab("medications")
         foot = card()["off"]
         drawer()
-        pg.focus(f"{SECT} .toggle")
+        pg.focus(f"{SECT} .toggle.sup-off")
         pg.keyboard.press("Space")
         pg.wait_for_function(f"(document.querySelector('{SECT} .sup-now')?.textContent || '').startsWith('Counted to ')", timeout=10000)
         check("Supply (#1667, refill 5): Don't count this medication by the keyboard: its PUT with off, the section saying so, the card's "
               "footer “1 not counted (turned off)”; again, counted again",
-              [w[2]["off"] for w in writes()] == [True, False] and foot == "1 not counted (turned off)" and js(f"document.querySelector('{SECT} .toggle').getAttribute('aria-pressed')") == "false",
+              [w[2]["off"] for w in writes()] == [True, False] and foot == "1 not counted (turned off)" and js(f"document.querySelector('{SECT} .toggle.sup-off').getAttribute('aria-pressed')") == "false",
               [writes(), foot])
+        # 9a. (refill 6) Remind me in my calendar by the keyboard: reached by Tab after the counts noted, its hint, its PUT with
+        # the row's other numbers as they are; the feed built from it here (no feed made: calendar.build takes a mapping),
+        # Full naming it and its end day, minimal saying "Sanguity refill" alone; off again, gone; Sharing's words
+        from server import calendar as calendar1667
+        reqs.clear()
+        st, got = js(send, ["", "GET", None])
+        est = next(e for e in got["estimates"] if e["key"] == MED)
+        row = js(ROW, MED)
+        pg.focus(f"{SECT} .sup-counts li:last-child button")
+        pg.keyboard.press("Tab")
+        lead = est["lead"]
+        HINT = (f"An all-day event {lead} {'day' if lead == 1 else 'days'} before the count ends, in each calendar feed of this profile that "
+                "shows medication reminders: “Sanguity refill”, or the medication's name in a feed set to Full.")
+        NOFEED = "Reminders reach your calendar app only through a calendar feed, and you have none yet: make one under Profile → Sharing → Calendar feed."
+        at = js(f"""() => {{ const b = document.activeElement, h = document.getElementById(b.getAttribute('aria-describedby') || '-');
+          return [b.matches('{SECT} .toggle.sup-remind'), b.textContent, b.getAttribute('aria-pressed'), h?.textContent || null,
+            [...document.querySelectorAll('{SECT} p.hint')].some(p => p.textContent === {json1667.dumps(NOFEED)}), ME?.calendar_feeds || 0,
+            !!b.closest('form')]; }}""")
+        check("Supply (#1667, refill 6): Remind me in my calendar is reached by Tab after the counts noted, outside the forms, not pressed, "
+              "its hint saying the days before and what each feed says; the no-feed line only for one with no calendar feed",
+              st == 200 and at[:5] == [True, "Remind me in my calendar", "false", HINT, at[5] == 0] and at[6] is False, [st, at, est.get("end")])
+        with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000):
+            pg.keyboard.press("Space")
+        pg.wait_for_function(f"document.querySelector('{SECT} .toggle.sup-remind')?.getAttribute('aria-pressed') === 'true'", timeout=10000)
+        pg.wait_for_timeout(200)
+        on = [writes(), js(f"document.activeElement === document.querySelector('{SECT} .toggle.sup-remind')"), said()]
+        check("Supply (#1667, refill 6): Space on Remind me sends one PUT with remind and the row's other numbers as they are and its "
+              "revision; pressed; focus kept on it; said “Remind me on: in the calendar feed.”",
+              on[0] == [["PUT", "/api/profiles/1/medications/supply", {"med": MED, **{k: row[k] for k in ("usual_days", "usual_qty", "lead", "off")},
+                                                                       "remind": True, "was": row["rev"]}]]
+              and on[1] is True and "Remind me on: in the calendar feed." in on[2], on)
+        owner = sdb.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+        feed1667 = lambda d: {"id": 0, "profile_id": 1, "user_id": owner, "profile_name": "Demo", "details": d, "labs": 0,   # noqa: E731
+                              "meds": 1, "tz": "UTC", "last_fetched": 0}
+        uid1667 = calendar1667._uid(calendar1667._uid_secret(sdb), 1, "supply|" + MED)
+
+        def ics(d):   # the one event of that UID as {name: value}, unfolded and unescaped; and the whole text
+            text = calendar1667.build(sdb, feed1667(d), base).replace("\r\n ", "")
+            evs = [dict(ln.partition(":")[::2] for ln in b.split("END:VEVENT")[0].split("\r\n") if ln) for b in text.split("BEGIN:VEVENT\r\n")[1:]]
+            mine = [{k: re.sub(r"\\([\\;,nN])", lambda m: "\n" if m.group(1) in "nN" else m.group(1), v) for k, v in e.items()} for e in evs if e.get("UID") == uid1667]
+            return mine, text
+        end = dt1751.date.fromisoformat(est["end"]) if est.get("end") else None
+        want = max(end - dt1751.timedelta(days=lead), dt1751.date.fromisoformat(got["today"])).strftime("%Y%m%d") if end else None
+        full, _ = ics("full")
+        mini, mtext = ics("minimal")
+        check("Supply (#1667, refill 6): the feed built from it: one all-day event, on its days-before day (or today); Full says "
+              "“Supply: <its name>, counted to <its end day>”, minimal “Sanguity refill” and never its name",
+              end is not None and len(full) == 1 and len(mini) == 1 and full[0]["SUMMARY"] == f"Supply: {est['name']}, counted to {est['end']}"
+              and mini[0]["SUMMARY"] == "Sanguity refill" and est["name"] not in mtext and full[0]["DTSTART;VALUE=DATE"] == want
+              and mini[0]["DTSTART;VALUE=DATE"] == want and "VALARM" not in mtext.split(f"UID:{uid1667}")[1].split("END:VEVENT")[0],
+              [est.get("end"), lead, got["today"], want, full, mini])
+        reqs.clear()
+        with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000):
+            pg.keyboard.press("Space")
+        pg.wait_for_function(f"document.querySelector('{SECT} .toggle.sup-remind')?.getAttribute('aria-pressed') === 'false'", timeout=10000)
+        pg.wait_for_timeout(200)
+        off = [[w[2]["remind"] for w in writes()], js(f"document.activeElement === document.querySelector('{SECT} .toggle.sup-remind')"), said(), ics("full")[0]]
+        check("Supply (#1667, refill 6): Space again turns it off: its PUT, not pressed, focus kept, said “Remind me off: not in the calendar "
+              "feed.”, and the feed has no event for it", off[:2] == [[False], True] and "Remind me off: not in the calendar feed." in off[2] and off[3] == [], off)
+        words += [HINT, "Remind me on: in the calendar feed.", "Remind me off: not in the calendar feed."]
+        js("closeDrawer({force: true})")
+        pg.goto(base + "/sharing.html?profile=1#calendar")
+        pg.wait_for_selector("#calendar:not([hidden])", timeout=20000)
+        shared = js("""() => { const c = document.getElementById('calendar'), sw = c.querySelector('#calNew:not([hidden]) #calMeds, #calHave:not([hidden]) #calMedsNow');
+          return [sw?.closest('label')?.textContent || null, c.textContent.replace(/\\s+/g, ' ')]; }""")
+        check("Supply (#1667, refill 6): Sharing → Calendar feed: its Medication reminders switch names supply running low, its words "
+              "“Sanguity refill”", shared[0] is not None and "supply running low" in shared[0] and "“Sanguity refill”" in shared[1], shared[0])
+        for theme in ("light", "dark"):
+            js(f"document.documentElement.dataset.theme = '{theme}'")
+            serious, _ = axe_check(pg, f"Sharing's calendar feed, 1400 px, {theme}")
+            check(f"Supply (#1667, refill 6): axe finds nothing serious on Sharing → Calendar feed at 1400 px, {theme}", not serious, serious)
+        js("delete document.documentElement.dataset.theme")
+        pg.goto("about:blank")
+        pg.goto(base + "/?profile=1#medications")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && typeof SUPPLY !== 'undefined' && SUPPLY", timeout=20000)
+        drawer()
         # 9b. (review I1) one form's words held while the other saves: days before typed, a count saved, then Save: the row's
         # revision as the count left it, so no “Someone changed this”; the count it made taken away after
         reqs.clear()
