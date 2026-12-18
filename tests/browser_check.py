@@ -51452,6 +51452,24 @@ def main():
             css528 = open(os.path.join(ROOT, "www", "css", "app.css")).read()
             check("…(#528) and app.css has none of the rules nothing uses any more (.prof-hd since #168, .dir-steps and .dir-back since #166)",
                   not re.search(r"\.(prof-hd|dir-steps|dir-back)\b", css528), re.findall(r"[^\n]*\.(?:prof-hd|dir-steps|dir-back)\b[^\n]*", css528))
+            # (cold load 1, #1321) Log out works from the moment it's shown: nav.js gives it util-app.js's logOut as it builds
+            # your menu. Each page's own script set it up, and with every script deferred that came a moment after the menu
+            # was shown, a press in between doing nothing (the passkey check's, once). Read as the menu first appears (a
+            # MutationObserver's call, before the next script runs), on every page with the top bar
+            ctx1321 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+            ctx1321.add_cookies([c for c in page.context.cookies() if c["name"] == "sg_session"])
+            ctx1321.add_init_script("""new MutationObserver((_, o) => { const b = document.getElementById('logout');
+                if (b) { o.disconnect(); window.__out1321 = typeof b.onclick === 'function'; } }).observe(document, {childList: true, subtree: true});""")
+            p1321 = ctx1321.new_page()
+            p1321.on("pageerror", lambda e: problems.append(f"script error (Log out as it's shown, #1321): {e}"))
+            out1321 = {}
+            for at1321 in ("/?profile=1", "/settings.html", "/sources.html?profile=1", "/sharing.html?profile=1", "/guide.html", "/help.html", "/household.html"):
+                p1321.goto(base + at1321)
+                p1321.wait_for_function("window.__out1321 !== undefined", timeout=10000)
+                out1321[at1321] = p1321.evaluate("window.__out1321")
+            ctx1321.close()
+            check("Log out works from the moment it's shown (cold load 1, #1321): on every page with the top bar it's set up as your menu is built, "
+                  "before the page's own script runs (a press in between did nothing)", len(out1321) == 7 and all(out1321.values()), out1321)
             # log out ends the session: the API now refuses
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)

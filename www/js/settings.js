@@ -35,7 +35,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const say = (id, text, bad = false) => sayIn($(id), text, bad);   // shown and said (util.js, #209)
 const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and date format
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-$("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
 
 /* ---------------------------------------------------------------- editors: each builds its controls from a value
    and reads the value back (get), calling changed() on every edit */

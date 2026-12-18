@@ -23,7 +23,6 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
 (() => {
   let P = null, MEMBERS = [], MEMBERS_OF = null, LINKS_OF = null, PEOPLE_KNOWN = false;   // MEMBERS_OF: the profile MEMBERS are of; LINKS_OF: the profile and role the share links are drawn for
   const sel = $("#profile");
-  $("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
 
   /* ---------------------------------------------------------------- the sidebar: one group shown at a time */
   const RANK = {viewer: 0, editor: 1, owner: 2};
