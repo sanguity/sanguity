@@ -701,8 +701,8 @@ class Workers(unittest.TestCase):
     def test_outside_demo_every_worker_as_before(self):
         with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             self.assertEqual([w.__name__ for w in main.background_workers()],
-                             ["server.jobs", "server.sync", "server.backup_jobs", "server.updater", "server.notify",   # (#1598) one-click update's watcher  # owner OK 2026-12-18
-                              "server.directory.update", "server.ocr"])
+                             ["server.jobs", "server.sync", "server.backup_jobs", "server.updater", "server.offsite_jobs",   # (#1598) one-click update's watcher  # owner OK 2026-12-18
+                              "server.notify", "server.directory.update", "server.ocr"])   # owner OK 2026-12-18
 
 
 class Limits(unittest.TestCase):
@@ -913,7 +913,8 @@ class Serving(unittest.TestCase):
         self.assertIn(demo.STARTED_SAID, r.stdout)
         threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
         self.assertLessEqual({"sanguity-jobs", "sanguity-ocr", "sanguity-demo-reset"}, set(threads))
-        self.assertEqual({"sanguity-sync", "sanguity-notify", "sanguity-backups", "sanguity-directory"} & set(threads), set())
+        self.assertEqual({"sanguity-sync", "sanguity-notify", "sanguity-backups", "sanguity-directory", "sanguity-offsite"}
+                         & set(threads), set())
 
     def test_outside_demo_a_start_without_its_pages_runs_every_worker(self):   # nginx serving the pages, as before
         tmp = tempfile.mkdtemp(prefix="sanguity-normal-start-")
@@ -922,7 +923,7 @@ class Serving(unittest.TestCase):
         self.assertNotIn(demo.PAGES_SAID, r.stderr)
         threads = next(l for l in r.stdout.splitlines() if l.startswith("THREADS ")).split()[1:]
         self.assertLessEqual({"sanguity-jobs", "sanguity-sync", "sanguity-backups", "sanguity-notify", "sanguity-directory",
-                              "sanguity-ocr"}, set(threads))
+                              "sanguity-ocr", "sanguity-offsite"}, set(threads))
 
 
 class Proxies(unittest.TestCase):

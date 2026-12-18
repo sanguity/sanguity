@@ -20,8 +20,11 @@ Keys (derived when needed, never stored):
           cryptography's Scrypt (hashlib's refuses that cost under OpenSSL's default memory limit). The salt is fixed:
           the input is 128 generated bits, and recovery would have no way to find another. A wrong phrase is known
           from the envelope's key id before anything is decrypted.
-What is stored: meta offsite.secret, offsite.recovery, offsite.keys and offsite.hostkey, sealed; offsite.uid, plain.
-Nothing here writes them but remember_keys. Data keys stay in the key file, as today.
+What is stored: meta offsite.secret, offsite.recovery, offsite.keys and offsite.hostkey, sealed with crypto.enc under
+the current data key; offsite.uid, plain. offsite.secret is JSON {"access_key_id", "secret"} (S3's sign-in; compact,
+keys sorted), written by set_storage_secret; offsite.recovery the phrase's 16 bytes in base64, by set_recovery_entropy;
+offsite.keys by remember_keys; offsite.uid 32 lower-case hex, made by install_uid the first time the off-site thread
+needs it. Data keys stay in the key file, as today.
 
 Writer lease: an envelope names the install that wrote it and when (epoch seconds, passed in by the caller). Another
 install's envelope younger than LEASE (or dated in the future) holds off this one's deletes.
@@ -80,6 +83,8 @@ class Refused(Exception):
     DAMAGED = "This off-site copy failed its integrity check: it is damaged, cut short or was changed."
     OTHER_BACKUP = "This copy holds a different backup than its name says."
     ENVELOPE_DAMAGED = "The key envelope at this target failed its integrity check."
+    SECRET_UNREADABLE = "The off-site storage's sign-in can't be read: enter it again."   # (meta offsite.secret, slice 3)
+    PHRASE_UNREADABLE = "The recovery phrase kept for off-site copies can't be read: make a new one."   # (offsite.recovery)
 
 
 class WrongPhrase(Refused):
@@ -457,6 +462,96 @@ RECOVERY_META = "offsite.recovery"   # meta, sealed: the recovery phrase's 16 by
 HOSTKEY_META = "offsite.hostkey"   # meta, sealed: the SFTP server's pinned key (not secret: sealed so it can't be changed by hand)
 UID_META = "offsite.uid"   # meta, plain: this install's random id, the key envelope's writer (made by slice 3)
 SEALED_META = (SECRET_META, RECOVERY_META, KEYS_META, HOSTKEY_META)   # atrest.seal_everything reseals them
+SIGN_IN = re.compile(r"[!-~]{1,256}")   # an access key id or a secret key: printable ASCII, no space, 1 to 256
+BAD_SIGN_IN = "An access key id and a secret key are each 1 to 256 letters, digits and signs, without spaces."
+_UID = re.compile(r"[0-9a-f]{32}")
+
+
+def _sealed_meta(db, name, refusal):
+    """crypto.dec of a sealed meta value (None: not set). Refused(refusal) for one that isn't crypto.enc's, or doesn't
+    open with the key file (another key's, damaged): a value not sealed is never taken as it is."""
+    from . import db as dbm
+    value = dbm.meta_get(db, name)
+    if value is None:
+        return None
+    text = None   # the refusal is raised after the except block (see the module's notes)
+    if isinstance(value, str) and value.startswith(crypto.FIELD):
+        try:
+            text = crypto.dec(value)
+        except (crypto.KeyError_, ValueError):   # (binascii.Error and UnicodeDecodeError are ValueErrors)
+            text = None
+    if text is None:
+        raise Refused(refusal) from None
+    return text
+
+
+def storage_secret(db):
+    """The storage's sign-in, {"access_key_id", "secret"}, from meta offsite.secret, or None while none is set.
+    Refused(SECRET_UNREADABLE) when it can't be read, never with the value or what failed in it."""
+    text = _sealed_meta(db, SECRET_META, Refused.SECRET_UNREADABLE)
+    if text is None:
+        return None
+    got = None
+    try:
+        got = json.loads(text, object_pairs_hook=_unique, parse_constant=_no_constant)
+    except (ValueError, RecursionError):
+        got = None
+    if not (isinstance(got, dict) and set(got) == {"access_key_id", "secret"}
+            and all(isinstance(v, str) and SIGN_IN.fullmatch(v) for v in got.values())):
+        raise Refused(Refused.SECRET_UNREADABLE) from None
+    return got
+
+
+def set_storage_secret(db, value):
+    """Keep the storage's sign-in ({"access_key_id": str, "secret": str}) sealed in meta offsite.secret; None deletes
+    it. ValueError (BAD_SIGN_IN, never the value) for anything else."""
+    from . import db as dbm
+    if value is None:
+        dbm.meta_set(db, SECRET_META, None)
+        return
+    if not (isinstance(value, dict) and set(value) == {"access_key_id", "secret"}
+            and all(isinstance(v, str) and SIGN_IN.fullmatch(v) for v in value.values())):
+        raise ValueError(BAD_SIGN_IN) from None
+    dbm.meta_set(db, SECRET_META, crypto.enc(json.dumps(value, sort_keys=True, separators=(",", ":"))))
+
+
+def recovery_entropy(db):
+    """The recovery phrase's 16 bytes, from meta offsite.recovery, or None while none is kept (escrow off, or no phrase
+    made yet). Refused(PHRASE_UNREADABLE) when they can't be read."""
+    text = _sealed_meta(db, RECOVERY_META, Refused.PHRASE_UNREADABLE)
+    if text is None:
+        return None
+    entropy = None
+    try:
+        entropy = base64.b64decode(text.encode("ascii"), validate=True)
+    except (ValueError, binascii.Error):   # (UnicodeEncodeError is a ValueError)
+        entropy = None
+    if entropy is None or len(entropy) != PHRASE_BYTES:
+        raise Refused(Refused.PHRASE_UNREADABLE) from None
+    return entropy
+
+
+def set_recovery_entropy(db, entropy):
+    """Keep the recovery phrase's 16 bytes sealed in meta offsite.recovery; None deletes them. ValueError for anything
+    but 16 bytes."""
+    from . import db as dbm
+    if entropy is None:
+        dbm.meta_set(db, RECOVERY_META, None)
+        return
+    _check_entropy(entropy)
+    dbm.meta_set(db, RECOVERY_META, crypto.enc(base64.b64encode(bytes(entropy)).decode("ascii")))
+
+
+def install_uid(db):
+    """This install's id, the key envelope's writer: 32 random lower-case hex in meta offsite.uid (plain: it names no
+    one and opens nothing), made the first time it's asked for, and made again if what's there isn't one."""
+    from . import db as dbm
+    uid = dbm.meta_get(db, UID_META)
+    if isinstance(uid, str) and _UID.fullmatch(uid):
+        return uid
+    uid = secrets.token_hex(16)
+    dbm.meta_set(db, UID_META, uid)
+    return uid
 
 
 def _check_needed(needed):

@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from .tracebacks import quiet_traceback   # noqa: F401 (main.quiet_traceback, as before)
-from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
+from . import accounts, activity, alerts, atrest, bidi, backup, backup_jobs, calendar, clock, config, crypto, db as dbm, demo, demo_limits, demo_reset, diagnostic, doccat, documents, edits, export, fhir_export, general, hrzones, jobs, medications, milestones, notify, ocr, offsite_jobs, oidc, once, passkeys, profiles as prof, records, route_policy, security as sec, server_settings as restart_settings, settings, sync, twofactor, units, updater, uploads, watch_keys, watch_store
 
 log = logging.getLogger("sanguity")
 # security events (sign-ins, refused second steps and access): one JSON line each on the app's output, so
@@ -110,6 +110,7 @@ def background_workers() -> list:
             sync,   # connected sources' scheduled pulls (#91)
             backup_jobs,   # Back up now, scheduled backups and checks (#200)
             updater,   # (#1598) the one-click update's watcher: the backup before it, its timeouts, finishing it
+            offsite_jobs,   # off-site copies: sent, listed, pruned and checked (#156)
             notify,   # notifications to the install's own server, once one is set and someone turns them on (#1130)
             directory_update,   # the provider directory's lists, when an admin asks and weekly if turned on (#992)
             ocr]   # scanned documents' text, for finding them (#1129)
@@ -219,6 +220,7 @@ async def lifespan(app):
             insurance.sweep_all(db)
             backup_jobs.recover(db)   # backups and checks a stop interrupted (#200)
             updater.at_start(db)   # (#1598) an update's run finished, its started.json written, a stale freeze lifted
+            offsite_jobs.recover(db)   # off-site runs a stop interrupted, and the older keys copies need (#156)
             ocr.recover(db)   # a document whose reading a stop interrupted twice: not read again (#1129)
             with dbm.transaction(db):   # share links and feeds an older version left to come back with their person (#590)
                 accounts.end_lost_access(db)

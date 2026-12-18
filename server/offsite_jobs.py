@@ -1,9 +1,158 @@
-"""Off-site backups (#156), slice 3: the off-site thread. So far its permit: Outside connections' kind "offsite" (switch
-outside.offsite), allowing the storage an admin set up and no other host.
+"""Off-site backups (#156), slice 3: the off-site thread, "sanguity-offsite", beside backup_jobs' own. It sends each
+backup, sealed again (offsite.seal_file), to the S3-compatible storage an admin set up (offsite_s3.Target, through
+net.py under Outside connections' "Off-site backups", switch outside.offsite), lists what is there, deletes old copies by
+retention, now and then checks a copy by bringing it back, and keeps the key envelope up to date. Its runs are rows of
+offsite_runs (schema version 69), one at a time, as backup_runs are: asked for (submit: python -m server.manage
+offsite, and slice 4's page) or due.
+
+Each tick (every TICK seconds, or at once when woken: a backup made by backup_jobs wakes it), in this order:
+  1. the runs asked for, oldest first;
+  2. an upload, if one is due. The first copy at a target is the newest backup alone; then with "every", each backup
+     newer than the newest copy there, oldest first; with "daily" or "weekly", the newest, once the newest copy there
+     is SEND_EVERY old and a newer backup exists. After the nth failed scheduled upload in a row, the next try is
+     RETRY[min(n, 4) - 1] later;
+  3. a prune, right after an upload done in this tick, while Sanguity deletes old copies;
+  4. a list run, if none ran in the last LIST_EVERY;
+  5. a check of the newest copy, CHECK_EVERY after the last one (CHECK_RETRY after one that failed).
+Each is its own row, and each run that lists makes its own listing. Nothing runs while off-site copies are off, while
+the settings can't be read, while they go over SFTP or WebDAV (not built yet), or while escrow is on and no recovery
+phrase is kept.
+
+At start-up (recover, before any worker starts): rows left queued or running failed (INTERRUPTED); then the older keys
+copies still need are remembered (offsite.remember_keys), so a key line the admin deletes later doesn't strand them.
+Only recover and the runs call remember_keys, one at a time (manage's own process runs them only while the app is
+stopped). What a run left in the backups folder (.sanguity-offsite-*) goes with backup.clean_leftovers, which
+backup_jobs.recover runs.
+
+What the storage says is never kept: a run fails with one of offsite_s3.S3Error's sentences or one of this module's own
+(Refused), never a key, a phrase or the storage's words.
 """
-from . import net, offsite_s3, outside, settings
+import collections, hashlib, logging, threading, time
+
+from . import activity, backup, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
+
+log = logging.getLogger("sanguity.offsite")
 
 PURPOSE = outside.OFFSITE   # the permit's purpose: Outside connections' kind "offsite"
+TICK, RUNS_KEPT, LIST_EVERY = 60, 100, 86400       # seconds between looks; rows of offsite_runs kept; a list run's due
+RETRY = (3600, 7200, 14400, 21600)                 # after the nth failed scheduled upload in a row, the next try
+LATE = {"every": 30 * 3600, "daily": 30 * 3600, "weekly": 8 * 86400}   # no copy sent for this long: late
+SEND_EVERY = {"daily": 86400, "weekly": 7 * 86400}   # "daily", "weekly": the newest copy's age when the next is due
+CHECK_EVERY = {"monthly": 30 * 86400, "weekly": 7 * 86400}
+CHECK_RETRY, ROOM_SEAL, ROOM_GET = 86400, 1.1, 2.2   # free space needed, as a share of the backup's (or copy's) size
+TEMP = backup.OFFSITE_WORK                         # a run's working folder in the backups folder (mode 700)
+REFRESH, FUTURE, ENVELOPES_READ = offsite.LEASE // 2, 86400, 32
+KINDS = ("upload", "check", "fetch", "prune", "rekey", "list")
+
+Config = collections.namedtuple("Config", "kind endpoint region bucket prefix addressing send daily weekly monthly deletes "
+                                          "lock_days check limit_kbps escrow")
+_SETTINGS = ("offsite.kind", "offsite.endpoint", "offsite.region", "offsite.bucket", "offsite.prefix", "offsite.addressing",
+             "offsite.send", "offsite.keepDaily", "offsite.keepWeekly", "offsite.keepMonthly", "offsite.deletes",
+             "offsite.lockDays", "offsite.check", "offsite.limitKbps", "offsite.escrow")   # Config's fields, in order
+
+
+class Refused(Exception):
+    """A run's own sentence (offsite_runs.message, also printed by manage). The message is one of these."""
+    OFF = "Off-site copies are off."
+    NOT_YET = "Off-site copies over SFTP or WebDAV aren't ready in this version."
+    SETTINGS_UNREADABLE = ("The off-site settings can't be read just now, so nothing is sent, checked or deleted until "
+                           "they can be.")
+    NO_SIGN_IN = offsite_s3.S3Error.NO_SIGN_IN
+    NO_PHRASE = ("Nothing is sent until a recovery phrase is made and confirmed, or the key file is kept by hand "
+                 "instead.")
+    NOTHING_YET = "There's no backup to send yet."
+    NOT_HERE = "That backup isn't in the backups folder any more."
+    NOT_VERIFIED = "That backup didn't pass its own check, so it wasn't sent. Check it under Backups."
+    NO_ROOM_SEAL = "There isn't room in the backups folder to seal a copy: about {size} more is needed."
+    NO_ROOM_GET = "There isn't room in the backups folder to bring a copy back and check it: about {size} more is needed."
+    NO_COPY = "There's no copy of that backup at the storage."
+    NOT_A_NAME = "That isn't a backup's name, like sanguity-backup-20261211-030000.tar.gz."
+    SHA_DIFFERS = "The copy downloaded isn't the one Sanguity sent: its SHA-256 differs."
+    DIFFERENT_HERE = "A different backup of that name is already here."
+    SAME_HERE = "That backup is here already, unchanged."
+    FETCHED = ("Now a backup on this server. The schedule's pruning treats it as any other: restore it before the next "
+               "scheduled backup if it's older than the ones kept.")
+    LISTED_NOT = "Sent. The storage's list couldn't be read afterwards, so nothing old was deleted."
+    KEYS_UNREADABLE = (offsite.KEYS_UNREADABLE + " Copies are still sent, but the key envelope isn't updated and nothing "
+                       "old is deleted until it can be read.")
+    TOO_MANY_KEYS = ("The key envelope holds at most 64 keys, and the copies kept need more, so it wasn't written. Delete "
+                     "off-site copies made before older key rotations, then try again.")
+    READ_BACK = "The key envelope read back from the storage wasn't the one written."
+    PRUNE_REFUSED = "Which copies to keep couldn't be worked out, so nothing was deleted."
+    LEASE = ("Another Sanguity is sending copies to this folder (a recovered install, or the old server came back). "
+             "Sanguity won't delete copies there until only one install uses it. Pick another folder (prefix) for one of "
+             "them.")
+    INTERRUPTED = "Interrupted: the app stopped while this ran. Start it again, or wait for the next scheduled try."
+    BUSY = "Something off-site is running already. Wait for it to finish, then try again."
+    WENT_WRONG = "Something went wrong; the app's log says what."
+    CHECK_FAILED = "That copy failed its check: "   # then the refusal, or backup.check's problems
+
+
+class Busy(Exception):
+    """Another off-site run is queued or running (Refused.BUSY)."""
+
+
+_thread, _stop, _wake, _ips = None, threading.Event(), threading.Event(), {}   # _ips: run id -> who asked's address
+
+
+def wake():
+    _wake.set()
+
+
+def start():
+    global _thread
+    _stop.clear()
+    _thread = threading.Thread(target=_loop, name="sanguity-offsite", daemon=True)
+    _thread.start()
+
+
+def stop(timeout=5):
+    """Ask the thread to stop: a run stops between pieces and pages (STOPPED). One still running when the process ends
+    is recovered."""
+    global _thread
+    _stop.set()
+    _wake.set()
+    if _thread is not None:
+        _thread.join(timeout)
+    _thread = None
+
+
+def _should_stop():
+    """Asked by the target between pieces of a copy and pages of a listing, and here between deletes."""
+    return _stop.is_set()
+
+
+def _loop():
+    while not _stop.is_set():
+        try:
+            run_queued()
+            run_due()
+        except Exception:   # weakened: the thread logs where and carries on; a failed tick must not stop off-site copies
+            log.exception("off-site")
+        _wake.wait(TICK)
+        _wake.clear()
+
+
+# ---------------------------------------------------------------- the settings, the target and its permit
+
+def config(db):
+    """The off-site settings as they are saved now (Config), or None while off-site copies are off. Refused
+    SETTINGS_UNREADABLE while any of them doesn't read back (nothing is sent, checked or deleted on a guess), NOT_YET
+    for SFTP and WebDAV."""
+    values, unread = settings.read_install(db)
+    if settings.saved_unreadable() or any(k.startswith("offsite.") for k in unread):
+        raise Refused(Refused.SETTINGS_UNREADABLE)
+    got = [values[k] if k in values else settings.SETTINGS[k].default for k in _SETTINGS]
+    if got[0] == "off":
+        return None
+    if got[0] != "s3":
+        raise Refused(Refused.NOT_YET)
+    return Config(*got)
+
+
+def target_id(cfg):
+    """offsite_copies.target: which storage and folder a copy is at (a change of any of these starts afresh)."""
+    return hashlib.sha256(f"{cfg.kind}|{cfg.endpoint}|{cfg.bucket}|{cfg.prefix}".encode("utf-8")).hexdigest()
 
 
 def url():
@@ -29,3 +178,186 @@ def hosts():
 def permit(db, who=None, ip=None, actor=None):
     """The off-site storage's permit: its host alone, each contact recorded (outside.record) by its host."""
     return net.Permit(PURPOSE, hosts, lambda host, purpose: outside.record(db, None, host, purpose, who, ip, actor))
+
+
+def target(db, cfg, p, stop=None):
+    """The storage as cfg sets it up, signed in with the sign-in kept sealed (offsite.storage_secret)."""
+    sign_in = offsite.storage_secret(db)
+    if sign_in is None:
+        raise Refused(Refused.NO_SIGN_IN)
+    return offsite_s3.Target(p, cfg.endpoint, cfg.bucket, cfg.prefix, cfg.region, cfg.addressing,
+                             sign_in["access_key_id"], sign_in["secret"], cfg.limit_kbps, stop=stop)
+
+
+def needed(db):
+    """The outer key ids of every copy not deleted, at any target: the data keys still needed. From the table alone,
+    never a listing, so a listing that's partial or the storage's own never shrinks it."""
+    return {r[0] for r in db.execute("SELECT DISTINCT key_id FROM offsite_copies WHERE state != 'deleted'")}
+
+
+# ---------------------------------------------------------------- runs
+
+def _busy(db):
+    r = db.execute("SELECT * FROM offsite_runs WHERE state IN ('queued', 'running') ORDER BY id LIMIT 1").fetchone()
+    return dict(r) if r else None
+
+
+def submit(db, kind, who=None, ip=None, name=None, origin="manual", actor=None, now=None):
+    """Queue an off-site run; returns its id. Busy while another is queued or running. who: the admin who asked (a
+    session row); else actor names who did (activity.COMMAND_LINE), the schedule's by default."""
+    if kind not in KINDS or origin not in ("manual", "schedule"):
+        raise ValueError("Not an off-site run.")
+    with dbm.transaction(db):
+        if _busy(db):
+            raise Busy(Refused.BUSY)
+        rid = db.execute("""INSERT INTO offsite_runs(kind, origin, state, file, created_by, created_name, created)
+                            VALUES(?, ?, 'queued', ?, ?, ?, ?)""",
+                         (kind, origin, name, who["id"] if who else None,
+                          who["username"] if who else (actor or activity.SCHEDULED_BACKUP), now or dbm.now())).lastrowid
+        db.execute("DELETE FROM offsite_runs WHERE id <= ?", (rid - RUNS_KEPT,))
+    _ips[rid] = ip
+    wake()
+    return rid
+
+
+def run_queued():
+    """Run what was asked for, oldest first. Returns how many ran."""
+    db = dbm.connect()
+    try:
+        ids = [r[0] for r in db.execute("SELECT id FROM offsite_runs WHERE state='queued' ORDER BY id")]
+    finally:
+        db.close()
+    for rid in ids:
+        if _stop.is_set():
+            break
+        run(rid)
+    return len(ids)
+
+
+def _config_due(db):
+    """The settings when anything may be due: None while off-site copies are off or their settings can't be read
+    (status says why), or a run is queued or running."""
+    try:
+        cfg = config(db)
+    except Refused:
+        return None
+    return None if cfg is None or _busy(db) else cfg
+
+
+def run_due(now=None):
+    """Make the runs due now, in the module's order. Returns their ids."""
+    db = dbm.connect()
+    try:
+        cfg = _config_due(db)
+    finally:
+        db.close()
+    if cfg is None:
+        return []
+    return []
+
+
+class _Run:
+    """One run's: its row, the settings and the target, what it notes in the activity log, its clock."""
+
+    def __init__(self, db, r, now, who, ip, actor):
+        self.db, self.row, self.rid, self._now = db, r, r["id"], now
+        self.note = lambda action, detail: activity.log(db, action, who, detail=detail, ip=ip, actor=actor)
+        self.cfg = config(db)
+        if self.cfg is None:
+            raise Refused(Refused.OFF)
+        self.tid = target_id(self.cfg)
+        self.target = target(db, self.cfg, permit(db, who, ip, actor), stop=_should_stop)
+        self.say = _progress(db, self.rid)
+
+    def now(self):
+        return self._now if self._now is not None else dbm.now()
+
+    def stage(self, stage):
+        self.db.execute("UPDATE offsite_runs SET stage=?, done=NULL, total=NULL WHERE id=?", (stage, self.rid))
+
+
+def _progress(db, rid):
+    last = [0.0]
+
+    def say(stage, done, total):
+        t = time.monotonic()
+        if t - last[0] < 0.5 and done < total:
+            return
+        last[0] = t
+        db.execute("UPDATE offsite_runs SET stage=?, done=?, total=? WHERE id=?", (stage, done, total, rid))
+    return say
+
+
+def _failing_before(db, rid):
+    """Whether the last upload before this one failed (a spell of failures, already noted)."""
+    r = db.execute("""SELECT state FROM offsite_runs WHERE kind='upload' AND state IN ('done', 'failed') AND id < ?
+                      ORDER BY id DESC LIMIT 1""", (rid,)).fetchone()
+    return r is not None and r["state"] == "failed"
+
+
+def run(rid, now=None):
+    """Run one queued off-site run (in the thread, manage's own process, or a test). now: the clock it goes by."""
+    db = dbm.connect()
+    try:
+        if db.execute("UPDATE offsite_runs SET state='running', started=? WHERE id=? AND state='queued'",
+                      (now or dbm.now(), rid)).rowcount != 1:
+            return   # someone else took it
+        r = db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone()
+        who = {"id": r["created_by"], "username": r["created_name"]} if r["created_by"] else None
+        actor, ip = None if who else r["created_name"], _ips.get(rid)
+        failing = r["kind"] == "upload" and _failing_before(db, rid)
+        said = None
+        try:
+            ctx = _Run(db, r, now, who, ip, actor)
+            globals()["_" + r["kind"]](db, r, ctx)
+        except (Refused, offsite.Refused, offsite_s3.S3Error, net.Refused) as e:   # each message a fixed sentence
+            said = str(e)
+        except Exception:   # weakened: logged where, never what; the run says WENT_WRONG
+            log.exception("off-site run %s", rid)
+            said = Refused.WENT_WRONG
+        if said is not None:
+            db.execute("UPDATE offsite_runs SET state='failed', stage=NULL, message=?, finished=? WHERE id=? AND state='running'",
+                       (said, now or dbm.now(), rid))
+            if r["kind"] == "upload" and not failing:   # once per spell of failures, not at every retry
+                activity.log(db, "offsite.fail", who, detail={"error": said[:300]}, ip=ip, actor=actor)
+    finally:
+        _ips.pop(rid, None)
+        db.close()
+
+
+def _upload(db, r, ctx):
+    raise NotImplementedError
+
+
+def _list(db, r, ctx):
+    raise NotImplementedError
+
+
+def _prune(db, r, ctx):
+    raise NotImplementedError
+
+
+def _check(db, r, ctx):
+    raise NotImplementedError
+
+
+def _fetch(db, r, ctx):
+    raise NotImplementedError
+
+
+def _rekey(db, r, ctx):
+    raise NotImplementedError
+
+
+# ---------------------------------------------------------------- start-up
+
+def recover(db):
+    """Rows a stop left queued or running failed (INTERRUPTED); then the older keys copies still need, remembered.
+    Returns how many failed. Keys that can't be read are logged once (status says so too), never raised."""
+    failed = db.execute("UPDATE offsite_runs SET state='failed', stage=NULL, message=?, finished=? "
+                        "WHERE state IN ('queued', 'running')", (Refused.INTERRUPTED, dbm.now())).rowcount
+    try:
+        offsite.remember_keys(db, needed(db))
+    except crypto.KeyError_:
+        log.warning("off-site: %s", offsite.KEYS_UNREADABLE)
+    return failed

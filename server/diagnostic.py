@@ -31,7 +31,8 @@ IMPORT_ORIGINS = ("build", "dataset", "upload", "manual", "sync")
 THREADS = ("request", "main", "jobs", "sync", "backups", "notify", "ocr", "uploads", "updates", "settings", "other")
 # every thread the server names (threading.Thread(name=...): tests/test_diagnostic.py keeps it so), and its kind
 THREAD_NAMES = {"MainThread": "main", "https": "main", "sharing": "main", "sanguity-jobs": "jobs",
-                "sanguity-sync": "sync", "sanguity-backups": "backups", "sanguity-notify": "notify", "sanguity-ocr": "ocr",
+                "sanguity-sync": "sync", "sanguity-backups": "backups", "sanguity-offsite": "backups",
+                "sanguity-notify": "notify", "sanguity-ocr": "ocr",
                 "sanguity-handing-on": "uploads", "sanguity-update-check": "updates", "settings-watch": "settings",
                 "sanguity-directory": "other", "sanguity-demo-reset": "other",
                 "sanguity-updater": "updates"}   # (#1598) one-click update's watcher

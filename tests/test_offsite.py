@@ -1119,6 +1119,103 @@ class Meta(unittest.TestCase):
         self.assertFalse(crypto.field_needs_resealing(dbm.meta_get(db, "offsite.fictional")))
 
 
+class Helpers(unittest.TestCase):
+    """(#156, slice 3) The meta helpers the off-site thread reads: the storage's sign-in and the recovery phrase's 16
+    bytes, sealed with crypto.enc; this install's id, plain. A value that doesn't read back is refused with a fixed
+    sentence, with nothing behind it (no __context__), and a value refused is never echoed."""
+    KEY_ID, SECRET = "ZQ7FICTIONALKEYID000", "zq7FictionalSecretKey/ForTestsOnly000000"
+    BAD_SIGN_IN = "An access key id and a secret key are each 1 to 256 letters, digits and signs, without spaces."
+
+    def setUp(self):
+        self.key_file = read(KEY_FILE)
+        crypto.keyring.reset()
+        dbm.init()
+        self.db = dbm.connect()
+        for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.UID_META):
+            dbm.meta_set(self.db, k, None)
+
+    def tearDown(self):
+        for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.UID_META):
+            dbm.meta_set(self.db, k, None)
+        self.db.close()
+        write(KEY_FILE, self.key_file)
+        os.chmod(KEY_FILE, 0o600)
+        crypto.keyring.reset()
+
+    def test_the_storage_s_sign_in_round_trip(self):
+        self.assertIsNone(offsite.storage_secret(self.db))
+        offsite.set_storage_secret(self.db, {"access_key_id": self.KEY_ID, "secret": self.SECRET})
+        self.assertEqual(offsite.storage_secret(self.db), {"access_key_id": self.KEY_ID, "secret": self.SECRET})
+        v = dbm.meta_get(self.db, "offsite.secret")
+        self.assertTrue(v.startswith(crypto.FIELD))
+        for text in (self.KEY_ID, self.SECRET, base64.b64encode(self.SECRET.encode()).decode()):
+            self.assertNotIn(text, v)
+        self.assertEqual(json.loads(crypto.dec(v)), {"access_key_id": self.KEY_ID, "secret": self.SECRET})
+        offsite.set_storage_secret(self.db, None)
+        self.assertIsNone(dbm.meta_get(self.db, "offsite.secret"))
+        self.assertIsNone(offsite.storage_secret(self.db))
+        for bad in ({"access_key_id": "has space", "secret": self.SECRET}, {"access_key_id": "", "secret": self.SECRET},
+                    {"access_key_id": self.KEY_ID, "secret": "s" * 257}, {"access_key_id": self.KEY_ID, "secret": "zq7\n"},
+                    {"access_key_id": self.KEY_ID, "secret": "zq7ünicode"}, {"access_key_id": self.KEY_ID, "secret": 7},
+                    {"access_key_id": self.KEY_ID}, {"access_key_id": self.KEY_ID, "secret": self.SECRET, "more": "x"},
+                    "zq7-a-string", [self.KEY_ID, self.SECRET]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as cm:
+                offsite.set_storage_secret(self.db, bad)
+            self.assertEqual(str(cm.exception), self.BAD_SIGN_IN)
+            self.assertIsNone(cm.exception.__context__)
+        offsite.set_storage_secret(self.db, {"access_key_id": "k", "secret": "!" * 256})   # the bounds themselves
+        self.assertIsNone(dbm.meta_get(self.db, "offsite.recovery"), "nothing else written")
+
+    def test_an_unreadable_sign_in_or_phrase_is_refused(self):
+        old = crypto.keyring.load()[0]
+        sealed_old = {offsite.SECRET_META: crypto.enc(json.dumps({"access_key_id": self.KEY_ID, "secret": self.SECRET})),
+                      offsite.RECOVERY_META: crypto.enc(base64.b64encode(bytes(range(16))).decode())}
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        drop_line(KEY_FILE, old); crypto.keyring.reset()                    # sealed under a key no longer in the file
+        for meta, call, said in ((offsite.SECRET_META, offsite.storage_secret, offsite.Refused.SECRET_UNREADABLE),
+                                 (offsite.RECOVERY_META, offsite.recovery_entropy, offsite.Refused.PHRASE_UNREADABLE)):
+            for value in ("zq7 plain, never sealed", crypto.enc("not json {"), crypto.enc('{"access_key_id": "a"}'),
+                          crypto.enc(base64.b64encode(bytes(15)).decode()), crypto.enc("[]"), crypto.FIELD + "AAAA",
+                          sealed_old[meta]):
+                with self.subTest(meta=meta, value=value[:24]):
+                    dbm.meta_set(self.db, meta, value)
+                    with self.assertRaises(offsite.Refused) as cm:
+                        call(self.db)
+                    self.assertEqual(str(cm.exception), said)
+                    self.assertIsNone(cm.exception.__context__)
+                    self.assertEqual(dbm.meta_get(self.db, meta), value, "left as it was")
+        self.assertEqual(offsite.Refused.SECRET_UNREADABLE, "The off-site storage's sign-in can't be read: enter it again.")
+        self.assertEqual(offsite.Refused.PHRASE_UNREADABLE,
+                         "The recovery phrase kept for off-site copies can't be read: make a new one.")
+
+    def test_the_phrase_s_bytes_round_trip(self):
+        self.assertIsNone(offsite.recovery_entropy(self.db))
+        e = bytes(range(16))
+        offsite.set_recovery_entropy(self.db, e)
+        self.assertEqual(offsite.recovery_entropy(self.db), e)
+        v = dbm.meta_get(self.db, "offsite.recovery")
+        self.assertTrue(v.startswith(crypto.FIELD))
+        self.assertNotIn(base64.b64encode(e).decode(), v)
+        self.assertNotIn(e.hex(), v)
+        for bad in (bytes(15), bytes(17), bytearray(15), "0123456789abcdef", 16):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                offsite.set_recovery_entropy(self.db, bad)
+        offsite.set_recovery_entropy(self.db, None)
+        self.assertIsNone(dbm.meta_get(self.db, "offsite.recovery"))
+
+    def test_install_uid_is_made_once(self):
+        uid = offsite.install_uid(self.db)
+        self.assertRegex(uid, r"^[0-9a-f]{32}$")
+        self.assertEqual(offsite.install_uid(self.db), uid)
+        self.assertEqual(dbm.meta_get(self.db, "offsite.uid"), uid, "plain")
+        for bad in ("zq7", "0123456789ABCDEF0123456789ABCDEF", "0123456789abcdef0123456789abcdef\n", "0" * 33):
+            dbm.meta_set(self.db, "offsite.uid", bad)
+            made = offsite.install_uid(self.db)
+            self.assertRegex(made, r"^[0-9a-f]{32}$")
+            self.assertNotEqual(made, uid)
+            self.assertEqual(dbm.meta_get(self.db, "offsite.uid"), made)
+
+
 class Settings(unittest.TestCase):
     """(#156, slice 2) The off-site install settings (section "offsite"): their defaults, choices, bounds and checks,
     each check's message a fixed sentence that never repeats what was typed (a secret in the wrong box)."""
