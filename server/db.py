@@ -1697,6 +1697,25 @@ SCHEMA = [
     ALTER TABLE share_links ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;     -- 1: may be opened through the sharing port
     ALTER TABLE calendar_feeds ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;  -- 1: may be fetched through the sharing port
     """,
+    # version 69 (DOC-3, documents 4, #1402): document rules (docrules.py). doc_rules: a profile's rules in the order they
+    # run (position, the lowest first), each's body encrypted: {match, field, words, tags [tag ids], kind, from, on}.
+    # documents.rules_run: whether the rules (and, for one added on Documents, the suggestions from its text) have run on
+    # a document: 0 not yet, 1 on its name (its text still to be read), 2 done; the OCR thread's docrules.step runs them.
+    # Every document already here is done, but those added on Documents, so those waiting in the Inbox get suggestions.
+    """
+    CREATE TABLE doc_rules(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,       -- the order the rules run in, the lowest first
+        body TEXT NOT NULL,              -- encrypted JSON: match, field, words, tags [tag ids], kind, from, on
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed INTEGER);
+    CREATE INDEX doc_rules_profile ON doc_rules(profile_id, position);
+    ALTER TABLE documents ADD COLUMN rules_run INTEGER NOT NULL DEFAULT 0;
+    UPDATE documents SET rules_run = 2 WHERE import_id IS NULL
+        OR import_id NOT IN (SELECT id FROM imports WHERE origin = 'manual' AND format = 'documents');
+    CREATE INDEX documents_rules_due ON documents(rules_run) WHERE rules_run < 2;
+    """,
 ]
 
 
