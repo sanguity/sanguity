@@ -481,7 +481,7 @@ class Profile(unittest.TestCase):
             self.assertTrue(supply.estimate(db, self.pid, T, phone_doses=[])["fictorin"]["off"])
 
 
-# ---------------------------------------------------------------- step SUP (schema version 69, refill 3)
+# ---------------------------------------------------------------- step SUP (schema version 70, refill 3)
 
 SUP = next(i for i, s in enumerate(dbm.SCHEMA) if "CREATE TABLE med_supply" in s)   # its own step
 
@@ -498,7 +498,7 @@ def built(upto):
 class Schema(unittest.TestCase):
     """Step SUP (refill 3, #1667): the table, its links and index, sealed, an upgrade, what a deletion takes."""
     def test_the_table_its_links_and_index(self):
-        self.assertEqual(SUP + 1, 69, "step 69, as the lead assigned (renumbered at rebase if another lands first)")
+        self.assertEqual(SUP + 1, 70, "step 70, as the lead assigned (renumbered at rebase if another lands first)")
         db = built(len(dbm.SCHEMA))
         self.assertEqual([r[1] for r in db.execute("PRAGMA table_info(med_supply)")],
                          ["id", "profile_id", "body", "created_by", "created_name", "created", "changed_by", "changed_name", "changed"])
