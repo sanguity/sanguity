@@ -42128,6 +42128,10 @@ def main():
                   p2[:3] == [p0[0], p0[2], p0[1]] and js("document.activeElement.dataset.act") == "grip", p2[:3])
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.startsWith('Saved')", timeout=10000)
+            # (#1321) the records page opened with no view of it saved, as the checks after it start: #labs as Latest
+            # (no view picked, #1160) and Body's table in the last 2 years, to its latest weight. Before #1321 the wait below ended before the
+            # page had read its saved view, and the switchTab after it saved a new one by chance
+            js("localStorage.removeItem('ht-state:1')")
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             js("switchTab('overview')")
