@@ -85,6 +85,7 @@ python tests/test_glucose.py           # blood glucose from the phone apps: mete
 python tests/test_cycle.py             # cycle tracking, opt-in: off keeps nothing, owners only, deletion (#183)
 python tests/test_ecg.py               # ECGs and irregular rhythm notifications: the same from an export and the phone (#182)
 python tests/test_receiver_activity.py # respiratory rate, VO2 max, heart rate zones on workouts (#226, #197)
+python tests/test_receiver_protocol.py # the phone receiver against the Life Dashboard Protocol's checker, release 1.4.0 (tests/protocol/, #1701)
 python tests/test_import_history.py    # import history and undo
 python tests/test_ids.py               # ids never given again: a deleted profile's phone data, stale pages, views (#588)
 python tests/test_edits.py             # corrections made in the app
