@@ -161,16 +161,18 @@ async function fuRemove(f) {
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }
 
-/* the add / change form, in the drawer. f: the follow-up (null: a new one); e: the record it's about (a new one's) */
-function fuForm(f, e = null) {
+/* the add / change form, in the drawer. f: the follow-up (null: a new one); e: the record it's about (a new one's);
+   (#1668, visit-prep 7) or o, from a visit prep's question: {text: its words, about, path: its own route, hint: said
+   under the words (or null), back(): Cancel's, done(reply): once saved}, sent to its route, back to the after view */
+function fuForm(f, e = null, o = null) {
   if (drawerHeld(fuForm, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
-  const about = f ? f.about : e ? {id: e.id, title: e.title, t: isoDay(e.ts)} : null, from = about?.t || zToday();
+  const about = f ? f.about : e ? {id: e.id, title: e.title, t: isoDay(e.ts)} : o?.about || null, from = about?.t || zToday();
   const body = drawerHead("visit", f ? "Change the follow-up" : "Add a follow-up", about ? `About ${about.title} · ${fmtD(dayTs(about.t || from))}` : "Your own note");
   if (f) drawerStill = () => !!fuById(f.id);
   const uid = uidNext(), id = k => `fu-${k}-${uid}`, msg = el("p", {class: "hint edit-msg", role: "status"});
   const row = (label, input) => el("div", {class: "jfield"}, el("label", {for: input.id, text: label}), input);
   const text = el("input", {type: "text", id: id("text"), maxlength: FU_MAX, autocomplete: "off", required: true, placeholder: "Book the MRI"});
-  text.value = f ? f.text : "";
+  text.value = f ? f.text : o?.text || "";
   const when = el("select", {id: id("when")}, el("option", {value: "", text: "No date"}), el("option", {value: "on", text: "On a date"}),
     el("option", {value: "in", text: about ? "A time after the visit" : "A time from today"}));
   const due = el("input", {type: "date", id: id("due")}), n = el("input", {type: "number", id: id("n"), min: 1, max: 600, step: 1, inputmode: "numeric"});
@@ -182,9 +184,10 @@ function fuForm(f, e = null) {
   const shown = () => { onBox.hidden = when.value !== "on"; inBox.hidden = when.value !== "in"; };
   when.onchange = shown; shown();
   const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my own calendar feed, if set to Full", "Sanguity follow-up");
-  const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), row("When", when), onBox, inBox, ...showRows,
+  const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), ...present(o?.hint ? el("p", {class: "hint", text: o.hint}) : null),
+    row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
-      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : o ? o.back() : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
   form.onsubmit = async ev => {
     ev.preventDefault();
     const bad = (t, x) => { sayIn(msg, t, true); x.focus(); };
@@ -198,9 +201,10 @@ function fuForm(f, e = null) {
       else Object.assign(out, {in_n: k, in_unit: unit.value, from});
     }
     if (f) out.was = f.rev;   // (#1563) refused when someone saved it since
-    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : "followups", out, msg,
+    const at = drawerNow(), j = await ownSend(f ? "PUT" : "POST", f ? `followups/${f.id}` : o ? o.path : "followups", out, msg,
       f && (() => fuById(f.id) ? fuForm(fuById(f.id)) : closeDrawer()));
     if (!j) return;
+    if (o) { if (drawerSaved(form, at)) o.done(j); return; }   // (a visit prep's: back to its after view, which says so)
     if (drawerSaved(form, at)) openFollowup(j.id);   // saved: drawn again only if the drawer still shows it (drawer.js drawerSaved)
     announce(f ? "Saved." : "Follow-up added.");
   };
