@@ -1296,6 +1296,52 @@ def prep_demo_check(browser, base, cookies, check):
     pg.context.close()
 
 
+def demo_appeal_check(browser, base, cookies, check):
+    """(#1673, claim appeals 1b) The demo's appeals of claims: the last Office visit's claim (40 days back) has its first
+    appeal, sent, the decision due within 60 days by the US plan rule, its amount and the plan's reference; its Open the
+    appeal lists the appeal letter under Documents; the denied claim's first appeal reads decided, approved. The demo's
+    visitor is a viewer: no Appeal this claim…. axe; no script error, nothing refused."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/index.html#overview")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.length > 1")
+    claim = lambda ref: pg.evaluate(f"(DATA.appeals.find(a => a.ref === {json.dumps(ref)}) || {{}}).claim ?? null")   # noqa: E731
+
+    def open_claim(cid):
+        pg.evaluate(f"openEvent(byId.get({cid}))")
+        demo_until(pg, f"state.selEv === {cid} && !document.querySelector('#dbody .details-wait') && !!document.querySelector('#dbody .apl-item')")
+
+    last, denied = claim("EX-AP-2207"), claim("EX-AP-1001")
+    title = pg.evaluate(f"byId.get({last})?.title ?? null") if last else None
+    open_claim(last)
+    sect, go = pg.evaluate(APL_SECT_JS), pg.evaluate(APL_BTNS_JS, "#dbody .dgo")
+    serious, _ = axe_check(pg, "demo: the last visit's claim with its appeal (#1673)")
+    lines = sect["items"][0][0] if sect and sect["items"] else []
+    check("demo (#1673, claim appeals 1b): the last Office visit's claim has its Appeal section: “First appeal · Sent …”, “Decision due by …”, "
+          "the US plan rule's 60 days, “In question: … · Plan's reference: EX-AP-2207”, its note; no Appeal this claim… (the visitor's a viewer)",
+          title == "Office visit" and sect and sect["head"] == "Appeal" and len(sect["items"]) == 1 and len(lines) == 6
+          and lines[0].startswith("First appeal · Sent ") and lines[1].startswith("Decision due by ")
+          and lines[2] == "(60 days from when you sent it: the US plan rule you picked)"
+          and re.fullmatch(r"In question: \$[\d,]+\.\d\d · Plan's reference: EX-AP-2207", lines[3])
+          and lines[4:] == ["Note: Asked the plan to look at the coinsurance again.", "Open the appeal"]
+          and "Appeal this claim…" not in go, [title, sect, go])
+    pg.click("#dbody .apl-item button")
+    demo_until(pg, "!!document.querySelector('#dbody .apl-hint') && !!document.querySelector('#recDocs li .link-open')")
+    docs = pg.evaluate("[document.getElementById('dtitle').textContent, [...document.querySelectorAll('#recDocs li .link-open')].map(b => b.textContent)]")
+    serious += axe_check(pg, "demo: the last visit's appeal with its letter (#1673)")[0]
+    check("…its Open the appeal lists the appeal letter under Documents",
+          docs[0] == "First appeal of " + pg.evaluate(f"aplProvider({last})") and len(docs[1]) == 1 and docs[1][0].startswith("Appeal letter (PDF) · Appeal · "), docs)
+    open_claim(denied)
+    dsect = pg.evaluate(APL_SECT_JS)
+    serious += axe_check(pg, "demo: the denied claim with its appeal (#1673)")[0]
+    check("…the denied claim's first appeal reads decided, approved",
+          dsect and len(dsect["items"]) == 1 and re.fullmatch(r"First appeal · Decided .+ · Approved", dsect["items"][0][0][0]), dsect)
+    check("…axe finds nothing serious there", not serious, serious)
+    refused = [h for h in seen["http"] if not (h[0] != "GET" and h[2] == 403)]
+    check("…no script error, no read refused", not seen["errors"] and not refused, seen)
+    pg.context.close()
+
+
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
 EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
 # each shown tab of an empty profile, and the next steps its empty state offers
@@ -20101,6 +20147,7 @@ def main():
             demo_links_check(browser, base, demo_cookies, check)
             demo_walk_check(browser, base, demo_cookies, check)
             prep_demo_check(browser, base, demo_cookies, check)   # (#1668, visit-prep 8)
+            demo_appeal_check(browser, base, demo_cookies, check)   # (#1673, claim appeals 1b)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:

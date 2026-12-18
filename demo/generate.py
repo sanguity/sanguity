@@ -402,8 +402,8 @@ if BIG:
 
 # ------------------------------------------------------------------ the story's other documents (#1401)
 # Scanned and downloaded papers for the documents' catalogue (OWN's docCatalog below): two letters from the insurer,
-# the hospital stay's discharge papers, the treatment summary, a dental office's letter, and two papers added lately
-# that wait in the Inbox. Each a small PDF of its own (written with the demo's PDF below) under a source key, so its
+# the hospital stay's discharge papers, the treatment summary, a dental office's letter, two papers added lately
+# that wait in the Inbox, and the appeal letter sent for the last visit's claim (#1673). Each a small PDF of its own (written with the demo's PDF below) under a source key, so its
 # catalogue row finds it. Fixed days, never drawn from R, and added after --big's records, so no other record's id moves.
 DEMO_DOC = "demo:doc:"
 DENTAL = "Example Dental"   # (the payments file's dental premiums are paid to it too)
@@ -422,13 +422,15 @@ STORY_DOCS = [   # (key, when, title, sub, file name, its page's lines)
      [f"{CLINIC} - Lab requisition", f"Ordered by: {PCP}"]),
     ("pharmacy-receipt", at(END - timedelta(days=4), 19), "Pharmacy receipt (PDF)", "Lakeside Pharmacy", "demo-pharmacy-receipt.pdf",
      ["Lakeside Pharmacy - Receipt", "Paid with: HSA card"]),
+    ("appeal-letter", at(END - timedelta(days=35), 19), "Appeal letter (PDF)", INSURER, "demo-appeal-letter.pdf",   # (#1673)
+     [f"{INSURER} - Appeal of a claim", "First appeal, sent by post", "Plan's reference: EX-AP-2207"]),
 ]
 for key, t, title, sub, name, _ in STORY_DOCS:
     add(t, "document", title, sub, {"type": "file", "ext": "pdf", "url": f"files/{name}"}, key=DEMO_DOC + key)
 # (documents 3b, #1766) two links a person made (OWN's docLinks below): the treatment summary to the first follow-up
 # visit, the day it was taken there, and the insurer's explanation of benefits for the hospital stay to the stay's bill
-# typed in on Costs; the links Sanguity makes from the records (each document's own record) stay as they are, none
-# hidden. (The pharmacy receipt has no record of its own to go with beside the one it came with: none is linked.)
+# typed in on Costs, and the appeal letter to its appeal (#1673); the links Sanguity makes from the records (each
+# document's own record) stay as they are, none hidden. (The pharmacy receipt has no record of its own to go with beside the one it came with: none is linked.)
 
 
 def content_key(e):   # the key a record with no source key is found by, as server/edits.py content_key() works it out
@@ -803,7 +805,8 @@ OWN = {
         {"key": DEMO_DOC + "dental", "kind": "letter", "tags": ["Dental"], "kept": "Blue folder, top drawer", "filed": True},
         {"key": DEMO_DOC + "requisition", "filed": False, "suggest": {"title": f"{CLINIC} - Lab requisition", "from": PCP}},
         {"key": DEMO_DOC + "pharmacy-receipt", "filed": False,
-         "suggest": {"title": "Lakeside Pharmacy - Receipt", "from": "Lakeside Pharmacy"}}],
+         "suggest": {"title": "Lakeside Pharmacy - Receipt", "from": "Lakeside Pharmacy"}},
+        {"key": DEMO_DOC + "appeal-letter", "kind": "appeal", "filed": True}],   # (#1673)
 }
 # (visit-prep 8, #1668) the visit prep: the next visit's, shared, with two questions, a note, the journal's rash and the
 # newest Hemoglobin result that was out of range; and the past Office visit's, done, matched to the visit, one question
@@ -859,7 +862,8 @@ OWN["appeals"] = [
 STAY_BILL = next(b for b in OWN["costBills"] if b["provider"] == HOSPITAL and b["service"] == stay_end.isoformat())
 OWN["docLinks"] = [
     {"doc": DEMO_DOC + "treatment-summary", "rec": {"type": "event", "key": content_key(FIRST_FOLLOWUP)}, "state": "linked"},
-    {"doc": DEMO_DOC + "eob-stay", "rec": {"type": "bill", "id": STAY_BILL["id"]}, "state": "linked"}]
+    {"doc": DEMO_DOC + "eob-stay", "rec": {"type": "bill", "id": STAY_BILL["id"]}, "state": "linked"},
+    {"doc": DEMO_DOC + "appeal-letter", "rec": {"type": "appeal", "id": 2}, "state": "linked"}]   # (#1673) appeal 2: the last visit's
 
 # The profile's own settings (#1176 F4): About this person, the emergency card as the person made it (every line typed,
 # none from a suggestion; one section of its own, #1697), the PET/CT report marked a key document, and the journal's symptom group. Nested as a
