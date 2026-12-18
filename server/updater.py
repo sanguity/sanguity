@@ -236,27 +236,62 @@ def _names(name, run):
     return doc is not None and doc["id"] == run
 
 
+FOLDER_FIX = ("make it as setup does, a folder (not a link) of the app's user's (uid {uid}) with chmod 700, or put it back "
+              "if it was moved")
+FILE_FIX = "let the updater write it again, or give it to the app's user (chown, uid {uid}) with chmod 600"
+RENAME_FIX = "let the app's user (uid {uid}) write in it, chmod 700, on a filesystem mounted read-write"
+_unknown = {}   # (re-review R2-1) run -> (what's wrong, how to put it right): why _withdraw last said "unknown", for the log
+
+
+def _folder_wrong():
+    """(Re-review R2-1) What's wrong with the mailbox's folder, in words for the log (never what a file holds)."""
+    try:
+        st = os.lstat(folder())
+    except FileNotFoundError:
+        return "isn't there"
+    except OSError as e:
+        return f"can't be looked at ({e.strerror or 'refused'})"
+    if stat.S_ISLNK(st.st_mode):
+        return "is a link, not a folder"
+    if not stat.S_ISDIR(st.st_mode):
+        return "isn't a folder"
+    if st.st_uid != os.geteuid():
+        return f"belongs to uid {st.st_uid}, not the app's user"
+    if st.st_mode & 0o022:
+        return f"can be written by others than its owner (mode {stat.S_IMODE(st.st_mode):o})"
+    return "couldn't be checked"   # (as setup makes it again, just now)
+
+
+def _cant_tell(run, what, fix):
+    _unknown[run] = (what, fix.format(uid=os.geteuid()))
+    return "unknown"
+
+
 def _withdraw(run, handed=False):
     """(The commit point) backup.json withdrawn before the runner takes it: "withdrawn" when this rename won, "taken"
     when the runner's did (taken.json names run: it applies), "none" when neither file names run. (Review I1) Fail
     closed: "unknown" when it can't be told once backup.json was handed over (handed): the folder isn't as setup makes
     it, or a file at either name isn't one the app reads; and whenever the rename fails other than by the runner's
-    winning. The runner, root, isn't bound by the app's checks: it may still take it."""
+    winning. The runner, root, isn't bound by the app's checks: it may still take it. (Re-review R2-1) Each "unknown"
+    keeps what's wrong and how to put it right, for the log (_unknown)."""
     p = _folder_ok()
     if p is None:
-        return "unknown" if handed else "none"
+        return _cant_tell(run, _folder_wrong(), FOLDER_FIX) if handed else "none"
     if _names(BACKUP, run):
         try:
             os.rename(os.path.join(p, BACKUP), os.path.join(p, WITHDRAWN))
             return "withdrawn"
         except FileNotFoundError:   # the runner's rename won
             pass
-        except OSError:
-            return "unknown"
+        except OSError as e:
+            return _cant_tell(run, f"won't let Sanguity rename {BACKUP} in it ({e.strerror or 'refused'})", RENAME_FIX)
     if _names(TAKEN, run):
         return "taken"
-    if handed and any(os.path.lexists(os.path.join(p, n)) and _read(n) is None for n in (BACKUP, TAKEN)):
-        return "unknown"
+    if handed:
+        for n in (BACKUP, TAKEN):
+            if os.path.lexists(os.path.join(p, n)) and _read(n) is None:
+                return _cant_tell(run, f"holds {n}, but not one Sanguity reads (its owner, its mode or what it holds)",
+                                  FILE_FIX)
     return "none"
 
 
@@ -586,10 +621,17 @@ def _fail(db, r, why, now, stage=None, handed=None):
     return _end(db, r, "failed", why, "update.fail", {"stage": stage or r["state"], "why": why}, now)
 
 
-CANT_WITHDRAW = ("Couldn't take the backup back from the updater: its folder isn't as setup makes it, or can't be changed, "
-                 "so the update may still go ahead. Changes keep waiting until Sanguity can take it back or the update "
-                 "ends.")
-_cant_said = set()   # runs whose backup couldn't be taken back: logged once each
+CANT_WITHDRAW = ("Couldn't take the backup back from the updater: the updater's folder (DATA_DIR/updater), or a file in "
+                 "it, isn't as setup makes it (a folder of the app's user's, chmod 700) or can't be changed, so the "
+                 "update may still go ahead, and changes keep waiting. Put the folder right (the install's log says "
+                 "what's wrong with it): then Cancel, or Sanguity itself when it next tries, takes the backup back, "
+                 "unless the updater took it first. python -m server.manage update --end ends the update by hand, or "
+                 "says what's still in the way.")
+CANT_SAID = ("update %s: the backup handed to the updater couldn't be taken back: the updater's folder %s %s, so the "
+             "updater may still take it. The run stays open and changes wait (the freeze), Sanguity trying again by "
+             "itself. To put it right: %s. To end the update by hand: python -m server.manage update --end (it says "
+             "what's still in the way).")
+_cant_said = {}   # run -> what was wrong when its backup couldn't be taken back: logged once for each thing wrong
 
 
 def _handed(r):
@@ -600,12 +642,14 @@ def _handed(r):
 
 
 def _cant_withdraw(db, r):
-    """(Review I1) backup.json couldn't be taken back: said on the page (the row's stage) and in the log, once."""
+    """(Review I1) backup.json couldn't be taken back: said on the page (the row's stage) and in the log, once for each
+    thing wrong. (Re-review R2-1) The log names the folder's path, what's wrong with it, how to put it right, and the
+    way out by hand; never what a file holds."""
     _stage(db, r, CANT_WITHDRAW)
-    if r["run"] not in _cant_said:
-        _cant_said.add(r["run"])
-        log.warning("update %s: the backup handed to the updater couldn't be taken back (its folder can't be checked or "
-                    "changed): the run stays open, the freeze on", r["run"])
+    what, fix = _unknown.get(r["run"]) or (_folder_wrong(), FOLDER_FIX.format(uid=os.geteuid()))
+    if _cant_said.get(r["run"]) != what:
+        _cant_said[r["run"]] = what
+        log.warning(CANT_SAID, r["run"], folder(), what, fix)
 
 
 def _end(db, r, state, message, action, detail, now, stage=None):
@@ -633,6 +677,8 @@ def _ended_first(db, run, now):
     run is open at a time, so every queued row of origin update is its); one running finishes as any does. And its stage
     no longer says it waits to take the backup back (re-review N4)."""
     _work.pop(run, None)
+    _unknown.pop(run, None)
+    _cant_said.pop(run, None)
     db.execute("UPDATE backup_runs SET state='failed', message=?, finished=? WHERE origin='update' AND state='queued'",
                (DROPPED, now))
     # (re-review N4) once it's ended, the words of the wait for the folder go: the stage back to the hand-over's
