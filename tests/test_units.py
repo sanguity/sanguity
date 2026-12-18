@@ -484,13 +484,14 @@ class Served(unittest.TestCase):
             r = self.robin.post(f"/api/profiles/{pid}/manual", json={"rows": [row], "save": True}, headers=H)
             self.assertEqual(r.status_code, 200, r.text)
         d = self.robin.get(f"/api/profiles/{pid}/data").json()
-        hb = [s for s in d["labs"] if s["name"] == "Hemoglobin"]
+        hb = [s for s in d["labs"] if units.test_of(s) == "Hemoglobin"]   # (its test's: one is named for its unit, needs-a-look 4, #1648)  # owner OK 2026-12-18
         got = {s["unit"]: s for s in hb}
         self.assertEqual(sorted(got), ["g/L", "g/dL", "mmol/L"])
         self.assertEqual([p[1] for p in got["g/L"]["pts"]], [131.0], "stored as typed")
         self.assertEqual(got["g/L"]["join"], ["g/dL", 0.1])
         self.assertNotIn("join", got["g/dL"])   # the first series is the one the others join
-        self.assertNotIn("join", got["mmol/L"])   # no exact factor: its own series, as before
+        self.assertNotIn("join", got["mmol/L"])   # no exact factor: its own series, named for its unit
+        self.assertEqual(got["mmol/L"]["name"], "Hemoglobin (mmol/L)", "no exact factor: named for its unit (needs-a-look 4, #1648)")   # owner OK 2026-12-18
         # the app's one table (lab_factor): a molar mass only for the tests it lists, a change of prefix for any
         one = [["2026-10-02T08:10:00", 1.0, None, None, "", "1.0"]]
         two = lambda name, u1, u2: [lab(name, u1, one), lab(name, u2, one)]

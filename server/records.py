@@ -65,7 +65,7 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
+from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, unitchoices, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
@@ -938,6 +938,7 @@ def _assemble(db, pid, raw=False):
         crossmatch.copies(out, crossmatch.not_same(db, pid))   # one result twice, not linked: each copy with the one
                                                                # result's range and flag (#825), never two said not the same (#833)
         crossmatch.unlisted(out, hidden)   # their results, on no lab day (#950)
+        _name_units(db, pid, out)   # (#1648) a test's results in a unit it can't convert to its chart's, named for it
         _row_series(out)   # each result row's series, for the drawer to read its flag from (#782)
         out = oop.annotate(db, pid, out, pay_imps)   # out-of-pocket: sources, HSA/FSA, matched to claims, counted once (#55)
         _no_huge_money(out)   # (release 0.3.0) the page adds the rows up itself: 1e308 twice was "$∞"
@@ -1061,6 +1062,19 @@ def _no_huge_money(data):
             clean(d)
             for ln in d.get("lines") or [] if isinstance(d.get("lines"), list) else []:
                 clean(ln)
+
+
+def _name_units(db, pid, data):
+    """(needs-a-look 4, #1648) units.name_apart, with the profile's unit choices (unitchoices.py), read only when a series
+    needs one: after crossmatch (its pairs and keys are by the test's name: units.test_of) and before the drawer's rows
+    are named (_row_series), so every reader has the name."""
+    kept = []
+
+    def choice_of(test, code, unit):
+        if not kept:
+            kept.append(unitchoices.chosen(db, pid))
+        return kept[0].get(unitchoices.lookup(test, code, unit))
+    units.name_apart(data, choice_of)
 
 
 def _row_series(data):

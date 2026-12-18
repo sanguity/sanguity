@@ -10,7 +10,7 @@ Each reply also carries the records as the page loads them, "records", as an edi
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import activity, crossmatch, db as dbm, records
+from . import activity, crossmatch, db as dbm, records, units
 from .main import _client_ip, get_db, need, user
 from .routes_edits import with_records
 
@@ -33,7 +33,7 @@ def decide(pid: int, body: Decision, request: Request, s=Depends(user), db=Depen
         found = []
         for side in (hit["a"], hit["b"]):
             found.append(next(((se, p) for se in data.get("labs") or [] if se.get("imp") == side["imp"]
-                               and se.get("name") == side["name"] for p in se.get("pts") or []
+                               and units.test_of(se) == side["name"] for p in se.get("pts") or []   # (its test's, #1648)
                                if isinstance(p, list) and p and p[0] == side["t"] and crossmatch._shown(p) == side["value"]), None))
         keys = crossmatch.pair_keys(*found[0], *found[1]) if None not in found else (None, None)   # (#810) by import too
         if None in keys or crossmatch.pair_hash(*keys) != body.ref:

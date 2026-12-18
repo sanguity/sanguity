@@ -83,8 +83,8 @@ def _code(s):
 
 
 def _canon_name(s):
-    """The series' canonical name (lab-aliases.json's, by code or name), else its own."""
-    name = str(s.get("name") or "").strip()
+    """The series' canonical name (lab-aliases.json's, by code or name), else its own (its test's: units.test_of, #1648)."""
+    name = str(units.test_of(s) or "").strip()
     return common.canonical_lab(name, _code(s)) or name
 
 
@@ -173,9 +173,10 @@ def match(sa, pa, sb, pb):
 # ---------------------------------------------------------------- keys
 
 def point_key(s, p):
-    """What identifies a result across re-imports: its series' key (else name and unit), unit, time, value."""
+    """What identifies a result across re-imports: its series' key (else name and unit), unit, time, value. Its name is
+    its test's (units.test_of, #1648): the same before and after a series is named for its unit."""
     k = s.get("key")
-    ident = k if isinstance(k, str) and k.strip() else "n:" + str(s.get("name") or "").strip().lower()
+    ident = k if isinstance(k, str) and k.strip() else "n:" + str(units.test_of(s) or "").strip().lower()
     return "\x1f".join(("pt", ident, common.unit_ident(s.get("unit")), str(p[0]), _shown(p)))   # (kept hashed: unit_ident)
 
 
@@ -282,7 +283,7 @@ def _rows_of(rows, s, p):
     each in its import, on its day, with its value."""
     v = _value(p)
     canon = _canon_name(s)
-    name = str(s.get("name") or "").strip().lower()
+    name = str(units.test_of(s) or "").strip().lower()   # (its test's, #1648: as the report named the row)
     alike, named = [], []
     for eid, r, row in rows.get((s.get("imp"), _day(p[0]))) or []:
         rv = _value([None, None, None, None, None, row[1]])

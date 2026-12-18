@@ -1238,6 +1238,82 @@ class UnitChoices(Profiles):
         self.assertEqual(unitchoices.BY_MAX, export.BY_MAX)
 
 
+# ---------------------------------------------------------------- results in a unit Sanguity can't convert (needs-a-look 4)
+
+def vitd(unit, key, *pts, code="1989-3", name="Vitamin D, 25-OH"):
+    """A lab series of fictional results [(time, value)]: Vitamin D, 25-OH by its LOINC code, unless told otherwise."""
+    return {"name": name, "unit": unit, "loinc": code, "panel": "", "key": key, "n": len(pts), "txt": [],
+            "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
+
+
+def labs_only(*labs):
+    return {"events": [], "labs": list(labs), "costs": []}
+
+
+NAMED = "Vitamin D, 25-OH (nmol/L)"
+
+
+class Units(Profiles):
+    """(#1648) A test's results in a unit with no exact conversion to its chart's: named for their unit on every read
+    (units.name_apart from records._assemble), their keys and drawer rows still the test's; Waiting for you's item for
+    them, and its answers (Keep apart, the same unit written another way, another test), each undone."""
+    db = ColumnMaps.db
+
+    def two(self):
+        """Lab file A's Vitamin D in ng/mL (the chart's), Lab file B's in nmol/L; B's import id."""
+        self.store(labs_only(vitd("ng/mL", "a:vitd", ("2025-03-04T09:00:00", 30))), "Lab file A")
+        return self.store(labs_only(vitd("nmol/L", "b:vitd", ("2025-06-02T09:00:00", 75), ("2025-09-01T09:00:00", 80))), "Lab file B")
+
+    def served(self):
+        db = self.db()
+        return json.loads(records.served(db, self.pid)), json.loads(records.page(db, self.pid)[0])
+
+    def test_a_unit_with_no_conversion_is_named_on_every_read(self):
+        self.two()
+        data = self.data()
+        self.assertEqual(sorted(s["name"] for s in data["labs"]), ["Vitamin D, 25-OH", NAMED])
+        b = next(s for s in data["labs"] if s["unit"] == "nmol/L")
+        self.assertEqual(b["unitAsk"], {"test": "Vitamin D, 25-OH", "to": "ng/mL", "code": "1989-3", "chosen": None})
+        self.assertNotIn("join", b)
+        for got in self.served():
+            self.assertEqual(sorted(s["name"] for s in got["labs"]), ["Vitamin D, 25-OH", NAMED])
+
+    def test_keys_and_rows_follow_the_test(self):
+        self.store(labs_only(vitd("ng/mL", "a:vitd", ("2025-03-04T09:00:00", 30))), "Lab file A")
+        keyless = vitd("nmol/L", None, ("2025-06-02T09:00:00", 75))
+        del keyless["key"]
+        self.store({"events": [{"id": 1, "t": "2025-06-02T09:00:00", "k": "labitem", "title": "Vitamin D", "key": "b:day"}],
+                    "details": {"1": {"type": "result", "rows": [["Vitamin D, 25-OH", "75", "nmol/L", "", ""]]}},
+                    "labs": [keyless], "costs": []}, "Lab file B")
+        data = self.data()
+        s = next(x for x in data["labs"] if x["name"] == NAMED)
+        p = s["pts"][0]
+        before = {k: v for k, v in s.items() if k != "unitAsk"}
+        self.assertEqual(crossmatch.point_key(s, p), crossmatch.point_key({**before, "name": "Vitamin D, 25-OH"}, p),
+                         "a keyless series' point key: by its test's name, as before it was named")
+        day = next(e for e in data["events"] if e["k"] == "labitem")
+        self.assertEqual(data["details"][str(day["id"])]["series"], [NAMED], "the drawer's row: the chart it's in")
+
+    def test_same_result_on_a_unit_named_pair(self):
+        self.two()
+        self.store(labs_only(vitd("nmol/L", "c:vitd", ("2025-06-02T09:00:00", 75))), "Lab file C")
+        data = self.data()
+        (pair,) = data["possible"]
+        self.assertEqual((pair["a"]["name"], pair["b"]["name"]), ("Vitamin D, 25-OH", "Vitamin D, 25-OH"))
+        r = self.robin.post(f"/api/profiles/{self.pid}/same", json={"ref": pair["ref"], "same": True}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertNotIn("possible", self.data())
+
+    def test_an_exact_join_is_left_as_it_was(self):   # (#1540)
+        self.store(labs_file("g/dL", 12.1, "12.1"), "Lab file A")
+        self.store(labs_file("g/L", 131, "131"), "Lab file B")
+        data = self.data()
+        self.assertEqual([s["name"] for s in data["labs"]], ["Hemoglobin", "Hemoglobin"])
+        gl = next(s for s in data["labs"] if s["unit"] == "g/L")
+        self.assertEqual(gl["join"], ["g/dL", 0.1])
+        self.assertFalse(any("unitAsk" in s or "unitAlias" in s for s in data["labs"]))
+
+
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)
 
 def look1():
