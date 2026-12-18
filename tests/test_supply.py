@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, db as dbm, main, med_log, med_reminders, profiles as prof, records, supply   # noqa: E402
+from server import accounts, atrest, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, supply   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -374,6 +374,61 @@ class Profile(unittest.TestCase):
         got = supply.estimate(db, self.pid, T, phone_doses=[], own={"fictorin": {"off": True}})
         self.assertEqual((got["fictorin"]["off"], got["fictorin"]["basis"], got["sampladol"]["off"]), (True, "none", False))
 
+    # ---------------------------------------------------------------- the supply settings it reads (med_supply, refill 3)
+
+    def kept(self, **body):
+        """A supply row for fictorin, put by lee; taken out again after the test."""
+        db = dbm.connect()
+        with dbm.transaction(db):
+            rid = med_supply.put(db, self.pid, {"id": self.uid["lee"], "username": "lee"},
+                                 med_supply.clean({"med": "fictorin", "name": "Fictorin 10 mg tablet", **body}))
+        db.close()
+        self.addCleanup(self.no_supply)
+        return rid
+
+    def no_supply(self):
+        db = dbm.connect()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM med_supply")
+            records._bump(db, self.pid)
+        db.close()
+
+    def test_supply_settings_are_sealed_and_one_a_medication(self):
+        rid = self.kept(usual_days=30, counts=[{"day": "2026-12-01", "amount": 12, "unit": "tablets"}])
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        row = db.execute("SELECT body, created_name, changed FROM med_supply WHERE id=?", (rid,)).fetchone()
+        self.assertTrue(row["body"].startswith(crypto.FIELD), "sealed at rest")
+        self.assertEqual((row["created_name"], row["changed"]), ("lee", None))
+        with dbm.transaction(db):
+            again = med_supply.put(db, self.pid, {"id": self.uid["robin"], "username": "robin"},
+                                   med_supply.clean({"med": "fictorin", "name": "Fictorin 10 mg tablet", "usual_days": 45}))
+        self.assertEqual(again, rid, "one row a medication: changed, not added")
+        (x,) = med_supply.listing(db, self.pid)
+        self.assertEqual(set(x), {"id", "med", "name", "usual_days", "usual_qty", "counts", "lead", "remind", "off",
+                                  "by", "at", "changed", "changed_by", "rev"})
+        self.assertEqual({k: x[k] for k in ("id", "med", "usual_days", "counts", "lead", "remind", "off", "by", "changed_by")},
+                         {"id": rid, "med": "fictorin", "usual_days": 45, "counts": [], "lead": None, "remind": False, "off": False,
+                          "by": "lee", "changed_by": "robin"})
+        self.assertTrue(isinstance(x["changed"], int) and len(x["rev"]) == 20)
+        self.assertEqual(med_supply.find(db, self.pid, "fictorin")[0]["id"], rid)
+        self.assertIsNone(med_supply.find(db, self.pid, "sampladol"))
+
+    def test_a_key_rotation_seals_them_again(self):   # key rotation and the start-up seal go through atrest.FIELDS
+        self.kept(usual_days=30)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        plain = lambda: [{k: v for k, v in x.items() if k != "rev"} for x in med_supply.listing(db, self.pid)]   # noqa: E731
+        before, listed = db.execute("SELECT body FROM med_supply").fetchone()[0], plain()
+        crypto.add_key(config.KEY_FILE); crypto.keyring.reset(); crypto.keyring.load()   # noqa: E702
+        atrest.seal_everything(db)
+        self.assertNotEqual(db.execute("SELECT body FROM med_supply").fetchone()[0], before, "sealed again under the new key")
+        self.assertEqual(plain(), listed)
+        db.execute("UPDATE med_supply SET body=?", (json.dumps({"med": "fictorin", "name": "Plain before (fictional)", "counts": []}),))
+        atrest.seal_everything(db)
+        self.assertTrue(db.execute("SELECT body FROM med_supply").fetchone()[0].startswith(crypto.FIELD), "a plain one sealed at start-up")
+        self.assertEqual(med_supply.listing(db, self.pid)[0]["name"], "Plain before (fictional)")
+
 
 # ---------------------------------------------------------------- step SUP (schema version 69, refill 3)
 
@@ -428,6 +483,52 @@ class Schema(unittest.TestCase):
                          [(1, None, "ines"), (2, None, "ines")], "an account's deletion leaves them, its name kept")
         x("DELETE FROM profiles WHERE id=1")
         self.assertEqual([r[0] for r in x("SELECT profile_id FROM med_supply")], [2], "a profile's takes its own")
+
+
+class Clean(unittest.TestCase):
+    """med_supply.clean() (refill 3): a medication's supply settings as kept, or SupplyError in SAYS' words."""
+    def test_as_kept(self):
+        got = med_supply.clean({"med": "fictorin", "name": "  Fictorin  10 mg ", "usual_days": 30.0,
+                                "usual_qty": {"amount": 60, "unit": " tablets "}, "lead": 5, "remind": True, "off": "yes",
+                                "counts": [{"day": "2026-12-05", "amount": 0, "unit": "tablets"},
+                                           {"day": "2026-12-01", "amount": 12.5, "unit": "tablets"}], "id": 9, "by": "x"})
+        self.assertEqual(got, {"med": "fictorin", "name": "Fictorin 10 mg", "usual_days": 30, "usual_qty": {"amount": 60.0, "unit": "tablets"},
+                               "counts": [{"day": "2026-12-01", "amount": 12.5, "unit": "tablets"},
+                                          {"day": "2026-12-05", "amount": 0.0, "unit": "tablets"}],
+                               "lead": 5, "remind": True, "off": False})
+        self.assertEqual(med_supply.clean({"med": "fictorin"}), {"med": "fictorin", "name": "fictorin", "usual_days": None,
+                                                                 "usual_qty": None, "counts": [], "lead": None, "remind": False, "off": False})
+
+    def test_the_latest_20_counts_are_kept(self):
+        counts = [{"day": f"2026-11-{d:02d}", "amount": d, "unit": "tablets"} for d in range(25, 0, -1)]
+        got = med_supply.clean({"med": "fictorin", "counts": counts})["counts"]
+        self.assertEqual([c["day"] for c in got], [f"2026-11-{d:02d}" for d in range(6, 26)])
+
+    def test_refused_in_words(self):
+        f, c = {"med": "f"}, lambda **k: {"med": "f", "counts": [{"day": "2026-12-01", "amount": 1, "unit": "tablets", **k}]}
+        for x, say in (([], "object"), ({}, "med"), ({"med": " "}, "med"), ({"med": "x" * 301}, "med"),
+                       ({**f, "name": 5}, "name"), ({**f, "name": "n" * 301}, "name"),
+                       ({**f, "usual_days": 0}, "usual_days"), ({**f, "usual_days": 401}, "usual_days"), ({**f, "usual_days": 30.5}, "usual_days"),
+                       ({**f, "usual_days": True}, "usual_days"), ({**f, "usual_days": float("inf")}, "usual_days"),
+                       ({**f, "usual_qty": 30}, "usual_qty"), ({**f, "usual_qty": {"amount": 0, "unit": "tablets"}}, "usual_qty"),
+                       ({**f, "usual_qty": {"amount": 100001, "unit": "tablets"}}, "usual_qty"),
+                       ({**f, "usual_qty": {"amount": 30, "unit": ""}}, "unit"), ({**f, "usual_qty": {"amount": 30, "unit": "u" * 41}}, "unit"),
+                       ({**f, "lead": 0}, "lead"), ({**f, "lead": 61}, "lead"),
+                       ({**f, "counts": {}}, "counts"), ({**f, "counts": ["x"]}, "count"),
+                       (c(day="12/01/2026"), "day"), (c(day="2026-02-30"), "day_none"), (c(day="2201-01-01"), "day_range"),
+                       (c(amount=-1), "amount"), (c(amount=float("nan")), "amount"), (c(amount=100001), "amount"), (c(unit=None), "unit")):
+            with self.assertRaises(med_supply.SupplyError, msg=x) as r:
+                med_supply.clean(x)
+            self.assertEqual(str(r.exception), med_supply.SAYS[say], x)
+        with self.assertRaises(med_supply.SupplyError) as r:
+            med_supply.clean(c(day="2026-12-11"), today=T)
+        self.assertEqual(str(r.exception), "A count's day can't be after today.")
+        self.assertEqual(med_supply.clean(c(day="2026-12-10"), today=T)["counts"][0]["day"], "2026-12-10")
+        self.assertEqual(med_supply.from_export(c(day="2026-12-11"))["counts"][0]["day"], "2026-12-11", "an export's: no today")
+
+    def test_no_words_of_advice_in_its_settings(self):
+        bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+        self.assertEqual([w for w in med_supply.SAYS.values() if bad.search(w)], [])
 
 
 if __name__ == "__main__":
