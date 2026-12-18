@@ -1512,7 +1512,7 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         self.assertIsNone(self.item_of("kim", p1, r.json()["id"])["followup"], "another profile's follow-up: dropped")
         self.assertEqual(self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": "x", "followup": 0}).status_code, 422)
 
-    def test_an_undos_carried_from_is_an_item_the_poster_sees_or_one_gone(self):   # (review M3)
+    def test_an_undos_carried_from_is_an_item_the_poster_sees(self):   # (review M3, N1: never one gone, nor one hidden)
         p0, p1, i = self.after_items()
         theirs = item(None, "Another profile's (fictional)", by="zed", pid=PID2)
         gone = item(p0, "Removed since (fictional)", pid=self.pid, position=5)
@@ -1522,8 +1522,23 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
             r = self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": name, "private": False, "carried_from": cf})
             self.assertEqual(r.status_code, 201, r.text)
             got[name] = self.item_of("kim", p1, r.json()["id"])["carried_from"]
-        self.assertEqual(got, {"own": i["k1"], "shared": i["s1"], "lee's private": None, "another profile's": None, "gone": gone})
+        self.assertEqual(got, {"own": i["k1"], "shared": i["s1"], "lee's private": None, "another profile's": None, "gone": None})
         self.assertEqual(self.carry("lee", p0, [i["l1"]], p1).json()["carried"], 1, "lee's carry is never taken as done already")
+        self.assertEqual(self.carry("kim", p0, [i["s1"]], p1).json()["carried"], 0, "kim's own Undo with s1 kept: carried there already")
+
+    def test_an_undos_reply_is_the_same_for_an_id_gone_and_one_hidden(self):   # (review N1: no existence oracle)
+        p0, p1, i = self.after_items()
+        gone = item(p0, "Removed since (fictional)", pid=self.pid, position=5)
+        DB.execute("DELETE FROM visit_prep_items WHERE id=?", (gone,))
+
+        def posted(cf):
+            r = self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": "Same words (fictional)", "private": False, "carried_from": cf})
+            new = next(x for x in {p["id"]: p for p in r.json()["preps"]}[p1]["items"] if x["id"] == r.json()["id"])
+            out = (r.status_code, sorted(r.json()), {k: v for k, v in new.items() if k not in ("id", "position", "at", "changed", "rev")})
+            self.at("kim", "DELETE", f"/{p1}/items/{r.json()['id']}")
+            return out
+        self.assertEqual(posted(gone), posted(i["l1"]), "a removed id and lee's Only me item read alike")
+        self.assertIsNone(posted(gone)[2]["carried_from"])
 
     def test_anothers_private_item_is_in_no_after_reply_nor_log(self):   # §6: an owner's role neither
         p0, p1, i = self.after_items()
@@ -1757,6 +1772,14 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
             return [a.kids, calls, b.kids, kept, CALLS.map(c => c[0])]; }})()""", ["prep.js"], pre=self.LIVE + self.VISIT_PRE)
         self.assertEqual(got, [["Visit prep: 1 asked"], 0, ["Visit prep: 1 asked"], True, ["profiles/1/prep?results=0", "profiles/1/prep?results=0"]],
                          "kept: no read; none kept: one light read; Up next's read light too")
+
+    def test_a_light_read_never_takes_a_whole_ones_place(self):   # (review N2) a light read landing last, a drawer open
+        got = page_js("""(() => { PREP = {pid: 1, view: {v: "whole", preps: []}}; prepHeld = 5;
+            const a = prepKeep(9, {v: "light", light: true, preps: []}, 1).v, b = PREP.view.v;
+            const c = prepKeep(10, {v: "whole again", preps: []}, 1).v;
+            PREP = {pid: 1, view: {v: "light", light: true}}; const d = prepKeep(11, {v: "newer light", light: true}, 1).v;
+            return [a, b, c, d]; })()""", ["prep.js"], pre=self.LIVE)
+        self.assertEqual(got, ["whole", "whole", "whole again", "newer light"])
 
 
 if __name__ == "__main__":
