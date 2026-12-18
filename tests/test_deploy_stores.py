@@ -170,5 +170,86 @@ class Splice(Base):
             self.s.xml_put(XML, ("xml-attr", "/backups", "Description"), "x")
 
 
+FILES = "https://raw.githubusercontent.com/sanguity/sanguity/main/"
+SHOTS = [FILES + f"docs/screenshots/{n}.png" for n in ("overview", "trends", "timeline", "costs")]
+TAGLINE = "Your medical records, insurance claims and wearable data on one private timeline, on your own server"
+TRUENAS = "deploy/truenas/sanguity/"
+TRUENAS_README = """# Sanguity
+
+Your medical records, insurance claims and wearable data on one private timeline, on your own server.
+
+Sanguity brings together what your patient portals, insurers, phone and watch know about you: lab trends, visits,
+hospital stays, medications, documents and what your care actually cost. Upload the exports you can download, type
+records in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps, and talks
+to no one you haven't connected.
+
+Several people, one install: each person signs in with their own account, and profiles can be shared as owner,
+editor or viewer.
+
+Not medical advice: Sanguity shows what your records say. It does not diagnose, interpret results or recommend
+treatment.
+
+After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs of
+the app container (Apps, Sanguity, Workloads), and in setup-code.txt in the Sanguity Data Storage. Keep a copy of
+the Sanguity Encryption Key Storage somewhere other than the data and its backups: without it, the records can't be
+read.
+"""
+
+
+class TrueNAS(Base):
+    def setUp(self):
+        super().setUp()
+        self.store = self.s.load(ROOT)
+        self.fs = self.s.fields(self.store, ROOT)
+
+    def of(self, name):
+        return {f.name: f.value for f in self.fs if f.file == TRUENAS + name}
+
+    def test_app_and_item_yaml(self):
+        icon = FILES + "docs/logo/sanguity-avatar.png"
+        keywords = ["health", "medical records", "lab results", "wearables"]
+        self.assertEqual(self.of("app.yaml"), {
+            "title": "Sanguity", "description": TAGLINE, "keywords": keywords, "categories": ["productivity"],
+            "home": "https://github.com/sanguity/sanguity", "sources": ["https://github.com/sanguity/sanguity"],
+            "changelog_url": "https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md", "icon": icon, "screenshots": SHOTS})
+        self.assertEqual(self.of("item.yaml"), {"categories": ["productivity"], "icon_url": icon, "screenshots": SHOTS,
+                                                "tags": keywords})
+
+    def test_questions_descriptions_and_their_mounts(self):
+        got = self.of("questions.yaml")
+        self.assertEqual(set(got), {"TZ's description", "network.web_port's description", "network.receiver_port's description",
+                                    "network.https_port's description", "storage.data's description", "storage.key's description",
+                                    "storage.backups's description", "storage.watch's description",
+                                    "storage.records's description", "storage.config's description"})
+        self.assertEqual(got["TZ's description"], self.store["variables"]["TZ"])
+        self.assertEqual(got["network.https_port's description"], self.store["ports"]["https"])
+        with open(os.path.join(ROOT, TRUENAS, "templates", "docker-compose.yaml"), encoding="utf-8") as f:
+            template = f.read()
+        with open(os.path.join(ROOT, TRUENAS, "ix_values.yaml"), encoding="utf-8") as f:
+            consts = yaml.safe_load(f)["consts"]
+        storages = [(place[1], key) for place, key in self.s.TRUENAS_PLACES if place[0] == "storage"]
+        self.assertEqual(len(storages), 6)
+        for v, mount in storages:
+            with self.subTest(storage=v):
+                self.assertEqual(got[f"storage.{v}'s description"], self.store["folders"][mount])
+                if v == "key":   # the key's mount is the app's constant
+                    self.assertIn("add_storage(values.consts.key_path, values.storage.key)", template)
+                    self.assertEqual(consts["key_path"], mount)
+                else:
+                    self.assertTrue(f'add_storage("{mount}", values.storage.{v})' in template
+                                    or f'add_storage("{mount}", {v}_ro)' in template, (v, mount))
+
+    def test_the_readme(self):
+        got = self.s.truenas_readme(self.store)
+        self.assertEqual(got, TRUENAS_README)
+        self.assertEqual(self.of("README.md"), {"the whole file": TRUENAS_README})
+        for line in got.splitlines():
+            self.assertLessEqual(len(line), 116, line)
+            self.assertFalse(line.endswith("-"), line)
+
+    def test_the_repos_truenas_files_say_it(self):
+        self.assertEqual([p for p in self.s.check(ROOT) if "deploy/truenas/" in p], [])
+
+
 if __name__ == "__main__":
     unittest.main()

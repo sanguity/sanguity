@@ -295,3 +295,255 @@ def xml_get(text, where):
         return [e.text or "" for e in root.findall(where[1])]
     c = next((c for c in root.findall("Config") if c.get("Target") == where[1]), None)
     return None if c is None else c.get(where[2])
+
+
+# ---------------------------------------------------------------- what each store's files must say
+
+Field = collections.namedtuple("Field", "file name where value source")
+# file: the path from the repo's root; name: how it's found in the file (and said in messages); where: how it's read
+# and written ("dump", key) ("yaml", path, after) ("text",) ("xml-text", tag) ("xml-list", tag, after)
+# ("xml-attr", target, attr); value: what store.yaml makes it; source: the store.yaml key it comes from
+TRUENAS_DIR = "deploy/truenas/sanguity/"
+FILES = ("deploy/truenas/sanguity/app.yaml", "deploy/truenas/sanguity/item.yaml", "deploy/truenas/sanguity/README.md",
+         "deploy/truenas/sanguity/questions.yaml", "deploy/unraid/sanguity.xml", "deploy/casaos/Sanguity/docker-compose.yml")
+# the TrueNAS questions store.yaml describes, a fixed list (questions.yaml's variables, then the schema's): each with
+# the folder (where it's mounted), port role or variable whose words it takes
+TRUENAS_PLACES = ((("TZ",), "TZ"), (("network", "web_port"), "web"), (("network", "receiver_port"), "receiver"),
+                  (("network", "https_port"), "https"), (("storage", "data"), "/data"),
+                  (("storage", "key"), "/run/secrets/sanguity"), (("storage", "backups"), "/backups"),
+                  (("storage", "watch"), "/watch"), (("storage", "records"), "/srv/records"), (("storage", "config"), "/config"))
+README = "README.md"   # the repo's: its first bold line is the tagline, checked, never written (a person's file)
+
+
+def url(store, path):
+    """A picture's address: where the repository's files are served, and its path there."""
+    return store["links"]["files"] + path
+
+
+def _kind(key):
+    return "folders" if key.startswith("/") else "ports" if key in PORTS else "variables"
+
+
+def words(store, s, key):
+    """(the words, the store.yaml key they come from) for a folder (its mount path), port (its role) or variable (its
+    name) in store s: the store's own if it has them, else the shared ones; (None, its kind) if there are none."""
+    own = store["stores"][s].get("descriptions") or {}
+    if key in own:
+        return own[key], f"stores.{s}.descriptions.{key}"
+    for kind in WORDS:
+        if key in store[kind]:
+            return store[kind][key], f"{kind}.{key}"
+    return None, _kind(key)
+
+
+def no_words(file, name, kind, key):
+    return f"{file}: {name} has no words in store.yaml (add {kind}: {key})"
+
+
+def first_steps(store, s):
+    """(the first-run note, the key note) in store s's words."""
+    own = store["stores"][s]
+    return store["first_run"].format(log=own["log"], data=own["data"]), store["key_note"].format(key=own["key"])
+
+
+def truenas_readme(store):
+    """The TrueNAS app's README.md, whole: the name, the tagline, the description, not medical advice, the first steps."""
+    fr, kn = first_steps(store, "truenas")
+    paragraphs = ["# " + store["name"], store["tagline"] + ".", *store["description"], store["not_advice"], fr + " " + kn]
+    return "\n\n".join(textwrap.fill(p, 116, break_on_hyphens=False, break_long_words=False) for p in paragraphs) + "\n"
+
+
+def truenas(store, root):
+    """(fields, missing words) of the TrueNAS app: app.yaml's and item.yaml's metadata, its README, and the
+    descriptions of the questions in TRUENAS_PLACES."""
+    links, shots, icon = store["links"], [url(store, p) for p in store["screenshots"]], url(store, store["icon"])
+    category = [store["stores"]["truenas"]["category"]]
+    app, item = TRUENAS_DIR + "app.yaml", TRUENAS_DIR + "item.yaml"
+    out = [Field(app, k, ("dump", k), v, src) for k, v, src in (
+        ("title", store["name"], "name"), ("description", store["tagline"], "tagline"),
+        ("keywords", list(store["keywords"]), "keywords"), ("categories", category, "stores.truenas.category"),
+        ("home", links["home"], "links.home"), ("sources", [links["home"]], "links.home"),
+        ("changelog_url", links["changelog"], "links.changelog"), ("icon", icon, "links.files and icon"),
+        ("screenshots", shots, "links.files and screenshots"))]
+    out += [Field(item, k, ("dump", k), v, src) for k, v, src in (
+        ("categories", category, "stores.truenas.category"), ("icon_url", icon, "links.files and icon"),
+        ("screenshots", shots, "links.files and screenshots"), ("tags", list(store["keywords"]), "keywords"))]
+    out.append(Field(TRUENAS_DIR + "README.md", "the whole file", ("text",), truenas_readme(store),
+                     "name, tagline, description, not_advice, first_run, key_note and stores.truenas"))
+    missing = []
+    for place, key in TRUENAS_PLACES:
+        name = ".".join(place) + "'s description"
+        text, source = words(store, "truenas", key)
+        if text is None:
+            missing.append(no_words(TRUENAS_DIR + "questions.yaml", name, source, key))
+            continue
+        path = ["questions", {"variable": place[0]}]
+        for p in place[1:]:
+            path += ["schema", "attrs", {"variable": p}]
+        out.append(Field(TRUENAS_DIR + "questions.yaml", name, ("yaml", path + ["description"], "label"), text, source))
+    return out, missing
+
+
+def collect(store, root=ROOT):
+    """(every field store.yaml gives, in FILES' order; what has no words in store.yaml, each as a problem)."""
+    out, missing = [], []
+    for part in (truenas,):
+        f, m = part(store, root)
+        out += f
+        missing += m
+    return out, missing
+
+
+def fields(store, root=ROOT):
+    """Every field store.yaml gives the stores' files (Field), in FILES' order."""
+    return collect(store, root)[0]
+
+
+def get(text, where):
+    """The value at where in a file's text, as parsed (a README as it is)."""
+    if where[0] == "dump":
+        doc = yaml.safe_load(text)
+        return doc.get(where[1]) if isinstance(doc, dict) else None
+    if where[0] == "yaml":
+        return yaml_get(yaml.safe_load(text), where[1])
+    if where[0] == "text":
+        return text
+    return xml_get(text, where)
+
+
+def put(text, where, value):
+    """A file's text with the value at where set: app.yaml and item.yaml loaded and dumped whole, in their own form
+    (sorted keys), a README written whole, the rest set in place."""
+    if where[0] == "dump":
+        doc = yaml.safe_load(text)
+        if not isinstance(doc, dict):
+            raise ValueError("it isn't a mapping")
+        doc[where[1]] = value
+        return yaml.safe_dump(doc, sort_keys=True, default_flow_style=False, allow_unicode=True, width=10**9)
+    if where[0] == "yaml":
+        return yaml_put(text, where[1], value, where[2])
+    if where[0] == "text":
+        return value
+    return xml_put(text, where, value)
+
+
+def _path(root, file):
+    return os.path.join(root, *file.split("/"))
+
+
+def _read(root, file):
+    with open(_path(root, file), encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def _unreadable(root, file):
+    """Why a store's file can't be read (it isn't there, or doesn't parse), or None."""
+    try:
+        text = _read(root, file)
+        if file.endswith(".xml"):
+            ET.fromstring(text.encode())
+        elif file.endswith((".yaml", ".yml")):
+            yaml.compose(text)
+    except OSError as e:
+        return f"{file} can't be read: {e.strerror}"
+    except (yaml.YAMLError, ET.ParseError) as e:
+        return f"{file} doesn't parse: {str(e).splitlines()[0] if str(e) else type(e).__name__}"
+    return None
+
+
+def _store(root):
+    """(store.yaml, its problems)."""
+    try:
+        store = load(root)
+    except OSError as e:
+        return None, [f"{STORE} can't be read: {e.strerror}"]
+    except yaml.YAMLError as e:
+        return None, [f"{STORE} doesn't parse: {str(e).splitlines()[0]}"]
+    return store, problems(store, root)
+
+
+def differs(f):
+    return f"{f.file}: {f.name} isn't store.yaml's {f.source} (run python3 deploy/stores.py)"
+
+
+def check(root=ROOT):
+    """What isn't as store.yaml says, each a line naming the file and the field: store.yaml's own problems first (and
+    only those, if it has any); then what has no words in it; then each field whose value differs (parsed: a YAML
+    file's value, an XML element's or attribute's; the TrueNAS README as exact text); then README.md's tagline."""
+    store, out = _store(root)
+    if out:
+        return out
+    fs, out = collect(store, root)
+    texts, unreadable = {}, {}
+    for f in fs:
+        if f.file not in texts and f.file not in unreadable:
+            why = _unreadable(root, f.file)
+            if why:
+                unreadable[f.file] = why
+                out.append(why)
+            else:
+                texts[f.file] = _read(root, f.file)
+        if f.file in texts and get(texts[f.file], f.where) != f.value:
+            out.append(differs(f))
+    try:
+        readme = _read(root, README)
+    except OSError:
+        readme = ""
+    first = re.search(r"^\*\*(.+)\*\*$", readme, re.M)
+    if not first or first.group(1) != store["tagline"] + ".":
+        out.append(f"{README}: its first bold line isn't store.yaml's tagline (change one to match the other)")
+    return out
+
+
+def write(root=ROOT):
+    """(the files written, what's still wrong): every field put in its file, each time, so each is in stores.py's own
+    form, and only the files whose bytes changed written. Writes nothing while store.yaml has a problem. Then reads
+    them back (check): a field still not as store.yaml says is a bug in stores.py, and raises RuntimeError."""
+    store, bad = _store(root)
+    if bad:
+        return [], bad
+    fs, _ = collect(store, root)
+    changed, refused = [], []
+    for file in FILES:
+        mine = [f for f in fs if f.file == file]
+        if not mine or _unreadable(root, file):
+            continue   # check says why
+        old = text = _read(root, file)
+        for f in mine:
+            try:
+                text = put(text, f.where, f.value)
+            except ValueError as e:
+                refused.append(f)
+                bad.append(f"{f.file}: {f.name} can't be written: {e}")
+        if text != old:
+            with open(_path(root, file), "w", encoding="utf-8", newline="") as out:
+                out.write(text)
+            changed.append(file)
+    left = check(root)
+    for f in fs:
+        if f not in refused and differs(f) in left:
+            raise RuntimeError(f"stores.py wrote {f.file}: {f.name} but reads back something else")
+    return changed, bad + left
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true",
+                    help="change nothing; fail, naming the file and the field, where one isn't what store.yaml says")
+    a = ap.parse_args()
+    if a.check:
+        bad = check()
+    else:
+        changed, bad = write()
+        for file in changed:
+            print("wrote", file)
+    for p in bad:
+        print("FAIL  ", p)
+    store, wrong = _store(ROOT)
+    n = 0 if wrong else len(fields(store))
+    print(f"{n} fields from {STORE}, {len(bad)} not as it says")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

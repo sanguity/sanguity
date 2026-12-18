@@ -13,7 +13,7 @@ questions:
   - variable: TZ
     group: Sanguity Configuration
     label: Timezone
-    description: Used to assign watch and scale readings to days.
+    description: The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or Europe/London.
     schema:
       type: string
       default: Etc/UTC
@@ -97,6 +97,7 @@ questions:
       attrs:
         - variable: web_port
           label: WebUI Port
+          description: The web app.
           schema:
             type: dict
             attrs:
@@ -147,6 +148,7 @@ questions:
                           - definitions/node_bind_ip
         - variable: receiver_port
           label: Watch Receiver Port (the phone app's uploads)
+          description: Where the phone app (Health Connect webhook) uploads watch and smart-scale data.
           schema:
             type: dict
             attrs:
@@ -197,7 +199,7 @@ questions:
                           - definitions/node_bind_ip
         - variable: https_port
           label: Built-in HTTPS Port (off unless published)
-          description: Sanguity's own HTTPS (Settings, Install, General, Host, Built-in HTTPS), for passkeys and installing the app without a reverse proxy. Publish it once a certificate is set there.
+          description: 'Sanguity''s own HTTPS (Settings, Install, General, Host, Built-in HTTPS), for passkeys and installing the app without a reverse proxy. Not published by default: publish it once a certificate is set there.'
           schema:
             type: dict
             attrs:
@@ -345,11 +347,7 @@ questions:
                         required: true
         - variable: key
           label: Sanguity Encryption Key Storage
-          description: 'The encryption key and the watch receiver''s secret.</br>
-
-            Keep it apart from the data and its backups, and keep a copy of it somewhere safe:</br>
-
-            without it, the records can''t be read.'
+          description: 'The encryption key and the watch receiver''s secret, kept apart from the data and its backups. Keep a copy somewhere safe, not with the backups: without it, the records can''t be read.'
           schema:
             type: dict
             attrs:
@@ -440,7 +438,7 @@ questions:
                         required: true
         - variable: backups
           label: Sanguity Backups Storage
-          description: Where Sanguity writes its backups, on the schedule set under Settings > Install > Backups or with python -m server.manage backup. Copy them off this machine too.
+          description: Where Sanguity writes its backups, on the schedule set under Settings, Install, Backups, or with python -m server.manage backup. Copy them off this machine too.
           schema:
             type: dict
             attrs:
@@ -622,7 +620,7 @@ questions:
                         required: true
         - variable: records
           label: Sanguity Record Exports Storage
-          description: Record exports read by sources.json (mounted read-only). Can stay empty.
+          description: 'Optional, read-only: record exports that sources.json describes. Records can also be uploaded in the app.'
           schema:
             type: dict
             attrs:
@@ -713,7 +711,7 @@ questions:
                         required: true
         - variable: config
           label: Sanguity Config Storage
-          description: sources.json, settings.json and corrections.json (mounted read-only). Can stay empty.
+          description: 'Optional, read-only: sources.json, settings.json and corrections.json.'
           schema:
             type: dict
             attrs:
