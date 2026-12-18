@@ -1,0 +1,71 @@
+/* Sanguity · appeals of claims (#1673; server/appeals.py, routes_appeals.py): the claim's drawer's Appeal section, an
+   appeal's own drawer and its form, Next level…, and Link to an appeal… The dates are the server's (appeals.py due):
+   this file words them, never works one out.
+
+   DATA.appeals lists the profile's appeals (records.py, appeals.annotate), each one level of an appeal of a claim: its
+   claim (the claim's event id, or null while no claim in the records has its key), the rule picked for its dates
+   (rule), level, status, care, the person's own days (rule "other"), outcome, the denial notice's, sent and decided
+   dates, the level before (prev), the amount in question, the plan's reference and a note; and as the server works
+   them out, due ({what, day, lead, why}: the one date its status looks to, and the rule that gave it) and next_level
+   (a decided one upheld or partly, where its rule has a level after). Facts only: "First appeal · Sent Apr 2, 2026",
+   "Decision due by Jun 1, 2026 (60 days from when you sent it: the US plan rule you picked)"; never whether to appeal,
+   what to say, or what the outcome may be. Plain script, loaded by index.html after requests.js. */
+"use strict";
+// the rules an appeal's dates are counted by (appeals.RULES' keys, in its order), and each one's levels and care
+const APL_RULES = {aca: "US plan (Affordable Care Act)", medicare: "Original Medicare (Parts A and B)", ma: "Medicare Advantage (Part C)",
+  partd: "Medicare drug plan (Part D)", other: "Your own days"};
+const APL_LEVELS = {
+  aca: {internal: "First appeal", internal2: "Second appeal", external: "External review"},
+  medicare: {redetermination: "Redetermination", reconsideration: "Reconsideration (QIC)", alj: "Hearing (ALJ)", council: "Appeals Council", court: "Federal court"},
+  ma: {plan: "Plan reconsideration", ire: "Independent review", alj: "Hearing (ALJ)", council: "Appeals Council", court: "Federal court"},
+  partd: {redetermination: "Redetermination", ire: "Independent review", alj: "Hearing (ALJ)", council: "Appeals Council", court: "Federal court"},
+  other: {internal: "First appeal", internal2: "Second appeal", external: "External review"}};
+// (in the page's order: Already given first, where the rule has it, the form's first choice)
+const APL_CARE = {aca: {after: "Already given", before: "Not yet given", urgent: "Urgent"}, medicare: {},
+  ma: {after: "Already given", before: "Not yet given", drug: "A Part B drug", urgent: "Urgent"},
+  partd: {before: "A drug not yet covered", after: "Paying back for a drug bought", urgent: "Urgent"}, other: {}};
+const APL_STATUS = {drafting: "Drafting", sent: "Sent", decided: "Decided", withdrawn: "Withdrawn"};
+const APL_OUTCOME = {approved: "Approved", partly: "Partly approved", upheld: "Upheld (the denial stands)"};
+// under the form's rule menu, once: where the rule's dates come from
+const APL_NOTE = {
+  aca: "These are the usual US rules for plans under the Affordable Care Act. Your plan's letter gives your own dates: if they differ, pick Your own days.",
+  medicare: "These are Medicare's rules for Original Medicare. The date on your notice is what counts: if it differs, pick Your own days.",
+  ma: "These are Medicare's rules for Medicare Advantage. The date on your notice is what counts: if it differs, pick Your own days.",
+  partd: "These are Medicare's rules for drug plans. The date on your notice is what counts: if it differs, pick Your own days.",
+  other: ""};
+const APL_AMOUNT_NOTE = "A hearing and a court review need a minimum amount in question, set each year; your decision letter gives it.";
+const APL_LONGER = "Your plan's letter says if it takes longer.";   // (a Medicare Advantage plan's decision, care before or after)
+const APL_PAST = "Past the date the rule you picked gives";
+
+const aplById = id => (DATA?.appeals || []).find(a => a.id === id) || null;
+const aplOf = claimId => (DATA?.appeals || []).filter(a => a.claim === claimId);   // oldest first (ids in order)
+const aplLevel = a => APL_LEVELS[a.rule]?.[a.level] || "Appeal";
+/* "Sent Apr 2, 2026", "Decided Jun 20, 2026 · Upheld (the denial stands)", "Drafting" */
+function aplStatusWords(a) {
+  const at = {sent: a.filed, decided: a.decided}[a.status];
+  return [(APL_STATUS[a.status] || "") + (at ? " " + fmtD(dayTs(at)) : ""), a.status === "decided" ? APL_OUTCOME[a.outcome] : ""].filter(Boolean).join(" · ");
+}
+/* "First appeal · Sent Apr 2, 2026" */
+const aplStatusLine = a => [aplLevel(a), aplStatusWords(a)].filter(Boolean).join(" · ");
+/* the server's date as the page says it: {text: its lead and day, why: the rule that gave it in brackets, past:
+   APL_PAST once the day has gone by}, or null with none */
+function aplDueLine(a, today = zToday()) {
+  if (!a?.due) return null;
+  const d = a.due;
+  return {text: d.day ? `${d.lead} ${fmtD(dayTs(d.day))}` : d.lead, why: d.why ? `(${d.why})` : "", past: d.day && d.day < today ? APL_PAST : ""};
+}
+/* "In question: $260.00 · Plan's reference: AP-1" (costs.js usd2: with its cents, as typed) */
+const aplMoneyLine = a => [a.amount != null ? `In question: ${usd2(a.amount)}` : "", a.ref ? `Plan's reference: ${a.ref}` : ""].filter(Boolean).join(" · ");
+/* the date an appeal starts from: the denial notice at a rule's first level, the decision appealed after it */
+const aplNoticeLabel = (rule, level) => Object.keys(APL_LEVELS[rule] || {})[0] === level ? "Denial notice" : "Decision you're appealing, dated";
+/* Next level…'s new appeal, from the decided one before it: the same claim, rule, care and days, drafting */
+const aplNextBody = a => ({claim: a.claim, rule: a.rule, level: a.next_level, care: a.care, days: a.days, status: "drafting",
+  denied: a.decided, prev: a.id, amount: a.amount});
+/* a new appeal's rule: the Appeal rules of the insurance card whose claims' insurer (its payers) is the claim's, else
+   of the one medical card when there's only one; else US plan. -> {rule, card: the card's name, or null} */
+function aplRuleFrom(plans, d) {
+  const set = (plans || []).filter(p => APL_RULES[p.appeals] && p.appeals !== "other"), ins = String(d?.insurer || "").trim().toLowerCase();
+  const by = set.find(p => ins && (p.payers || []).some(x => String(x).toLowerCase() === ins))
+    || (set.filter(p => p.kind === "medical").length === 1 && (plans || []).filter(p => p.kind === "medical").length === 1 ? set.find(p => p.kind === "medical") : null);
+  return by ? {rule: by.appeals, card: by.name} : {rule: "aca", card: null};
+}

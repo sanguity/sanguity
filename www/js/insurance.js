@@ -20,6 +20,7 @@ const INS_ORDER = {primary: "Primary", secondary: "Secondary"};
 const INS_REL = {self: "Self", spouse: "Spouse or partner", child: "Child", other: "Other"};
 const INS_CARD = {kind: "Plan type and order", holder: "Policyholder", rx: "Pharmacy numbers", payer: "Payer ID", phones: "Phone numbers"};
 const INS_RX = [["rxbin", "RxBIN"], ["rxpcn", "RxPCN"], ["rxgroup", "RxGroup"], ["payer", "Payer ID"]];
+const INS_APPEALS = {"": "Not set", aca: "US plan (Affordable Care Act)", medicare: "Original Medicare (Parts A and B)", ma: "Medicare Advantage (Part C)", partd: "Medicare drug plan (Part D)"};   // (#1673) the card's Appeal rules: insurance.APPEAL_RULES
 let INS_P = null, INS_AT = 0;   // the profile drawn; where the row acted on was
 const insPast = c => !!c.end && c.end < zToday();
 const insKind = c => [INS_KIND[c.kind], INS_ORDER[c.order]?.toLowerCase()].filter(Boolean).join(", ").replace(/^./, m => m.toUpperCase());
