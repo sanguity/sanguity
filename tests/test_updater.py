@@ -32,6 +32,7 @@ from server import accounts, activity, atrest, config, crypto, db as dbm, main, 
 from tests import netguard   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+logging.getLogger("sanguity.updater").setLevel(logging.CRITICAL)   # refusals are expected here (assertLogs reads them)
 H = {"X-Sanguity": "1"}
 A = "sha256:" + "a" * 64
 U = "sha256:" + "b" * 64
@@ -74,6 +75,62 @@ def tearDownModule():
     netguard.uninstall()
     shutil.rmtree(TMP, ignore_errors=True)
     netguard.check()
+
+
+def box(*names):
+    return os.path.join(DATA, "updater", *names)
+
+
+def mailbox():
+    """The updater's folder, as slice 3's setup makes it: the app's user's, nobody else's to write."""
+    os.makedirs(box(), mode=0o700, exist_ok=True)
+    os.chmod(box(), 0o700)
+
+
+def put(name, doc):
+    """A mailbox file written by hand, as the updater (or the app) leaves it."""
+    mailbox()
+    with open(box(name), "w") as f:
+        f.write(doc if isinstance(doc, str) else json.dumps(doc))
+    os.chmod(box(name), 0o600)
+
+
+def read(name):
+    with open(box(name)) as f:
+        return json.load(f)
+
+
+def heartbeat(ready=True, at=None, why_not=None):
+    doc = {"protocol": 1, "updater": "9.0.0", "at": dbm.now() if at is None else at, "project": "/srv/sanguity (fictional)",
+           "ready": ready, "why_not": why_not}
+    put("heartbeat.json", doc)
+    return doc
+
+
+def status(run, state, at=None, **kw):
+    doc = {"protocol": 1, "id": run, "state": state, "at": dbm.now() if at is None else at, **kw}
+    put("status.json", doc)
+    return doc
+
+
+def reset():
+    """No run, no freeze, an empty mailbox (the folder as setup makes it)."""
+    from server import updater
+    if hasattr(updater, "thaw"):
+        db = dbm.connect()
+        try:
+            updater.thaw(db)
+            db.execute("DELETE FROM update_runs")
+            db.execute("DELETE FROM backup_runs")
+        finally:
+            db.close()
+    getattr(updater, "_work", {}).clear()
+    if os.path.lexists(box()) and (os.path.islink(box()) or not os.path.isdir(box())):
+        os.remove(box())
+    if os.path.isdir(box()):
+        os.chmod(box(), 0o700)
+        shutil.rmtree(box())
+    mailbox()
 
 
 def upd_step():
@@ -122,6 +179,155 @@ class Schema(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             con.execute("INSERT INTO backup_runs(kind, origin, state, created_name, created) VALUES('backup', 'other', 'queued', 'x', 1)")
         self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+
+# ---------------------------------------------------------------- the mailbox
+
+R = "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"   # a run's id, as uuid4 gives them
+R2 = "6fa459ea-ee8a-4ca4-894e-db77e160355e"
+
+
+class Mailbox(unittest.TestCase):
+    def setUp(self):
+        reset()
+
+    def test_reads_a_hand_written_heartbeat(self):
+        from server import updater
+        doc = heartbeat()
+        self.assertEqual(updater._read(updater.HEARTBEAT), doc)
+        text = json.dumps(doc)
+        put("heartbeat.json", text + " " * (16384 - len(text)))
+        self.assertEqual(os.path.getsize(box("heartbeat.json")), 16384)
+        self.assertEqual(updater._read(updater.HEARTBEAT), doc, "16 KB exactly: read")
+        put("heartbeat.json", text + " " * (16385 - len(text)))
+        self.assertIsNone(updater._read(updater.HEARTBEAT), "a byte more: refused")
+
+    def test_refuses_odd_files(self):
+        from server import updater
+        good = heartbeat()
+        put("good.json", good)
+        odd = {"a link": lambda: os.symlink(box("good.json"), box("heartbeat.json")),
+               "a folder": lambda: os.mkdir(box("heartbeat.json")),
+               "a FIFO": lambda: os.mkfifo(box("heartbeat.json"), 0o600),
+               "not JSON": lambda: put("heartbeat.json", "{not json"),
+               "a list": lambda: put("heartbeat.json", "[]"),
+               "an unknown key": lambda: put("heartbeat.json", {**good, "x": 1}),
+               "ready missing": lambda: put("heartbeat.json", {k: v for k, v in good.items() if k != "ready"}),
+               "at a bool": lambda: put("heartbeat.json", {**good, "at": True}),
+               "at text": lambda: put("heartbeat.json", {**good, "at": "1"}),
+               "another protocol": lambda: put("heartbeat.json", {**good, "protocol": 2}),
+               "an odd version": lambda: put("heartbeat.json", {**good, "updater": "9.0.0;rm"}),
+               "deep nesting": lambda: put("heartbeat.json", "[" * 5000 + "]" * 5000)}
+        for what, make in odd.items():
+            with self.subTest(what):
+                p = box("heartbeat.json")
+                if os.path.isdir(p) and not os.path.islink(p):
+                    os.rmdir(p)
+                elif os.path.lexists(p):
+                    os.remove(p)
+                make()
+                self.assertIsNone(updater._read(updater.HEARTBEAT))
+
+    def test_refuses_an_unsafe_folder(self):
+        from server import updater
+        doc = {"protocol": 1, "id": R, "to": "9.0.1", "digest": A, "updater_digest": U, "at": 1}
+
+        def unsafe(what):
+            self.assertIsNone(updater._read(updater.HEARTBEAT), what)
+            with self.assertRaises(OSError, msg=what):
+                updater._write(updater.REQUEST, doc)
+            self.assertFalse(os.path.exists(box("request.json")), what)
+        shutil.rmtree(box())
+        self.assertIsNone(updater._read(updater.HEARTBEAT), "no folder")
+        with self.assertRaises(OSError):
+            updater._write(updater.REQUEST, doc)
+        heartbeat()
+        for mode in (0o770, 0o702):
+            os.chmod(box(), mode)
+            unsafe(oct(mode))
+            os.chmod(box(), 0o700)
+        real = os.path.join(TMP, "real-updater-folder")
+        os.makedirs(real, mode=0o700, exist_ok=True)
+        shutil.rmtree(box())
+        os.symlink(real, box())
+        self.addCleanup(shutil.rmtree, real, True)
+        with open(os.path.join(real, "heartbeat.json"), "w") as f:
+            json.dump({"protocol": 1, "updater": "9.0.0", "at": dbm.now(), "project": "x", "ready": True, "why_not": None}, f)
+        self.assertIsNone(updater._read(updater.HEARTBEAT), "a link to a good folder")
+        with self.assertRaises(OSError):
+            updater._write(updater.REQUEST, doc)
+        self.assertFalse(os.path.exists(os.path.join(real, "request.json")))
+
+    def test_refuses_a_file_of_another_owner(self):
+        from server import updater
+        heartbeat()
+        # weakened: a file's owner can't be changed without root; the app's own uid made another
+        with mock.patch.object(updater.os, "geteuid", return_value=os.geteuid() + 1):
+            self.assertIsNone(updater._folder_ok(), "the folder another user's")
+            self.assertIsNone(updater._read(updater.HEARTBEAT))
+            # weakened: the folder's check set apart, to reach the file's own
+            with mock.patch.object(updater, "_folder_ok", return_value=box()), \
+                    self.assertLogs("sanguity.updater", "WARNING") as said:
+                self.assertIsNone(updater._read(updater.HEARTBEAT), "the file another user's")
+        self.assertIn("another owner", "\n".join(said.output))
+        self.assertIsNotNone(updater._read(updater.HEARTBEAT), "as it is: read")
+
+    def test_writes_atomically_and_privately(self):
+        from server import updater
+        doc = {"protocol": 1, "id": R, "to": "9.0.1", "digest": A, "updater_digest": U, "at": 5}
+        updater._write(updater.REQUEST, doc)
+        self.assertEqual(read("request.json"), doc)
+        self.assertEqual(stat.S_IMODE(os.stat(box("request.json")).st_mode), 0o600)
+        self.assertEqual([n for n in os.listdir(box()) if n.endswith(".tmp")], [])
+        # weakened: a disk error, without a failing disk
+        with mock.patch.object(updater.os, "fsync", side_effect=OSError(5, "fictional I/O error")):
+            with self.assertRaises(OSError):
+                updater._write(updater.REQUEST, {**doc, "at": 6})
+        self.assertEqual(read("request.json"), doc, "the earlier one as it was")
+        self.assertEqual(sorted(os.listdir(box())), ["request.json"], "nothing left")
+
+    def test_a_planted_link_is_replaced_never_followed(self):
+        from server import updater
+        target = os.path.join(TMP, "target")
+        with open(target, "w") as f:
+            f.write("keep")
+        self.addCleanup(os.remove, target)
+        os.symlink(target, box("request.json"))
+        updater._write(updater.REQUEST, {"protocol": 1, "id": R, "to": "9.0.1", "digest": A, "updater_digest": U, "at": 5})
+        self.assertTrue(stat.S_ISREG(os.lstat(box("request.json")).st_mode))
+        with open(target) as f:
+            self.assertEqual(f.read(), "keep")
+
+    def test_withdraw_and_taken(self):
+        from server import updater
+        handed = {"protocol": 1, "id": R, "name": "sanguity-backup-20261218-031500.tar.gz", "schema": 69, "ok": True, "at": 5}
+        put("backup.json", handed)
+        self.assertEqual(updater._withdraw(R), "withdrawn")
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertFalse(os.path.exists(box("backup.json")))
+        os.remove(box("withdrawn.json"))
+        put("taken.json", handed)
+        self.assertEqual(updater._withdraw(R), "taken")
+        os.remove(box("taken.json"))
+        put("backup.json", {**handed, "id": R2})
+        self.assertEqual(updater._withdraw(R), "none")
+        self.assertTrue(os.path.exists(box("backup.json")), "another run's: left")
+
+    def test_never_logs_what_a_file_holds(self):
+        from server import updater
+        status(R, "preparing", x="SECRET=fictional-1598")
+        with self.assertLogs("sanguity.updater") as said:
+            self.assertIsNone(updater._read(updater.STATUS))
+        text = "\n".join(said.output)
+        self.assertIn("status.json", text)
+        self.assertIn("unknown keys", text)
+        self.assertNotIn("fictional-1598", text)
+
+    def test_clean(self):
+        from server import updater
+        self.assertEqual(updater.clean("Line one\nAPI_TOKEN=fictional\n  export X=1\nok\u202e", 2000), "Line one\nok")
+        self.assertEqual(len(updater.clean("x" * 3000, 2000)), 2000)
+        self.assertIsNone(updater.clean(None, 10))
 
 
 if __name__ == "__main__":

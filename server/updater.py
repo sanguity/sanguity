@@ -1,0 +1,260 @@
+"""One-click update, the app's side (#1598, docs/superpowers/specs/2026-12-11-updater-design.md §5): the app asks, the
+optional updater container acts. The app decides who may ask (an admin with a fresh check, Settings → Install), makes
+and checks a backup first, and holds every change while the update backs up and applies (the freeze); the updater
+(slice 3) decides what runs and checks what it acts on itself. This module has no Docker and no network: it reads and
+writes files in the mailbox, the folder both containers mount, and the app's own database.
+
+The mailbox, protocol 1: DATA_DIR/updater, made by setup (never by the app: a missing folder is "No updater is
+answering"). Each file a JSON object with exactly its keys:
+
+  heartbeat.json   updater    protocol, updater (its version), at, project (never shown or logged), ready, why_not
+  request.json     app        protocol, id (a UUID4), to (X.Y.Z), digest, updater_digest (sha256:...), at
+  status.json      updater    protocol, id, state (UPDATER_STATES), at; stage and message optional
+  backup.json      app        protocol, id, name (the backup's file), schema, ok (true), at
+  taken.json       runner     backup.json renamed: the commit point. The runner applies only once its rename won
+  withdrawn.json   app        backup.json renamed: Cancel or a timeout before the runner took it. One rename wins
+  started.json     app        protocol, id, version, schema, at: the new (or old) app has started on the run's version
+  cancel.json      app        protocol, id, at: the runner stands down
+
+The rules (the security review's "One-click update, the app side"):
+  - the folder: a real folder (never a link), the app's user's, nobody else able to write in it (_folder_ok);
+    otherwise nothing is read from it or written to it;
+  - a file read: opened O_NOFOLLOW | O_NONBLOCK; a regular file, the app's user's or root's, at most MOST bytes; a JSON
+    object with exactly its keys, each of its kind (a bool is never an int), protocol 1 (_read). What a file holds is
+    never logged: a refusal is logged by the file's name and a fixed reason, once until a good read;
+  - a file written: a temp file of its own (O_EXCL | O_NOFOLLOW, mode 0600), fsynced, then os.replace'd (which
+    replaces a link planted at the name, never follows it), then the folder fsynced (_write);
+  - the updater's words (a status's stage and message, a heartbeat's why_not) are cleaned before they are stored
+    or shown (clean): no control or direction characters, no line that looks like an environment assignment, capped.
+
+The freeze: while an update backs up and applies, every write to the API waits (route_policy's mode "updating": 503
+with Retry-After), and every background writer pauses (pauses, hold). A value in memory, read on every request,
+mirrored in meta update.freeze ({run, at}) and loaded again at start (at_start).
+
+The run: a state machine (step) moved on by the sanguity-updater thread, by GET .../updates/run, and at start-up.
+"""
+import collections, contextlib, errno, functools, json, logging, os, re, secrets, stat, threading
+
+from . import activity, config, db as dbm
+
+log = logging.getLogger("sanguity.updater")
+
+PROTOCOL = 1
+MOST = 16 * 1024   # bytes a mailbox file may hold
+HEARTBEAT, STATUS, REQUEST, BACKUP = "heartbeat.json", "status.json", "request.json", "backup.json"
+TAKEN, WITHDRAWN, STARTED, CANCEL = "taken.json", "withdrawn.json", "started.json", "cancel.json"
+RUN_FILES = (REQUEST, BACKUP, TAKEN, WITHDRAWN, STARTED, CANCEL)   # one run's: deleted a week after it ends (_prune)
+RUN_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+LABEL = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,39}")
+BACKUP_NAME = re.compile(r"sanguity-backup-\d{8}-\d{6}\.tar\.gz")   # (backup.NAME's)
+ENV_LINE = re.compile(r"^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=")
+UPDATER_STATES = ("preparing", "ready_for_backup", "applying", "rolling_back", "done", "rolled_back", "failed",
+                  "cancelled", "stuck")
+
+
+def folder():
+    """The mailbox's path (read at each call: a test may point DATA_DIR elsewhere)."""
+    return os.path.join(config.DATA_DIR, "updater")
+
+
+def _folder_ok():
+    """The mailbox's path when it's as setup makes it, else None: a folder of its own (never a link), the app's
+    user's, nobody else able to write in it."""
+    p = folder()
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return None
+    ok = stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid() and not st.st_mode & 0o022
+    return p if ok else None
+
+
+def _there():
+    """Whether anything is at the mailbox's path (a folder, a link, a file): a folder that is but isn't _folder_ok is
+    one setup didn't make (oneclick's why not)."""
+    return os.path.lexists(folder())
+
+
+# ---------------------------------------------------------------- each file's keys, and what each holds
+
+def _int(v):
+    return type(v) is int and v >= 0
+
+
+def _bool(v):
+    return type(v) is bool
+
+
+def _str(n):
+    return lambda v: type(v) is str and len(v) <= n
+
+
+def _opt(t):
+    return lambda v: v is None or t(v)
+
+
+def _id(v):
+    return type(v) is str and RUN_ID.fullmatch(v) is not None
+
+
+def _ver(v):
+    return type(v) is str and len(v) <= 40 and VERSION.fullmatch(v) is not None
+
+
+def _label(v):
+    return type(v) is str and LABEL.fullmatch(v) is not None
+
+
+def _digest(v):
+    from . import updates   # (updates imports this module, for the freeze)
+    return type(v) is str and updates.DIGEST.fullmatch(v) is not None
+
+
+def _state(v):
+    return type(v) is str and v in UPDATER_STATES
+
+
+def _proto(v):
+    return type(v) is int and v == PROTOCOL
+
+
+def _name(v):
+    return type(v) is str and BACKUP_NAME.fullmatch(v) is not None
+
+
+_HANDED = {"protocol": (True, _proto), "id": (True, _id), "name": (True, _name), "schema": (True, _int),
+           "ok": (True, lambda v: v is True), "at": (True, _int)}
+SHAPES = {   # file -> {key: (required, its test)}
+    HEARTBEAT: {"protocol": (True, _proto), "updater": (True, _label), "at": (True, _int), "project": (True, _str(300)),
+                "ready": (True, _bool), "why_not": (True, _opt(_str(500)))},
+    REQUEST: {"protocol": (True, _proto), "id": (True, _id), "to": (True, _ver), "digest": (True, _digest),
+              "updater_digest": (True, _digest), "at": (True, _int)},
+    STATUS: {"protocol": (True, _proto), "id": (True, _id), "state": (True, _state), "at": (True, _int),
+             "stage": (False, _opt(_str(200))), "message": (False, _opt(_str(4000)))},
+    BACKUP: _HANDED, TAKEN: _HANDED, WITHDRAWN: _HANDED,
+    STARTED: {"protocol": (True, _proto), "id": (True, _id), "version": (True, _ver), "schema": (True, _int),
+              "at": (True, _int)},
+    CANCEL: {"protocol": (True, _proto), "id": (True, _id), "at": (True, _int)},
+}
+
+_said = set()   # (file, reason) refusals logged: each once, until a good read of that file
+_said_lock = threading.Lock()
+
+
+def _refuse(name, reason):
+    with _said_lock:
+        if (name, reason) in _said:
+            return None
+        _said.add((name, reason))
+    log.warning("the updater's %s isn't one this version reads (%s): left unread", name, reason)
+    return None
+
+
+def _read(name):
+    """A mailbox file as a dict, or None: not there, or refused (the rules above). Its content is never logged."""
+    p = _folder_ok()
+    if p is None:
+        if _there():
+            _refuse("folder", "not as setup makes it")
+        return None
+    try:
+        fd = os.open(os.path.join(p, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        return _refuse(name, "a link" if e.errno == errno.ELOOP else "can't be opened")
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return _refuse(name, "not a file")
+        if st.st_uid not in (os.geteuid(), 0):
+            return _refuse(name, "another owner")
+        if st.st_size > MOST:
+            return _refuse(name, "too big")
+        data = os.read(fd, MOST + 1)
+    except OSError:
+        return _refuse(name, "can't be read")
+    finally:
+        os.close(fd)
+    if len(data) > MOST:
+        return _refuse(name, "too big")
+    try:
+        doc = json.loads(data)
+    except (ValueError, RecursionError):
+        return _refuse(name, "not JSON")
+    if not isinstance(doc, dict):
+        return _refuse(name, "not an object")
+    shape = SHAPES[name]
+    if set(doc) - set(shape):
+        return _refuse(name, "unknown keys")
+    if any(need and k not in doc for k, (need, _) in shape.items()):
+        return _refuse(name, "missing keys")
+    if not all(test(doc[k]) for k, (_, test) in shape.items() if k in doc):
+        return _refuse(name, "a value of the wrong kind")
+    with _said_lock:
+        _said.difference_update({x for x in _said if x[0] in (name, "folder")})
+    return doc
+
+
+def _write(name, doc):
+    """A mailbox file written whole: a temp file of its own, fsynced, then put in place (os.replace: a link planted at
+    the name is replaced, never followed), then the folder fsynced. Raises OSError, leaving nothing of it, when the
+    folder isn't as setup makes it or the write fails; an earlier file of that name is then as it was."""
+    p = _folder_ok()
+    if p is None:
+        raise OSError(errno.EACCES, "the updater's folder isn't as setup makes it")
+    data = json.dumps(doc, separators=(",", ":")).encode()
+    tmp = os.path.join(p, f".{name}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(tmp, os.path.join(p, name))
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+    try:   # (a filesystem that can't fsync a folder: the file is in place all the same)
+        dfd = os.open(p, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
+def _names(name, run):
+    """Whether the mailbox file name is there, read as it should be, naming run."""
+    doc = _read(name)
+    return doc is not None and doc["id"] == run
+
+
+def _withdraw(run):
+    """(The commit point) backup.json withdrawn before the runner takes it: "withdrawn" when this rename won, "taken"
+    when the runner's did (taken.json names run: it applies), "none" when neither file names run."""
+    p = _folder_ok()
+    if p is not None and _names(BACKUP, run):
+        try:
+            os.rename(os.path.join(p, BACKUP), os.path.join(p, WITHDRAWN))
+            return "withdrawn"
+        except FileNotFoundError:   # the runner's rename won
+            pass
+    return "taken" if _names(TAKEN, run) else "none"
+
+
+def clean(text, most):
+    """The updater's words, as the app keeps and shows them: no control or direction characters (updates.ODD), no line
+    that looks like an environment assignment (NAME=...), at most `most` characters. None for none (or nothing left)."""
+    if text is None:
+        return None
+    from . import updates
+    lines = updates.ODD.sub("", str(text).replace("\r\n", "\n").replace("\r", "\n")).split("\n")
+    out = "\n".join(l for l in lines if not ENV_LINE.match(l)).strip()[:most].strip()
+    return out or None
