@@ -1,7 +1,7 @@
 """(#1598) The updater's image and the release files it reads: the app image's own compose file (its version written in,
 as the release's asset has it) and docker/update.json, the release's one-click policy. Stdlib only. The updater itself
 (slice 3), against a fake docker on PATH (design §7)."""
-import ast, contextlib, importlib.util, io, json, os, re, shutil, stat, sys, tempfile, unittest
+import ast, contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,17 +52,21 @@ class Stub(unittest.TestCase):
 
     def test_tools_with_a_fake_docker(self):
         u, d = load(), tempfile.mkdtemp(prefix="sanguity-fake-docker-")
-        log = os.path.join(d, "argv")
+        self.addCleanup(shutil.rmtree, d, True)
+        log, fail = os.path.join(d, "argv"), os.path.join(d, "fail")
+        # (updater 3) the command it fails is in a file of its own: docker's commands get none of the updater's environment
         with open(os.path.join(d, "docker"), "w") as f:
-            f.write(f'#!/bin/sh\necho "$@" >> {log}\n[ "$FAIL" != "$1" ]\n')
+            f.write(f'#!/bin/sh\necho "$@" >> {log}\n[ "$(cat {fail})" != "$1" ]\n')
         os.chmod(os.path.join(d, "docker"), 0o755)
+        put(fail, "")
         # weakened: a fake docker first on PATH
-        with mock.patch.dict(os.environ, {"PATH": d + os.pathsep + os.environ["PATH"], "FAIL": ""}):
+        with mock.patch.dict(os.environ, {"PATH": d + os.pathsep + os.environ["PATH"]}):
             self.assertEqual(u.tools(), [])
         with open(log) as f:
             self.assertEqual(f.read().splitlines(), ["--version", "compose version"])
+        put(fail, "compose")
         # weakened: the same fake, failing its compose
-        with mock.patch.dict(os.environ, {"PATH": d, "FAIL": "compose"}):
+        with mock.patch.dict(os.environ, {"PATH": d + os.pathsep + "/bin:/usr/bin"}):
             self.assertEqual(u.tools(), ["docker compose version failed."])
         # weakened: no docker installed
         with mock.patch.object(u.shutil, "which", return_value=None):
@@ -184,6 +188,173 @@ def shapes(names):
         v = names[v.id] if isinstance(v, ast.Name) else v
         out[names[k.id].value] = {kk.value: (vv.elts[0].value, ast.unparse(vv.elts[1])) for kk, vv in zip(v.keys, v.values)}
     return out
+
+
+FAKE = """#!{python} -I
+import fnmatch, io, json, os, sys, tarfile, time
+HERE = {here!r}
+argv = sys.argv[1:]
+with open(os.path.join(HERE, "argv.jsonl"), "a", encoding="utf-8") as f:
+    f.write(json.dumps(argv) + "\\n")
+try:
+    with open(os.path.join(HERE, "rules.json"), encoding="utf-8") as f:
+        rules = json.load(f)
+except FileNotFoundError:
+    rules = []
+rule = next((r for r in rules if fnmatch.fnmatchcase(" ".join(argv), r["pattern"])), None)
+if rule is None:
+    sys.exit(0)
+if rule["after"]:
+    with open(os.path.join(HERE, "rules.json.tmp"), "w", encoding="utf-8") as f:
+        json.dump(rule["after"] + rules, f)
+    os.replace(os.path.join(HERE, "rules.json.tmp"), os.path.join(HERE, "rules.json"))
+for path, text in (rule["side"] or {{}}).items():
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(path, 0o600)
+if rule["envfile"]:
+    with open("/proc/self/environ", "rb") as f:   # (as exec gave it: Python may add its own LC_CTYPE to os.environ)
+        env = dict(x.split("=", 1) for x in f.read().decode().split("\\0") if x)
+    with open(rule["envfile"], "w", encoding="utf-8") as f:
+        json.dump(env, f)
+time.sleep(rule["sleep"])
+if rule["tar"] is not None:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as t:
+        for name, body in rule["tar"].items():
+            info = tarfile.TarInfo(name)
+            if isinstance(body, dict):
+                info.type, info.linkname = tarfile.SYMTYPE, body["link"]
+                t.addfile(info)
+            else:
+                data = body.encode()
+                info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
+    sys.stdout.buffer.write(buf.getvalue())
+else:
+    sys.stdout.write(rule["out"])
+    sys.stderr.write(rule["out"])
+sys.stdout.flush()
+sys.exit(rule["code"])
+"""
+CALLS = []   # every argv a strict Fake saw, in every scenario of this file (Commands.test_every_command_is_on_the_list)
+
+
+class Fake:
+    """(Design §7) A fake docker first on PATH: each call's argv appended as a JSON line to argv.jsonl; answered by the
+    first rule (the latest added) whose pattern matches " ".join(argv) (fnmatch): it writes its side files and, with
+    envfile, the environment it was given; sleeps; then writes out (text, on stdout and stderr) or tar ({member: text},
+    or {member: {"link": target}}, as `docker cp SRC -` writes a tar) and exits code. With no rule: exit 0, no output.
+    after: rules added (first) once this one has answered. Its rules and log are files beside it, never its
+    environment: docker's commands get only a minimal one (R8). strict: every argv it saw is one ALLOWED (checked at
+    the test's end)."""
+
+    def __init__(self, test, strict=True):
+        self.dir = temp(test, 0o755)
+        path = os.path.join(self.dir, "docker")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(FAKE.format(python=sys.executable, here=self.dir))
+        os.chmod(path, 0o755)
+        patch = mock.patch.dict(os.environ, {"PATH": self.dir + os.pathsep + os.environ.get("PATH", "")})   # weakened: a fake docker first on PATH
+        patch.start()
+        test.addCleanup(patch.stop)
+        if strict:
+            test.addCleanup(self.only_allowed, test)
+
+    def rules(self):
+        try:
+            with open(os.path.join(self.dir, "rules.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return []
+
+    def on(self, pattern, out="", code=0, tar=None, sleep=0, side=None, envfile=None, after=None):
+        rule = {"pattern": pattern, "out": out, "code": code, "tar": tar, "sleep": sleep, "side": side,
+                "envfile": envfile, "after": after or []}
+        rules = [rule, *self.rules()]
+        with open(os.path.join(self.dir, "rules.json.new"), "w", encoding="utf-8") as f:
+            json.dump(rules, f)
+        os.replace(os.path.join(self.dir, "rules.json.new"), os.path.join(self.dir, "rules.json"))
+        return self
+
+    def calls(self):
+        try:
+            with open(os.path.join(self.dir, "argv.jsonl"), encoding="utf-8") as f:
+                return [json.loads(l) for l in f]
+        except FileNotFoundError:
+            return []
+
+    def only_allowed(self, test):
+        got = self.calls()
+        CALLS.extend(got)
+        test.assertEqual([a for a in got if not allowed(a)], [], "a docker command not on the list")
+
+
+def allowed(argv):
+    return any(r.fullmatch("\x1f".join(argv)) for r in ALLOWED)
+
+
+ALLOWED = []   # (Task 11 fills in the list)
+
+
+class Commands(unittest.TestCase):
+    """(R7, R8) Every docker command: a list (no shell), a minimal environment, a time limit, its output never shown."""
+
+    def setUp(self):
+        self.u = load()
+
+    def test_docker_runs_without_a_shell_in_a_minimal_env(self):
+        u, f = self.u, Fake(self, strict=False)
+        got = os.path.join(f.dir, "env.json")
+        f.on("info", envfile=got)
+        # weakened: the updater's own environment as compose gives it, to show none of it reaches docker
+        with mock.patch.dict(os.environ, {"PUID": "1000", "PGID": "1000", "SANGUITY_IMAGE": "ghcr.io/x/y", "HOSTNAME": "c" * 12}):
+            self.assertEqual(u.docker(["info"], 5), (0, b""))
+            with open(got) as fh:
+                env = json.load(fh)
+            self.assertEqual(set(env), {"PATH", "HOME", "DOCKER_CONFIG"})
+            self.assertEqual((env["HOME"], env["DOCKER_CONFIG"]), ("/tmp", "/tmp/.docker"))
+            self.assertEqual(env["PATH"], os.environ["PATH"])
+            u.docker(["info"], 5, extra={"SANGUITY_VERSION": "9.0.1"})
+            with open(got) as fh:
+                self.assertEqual(json.load(fh)["SANGUITY_VERSION"], "9.0.1")
+            f.on("--version", envfile=got)
+            self.assertEqual(u.tools(), [], "tools() too")
+            with open(got) as fh:
+                self.assertEqual(set(json.load(fh)), {"PATH", "HOME", "DOCKER_CONFIG"})
+        self.assertEqual(f.calls(), [["info"], ["info"], ["--version"], ["compose", "version"]], "a list, as given")
+
+    def test_a_command_past_its_time_is_stopped(self):
+        u, f = self.u, Fake(self, strict=False)
+        f.on("pull x", out="late", sleep=5)
+        t = time.monotonic()
+        self.assertEqual(u.docker(["pull", "x"], 0.5), (-1, b""))
+        self.assertLess(time.monotonic() - t, 3)
+
+    def test_output_is_never_printed(self):
+        """What docker says, on stdout or stderr, is returned (stdout) or dropped (stderr): this process's own output,
+        at the file level, never holds it."""
+        f = Fake(self, strict=False)
+        f.on("compose *", out=SECRET + "\n")
+        code = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('u', sys.argv[1]); "
+                "u = importlib.util.module_from_spec(s); s.loader.exec_module(u); "
+                "got = u.docker(['compose', 'config', '--images'], 10); "
+                "sys.exit(0 if got == (0, sys.argv[2].encode() + b'\\n') else 3)")
+        p = subprocess.run([sys.executable, "-I", "-c", code, os.path.join(ROOT, "docker", "updater.py"), SECRET],
+                           capture_output=True, timeout=60, env={"PATH": os.environ["PATH"]})
+        self.assertEqual(p.returncode, 0, "the output was returned")
+        self.assertNotIn(b"fictional-secret-1598", p.stdout + p.stderr)
+
+    def test_lines_and_compose_args(self):
+        u = self.u
+        self.assertEqual(u.lines(b" a \n\n b\r\n"), ["a", "b"])
+        inst = u.Install(cid="c" * 64, image="sha256:" + "1" * 64, project="sanguity", dir="/srv/s",
+                         files=["/srv/s/compose.yaml", "/srv/s/compose.override.yaml"], env="/srv/s/.env",
+                         socket="/var/run/docker.sock", mailbox="/srv/s/data/updater")
+        self.assertEqual(u.compose_args(inst), ["compose", "-p", "sanguity", "--project-directory", "/srv/s", "-f",
+                                                "/srv/s/compose.yaml", "-f", "/srv/s/compose.override.yaml", "--env-file",
+                                                "/srv/s/.env"])
+        self.assertEqual(u.compose_args(inst, ["/tmp/c.yaml"])[5:8], ["-f", "/tmp/c.yaml", "--env-file"])
 
 
 class Mailbox(unittest.TestCase):

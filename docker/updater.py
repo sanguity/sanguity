@@ -417,6 +417,54 @@ def _fsync_folder(p):
         pass
 
 
+# ---------------------------------------------------------------- docker (R7, R8, R9)
+
+# (R9) every inspect asks for only these, so no container's environment is ever read
+SELF_FORMAT = '{"id":{{json .Id}},"image":{{json .Image}},"labels":{{json .Config.Labels}},"mounts":{{json .Mounts}}}'
+APP_FORMAT = '{"image":{{json .Image}},"name":{{json .Config.Image}}}'
+IMAGE_FORMAT = '{"id":{{json .Id}},"digests":{{json .RepoDigests}},"labels":{{json .Config.Labels}}}'
+ID_FORMAT = "{{.Id}}"
+
+
+def env(extra=None):
+    """The commands' environment (R8): nothing of the updater's own, so compose interpolates from --env-file alone."""
+    return {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": "/tmp",
+            "DOCKER_CONFIG": "/tmp/.docker", **(extra or {})}
+
+
+def docker(args, timeout, extra=None):
+    """docker with args (a list, no shell) in env(extra), within timeout seconds: (exit code, stdout bytes); -1 when it
+    couldn't start or ran past its time (killed). Its output is never printed, logged, relayed or stored: callers read
+    what they asked for (JSON from a narrow --format, an ID, a tar) and say only fixed words."""
+    try:
+        p = subprocess.run(["docker", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, env=env(extra), timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return -1, b""
+    return p.returncode, p.stdout
+
+
+def lines(out):
+    """A command's output as its lines, stripped, without the empty ones."""
+    return [l.strip() for l in out.decode("utf-8", "replace").splitlines() if l.strip()]
+
+
+class Install:
+    """The install, as the updater's own container's compose labels and mounts say (R10): its project, its folder D, its
+    compose files (the first the one the runner may replace), its env file, and the sources of the socket and the
+    mailbox; the updater's own container and image IDs; and the app's (version, container, image) once read."""
+
+    def __init__(self, cid, image, project, dir, files, env, socket, mailbox):
+        self.cid, self.image, self.project, self.dir, self.files, self.env = cid, image, project, dir, files, env
+        self.socket, self.mailbox, self.app = socket, mailbox, None
+
+
+def compose_args(inst, files=None):
+    """docker compose for the install's project, folder, compose files (or files) and env file."""
+    return ["compose", "-p", inst.project, "--project-directory", inst.dir,
+            *[x for f in (files or inst.files) for x in ("-f", f)], "--env-file", inst.env]
+
+
 # ---------------------------------------------------------------- the stub's: version and tools
 
 def version() -> str:
@@ -424,13 +472,15 @@ def version() -> str:
 
 
 def tools(run=subprocess.run) -> list[str]:
-    """What is missing or broken among Docker's command line and Compose (client only, no daemon); [] when fine."""
-    if shutil.which("docker") is None:
+    """What is missing or broken among Docker's command line and Compose (client only, no daemon); [] when fine. Run as
+    every docker command is (R8): a minimal environment, nothing read back."""
+    if shutil.which("docker", path=env()["PATH"]) is None:
         return ["Docker's command line isn't installed (docker-cli)."]
     problems = []
     for argv in (["docker", "--version"], ["docker", "compose", "version"]):
         try:
-            done = run(argv, capture_output=True, timeout=30, check=False)
+            done = run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env(),
+                       timeout=30, check=False)
             ok = done.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             ok = False
