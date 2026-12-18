@@ -24,8 +24,9 @@ its root supervisor needs.
 --version VERSION       the version being released, which the TrueNAS and CasaOS templates must name as their image
                         tag and app version (release.yml passes the tag's; by default CHANGELOG.md's newest release);
                         a prerelease's (X.Y.Z-rc.N) templates name the release it previews, X.Y.Z
---truenas-lib DIR       also render the TrueNAS app with TrueNAS's app library (library/<version> of
-                        github.com/truenas/apps), as their CI does, and compare the rendered compose file
+--truenas-lib DIR       also render the TrueNAS app with TrueNAS's app library: DIR is library/ of a
+                        github.com/truenas/apps checkout (check.yml pins the commit), whose newest library app.yaml's
+                        lib_version must be, with its hash; as their CI does, compare the rendered compose file
 
 The CasaOS AppStore's own validator (.github/actions/validate-compose in github.com/IceWhaleTech/CasaOS-AppStore)
 checks the top-level name, x-casaos.id and `docker compose config -q`; the first two are checked here too, and
@@ -627,6 +628,22 @@ def render_truenas(app_dir, lib_dir, values_file):
     return json.loads(out)
 
 
+def truenas_library(app, lib_dir):
+    """(#1758) app.yaml's lib_version is the newest library at the catalog commit check.yml pins (lib_dir/hashes.yaml),
+    and lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in. The library's folder, or None."""
+    path = os.path.join(lib_dir, "hashes.yaml")
+    hashes = (load_yaml(path) or {}) if os.path.isfile(path) else {}
+    newest = max(hashes, key=lambda v: tuple(int(x) for x in str(v).split(".")), default=None)
+    version = str(app.get("lib_version"))
+    check(f"truenas: lib_version {version} is the newest library at the pinned catalog commit (#1758)",
+          version == str(newest), newest)
+    check("truenas: lib_version_hash is that library's (library/hashes.yaml) (#1758)",
+          bool(hashes.get(version)) and app.get("lib_version_hash") == hashes.get(version), app.get("lib_version_hash"))
+    lib = os.path.join(lib_dir, version)
+    check(f"truenas: library {version} is there", os.path.isdir(lib), lib)
+    return lib if os.path.isdir(lib) else None
+
+
 def truenas(want, lib_dir):
     app_dir = os.path.join(HERE, "truenas", "sanguity")
     files = {}
@@ -679,7 +696,10 @@ def truenas(want, lib_dir):
           defaults.get("additional_envs"))
     if not lib_dir:
         return
-    lib = os.path.join(lib_dir, str(app["lib_version"])) if os.path.isdir(os.path.join(lib_dir, str(app["lib_version"]))) else lib_dir
+    # owner OK 2026-12-18 (#1758 Q4): no fallback to rendering with lib_dir itself; it is library/, with lib_version in it
+    lib = truenas_library(app, lib_dir)
+    if not lib:
+        return
     for t in sorted(os.listdir(os.path.join(app_dir, "templates", "test_values"))):
         try:
             rendered = render_truenas(app_dir, lib, os.path.join(app_dir, "templates", "test_values", t))

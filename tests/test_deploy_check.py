@@ -7,7 +7,7 @@ are plain text; each CasaOS service's own x-casaos describes every variable, por
 has a $.
 
 Needs PyYAML, as deploy/check.py does: check.yml's templates job runs this on the system Python with Ubuntu's."""
-import copy, importlib.util, json, os, re, subprocess, sys, tempfile, unittest
+import copy, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 import xml.etree.ElementTree as ET
 
@@ -269,6 +269,50 @@ class UpdaterService(unittest.TestCase):
         checkout["services"]["updater"] = copy.deepcopy(self.compose["services"]["updater"])
         got = self.fails(self.compose, checkout)
         self.assertTrue(got and all("compose.yaml has no updater" in f for f in got), got)
+
+
+class TrueNASLibrary(unittest.TestCase):
+    """(#1758) lib_version is the newest library at the catalog commit check.yml pins (library/hashes.yaml there), and
+    lib_version_hash its hash, as TrueNAS's generate_metadata.py fills it in; versions compare as numbers."""
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+        self.lib = tempfile.mkdtemp(prefix="sanguity-truenas-lib-")
+        self.addCleanup(shutil.rmtree, self.lib)
+        with open(os.path.join(self.lib, "hashes.yaml"), "w", encoding="utf-8") as f:
+            f.write("0.0.1: a\n2.3.9: b\n2.3.22: c\n2.3.23: d\n")
+        for v in ("2.3.9", "2.3.22", "2.3.23"):
+            os.mkdir(os.path.join(self.lib, v))
+
+    def run_lib(self, version, digest):
+        del self.check.failed[:], self.check.passed[:]
+        got = self.check.truenas_library({"lib_version": version, "lib_version_hash": digest}, self.lib)
+        return got, list(self.check.failed)
+
+    def test_the_newest_with_its_hash(self):
+        self.assertEqual(self.run_lib("2.3.23", "d"), (os.path.join(self.lib, "2.3.23"), []))
+        with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "app.yaml"), encoding="utf-8") as f:
+            app = yaml.safe_load(f)
+        # owner OK 2026-12-18 (#1758 Q1): was 2.3.19 with no hash; library 2.3.23 at truenas/apps ef9dc240
+        self.assertEqual((app["lib_version"], app["lib_version_hash"]),
+                         ("2.3.23", "3d26067e8302623d1d0fe93d20f5e38f38268cc39977f1bdc3a9a2b1d2a0e84a"))
+
+    def test_each_mistake_fails(self):
+        for version, digest, said in (("2.3.22", "c", "is the newest library"), ("2.3.9", "b", "is the newest library"),
+                                      ("2.3.23", "", "lib_version_hash"), ("2.3.23", "c", "lib_version_hash")):
+            with self.subTest(version=version, digest=digest):
+                _, failed = self.run_lib(version, digest)
+                self.assertEqual(len(failed), 1, failed)
+                self.assertIn(said, failed[0])
+        os.rmdir(os.path.join(self.lib, "2.3.23"))
+        got, failed = self.run_lib("2.3.23", "d")
+        self.assertIsNone(got)
+        self.assertEqual(len(failed), 1, failed)
+        self.assertIn("library 2.3.23 is there", failed[0])
 
 
 if __name__ == "__main__":

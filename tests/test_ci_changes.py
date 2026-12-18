@@ -696,6 +696,12 @@ class TemplatesJob(unittest.TestCase):
         self.assertIn("/usr/bin/python3 -I deploy/stores.py --check", runs)
         self.assertIn("/usr/bin/python3 -I tests/test_deploy_stores.py", runs)
 
+    def test_the_truenas_catalog_is_pinned(self):
+        """(#1758) TrueNAS's catalog at the commit where library 2.3.23, deploy/truenas/sanguity's lib_version, is the newest."""
+        runs = "\n".join(str(st.get("run", "")) for st in workflow()["jobs"]["templates"]["steps"])
+        # owner OK 2026-12-18 (#1758 Q1): was 4dda8857, library 2.3.19's
+        self.assertIn("git fetch -q --depth 1 --filter=blob:none origin ef9dc240c675c15aa0640cbf724453271f51a9e3", runs)
+
 
 class UpdaterJob(unittest.TestCase):
     """(#1598, design §7 path 1) The updater job: an install of 9.0.0 with the updater, updated by Update now to 9.0.1,
