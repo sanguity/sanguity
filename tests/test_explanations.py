@@ -7,7 +7,7 @@ signs one verdict word in allow), the shipped file and what it covers, and the r
 
   python3 tests/test_explanations.py
 """
-import copy, json, os, re, subprocess, sys, tempfile, unittest
+import copy, json, os, re, subprocess, sys, tempfile, unittest, urllib.parse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-explanations-test-")
@@ -624,6 +624,17 @@ class File(unittest.TestCase):
 
     def test_the_shipped_text_passes_the_lint_with_no_allow(self):   # slice 1's entries need no signed exception
         self.assertTrue(all("allow" not in e for e in explanations.load()["labs"]))
+
+    def test_each_lab_is_written_from_a_public_domain_source(self):   # (#1520, owner 2026-12-12) MedlinePlus, NCI or CDC
+        site = {"medlineplus": "medlineplus.gov", "nci": "cancer.gov", "cdc": "cdc.gov"}
+        for e in explanations.load()["labs"]:
+            self.assertIn(e["source"], site, e["labs"])   # never "sanguity": a lab's text is adapted, with credit
+            parts = [urllib.parse.urlsplit(u) for u in e["checked"]]
+            self.assertTrue(any(p.hostname == site[e["source"]] or p.hostname.endswith("." + site[e["source"]]) for p in parts),
+                            (e["labs"], "a checked page on its source's own site"))
+            for p in parts:   # on allowed hosts, but not public-domain text: A.D.A.M., NCBI Bookshelf and PMC, the NCI Thesaurus
+                self.assertFalse(p.path.startswith("/ency/") or p.hostname.endswith("ncbi.nlm.nih.gov")
+                                 or p.hostname.startswith("evsexplore."), p.geturl())
 
 
 class Coverage(unittest.TestCase):
