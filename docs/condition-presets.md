@@ -147,11 +147,13 @@ source lists a standing set of labs to follow. A contributor with a source that 
    publisher's own page).
 2. Add the condition to `conditions`, its labs in the guideline's order of importance as best it says, by LOINC code.
    Look each code up at [loinc.org](https://loinc.org/search/); for a code `lab-aliases.json` doesn't know, add it to
-   the file's `labs` with its common name and the spellings labs print. Mark a lab `"adult": true` when it's meant
-   for adults only (an adult eGFR equation, say). List its codes where one names exactly the condition: ICD-10-CM
-   codes or categories ([icd10cmtool.cdc.gov](https://icd10cmtool.cdc.gov/)), SNOMED CT concept ids
-   ([browser.ihtsdotools.org](https://browser.ihtsdotools.org/)); leave out a code that covers more. Set `after` when
-   what's followed once it's past is this preset or another, as its guideline says.
+   the file's `labs` with its common name and the spellings labs print. Mark a lab `"adult": true` when it's meant for
+   adults only (an adult eGFR equation, say). List its codes where one names exactly the condition: ICD-10-CM codes or
+   categories ([icd10cmtool.cdc.gov](https://icd10cmtool.cdc.gov/)), SNOMED CT concept ids
+   ([browser.ihtsdotools.org](https://browser.ihtsdotools.org/)); leave out a code that covers more. To tell, check
+   the tabular list's inclusion terms and the index entries that point to the code, not only its title: a code is
+   listed only when every condition it covers is this one. Set `after` when what's followed once it's past is this
+   preset or another, as its guideline says.
 3. Leave `"reviewed": false`. A clinician's review of each definition before it ships is recommended; once one has
    checked it against the source, they (or you, saying who in the pull request) set it to `true`.
 4. Run `python tests/test_condition_presets.py`. It checks every code's form and check digit, that each is named
