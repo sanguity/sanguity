@@ -190,7 +190,8 @@ class Definitions(unittest.TestCase):
         by = {c["id"]: c for c in DOC["conditions"]}
         self.assertEqual((by["type-2-diabetes"]["icd10"], by["type-2-diabetes"]["snomed"]), (["E11"], ["44054006"]))
         self.assertEqual((by["high-cholesterol"]["icd10"][0], by["familial-hypercholesterolemia"]["icd10"]), ("E78.0", ["E78.01"]), "the longer code is FH's")
-        self.assertEqual(by["immune-thrombocytopenia"]["icd10"], ["D69.3"])
+        self.assertEqual((by["immune-thrombocytopenia"]["icd10"], by["immune-thrombocytopenia"]["snomed"]), (["D69.3"], ["32273002", "2897005"]),
+                         "the inactive concept and its active replacement")
         self.assertEqual(by["immune-thrombocytopenia"]["synonyms"], ["ITP", "immune thrombocytopenia", "immune thrombocytopenic purpura",
                                                                      "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"], "no generic words (#1831)")
         codes = [k for c in DOC["conditions"] for k in c.get("icd10", [])]
@@ -258,6 +259,7 @@ class ProblemList(unittest.TestCase):
         self.assertEqual(self.ids(I("Thyroid disease", "E03.9")), ["hypothyroidism"], "its code, where its words alone say thyroid-disease")
         self.assertEqual(self.ids(I("Hypercholesterolemia (fictional words)", "E78.01")), ["familial-hypercholesterolemia"], "the longer code")
         self.assertEqual(self.ids(I("Low platelets", "D69.3")), ["immune-thrombocytopenia"])
+        self.assertEqual(self.ids(I("Platelet disorder (fictional words)", "2897005", "SNOMED CT")), ["immune-thrombocytopenia"])
         self.assertEqual(self.ids(I("Thrombocytopenia, unspecified", "D69.6")), [])
         for p, want in ((I("Splenic marginal zone lymphoma", "C83.07"), ["cancer-treatment"]), (I("Thyroid nodule", "E04.1"), []),
                         (I("Hypoaldosteronism", "E27.40"), []), (I("Hyporeninemic hypoaldosteronism", "E27.40"), []),

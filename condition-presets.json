@@ -765,7 +765,7 @@
    "system": "blood",
    "synonyms": ["ITP", "immune thrombocytopenia", "immune thrombocytopenic purpura", "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"],
    "icd10": ["D69.3"],
-   "snomed": ["32273002"],
+   "snomed": ["32273002", "2897005"],
    "sources": [
     {"publisher": "American Society of Hematology", "title": "American Society of Hematology 2019 guidelines for immune thrombocytopenia", "year": 2019,
      "url": "https://doi.org/10.1182/bloodadvances.2019000966"}
