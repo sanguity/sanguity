@@ -1842,6 +1842,34 @@ class PageReads(RouteCase):   # visit-prep 4 (#1668): www/js/prep.js's pure half
             return [a, b, c, d]; })()""", ["prep.js"], pre=self.LIVE)
         self.assertEqual(got, ["whole", "whole", "whole again", "newer light"])
 
+    def test_up_next_missing_rows(self):   # visit-prep 7b (#1668): missing, its day today or later, something this person sees in it
+        q = {"kind": "question", "state": "open", "private": False}
+        appt = lambda t, title="Appt (fictional)", who="", where="": {"t": t, "title": title, "who": who, "where": where}   # noqa: E731
+        view = {"preps": [
+            {"id": 7, "status": "missing", "appt": appt("2026-12-16"), "items": [q]},                 # its day passed on the page: none
+            {"id": 6, "status": "missing", "appt": appt("2026-12-17T16:00:00", "Today (fictional)"), "items": [q]},
+            {"id": 2, "status": "missing", "appt": appt("2026-12-20", "Moved (fictional)", "", "Lakeside Lab"), "items": [{**q, "private": True}]},
+            {"id": 4, "status": "upcoming", "appt": appt("2026-12-21"), "items": [q]},
+            {"id": 3, "status": "missing", "appt": appt("2026-12-22"), "items": []},                   # nothing this person sees: none
+            {"id": 1, "status": "missing", "appt": appt("2027-01-05", "Cancelled (fictional)", "Dr. Fictional Lee", "Riverside Clinic"), "items": [q, {"kind": "note"}]},
+            {"id": 5, "status": "past", "appt": appt("2026-12-16"), "items": [q]}]}
+        got = page_js(f"""["owner", "viewer"].map(role => prepMissingDue({{...{json.dumps(view)}, role}}, "2026-12-17")
+                            .map(p => [p.id, prepMissingLine(p)]))""", ["prep.js"], pre=self.AFTER_PRE)
+        want = [[6, "Visit prep for 2026-12-17, Today (fictional): the appointment isn't in the records any more"],
+                [2, "Visit prep for 2026-12-20, Lakeside Lab: the appointment isn't in the records any more"],
+                [1, "Visit prep for 2027-01-05, Dr. Fictional Lee: the appointment isn't in the records any more"]]
+        self.assertEqual(got, [want, want])
+
+    def test_where_a_missing_prep_may_move(self):   # visit-prep 7b: an appointment to come with no prep of its own (SAME_APPT)
+        view = {"preps": [{"id": 9, "appt": {"ident": visitprep.ident(U1)}}]}
+        got = page_js(f"""(() => {{ const view = {json.dumps(view)}, up = {json.dumps([U3, U1, U2])};
+            return [prepMoveTo(view, up).map(u => u.title), prepMoveOption(up[1]),
+                    prepMoveOption({{t: "2027-02-01", title: "", who: "", where: "Lakeside Lab"}}),
+                    prepMoved(up[1]), prepMoved({{t: "2027-02-01", title: "", who: "", where: ""}}), prepMoveTo({{preps: []}}, [])]; }})()""",
+                      ["prep.js"], pre=self.AFTER_PRE)
+        self.assertEqual(got, [["Early check (fictional)", "Bloodwork (fictional)"], "2027-01-14 · Follow-up visit (fictional) · Dr. Fictional Patel",
+                               "2027-02-01 · Appointment · Lakeside Lab", "Moved to 2027-01-14, Dr. Fictional Patel.", "Moved to 2027-02-01.", []])
+
 
 if __name__ == "__main__":
     unittest.main()

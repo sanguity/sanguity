@@ -120,6 +120,24 @@ const prepCarried = (n, u) => `Carried ${n} to ${prepDay(prepApptDay(u))}.`;
 const prepMatchLine = v => [`${v.title || "Visit"}, ${prepDay(v.t)}`, v.who, v.where].filter(Boolean).join(" · ");
 const prepDoneLine = p => `Marked done on ${fmtD(p.done_at * 1000)}.`;
 
+/* ---- an appointment no longer in the records (visit-prep 7b, §5.5): its words, read alone */
+const PREP_MISSING = "This appointment isn't in the records any more";
+const PREP_MISSING_WHY = "It may have been cancelled or moved, or the import it came from undone. Its visit prep stays as it is until you choose.";
+const PREP_MISSING_VIEWER = "An owner or editor can move it to another appointment or remove it; your own items in it are kept either way.";
+const PREP_NO_MOVE = "There's no appointment coming up in the records to move it to.";
+const PREP_ALL_HAVE = "Every appointment coming up has a visit prep of its own already.";
+const PREP_NOT_MISSING = "This appointment is back in the records, or its day has passed, so there's nothing to choose here now.";
+const PREP_DROP_SAYS = "Its shared items and your own go with it. Anyone else's “Only me” items in it move to their questions not for a particular appointment.";
+/* Up next's missing rows: preps whose appointment isn't in the records, its day today or later (a page left open past
+   midnight drops it: the server says past from then), holding something this person sees; in the server's order (by time) */
+const prepMissingDue = (view, today) => (view?.preps || []).filter(p => { const d = prepApptDay(p.appt);
+  return p.status === "missing" && d && d >= today && (p.items || []).length; });
+const prepMissingLine = p => { const name = prepName(p.appt); return `Visit prep for ${prepDay(prepApptDay(p.appt))}${name ? ", " + name : ""}: the appointment isn't in the records any more`; };
+/* the appointments to come a prep may move to: those with none of their own (the server refuses the others, SAME_APPT) */
+const prepMoveTo = (view, up) => up.filter(u => !prepOf(view, prepIdent(u)));
+const prepMoveOption = u => [prepDay(prepApptDay(u)), u.title || "Appointment", u.who || u.where].filter(Boolean).join(" · ");
+const prepMoved = u => { const name = prepName(u); return `Moved to ${prepDay(prepApptDay(u))}${name ? ", " + name : ""}.`; };
+
 /* ---- where the section is drawn (a host): the appointment's drawer (this default, overview.js) or the visit
    summary's card (summary.js SUM_PREP); each a function, read as it's called. pid: the profile shown; head(line): the
    section's heading and its line; heading(sect): what takes focus as the section's heading; empty(u): the line with
