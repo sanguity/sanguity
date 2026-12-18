@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, appeals, atrest, calendar, db as dbm, main, profiles as prof   # noqa: E402
+from server import accounts, appeals, atrest, calendar, db as dbm, edits, main, profiles as prof, records, share_links   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -334,6 +334,180 @@ class Dates(unittest.TestCase):
         with calendar.any_day():   # (an export's row, typed before dates were held to the calendar's)
             late = appeals.check({"claim": "k", "rule": "medicare", "denied": "9999-12-01"})
         self.assertEqual(appeals.due(late)["day"], "9999-12-31", "past the calendar's end: its last day, never an error")
+
+
+# ---------------------------------------------------------------- kept, found by key, in the records
+
+LAKESIDE, PLAN = "Lakeside Clinic (fictional)", "Fictional Health Plan"
+
+
+def claim(n, t, claim_id, status, owe, title="Office visit (fictional)", **more):
+    """(event, details, costs row) of a fictional claim, ids n"""
+    d = {"type": "claim", "claimId": claim_id, "status": status, "provider": LAKESIDE, "insurer": PLAN, "billed": 260.0, "owe": owe, **more}
+    return ({"id": n, "t": t, "k": "claim", "title": title, "sub": f"{PLAN} · {LAKESIDE}"}, d,
+            {"id": n, "d": t[:10], "ins": PLAN, "billed": 260.0, "paid": 260.0 - owe, "owe": owe, "status": status, "prov": LAKESIDE,
+             "title": title})
+
+
+def dataset(*claims, more=()):
+    """A data.json of the claims given (claim()'s) and the events more [(event, details)]"""
+    return {"built": "2026-06-01T00:00:00", "source": "fictional", "labs": [],
+            "events": [e for e, _, _ in claims] + [e for e, _ in more],
+            "details": {str(e["id"]): d for e, d, _ in claims} | {str(e["id"]): d for e, d in more},
+            "costs": [c for _, _, c in claims]}
+
+
+CLAIMS = (claim(1, "2026-03-01T12:00:00", "CL-1", "PROVIDER_DENIED", 0.0), claim(2, "2026-04-10T12:00:00", "CL-2", "PROCESSED", 52.0),
+          claim(3, "2026-05-01T12:00:00", "CL-3", "Replaced", 40.0, replacedBy="CL-4"), claim(4, "2026-05-01T12:00:00", "CL-4", "PROCESSED", 40.0))
+CLAIMS[2][0]["hidden"] = 1
+VISIT = ({"id": 5, "t": "2026-03-01T09:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": LAKESIDE},
+         {"type": "visit", "provider": LAKESIDE})
+LETTER = ({"id": 6, "t": "2026-03-20T09:00:00", "k": "document", "title": "Appeal letter (fictional)", "key": "fict:doc:letter"},
+          {"type": "file", "ext": "pdf", "url": "files/fict-letter.pdf"})
+
+
+def new_profile(name):
+    pid = prof.create_profile(DB, name, owner_id=UID["robin"])
+    DB.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor'), (?, ?, 'viewer')", (UID["kim"], pid, UID["lee"], pid))
+    return pid
+
+
+def stored(pid, data):
+    with dbm.transaction(DB):
+        return records.store(DB, pid, data, "dataset")
+
+
+def by_claim(pid):
+    """{claimId, or "visit" / "document": event id} of the profile's records as assembled"""
+    data = records.assemble(DB, pid)
+    out = {}
+    for e in data["events"]:
+        d = data["details"].get(str(e["id"])) or {}
+        out.setdefault(d.get("claimId") or d.get("type"), e["id"])
+    return out
+
+
+def listed(pid):
+    return json.loads(records.served(DB, pid)).get("appeals")
+
+
+def added(pid, eid, who="kim", **kw):
+    with dbm.transaction(DB):
+        return appeals.add(DB, pid, WHO[who], appeals.check({"claim": appeals.claim_key(DB, pid, eid), "care": "after", **kw}))
+
+
+class KeptCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pid = new_profile("Cy Example (fictional)")
+        stored(cls.pid, dataset(*CLAIMS, more=(VISIT, LETTER)))
+        cls.ev = by_claim(cls.pid)
+
+    def setUp(self):
+        with dbm.transaction(DB):
+            for (aid,) in DB.execute("SELECT id FROM claim_appeals").fetchall():
+                for pid in (self.pid, PID2):
+                    appeals.remove(DB, pid, aid)
+
+
+class Kept(KeptCase):
+    def test_listed_with_their_dates(self):
+        aid = added(self.pid, self.ev["CL-2"], status="sent", filed="2026-04-02", amount=52, ref="AP-1", note="Fictional note 1673")
+        got = listed(self.pid)
+        self.assertEqual(len(got), 1)
+        self.assertIsInstance(got[0].pop("at"), int)
+        self.assertRegex(got[0].pop("rev"), r"^[0-9a-f]{20}$")
+        self.assertEqual(got, [{"id": aid, "of": "claim", "rule": "aca", "level": "internal", "status": "sent", "care": "after", "days": None,
+                                "outcome": None, "denied": None, "filed": "2026-04-02", "decided": None, "prev": None, "amount": 52.0,
+                                "ref": "AP-1", "note": "Fictional note 1673", "claim": self.ev["CL-2"],
+                                "due": {"what": "decide", "day": "2026-06-01", "lead": "Decision due by",
+                                        "why": "60 days from when you sent it: the US plan rule you picked"},
+                                "next_level": None, "by": "kim", "changed": None, "changed_by": None}])
+        self.assertEqual(records.appeal_list(DB, self.pid), json.loads(records.served(DB, self.pid))["appeals"])
+
+    def test_no_appeals_no_work(self):
+        pid = new_profile("Di Example (fictional)")
+        stored(pid, dataset(more=(VISIT,)))
+        with mock.patch.object(edits, "marked_keys", side_effect=AssertionError("read")):
+            data = records.assemble(DB, pid)
+        self.assertIsNotNone(data)
+        self.assertNotIn("appeals", data)
+        said = []
+        DB.set_trace_callback(said.append)
+        try:
+            appeals.annotate(DB, pid, data)
+        finally:
+            DB.set_trace_callback(None)
+        self.assertEqual(len(said), 1, said)
+        self.assertRegex(said[0], r"^SELECT .* FROM claim_appeals WHERE profile_id")
+        self.assertNotIn("appeals", data)
+        self.assertEqual(records.appeal_list(DB, pid), [])
+
+    def test_undo_and_reimport_keep_it(self):
+        pid = new_profile("Eli Example (fictional)")
+        cl9 = dataset(claim(1, "2026-02-01T12:00:00", "CL-9", "PROVIDER_DENIED", 0.0))
+        a = stored(pid, cl9)
+        old = by_claim(pid)["CL-9"]
+        added(pid, old, denied="2026-02-05")
+        before = listed(pid)[0]
+        self.assertEqual(before["claim"], old)
+        robin = login("robin")
+        r = robin.post(f"/api/profiles/{pid}/imports/{a}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        gone = listed(pid)[0]
+        self.assertIsNone(gone["claim"], "while undone, no claim in the records has its key")
+        self.assertEqual(gone["due"], before["due"])
+        stored(pid, cl9)
+        new = by_claim(pid)["CL-9"]
+        self.assertNotEqual(new, old)
+        self.assertEqual(listed(pid)[0]["claim"], new, "found again by its key")
+
+    def test_a_replaced_claim_is_followed_or_said(self):
+        added(self.pid, self.ev["CL-3"])
+        got = listed(self.pid)[0]
+        self.assertEqual((got["claim"], got.get("followed"), got.get("replaced")), (self.ev["CL-4"], True, None))
+        pid = new_profile("Flo Example (fictional)")
+        stored(pid, dataset(CLAIMS[2]))
+        only = by_claim(pid)["CL-3"]
+        added(pid, only)
+        got = listed(pid)[0]
+        self.assertEqual((got["claim"], got.get("followed"), got.get("replaced")), (only, None, True))
+
+    def test_appeals_alone_make_records(self):
+        pid = new_profile("Gus Example (fictional)")
+        self.assertIsNone(records.assemble(DB, pid))
+        with dbm.transaction(DB):
+            appeals.add(DB, pid, WHO["kim"], appeals.check({"claim": "fict:gone", "care": "after"}))
+        data = records.assemble(DB, pid)
+        self.assertIsNotNone(data)
+        self.assertEqual(data["events"], [])
+        self.assertIsNone(data["appeals"][0]["claim"])
+
+    def test_encrypted_and_in_no_share_link(self):
+        added(self.pid, self.ev["CL-2"], status="sent", filed="2026-04-02", amount=52, ref="AP-1", note="Fictional note 1673")
+        for (body,) in DB.execute("SELECT body FROM claim_appeals"):
+            self.assertNotIn("Fictional note 1673", body)
+            self.assertNotIn("AP-1", body)
+        DB.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        with open(os.path.join(TMP, "sanguity.db"), "rb") as f:
+            raw = f.read()
+        self.assertNotIn(b"Fictional note 1673", raw)
+        robin = login("robin")
+        r = robin.post(f"/api/profiles/{self.pid}/links", json={"sections": list(share_links.SECTION_IDS)}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        token = r.json()["path"].split("#", 1)[1]
+        r = TestClient(main.app, base_url="http://testserver").post("/api/share/view", json={"token": token}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertNotIn('"appeals"', r.text)
+        self.assertNotIn("Fictional note 1673", r.text)
+        self.assertNotIn("AP-1", r.text)
+
+
+def login(name):
+    c = TestClient(main.app, base_url="http://testserver")
+    r = c.post("/api/login", json={"username": name, "password": PW[name]}, headers=H)
+    assert r.status_code == 200, r.text
+    return c
 
 
 if __name__ == "__main__":

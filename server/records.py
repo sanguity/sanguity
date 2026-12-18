@@ -65,14 +65,14 @@ every row. '' means the record has no key; NULL, not worked out yet (backfill_ke
 import collections, functools, hashlib, hmac, json, re, threading
 from contextlib import contextmanager
 
-from . import costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
+from . import appeals, costplan, crossmatch, crypto, documents, edits, encounters, family, followups, journal, labmap, medications, oop, rec_requests, units
 from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
 ROWS = ("events", "details", "labs", "costs")   # the parts kept as rows; the rest of the object is the meta
 SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop", "reminders", "doses", "supply",
           "hiddenMeds", "medEntries", "corrections", "costPlans", "costBills", "hiddenFamily", "familyEntries",
-          "insurance", "followups", "requests", "labNames", "docCatalog", "docTags", "docLinks", "docRules", "prep")   # parts assemble() adds: never stored from an import (an
+          "insurance", "followups", "requests", "labNames", "docCatalog", "docTags", "docLinks", "docRules", "prep", "appeals")   # parts assemble() adds: never stored from an import (an
                            # export's data.json has them, and its corrections, #589, its own medications, #1091,
                            # and its insurance plans, #1137: those go back into their own tables, export.restore;
                            # labNames, Sanguity's names for its labs, #1332, worked out again from the records; the
@@ -879,9 +879,10 @@ def _assemble(db, pid, raw=False):
     imps = db.execute("SELECT id, at, origin, format, synced, meta, name FROM imports WHERE profile_id=? ORDER BY id", (pid,)).fetchall()
     if not imps and (raw or not (any(r["own"] for r in medications.listing(db, pid))
                                  or any(r["own"] for r in family.listing(db, pid)) or followups.any_(db, pid)
-                                 or rec_requests.any_(db, pid) or costplan.any_(db, pid))):
+                                 or rec_requests.any_(db, pid) or costplan.any_(db, pid) or appeals.any_(db, pid))):
         return None   # (#1091, #1134, #1138, #1133, #1236) nothing imported, but medications, family history, follow-ups,
-                      # records requests or Costs' bills and plan years of its own: records of those alone (as imported: none)
+                      # records requests or Costs' bills and plan years of its own, or appeals of claims (#1673): records
+                      # of those alone (as imported: none)
     out, costs, pay_imps = {}, [], []   # costs: (import, place in its list, row)
     for r in imps:
         meta = _dec(r["meta"]) or {}
@@ -942,6 +943,7 @@ def _assemble(db, pid, raw=False):
         from . import doccat
         doccat.annotate(db, pid, out)   # (#1401) each document's catalogue and the key ones' keyDoc (#1135), found by
                                         # their keys before IDENT goes; after oop: a bill's file is Kind "bill"
+        appeals.annotate(db, pid, out)   # (#1673) each appeal's claim found by its key, before IDENT goes
         for e in out.get("events") or []:
             e.pop(edits.IDENT, None)       # (#1190) the keys as imported, kept only for what finds events by key
     if (entries := journal.listing(db, pid)):   # only when there are some, like edits
@@ -953,6 +955,8 @@ def _assemble(db, pid, raw=False):
             out["costPlans"] = typed
         if (kept := costplan.bills(db, pid)):   # (#1128) and the bills
             out["costBills"] = kept
+        if (apl := appeals.for_export(db, pid)):   # (#1673) the appeals of claims, as kept
+            out["appeals"] = apl
         if (fam := family.listing(db, pid)):   # (#1134)
             out["familyEntries"] = fam
     else:   # #50: each medication's spans and fills, only when there are some; with the profile's own and changes (#1091)
@@ -1136,12 +1140,13 @@ def _entry(db, pid):
                 return hit
         data = _assemble(db, pid)
     entry = {"key": key, "rev": _rev(key), "body": None, "page": None, "details": {}, "docs": {}, "doc_events": {},
-             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}}
+             "doc_list": {}, "bill_events": frozenset(), "doc_links": {}, "appeals": []}
     if data is not None:
         from . import doccat
         made = {}
         links = doccat.settle_links(data, made)   # (documents 3b) taken out before anything is served: the listing's only
         entry["doc_links"] = links
+        entry["appeals"] = data.get("appeals") or []   # (#1673) appeal_list's
         entry["body"] = _dumps(data)
         details = data.get("details") or {}
         entry["page"] = _dumps({**data, "details": {k: x for k, v in details.items() if (x := _listed(v)) is not None}})
@@ -1209,6 +1214,12 @@ def visits(db, pid):
     return e["rev"], lambda: [] if page is None else [
         (x["id"], x["title"]) for x in json.loads(page).get("events") or []
         if isinstance(x, dict) and x.get("k") == "visit" and isinstance(x.get("title"), str)]
+
+
+def appeal_list(db, pid):
+    """(#1673) The profile's appeals as the records list them (appeals.annotate), from the entry kept; [] when none."""
+    e = _entry(db, pid)
+    return (e and e["appeals"]) or []
 
 
 def served(db, pid):
