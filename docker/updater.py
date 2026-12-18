@@ -40,7 +40,7 @@ The standard library only, and no network module: its containers have no network
 import contextlib, errno, io, json, os, re, secrets, shutil, signal, stat, subprocess, sys, tarfile, threading, time
 
 USAGE = ("usage: updater.py version | tools | alive | watch | check --dir D --env E --file F... | "
-         "run ID --updater CONTAINER")
+         "run ID --updater CONTAINER [--recover]")
 
 PROTOCOL = 1
 MOST = 16 * 1024
@@ -72,6 +72,7 @@ RELAY_LINE = 8192          # bytes read of a relayed line at most (the runner's 
 OLDEST, COOL = 600, 600    # (design §5.2, §6)
 BACKUP_WAIT_MOST = 4 * 3600
 STARTED_WAIT = 120
+HEALTH_WAIT, HEALTH_EVERY = 300, 10   # (R11) recovery mode's wait for app, web and receiver to say they're healthy
 UP_WAIT = 1200             # up's --wait-timeout (design §5.3 step 4); server/updater.py's QUIET_APPLYING is 1800
 TIMEOUT = {"inspect": 60, "config": 120, "pull": 3600, "stop": 300, "up": UP_WAIT + 300, "exec": 60, "self": 300,
            "start": 120, "check": 120, "restore": 4 * 3600, "logs": 60}
@@ -119,6 +120,7 @@ S_RB_FILES = "Putting back {files} as they were"
 S_RB_RESTORE = "Putting back the data as it was just before the update ({backup})"
 S_RB_UP = "Starting Sanguity {from} again"
 S_RB_VERIFY = "Checking that Sanguity {from} started"
+S_RECOVER = "Finding out how far the interrupted update got"
 
 # refused or failed before the stop (failed; the app shows "couldn't update Sanguity from {from} to {to}: {why}")
 F_NOT_NEWER = "Sanguity {to} isn't newer than the version running ({from}), so it wasn't installed. Nothing was changed."
@@ -781,6 +783,14 @@ def start_runner(run, inst):
     return code
 
 
+def interrupted_words(run):
+    """STUCK_INTERRUPTED for run, from request.json and taken.json as they are (each only when it names the run)."""
+    req, taken = read(REQUEST), read(TAKEN)
+    to = req["to"] if req is not None and req["id"] == run else NEW_VERSION
+    mine = taken is not None and taken["id"] == run
+    return STUCK_INTERRUPTED.format(to=to, backup=taken["name"] if mine else SOME_BACKUP) + ("" if mine else SOME_BACKUP_SAID)
+
+
 def runner_of(run):
     """(R18) The runner of run: (True, its ID) when one runs, (True, None) when none does, (False, None) when docker
     can't say."""
@@ -842,11 +852,7 @@ class Watcher:
         if st["state"] in ("preparing", "ready_for_backup"):
             state, words = "failed", F_INTERRUPTED
         else:
-            req, taken = read(REQUEST), read(TAKEN)
-            to = req["to"] if req is not None and req["id"] == run else NEW_VERSION
-            mine = taken is not None and taken["id"] == run
-            state = "stuck"
-            words = STUCK_INTERRUPTED.format(to=to, backup=taken["name"] if mine else SOME_BACKUP) + ("" if mine else SOME_BACKUP_SAID)
+            state, words = "stuck", interrupted_words(run)
         with contextlib.suppress(OSError):   # (folder_ok says why, once)
             write(STATUS, {"protocol": PROTOCOL, "id": run, "state": state, "at": int(now), "stage": st.get("stage"),
                            "message": words})
@@ -1208,14 +1214,14 @@ class Runner:
     """One run (design §5.3), in a container of its own (R4): the claim, the images and files checked, the commit
     point, then the stop, the copies, the edit, the start and the checks, and the updater updated last."""
 
-    def __init__(self, run, updater_cid):
-        self.run, self.updater_cid, self.status = run, updater_cid, Status(run)
+    def __init__(self, run, updater_cid, recover=False):
+        self.run, self.updater_cid, self.status, self.recovering = run, updater_cid, Status(run), recover
         self.inst = self.old = self.to = self.digest = self.updater_digest = None
         self.new_app = self.new_updater = self.new_compose = self.old_compose = self.decision = self.services = None
         self.backup = self.schema = self.old_app = None
         self.stopped = False
         self.rec = {}   # (R1) the record, as last written: its flags say how far the run got
-        self.ending = self.first = self.old_services = None
+        self.ending = self.first = self.old_services = self.found = None
 
     def flag(self, name):
         return bool(self.rec.get(name))
@@ -1491,6 +1497,9 @@ class Runner:
         run isn't this runner's, nothing written). (R21) Every error ends it with words: before the stop failed, after
         it going back; only the error's kind is said, never a traceback."""
         try:
+            if self.recovering:
+                self.recover()
+                return self.ending
             self.prepare()
             if not self.wait_for_backup():
                 say(L_ENDED.format(state="cancelled"))
@@ -1510,6 +1519,8 @@ class Runner:
             say(L_ERROR.format(kind=kind))
             if self.ending is not None:   # (after its ending: as it ended)
                 return self.ending
+            if self.recovering and not self.stopped:   # (recovery mode, before the record is loaded)
+                return self.interrupted(self.found or {}, None)
             if not self.stopped:
                 return self.failed(F_ERROR.format(kind=kind))
             self.go_back(A_ERROR.format(kind=kind))
@@ -1539,6 +1550,91 @@ class Runner:
     def after_stop_failed(self, why):
         """Once Sanguity was stopped, a failure goes back (go_back). Returns False."""
         return self.go_back(why)
+
+    def recover(self):
+        """(R9) Recovery mode: a run found applying or rolling_back with no runner alive (a restart of the machine or
+        of Docker). Without a record of it (runner.json: root's, naming the run, not ended) or the install's labels,
+        Sanguity stopped and stuck with the interrupted words. Else, from the record: going back again when it was
+        going back; done when the new version may have started and is healthy and checks out (R5), else going back
+        (with the restore); before up, rolled_back alone when the version before is healthy and checks out and the
+        files are as before, else going back. Stop(None): the status doesn't name the run applying or rolling_back."""
+        st = read(STATUS)
+        if not (st is not None and st["id"] == self.run and st["state"] in ("applying", "rolling_back")):
+            raise Stop(None)
+        self.found = st
+        rec = read(RECORD)
+        try:
+            inst = labels(self.updater_cid)
+        except NotReady:
+            inst = None
+        if rec is None or rec["id"] != self.run or rec["ended"] or inst is None:
+            return self.interrupted(st, inst, rec)
+        self.inst, self.rec = inst, {k: v for k, v in rec.items() if k != "at"}
+        self.old, self.to, self.backup, self.schema = rec["from"], rec["to"], rec["backup"], rec["schema"]
+        self.old_app, self.new_app, self.services = rec["old_app"], rec["new_app"], rec["services"]
+        self.decision = "replace" if rec["replaced"] else "leave"
+        self.stopped = self.status.after_stop = True
+        self.stage(st["state"], S_RECOVER)
+        self.noted(recoveries=rec["recoveries"] + 1)
+        if st["state"] == "rolling_back" or self.flag("rolling_back"):
+            return self.go_back(R_INTERRUPTED)
+        if self.flag("up_started"):
+            if self.healthy() and self.checks(self.to, self.new_app) is None:
+                return self.finish()
+            return self.go_back(R_INTERRUPTED)
+        if self.healthy() and self.as_before():
+            # (rolling_back: the app writes started.json for from only then)
+            self.stage("rolling_back", S_RB_VERIFY.format(**{"from": self.old}))
+            if self.checks(self.old, self.old_app, back=True) is None:
+                self.first = R_INTERRUPTED
+                return self.ended("rolled_back", ROLLED_BACK_FILES.format(why=R_INTERRUPTED, to=self.to,
+                                                                          **{"from": self.old}))
+        return self.go_back(R_INTERRUPTED)
+
+    def interrupted(self, st, inst, rec=None):
+        """(R9 step 2) Recovery can't tell how far the run got: Sanguity stopped (when the install is known), then
+        stuck with the interrupted words; a record naming the run marked ended, so it's never recovered from."""
+        if inst is not None:
+            docker([*compose_args(inst), "stop", "app", "web", "receiver"], TIMEOUT["stop"])
+        words = interrupted_words(self.run)
+        self.ending, self.status.after_stop = "stuck", True
+        self.status.end("stuck", st.get("stage"), words)
+        if rec is not None and rec["id"] == self.run and not rec["ended"]:
+            self.rec = {k: v for k, v in rec.items() if k != "at"}
+            self.noted(ended=True)
+        say(L_ENDED_WHY.format(state="stuck", message=words))
+        return False
+
+    def healthy(self):
+        """(R11) True once app, web and receiver each have one container running and healthy (their health checks
+        run every minute: after a restart they say starting first), asked every HEALTH_EVERY for at most HEALTH_WAIT."""
+        end = time.monotonic() + HEALTH_WAIT
+        while True:
+            if all(self.one_healthy(n) for n in ("app", "web", "receiver")):
+                return True
+            if time.monotonic() >= end:
+                return False
+            time.sleep(HEALTH_EVERY)
+
+    def one_healthy(self, service):
+        code, out = docker(["ps", "-q", "--no-trunc", "--filter", f"label={COMPOSE}project={self.inst.project}",
+                            "--filter", f"label={COMPOSE}service={service}", "--filter", "status=running",
+                            "--filter", "health=healthy"], TIMEOUT["inspect"])
+        found = lines(out) if code == 0 else []
+        return len(found) == 1 and re.fullmatch(r"[0-9a-f]{64}", found[0]) is not None
+
+    def as_before(self):
+        """(R9 step 6) .env and (when replaced) the compose file as they were before the update: not edited, or each
+        byte-equal to its copy."""
+        if not self.flag("edited"):
+            return True
+        for path in [self.inst.env, *([self.inst.files[0]] if self.rec["replaced"] else [])]:
+            try:
+                if read_plain(path)[0] != read_plain(f"{path}.before-update-{self.old}")[0]:
+                    return False
+            except Stop:
+                return False
+        return True
 
     def stop_list(self):
         """(Owner question 7) What the rollback and stuck stop: the up list (and the old one, once read) but setup."""
@@ -1741,13 +1837,15 @@ def watch(stop=None):
 
 
 def run_main(argv):
-    """`run ID --updater CONTAINER` (the runner, as the updater starts it, R4): 0 unless the run ended failed,
-    rolled_back or stuck (1); 2 for arguments that aren't a run id and a container ID."""
+    """`run ID --updater CONTAINER [--recover]` (the runner, as the updater starts it, R4; --recover: recovery mode,
+    R9): 0 unless the run ended failed, rolled_back or stuck (1); 2 for arguments that aren't a run id and a container
+    ID (and --recover)."""
     global PREFIX
-    if len(argv) != 3 or not RUN_ID.fullmatch(argv[0]) or argv[1] != "--updater" or not CONTAINER_ID.fullmatch(argv[2]):
+    if (len(argv) not in (3, 4) or not RUN_ID.fullmatch(argv[0]) or argv[1] != "--updater"
+            or not CONTAINER_ID.fullmatch(argv[2]) or argv[3:] not in ([], ["--recover"])):
         return _usage()
     PREFIX = f"updater run {argv[0][:8]}: "
-    return 1 if Runner(argv[0], argv[2]).go() in ("failed", "rolled_back", "stuck") else 0
+    return 1 if Runner(argv[0], argv[2], recover=len(argv) == 4).go() in ("failed", "rolled_back", "stuck") else 0
 
 
 def alive():

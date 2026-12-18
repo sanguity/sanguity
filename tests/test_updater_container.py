@@ -75,7 +75,7 @@ class Stub(unittest.TestCase):
     def test_anything_else_is_usage(self):
         u = load()
         for argv in ([], ["update"], ["version", "x"], ["run", "x"], ["run", RUN], ["run", RUN, "--updater", "x"], ["check"],
-                     ["watch", "x"]):
+                     ["watch", "x"], ["run", RUN, "--updater", CID, "--again"], ["run", RUN, "--updater", CID, "--recover", "x"]):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(u.main(argv), 2, argv)
 
@@ -349,6 +349,8 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("ps", "-a", "-q", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*",
         w("--filter", "label=com.docker.compose.service=app", "--filter", "label=com.docker.compose.oneoff=False")),
     seq(w("logs", "--tail", "20"), HEX),
+    seq(w("ps", "-q", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*", w("--filter"),
+        "label=com\\.docker\\.compose\\.service=(?:app|web|receiver)", w("--filter", "status=running", "--filter", "health=healthy")),
 )]
 
 
@@ -602,10 +604,11 @@ class Site:
         self.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver", code=code,
                      sleep=sleep)
 
-    def back(self, first_stop=0, second_stop=0, version="9.0.0", image=IMG_APP, started=True, old_up=0):
+    def back(self, first_stop=0, second_stop=0, version="9.0.0", image=IMG_APP, started=True, old_up=0, recovery=False):
         """The rollback answered as Docker and the app would: the run's second stop (the rollback's) makes the next up
         start the old version, which then says version, runs image and writes started.json naming the run and version
-        (each left out with None or False). first_stop, second_stop, old_up: the two stops' and that up's exit codes."""
+        (each left out with None or False). first_stop, second_stop, old_up: the two stops' and that up's exit codes.
+        recovery: the rollback's stop is the first (a recovery runner's)."""
         old = [rule(f"compose * exec -T app printenv SANGUITY_IMAGE_VERSION", out=version + "\n")] if version else []
         if image:
             old.append(rule(f"inspect --type container --format {self.u.APP_FORMAT} {APP_CID}",
@@ -613,7 +616,10 @@ class Site:
         side = {os.path.join(self.mbox, "started.json"): json.dumps(
             {"protocol": 1, "id": RUN, "version": "9.0.0", "schema": 74, "at": int(time.time())})} if started else None
         up = rule("compose * up -d --wait *", code=old_up, side=side, after=old)
-        self.fake.on("compose * stop *", code=first_stop, after=[rule("compose * stop *", code=second_stop, after=[up])])
+        if recovery:
+            self.fake.on("compose * stop *", code=second_stop, after=[up])
+        else:
+            self.fake.on("compose * stop *", code=first_stop, after=[rule("compose * stop *", code=second_stop, after=[up])])
 
     def images(self, names, envfile=None):
         """What compose's config --images prints for the candidate (each service's image, one a line)."""
@@ -1935,6 +1941,225 @@ class Verify(Applies):
         self.assertEqual(self.stages()[-2:], [("applying", "Starting Sanguity 9.0.1"), ("applying", "Checking that Sanguity 9.0.1 started")])
         said(self.r.finish)
         self.assertEqual(self.site.read("status.json")["state"], "done")
+
+class Recovery(Applies):
+    """(R9, R11) Recovery mode: a run found applying or rolling_back with no runner alive, finished when the new
+    version is healthy and checks out, gone back from otherwise; from the record only, never one that ended."""
+
+    def setUp(self):
+        super().setUp()
+        self.site.whole()
+        # weakened: the 5-minute health wait, its 10-second step, the 2-second poll and the 2-minute wait made short
+        for patch in (mock.patch.object(self.u, "HEALTH_WAIT", 0.3), mock.patch.object(self.u, "HEALTH_EVERY", 0.05),
+                      mock.patch.object(self.u, "POLL", 0.01), mock.patch.object(self.u, "STARTED_WAIT", 0.3)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.r = self.u.Runner(RUN, CID, recover=True)
+        self.addCleanup(self.r.status.done.set)
+
+    def interrupted(self, state="applying", record=True, **flags):
+        """As a run interrupted after its stop: status.json state (stage S_UP), the record with flags (copied and
+        edited by default), the copies in D, the new version written into .env and the compose file."""
+        site = self.site
+        self.before_files = site.files()
+        for n, data in self.before_files.items():
+            with open(os.path.join(site.d, n + ".before-update-9.0.0"), "wb") as f:
+                f.write(data)
+        put(site.env, self.before_files[".env"].decode().replace("SANGUITY_VERSION=9.0.0", "SANGUITY_VERSION=9.0.1"), 0o640)
+        put(site.compose, R1X, 0o644)
+        site.status(state, stage="Starting Sanguity 9.0.1")
+        if record:
+            rec = {"protocol": 1, "id": RUN, "from": "9.0.0", "to": "9.0.1", "backup": BACKUP_FILE, "schema": 74,
+                   "replaced": True, "old_app": IMG_APP, "new_app": IMG_APP_NEW,
+                   "services": ["setup", "app", "web", "receiver"], "copied": True, "edited": True, "up_started": False,
+                   "rolling_back": False, "ended": False, "recoveries": 0, "at": int(time.time()), **flags}
+            put(os.path.join(site.mbox, "runner.json"), json.dumps(rec))
+        put(os.path.join(site.mbox, "taken.json"), json.dumps(handed()))
+
+    def healthy(self, *services, out=None):
+        for n in services or ("app", "web", "receiver"):
+            self.site.fake.on(f"ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter "
+                              f"label=com.docker.compose.service={n} --filter status=running --filter health=healthy",
+                              out=({"app": "a", "web": "b", "receiver": "c"}[n] * 64 + "\n") if out is None else out)
+
+    def started(self, version):
+        put(os.path.join(self.site.mbox, "started.json"),
+            json.dumps({"protocol": 1, "id": RUN, "version": version, "schema": 74, "at": int(time.time())}))
+
+    def new_running(self):
+        self.healthy()
+        self.site.fake.on(f"inspect --type container --format {self.u.APP_FORMAT} {APP_CID}",
+                          out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}))
+        self.started("9.0.1")
+
+    def old_running(self):
+        self.healthy()
+        self.site.fake.on("compose * exec -T app printenv SANGUITY_IMAGE_VERSION", out="9.0.0\n")
+        self.started("9.0.0")
+
+    def record(self):
+        with open(os.path.join(self.site.mbox, "runner.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def go(self):
+        return said(self.r.go)
+
+    def ran(self, *firsts):
+        return [a for a in self.site.fake.calls() if a[0] in firsts or a[0] == "compose" and any(f in a for f in firsts)]
+
+    def test_needs_its_status_and_record(self):
+        for state in ("preparing", "ready_for_backup", "done", "stuck"):
+            with self.subTest(state):
+                self.setUp()
+                self.interrupted(state=state)
+                before = self.site.read("status.json")
+                self.assertEqual(self.go(), (None, ""))
+                self.assertEqual((self.site.read("status.json"), self.statuses, self.site.fake.calls()), (before, [], []))
+        self.setUp()
+        self.interrupted()
+        self.site.status("applying", id="1f0e0d0c-0b0a-4908-8706-050403020100")
+        self.assertEqual(self.go(), (None, ""), "another run's status")
+
+    def test_no_record_is_the_interrupted_words(self):
+        u = self.u
+        for what, change in (("no record", lambda: os.remove(os.path.join(self.site.mbox, "runner.json"))),
+                             ("another run's", lambda: put(os.path.join(self.site.mbox, "runner.json"), json.dumps(
+                                 {**self.record(), "id": "1f0e0d0c-0b0a-4908-8706-050403020100"}))),
+                             ("another owner's", lambda: mock.patch.object(u, "RECORD_OWNER", os.getuid() + 1).start())):
+            with self.subTest(what):
+                self.setUp()
+                u = self.u
+                self.interrupted()
+                change()
+                self.addCleanup(mock.patch.stopall)
+                got, out = self.go()
+                st = self.site.read("status.json")
+                self.assertEqual(got, "stuck")
+                self.assertEqual((st["state"], st["stage"], st["message"]),
+                                 ("stuck", "Starting Sanguity 9.0.1", u.STUCK_INTERRUPTED.format(to="9.0.1", backup=BACKUP_FILE)))
+                calls = self.site.fake.calls()
+                self.assertEqual([a[a.index("--env-file") + 2:] for a in calls if a[0] == "compose"], [["stop", "app", "web", "receiver"]])
+                self.assertEqual(self.site.files(), {".env": self.before_files[".env"].replace(b"=9.0.0", b"=9.0.1"), "compose.yaml": R1X.encode()})
+
+    def test_an_ended_record_is_never_recovered(self):
+        u = self.u
+        self.interrupted(up_started=True, ended=True)
+        self.new_running()
+        got, out = self.go()
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"], st["message"]), ("stuck", "stuck", u.STUCK_INTERRUPTED.format(to="9.0.1", backup=BACKUP_FILE)))
+        self.assertEqual([a for a in self.site.fake.calls() if "health=healthy" in a or "restore" in a], [])
+        self.setUp()
+        self.interrupted()
+        self.site.fake.on(f"inspect --type container --format {self.u.SELF_FORMAT} {CID}", code=1)   # the labels unreadable
+        got, out = self.go()
+        self.assertEqual((got, self.site.read("status.json")["state"]), ("stuck", "stuck"))
+        self.assertEqual([a for a in self.site.fake.calls() if a[0] == "compose"], [], "nothing to stop it with")
+        self.assertIs(self.record()["ended"], True, "a record naming the run: never recovered from after")
+
+    def test_new_version_healthy_is_done(self):
+        self.interrupted(up_started=True)
+        self.new_running()
+        got, out = self.go()
+        self.assertEqual(got, "done")
+        self.assertEqual([x for x in self.stages() if x[0] != "applying" or x[1] != "Finding out how far the interrupted update got"][-1:],
+                         [("done", None)])
+        self.assertEqual(self.stages()[0], ("applying", "Finding out how far the interrupted update got"))
+        self.assertEqual(self.site.fake.calls()[-1][-7:], ["up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"])
+        rec = self.record()
+        self.assertEqual((rec["recoveries"], rec["ended"]), (1, True))
+        self.assertEqual(self.ran("stop", "restore"), [])
+        self.assertIn("updater: done\n", out)
+
+    def test_new_version_starting_is_waited_for(self):
+        self.interrupted(up_started=True)
+        self.new_running()
+        web = ("ps -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=web "
+               "--filter status=running --filter health=healthy")
+        self.site.fake.on(web, after=[rule(web, after=[rule(web, out="b" * 64 + "\n")])])
+        self.assertEqual(self.go()[0], "done")
+        self.assertEqual(len([a for a in self.site.fake.calls() if "label=com.docker.compose.service=web" in a]), 3)
+
+    def test_new_version_unhealthy_goes_back_with_restore(self):
+        u = self.u
+        self.interrupted(up_started=True)
+        self.new_running()
+        self.healthy("app", out="")
+        self.site.back(recovery=True)
+        got, out = self.go()
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"]), ("rolled_back", "rolled_back"))
+        self.assertEqual(st["message"], u.ROLLED_BACK_RESTORED.format(why=u.R_INTERRUPTED, backup=BACKUP_FILE, **{"from": "9.0.0"}))
+        self.assertEqual(len(self.ran("restore")), 1)
+        self.assertEqual(self.site.files(), self.before_files)
+
+    def test_before_up_old_healthy_files_as_before_is_rolled_back_alone(self):
+        u = self.u
+        self.interrupted(edited=False)
+        put(self.site.env, self.before_files[".env"].decode(), 0o640)   # (not edited: as it was)
+        put(self.site.compose, self.before_files["compose.yaml"].decode(), 0o644)
+        self.old_running()
+        got, out = self.go()
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"]), ("rolled_back", "rolled_back"))
+        self.assertEqual(st["message"], u.ROLLED_BACK_FILES.format(why=u.R_INTERRUPTED, to="9.0.1", **{"from": "9.0.0"}))
+        self.assertEqual(self.ran("stop", "run", "up", "restore"), [])
+        self.assertIn(("rolling_back", "Checking that Sanguity 9.0.0 started"), self.stages(),
+                      "rolling_back: the app writes started.json for 9.0.0 only then")
+        self.assertIs(self.record()["ended"], True)
+
+    def test_before_up_files_edited_goes_back(self):
+        u = self.u
+        self.interrupted()
+        self.old_running()
+        self.site.back(recovery=True)
+        got, out = self.go()
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"]), ("rolled_back", "rolled_back"))
+        self.assertEqual(st["message"], u.ROLLED_BACK_FILES.format(why=u.R_INTERRUPTED, to="9.0.1", **{"from": "9.0.0"}))
+        self.assertEqual(self.ran("restore"), [])
+        self.assertEqual(len([a for a in self.ran("up") if "--wait" in a]), 1)
+        self.assertEqual(self.site.files(), self.before_files)
+
+    def test_up_started_old_healthy_still_restores(self):   # (owner question 3)
+        u = self.u
+        self.interrupted(up_started=True)
+        self.old_running()
+        self.site.back(recovery=True)
+        got, out = self.go()
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"]), ("rolled_back", "rolled_back"))
+        self.assertEqual(st["message"], u.ROLLED_BACK_RESTORED.format(why=u.R_INTERRUPTED, backup=BACKUP_FILE, **{"from": "9.0.0"}))
+        self.assertEqual(len(self.ran("restore")), 1)
+
+    def test_rolling_back_is_gone_back_again(self):
+        u = self.u
+        for what, state, flags, restores in (("status rolling_back", "rolling_back", {"up_started": True}, 1),
+                                             ("the record's rolling_back", "applying", {"up_started": True, "rolling_back": True}, 1),
+                                             ("before up", "rolling_back", {}, 0)):
+            with self.subTest(what):
+                self.setUp()
+                u = self.u
+                self.interrupted(state=state, **flags)
+                self.new_running()   # (even with the new version healthy)
+                self.site.back(recovery=True)
+                got, out = self.go()
+                self.assertEqual(got, "rolled_back")
+                self.assertEqual(len(self.ran("restore")), restores)
+                self.assertEqual([a for a in self.site.fake.calls() if "health=healthy" in a], [], "not asked")
+                self.assertEqual(self.site.files(), self.before_files)
+
+    def test_each_recovery_is_counted(self):
+        self.interrupted(up_started=True, recoveries=2)
+        self.new_running()
+        seen = []
+        real = self.u.docker
+        # weakened: a spy, calling the real one: the record as it is at each docker call
+        with mock.patch.object(self.u, "docker", side_effect=lambda a, t, e=None, **k: seen.append(self.record()["recoveries"]) or real(a, t, e, **k)):
+            self.assertEqual(self.go()[0], "done")
+        self.assertEqual(seen[1:], [3] * (len(seen) - 1), "counted before anything but reading the labels")
+        self.assertEqual(self.record()["recoveries"], 3)
+
 
 class SelfUpdate(Runs):
     """(R17) done written first, then the updater updated last; a failure there is logged, and the run stays done."""
