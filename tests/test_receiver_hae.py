@@ -5,7 +5,7 @@ written for these tests.
 
   python tests/test_receiver_hae.py
 """
-import hashlib, hmac, importlib.util, json, os, shutil, socket, sys, tempfile, threading, unittest, urllib.error, urllib.request
+import hashlib, hmac, importlib.util, json, os, shutil, socket, sys, tempfile, threading, unittest, urllib.error, urllib.request, weakref
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -444,6 +444,30 @@ class Upload(unittest.TestCase):
         self.assertEqual(self.signed_post(b'{"source":"health_connect","note":"\xff"}'), 400, "bytes that aren't UTF-8")
         self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
         self.assertEqual(self.queued(), [], "nor folded in")
+
+    def test_a_signed_body_read_strictly_isnt_held_while_it_is_read_again(self):   # #1701
+        """What the strict parse made of a signed upload (as large as the upload, in memory) is let go before the
+        upload is read again to be kept (cycle.keep), so the two are never held at once."""
+        made, held = [], []
+
+        class Payload(dict):   # (a dict that can be watched for going)
+            pass
+
+        def strict_json(b, real=rx.strict_json):
+            p = Payload(real(b))
+            made.append(weakref.ref(p))
+            return p
+
+        def keep(b, on, real=rx.cycle.keep):
+            held.append([ref() is not None for ref in made])
+            return real(b, on)
+        self.addCleanup(setattr, rx, "strict_json", rx.strict_json)
+        self.addCleanup(setattr, rx.cycle, "keep", rx.cycle.keep)
+        rx.strict_json, rx.cycle.keep = strict_json, keep
+        self.queued()
+        self.assertEqual(self.signed_post(b'{"source":"health_connect","daily_totals":[{"date":"2024-03-09","steps":10}]}'), 200)
+        self.assertEqual(held, [[False]])
+        self.assertEqual(len(self.queued()), 1)
 
     def test_a_signed_body_the_protocol_reads_is_kept(self):   # #1701: R29, R39
         """At the edge of what it refuses: 64 levels, brackets in a string, a surrogate pair written as two escapes, a
