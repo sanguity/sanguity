@@ -429,8 +429,8 @@ class Visitor(unittest.TestCase):
     def test_appeals_reads_and_refusals(self):   # (claim appeals 1, #1673): the list reaches the route (ALLOW), a write is an editor's
         with demo_on():
             r = NOBODY.get(f"/api/profiles/{PID}/appeals")
-            self.assertEqual((r.status_code, sorted(a["ref"] for a in r.json()["appeals"])), (200, ["EX-AP-1001", "EX-AP-2207"]),
-                             "ALLOW: the route's own answer, the demo's two")
+            self.assertEqual((r.status_code, sorted(a["ref"] for a in r.json()["appeals"])), (200, ["EX-AP-1001", "EX-AP-2207", "EX-BD-3310"]),
+                             "ALLOW: the route's own answer, the demo's three")   # claim appeals 3 (#1673): the stay bill's dispute, owner OK 2026-12-18
             r = NOBODY.post(f"/api/profiles/{PID}/appeals", json={"claim": 1}, headers=H)
             self.assertEqual((r.status_code, r.json()), (404, {"detail": rp.NOT_FOUND_SAID}), "an editor's: HIDDEN")
 

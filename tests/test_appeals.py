@@ -750,6 +750,13 @@ class Routes(RouteCase):
         self.assertEqual(r.json()["links"], [])
         self.assertEqual(self.at("lee", "GET").json(), {"appeals": []})
 
+    def test_a_claim_sent_with_no_rule_is_us_plan(self):   # (claim appeals 3: the route's rule may be null, a dispute's decided after its bill's check)
+        aid = self.made(rule=None)
+        self.assertEqual(appeals.get(DB, self.pid, aid)["rule"], "aca")
+        r = self.at("kim", "PUT", f"/{aid}", json={**FIRST, "rule": None, "status": "sent", "filed": "2026-04-02", "was": self.one(aid)["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(appeals.get(DB, self.pid, aid)["rule"], "aca")
+
     def test_logged_as_a_costs_edit_without_words(self):
         aid = self.made()
         self.at("kim", "PUT", f"/{aid}", json={**FIRST, "status": "sent", "filed": "2026-04-02", "was": self.one(aid)["rev"]})
