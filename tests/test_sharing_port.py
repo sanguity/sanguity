@@ -573,8 +573,9 @@ class Listener(unittest.TestCase):
 
     def test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere(self):
         """(sharing-port 3's review) A visitor who sends less of a body than its Content-Length says, then goes, gets
-        nothing and the route never runs, as nginx reads a whole body before passing a request on: else every such
-        request from the internet was an error in the log and in the diagnostic report's recent errors."""
+        a plain 400 (request body limits, #1964) and the route never runs, as nginx reads a whole body before passing a
+        request on: else every such request from the internet was an error in the log and in the diagnostic report's
+        recent errors."""
         import asyncio
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
                  "path": "/api/share/view", "raw_path": b"/api/share/view", "query_string": b"", "root_path": "",
@@ -599,14 +600,17 @@ class Listener(unittest.TestCase):
             except Exception as e:   # weakened: records what uvicorn would log as "Exception in ASGI application"; the test asserts none was raised
                 raised.append(type(e).__name__)
             return said, raised
-        self.assertEqual(ask(self.app, receiving((b'{"token":"', True), (self.link[:10].encode(), True))), ([], []))
+        said, raised = ask(self.app, receiving((b'{"token":"', True), (self.link[:10].encode(), True)))
+        self.assertEqual((said[0]["status"], said[1]["body"], raised), (400, b"The request's body didn't all arrive.", []),
+                         "(request body limits, #1964) a plain 400 from https_guard.Limits, read whole before the route")
         seen = []
 
         async def behind(scope, receive, send):
             seen.append(await starlette.requests.Request(scope, receive).body())
             await PlainTextResponse("behind")(scope, receive, send)
         only = listener.Only(behind, main.app, "https://share.example.test")
-        self.assertEqual(ask(only, receiving((b'{"token":"', True))), ([], []))
+        said, raised = ask(only, receiving((b'{"token":"', True)))
+        self.assertEqual((said[0]["status"], raised), (400, []), "(request body limits, #1964) Limits' plain 400")
         self.assertEqual(seen, [], "the route never ran")
         whole = b'{"token":"' + b"z" * 43 + b'"}'
         said, raised = ask(only, receiving((whole[:9], True), (whole[9:], False)))
