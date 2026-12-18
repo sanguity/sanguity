@@ -771,7 +771,7 @@ class PageFinds(unittest.TestCase):
         # (#1951 follow-up) a blood test coded another common way (serum or plasma, SI units, a method), named as the
         # importer names it, finds the page of the code the files already list for the test, and its explanation where
         # the test has one. (name, other code, the listed code or, for D-Dimer, its page's name)
-        cases = [("Glucose, Blood", "1558-6", "2345-7"), ("Glucose, Blood", "14749-6", "2345-7"),
+        cases = [("Glucose, Blood", "1558-6", "1558-6"), ("Glucose, Blood", "14749-6", "2345-7"),
                  ("Creatinine", "14682-9", "2160-0"), ("Creatinine", "38483-4", "2160-0"),
                  ("Hemoglobin", "20509-6", "718-7"), ("Hematocrit", "20570-8", "4544-3"),
                  ("Platelet Count", "26515-7", "777-3"), ("WBC", "26464-8", "6690-2"), ("RBC", "26453-1", "789-8"),
@@ -780,7 +780,10 @@ class PageFinds(unittest.TestCase):
                  ("INR", "34714-6", "6301-6"),
                  ("Magnesium", "2601-3", "19123-9"), ("hs-CRP", "30522-7", "1988-5"),
                  ("D-Dimer", "48065-7", "d-dimer"), ("D-Dimer", "48066-5", "d-dimer")]
-        explained_own = {"2160-0", "718-7", "4544-3", "777-3", "6690-2", "789-8", "751-8", "2951-2", "1742-6"}
+        # (train 5) explanations 4's entries take their tests' other codes; fasting glucose (1558-6) has explanations 5's
+        # entry of its own, and its page is Blood Glucose's
+        explained_own = {"2160-0", "718-7", "4544-3", "777-3", "6690-2", "789-8", "751-8", "2951-2", "1742-6",
+                         "2345-7", "4548-4", "3016-3", "6301-6", "19123-9", "1988-5", "1558-6"}
         real, pages = self.real, self.pages
         for name, code, own in cases:
             with self.subTest(code=code):
