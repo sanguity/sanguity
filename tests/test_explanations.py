@@ -84,13 +84,13 @@ _ADAM_ONLY = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page de
               "(only the A.D.A.M. encyclopedia does, and its text is copyrighted), so an entry would have no public-domain source.")
 NO_EXPLANATION |= {k: _ADAM_ONLY for k in ("Antithrombin Activity", "2955-3", "2828-2")}
 # (slice 5) other sites only mention these tests: the A.D.A.M. encyclopedia, whose text is copyrighted, other NIH
-# institutes, or CDC research papers and laboratory manuals (#1520, owner process 2026-12-12); 13 to 16 keys (owner OK pending)
+# institutes, or CDC research papers and laboratory manuals (#1520, owner process 2026-12-12); 13 to 16 keys (owner OK 2026-12-18)
 _NO_PAGE = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page says what this test is and why it is done (only "
             "the A.D.A.M. encyclopedia, whose text is copyrighted, other NIH institutes, or CDC research papers and "
             "laboratory manuals mention it), so an entry would have no source this file cites.")
 NO_EXPLANATION |= {k: _NO_PAGE for k in ("1884-6", "6687-8", "48495-6")}
 # lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it; slice 5 took
-# off the condition presets' labs A to M, 89 to 36 keys (owner OK pending)
+# off the condition presets' labs A to M, 89 to 36 keys (owner OK 2026-12-18)
 KNOWN_MISSING = {
     "11253-2",
     "13967-5",
@@ -583,11 +583,11 @@ class Coverage(unittest.TestCase):
         # entry, or none planned and why (by the name lab_keys gives it: lab-aliases.json's, else condition-presets.json's)
         keys = {c for x in presets.load()["conditions"] for c in x["labs"]}
         am = {k for k in keys if lab_keys.spellings(k)[0][:1].upper() <= "M"}
-        self.assertEqual(len(am), 78)   # (owner OK pending)
+        self.assertEqual(len(am), 78)   # (owner OK 2026-12-18)
         none = {k for k in am if explained("", k) is None}
         self.assertEqual(none, set(NO_EXPLANATION) & am)
         self.assertEqual(am & KNOWN_MISSING, set(), "none of the presets' labs A to M waits for slice 6")
-        self.assertEqual(len(am) - len(none), 75)   # (owner OK pending)
+        self.assertEqual(len(am) - len(none), 75)   # (owner OK 2026-12-18)
 
     def test_coverage_of_panels_and_units(self):
         panels = set(common._aliases_file()["panels"])
