@@ -5,6 +5,7 @@ tests/fixtures/csv/ and a few written on the fly.
   python3 -m pytest tests/test_importer_csv.py
 """
 import os, shutil, sys, tempfile, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "csv")
@@ -552,6 +553,56 @@ class Refusal(Written):
             f.write(b"\xff\xfe\x00\xd8A\x00,\x00")
         self.assertEqual(csv_labs.refusal({"odd.csv": path}),
                          "odd.csv has nothing Sanguity could read as column names. " + csv_labs.NEEDS)
+
+    def test_what_isnt_seen_is_left_out(self):   # #1383, #1747: direction and control characters, file's and column's
+        f = self.write("a\u202egpj.csv", "When,\u202eWhat\x1b\u2066\n1,2\n")
+        self.assertEqual(csv_labs.refusal(f), "agpj.csv has no column for the date, the test name or the result value, so "
+                         "it can't be read as a lab spreadsheet. Columns found: When, What. " + csv_labs.NEEDS)
+        self.assertEqual(csv_labs.refusal(self.write("b.csv", "\u202e,\x1b\x85,\u2028\n")),
+                         "b.csv has nothing Sanguity could read as column names. " + csv_labs.NEEDS)
+        from server import bidi   # the same direction controls as the rest of the app (#1747)
+        self.assertEqual(set(csv_labs._DIRECTION), {chr(c) for c in range(0x3000) if bidi.CONTROLS.match(chr(c))})
+
+    def test_a_character_the_16_kb_read_cuts(self):   # #1383: the names still said as written
+        head, row = "Datum,Pr\u00fcfung,Wert\n", "2025-03-14,H\u00e4moglobin (fiktiv),14.2\n"
+
+        def halved(b):
+            try:
+                b[:16384].decode("utf-8")
+            except UnicodeDecodeError:
+                return True
+            return False
+        body = next(b for b in ((head + "x" * p + "\n" + row * 600).encode() for p in range(len(row))) if halved(b))
+        path = os.path.join(self.dir, "de.csv")
+        with open(path, "wb") as f:
+            f.write(body)
+        self.assertIn("Columns found: Datum, Pr\u00fcfung, Wert.", csv_labs.refusal({"de.csv": path}))
+        # UTF-16: an astral character (a surrogate pair) whose first half is the read's last two bytes, 16,382 and 16,383
+        text = "Date,Lab test,Number\n" + "x" * (8190 - 22) + "\n" + "\U0001d5d4 (fictional),1,2\n" * 50
+        path = os.path.join(self.dir, "u16.csv")
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfe" + text.encode("utf-16-le"))
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(16384)[-2:], "\U0001d5d4".encode("utf-16-le")[:2])   # (the cut is where it's meant to be)
+        self.assertIn("Columns found: Date, Lab test, Number.", csv_labs.refusal({"u16.csv": path}))
+
+    def test_the_rest_counted_not_read(self):   # #1383: a big upload reads only the spreadsheets it names
+        files = {}
+        for i in range(50):
+            files.update(self.write(f"s{i:02}.csv", "When,What\n1,2\n"))
+        with mock.patch.object(csv_labs, "_head", wraps=csv_labs._head) as head:   # weakened: counts the reads only, the real reader runs
+            out = csv_labs.refusal(files)
+        self.assertEqual(head.call_count, 3)
+        self.assertTrue(out.endswith(" 47 more spreadsheets can't be read either. " + csv_labs.NEEDS), out)
+
+    def test_never_what_one_needs_alone(self):   # #1383: nothing said of any file, no refusal (today's words instead)
+        self.assertIsNone(csv_labs.refusal(self.write("labs.csv", "Date,Test,Value\n2025-03-14,A,1\n")))
+
+    def test_a_long_file_name_is_cut(self):   # #1383: its last 80 characters
+        rel = "folder/" + "n" * 120 + " end.csv"
+        self.assertEqual(csv_labs.refusal(self.write(rel, "When,What\n1,2\n")),
+                         "\u2026" + rel[-80:] + " has no column for the date, the test name or the result value, so it can't be "
+                         "read as a lab spreadsheet. Columns found: When, What. " + csv_labs.NEEDS)
 
     def test_several_spreadsheets_said_once(self):
         def said(rel):

@@ -22,12 +22,14 @@ value as reported and unit for a labitem; "csv:labday:<YYYY-MM-DD>" for a day; "
 read_row (one row's result), date_order, timestamp, number, dedupe and build are public: hand entry (routes_manual.py) reads typed rows
 with them, so a typed result gets the same keys, names, ranges and flags as the same row in a spreadsheet.
 """
+import codecs
 import collections
 import csv
 import hashlib
 import io
 import os
 import re
+import unicodedata
 from datetime import datetime
 
 from .common import text_results
@@ -211,6 +213,8 @@ NEEDS = ("A lab spreadsheet needs a column for the date, the test name and the r
          "“Test” and “Value”), and can have the unit and the reference range too.")
 SAID_FILES, SAID_COLUMNS, SAID_CHARS = 3, 12, 40   # at most: spreadsheets named, columns found in one, characters of a name
 _LEFT_BESIDE = ("thumbs.db", "desktop.ini")   # (and a name starting with a dot) what a computer leaves beside files
+SAID_PATH = 80   # at most, the characters of a file's name said: its last ones, after "…"
+_DIRECTION = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"   # server/bidi.py's CONTROLS (#1747)
 
 
 def _kept(rel):
@@ -224,6 +228,36 @@ def only_spreadsheets(files):
     return bool(kept) and all(rel.lower().endswith(EXTENSIONS) for rel in kept)
 
 
+def _shown(text):
+    """(#1383) A file's or a column's name as the refusal says it: no controls, line separators or direction controls (a
+    right-to-left override would turn the words after it round, #1747; ZWJ/ZWNJ kept, as ecard's), spaces collapsed."""
+    return " ".join("".join(c for c in text if c not in _DIRECTION and unicodedata.category(c) not in ("Cc", "Zl", "Zp")).split())
+
+
+def _file(rel):
+    """A file's name as the refusal says it (_shown), at most SAID_PATH characters: its last ones, after "…"."""
+    name = _shown(rel)
+    return name if len(name) <= SAID_PATH else "…" + name[-SAID_PATH:]
+
+
+def _head(path, limit=16384):
+    """(#1383) What detect reads of a file (16 KB), decoded as _read_text does, but a UTF-8 or UTF-16 character the cut left
+    half of is left out, not the whole read as cp1252 or refused: the refusal shows the column names."""
+    with open(path, "rb") as f:
+        raw = f.read(limit)
+    whole = len(raw) < limit
+    enc = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    try:
+        text = codecs.getincrementaldecoder(enc)().decode(raw, final=whole)
+    except UnicodeDecodeError:
+        if enc == "utf-16":
+            raise
+        text = raw.decode("cp1252", errors="replace")
+    if not whole and "\n" in text:   # drop a line that the cut left half of
+        text = text.rsplit("\n", 1)[0]
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _either(said):
     return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " or " + said[-1]
 
@@ -231,7 +265,7 @@ def _either(said):
 def _named(cells):
     """The columns found, for a person: each name trimmed, at most SAID_CHARS long ("…" where cut), empty ones left out,
     the first SAID_COLUMNS, then how many more."""
-    names = [c.strip() for c in cells if c.strip()]
+    names = [n for n in (_shown(c) for c in cells) if n]
     said = [n if len(n) <= SAID_CHARS else n[:SAID_CHARS - 1] + "…" for n in names[:SAID_COLUMNS]]
     more = len(names) - len(said)
     return ", ".join(said) + (f", and {more} more" if more else "")
@@ -241,25 +275,30 @@ def refusal(files):
     """(#1383, importers.read) Why an upload of spreadsheets alone that no importer recognises can't be read as lab
     results, in words a person reads; None when it isn't spreadsheets alone (only_spreadsheets). For each of the first
     SAID_FILES spreadsheets (by path), the columns it lacks (REQUIRED, as DESCRIBE says them) and those it has
-    (_named), or that it has none; how many more there are; then NEEDS, once. Reads only what detect reads."""
+    (_named), or that it has none; how many more there are; then NEEDS, once; None when it says of no file. Reads what
+    detect reads (_head: the first 16 KB), of the spreadsheets it names only."""
     if not only_spreadsheets(files):
         return None
+    cands = _candidates({r: p for r, p in files.items() if _kept(r)})
     said, more = [], 0
-    for rel, path in _candidates({r: p for r, p in files.items() if _kept(r)}):
+    for i, (rel, path) in enumerate(cands):
+        if len(said) == SAID_FILES:   # the rest counted, not read: none matched either (a big upload, #1383)
+            more = len(cands) - i
+            break
         try:
-            h = _header(_read_text(path, limit=16384).split("\n"))
+            h = _header(_head(path).split("\n"))
         except (OSError, UnicodeError):   # unreadable, or a UTF-16 mark before what isn't UTF-16: no column names
             h = None
         lacks = [DESCRIBE[f] for f in REQUIRED if not h or f not in h[3]]
-        if not lacks:   # (never: detect would have matched it)
+        if not lacks:   # (detect would have matched it: here only when detect failed on another file)
             continue
-        if len(said) == SAID_FILES:
-            more += 1
-        elif not h or not any(c.strip() for c in h[2]):
-            said.append(f"{rel} has nothing Sanguity could read as column names.")
+        if not h or not any(_shown(c) for c in h[2]):
+            said.append(f"{_file(rel)} has nothing Sanguity could read as column names.")
         else:
-            said.append(f"{rel} has no column for {_either(lacks)}, so it can't be read as a lab spreadsheet. "
+            said.append(f"{_file(rel)} has no column for {_either(lacks)}, so it can't be read as a lab spreadsheet. "
                         f"Columns found: {_named(h[2])}.")
+    if not said:   # (only when detect failed on a file this reads whole: today's words, not NEEDS alone)
+        return None
     if more:
         said.append(f"{more} more spreadsheet{'s' if more != 1 else ''} can't be read either.")
     return " ".join(said + [NEEDS])
