@@ -153,13 +153,14 @@
   /* ---------------------------------------------------------------- possibly the same */
   /* an answer (send) to an item of section key, then the list read again and focus where the item was; refused
      (decided in another tab, the payment marked on Costs), the server's words in the status line and the item kept */
+  /* -> whether it was saved */
   async function answer(key, li, send, said, undo) {
     sayIn(msg, "");
     const at = placeOf(key, li);
     let r;
     try { r = await send(); }
-    catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return; }
-    if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return; }
+    catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return false; }
+    if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return false; }
     const j = await r.json().catch(() => ({}));
     toast(said, {action: "Undo", onAction: async () => {
       let u;
@@ -169,6 +170,7 @@
     }});
     await load();
     focusAfter(key, at);
+    return true;   // (saved: a unit row's pick is forgotten only then, review M4)
   }
   function resultRow(x) {
     const pid = SgSources.pid(), when = day(String(x.a.t || "").slice(0, 10)), name = x.name || "A result";
@@ -246,15 +248,15 @@
           radio("apart", `Keep them as their own chart, “${x.name}”`),
           x.may_alias ? radio("alias", `They're the same unit as ${x.to_unit}, written another way`) : null,
           pick ? el("div", {class: "src-unit-other"}, radio("other", "They're another test:"), pick) : null)));
-    const save = () => {
+    const save = async () => {
       const c = li.querySelector(`input[name="${name}"]:checked`), choice = c && c.value, target = choice === "other" ? pick.value : "";
       if (!choice) { sayIn(msg, `Choose what the results of ${what} are first.`, true); return; }
       if (choice === "other" && !target) { sayIn(msg, "Pick the test they are first.", true); pick.focus(); return; }
-      pending.delete(x.ref);
-      answer("units", li,
+      keep();   // (kept until it's saved: a refusal or no server leaves it picked when the list is read again, review M4)
+      if (await answer("units", li,
         () => api(`profiles/${pid}/look/units`, {method: "POST", body: JSON.stringify({ref: x.ref, choice, ...(target ? {target} : {})})}),
         choice === "apart" ? `Kept apart: “${x.name}”.` : choice === "alias" ? `Charted with ${test}, as the same unit as ${x.to_unit}.` : `Charted as ${target} now.`,
-        j => choice === "other" ? api(`profiles/${pid}/labmaps/undo/${j.change}`, {method: "POST"}) : api(`profiles/${pid}/look/units/${j.id}`, {method: "DELETE"}));
+        j => choice === "other" ? api(`profiles/${pid}/labmaps/undo/${j.change}`, {method: "POST"}) : api(`profiles/${pid}/look/units/${j.id}`, {method: "DELETE"}))) pending.delete(x.ref);
     };
     li.append(el("div", {class: "src-wait-acts"},
       el("button", {class: "btn primary small needs-server", type: "button", "data-key": "save" + x.ref, "aria-label": `Save choice: ${what}`, onclick: save}, "Save choice")));

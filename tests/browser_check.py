@@ -39738,6 +39738,12 @@ def main():
             js(f"fetch('api/profiles/{pidU}/look/units/{elsewhere_u[1]}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
             check("…answered in another tab meanwhile: the status line says to reload the page, the row kept",
                   elsewhere_u[0] == 201 and stale_u == ["That isn't waiting for you any more. Reload the page.", True, True], [elsewhere_u, stale_u])
+            # (review M4) the list read again after that refusal: the choice picked and not saved is still picked
+            js(f"document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"]').was1648 = true")
+            js("document.dispatchEvent(new CustomEvent('sources:group', {detail: 'waiting'}))")
+            page.wait_for_function(f"(li => li && !li.was1648)(document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"]'))", timeout=10000)
+            kept_u = js(f"document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"] input[value=\"apart\"]').checked")
+            check("…and the list read again after the refusal keeps Keep apart picked, not saved (review M4)", kept_u is True, kept_u)
             # at 375 px (read again: one listed): it fits, Save choice under the choices, each choice 44 px to tap; axe in
             # light and dark at 1400 and 375 px, Your answers open; Add's count is look/count's
             page.goto("about:blank")
