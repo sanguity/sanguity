@@ -109,6 +109,7 @@ python tests/test_med_log.py           # the medication log: doses logged, count
 python tests/test_supply.py           # refill running low: the count from fills, schedules and doses logged; the supply settings' table (step SUP), sealed, kept by key, and the days-before setting (#1667)
 python tests/test_household.py        # Household: today across the profiles you look after, only those (#1669)
 python tests/test_visitprep.py        # visit prep: the tables, who sees which items, status, references, the routes and who may write what, the page's reading of them, moved drafts and their first change, what may be pulled in since the last visit, after the visit (asked, answers, the visit matched, carried, follow-ups, done), a prep whose appointment left the records (moved or removed), what the summary prints, and export and restore (#1668)
+python tests/test_whats_new.py        # what's new since the last import: step NEWS, each account's own marker, what others' imports brought and the results their report flags, the count Household reads, the routes (#1670)
 python tests/test_scan_labs.py        # scanned lab reports: lines with their places on the page, read again (#1672); CI's Docker job adds RealTesseract and RealTesseractJob (real Tesseract: each result exact, marked or listed, none wrong unmarked)
 python tests/test_growth.py            # BMI (#195), and the growth charts' tables against published percentiles (#196)
 python tests/test_condition_presets.py # dashboard presets by condition: the definitions file, matching, children (#186)

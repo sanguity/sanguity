@@ -1622,6 +1622,26 @@ SCHEMA = [
         changed INTEGER);
     CREATE INDEX med_supply_profile ON med_supply(profile_id);
     """,
+    # version 69 (NEWS, whats-new 1, #1670): what's new since each account last said Done to What's new on a profile it
+    # can see (whats_new.py). Its marker: the newest import it had been shown then, and when. An import is new to the
+    # account when its id is greater and someone else brought it (whats_new.new_imports). Kept across a restore with
+    # today's access (backup.ACCESS_TABLES), gone when the account's access to the profile ends (accounts.end_lost_access).
+    # Every account with access starts at its profile's newest import, so nothing already there is new on the day of the
+    # update; a membership made later starts the same way (whats_new.start). A membership whose account or profile is
+    # gone (only where foreign keys were once off) gets none: never a row pointing at nothing.
+    """
+    CREATE TABLE news_seen(
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        import_id INTEGER NOT NULL,                -- no reference: an undone import's id stays the marker
+        at INTEGER NOT NULL,                       -- when it was set
+        PRIMARY KEY(user_id, profile_id));
+    CREATE INDEX news_seen_profile ON news_seen(profile_id);
+    INSERT INTO news_seen(user_id, profile_id, import_id, at)
+        SELECT m.user_id, m.profile_id, COALESCE((SELECT MAX(i.id) FROM imports i WHERE i.profile_id = m.profile_id), 0),
+               CAST(strftime('%s', 'now') AS INTEGER)
+        FROM memberships m JOIN users u ON u.id = m.user_id JOIN profiles p ON p.id = m.profile_id;
+    """,
 ]
 
 
