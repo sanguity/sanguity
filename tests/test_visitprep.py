@@ -43,6 +43,8 @@ U0 = {"t": "2026-12-10T09:00:00", "title": "Dentist (fictional)", "who": "Dr. Fi
 U3 = {"t": "2026-12-17T08:00:00", "title": "Early check (fictional)", "who": "", "where": "Riverside Clinic"}
 U1 = {"t": "2027-01-14T10:30:00", "title": "Follow-up visit (fictional)", "who": "Dr. Fictional Patel", "where": "Riverside Clinic"}
 U2 = {"t": "2027-02-01", "title": "Bloodwork (fictional)", "who": "", "where": "Lakeside Lab", "key": "fhir:Appointment/fict-9"}
+GONE = {"ident": "upcoming|2027-01-05|Cancelled visit (fictional)|Lakeside", "t": "2027-01-05",
+        "title": "Cancelled visit (fictional)", "who": "", "where": "Lakeside"}   # (visit-prep 7b) in no import's list: missing till its day
 FERRITIN = {"name": "Ferritin", "unit": "ng/mL", "panel": "Iron studies", "n": 2, "txt": [],
             "pts": [["2026-11-30T08:00:00", 12, 15, 150, "L"], ["2026-11-30T15:00:00", 14, 15, 150, "L"]]}
 
@@ -1564,6 +1566,65 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         logged = json.dumps(activity._rows(DB, "profile_id=? AND action IN ('prep', 'followup')", (self.pid,), None, 500))
         for words in ("Zq7Canary", "Ask about", "Repeat ferritin", "Office visit", "Dentist", "upcoming|"):
             self.assertNotIn(words, logged)
+
+
+class MissingPreps(RouteCase):   # visit-prep 7b (#1668): a prep whose appointment left the records (cancelled, moved, its import undone)
+    def texts(self, who, p):
+        return [i["text"] for i in next(x for x in self.call(who, "GET", "").json()["preps"] if x["id"] == p)["items"]]
+
+    def test_a_missing_prep_moves_with_what_it_holds(self):
+        m = prep(GONE)
+        item(m, "Shared, in a missing prep (fictional)")
+        item(m, "Lee's own (fictional)", by="lee", private=True, position=1)
+        got = next(x for x in self.call("robin", "GET", "").json()["preps"] if x["id"] == m)
+        self.assertEqual((got["status"], [i["text"] for i in got["items"]]), ("missing", ["Shared, in a missing prep (fictional)"]))
+        self.assertEqual(self.call("lee", "PUT", f"/{m}", json={"appt_ident": visitprep.ident(U1)}).status_code, 403, "a viewer's: no")
+        self.assertEqual(self.call("robin", "POST", "", json={"appt_ident": visitprep.ident(U2)}).status_code, 201)
+        r = self.call("kim", "PUT", f"/{m}", json={"appt_ident": visitprep.ident(U2)})
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, visitprep.SAME_APPT), "an appointment with a prep of its own")
+        r = self.call("kim", "PUT", f"/{m}", json={"appt_ident": visitprep.ident(U1)})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = next(x for x in r.json()["preps"] if x["id"] == m)
+        self.assertEqual((got["status"], got["appt"]["title"], [i["text"] for i in got["items"]]),
+                         ("upcoming", "Follow-up visit (fictional)", ["Shared, in a missing prep (fictional)"]))
+        self.assertEqual(self.texts("lee", m), ["Shared, in a missing prep (fictional)", "Lee's own (fictional)"], "another's Only me item moved too")
+        self.assertEqual(self.log(), [{"change": "add", "kind": "prep"}, {"change": "change", "kind": "prep"}])
+
+    def test_a_missing_prep_is_removed_as_any_is(self):
+        m = prep(GONE)
+        item(m, "Robin's, for everyone (fictional)")
+        item(m, "Lee's own (fictional)", by="lee", private=True, position=1)
+        r = self.call("kim", "DELETE", f"/{m}")
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, visitprep.OWNER_ONLY), "another's shared item in it: an owner's")
+        r = self.call("robin", "DELETE", f"/{m}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["preps"], [])
+        self.assertEqual([i["text"] for i in self.call("lee", "GET", "").json()["general"]["items"]], ["Lee's own (fictional)"],
+                         "another's Only me item kept, in their general prep")
+        self.assertEqual(self.log()[-1], {"change": "remove", "kind": "prep"})
+
+    def test_missing_until_its_day_then_past(self):   # (Owner question 2: then slice 7's after rules)
+        prep(GONE)
+        self.assertEqual([[p["status"] for p in visitprep.preps(DB, PID, UID["robin"], d)["preps"]]
+                          for d in (T, date(2027, 1, 5), date(2027, 1, 6))], [["missing"], ["missing"], ["past"]])
+
+    def test_moving_or_removing_a_missing_prep_never_puts_the_records_together(self):
+        m = prep(GONE)
+        item(m, "", kind="result", ref={"name": "Ferritin", "unit": "ng/mL", "d": "2026-11-30"})
+        m2 = prep({**GONE, "ident": "upcoming|gone-2", "t": "2027-01-06"})
+        item(m2, "A shared question (fictional)")
+        records.served(DB, PID)   # (the records kept, as the page's GET …/data leaves them)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
+            r = self.call("robin", "GET", "")
+            self.assertEqual(r.status_code, 200, r.text)
+            got = next(x for x in r.json()["preps"] if x["id"] == m)
+            self.assertEqual(got["items"][0]["target"]["flag"], "Low", "a result's reference read from the kept records")
+            r = self.call("kim", "PUT", f"/{m}", json={"appt_ident": visitprep.ident(U1)})
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(self.call("robin", "DELETE", f"/{m2}").status_code, 200)
 
 
 @NEEDS_NODE
