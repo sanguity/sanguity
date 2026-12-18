@@ -405,6 +405,13 @@ class Visitor(unittest.TestCase):
             self.assertEqual((r.status_code, r.json()["since"], r.json()["imports"]), (200, None, []), r.text[:200])
             r = NOBODY.get(f"/api/profiles/{PID}/news/import/999999999")
             self.assertEqual((r.status_code, r.json()), (404, {"detail": whats_new.NO_IMPORT}), "ALLOW: the route's own answer")
+            db = dbm.connect()
+            try:
+                iid = db.execute("SELECT MAX(id) FROM imports WHERE profile_id=?", (PID,)).fetchone()[0]
+            finally:
+                db.close()
+            r = NOBODY.get(f"/api/profiles/{PID}/news/import/{iid}")   # the demo's own import: read on its read-only connection
+            self.assertEqual((r.status_code, [i["id"] for i in r.json()["imports"]]), (200, [iid]), r.text[:200])
             r = NOBODY.put(f"/api/profiles/{PID}/news/seen", json={"import": 1}, headers=H)
             self.assertEqual((r.status_code, r.json()), (403, {"detail": rp.READ_ONLY_SAID, "code": "demo_read_only"}))
 

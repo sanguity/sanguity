@@ -214,6 +214,10 @@ class Marker(Case):
         self.assertEqual(self.new("robin"), [])
         with mock.patch.object(watch_store, "has_import", side_effect=lambda pid, iid: iid == w):   # it brought watch data
             self.assertEqual(self.new("robin"), [w])
+        doc = self.store({"events": [], "details": {}, "costs": [], "labs": []}, "sync")
+        self.db().execute("INSERT INTO documents(id, profile_id, path, ext, import_id) VALUES('fictional-doc', ?, 'fictional.pdf', 'pdf', ?)",
+                          (self.pid, doc))
+        self.assertEqual(self.new("robin"), [doc])   # a document of its own
 
     def test_done_only_moves_on_never_past_the_newest_and_is_each_accounts(self):
         a = self.store(ONE, "manual", by="kim")

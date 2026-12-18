@@ -41,7 +41,7 @@ def new_imports(db, uid, pid):
     from . import watch_store
     rows = db.execute(
         """SELECT i.id, EXISTS(SELECT 1 FROM events WHERE import_id=i.id) OR EXISTS(SELECT 1 FROM series WHERE import_id=i.id)
-                  OR EXISTS(SELECT 1 FROM documents WHERE import_id=i.id)
+                  OR EXISTS(SELECT 1 FROM documents d WHERE d.profile_id=i.profile_id AND d.import_id=i.id)   -- (its profile's index)
            FROM imports i WHERE i.profile_id=? AND i.id>? AND i.origin!='build' AND i.created_by IS NOT ?
            AND NOT EXISTS(SELECT 1 FROM jobs j WHERE j.profile_id=i.profile_id AND j.import_id=i.id
                           AND (j.created_by=? OR j.confirmed_by=?))
