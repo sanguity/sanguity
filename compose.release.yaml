@@ -1,5 +1,7 @@
-# Sanguity from a published release: no checkout and nothing to build. All four services run the released image,
-# ghcr.io/sanguity/sanguity, which holds the code, the web pages and nginx.
+# Sanguity from a published release: no checkout and nothing to build.
+# Four services run the released image, ghcr.io/sanguity/sanguity, which holds the code, the web pages and nginx; the
+# optional fifth, updater (one-click updates, off unless .env sets COMPOSE_PROFILES=updater), runs
+# ghcr.io/sanguity/sanguity-updater.
 #
 #   Start:    docker compose -f compose.release.yaml up -d          (or save this file as compose.yaml)
 #   Upgrade:  set SANGUITY_VERSION in .env to the new release, then: docker compose -f compose.release.yaml pull
@@ -137,6 +139,40 @@ services:
       - ${AUTH_DIR:-./auth}:/run/secrets/sanguity:ro   # watch_secret, and data_key (the encryption key)
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  # (#1598) optional one-click updates: off unless .env sets COMPOSE_PROFILES=updater. The only service given the
+  # Docker socket (root on this machine); it has no network and no ports, and only reads and writes DATA_DIR/updater.
+  # Sanguity's Update now asks it there; it downloads the release's two images by the digests the release lists, waits
+  # for Sanguity's backup, then updates the other services and itself last, keeping copies of .env and this file
+  # (their names ending .before-update-<the version before>)
+  updater:
+    image: ${SANGUITY_IMAGE:-ghcr.io/sanguity/sanguity}-updater:${SANGUITY_VERSION:-latest}
+    profiles: ["updater"]
+    restart: unless-stopped
+    user: "0:0"                 # the socket is root's; it hands what it writes in the mailbox to PUID:PGID
+    command: ["python3", "-I", "/app/updater.py", "watch"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully   # setup makes DATA_DIR/updater (PUID's, chmod 700) first
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]   # (#1548), and back, as root: into the app's folder (DAC_OVERRIDE), handing files to PUID:PGID (CHOWN)
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      SANGUITY_IMAGE: ${SANGUITY_IMAGE:-ghcr.io/sanguity/sanguity}   # the only repository it will update to
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - ${DATA_DIR:-./data}/updater:/mailbox
+    healthcheck:
+      test: ["CMD", "python3", "-I", "/app/updater.py", "alive"]   # its heartbeat is under 3 minutes old
       interval: 60s
       timeout: 5s
       retries: 3

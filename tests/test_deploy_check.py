@@ -220,5 +220,56 @@ class UpdatePolicy(unittest.TestCase):
         self.assertTrue(fails and all("is the version being released" in f for f in fails), fails)
 
 
+class UpdaterService(unittest.TestCase):
+    """(#1598) compose.release.yaml's optional updater, checked whole: the Docker socket its alone, no network, the
+    mailbox (DATA_DIR/updater) out of web's and receiver's reach; none in compose.yaml or CasaOS's."""
+    DATA = "${DATA_DIR:-./data}"
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+        self.compose = self.check.load_yaml(os.path.join(ROOT, "compose.release.yaml"))
+        self.checkout = self.check.load_yaml(os.path.join(ROOT, "compose.yaml"))
+
+    def fails(self, compose, checkout=None):
+        del self.check.failed[:], self.check.passed[:]
+        self.check.updater_service(compose, checkout)
+        self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+        return list(self.check.failed)
+
+    def test_the_repos_own(self):
+        self.assertEqual(self.fails(self.compose), [])
+        self.assertGreaterEqual(len(self.check.passed), 10)
+
+    def test_each_gap_fails(self):
+        u = lambda c: c["services"]["updater"]
+        for what, change in (("a port", lambda c: u(c).update(ports=["8740:8080"])),
+                             ("network_mode bridge", lambda c: u(c).update(network_mode="bridge")),
+                             ("no profiles", lambda c: u(c).pop("profiles")),
+                             ("SYS_ADMIN", lambda c: u(c)["cap_add"].append("SYS_ADMIN")),
+                             ("privileged", lambda c: u(c).update(privileged=True)),
+                             ("not read-only", lambda c: u(c).update(read_only=False)),
+                             ("another user", lambda c: u(c).update(user="1000:1000")),
+                             ("a third volume", lambda c: u(c)["volumes"].append(self.DATA + ":/data")),
+                             ("the mailbox read-only", lambda c: u(c)["volumes"].__setitem__(1, self.DATA + "/updater:/mailbox:ro")),
+                             ("an env var added", lambda c: u(c)["environment"].update(DEBUG="1")),
+                             ("the socket in app too", lambda c: c["services"]["app"]["volumes"].append(
+                                 "/var/run/docker.sock:/var/run/docker.sock")),
+                             ("web mounting the data folder", lambda c: c["services"]["web"]["volumes"].append(self.DATA + ":/data:ro")),
+                             ("receiver mounting the mailbox", lambda c: c["services"]["receiver"]["volumes"].append(
+                                 self.DATA + "/updater:/mailbox"))):
+            with self.subTest(what):
+                c = copy.deepcopy(self.compose)
+                change(c)
+                self.assertTrue(self.fails(c), what)
+        checkout = copy.deepcopy(self.checkout)
+        checkout["services"]["updater"] = copy.deepcopy(self.compose["services"]["updater"])
+        got = self.fails(self.compose, checkout)
+        self.assertTrue(got and all("compose.yaml has no updater" in f for f in got), got)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,8 +4,9 @@
   python3 deploy/check.py [--truenas-lib DIR]
 
 Every template must parse, use the released image, and run the same services with the same mounts and ports as
-compose.release.yaml: TrueNAS and CasaOS as the same four services, Unraid as the all-in-one container
-(docker/allinone.py), which has every folder those services mount and both published ports.
+compose.release.yaml: TrueNAS and CasaOS as the same four services (compose.release.yaml's, but its optional updater),
+Unraid as the all-in-one container (docker/allinone.py), which has every folder those services mount and both published
+ports.
 
 (#1158) The settings file is the source of truth for every server setting, as Sonarr's and Radarr's: the templates
 pass only the container's own variables (server/config.py's CONTAINER, each with why, plus TZ, the containers' clock),
@@ -35,7 +36,9 @@ deploy/store.yaml.
 
 (#1598) docker/update.json, the release's one-click policy, is checked too: exactly {release, one_click_from,
 manual_steps}, and `release` is the version being released (the release part of --version, or CHANGELOG.md's newest),
-as the templates' tags are; with --version, one_click_from is not after release.
+as the templates' tags are; with --version, one_click_from is not after release. compose.release.yaml's optional updater
+is checked whole (UPDATER): the only service given the Docker socket, with no network; DATA_DIR/updater, its folder
+and the app's, out of web's and receiver's reach; compose.yaml and CasaOS's have none.
 
 Needs PyYAML (and Jinja2 for --truenas-lib). Exits non-zero, listing what failed, if anything did.
 """
@@ -49,6 +52,27 @@ ROOT = os.path.dirname(HERE)
 IMAGE = "ghcr.io/sanguity/sanguity"
 POLICY = os.path.join(ROOT, "docker", "update.json")
 SERVICES = {"setup", "app", "web", "receiver"}
+OPTIONAL = {"updater"}   # (#1598) compose.release.yaml's alone, off unless .env sets COMPOSE_PROFILES=updater: TrueNAS, Unraid and CasaOS update by their own buttons
+# (#1598, design §5.1) the updater, whole: root with CHOWN and DAC_OVERRIDE only (the socket is root's), no network, no
+# ports, read-only; the Docker socket and its folder in the data folder (the mailbox), nothing else
+UPDATER = {
+    "image": "${SANGUITY_IMAGE:-" + IMAGE + "}-updater:${SANGUITY_VERSION:-latest}",
+    "profiles": ["updater"],
+    "restart": "unless-stopped",
+    "user": "0:0",
+    "command": ["python3", "-I", "/app/updater.py", "watch"],
+    "depends_on": {"setup": {"condition": "service_completed_successfully"}},
+    "network_mode": "none",
+    "read_only": True,
+    "cap_drop": ["ALL"],
+    "cap_add": ["CHOWN", "DAC_OVERRIDE"],
+    "security_opt": ["no-new-privileges:true"],
+    "tmpfs": ["/tmp"],
+    "environment": {"PUID": "${PUID:-1000}", "PGID": "${PGID:-1000}", "SANGUITY_IMAGE": "${SANGUITY_IMAGE:-" + IMAGE + "}"},
+    "volumes": ["${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock", "${DATA_DIR:-./data}/updater:/mailbox"],
+    "healthcheck": {"test": ["CMD", "python3", "-I", "/app/updater.py", "alive"], "interval": "60s", "timeout": "5s",
+                    "retries": 3},
+}
 # Where the TrueNAS app can't match compose.release.yaml exactly: its library mounts a whole dataset, so the app's one
 # writable /watch stands for both of compose's mounts, the whole folder (read-only there: its summaries, and its data
 # for backups, #227) and keys/ (#46, written by the app)
@@ -520,16 +544,20 @@ def hardening():
 
 def release_shape():
     compose = load_yaml(os.path.join(ROOT, "compose.release.yaml"))
-    check("compose.release.yaml: four services", set(compose["services"]) == SERVICES, sorted(compose["services"]))
+    # owner OK 2026-12-18 (updater 3): four services, and the optional updater (was: four services, == SERVICES)
+    check("compose.release.yaml: four services, and the optional updater (#1598)", set(compose["services"]) == SERVICES | OPTIONAL,
+          sorted(compose["services"]))
     for name, svc in compose["services"].items():
+        # owner OK 2026-12-18 (updater 3): the updater's is its own image, exactly (was: every service's the app's)
         check(f"compose.release.yaml: {name} uses the released image",
-              svc.get("image", "").startswith("${SANGUITY_IMAGE:-" + IMAGE + "}:"), svc.get("image"))
+              svc.get("image") == UPDATER["image"] if name == "updater"
+              else svc.get("image", "").startswith("${SANGUITY_IMAGE:-" + IMAGE + "}:"), svc.get("image"))
         check(f"compose.release.yaml: {name} isn't built from the checkout", "build" not in svc)
         for v in svc.get("volumes", []):
             src = source(v)
             check(f"compose.release.yaml: {name} mounts nothing from a checkout ({src})",
-                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys", "}/web")), src)
-    s = shape(compose)
+                  src.startswith("${") and src.endswith(("}", "}/public", "}/keys", "}/web", "}/updater")), src)
+    s = shape({"services": {n: v for n, v in compose["services"].items() if n not in OPTIONAL}})
     key = "/run/secrets/sanguity"
     sources = {target(v): source(v) for svc in compose["services"].values() for v in svc.get("volumes", [])}
     check("compose.release.yaml: the key folder is a folder of its own (AUTH_DIR), not inside DATA_DIR",
@@ -537,6 +565,39 @@ def release_shape():
     check("compose.release.yaml: only setup can write the key folder",
           all(m["mounts"].get(key, True) is (n != "setup") or key not in m["mounts"] for n, m in s.items()))
     return compose, s
+
+
+def updater_service(compose=None, checkout=None, casaos_compose=None):
+    """(#1598) compose.release.yaml's updater, as designed (UPDATER, key for key); the Docker socket mounted by it alone;
+    its folder, DATA_DIR/updater, reached only by setup, the app and it (never by web or receiver, which face the
+    network); setup makes that folder; compose.yaml and CasaOS's have no updater and no socket."""
+    compose = compose or load_yaml(os.path.join(ROOT, "compose.release.yaml"))
+    services = compose["services"]
+    u = services.get("updater") or {}
+    check("compose.release.yaml: the updater is as designed (#1598)", u == UPDATER,
+          sorted(k for k in set(u) | set(UPDATER) if u.get(k) != UPDATER.get(k)))
+    data = "${DATA_DIR:-./data}"
+    reach = lambda src: src == data or src.startswith(data + "/updater")
+    sockets = lambda svc: [v for v in svc.get("volumes", []) if "docker.sock" in json.dumps(v)]
+    for name, svc in services.items():
+        if name == "updater":
+            check("compose.release.yaml: updater mounts the Docker socket, alone (#1598)",
+                  sockets(svc) == ["${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock"], sockets(svc))
+        else:
+            check(f"compose.release.yaml: {name} mounts no Docker socket (#1598)", not sockets(svc), sockets(svc))
+    for name in ("web", "receiver"):
+        srcs = [source(v) for v in services.get(name, {}).get("volumes", [])]
+        check(f"compose.release.yaml: {name} can't reach the updater's folder (#1598)", not any(map(reach, srcs)), srcs)
+    reaching = {n for n, svc in services.items() if any(reach(source(v)) for v in svc.get("volumes", []))}
+    check("compose.release.yaml: only setup, app and updater reach DATA_DIR/updater (#1598)",
+          reaching == {"setup", "app", "updater"}, sorted(reaching))
+    with open(os.path.join(ROOT, "docker", "setup.py"), encoding="utf-8") as f:
+        check("docker/setup.py makes the updater's folder before the app and the updater start (#1598)",
+              re.search(r'os\.path\.join\(DATA, "updater"\)', f.read()) is not None)
+    for label, doc in (("compose.yaml", checkout or load_yaml(os.path.join(ROOT, "compose.yaml"))),
+                       ("casaos", casaos_compose or load_yaml(os.path.join(HERE, "casaos", "Sanguity", "docker-compose.yml")))):
+        found = sorted(n for n, svc in doc["services"].items() if n == "updater" or sockets(svc))
+        check(f"{label} has no updater and no Docker socket (#1598)", not found, found)
 
 
 # ---------------------------------------------------------------- TrueNAS
@@ -862,6 +923,7 @@ def main():
         web_and_https()
         hardening()
         _, want = release_shape()
+        updater_service()
         truenas(want, a.truenas_lib)
         unraid(want)
         casaos(want)

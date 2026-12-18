@@ -1907,6 +1907,85 @@ class Logs(unittest.TestCase):
             self.assertIsNone(env_line.search(m), m)
 
 
+
+DATA = "${DATA_DIR:-./data}"
+SOCKET_MOUNT = "${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock"
+UPDATER_SERVICE = {   # (design §5.1, owner questions 2 and 7) the whole service, as compose.release.yaml loads
+    "image": "${SANGUITY_IMAGE:-ghcr.io/sanguity/sanguity}-updater:${SANGUITY_VERSION:-latest}",
+    "profiles": ["updater"],
+    "restart": "unless-stopped",
+    "user": "0:0",
+    "command": ["python3", "-I", "/app/updater.py", "watch"],
+    "depends_on": {"setup": {"condition": "service_completed_successfully"}},
+    "network_mode": "none",
+    "read_only": True,
+    "cap_drop": ["ALL"],
+    "cap_add": ["CHOWN", "DAC_OVERRIDE"],
+    "security_opt": ["no-new-privileges:true"],
+    "tmpfs": ["/tmp"],
+    "environment": {"PUID": "${PUID:-1000}", "PGID": "${PGID:-1000}", "SANGUITY_IMAGE": "${SANGUITY_IMAGE:-ghcr.io/sanguity/sanguity}"},
+    "volumes": [SOCKET_MOUNT, DATA + "/updater:/mailbox"],
+    "healthcheck": {"test": ["CMD", "python3", "-I", "/app/updater.py", "alive"], "interval": "60s", "timeout": "5s", "retries": 3},
+}
+
+
+class ComposeService(unittest.TestCase):
+    """(Design §5.1) compose.release.yaml's updater: the only service with the Docker socket, no network, the mailbox
+    out of web's and receiver's reach."""
+
+    def setUp(self):
+        try:
+            import yaml
+        except ImportError:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        self.yaml = yaml
+
+    def services(self, *path):
+        with open(os.path.join(ROOT, *path), encoding="utf-8") as f:
+            return self.yaml.safe_load(f)["services"]
+
+    @staticmethod
+    def sources(svc):
+        return [(v.get("source", "") if isinstance(v, dict) else v.split(":")[0] if not v.startswith("${") else
+                 v[:v.index("}") + 1] + v[v.index("}") + 1:].split(":")[0]) for v in svc.get("volumes", [])]
+
+    def test_as_designed(self):
+        got = self.services("compose.release.yaml")["updater"]
+        self.assertEqual(sorted(got), sorted(UPDATER_SERVICE))
+        for k, v in UPDATER_SERVICE.items():
+            self.assertEqual(got[k], v, k)
+
+    def test_only_the_updater_mounts_the_socket(self):
+        for path, want in ((("compose.release.yaml",), {"updater"}), (("compose.yaml",), set()),
+                           (("deploy", "casaos", "Sanguity", "docker-compose.yml"), set())):
+            with self.subTest(path[-1]):
+                services = self.services(*path)
+                self.assertEqual({n for n, svc in services.items() if "docker.sock" in json.dumps(svc.get("volumes", []))}, want)
+        self.assertEqual([v for v in self.services("compose.release.yaml")["updater"]["volumes"] if "docker.sock" in v], [SOCKET_MOUNT])
+
+    def test_no_network(self):
+        svc = self.services("compose.release.yaml")["updater"]
+        self.assertEqual(svc["network_mode"], "none")
+        for k in ("ports", "networks", "expose", "privileged", "pid", "ipc", "devices", "env_file"):
+            self.assertNotIn(k, svc)
+
+    def test_web_and_receiver_cant_reach_the_mailbox(self):
+        services = self.services("compose.release.yaml")
+        reach = lambda src: src == DATA or src.startswith(DATA + "/updater")
+        for name in ("web", "receiver"):
+            self.assertFalse([src for src in self.sources(services[name]) if reach(src)], name)
+        self.assertEqual({n for n, svc in services.items() if any(reach(src) for src in self.sources(svc))}, {"setup", "app", "updater"})
+
+    def test_the_image_line_takes_the_version(self):
+        # (the release's sed: the first on each line, as sed's s/// without g)
+        with open(os.path.join(ROOT, "compose.release.yaml"), encoding="utf-8") as f:
+            text = "".join(l.replace("${SANGUITY_VERSION:-latest}", "${SANGUITY_VERSION:-9.9.9}", 1) for l in f)
+        self.assertEqual(text, release("9.9.9"))
+        self.assertIn("\n    image: ${SANGUITY_IMAGE:-ghcr.io/sanguity/sanguity}-updater:${SANGUITY_VERSION:-9.9.9}\n", text)
+        self.assertIn("\nx-image: &image ${SANGUITY_IMAGE:-ghcr.io/sanguity/sanguity}:${SANGUITY_VERSION:-9.9.9}\n", text)
+        self.assertNotIn("${SANGUITY_VERSION:-latest}", text)
+
+
 class Request(unittest.TestCase):
     """(R2, R3) A request: never twice, never stale, never a downgrade, a cool-down, then claimed and a runner started."""
     NOW = 1_800_000_000
