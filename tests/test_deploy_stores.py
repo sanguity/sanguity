@@ -847,6 +847,20 @@ class CommandLine(Base):
         self.assertFalse([l for l in lines if l.startswith("wrote")], lines)
         self.assertEqual({f: (os.stat(os.path.join(tmp, f)).st_mtime_ns, read(tmp, f)) for f in self.s.FILES}, before)
 
+    def test_bundle(self):
+        """(#1757) stores.py bundle, as release.yml's stores job and check.yml's templates job run it."""
+        tmp = self.tree()
+        v = yaml.safe_load(read(tmp, TRUENAS + "app.yaml"))["app_version"]
+        out = os.path.join(tmp, "dist")
+        args = ("bundle", "--version", v, "--digest", FAKE, "--out", out)
+        self.assertEqual(self.run_it(tmp, *args), (0, [
+            f"wrote {out}/store-files-{v}.tar.gz", f"wrote {out}/image-digest.txt",
+            f"store files for {v}: the TrueNAS app's image is ghcr.io/sanguity/sanguity:{v}@{FAKE}"]))
+        code, lines = self.run_it(tmp, *args)
+        self.assertEqual((code, lines[-1]), (1, "no store files written, 3 wrong"))
+        self.assertEqual(self.run_it(tmp, "bundle", "--version", v)[0], 2)   # --digest and --out are needed
+        self.assertEqual(self.run_it(tmp, "--check")[1][-1], "67 fields from deploy/store.yaml, 0 not as it says")
+
 
 if __name__ == "__main__":
     unittest.main()

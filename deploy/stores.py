@@ -4,6 +4,13 @@
   python3 deploy/stores.py            write them into each store's files
   python3 deploy/stores.py --check    change nothing; fail, naming the file and the field, where one isn't what
                                       store.yaml says (check.yml's templates job runs this)
+  python3 deploy/stores.py bundle --version X.Y.Z --digest sha256:... --out DIR
+                                      (#1757) the stores' files for release X.Y.Z, ready to copy, in
+                                      DIR/store-files-X.Y.Z/: the TrueNAS app with its image pinned to that digest,
+                                      the Unraid template with Community Applications' ca_profile.xml and LICENSE,
+                                      the CasaOS app with its pictures; that folder as DIR/store-files-X.Y.Z.tar.gz,
+                                      and DIR/image-digest.txt (release.yml's stores job attaches both to the
+                                      release; check.yml's templates job runs it with a made-up digest)
 
 The stores' files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml, README.md, questions.yaml's
 descriptions and the template's note), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app
@@ -12,7 +19,7 @@ written; every other byte of a file stays as it was (questions.yaml, the templat
 template are set in place, comments and layout kept). The services themselves (images, ports, folders, users,
 commands) stay written by hand in each template, and deploy/check.py compares them with compose.release.yaml.
 
-Reads and writes files in this repository only: nothing is sent anywhere, no store is contacted. Needs PyYAML.
+Reads and writes files only: this repository's, and the store files in DIR. Nothing is sent anywhere, and no store is contacted. Needs PyYAML.
 """
 import argparse, collections, os, re, shutil, string, sys, tarfile, textwrap
 import xml.etree.ElementTree as ET
@@ -926,7 +933,25 @@ def bundle(version, digest, out, root=ROOT):
     return [tgz, said], []
 
 
+def bundle_main(argv):
+    ap = argparse.ArgumentParser(prog="stores.py bundle", description="(#1757) the stores' files for a release, ready to copy")
+    ap.add_argument("--version", required=True, help="the release, X.Y.Z, which the templates name")
+    ap.add_argument("--digest", required=True, help="the app image's index digest, sha256:... (release.yml's image job)")
+    ap.add_argument("--out", required=True, help="the folder to write them into")
+    a = ap.parse_args(argv)
+    written, bad = bundle(a.version, a.digest, a.out)
+    for p in written:
+        print("wrote", p)
+    for p in bad:
+        print("FAIL  ", p)
+    print(f"no store files written, {len(bad)} wrong" if bad else
+          f"store files for {a.version}: the TrueNAS app's image is {IMAGE}:{a.version}@{a.digest}")
+    sys.exit(1 if bad else 0)
+
+
 def main():
+    if sys.argv[1:2] == ["bundle"]:
+        return bundle_main(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true",
                     help="change nothing; fail, naming the file and the field, where one isn't what store.yaml says")
