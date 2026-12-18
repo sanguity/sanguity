@@ -1716,6 +1716,12 @@ SCHEMA = [
         OR import_id NOT IN (SELECT id FROM imports WHERE origin = 'manual' AND format = 'documents');
     CREATE INDEX documents_rules_due ON documents(rules_run) WHERE rules_run < 2;
     """,
+    # version 69 (#1673, step APL): appeals of claims, a profile's own record of each level of an appeal; the body
+    # encrypted (appeals.py: the claim's key, the rule, level, status, dates, amount, reference, note), names and times plain
+    """CREATE TABLE claim_appeals(id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+           body TEXT NOT NULL, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
+           created INTEGER NOT NULL, changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed_name TEXT, changed INTEGER);
+       CREATE INDEX claim_appeals_profile ON claim_appeals(profile_id);""",
 ]
 
 

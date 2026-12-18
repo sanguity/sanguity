@@ -644,6 +644,7 @@ PLAIN = {
     "visit_preps": {"created_name", "changed_name"}, "visit_prep_items": {"created_name", "changed_name"},   # visit-prep 2 (#1668): account names, as the journal's (owner OK 2026-12-17)
     "med_supply": {"created_name", "changed_name"},   # refill 3 (#1667): account names, as med_reminders'  # owner OK 2026-12-18
     "records_requests": {"created_name", "changed_name"},   # #1133
+    "claim_appeals": {"created_name", "changed_name"},   # #1673: as records_requests'  # owner OK 2026-12-18
     "labmaps": {"lookup", "importer", "created_name", "changed_name"},
     "look_marks": {"kind", "target"},   # (#1671) keyed hashes and a fixed kind, never words (owner OK 2026-12-18)
     "memberships": {"role"}, "meta": {"k", "v"}, "outside_contacts": {"purpose"},
