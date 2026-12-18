@@ -478,12 +478,51 @@ class Upload(unittest.TestCase):
                 self.assertEqual(self.signed_post(upload(protocol)), 200)
         self.assertEqual(len(self.queued()), 4)
 
-    def test_a_health_auto_export_body_nested_past_the_parser_is_answered(self):   # #1701: R39
-        """A bearer upload is read as before, but one nested past what the parser can follow still gets an answer: it
-        stopped the request without one."""
+    def test_a_health_auto_export_body_nested_past_64_levels_or_not_an_object_is_refused_and_not_kept(self):   # #1701
+        """A bearer upload is read as before (no strict parse: that's a signed one's), but one nested past 64 levels, or
+        that isn't a JSON object, is answered 400 and nothing of it is archived or folded in (owner, 2026-12-18)."""
+        self.queued()
+        bad = {
+            "nested 65 levels": '{"data":{"metrics":%s%s}}' % ("[" * 63, "]" * 63),
+            "nested 900 levels": '{"data":{"metrics":%s%s}}' % ("[" * 898, "]" * 898),
+            "a Life Dashboard body nested 65 levels": '{"source":"health_connect","deep":%s%s}' % ("[" * 64, "]" * 64),
+            "an array": '[{"source":"health_connect"}]',
+            "an empty array": "[]",
+            "a number": "1",
+            "null": "null",
+            "a string": '"x"',
+            "an array after a byte order mark": "\ufeff[]",
+        }
+        before = len(rx.raw_files("7"))
+        for what, text in bad.items():
+            with self.subTest(what):
+                self.assertEqual(self.post(text.encode(), Authorization="Bearer fictional-second-profile-secret"), 400)
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+        good = {
+            "nested 64 levels": '{"data":{"metrics":%s%s,"x":"[[[[{{{{"}}' % ("[" * 62, "]" * 62),
+            "white space before it": ' \r\n\t{"data":{"metrics":[]}}',
+            "a byte order mark before it": '\ufeff{"data":{"metrics":[]}}',
+            "NaN, as before": '{"data":{"metrics":[]},"x":NaN}',
+        }
+        for what, text in good.items():
+            with self.subTest(what):
+                self.assertEqual(self.post(text.encode(), Authorization="Bearer fictional-second-profile-secret"), 200)
+        self.assertEqual(len(self.queued()), len(good))
+
+    def test_a_body_nested_ten_thousand_levels_is_answered_where_a_thread_has_1_mib_of_stack(self):   # #1701
+        """python:alpine, the app's image, gives a thread 1 MiB of stack (CPython built with THREAD_STACK_SIZE=0x100000).
+        The parser ran out of it at about 8,000 levels, which ended the receiver (and the all-in-one image's app with
+        it). Signed or with a bearer secret, such a body is answered 400 before anything parses it, and the receiver
+        goes on."""
+        self.addCleanup(threading.stack_size, threading.stack_size(1 << 20))   # each request's thread, from here on
+        self.queued()
         b = ('{"data":{"metrics":%s%s}}' % ("[" * 10000, "]" * 10000)).encode()
         self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret"), 400)
+        self.assertEqual(self.signed_post(b), 400)
         self.assertEqual(self.queued(), [])
+        self.assertEqual(self.post(body(hae_payload()), Authorization="Bearer fictional-second-profile-secret"), 200)
+        self.assertEqual(len(self.queued()), 1)
 
     def test_the_same_upload_sent_again_is_archived_once(self):   # #1481
         """A replayed upload (the phone's own retry, or a copy someone captured) is answered "ok", as it's kept already,
