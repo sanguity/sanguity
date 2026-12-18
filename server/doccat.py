@@ -1073,23 +1073,77 @@ KEY_MAX = 4000   # a row's key in an export, as export.KEY_MAX
 
 
 def for_export(db, pid):
-    """(docCatalog, docTags) of data.json: [{key, kind?, keyKind?, from?, tags?, note?, kept?, filed?}] in row order, each
-    row's tags by name (a tag gone left out; none: no "tags"), every row, its record still here or not; and [{name,
-    colour}] of the profile's tags, by name."""
+    """(docCatalog, docTags) of data.json: [{key, kind?, keyKind?, from?, tags?, note?, kept?, filed?, suggest?, ruled?}]
+    in row order, each row's tags by name (a tag gone left out; none: no "tags"), every row, its record still here or
+    not; and [{name, colour}] of the profile's tags, by name. (documents 4, #1402) A row's "ruled" names each rule by its
+    place in docRules (docrules.for_export; 0 for one gone) and each tag by name: {"kind"?: [place, value], "from"?:
+    [place, value], "tags"?: [[name, place]]}, an Apply's stamp and before values left out; "suggest" as it is."""
+    from . import docrules
     tag_list = tags(db, pid)
     names = {t["id"]: t["name"] for t in tag_list}
+    places = docrules.for_export(db, pid)[1]
     cat = []
     for r in db.execute("SELECT key, body FROM doc_catalog WHERE profile_id=? ORDER BY id", (pid,)):
         body = _dec(r["body"])
         held = [names[t] for t in body.pop("tags", None) or [] if t in names]
-        cat.append({"key": crypto.dec(r["key"]), **body, **({"tags": held} if held else {})})
+        ruled = _ruled_out(body.pop("ruled", None), places, names)
+        cat.append({"key": crypto.dec(r["key"]), **body, **({"tags": held} if held else {}), **({"ruled": ruled} if ruled else {})})
     return cat, [{"name": t["name"], "colour": t["colour"]} for t in tag_list]
 
 
+def _ruled_out(ruled, places, names):
+    """A row's ruled as an export carries it (for_export), or None."""
+    from . import docrules
+    if not isinstance(ruled, dict):
+        return None
+    out = {f: [places.get(h[0], 0), h[1]] for f in ("kind", "from") if docrules._held(h := ruled.get(f))}
+    held = ruled.get("tags") if isinstance(ruled.get("tags"), dict) else {}
+    tags = [[names[int(t)], places.get(docrules.rid(x), 0)] for t, x in held.items() if t.isdigit() and int(t) in names]
+    if tags:
+        out["tags"] = tags
+    return out or None
+
+
+RULED_WORDS = "its rules' record isn't one Sanguity makes"
+
+
+def _ruled_from_export(v):
+    """An export's row's "ruled", checked: {"kind"?: [place, a Kind not "key"], "from"?: [place, From], "tags"?: [[a
+    tag's name, place]]}, each place 0 to docrules.MOST; else ValueError(RULED_WORDS)."""
+    from . import docrules
+    place = lambda p: isinstance(p, int) and not isinstance(p, bool) and 0 <= p <= docrules.MOST   # noqa: E731
+    if not isinstance(v, dict) or set(v) - {"kind", "from", "tags"}:
+        raise ValueError(RULED_WORDS)
+    out = {}
+    for f in ("kind", "from"):
+        if f not in v:
+            continue
+        h = v[f]
+        if not (isinstance(h, list) and len(h) == 2 and place(h[0])):
+            raise ValueError(RULED_WORDS)
+        val = h[1] if f == "kind" else _folded(h[1])
+        if not (val in documents.KINDS and val != "key" if f == "kind" else val and len(val) <= FROM_MOST):
+            raise ValueError(RULED_WORDS)
+        out[f] = [h[0], val]
+    if "tags" in v:
+        if not isinstance(v["tags"], list) or len(v["tags"]) > MAX_TAGS:
+            raise ValueError(RULED_WORDS)
+        out["tags"] = []
+        for t in v["tags"]:
+            if not (isinstance(t, list) and len(t) == 2 and place(t[1])):
+                raise ValueError(RULED_WORDS)
+            try:
+                out["tags"].append([_tag_name(t[0]), t[1]])
+            except CatalogError:
+                raise ValueError(RULED_WORDS) from None
+    return out
+
+
 def from_export(x):
-    """One entry of an export's docCatalog, checked: {"key", "body" (clean()'s, without tags), "tags" (names, folded,
-    1 to NAME_MOST characters, no repeats ignoring case, at most TAGS_MOST)}. ValueError (CatalogError in the catalogue's
-    words) saying why it can't be loaded."""
+    """One entry of an export's docCatalog, checked: {"key", "body" (clean()'s, without tags, with its "suggest",
+    docsuggest.from_export's), "tags" (names, folded, 1 to NAME_MOST characters, no repeats ignoring case, at most
+    TAGS_MOST), "ruled" (_ruled_from_export's, or None)}. ValueError (CatalogError in the catalogue's words) saying why
+    it can't be loaded."""
     if not isinstance(x, dict):
         raise ValueError("it isn't an object")
     key = x.get("key")
@@ -1107,8 +1161,12 @@ def from_export(x):
     change = {k: x[k] for k in FIELDS if k in x and k != "tags"}
     if "filed" in change and change["filed"] is None:
         change.pop("filed")
+    ruled = _ruled_from_export(x["ruled"]) if x.get("ruled") is not None else None   # (documents 4)
     body = clean(change, set())
-    return {"key": key, "body": body, "tags": list(held.values())}
+    if x.get("suggest") is not None:
+        from . import docsuggest
+        body["suggest"] = docsuggest.from_export(x["suggest"])
+    return {"key": key, "body": body, "tags": list(held.values()), "ruled": ruled}
 
 
 def tag_from_export(x):
@@ -1118,14 +1176,15 @@ def tag_from_export(x):
     return {"name": _tag_name(x.get("name")), "colour": _colour(x.get("colour"))}
 
 
-def restore(db, pid, cat, tag_list):
+def restore(db, pid, cat, tag_list, places=None):
     """An export's catalogue put back into profile pid (export.restore, inside its transaction): cat from_export's
     entries, tag_list tag_from_export's. Tags first: each matched to one of the profile's by name ignoring case (the
     profile's kept as it is), else made (make_tag: at most MAX_TAGS); a name a row holds that the list hasn't is made
     with colour 0. Then each row by its key: one the profile has already (or met earlier in cat) is left as it is and
-    counted "here", else written (put, by nobody), its tags the profile's ids. Refused (CatalogError, in words; the
-    caller's transaction undoes what was written) when the rows would make the profile hold more than keydocs.MOST key
-    documents. Returns (rows added, rows here)."""
+    counted "here", else written (put, by nobody), its tags the profile's ids, its ruled's rules the ids places gives
+    (docrules.restore's {place: id}; 0, no rule, for one it hasn't) and its tags the profile's (a name it hasn't left
+    out). Refused (CatalogError, in words; the caller's transaction undoes what was written) when the rows would make
+    the profile hold more than keydocs.MOST key documents. Returns (rows added, rows here)."""
     have = {t["name"].casefold(): t["id"] for t in tags(db, pid)}
 
     def tag_id(name, colour=0):
@@ -1142,7 +1201,7 @@ def restore(db, pid, cat, tag_list):
     keys = sum(b.get("kind") == "key" for b in rows_now.values())
     hashes = _hashes(db, [x["key"] for x in cat])
     seen, new = set(rows_now), []
-    cat = [x for x in cat if x["body"] or x["tags"]]   # (an entry that says nothing makes no row)
+    cat = [x for x in cat if x["body"] or x["tags"] or x.get("ruled")]   # (an entry that says nothing makes no row)
     for x in cat:
         h = hashes.get(x["key"])
         if not h:
@@ -1153,9 +1212,16 @@ def restore(db, pid, cat, tag_list):
         new.append(x)
     if new and keys + sum(x["body"].get("kind") == "key" for x in new) > keydocs.MOST:
         raise CatalogError(f"At most {keydocs.MOST} key documents.")
+    places = places or {}
     for x in new:
         ids = list(dict.fromkeys(have[n.casefold()] for n in x["tags"]))
-        put(db, pid, x["key"], {**x["body"], **({"tags": ids} if ids else {})}, None)
+        body = {**x["body"], **({"tags": ids} if ids else {})}
+        r = x.get("ruled") or {}
+        ruled = {f: [places.get(r[f][0], 0), r[f][1]] for f in ("kind", "from") if f in r}
+        held = {str(have[n.casefold()]): places.get(p, 0) for n, p in r.get("tags") or () if n.casefold() in have}
+        if held:
+            ruled["tags"] = held
+        put(db, pid, x["key"], {**body, **({"ruled": ruled} if ruled else {})}, None)
     return len(new), len(cat) - len(new)
 
 

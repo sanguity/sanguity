@@ -788,6 +788,9 @@ OWN = {
                       sent=(END - timedelta(days=10)).isoformat(), status="waiting", extended=False, name="", kinds="", note="")],
     "docTags": [{"name": "Dental", "colour": 0}, {"name": "Insurance", "colour": 2}, {"name": "Hospital stay", "colour": 5},
                 {"name": "School forms", "colour": 8}],
+    # (documents 4, #1402) a document rule: the insurer's letters filed by it (their rows' "ruled" below)
+    "docRules": [{"match": "phrase", "field": "either", "words": INSURER, "tags": ["Insurance"], "kind": "insurance", "from": INSURER,
+                  "on": True}],
     "docCatalog": [
         {"key": DEMO_DOC + "prior-auth", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True},
         {"key": DEMO_DOC + "eob-stay", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True},

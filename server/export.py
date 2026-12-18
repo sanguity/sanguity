@@ -15,7 +15,9 @@ The zip:
                       insurance plans (#1137, insurance.py) as "insurance", each side's photo naming its file below
                       ("front", "back"); the documents' catalogue (#1401, doccat.for_export) as
                       "docCatalog", each document's Kind, From, tags (by name), note, Kept at and Inbox state by the key
-                      of its record, and the profile's tags as "docTags"; the links between documents and records
+                      of its record, and the profile's tags as "docTags", and its document rules as "docRules"
+                      (documents 4, #1402, docrules.for_export: each catalogue row's "ruled" names what a rule set,
+                      the rule by its place there, and "suggest" its Inbox's suggestions); the links between documents and records
                       (documents 3b, doccat.links_for_export) as "docLinks", each by its document's key and its record's
                       reference (an event's key, or the id one of the lists above gives the record); every visit prep
                       with its shared items (#1668, visitprep.for_export) as "prep". Loading the export puts all of these
@@ -47,7 +49,7 @@ and which import each record came from (they load as one import, "Sanguity data 
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
+from . import (bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
                profiles as prof, records, settings, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -88,6 +90,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
                                  ("familyEntries", family.listing(db, pid)),
                                  ("insurance", insurance.for_export(db, pid)),
                                  *zip(("docCatalog", "docTags"), doccat.for_export(db, pid)),   # (#1401)
+                                 ("docRules", docrules.for_export(db, pid)[0]),   # (documents 4, #1402)
                                  ("docLinks", doccat.links_for_export(db, pid)),   # (documents 3b)
                                  ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True)),   # (#1138, #1133)
                                  ("prep", prep)) if v}   # (visit-prep 8)
@@ -99,7 +102,8 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
         data["insurance"] = plans
     if data is not None and not shown:   # (#1401) the documents' catalogue and tags: their own tables too
         cat, tag_list = doccat.for_export(db, pid)
-        data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list), ("docLinks", doccat.links_for_export(db, pid))) if v})
+        data.update({k: v for k, v in (("docCatalog", cat), ("docTags", tag_list), ("docLinks", doccat.links_for_export(db, pid)),
+                                        ("docRules", docrules.for_export(db, pid)[0])) if v})   # (documents 4, #1402)
     if data is not None and not shown and prep:   # (visit-prep 8) their own tables too
         data["prep"] = prep
     from . import jobs   # (jobs imports this module)
@@ -377,7 +381,7 @@ no longer need.
                      the insurance plans ("insurance": {len(got.get('insurance') or [])}),
                      the follow-ups noted ("followups": {len(got.get('followups') or [])}) and the records
                      requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
-                     catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
+                     catalogue, tags and rules ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])}, "docRules": {len(got.get('docRules') or [])})
                      and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])}),
                      and the visit preps with their shared questions and notes ("prep": {len(got.get('prep') or [])})
   {ONLY_ME}  your own Only me questions and notes for visits, when you have any (no count here: this file stays
@@ -474,7 +478,7 @@ def strip_all(db):
 
 
 PARTS = ("journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "followups", "requests",
-         "prep", "docCatalog", "docTags", "docLinks")   # what people wrote, beside the records and their corrections
+         "prep", "docCatalog", "docTags", "docLinks", "docRules")   # what people wrote, beside the records and their corrections
 KEY_MAX, BY_MAX = 4000, 200
 
 
@@ -657,7 +661,7 @@ def _checked_parts(data):
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
     out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                           "requests", "prep", "docCatalog", "docTags", "docLinks")}
+                           "requests", "prep", "docCatalog", "docTags", "docLinks", "docRules")}
     checks = (("edits", ("corrections", "edits"), "correction", _edit),
               ("same", ("corrections", "same"), "same-result decision", None),
               ("marks", ("corrections", "marks"), "Costs mark", None),
@@ -675,7 +679,8 @@ def _checked_parts(data):
               ("prep", ("prep",), "visit prep", visitprep.from_export),   # (visit-prep 8)
               ("docCatalog", ("docCatalog",), "document catalogue entry", doccat.from_export),   # (#1401)
               ("docTags", ("docTags",), "document tag", doccat.tag_from_export),
-              ("docLinks", ("docLinks",), "document link", doccat.link_from_export))   # (documents 3b)
+              ("docLinks", ("docLinks",), "document link", doccat.link_from_export),   # (documents 3b)
+              ("docRules", ("docRules",), "document rule", docrules.from_export))   # (documents 4, #1402)
     for name, path, what, check in checks:
         for n, x in enumerate(_list(data, *path)):
             try:
@@ -717,9 +722,11 @@ def _checked_parts(data):
     # (#1401) as making one more is refused; with the profile's own, doccat.restore refuses past them too
     for n, cap, what in (
             (sum(c["body"].get("kind") == "key" for _, c in out["docCatalog"]), keydocs.MOST, "key documents"),
-            (len({c["name"].casefold() for _, c in out["docTags"]} | {n.casefold() for _, c in out["docCatalog"] for n in c["tags"]}),
-             doccat.MAX_TAGS, "document tags"),   # (a tag a row names that docTags hasn't is made too)
-            (len(out["docLinks"]), doccat.PROFILE_LINKS_MOST, "document links")):   # (documents 3b) restore_links: with the profile's
+            (len({c["name"].casefold() for _, c in out["docTags"]} | {n.casefold() for _, c in out["docCatalog"] for n in c["tags"]}
+                 | {n.casefold() for _, r in out["docRules"] for n in r["tags"]}),
+             doccat.MAX_TAGS, "document tags"),   # (a tag a row or a rule names that docTags hasn't is made too)
+            (len(out["docLinks"]), doccat.PROFILE_LINKS_MOST, "document links"),   # (documents 3b) restore_links: with the profile's
+            (len(out["docRules"]), docrules.MOST, "document rules")):   # (documents 4) docrules.restore: with the profile's
         if n > cap:
             raise ValueError(f"The export has {n:,} {what}, and a profile keeps at most {cap:,} {what}. "
                              f"Remove some in the profile it came from, then export it again.")
@@ -742,7 +749,8 @@ def brings(data):
            "followups": len(got["followups"]), "requests": len(got["requests"]),
            "prep": sum(len(b["items"]) for _, b in got["prep"]),   # (visit-prep 8) items, not preps (Ruling 6)
            "prepLeft": got["prepLeft"],   # (re-review N1) past what a profile keeps: left out
-           "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"]), "docLinks": len(got["docLinks"])}
+           "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"]), "docLinks": len(got["docLinks"]),
+           "docRules": len(got["docRules"])}
     return {k: n for k, n in out.items() if n}
 
 
@@ -765,7 +773,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
+                       "followups", "requests", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -994,9 +1002,14 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     # (#1401) the documents' catalogue: tags first (by name, made where missing), then rows (by key; one here already is
     # "here", as the profile has it); then a key document an older export kept in its settings.json (stored before this,
     # import_dataset) is the catalogue's, as settings.put moves it
-    if got["docCatalog"] or got["docTags"]:
+    if got["docCatalog"] or got["docTags"] or got["docRules"]:
         before = len(doccat.tags(db, pid))
-        added, here = doccat.restore(db, pid, [c for _, c in got["docCatalog"]], [t for _, t in got["docTags"]])
+        places = {}   # (documents 4, #1402) the rules first, a rule here already "here": each row's ruled names them by place
+        if got["docRules"]:
+            places, added, here = docrules.restore(db, pid, [r for _, r in got["docRules"]], [t for _, t in got["docTags"]])
+            n["docRules"] += added
+            n["here"] += here
+        added, here = doccat.restore(db, pid, [c for _, c in got["docCatalog"]], [t for _, t in got["docTags"]], places)
         n["docCatalog"] += added
         n["docTags"] += len(doccat.tags(db, pid)) - before
         n["here"] += here
