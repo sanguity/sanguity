@@ -1325,7 +1325,7 @@ class Units(Profiles):
     def test_listed_once_per_test_and_unit(self):
         b = self.two()
         part = self.part()
-        self.assertEqual(part["units"], [{"ref": lookmarks.ref("unit", "loinc:1989-3", "nmol/l"), "test": "Vitamin D, 25-OH", "unit": "nmol/L",
+        self.assertEqual(part["units"], [{"ref": lookmarks.ref("unit", "loinc:1989-3", "nmol/l", "Vitamin D, 25-OH"), "test": "Vitamin D, 25-OH", "unit": "nmol/L",
                                           "loinc": "1989-3", "name": NAMED, "to_unit": "ng/mL", "n": 2,
                                           "imports": [{"id": b, "label": "Lab file B"}], "first": "2025-06-02", "last": "2025-09-01",
                                           "may_alias": False, "targets": []}])
@@ -1523,6 +1523,23 @@ class Units(Profiles):
         r = self.robin.post(f"/api/profiles/{self.pid}/labmaps/undo/{change}", headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual([y["ref"] for y in self.units_now()], [x["ref"]])
+
+    def test_two_tests_on_one_code(self):
+        """(review M1) two charts by one LOINC code, each with results in a unit neither converts from: two items, two
+        refs, and Another test moves the results of the one whose ref was sent, never the other's."""
+        X = "Vitamin D 25 Hydroxy (fictional)"
+        pt = ("2025-03-04T09:00:00", 30)
+        self.store(labs_only(vitd("ng/mL", "a:vitd", pt), vitd("ng/mL", "a:vx", pt, name=X)), "Lab file A")
+        self.store(labs_only(vitd("nmol/L", "b:vitd", ("2025-06-02T09:00:00", 75)), vitd("nmol/L", "b:vx", ("2025-06-02T09:00:00", 76), name=X),
+                             vitd("nmol/L", "t:b1", ("2025-03-04T09:00:00", 120), code=None, name="Vitamin B1")), "Lab file B")
+        items = {x["test"]: x for x in self.units_now()}
+        self.assertEqual(sorted(items), sorted(["Vitamin D, 25-OH", X]))
+        self.assertNotEqual(items[X]["ref"], items["Vitamin D, 25-OH"]["ref"])
+        r = self.robin.post(self.units_url(), json={"ref": items[X]["ref"], "choice": "other", "target": "Vitamin B1"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["results"]), (201, 1), r.text)
+        self.assertEqual(self.logged()[-1]["title"], X)
+        self.assertEqual([x["ref"] for x in self.units_now()], [items["Vitamin D, 25-OH"]["ref"]], "the other's still asked about")
+        self.assertEqual(sorted(p[1] for s in self.data()["labs"] if s["name"] == "Vitamin B1" for p in s["pts"]), [76, 120])
 
     def test_answering_puts_nothing_together(self):
         self.two()

@@ -276,7 +276,7 @@ def unit_items(data):
     """(#1648) Each test's results in a unit it can't be converted from to its chart's, named for it (units.name_apart)
     with no choice made: [{"ref", "test", "unit", "loinc", "name", "to_unit", "n", "imports": [{id, label}], "first",
     "last", "may_alias", "targets": [{name, unit}]}], by test and unit. ref: ref("unit", unitchoices.ident(test, code),
-    unit_key). targets: the tests charted (not a watch's, a visit's Vitals or one named for its unit) whose first series'
+    unit_key, test: two charts by one code are two items, review M1). targets: the tests charted (not a watch's, a visit's Vitals or one named for its unit) whose first series'
     unit is this one or converts from it exactly, TARGETS_MOST by name (Owner question 7)."""
     labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
     groups = {}
@@ -299,7 +299,7 @@ def unit_items(data):
         targets = sorted(({"name": n, "unit": f["unit"]} for n, f in first.items() if n != test and (
             common.unit_key(f["unit"]) == uk or units.lab_factor(units._canon(f), s0["unit"], f["unit"]) is not None)),
             key=lambda t: t["name"].casefold())[:TARGETS_MOST]
-        out.append({"ref": ref("unit", unitchoices.ident(test, a.get("code")), uk), "test": test, "unit": s0["unit"].strip(),
+        out.append({"ref": ref("unit", unitchoices.ident(test, a.get("code")), uk, test), "test": test, "unit": s0["unit"].strip(),
                     "loinc": a.get("code"), "name": s0["name"], "to_unit": a["to"],
                     "n": sum(1 for s in ss for _ in _results(s)), "imports": [{"id": i, "label": _label(data, i)} for i in imps],
                     "first": days[0] if days else None, "last": days[-1] if days else None,
