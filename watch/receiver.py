@@ -358,6 +358,17 @@ def number(v):
     return v if v == v and abs(v) != float("inf") else None
 
 
+SEQ_MAX = 2 ** 53 - 1   # (#1701) the largest sequence an upload can carry (the Life Dashboard Protocol's R31)
+
+
+def sequence(v):
+    """(#1701) An upload's sequence as the Life Dashboard Protocol's R31 reads it: a whole number from 0 to 2^53 - 1
+    (1845.0 is 1845), else None, as if none was sent: a word, a fraction, a negative, true, or one past 2^53 - 1."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not v.is_integer()):
+        return None
+    return int(v) if 0 <= v <= SEQ_MAX else None
+
+
 DAY = re.compile(r"\d{4}-\d\d-\d\d")   # a daily total's date
 
 
@@ -706,8 +717,8 @@ class Store:
         if p.get("timezone"):
             self.meta("tz", p["timezone"])
         day = lambda dt: dt.astimezone(tz).date().isoformat()
-        seq = p.get("sequence")
-        seq = seq if isinstance(seq, int) and not isinstance(seq, bool) else 0   # (a word kept made the next upload fail)
+        seq = sequence(p.get("sequence"))   # (#1701) None: none sent, or one R31 reads as none
+        kept_seq = 0 if seq is None else seq   # what's kept: an upload without one is replaced by whatever comes next
         app = IOS if p.get("source") == IOS else None   # which phone: an iPhone's readings are Apple Health's
         c = self.db.cursor()
         n = self.far = 0
@@ -757,9 +768,10 @@ class Store:
             if not (isinstance(t, dict) and isinstance(t.get("date"), str) and DAY.fullmatch(t["date"])):   # (None stopped the summary)
                 continue
             old = c.execute("SELECT seq FROM totals WHERE day=?", (t["date"],)).fetchone()
-            if old is None or seq >= (number(old[0]) or 0):   # (an older version kept a word)
+            # (#1701, R31) an upload without a sequence isn't known to be older: its days apply; (an older version kept a word)
+            if old is None or seq is None or seq >= (number(old[0]) or 0):
                 c.execute("INSERT OR REPLACE INTO totals VALUES(?,?,?,?,?,?)",
-                          (t["date"], seq, *(number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories"))))
+                          (t["date"], kept_seq, *(number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories"))))
         for d in p.get("deleted_records") or []:
             typ, u = d.get("type"), d.get("uuid")
             if not u:
@@ -771,7 +783,7 @@ class Store:
                 c.execute("DELETE FROM sleep WHERE uuid=?", (u,))
             elif typ == "exercise":
                 c.execute("DELETE FROM exercise WHERE uuid=?", (u,))
-        c.execute("INSERT INTO processed VALUES(?,?,?)", (seq, digest, datetime.now(timezone.utc).isoformat()))
+        c.execute("INSERT INTO processed VALUES(?,?,?)", (kept_seq, digest, datetime.now(timezone.utc).isoformat()))
         self.meta("last_payload", p.get("timestamp") or "")
         self.db.commit()
         if self.far:
