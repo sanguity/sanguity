@@ -29,7 +29,7 @@ What the storage says is never kept: a run fails with one of offsite_s3.S3Error'
 """
 import collections, contextlib, datetime, hashlib, json, logging, math, os, shutil, tempfile, threading, time
 
-from . import activity, backup, backup_jobs, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
+from . import activity, backup, backup_jobs, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings, updater
 
 log = logging.getLogger("sanguity.offsite")
 
@@ -122,11 +122,19 @@ def _should_stop():
     return _stop.is_set()
 
 
+@updater.pauses("off-site copies")
+def _turn():
+    """(F7, #1598) A look's runs, asked for and due: none while an update's freeze is on (a run sends, deletes and
+    writes offsite_runs and the activity log), and the freeze waits for one under way. What was queued, and the backup
+    the update made, are sent at the first look after it."""
+    run_queued()
+    run_due()
+
+
 def _loop():
     while not _stop.is_set():
         try:
-            run_queued()
-            run_due()
+            _turn()
         except Exception:   # weakened: the thread logs where and carries on; a failed tick must not stop off-site copies
             log.exception("off-site")
         _wake.wait(TICK)

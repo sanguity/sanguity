@@ -1818,6 +1818,23 @@ class Pauses(unittest.TestCase):
         self.assertEqual([t.name for t in threading.enumerate() if t.ident not in before], [], "no update check while frozen")
         self.assertEqual(updates._running, [])
 
+    def test_an_off_site_run_waits_for_the_freeze(self):   # (train 5: off-site 3, #156, under updater 2's freeze)
+        from server import offsite_jobs, updater
+        self.assertEqual(offsite_jobs._turn._pauses, "off-site copies")
+        self.addCleanup(self.db.execute, "DELETE FROM offsite_runs")
+        rid = offsite_jobs.submit(self.db, "list", actor="zq7 fictional admin")
+        updater.freeze(self.db, R, "9.0.1")
+        with mock.patch.object(offsite_jobs, "run", side_effect=AssertionError("ran while frozen")):   # weakened: a spy that fails if a run starts
+            self.assertIsNone(offsite_jobs._turn())
+            self.assertEqual(updater.busy(), [])
+        self.assertEqual(self.db.execute("SELECT state FROM offsite_runs WHERE id=?", (rid,)).fetchone()[0], "queued",
+                         "kept for the first look after the freeze")
+        updater.thaw(self.db)
+        with mock.patch.object(offsite_jobs, "run") as ran, \
+                mock.patch.object(offsite_jobs, "run_due", return_value=[]):   # weakened: only whether the queued run starts
+            offsite_jobs._turn()
+        ran.assert_called_once_with(rid)
+
     def test_an_update_check_under_way_is_waited_for(self):   # (review M9) its write of what it found, counted
         from server import updater, updates
         install(self.db, "updates.check", True)

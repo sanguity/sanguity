@@ -1202,7 +1202,7 @@ def _loop():
 # why it needn't.
 PAUSES = {"sanguity-jobs": "jobs.py", "sanguity-sync": "sync.py", "sanguity-backups": "backup_jobs.py",
           "sanguity-notify": "notify.py", "sanguity-ocr": "ocr.py", "sanguity-directory": "directory/update.py",
-          "sanguity-update-check": "updates.py"}
+          "sanguity-update-check": "updates.py", "sanguity-offsite": "offsite_jobs.py"}
 EXEMPT = {"MainThread": "serves requests: guard holds their writes", "https": "the same, on the HTTPS port",
           "sharing": "the sharing port's (#1339): its two routes go on through the freeze, as the listener's mark wins "
                      "(guard's exempt); a rollback keeps their activity entries",
