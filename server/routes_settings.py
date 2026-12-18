@@ -543,13 +543,15 @@ def _proxies_guard(request, value, typed):
         raise HTTPException(409, {"code": "confirm", "message": f"{goes['message']} Type {TRUST_ALL} to confirm.", "confirm": goes})
 
 
-CHANGE_IT = "change it"   # (#1159) typed to confirm a URL base, built-in HTTPS or an outbound proxy
+CHANGE_IT = "change it"   # (#1159) typed to confirm a URL base, built-in HTTPS or an outbound proxy, or the sharing port (#1339)
 RISKY_SAYS = {
     "Address": "After the restart Sanguity answers at the new URL base only: your reverse proxy must forward it, or "
                "nobody reaches the app.",
     "Built-in HTTPS": "After the restart Sanguity also serves HTTPS on its own port with this certificate.",
     "Outbound proxy": "After the restart every outside connection goes through this proxy: a sign-in with the sign-in "
                       "provider, Health Links and notifications stop working while it can't be reached.",
+    "Sharing port": "After the restart the sharing port answers anyone who can reach it, for share links and calendar feeds "
+                    "marked for the internet and nothing else.",
 }
 
 HSTS_SAYS = ("After the restart its HTTPS port sends HSTS: a browser that visits it then uses only HTTPS for this host "

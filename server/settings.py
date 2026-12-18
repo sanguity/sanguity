@@ -35,6 +35,7 @@ import collections, contextlib, copy, datetime, hashlib, json, math, os, re, sql
 from . import clock, config, crypto, db as dbm, security
 from .importers import common as _common   # (#1333: Sanguity's names for labs, rename)
 from .net import local_address   # (#1554) the outbound proxy's own rule for the local network, one rule for both
+from .server_settings import LOCAL_SUFFIXES, local_host   # (#1554, #1339) one rule for the local network: notify's and the sharing address's
 
 SCOPES = ("install", "profile", "user")   # broadest first: the order values are layered in
 
@@ -584,18 +585,8 @@ define("phone.uploadUrl", "phone", "Upload address", "", upload_url, scope="inst
 # notify.py). https only, unless its host is on the
 # local network: an address of a private range, or a name that is one word or ends in a local suffix (notify.py checks
 # again, as it sends, that such a name's addresses are all on the local network). Its access token is a secret, kept
-# apart (notify.py: encrypted in meta, never given to a page), as the sign-in provider's client secret is.
-LOCAL_SUFFIXES = (".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa")
-
-
-def local_host(host):
-    """Whether a host (a name or an address, no port) is on the local network, by how it's written."""
-    import ipaddress
-    host = (host or "").strip("[]").lower().rstrip(".")
-    try:
-        return local_address(ipaddress.ip_address(host.split("%")[0]))
-    except ValueError:
-        return bool(host) and ("." not in host or host == "localhost" or host.endswith(LOCAL_SUFFIXES))
+# apart (notify.py: encrypted in meta, never given to a page), as the sign-in provider's client secret is. The rule by
+# how a host is written (local_host) is server_settings', shared with the sharing address (#1339).
 
 
 def notify_url(v):
