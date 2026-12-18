@@ -53024,6 +53024,10 @@ def main():
                   saved414 == [back, None, back, [f"Saved your theme for your account: {back.title()}, as picked offline."]], saved414)
             ph.evaluate("t => api('settings/user/theme', {method: 'PUT', body: JSON.stringify({value: t})}).then(() => applyTheme(t))", theme414)
             ph.evaluate("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # (#1520 slice 4) online, the page has the explanations (offline it had none: GET explanations needs the server
+            # and isn't kept), and every lab of the day has an entry, a ? button and no link: AST's hidden in the page
+            # (EXPLAIN_HIDE) while the drawer's links are read, so a lab with a page alone is still followed here
+            ph.evaluate(EXPLAIN_HIDE, "1920-8")
             ph.evaluate("id => openEvent(byId.get(id))", day[0])
             until("document.querySelector('#dbody a.test-page') !== null", 5000)
             links = ph.evaluate(LINKS378)
@@ -53032,6 +53036,7 @@ def main():
                   and all(x["off"] is None and x["title"] is None and x["tip"] and x["tip"] != WHY378 for x in links if x["kind"] in ("source", "test page"))
                   and all(x["name"].endswith("opens in a new tab") for x in links if x["kind"] == "test page"), links)
             ph.evaluate("closeDrawer()")
+            ph.evaluate(EXPLAIN_BACK)   # (#1520 slice 4) AST's entry given back
             ph.evaluate("""(async c => { await api(`profiles/1/medications/doses/${c.dose}`, {method: 'DELETE'});   // #405's changes undone
                 const x = (await (await api('profiles/1/edits')).json()).edits.find(x => x.action === 'rename' && x.ids.includes(c.visit));
                 if (x) await api(`profiles/1/edits/${x.id}`, {method: 'DELETE'});
