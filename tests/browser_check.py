@@ -5508,6 +5508,20 @@ def appeals_costs_check(browser, base, cookies, check):
             costState.view = 'claims'; switchTab('costs'); renderCosts(); }""", show)
         p.wait_for_function("!!document.querySelector('#costTable tbody')", timeout=10000)
 
+    said = lambda p=pg: p.evaluate("document.getElementById('sgStatus')?.textContent || ''")   # noqa: E731
+    FEED_FACT = """() => { const d = [...document.querySelectorAll('#dbody dl.facts dt')].find(x => x.textContent === 'In the calendar feed');
+        return d ? d.nextElementSibling.textContent : null; }"""
+
+    def open_claim(p, cid):   # its drawer, its details loaded
+        p.evaluate(f"openEvent(byId.get({cid}))")
+        p.wait_for_function(f"drawer.classList.contains('open') && state.selEv === {cid} && !document.querySelector('#dbody .details-wait') "
+                            "&& !!document.querySelector('#dbody .dgo')", timeout=10000)
+
+    def open_appeal(p, cid, i=0):   # the claim's drawer, then its appeal i's Open the appeal
+        open_claim(p, cid)
+        p.locator("#dbody .apl-item button").nth(i).click()
+        p.wait_for_function("document.getElementById('dtitle').textContent.includes(' of ') && !!document.querySelector('#dbody .apl-hint')", timeout=10000)
+
     ROWS = """() => [...document.querySelectorAll('#costTable tbody tr')].map(tr => ({title: tr.querySelector('td:nth-child(2)').textContent,
         status: tr.querySelector('td:nth-child(8)').textContent, chip: tr.querySelector('td:nth-child(8) .badge.apl-badge')?.textContent ?? null}))"""
 
@@ -5638,6 +5652,50 @@ def appeals_costs_check(browser, base, cookies, check):
               (sum_line == f"Open appeals: {len(want)} · ${sum(want):,} in question" and sum_rest[4] == "sumCard" if want else sum_line is None)
               and sum_rest[0] == sum_rest[1] and sum_rest[2] == ["Premiums paid", "Paid with an HSA", "Paid with an FSA"]
               and sum_rest[3] == ["sumCard", "planCard", "sumMore"], [y and [y["start"], y["end"]], want, sum_line, sum_rest])
+
+        # ---- 5. the appeal's drawer: In the calendar feed, and Show its words sent as it's ticked (PUT …/show), focus kept on it; refused, put back and said
+        open_appeal(pg, C["A"])
+        before = [js(FEED_FACT), js("document.getElementById('aplShow')?.checked ?? null")]
+        bodies = []
+        on_req = lambda r: bodies.append((r.method, re.sub(r"^.*?/api/", "/api/", r.url), r.post_data)) if "/show" in r.url else None   # noqa: E731
+        pg.on("request", on_req)
+        pg.click("#aplShow")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Its words now show')", timeout=10000)
+        pg.wait_for_timeout(150)
+        me = js("[ME.user.id, ME.user.username]")
+        ticked = [js(FEED_FACT), focus_id(), js("document.getElementById('aplShow')?.checked"), said(),
+                  js(f"aplById({P1})?.show_for ?? null"), list(bodies)]
+        check("…the appeal's drawer says In the calendar feed “As “Sanguity appeal””, Show its words unticked; ticked, one PUT …/show {show: true}: "
+              "“As “Appeal decision due: Lakeside Clinic (fictional)” in your feed if it's set to Full; “Sanguity appeal” in other people's”, "
+              "focus on it, ticked, said, the owner's choice kept",
+              before == ["As “Sanguity appeal”", False]
+              and ticked[0] == f"As “Appeal decision due: {PROV}” in your feed if it's set to Full; “Sanguity appeal” in other people's"
+              and ticked[1] == "aplShow" and ticked[2] is True and ticked[3] == "Its words now show in your own calendar feed, if it's set to Full."
+              and ticked[4] == [{"id": me[0], "name": me[1]}]
+              and [(m, u, jsonB.loads(b or "null")) for m, u, b in ticked[5]] == [("PUT", f"/api/profiles/1/appeals/{P1}/show", {"show": True})],
+              [before, ticked])
+        pg.click("#aplShow")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('now says only')", timeout=10000)
+        pg.wait_for_timeout(150)
+        unticked = [js(FEED_FACT), focus_id(), said()]
+        pg.remove_listener("request", on_req)
+        check("…unticked: “As “Sanguity appeal”” again, focus on it, “Your own calendar feed now says only “Sanguity appeal” for it.”",
+              unticked == ["As “Sanguity appeal”", "aplShow", "Your own calendar feed now says only “Sanguity appeal” for it."], unticked)
+        pg.route(f"**/api/profiles/1/appeals/{P1}/show", lambda route: route.fulfill(status=500, content_type="application/json", body="{}"))
+        pg.click("#aplShow")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes(\"Couldn't save the choice\")", timeout=10000)
+        pg.wait_for_timeout(150)
+        refused = [js("document.getElementById('aplShow')?.checked"), said(), js(FEED_FACT), js(f"aplById({P1})?.show_for ?? null")]
+        pg.unroute(f"**/api/profiles/1/appeals/{P1}/show")
+        check("…a choice the server refuses (500): the box put back, “Couldn't save the choice (500).”, the fact as it was",
+              refused == [False, "Couldn't save the choice (500).", "As “Sanguity appeal”", None], refused)
+        pg.click("#aplShow")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('Its words now show')", timeout=10000)
+        js(f"drawerGuard(() => openEvent(byId.get({C['B']})))")
+        pg.wait_for_timeout(300)
+        asked5 = [js("!!document.querySelector('dialog.sg-ask[open]')"), js("state.selEv")]
+        check("…another record opened after a tick: no “Discard your changes?” (the box is no form), the record shown",
+              asked5 == [False, C["B"]], asked5)
     finally:
         try:
             if made["imp"]:

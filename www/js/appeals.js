@@ -202,11 +202,14 @@ function openAppeal(id) {
   const c = a.claim != null ? byId.get(a.claim) || null : null, edit = canEdit();
   const body = drawerHead("claim", aplTitle(a), "Appeal of a claim" + (c ? " · " + fmtD(c.ts) : ""), null, c ? [c.ts] : []);
   drawerStill = () => !!aplById(id);
+  const feed = !ME?.demo;   // (claim appeals 2: the demo serves no calendar feed, calendar.ics is HIDDEN there)
   const due = a.due, longer = due?.what === "decide" && a.rule === "ma" && (a.level === "plan" || a.level === "ire") && (a.care === "before" || a.care === "after");
   const hearing = ["alj", "court"].includes(a.level) || due?.what === "next" && ["alj", "court"].includes(a.next_level);
   body.append(...present(...aplDueParts(a), longer ? el("p", {class: "hint", text: APL_LONGER}) : null,
-    drawerFacts([["Status", aplStatusWords(a)], ["Deadlines by", APL_RULES[a.rule]], ["The care", APL_CARE[a.rule]?.[a.care] || ""]], "facts"),
+    drawerFacts([["Status", aplStatusWords(a)], ["Deadlines by", APL_RULES[a.rule]], ["The care", APL_CARE[a.rule]?.[a.care] || ""],
+      feed ? ["In the calendar feed", aplNotInFeed(a, DATA.appeals) || wordsFeed(a, aplFeedWords(a, aplProvider(a.claim)), APL_FEED_GENERIC)] : null], "facts"),
     drawerFacts([["In question", a.amount != null ? usd2(a.amount) : ""], ["Plan's reference", a.ref], ["Note", a.note], ["Added by", a.by || ""]]),
+    ...(feed ? aplShowPart(a) : []),   // (#1194, claim appeals 2) Show its words, each person's own
     hearing ? el("p", {class: "hint", text: APL_AMOUNT_NOTE}) : null,
     c ? null : el("p", {class: "hint", text: "Its claim isn't in the records now."}),
     drawerActs(c ? goBtn("Open the claim", () => drawerGuard(() => openEvent(byId.get(a.claim)))) : null,
@@ -216,6 +219,22 @@ function openAppeal(id) {
     ...(recDocsPart({type: "appeal", id}, {day: a.filed || a.denied || "", again: () => aplById(id) && openAppeal(id)})?.part || []),
     el("p", {class: "hint apl-hint", text: "Your own record of this appeal. The dates come only from the rule you picked."})));
   showDrawer();
+}
+
+/* (#1194, claim appeals 2) Show its words: the person's own choice for their own calendar feed (and an owner's box
+   for the others'), sent as it's ticked (PUT …/show, any member); the drawer drawn again, focus kept on the box;
+   refused, the box as it was and why said. Not a form: ticking it asks nothing of the drawer's guard */
+function aplShowPart(a) {
+  const [shows, row, hint, keep] = wordsBox(a, "aplShow", APL_SHOW_LABEL, APL_FEED_GENERIC);
+  const send = async ev => {
+    const x = ev.target, was = !x.checked, at = drawerNow();
+    const j = await ownSend("PUT", `appeals/${a.id}/show`, shows(), null, null, "Couldn't save the choice");
+    if (!j) { if (x.isConnected) x.checked = was; return; }
+    if (at === drawerNow() && aplById(a.id)) keepFocus(() => openAppeal(a.id));
+    announce(x.id === "aplShow" ? APL_SHOW_SAID[x.checked ? "on" : "off"] : APL_SHOW_SAID.others);
+  };
+  for (const x of [row, keep].filter(Boolean).map(r => r.querySelector("input"))) { x.classList.add("needs-server"); x.onchange = send; }
+  return [el("div", {class: "apl-show"}, row, hint, keep || null)];
 }
 
 /* ---------------------------------------------------------------- the form: Appeal this claim…, Change…, Next level… */

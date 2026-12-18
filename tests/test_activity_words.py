@@ -196,6 +196,10 @@ class Words(unittest.TestCase):
                          ["added an appeal of a claim", "changed an appeal of a claim", "removed an appeal of a claim"])
         self.assertEqual(words([c("bill", "add"), c("plan", "remove")]), ["added a bill on Costs", "removed a plan year on Costs"])
 
+    def test_an_appeals_feed_choice(self):   # claim appeals 2 (#1673): their own feed's choice, never what the appeal says
+        c = {"action": "edit", "detail": {"action": "cost", "of": "appeal", "change": "show"}}
+        self.assertEqual(words([c]), ["chose what their own calendar feed says of an appeal of a claim"])
+
     def test_not_the_same_visit(self):   # needs-a-look 3 (#1671): the older record's title, as an edit's
         e = lambda **x: {"action": "edit", "detail": x}   # noqa: E731
         self.assertEqual(words([e(action="not_same_visit", title="Oncology follow-up (fictional)"),
