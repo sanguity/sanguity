@@ -309,12 +309,13 @@ class ProblemList(unittest.TestCase):
                                                    {"name": "Gout", "code": True, "status": None}, {"name": "Gout", "code": 90560007, "system": "SNOMED CT"}]),
                          [{"id": "gout", "problem": "Gout"}])
 
-    def test_a_long_name_is_read_for_its_start(self):
-        """A problem list's names are short: only a name's first 500 characters are read, so a very long one (an imported
-        file's) costs no more than that."""
-        self.assertEqual(self.ids("x" * 495 + " Gout"), ["gout"])
-        self.assertEqual(self.ids("x" * 500 + " Gout"), [])
-        self.assertEqual(self.ids("not cancer " * 20000), ["cancer-treatment"])
+    def test_a_name_over_500_characters_is_never_offered(self):
+        """A problem list's names are short: one longer than 500 characters (an imported file's free text, say) is never
+        offered, code or not, rather than read in part, where its status words could be missed; and it costs nothing."""
+        self.assertEqual(self.ids("x" * 495 + " Gout"), ["gout"], "500 characters")
+        for n in ("x" * 496 + " Gout", "Gout " + "x" * 496, "Acute lymphoblastic leukemia " + "x" * 480 + " in remission", "not cancer " * 20000,
+                  {"name": "Type 2 diabetes mellitus " + "x" * 480 + " in remission", "code": "E11.9", "system": "ICD-10-CM"}):
+            self.assertEqual(self.ids(n), [], n if len(str(n)) < 600 else str(n)[:60])
 
 
 class Offer(unittest.TestCase):

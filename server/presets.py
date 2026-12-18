@@ -251,7 +251,8 @@ ICD_FAMILY, ICD_PAST = ("Z80", "Z81", "Z82", "Z83", "Z84"), ("Z85", "Z86", "Z87"
 # diabetes' E11.A, substance use's .11, .21 and .91 (nicotine's F17.2x1), mood disorders' and eating disorders' and F64.A
 _ICD_REMISSION = re.compile(r"^(?:C8[1-35][0-9A-Z]A|C84[0-689A-Z]A|C847B|C8[68][0-9]1|C9[0-5][0-9A-Z]1|E11A|F1[0-689][129]1$|F172[0-9]1"
                             r"|F30[34]$|F317|F32[45]$|F334|F50(?:0[12]4|25|814)|F64A)")
-READ = 500   # a problem's name is read for its first characters only: a problem list's are short, and a long one costs no more
+READ = 500   # a problem named by more characters is never offered: a problem list's names are short, and one read in part
+             # could lose its status words ("… in remission")
 
 
 @functools.lru_cache(maxsize=None)
@@ -316,12 +317,13 @@ def suggestions(doc, problems):
     file's order (#1831). A problem's ICD-10 or SNOMED CT code first (_by_code), else its words (_named). One that's
     past (in remission, a history of one, resolved or status post: its words, its status's "remission", or its code)
     gets its condition's "after" preset, else nothing, never "during treatment". Allergies (type "Allergy", #179),
-    problems resolved or inactive by their status, and a family history are never read."""
+    problems resolved or inactive by their status, a family history, and a name longer than READ are never read."""
     by_id, want = {c["id"]: c for c in doc["conditions"]}, {}
     for p in problems or []:
-        if not isinstance(p, dict) or not isinstance(p.get("name"), str) or str(p.get("type") or "").lower().startswith("allerg"):
+        if (not isinstance(p, dict) or not isinstance(p.get("name"), str) or len(p["name"]) > READ
+                or str(p.get("type") or "").lower().startswith("allerg")):
             continue
-        state, text, icd, sct = str(p.get("status") or "").strip().lower(), p["name"][:READ].lower(), _icd(p), _sct(p)
+        state, text, icd, sct = str(p.get("status") or "").strip().lower(), p["name"].lower(), _icd(p), _sct(p)
         if state in ENDED or FAMILY.search(text) or icd.startswith(ICD_FAMILY):
             continue
         past = "remission" in state or bool(PAST.search(NOT_YET.sub(" ", text))) or icd.startswith(ICD_PAST) or bool(_ICD_REMISSION.match(icd))

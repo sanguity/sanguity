@@ -19,13 +19,13 @@ picker.
 - **Add to my tiles** puts the preset's labs after the person's own; **Replace my tiles** uses only the preset's.
   Several conditions are interleaved by rank (each condition's first lab, then each one's second, ...), without
   repeats, and at most 12 tiles come from a preset. Only labs with results in the profile get a tile.
-- **The problem list's conditions** (#1831): a current problem (never an allergy, a family history, or one marked
-  resolved or inactive) is read by its ICD-10 or SNOMED CT code first (`icd10`, `snomed`), else by its name: the
-  condition whose name or synonym it says as a whole word, the most specific only ("chronic lymphocytic leukemia" is
-  CLL, not also "Cancer, during treatment"). A problem in remission, a history of one, resolved or status post (its
-  words, its status or its code) gets the condition's `after` preset, or nothing. The conditions found are ticked at
-  the top of the picker under "From the problem list", each with the problem it came from; nothing is filled in until
-  Fill these in.
+- **The problem list's conditions** (#1831): a current problem (never an allergy, a family history, one marked
+  resolved or inactive, or one named by more than 500 characters) is read by its ICD-10 or SNOMED CT code first
+  (`icd10`, `snomed`), else by its name: the condition whose name or synonym it says as a whole word, the most
+  specific only ("chronic lymphocytic leukemia" is CLL, not also "Cancer, during treatment"). A problem in remission,
+  a history of one, resolved or status post (its words, its status or its code) gets the condition's `after` preset,
+  or nothing. The conditions found are ticked at the top of the picker under "From the problem list", each with the
+  problem it came from; nothing is filled in until Fill these in.
 - **Children:** on a profile whose birth date (About this person) makes it under 18, a lab marked `"adult": true` is
   left out, and the preview says so.
 
