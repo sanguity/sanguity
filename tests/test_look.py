@@ -554,7 +554,9 @@ class Marks(Profiles):
         self.assertEqual({x["imp"]["id"]: x["n"] for x in self.dates_now()}.get(more), 4, "asked again: the whole day")
 
     def test_an_answer_reads_the_kept_records(self):
-        self.dated()
+        # (review I2) dates that stay wrong: a lab day AHEAD (year + 2) and a visit 0001-01-01, not dated()'s 2028 day
+        self.store({"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}, "Visits file")
+        self.glucose(3)
         db = dbm.connect()
         self.addCleanup(db.close)
         records.page(db, self.pid)   # the records page read once: kept
