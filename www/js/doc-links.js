@@ -66,7 +66,8 @@ function linkRec(x) {
   }
   if (type === "appeal") {   // (#1673) an appeal of a claim: its own drawer (appeals.js), dated by its claim; (claim appeals 3) a dispute by its bill
     const a = typeof aplById === "function" ? aplById(id) : null, c = a && a.claim != null ? byId.get(a.claim) : null;
-    return a ? rec(`Appeal: ${aplTitle(a)} · ${APL_STATUS[a.status]}`, c ? c.ts : (b => b ? dayTs(b.service) : dayTs(a.filed || a.denied || zToday()))(aplBill(a)),
+    // (claim appeals 3) a dispute's title, "Dispute of the bill from …", says what it is: no "Appeal: " before it
+    return a ? rec(`${aplIsBill(a) ? "" : "Appeal: "}${aplTitle(a)} · ${APL_STATUS[a.status]}`, c ? c.ts : (b => b ? dayTs(b.service) : dayTs(a.filed || a.denied || zToday()))(aplBill(a)),
       "claim", LINK_KINDS.appeal, () => openAppeal(id), aplWho(a)) : null;
   }
   const oop = DATA.oop || {};

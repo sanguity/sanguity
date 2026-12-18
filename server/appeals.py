@@ -392,7 +392,7 @@ def feed_events(db, pid, uid):
     """(claim appeals 2) The appeals the calendar feed of person uid lists (as rec_requests.feed_events): each one's
     next date (due(): File by, Decision due by, the next level's), all day; none with no date, and not a decided one
     whose next level is here (that one has its own date). [{ident, day (a date), words, summary}]: what the date is
-    and who the claim was from only when uid chose them (#1194; uid None, no one's: never), else GENERIC. Never its
+    and who the claim or the bill was from only when uid chose them (#1194; uid None, no one's: never), else GENERIC. Never its
     note, reference, amount, rule or level. Who the claims were from is read (records' entry) only for words."""
     rows = _rows(db, pid)
     after = {b.get("prev") for _, b in rows}

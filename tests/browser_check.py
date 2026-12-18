@@ -4979,6 +4979,9 @@ def appeals_check(browser, base, cookies, check):
               "rule": "US plan (Affordable Care Act)", "from": "", "notes": 1, "amount": "260.00", "level": "internal", "care": "after", "status": "drafting"}
               and focus_id() == "aplRule", [ins, got, focus_id()])
         check("…axe finds nothing serious in the form", not serious, serious)
+        outs = js("[...document.querySelectorAll('#aplOutcome option')].map(o => o.textContent)")
+        check("…its Outcome menu: (none), Approved, Partly approved, Upheld (the denial stands) (claim appeals 3: a claim's as before)",
+              outs == ["", "Approved", "Partly approved", "Upheld (the denial stands)"], outs)
 
         # ---- 3. refused: the server's words in the form's line, focus on the field they name
         pg.fill("#aplDenied", D(-20))
@@ -6076,7 +6079,7 @@ def appeals_bills_check(browser, base, cookies, check):
     from server import db as dbmC, security as secC
     V, VPW = "lee3673", "a fictional viewer passphrase 3673"
     PA, PB = "Riverside Clinic 3673 (fictional)", "Harbor Lab 3673 (fictional)"
-    errs, made = [], {"uid": None}
+    errs, made = [], {"uid": None, "pid": None}
     sdb = dbmC.connect()
     first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "cost_bills", "doc_links")}
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
@@ -6181,6 +6184,9 @@ def appeals_bills_check(browser, base, cookies, check):
               got == {"sub": f"Dispute of the bill from {PA} · {day(D(-30))} · $85.00 billed", "focus": "aplRule", "rules": ["No dates", "Your own days"],
                       "rule": "none", "note": [js("APL_BILL_NOTE.none")], "levels": ["With the provider's billing office", "Independent dispute process"],
                       "level": "provider", "care": False, "denied": "Bill dated", "amount": "85.00", "ref": "Provider's reference"}, got)
+        outs = js("[...document.querySelectorAll('#aplOutcome option')].map(o => o.textContent)")
+        check("…its Outcome menu is a bill's: (none), Approved, Partly approved, Upheld (the bill stands)",
+              outs == ["", "Approved", "Partly approved", "Upheld (the bill stands)"], outs)
         serious = axe2(pg, "the dispute form (#1673, claim appeals 3)")
         pg.focus("#aplRule")
         pg.select_option("#aplRule", "other")
@@ -6224,6 +6230,9 @@ def appeals_bills_check(browser, base, cookies, check):
               and "The care" not in facts and "Change…" in dr["acts"] and not {"Open the claim", "Draft a letter"} & set(dr["acts"])
               and dr["last"] == "Your own record of this dispute. Any dates come only from the days you gave.", [dr, facts])
         serious += axe2(pg, "a dispute's drawer (#1673, claim appeals 3)")
+        linked = js("id => linkRec({type: 'appeal', id})?.title ?? null", QA)
+        check("…a document's link to it reads “Dispute of the bill from Riverside Clinic 3673 (fictional) · Sent”, with no “Appeal: ” before it",
+              linked == f"Dispute of the bill from {PA} · Sent", linked)
 
         # ---- 3. the chip after it, and Open the dispute
         paid(pg)
@@ -6369,6 +6378,34 @@ def appeals_bills_check(browser, base, cookies, check):
         finally:
             tctx.close()
 
+        # ---- 12. a profile of bills alone, its one bill disputed and then removed: Costs' empty state still holds the Bill disputes card
+        ALONE = "Bill disputes alone 3673 (fictional)"
+        made["pid"] = npid = js(post, ["profiles", {"name": ALONE}])[1]
+        nb = js(post, [f"profiles/{npid}/costs/bills", {"service": D(-12), "provider": PA, "amount": "40.00", "claim": 0}])
+        nbid = js(f"api('profiles/{npid}/data').then(r => r.json()).then(j => (j.oop?.bills || [])[0]?.id ?? null)")
+        nd = js(post, [f"profiles/{npid}/appeals", {"of": "bill", "bill": nbid, "rule": "other", "days": {"decide": 30}, "status": "sent", "filed": D(-5)}])
+        gone12 = js(f"fetch('api/profiles/{npid}/costs/bills/{nbid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        pg.goto("about:blank")
+        pg.goto(base + f"/?profile={npid}#timeline")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+        js("() => { switchTab('costs'); renderCosts(); }")
+        alone = js("""() => { const c = document.getElementById('aplBillCard');
+            return {empty: !!document.querySelector('#view-costs .empty-next'), view: costState.drawn, card: !!c && document.getElementById('view-costs').contains(c),
+                    lines: [...(c?.querySelectorAll('.apl-line') || [])].map(b => b.textContent)}; }""")
+        lone = ""
+        if alone["lines"]:
+            pg.locator("#aplBillCard .apl-line").first.click()
+            dispute_open(pg)
+            lone = js("document.getElementById('dtitle').textContent")
+        check("…a profile of bills alone whose one disputed bill is removed: Costs' empty state holds the Bill disputes card, its line “A bill that "
+              "was removed · Sent · decision due by <day>”, which opens the dispute",
+              nb[0] == 201 and nbid and nd[0] == 201 and gone12 == 200 and alone["empty"] and alone["view"] == "" and alone["card"]
+              and alone["lines"] == [f"A bill that was removed · Sent · decision due by {day(D(25))}"] and lone == "Dispute of a bill",
+              [npid, nb, nbid, nd, gone12, alone, lone])
+        js(f"fetch('api/profiles/{npid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {jsonC.dumps(ALONE)}}})}}).then(r => r.status)")
+        made["pid"] = None
+        booted(pg)
+
         # ---- 9. a viewer: the chip and Open the dispute alone; the card as the owner's; the drawer with Show its words, nothing to change
         made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, secC.hash_password(VPW))).lastrowid
         sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
@@ -6396,6 +6433,12 @@ def appeals_bills_check(browser, base, cookies, check):
               and vcard["open"] == owner_lines["open"] and vbox and not {"Change…", "Next level…"} & set(vdr["acts"]), [vb, vcard, owner_lines, vdr, vbox])
         check("…axe finds nothing serious in a viewer's Payments and bills or dispute drawer, light and dark", not vserious, vserious)
     finally:
+        try:
+            if made["pid"]:   # (step 12's profile, when it stopped before its own delete)
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, "
+                   f"body: JSON.stringify({{confirm_name: {jsonC.dumps('Bill disputes alone 3673 (fictional)')}}})}}).then(r => r.status)")
+        except Exception:   # weakened: cleanup after a failure already reported; the run's own data folder goes with it
+            pass
         for c in (vctx, ctx):
             if c:
                 c.close()

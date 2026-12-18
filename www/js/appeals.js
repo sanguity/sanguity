@@ -172,10 +172,12 @@ function aplLetter(x) {
 let aplFoldOpen = false, aplBillFoldOpen = false;
 function aplCostsCard(of = "claim") {
   const bill = of === "bill", all = (DATA?.appeals || []).filter(a => aplIsBill(a) === bill);   // (claim appeals 3) each card its own kind
-  const gone = a => bill ? !aplBill(a) : a.claim == null;   // (a dispute's bill gone: by the bills here, as a removal's reply leaves them)
+  // (a dispute's bill: by the bills here, one Map, as a removal's reply leaves them; gone when it isn't among them)
+  const bills = bill ? new Map((DATA?.oop?.bills || []).map(b => [b.id, b])) : null, billOf = a => a.bill != null ? bills.get(a.bill) || null : null;
+  const gone = a => bill ? !billOf(a) : a.claim == null;
   if (!all.some(a => aplOpen(a) || gone(a))) return null;
   const today = zToday(), ev = a => !bill && a.claim != null ? byId.get(a.claim) || null : null;
-  const whose = a => bill ? (b => b ? {prov: b.provider, ts: dayTs(b.service)} : null)(aplBill(a))
+  const whose = a => bill ? (b => b ? {prov: b.provider, ts: dayTs(b.service)} : null)(billOf(a))
     : (e => e ? {prov: aplProvider(a.claim), ts: e.ts} : null)(ev(a));
   const line = a => {
     const e = ev(a), l = aplCardLine(a, whose(a), today);
@@ -373,7 +375,7 @@ async function aplForm(a, o = {}) {
   const days = el("div", {class: "apl-days"}, field(fileIn, "File within (days)"), field(decideIn, "Decide within (days)"));
   const levelSet = el("fieldset", {id: "aplLevelSet"}), careSet = el("fieldset", {id: "aplCareSet"});
   const status = pick("aplStatus", APL_STATUS, APL_STATUS[f.status] ? f.status : "drafting");
-  const outcome = pick("aplOutcome", {"": "", ...APL_OUTCOME}, f.outcome || "");
+  const outcome = pick("aplOutcome", {"": "", ...(bill ? APL_BILL_OUTCOME : APL_OUTCOME)}, f.outcome || "");   // (claim appeals 3) a dispute's: the bill stands
   const denied = date("aplDenied", f.denied), filed = date("aplFiled", f.filed), decided = date("aplDecided", f.decided);
   const deniedLabel = el("label", {for: "aplDenied"});
   const outcomeRow = field(outcome, "Outcome"), decidedRow = field(decided, "Decided");
