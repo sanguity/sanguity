@@ -977,8 +977,8 @@ class QifReading(unittest.TestCase):
     def test_categories_past_the_cap_refuse_the_upload_in_bounded_memory(self):
         """Each split part's category its own, 30 levels deep, inside every other cap (1,000 records of 250 parts, 33
         MB): counted by level, as the review counts them, they would take gigabytes. Past MAX_CATEGORIES categories and
-        levels in the upload it is refused whole, in bounded memory, naming the file it was reading; at the cap it is
-        read, the categories past the first 500 counted as more."""
+        levels in the upload, all its files together, it is refused whole, in bounded memory, naming no one file; at the
+        cap it is read, the categories past the first 500 counted as more."""
         import bounded
         deep = ":".join(f"L{i:02d}" for i in range(1, 30))
         many = qif_file(self.tmp, "!Type:Bank\n" + "".join("D1/13'26\nT-2.50\n" + "".join(f"S{r * 250 + s:07d}:{deep}\n$-0.01\n" for s in range(250))
@@ -991,12 +991,12 @@ class QifReading(unittest.TestCase):
                 return str(e)
         r = bounded.run(run, cpu_seconds=120, seconds=300, memory_mb=300)
         self.assertTrue(r.ok, r.why)
-        self.assertEqual(r.value, "many.qif holds more than 5,000 categories, far more than a QIF file of payments does, so it was not read.")
+        self.assertEqual(r.value, "The upload's QIF files hold more than 5,000 categories and subcategories, far more than QIF files of payments do, so none of them was read.")
         cats = lambda a, b: "!Type:Bank\n" + "".join(qrec("1/13'26", "-1", f"P{i}", f"Lc{i}\n") for i in range(a, b))  # noqa: E731
         a, b = qif_file(self.tmp, cats(0, 3_000), "a.qif"), qif_file(self.tmp, cats(3_000, 5_001), "b.qif")
         with self.assertRaises(ValueError) as e:
             self.q.parse({"a.qif": a, "b.qif": b})
-        self.assertEqual(str(e.exception), "b.qif holds more than 5,000 categories, far more than a QIF file of payments does, so it was not read.")
+        self.assertEqual(str(e.exception), "The upload's QIF files hold more than 5,000 categories and subcategories, far more than QIF files of payments do, so none of them was read.")
         b = qif_file(self.tmp, cats(3_000, 5_000), "b.qif")
         self.assertEqual(self.q.parse({"a.qif": a, "b.qif": b})["choices"]["lists"][0]["more"], 5_000 - 500)
 

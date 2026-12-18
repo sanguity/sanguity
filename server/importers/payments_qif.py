@@ -76,8 +76,8 @@ NO_TRANSACTIONS = ("The upload's QIF files hold no bank, card or cash transactio
                    "lists aren't read as payments.")
 TOO_MANY = "{rel} has more than {n:,} transactions. Export or download a shorter span of dates and upload that."
 TOO_MANY_PARTS = "{rel} holds more than {n:,} split lines, far more than a QIF file of payments does, so it was not read."
-TOO_MANY_CATEGORIES = ("{rel} holds more than {n:,} categories, far more than a QIF file of payments does, so it was not "
-                       "read.")
+TOO_MANY_CATEGORIES = ("The upload's QIF files hold more than {n:,} categories and subcategories, far more than QIF files "
+                       "of payments do, so none of them was read.")
 TOO_BIG = "{rel} is larger than 50 MB, too large for a QIF file of payments, so it was not read."
 NOT_TEXT = "{rel} couldn't be read as text, so it was not read."
 UNSETTLED = ("Dates such as {sample} could be month first or day first, and nothing in their file settles it. Choose "
@@ -319,7 +319,7 @@ def _files(files):
             for cat in _cats(rec)[0]:   # memory the upload's other caps don't bound (an export's are a few hundred)
                 levels.update(_levels(cat))
                 if len(levels) > MAX_CATEGORIES:
-                    raise ValueError(TOO_MANY_CATEGORIES.format(rel=rel, n=MAX_CATEGORIES))
+                    raise ValueError(TOO_MANY_CATEGORIES.format(n=MAX_CATEGORIES))
         n, parts = n + len(records), parts + split
         found.append((rel, records))
     if not found:
