@@ -58,6 +58,10 @@ CASES = [
     ("sanguity", "folder", "27-sanguity-data-folder"),
     ("payments-firefly", "v6-2", "28-firefly-iii-export"),
     ("payments-firefly", "v6-1", "29-firefly-iii-export-6-1"),
+    ("payments-ofx", "sgml-102", "30-ofx-bank-and-card-statement"),
+    ("payments-ofx", "xml-211", "31-ofx-2-xml-statement"),
+    ("payments-ofx", "qfx", "32-qfx-card-statement"),
+    ("payments-ofx", "no-fitid", "33-ofx-without-transaction-ids"),
 ]
 
 

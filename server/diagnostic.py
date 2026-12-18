@@ -38,7 +38,8 @@ THREAD_NAMES = {"MainThread": "main", "https": "main", "sanguity-jobs": "jobs", 
 MAX_FRAMES = 12
 # every importer's NAME, records.FORMAT and routes_manual.NAME (tests/test_diagnostic.py keeps it so)
 IMPORT_FORMATS = ("apple-health", "bcbs", "carespace", "ccda", "claims-csv", "csv", "epic-mychart", "fhir", "manual",
-                  "payments-csv", "payments-firefly", "pdf-labs", "sanguity", "sanguity-data", "scan-labs", "uhc")
+                  "payments-csv", "payments-firefly", "payments-ofx", "pdf-labs", "sanguity", "sanguity-data",
+                  "scan-labs", "uhc")
 
 FIELDS = {
     "sanguity": {"version": VERSION, "stage": STAGES, "schema": INT, "deployment": tuple(general.KINDS),

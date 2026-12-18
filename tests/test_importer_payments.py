@@ -427,7 +427,6 @@ class OfxReading(unittest.TestCase):
                 {"TRNTYPE": "CHECK", "DTPOSTED": "20261005", "TRNAMT": "-95.00", "FITID": "A2", "CHECKNUM": "1042", "PAYEE": "NORTHFIELD DENTAL (FICTIONAL)",
                  "SIC": "8021", "CURSYM": "CAD"}]}], "no balance and no address")
 
-    @unittest.skipUnless(os.path.exists(XML211), "the OFX fixtures come with payments_ofx (finance 4, task 3)")
     def test_the_same_rows_in_sgml_and_xml(self):
         with open(SGML102, "rb") as f:
             sgml = _ofx.statements("statement.ofx", f.read(), "sgml", 100)
@@ -532,6 +531,79 @@ class OfxReading(unittest.TestCase):
                 r = bounded.run(_ofx.statements, "big.ofx", raw, how, 50_000, cpu_seconds=60, seconds=180, memory_mb=300)
                 self.assertTrue(r.ok, r.why)
                 self.assertEqual(r.value, [])
+
+
+KEY = "5a" * 32   # a profile's key, the shape jobs._account_key gives
+
+
+class Ofx(unittest.TestCase):
+    """(finance 4) payments_ofx: an OFX or QFX download's accounts, payee words and merchant codes chosen from."""
+
+    def setUp(self):
+        from server.importers import payments_ofx as po
+        self.po, self.tmp = po, tempfile.mkdtemp(prefix="sanguity-ofx-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.CHK, self.CARD = po.lookup(KEY, "999999999", "000123454471"), po.lookup(KEY, "", "XXXXXXXXXXXX0921")
+        self.MINE = {"whole": [self.CARD], "words": ["clinic", "dental", "pharmacy"]}
+
+    def ofx_file(self, rows, name="s.ofx", body=None, head=SGML_HEAD, encoding="cp1252"):
+        p = os.path.join(self.tmp, name)
+        with open(p, "w", encoding=encoding, newline="") as f:
+            f.write(head + (body if body is not None else ONE.format(rows="".join(rows))))
+        return p
+
+    def test_each_fixture_is_picked_above_the_others(self):
+        for path in (SGML102, XML211, QFX, NOFITID):
+            files = {os.path.basename(path): path}
+            self.assertEqual(reg.match(files)["importer"].NAME, "payments-ofx", path)
+            self.assertEqual([self.po.detect(files), reg.get("payments-csv").detect(files), reg.get("ccda").detect(files)], [0.98, 0.0, 0.0])
+        plain = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-csv", "budget-app")
+        self.assertEqual(reg.match(reg.files_in(plain))["importer"].NAME, "payments-csv")
+        self.assertEqual(self.po.detect({"firefly-export.csv": FF62}), 0.0)
+
+    def test_a_first_read_offers_accounts_codes_and_words(self):
+        out = self.po.parse({"statement.ofx": SGML102}, account_key=KEY)
+        self.assertEqual((out["data"]["outOfPocket"]["payments"], out.get("choice"), out["warnings"]), ([], None, []))
+        ch = out["choices"]
+        self.assertEqual((ch["total"], ch["from"], ch["to"], ch["flags"]), (15, "2026-10-01", "2026-11-30", []))
+        self.assertEqual(ch["lists"], [{"key": "whole", "label": "Accounts where every payment is care", "more": 0, "items": [
+            {"name": self.CHK, "n": 6, "label": "Checking …4471"}, {"name": self.CARD, "n": 2, "label": "Card …0921"}]}])
+        self.assertEqual(ch["words"], {"label": "Payees with these words", "of": 11, "suggested": [
+            {"word": "clinic", "n": 2}, {"word": "dental", "n": 2}, {"word": "pharmacy", "n": 1}]})
+        q = self.po.parse({"statement.qfx": QFX}, account_key=KEY)["choices"]
+        self.assertEqual((q["total"], q["flags"], [(i["label"], i["n"]) for i in q["lists"][0]["items"]], q["words"]["suggested"], q["words"]["of"]),
+                         (7, [{"key": "codes", "label": "Merchants whose code says health care (2)", "on": True}], [("Card …5678", 5)],
+                          [{"word": "clinic", "n": 1}, {"word": "lab", "n": 1}], 7))
+        self.assertEqual([self.po.parse({"statement.ofx": SGML102}, account_key=k)["choices"]["lists"] for k in (None, "not a key")], [[], []],
+                         "no key: no accounts offered")
+
+    def test_refusals_and_warnings(self):
+        rows = [ROW.format(d=d, a=a, f=f"R{i}", n=n, m="") for i, (d, a, n) in enumerate((
+            ("20260230", "-1.00", "A"), ("2026", "-1.00", "B"), ("20261002", "1e5", "C"), ("20261002", "1,234.56", "D"),
+            ("20261002", "-0.004", "E"), ("20261002", "", "F"), ("20261002", "-1000000000000.01", "G"),
+            ("20261002", "-40.00", "LAKESIDE CLINIC")), 1)]
+        out = self.po.parse({"s.ofx": self.ofx_file(rows), "notes.csv": FF62}, account_key=KEY)
+        ch = out["choices"]
+        self.assertEqual((ch["total"], ch["lists"][0]["items"][0]["n"], ch["words"]["of"]), (8, 1, 1))
+        self.assertEqual(out["warnings"][:5], [
+            "Not read: notes.csv isn't an OFX or QFX file.",
+            "Skipped 1 row with a date that couldn't be read: s.ofx transaction 2.",
+            "Skipped 2 rows with an amount that couldn't be read: s.ofx transaction 3, s.ofx transaction 4.",
+            "Skipped 2 rows with no amount: s.ofx transaction 5, s.ofx transaction 6.",
+            "Skipped 1 row with an amount too large to be one (at most $1,000,000,000,000): s.ofx transaction 7."])
+        said = " ".join(out["warnings"])
+        self.assertIn("1 date in the upload doesn't exist on the calendar (like 2026-02-30)", said)
+        self.assertNotIn("LAKESIDE", said)
+        a = self.ofx_file([ROW.format(d="20261002", a="-1.00", f=f"A{i}", n="X", m="") for i in range(3)], "a.ofx")
+        b = self.ofx_file([ROW.format(d="20261002", a="-1.00", f=f"B{i}", n="X", m="") for i in range(3)], "b.ofx")
+        with mock.patch.object(pay, "MAX_ROWS", 5), self.assertRaises(ValueError) as e:   # weakened: cap shrunk to test it
+            self.po.parse({"a.ofx": a, "b.ofx": b})
+        self.assertEqual(str(e.exception), "b.ofx has more than 5 transactions. Download a shorter span of dates and upload that.")
+        with mock.patch.object(pay, "MAX_ROWS", 6):   # weakened: cap shrunk to test it
+            self.assertEqual(self.po.parse({"a.ofx": a, "b.ofx": b})["choices"]["total"], 6)
+        with self.assertRaises(ValueError) as e:
+            self.po.parse({"notes.csv": FF62})
+        self.assertEqual(str(e.exception), "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read.")
 
 
 class NonAsciiDigits(unittest.TestCase):

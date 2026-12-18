@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?OFX OFXHEADER="200" VERSION="211" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+<!-- a fictional statement written from the OFX 2.1.1 specification -->
+<OFX>
+  <SIGNONMSGSRSV1>
+    <SONRS>
+      <STATUS>
+        <CODE>0</CODE>
+        <SEVERITY>INFO</SEVERITY>
+      </STATUS>
+      <DTSERVER>20261204120000.000[-5:EST]</DTSERVER>
+      <LANGUAGE>ENG</LANGUAGE>
+      <FI>
+        <ORG>Example Bank (fictional)</ORG>
+        <FID>99999</FID>
+      </FI>
+    </SONRS>
+  </SIGNONMSGSRSV1>
+  <BANKMSGSRSV1>
+    <STMTTRNRS>
+      <TRNUID>1</TRNUID>
+      <STATUS>
+        <CODE>0</CODE>
+        <SEVERITY>INFO</SEVERITY>
+      </STATUS>
+      <STMTRS>
+        <CURDEF>USD</CURDEF>
+        <BANKACCTFROM>
+          <BANKID>999999999</BANKID>
+          <ACCTID>000123454471</ACCTID>
+          <ACCTTYPE>CHECKING</ACCTTYPE>
+        </BANKACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20261002</DTSTART>
+          <DTEND>20261203</DTEND>
+          <STMTTRN>
+            <TRNTYPE>POS</TRNTYPE>
+            <DTPOSTED>20261002</DTPOSTED>
+            <TRNAMT>-40.00</TRNAMT>
+            <FITID>202610020001</FITID>
+            <NAME>LAKESIDE CLINIC (FICTIONAL)</NAME>
+            <MEMO>Copay</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CREDIT</TRNTYPE>
+            <DTPOSTED>20261020120000.000[-5:EST]</DTPOSTED>
+            <TRNAMT>15.00</TRNAMT>
+            <FITID>202610200001</FITID>
+            <NAME>LAKESIDE CLINIC (FICTIONAL)</NAME>
+            <MEMO>Refund of overpayment</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>POS</TRNTYPE>
+            <DTPOSTED>20261025</DTPOSTED>
+            <TRNAMT>-12.50</TRNAMT>
+            <FITID>202610250001</FITID>
+            <NAME>CORNER PHARMACY &amp; GIFTS (FICTIONAL)</NAME>
+            <MEMO>Prescription</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>SRVCHG</TRNTYPE>
+            <DTPOSTED>20261101</DTPOSTED>
+            <TRNAMT>-5.00</TRNAMT>
+            <FITID>202611010001</FITID>
+            <NAME>MONTHLY SERVICE FEE</NAME>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEBIT</TRNTYPE>
+            <DTPOSTED>20261201</DTPOSTED>
+            <TRNAMT>-1450.00</TRNAMT>
+            <FITID>202612010001</FITID>
+            <NAME>MAPLE COURT RENTALS (FICTIONAL)</NAME>
+            <MEMO>December rent</MEMO>
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>POS</TRNTYPE>
+            <DTPOSTED>20261203</DTPOSTED>
+            <TRNAMT>-60.00</TRNAMT>
+            <FITID>202612030001</FITID>
+            <PAYEE><NAME>LAKESIDE CLINIC (FICTIONAL)</NAME><ADDR1>1 Lake Road (fictional)</ADDR1><CITY>Springfield</CITY><STATE>ZZ</STATE><POSTALCODE>00000</POSTALCODE><PHONE>555-0100</PHONE></PAYEE>
+            <MEMO>Follow-up visit</MEMO>
+          </STMTTRN>
+        </BANKTRANLIST>
+        <LEDGERBAL>
+          <BALAMT>1017.67</BALAMT>
+          <DTASOF>20261203</DTASOF>
+        </LEDGERBAL>
+      </STMTRS>
+    </STMTTRNRS>
+  </BANKMSGSRSV1>
+</OFX>
