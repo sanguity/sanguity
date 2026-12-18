@@ -268,8 +268,12 @@ class ProblemList(unittest.TestCase):
             self.assertEqual(self.ids("Acute myeloid leukemia, " + n), ["cancer-treatment"], f"{n}: not in remission, so not past")
         for n in ("in complete hematologic remission", "in molecular remission", "in remission, no longer on treatment",
                   "in remission, not achieved MRD negativity", "never been out of remission", "has not been out of remission since 2019",
-                  "remission: not achieved"):
+                  "never went out of remission", "never came out of remission", "never fell out of remission", "never slipped out of remission",
+                  "did not go out of remission", "didn't fall out of remission", "no longer out of remission", "remission: not achieved"):
             self.assertEqual(self.ids("Acute myeloid leukemia " + n), [], f"{n}: past (the last is fewer offers, never a wrong one)")
+        self.assertEqual(self.ids("Hodgkin lymphoma never came out of remission"), [], "a negator up to 3 words before out of remission")
+        for n in ("out of remission", "went out of remission", "Acute myeloid leukemia, not responding, out of remission"):
+            self.assertEqual(self.ids(n if n.startswith("Acute") else "Acute myeloid leukemia " + n), ["cancer-treatment"], n)
         self.assertEqual(self.ids("Multiple myeloma in relapse"), ["multiple-myeloma"], "in relapse is current")
 
     def test_a_family_history_is_never_offered(self):

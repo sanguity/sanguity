@@ -243,14 +243,14 @@ FAMILY = re.compile(r"(?<![a-z0-9])(?:fam(?:ily|\.)?[\s-]*(?:history|hx|h/o)|fhx
 # a remission negated before the word ("not having achieved remission", "no longer in remission", "didn't achieve
 # remission"), after it ("remission not yet achieved"), or "out of remission": the negation reaches remission only
 # through remission's own words, never across punctuation, so "without complications in remission", "in remission not
-# requiring treatment" and "in remission, not achieved MRD" stay in remission; "never been out of remission" (group
-# "still") is a remission too
+# requiring treatment" and "in remission, not achieved MRD" stay in remission; a negator up to 3 words before "out of
+# remission" ("never went out of remission", "no longer out of remission": group "still") is a remission too
 _NEG = r"(?:not|without|never|no|failed(?: to)?|failure to|unable to|(?:did|does|has|have|had|is|was|were)n['\u2019]t)"
 _FILL = (r"(?:yet|having|have|has|had|been|achieved?|achieving|attained|reached|in|a|complete|full|partial|or|sustained|early|to"
          r"|longer|currently|clinical|hematologic|haematologic|molecular)")
 NOT_YET = re.compile(rf"(?<![a-z0-9])(?:{_NEG}(?:\s+{_FILL})*\s+remission"
                      r"|remission(?:\s+(?:was|has|had|is|been))*\s+(?:not|never)(?:\s+(?:yet|been))*\s+(?:achieved|attained|reached|obtained)"
-                     rf"|(?P<still>{_NEG}(?:\s+(?:been|gone|fallen|come|once|ever|yet|having|have|has|had))*\s+)?out\s+of\s+remission)"
+                     rf"|(?P<still>{_NEG}(?:\s+[a-z'\u2019]+){{0,3}}\s+)?out\s+of\s+remission)"
                      r"(?![a-z0-9])")
 
 
