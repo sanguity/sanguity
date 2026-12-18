@@ -517,13 +517,18 @@ def fields(store, root=ROOT):
     return collect(store, root)[0]
 
 
-def get(text, where):
-    """The value at where in a file's text, as parsed (a README as it is)."""
+def parse(text, where):
+    """A file's text parsed as get reads it at where: YAML loaded, XML as is (xml_get parses it), a README as it is."""
+    return yaml.safe_load(text) if where[0] in ("dump", "yaml") else text
+
+
+def get(text, where, doc=None):
+    """The value at where in a file's text, as parsed (a README as it is); doc: the text already parsed (parse)."""
+    doc = parse(text, where) if doc is None else doc
     if where[0] == "dump":
-        doc = yaml.safe_load(text)
         return doc.get(where[1]) if isinstance(doc, dict) else None
     if where[0] == "yaml":
-        return yaml_get(yaml.safe_load(text), where[1])
+        return yaml_get(doc, where[1])
     if where[0] == "text":
         return text
     return xml_get(text, where)
@@ -554,6 +559,14 @@ def _read(root, file):
         return f.read()
 
 
+def _why(e):
+    """A YAML or XML parse error in one line, with where it is."""
+    mark = getattr(e, "problem_mark", None)
+    if mark is not None:
+        return f"{getattr(e, 'problem', None) or type(e).__name__}, line {mark.line + 1}"
+    return " ".join(str(e).split()) or type(e).__name__
+
+
 def _unreadable(root, file):
     """Why a store's file can't be read (it isn't there, or doesn't parse), or None."""
     try:
@@ -565,7 +578,7 @@ def _unreadable(root, file):
     except OSError as e:
         return f"{file} can't be read: {e.strerror}"
     except (yaml.YAMLError, ET.ParseError) as e:
-        return f"{file} doesn't parse: {str(e).splitlines()[0] if str(e) else type(e).__name__}"
+        return f"{file} doesn't parse: {_why(e)}"
     return None
 
 
@@ -576,7 +589,7 @@ def _store(root):
     except OSError as e:
         return None, [f"{STORE} can't be read: {e.strerror}"]
     except yaml.YAMLError as e:
-        return None, [f"{STORE} doesn't parse: {str(e).splitlines()[0]}"]
+        return None, [f"{STORE} doesn't parse: {_why(e)}"]
     return store, problems(store, root)
 
 
@@ -592,16 +605,21 @@ def check(root=ROOT):
     if out:
         return out
     fs, out = collect(store, root)
-    texts, unreadable = {}, {}
+    texts, docs, unreadable = {}, {}, set()
     for f in fs:
         if f.file not in texts and f.file not in unreadable:
             why = _unreadable(root, f.file)
             if why:
-                unreadable[f.file] = why
+                unreadable.add(f.file)
                 out.append(why)
             else:
                 texts[f.file] = _read(root, f.file)
-        if f.file in texts and get(texts[f.file], f.where) != f.value:
+        if f.file in unreadable:
+            continue
+        parsed = (f.file, f.where[0] in ("dump", "yaml"))   # each file parsed once
+        if parsed not in docs:
+            docs[parsed] = parse(texts[f.file], f.where)
+        if get(texts[f.file], f.where, docs[parsed]) != f.value:
             out.append(differs(f))
     try:
         readme = _read(root, README)
