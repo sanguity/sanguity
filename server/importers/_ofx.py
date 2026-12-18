@@ -60,6 +60,7 @@ _TAG = re.compile(r"[A-Za-z][A-Za-z0-9._]{0,31}")
 _ENTITY = re.compile(r"&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos);")
 _HEADER = re.compile(r"([A-Z]+):([^\s<]*)")
 _NAMED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
+_SPACE = bytes(b for b in range(256) if chr(b).isspace())   # what kind's lstrip takes off, as bytes
 
 
 class TooMany(Exception):
@@ -254,14 +255,24 @@ def read_xml(rel, raw, room):
     return c.finish()
 
 
+def _from_declaration(raw):
+    """An XML file's bytes without the spaces and blank lines some downloads put before <?xml, which kind() reads past
+    and expat refuses (review M3): after UTF-8's byte-order mark too; UTF-16's are left as they are. Both of expat's
+    passes then read the same bytes."""
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return b"\xef\xbb\xbf" + raw[3:].lstrip(_SPACE)
+    return raw if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else raw.lstrip(_SPACE)
+
+
 def statements(rel, raw, how, room):
     """The statements with rows in one OFX file's bytes, read as `how` ("sgml" or "xml", kind's word): [{"bank",
     "acct", "type", "cur", "rows": [{field: text}]}]. Refused in words, in this order, before it's read: larger than
     MAX_BYTES; for XML, more than MAX_ATTRIBUTES "=", then a DOCTYPE or an entity declared; more than MAX_TAGS tags.
-    TooMany past `room` rows."""
+    XML is read from its declaration (_from_declaration). TooMany past `room` rows."""
     if len(raw) > MAX_BYTES:
         raise ValueError(TOO_LARGE.format(rel=rel, mb=MAX_BYTES // 1024 ** 2))
     if how == "xml":
+        raw = _from_declaration(raw)
         if raw.count(b"=") > MAX_ATTRIBUTES:   # "=" is byte 0x3D in every encoding expat reads, UTF-16's too
             raise ValueError(TOO_MANY_ATTRIBUTES.format(rel=rel, n=MAX_ATTRIBUTES))
         common.refuse_xml_decls(raw, DECLARED.format(rel=rel))
