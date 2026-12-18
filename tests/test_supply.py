@@ -1047,6 +1047,32 @@ class PageWords(unittest.TestCase):
         got = self.js(f"(r => [r.rows.map(([m]) => m.key), r.off.map(m => m.key), r.ended.map(m => m.key)])(supplyRows({json.dumps(est)}, {json.dumps(cur)}))")
         self.assertEqual(got, [["c", "a", "b", "e", "d"], ["f"], ["g"]])
 
+    def test_one_read_at_a_time_the_newest_kept_and_a_refusal_not_asked_again(self):
+        pre = ("var PROFILE = {id: 1, role: 'owner'}, OFFLINE = {on: false}, DAY = '2026-12-11', zToday = () => DAY, SHOWN = 0, MEDS = [],"
+               " DATA = {supply: []}, keepFocus = f => f(), medShown = () => null, putRows = (rows, list, r) => r[list], PENDING = [],"
+               " api = p => new Promise(r => PENDING.push(s => r({ok: s.status < 400, status: s.status, json: async () => s.body})));"
+               " document.getElementById = () => null; document.querySelector = () => null; document.querySelectorAll = () => [];")
+        body = {"estimates": [{"key": "a", "low": True}], "today": "2026-12-11", "lead": 7, "words": {}}
+        got = self.js(f"""(async () => {{
+          supplyShown = () => {{ SHOWN++; }};
+          const tick = async () => {{ for (let i = 0; i < 20; i++) await null; }}, out = {{}};   // (page_js's context has no setTimeout)
+          supplyLoad(); supplyLoad(); out.asked = PENDING.length;
+          PENDING.shift()({{status: 200, body: {json.dumps(body)}}}); await tick();
+          supplyLoad(); out.kept = [PENDING.length, SUPPLY.est.a.low, SHOWN];
+          supplyOld = true; supplyLoad();                          // a dose logged: asked again
+          supplyPut(1, 'a', {{supply: [{{id: 1, med: 'a'}}], estimate: {{key: 'a', low: false}}}});   // a write's reply lands first
+          PENDING.shift()({{status: 200, body: {json.dumps(body)}}}); await tick();
+          out.newest = [SUPPLY.est.a.low, DATA.supply.length, supplyOld];
+          supplyLoad(); PENDING.shift()({{status: 500, body: {{detail: 'Refused (fictional).'}}}}); await tick();
+          supplyLoad(); out.refused = [PENDING.length, supplyFail.said, SUPPLY];
+          DAY = '2026-12-12'; supplyLoad(); out.newDay = PENDING.length;
+          PENDING.shift()({{status: 200, body: {json.dumps(body)}}}); await tick();   // (none on its way: offline alone stops the next)
+          OFFLINE.on = true; supplyOld = true; supplyLoad(); out.offline = PENDING.length;
+          return out; }})()""", pre=pre)
+        # (refused: the count kept before is dropped, so the card says the refusal, never an older read's count)
+        self.assertEqual(got, {"asked": 1, "kept": [0, True, 1], "newest": [False, 1, True], "refused": [0, "Refused (fictional).", None],
+                               "newDay": 1, "offline": 0})
+
     def test_no_words_of_advice(self):
         e, W = self.e, supply.WORDS
         many = [e(), e(days_left=0), e(days_left=-3), e(basis="units", end=None, days_left=None, left=3, unit="tablet"),
@@ -1076,6 +1102,19 @@ class Pages(unittest.TestCase):
         for page in ("share.html", "household.html", "summary.html", "sharing.html"):
             self.assertNotIn("js/supply.js", self.read("www", page), page)
         self.assertIn('"js/supply.js"', self.read("www", "sw.js"))
+
+    def test_a_reply_whose_removed_is_the_count(self):
+        fn = re.search(r"\nfunction putRows\(.*?\n\}\n", self.read("www", "js", "store.js"), re.S).group(0)
+        got = page_js("putRows([{id: 1, med: 'a', usual_days: 30}, {id: 2, med: 'b'}], 'supply', {supply: [{id: 1, med: 'a', usual_days: 45}],"
+                      " removed: {day: '2026-12-10', amount: 12, unit: 'tablets'}})", [], pre=fn)
+        self.assertEqual(got, [{"id": 1, "med": "a", "usual_days": 45}, {"id": 2, "med": "b"}])
+
+    def test_the_offline_copy_takes_a_supply_change(self):
+        src = self.read("www", "js", "offline.js")
+        change = re.compile(re.search(r"const CHANGE = /(.*)/;", src).group(1))
+        for path in ("profiles/3/medications/supply", "profiles/3/medications/supply/counts", "profiles/3/medications/supply/counts/0"):
+            self.assertEqual(change.match(path).group(2), "medications/supply", path)
+        self.assertIn('"medications/supply": "supply"', re.search(r"const LIST = \{.*?\};", src).group(0))
 
     def test_an_import_says_supply_settings_put_back(self):
         self.assertIn('["supply", ["medication\'s supply settings", "medications\' supply settings"]]', self.read("www", "js", "import-jobs.js"))

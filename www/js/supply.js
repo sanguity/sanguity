@@ -113,3 +113,71 @@ function supplyRows(est, cur) {
     rows: all.filter(([, e]) => !e.off && !e.ended).sort(([a, x], [b, y]) => (y.low - x.low) || (end(x) < end(y) ? -1 : end(x) > end(y) ? 1 : 0)
       || (x.basis === "none") - (y.basis === "none") || a.name.localeCompare(b.name))};
 }
+
+/* ---- the count read for the profile shown (Ruling 1) */
+let SUPPLY = null;       // {pid, day: zToday() as it was asked, today, lead, words, est: {key: estimate}}
+let supplyFail = null;   // {pid, day, said}: the last read refused or not reached, said where the count would be
+let supplyOld = true, supplyAsking = null, supplyAsked = 0, supplyHeld = 0, supplyWant = null;
+// a change to the medications (a dose logged, a schedule saved, the records again, a new day): read again where it's
+// drawn next. Registered before app.js's, so the tab drawn again reads it anew; a drawer showing its Supply section over
+// a tab that doesn't show the count (the Timeline) asks now, as nothing else would
+storeOn("medications", () => { supplyOld = true; if (document.querySelector("#dbody section.sup")) supplyLoad(); });
+const supplyAway = () => typeof OFFLINE !== "undefined" && OFFLINE.on;
+const supplyHave = () => !supplyAway() && SUPPLY && SUPPLY.pid === PROFILE?.id ? SUPPLY : null;
+const supplyEst = key => supplyHave()?.est[key] || null;
+const supplyRow = m => (Array.isArray(DATA?.supply) ? DATA.supply : []).find(r => r && r.med === m.key) || null;
+/* asked when something showing it is drawn: once for the profile shown and the day, again after a change to its
+   medications; never two at a time, never offline, and a refusal not again until a change or another day (no loop) */
+function supplyLoad() {
+  if (!PROFILE || supplyAway() || supplyAsking) return;
+  const pid = PROFILE.id, day = zToday();
+  if (!supplyOld && [SUPPLY, supplyFail].some(x => x && x.pid === pid && x.day === day)) return;
+  supplyOld = false;
+  const n = ++supplyAsked;
+  supplyAsking = supplyRead(pid, day, n).finally(() => { supplyAsking = null; if (supplyOld) supplyShown(); });   // (changed meanwhile: asked again where it's shown)
+}
+async function supplyRead(pid, day, n) {
+  let r, j;
+  try { r = await api(`profiles/${pid}/medications/supply`); j = await r.json().catch(() => ({})); }
+  catch (err) { return supplyRefused(pid, day, n, "Couldn't reach the server: " + err.message); }
+  if (!r.ok) return supplyRefused(pid, day, n, typeof j?.detail === "string" ? j.detail : `Couldn't count the supply (${r.status}).`);
+  if (pid !== PROFILE?.id) return;
+  if (n <= supplyHeld) { supplyOld = true; return; }   // (a write answered after it was asked: its count is newer; read again)
+  supplyHeld = n;
+  SUPPLY = {pid, day, today: j.today, lead: j.lead, words: j.words || {}, est: Object.fromEntries((Array.isArray(j.estimates) ? j.estimates : []).map(e => [e.key, e]))};
+  supplyFail = null;
+  supplyShown();
+}
+/* refused or not reached: said where the count would be, the count read before dropped (an older day's, or one a
+   change since has made old: never shown as if it were now's) */
+function supplyRefused(pid, day, n, said) {
+  if (pid !== PROFILE?.id || n <= supplyHeld) return;
+  supplyFail = {pid, day, said};
+  if (SUPPLY?.pid === pid) SUPPLY = null;
+  supplyShown();
+}
+/* a write's reply (refill 4: {supply: [its row] or [], estimate}) put in: the row in DATA.supply as store.js puts rows
+   (the offline copy takes the same reply, offline.js), the count replaced, any read asked before it dropped; with no
+   count kept (the last read refused), read again where it's drawn next: the server answered */
+function supplyPut(pid, key, j) {
+  if (pid !== PROFILE?.id) return;
+  DATA.supply = putRows(DATA.supply, "supply", {supply: Array.isArray(j.supply) ? j.supply : []});
+  supplyHeld = ++supplyAsked;
+  if (SUPPLY?.pid === pid) { if (j.estimate) SUPPLY.est[key] = j.estimate; else delete SUPPLY.est[key]; }
+  else supplyOld = true;
+  supplyShown(false);
+}
+/* every place showing the count drawn again from it, in place, focus kept: the card, each Current row's words, the
+   Overview's line; and (inDrawer) the drawer's section: replaced while it waits, else drawn again with the drawer
+   (meds.js medAgain: drawer.js drawerKeep, which leaves it be while words typed there hold it) */
+function supplyShown(inDrawer = true) {
+  keepFocus(() => {
+    document.getElementById("medSupply")?.replaceWith(supplyCard());
+    for (const s of document.querySelectorAll("#medCurrent li.med-row[data-med-key] .sup-cur")) s.textContent = supplyCurrentSays(supplyEst(s.closest("li").dataset.medKey));
+    supplyMark();
+  });
+  const m = inDrawer && medShown(), sect = m && document.querySelector("#dbody section.sup");
+  if (!sect || sect.dataset.med !== m.key) return;
+  if (sect.dataset.state !== "ready") sect.replaceWith(...supplyPart(m));
+  else medAgain(m);
+}

@@ -359,7 +359,7 @@ function storePut(list, reply) {
 /* a list's rows with a change's reply put in, as the server lists them: reminders as they were set, the rest by date
    (the offline copy's too, offline.js) */
 function putRows(rows, list, reply) {
-  const gone = new Set([...(reply.removed || []), ...(reply[list] || []).map(x => x.id)]);
+  const gone = new Set([...(Array.isArray(reply.removed) ? reply.removed : []), ...(reply[list] || []).map(x => x.id)]);   // (a supply count's DELETE: removed is the count, for Undo)
   return (Array.isArray(rows) ? rows : []).filter(x => !gone.has(x.id)).concat(reply[list] || [])
     .sort((a, b) => list !== "reminders" && ((a.t > b.t) - (a.t < b.t)) || a.id - b.id);
 }
