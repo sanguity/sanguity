@@ -37439,21 +37439,21 @@ def main():
             # at 375 px it fits, its buttons under its words; axe in light and dark, at 1400 and 375 px
             theme_v = js("document.documentElement.dataset.theme || null")
             bad_v, serious_v = [], []
-            for width in (1400, 375):
+            for width in (1400, 375, 320):   # (review M6: 320 px too)
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
                 settle(300)
                 for theme in ("light", "dark"):
                     js("t => { document.documentElement.dataset.theme = t; }", theme)
                     if width < 400:
-                        bad_v += phone_fits(page, f"Waiting for you, a visit twice ({theme})")
+                        bad_v += phone_fits(page, f"Waiting for you, a visit twice, at {width} px ({theme})")
                     serious_v += axe_check(page, f"Waiting for you, a visit twice, at {width} px ({theme})")[0]
                 if width < 400:
-                    bad_v += js("""[...document.querySelectorAll('#lookSame .src-wait-row')].filter(li => li.querySelector('.src-wait-acts'))
+                    bad_v += js("""w => [...document.querySelectorAll('#lookSame .src-wait-row')].filter(li => li.querySelector('.src-wait-acts'))
                         .filter(li => li.querySelector('.src-wait-acts').getBoundingClientRect().top < li.querySelector('.src-wait-t').getBoundingClientRect().bottom - 1)
-                        .map(li => 'buttons beside the words: ' + li.querySelector('b').textContent)""")
+                        .map(li => `buttons beside the words at ${w} px: ` + li.querySelector('b').textContent)""", width)
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_v)
             page.set_viewport_size({"width": 1400, "height": 900})
-            check("…the visit row fits 375 px, its buttons under its words, and passes axe-core's WCAG A and AA rules at 1400 and 375 px, light and dark",
+            check("…the visit row fits 375 and 320 px, its buttons under its words, and passes axe-core's WCAG A and AA rules at 1400, 375 and 320 px, light and dark",
                   not bad_v and not serious_v, (bad_v + serious_v)[:6])
             # Merge…: the records page, the older import's record in the drawer, its Merge with… open, the other chosen
             page.click(f"#lookSame li[data-ref='{pairV['ref']}'] button:text-is('Merge…')")
