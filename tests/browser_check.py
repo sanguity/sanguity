@@ -9838,6 +9838,7 @@ def emergency_own_sections_check(check, browser, base, cookies):
     put = """card => fetch('api/profiles/1/emergency', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
       body: JSON.stringify({card})}).then(r => r.status)"""
     saved = "() => fetch('api/profiles/1/emergency').then(r => r.json()).then(g => g.card)"
+    unhold = "() => { if (window.__fetch) window.fetch = window.__fetch; (window.__held || []).splice(0).forEach(x => x()); }"
     save_off = "document.querySelector('dialog.sg-ask[open] .sg-ask-acts button:last-child').disabled"
     msg = lambda: js("document.getElementById('ecMsg').textContent")   # noqa: E731
     preview = lambda: js("document.getElementById('ecPrint').innerText")   # noqa: E731
@@ -10033,8 +10034,37 @@ def emergency_own_sections_check(check, browser, base, cookies):
         page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=5000)
         check("…Remove's question counts a line typed in its box and not added, which would go with it (#1697, review M2)",
               typed_q == "Remove “Pets at home” and its 2 lines?", typed_q)
+
+        # ---- (review M1) Rename and Remove asked while a save is on its way: the save lands, drawing the card afresh,
+        # and what was asked still happens (it was dropped without a word). The save's PUT is held until released.
+        js("""() => { window.__held = []; const f = window.__fetch = window.fetch;
+          window.fetch = (u, o) => o && o.method === 'PUT' && String(u).includes('/emergency') ? new Promise(r => window.__held.push(() => r(f(u, o)))) : f(u, o); }""")
+        release = "() => { const h = window.__held.splice(0); h.forEach(x => x()); return h.length; }"
+        press("#ecSave")
+        press("#ecOwnRename-custom-1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        held1 = js(release)
+        page.wait_for_function("document.getElementById('ecMsg').textContent.includes('Saved.')", timeout=10000)
+        page.focus("#ecOwnHead")
+        page.keyboard.press("Control+a")
+        page.keyboard.type("Pets and keys")
+        page.keyboard.press("Enter")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=5000)
+        renamed1 = js("[document.getElementById('ecSecHd-custom-1')?.textContent, document.getElementById('ecMsg').textContent, document.getElementById('emergency').hasAttribute('data-dirty')]")
+        press("#ecSave")
+        press("#ecOwnRemove-custom-1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        held2 = js(release)
+        page.wait_for_function("document.getElementById('ecMsg').textContent.includes('Saved.')", timeout=10000)
+        page.click("dialog.sg-ask[open] .sg-ask-acts button:last-child")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=5000)
+        removed1 = js("[!!document.getElementById('ecSec-custom-1'), document.getElementById('ecMsg').textContent]")
+        check("…a Rename and a Remove asked while a save is on its way still happen once it lands, marked not saved yet (#1697, review M1)",
+              [held1, held2] == [1, 1] and renamed1 == ["Pets and keys", "Renamed “Pets at home” to “Pets and keys”.", True]
+              and removed1 == [False, "Removed the section “Pets and keys”."], [held1, held2, renamed1, removed1])
     finally:
         try:
+            js(unhold)   # (a save held by the M1 block let go, and fetch as it was: card_back's PUT would wait for ever)
             js(card_back)
         except Exception:
             pass

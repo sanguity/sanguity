@@ -209,22 +209,24 @@ async function ecOwnAdd() {
   sayIn($("#ecMsg"), `Added the section “${h}”.`);
   ecChanged(true, `ecAdd-${id}`);
 }
+/* (review M1) Rename and Remove act on the card as it is once they're answered: a save that lands meanwhile draws it
+   afresh (ecTake), so the section is found again by its id and heading, not as the object it was */
 async function ecOwnRename(id) {
-  const at = EC, s = at.card.sections[id], was = s.heading, h = await ecOwnAsk(id);
-  if (h == null || EC !== at || at.card.sections[id] !== s || h === was) return;
+  const at = EC, was = at.card.sections[id].heading, h = await ecOwnAsk(id), s = at.card.sections[id];
+  if (h == null || EC !== at || s?.heading !== was || h === was) return;
   s.heading = h;
   sayIn($("#ecMsg"), `Renamed “${was}” to “${h}”.`);
   ecChanged(true, `ecOwnRename-${id}`);
 }
 async function ecOwnRemove(id) {
-  const at = EC, s = at.card.sections[id], n = s.lines.length + (at.typed[id]?.trim() ? 1 : 0);   // (a line typed in its box, not added, goes too)
-  if (!await ask({title: `Remove “${s.heading}”${n ? ` and its ${n === 1 ? "line" : `${n} lines`}` : ""}?`,
+  const at = EC, was = at.card.sections[id].heading, n = at.card.sections[id].lines.length + (at.typed[id]?.trim() ? 1 : 0);   // (a line typed in its box, not added, goes too)
+  if (!await ask({title: `Remove “${was}”${n ? ` and its ${n === 1 ? "line" : `${n} lines`}` : ""}?`,
     message: "Its heading and lines come off the card when you save it.", action: "Remove section", danger: true})) return;
-  if (EC !== at || at.card.sections[id] !== s) return;
+  if (EC !== at || at.card.sections[id]?.heading !== was) return;
   delete at.card.sections[id];
   at.card.order = at.card.order.filter(i => i !== id);
   delete at.typed[id];   // (a line typed in its box goes with it)
-  sayIn($("#ecMsg"), `Removed the section “${s.heading}”.`);
+  sayIn($("#ecMsg"), `Removed the section “${was}”.`);
   ecChanged(true, "ecOwnAdd");
 }
 async function ecSave() {
