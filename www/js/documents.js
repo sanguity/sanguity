@@ -366,12 +366,13 @@ async function docFile(doc, btn) {
   if (had && state.tab === "documents" && (!document.activeElement || document.activeElement === document.body)) document.getElementById("docViewInbox")?.focus();
 }
 /* (documents 4, #1402) a catalogue's suggestions, as the server serves them (only while the document is in the Inbox):
-   {date?, from?, title?}, each kept only when it's a string (the date a day, YYYY-MM-DD), else null when none is */
+   {date?, from?, title?}, each kept only when it's a string (the date a real day, YYYY-MM-DD: never one said as
+   another, Feb 31 as Mar 3), else null when none is */
 function docSuggested(cat) {
   const s = cat.filed === false && cat.suggest && typeof cat.suggest === "object" ? cat.suggest : null;
   if (!s) return null;
-  const out = {};
-  if (typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) out.date = s.date;
+  const out = {}, t = typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? Date.parse(s.date + "T00:00:00Z") : NaN;
+  if (Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s.date) out.date = s.date;
   for (const k of ["from", "title"]) if (typeof s[k] === "string" && s[k].trim()) out[k] = s[k];
   return Object.keys(out).length ? out : null;
 }

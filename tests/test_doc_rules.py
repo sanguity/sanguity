@@ -1394,5 +1394,20 @@ class Exported(RouteCase):
         self.assertIn("document_rules", diagnostic.FIELDS["profile"])
 
 
+@unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # (in CI a missing node fails)
+class PageSuggestion(unittest.TestCase):
+    """(documents 4b) what the Inbox row says of a document's suggestions (documents.js docSuggested): only while it's in
+    the Inbox, each part a string, the date a real day; else nothing is said for it."""
+
+    def test_only_what_reads_as_a_suggestion_is_said(self):
+        from tests.pagejs import page_js
+        got = page_js("""[{filed: false, suggest: {date: "2026-10-26", from: "Dr. Lin (fictional)", title: "Crown appointment"}},
+            {filed: false, suggest: {date: "2026-02-31", title: "Crown appointment"}}, {filed: false, suggest: {date: "2026-13-01"}},
+            {filed: false, suggest: {date: 20261026, from: 3, title: " "}}, {filed: true, suggest: {title: "Crown appointment"}},
+            {filed: false, suggest: false}, {filed: false, suggest: "Crown appointment"}, {filed: false}].map(docSuggested)""", ["dates.js", "documents.js"])
+        self.assertEqual(got, [{"date": "2026-10-26", "from": "Dr. Lin (fictional)", "title": "Crown appointment"}, {"title": "Crown appointment"},
+                               None, None, None, None, None, None])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
