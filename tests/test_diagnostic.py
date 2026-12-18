@@ -274,7 +274,7 @@ class Build(People):
         real = server_settings.in_force
         on = {"SHARING_PORT": 8444, "SHARING_ADDRESS": "https://zq7share.example.org", "SHARING_TLS": "builtin",
               "SHARING_TRUSTED_PROXIES": "203.0.113.79"}
-        with mock.patch.object(server_settings, "in_force", lambda: {**real(), **on}):
+        with mock.patch.object(server_settings, "in_force", lambda: {**real(), **on}):   # weakened: the settings in force, with only the named ones switched on
             r = diagnostic.build(self.db, self.session("ada"))
         diagnostic.check(r)
         self.assertEqual((r["server"]["sharing_port"], r["server"]["sharing_proxies"]), (True, True))

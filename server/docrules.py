@@ -416,7 +416,7 @@ def _profile(db, pid, docs):
                            [(2 if settled[i] or i not in ran else 1, i) for i in ids])
             if wrote:
                 records._bump(db, pid)
-    except Exception:
+    except Exception:   # weakened: it is logged, and the documents are marked done, so none is read again
         log.exception("document rules")   # where, never the message (main.QuietTracebacks): no document's words
         if len(docs) > 1:   # each run alone, so only a broken one is marked done unrun, never its batch-mates
             for d in docs:

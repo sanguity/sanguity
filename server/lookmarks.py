@@ -151,7 +151,7 @@ def move_keys(db, pid, moves, left=None):
                 n += 1
             else:   # an answer under the new key already: it wins
                 db.execute("DELETE FROM look_marks WHERE id=?", (i,))
-        except Exception:
+        except Exception:   # weakened: it is raised unless the caller keeps a list, and then the answer is listed as waiting
             if left is None:
                 raise
             left.append(f"Waiting for you answer {i}")

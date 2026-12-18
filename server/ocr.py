@@ -653,7 +653,7 @@ def _turn(db):
         hashed = False
     try:
         more = docrules.step(db)
-    except Exception:
+    except Exception:   # weakened: it is logged, and the turn goes on to wait its usual tick
         log.exception("document rules")   # where, never the message (main.QuietTracebacks): no document's words
         more = False
     return 0 if read else 1.0 if hashed or more else TICK

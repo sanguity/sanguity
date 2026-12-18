@@ -793,9 +793,17 @@ class Runs(RunCase):
             self.assertEqual([ocr._turn(db), ocr._turn(db)], [1.0, ocr.TICK])
         quiet = mock.patch.object(ocr.log, "exception")
         boom = mock.patch.object(docrules, "step", side_effect=RuntimeError("fictional failure"))  # weakened: the rules' step fails
-        with boom, quiet, mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=True):
+        with (
+            boom, quiet,
+            mock.patch.object(ocr, "available", return_value=True),   # weakened: Tesseract is there
+            mock.patch.object(ocr, "step", return_value=True),   # weakened: a reading is done, the rules still run
+        ):
             self.assertEqual(ocr._turn(db), 0)
-        with boom, quiet as logged, mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=False):
+        with (
+            boom, quiet as logged,
+            mock.patch.object(ocr, "available", return_value=True),   # weakened: Tesseract is there
+            mock.patch.object(ocr, "step", return_value=False),   # weakened: no reading is left, the rules still run
+        ):
             self.assertEqual(ocr._turn(db), ocr.TICK)
         logged.assert_called_with("document rules")
 
@@ -818,7 +826,7 @@ class Runs(RunCase):
                 seen.append(len(opened))
             return prepared(name, text)
 
-        with mock.patch.object(crypto, "dec", side_effect=counted), mock.patch.object(docrules, "prepared", side_effect=prep):
+        with mock.patch.object(crypto, "dec", side_effect=counted), mock.patch.object(docrules, "prepared", side_effect=prep):   # weakened: the prepared reading is swapped for a spy that returns it as is
             self.assertFalse(self.step())
         self.assertEqual(seen, list(range(1, 7)))
         self.assertEqual([self.served(a["event"])["doc"]["kind"] for a in added], ["insurance"] * 6)
@@ -826,8 +834,10 @@ class Runs(RunCase):
     def test_a_failing_batch_is_marked_done(self):
         self.make_rule()
         plan = self.add("Example Health Plan notice (fictional).pdf", "A fictional notice")
-        with mock.patch.object(docrules, "run", side_effect=RuntimeError("fictional failure")), \
-                mock.patch.object(docrules.log, "exception") as logged:   # weakened: a rule's run fails
+        with (
+            mock.patch.object(docrules, "run", side_effect=RuntimeError("fictional failure")),   # weakened: a rule's run fails
+            mock.patch.object(docrules.log, "exception") as logged,   # weakened: the log is only watched
+        ):
             self.assertFalse(self.step())
             self.assertFalse(self.step())
         logged.assert_called_once_with("document rules")
@@ -860,7 +870,7 @@ class Runs(RunCase):
                 raise RuntimeError("fictional failure")
             return prepared(name, text)
 
-        with mock.patch.object(docrules, "prepared", side_effect=prep), mock.patch.object(docrules.log, "exception") as logged:
+        with mock.patch.object(docrules, "prepared", side_effect=prep), mock.patch.object(docrules.log, "exception") as logged:   # weakened: the prepared reading is swapped for a spy that returns it as is
             self.assertFalse(self.step())
         self.assertEqual([c.args for c in logged.call_args_list], [("document rules",)] * 2, "the batch's, then the broken one's")
         self.assertEqual([self.run_state(a["doc"]) for a in added], [2, 2, 2])
@@ -1071,7 +1081,7 @@ class Applying(RouteCase):
                 seen.append(len(opened))
             return prepared(name, text)
 
-        with mock.patch.object(crypto, "dec", side_effect=counted), mock.patch.object(docrules, "prepared", side_effect=prep):
+        with mock.patch.object(crypto, "dec", side_effect=counted), mock.patch.object(docrules, "prepared", side_effect=prep):   # weakened: the prepared reading is swapped for a spy that returns it as is
             r = self.apply(True)
         self.assertEqual(r.json()["would"]["docs"], 12, r.text)
         self.assertEqual(seen, list(range(1, 13)))
@@ -1093,7 +1103,7 @@ class Applying(RouteCase):
             seen.append(bool(inside))
             return prepared(name, text)
 
-        with mock.patch.object(dbm, "transaction", watched), mock.patch.object(docrules, "prepared", side_effect=prep):
+        with mock.patch.object(dbm, "transaction", watched), mock.patch.object(docrules, "prepared", side_effect=prep):   # weakened: the transaction is only watched, the prepared reading is a spy that returns it as is
             r = self.apply(False)
         self.assertEqual(r.json()["changed"], 12, r.text)
         self.assertEqual(len(seen), self.N)
