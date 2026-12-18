@@ -782,7 +782,8 @@ class Store:
 
     def _ingest(self, p, digest):
         hae = is_hae(p)
-        if not hae and p.get("test"):   # (#1701, R4) another sender's upload, whatever its source, is folded in
+        # (#1701, R4) another sender's upload, whatever its source, is folded in; a Screen Time payload isn't health data
+        if not hae and (p.get("test") or p.get("source") == "screen_time"):
             return "skipped"
         if self.db.execute("SELECT 1 FROM processed WHERE digest=?", (digest,)).fetchone():
             return "duplicate"
