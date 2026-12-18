@@ -1419,7 +1419,7 @@ const sgFoot = (() => {
 const toast = (() => {
   let region = null, list = null, back = null;
   const make = () => {
-    // every page with app.css, where its look is: not sign-in or setup, which have nothing to report or undo
+    // every page with app.css, where its look is: not sign-in or setup, on auth.css (#1321), which have nothing to report or undo
     if (region || !document.body || !document.querySelector('link[rel=stylesheet][href$="app.css"]')) return;
     list = el("div", {class: "sg-toast-list", "aria-live": "polite", "aria-relevant": "additions"});
     region = el("section", {class: "sg-toasts sg-follow", id: "sgToasts", "aria-label": "Notifications", popover: "manual"}, list);

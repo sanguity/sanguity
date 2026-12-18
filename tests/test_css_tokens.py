@@ -110,6 +110,9 @@ ALLOWED = {
     # its durations: the offline banner's .6s flash, and the reduced-motion rule's 1ms, which stops animations but still
     # lets them end (an animationend handler runs)
     "www/css/app.css": {"colours": 1, "px font sizes": 2, "radii": 1, "shadows": 3, "px spacing": 4, "durations": 2},
+    # (#1321) sign-in's and setup's copies of app.css's rules: its duration is the reduced-motion rule's 1ms, copied
+    # with the buttons' hover transition it calms
+    "www/css/auth.css": {"durations": 1},
     # the pages have no colours or style attributes of their own: the brand mark's white highlight went with the
     # highlight, and the Labs chart's key to a value's line is .legend i.lab-key
     "www/js/app.js": {"script styles": 1},
@@ -605,9 +608,46 @@ KIND_FILES = {"www/js/util.js", "www/js/chartkit.js", "www/js/trends.js", "www/j
 STATUS_WORDS = re.compile(r"warn|caution|alert|danger|error|offline|\blate\b|banner|callout|\bbtn\b", re.I)   # a status, not a kind
 CRIT = re.compile(r"var\(\s*--crit(?:-fill)?\s*[,)]")
 # file: var(--crit) and var(--crit-fill) uses, today's. Red is for out of range or wrong: lower a number when a change
-# brings it down; a new use goes through review, and the number with it
-CRIT_ALLOWED = {"www/css/app.css": 42, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
+# brings it down; a new use goes through review, and the number with it. (#1321) auth.css's four: sign-in's error line
+# and plain-HTTP warning (three, moved from app.css) and a field marked invalid (copied from app.css, which keeps it)
+CRIT_ALLOWED = {"www/css/app.css": 39, "www/css/auth.css": 4, "www/css/summary.css": 3, "www/js/core.js": 1, "www/js/heatmap.js": 2,
                 "www/js/timeline.js": 1, "www/js/trends.js": 2}
+
+
+def layered_rules(css):
+    """(#1321) (context, selector, declarations) for each style rule of a stylesheet, in its order: context the @layer
+    and @media blocks it's in, outermost first. Comments are taken out and each part's whitespace collapsed; a statement
+    at-rule ("@layer reset, tokens;") isn't a rule, and a string's braces are its own"""
+    css, out, ctx, buf, i = blank_comments(css, r"/\*.*?\*/"), [], [], [], 0
+    one = lambda text: " ".join(text.split())
+    while i < len(css):
+        c = css[i]
+        if c in "\"'":
+            j = css.index(c, i + 1)
+            buf.append(css[i:j + 1])
+            i = j + 1
+            continue
+        if c == "{":
+            head, buf = one("".join(buf)), []
+            if head.startswith("@"):
+                ctx.append(head)
+            else:   # a style rule: its declarations to its "}" (strings skipped)
+                j, body = i + 1, []
+                while css[j] != "}":
+                    k = css.index(css[j], j + 1) + 1 if css[j] in "\"'" else j + 1
+                    body.append(css[j:k])
+                    j = k
+                out.append((tuple(ctx), head, one("".join(body))))
+                i = j
+        elif c == "}":
+            ctx.pop()
+            buf = []
+        elif c == ";" and not ctx:
+            buf = []
+        else:
+            buf.append(c)
+        i += 1
+    return out
 
 
 def www_texts():
@@ -733,6 +773,37 @@ class CssTokens(unittest.TestCase):
             with open(path, encoding="utf-8") as f:
                 links = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?css/([\w.-]+)">', f.read())
             self.assertEqual(links[:2], ["tokens.css", "base.css"], f"{rel(path)} loads tokens.css, then base.css, first")
+
+    def test_sign_in_sheet_is_the_apps_own_rules(self):   # #1321
+        """sign-in and setup load auth.css instead of app.css (#1321: a cold load paints them sooner): app.css's own rules
+        they use, copied word for word, each in its layer and @media, and their own .auth rules, which are only there. A
+        rule changed in app.css and not in auth.css fails here; a transition copied brings app.css's reduced-motion rule
+        with it"""
+        self.assertEqual(layered_rules('/* a{b:c} */ @layer a, b;\n@layer a {\n.x { color : var(--ink) ;\n }\n'
+                                       '@media (max-width:640px),(pointer:coarse){ .y{a:b} .z::before{content:"}"} }\n}\n.q{d:e}'),
+                         [(("@layer a",), ".x", "color : var(--ink) ;"), (("@layer a", "@media (max-width:640px),(pointer:coarse)"), ".y", "a:b"),
+                          (("@layer a", "@media (max-width:640px),(pointer:coarse)"), ".z::before", 'content:"}"'), ((), ".q", "d:e")])
+        with open(os.path.join(ROOT, "www", "css", "app.css"), encoding="utf-8") as f:
+            app_css = f.read()
+        with open(os.path.join(ROOT, "www", "css", "auth.css"), encoding="utf-8") as f:
+            auth_css = f.read()
+        order = re.search(r"(?m)^@layer [\w, ]+;", app_css).group()
+        self.assertRegex(auth_css, r"^(?:\s|/\*(?s:.*?)\*/)*" + re.escape(order), "auth.css starts with app.css's layers' order")
+        app, auth = layered_rules(app_css), layered_rules(auth_css)
+        self.assertEqual([r for r in auth if not r[0] or not r[0][0].startswith("@layer ")], [], "every rule of auth.css in a layer")
+        self.assertEqual([r for r in auth if ".auth" not in r[1] and r not in app], [],
+                         "a rule changed in app.css: change it in www/css/auth.css too")
+        self.assertEqual([r for r in app if ".auth" in r[1]], [], "sign-in's and setup's own rules (.auth) are in auth.css only")
+        calm = next(r for r in app if r[0][-1].startswith("@media (prefers-reduced-motion"))
+        if any(re.search(r"(?<![\w-])(?:transition|animation)(?![\w-])", d) for _, _, d in auth):
+            self.assertIn(calm, auth, "a transition or animation in auth.css comes with app.css's reduced-motion rule")
+        for path in files("html"):
+            with open(path, encoding="utf-8") as f:
+                links = re.findall(r'<link rel="stylesheet" href="(?:\.\./)?css/([\w.-]+)">', f.read())
+            if rel(path) in ("www/login.html", "www/setup.html"):
+                self.assertEqual(links, ["tokens.css", "base.css", "auth.css"], rel(path))
+            else:
+                self.assertNotIn("auth.css", links, rel(path))
 
     def test_no_more_raw_values_than_allowed(self):
         now, problems = found(), []

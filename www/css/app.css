@@ -1,5 +1,6 @@
 /* Sanguity · the app's styles. Colours and the other design tokens are in tokens.css, which every page loads first;
-   the reset and the one focus ring are in base.css, which every page loads next, sign-in and setup too (#310).
+   the reset and the one focus ring are in base.css, which every page loads next (#310). Sign-in and setup load tokens,
+   base and auth.css, which holds copies of this file's rules they use, word for word (tests/test_css_tokens.py, #1321).
 
    In cascade layers (#251), declared in tokens.css and repeated here so this file keeps the same order on its own:
      reset       base.css: box-sizing, and [hidden] always hiding
@@ -3133,40 +3134,16 @@ main[data-group=backups] #backupNotice{display:none}   /* the Backups group says
 }
 
 
-/* ---- sign-in and setup (#290): login.html and setup.html, one card in the window's middle, on the app's components:
-   the card, the large button, and the field at the large size (40 px, 44 on a phone or a touch screen). A password
-   field has Show in its end (pwField, util.js), and setup's counts toward the minimum */
-body.auth{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100vh;padding:var(--sp-4);font-size:var(--fs-4)}
-.auth main{width:100%;max-width:400px;padding:0}
-.auth.signin main{max-width:360px}
-.auth form.card{margin:0;padding:var(--sp-5);box-shadow:var(--shadow-2)}
-.auth .logo{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-5)}
-.auth .logo .brand{width:28px;height:34px}
-.auth h1{margin:0;min-width:0;overflow-wrap:anywhere;font:var(--fw-semibold) var(--fs-6)/1.2 var(--font-display);letter-spacing:-.01em}   /* (a word wider than the card at 188 px with text at 200%: broken, not scrolled to, #1424) */
-.auth label{display:block;margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-3);font-weight:var(--fw-medium);color:var(--ink2)}
-.auth input{width:100%;min-height:40px;padding:var(--sp-2) var(--sp-3);line-height:1.25}
-.auth .btn.large{width:100%;margin:var(--sp-5) 0 0}
-.auth #pk{margin-top:var(--sp-3)}
+/* ---- a password field (#290, #492): Show in its end (pwField, util.js), and a new password's count toward the
+   minimum, every one in the app. Sign-in's and setup's own rules (.auth) are in auth.css, with copies of these (#1321) */
 .pw{position:relative}
 span.pw{display:block}   /* in a label, the field a block of its own (#492) */
 .pw>input{width:100%;padding-right:calc(var(--sp-7) + var(--sp-3))}   /* as wide as its box, clear of Show */
 .pw>.pw-show{position:absolute;z-index:1;top:50%;right:var(--sp-2);translate:0 -50%;margin:0}   /* over the field, on purpose: a layer of its own */
-.auth .note{margin:var(--sp-4) 0 0;font-size:var(--fs-3);color:var(--muted)}   /* what to do next, at the size of the labels (#255) */
-.auth .note.first{margin-top:0}
-.auth .note.tight{margin-top:var(--sp-2)}   /* under the field it's about */
-.auth .note:has(.pw-count){display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--sp-3)}   /* the count under the hint where it can't fit beside it (#1204) */
 .pw-hint{flex:1 1 8em}   /* (the hint's whole width isn't what decides that. A class, not :has(.pw-count)>:first-child: that :has() was tried on every first child's parent, on every page, and made each chart label measured slow, a phone's Body and activity 4x) */
 .pw-count{flex:none;font-variant-numeric:tabular-nums}
 .pw-count.ok{color:var(--good-text);font-weight:var(--fw-medium)}
-.auth .opt{font-weight:var(--fw-regular);color:var(--muted)}
-.auth .check{display:flex;gap:var(--sp-2);color:var(--ink)}   /* setup's demo box (#1101) */
-.auth .check input{flex:none;width:var(--sp-5);height:var(--sp-5);min-height:0;margin:0}
-.auth .err{min-height:1.2em;margin-top:var(--sp-3);font-size:var(--fs-3);color:var(--crit)}
-.auth .insecure{margin:0 0 var(--sp-2);padding:var(--sp-2) var(--sp-3);border:1px solid var(--crit);border-radius:var(--r-md);font-size:var(--fs-3);color:var(--crit)}
-.auth .or{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-4);font-size:var(--fs-2);color:var(--muted)}
-.auth .or::before,.auth .or::after{content:"";flex:1;border-top:1px solid var(--ring)}
-@media (max-width:640px),(pointer:coarse){ .auth input{min-height:44px} .pw>.pw-show{right:0} }
-@media (max-width:480px){ .auth form.card{padding:var(--sp-4)} }
+@media (max-width:640px),(pointer:coarse){ .pw>.pw-show{right:0} }
 
 
 /* ---- the getting-started guide and empty states (#199): guide.html's steps (guide.js), the way back to it on
