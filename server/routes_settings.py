@@ -75,7 +75,10 @@ def _confirmed(db, request, s, d, value, typed):
 def _save_install(db, s, d, body, request, now):
     """(#1006) A change to an install setting, from either route: refused if the value isn't one it takes (400), nothing
     to do if it holds that one already (and its row reads back, #1735), else the fresh check (403 reauth_required), then saved and logged with the old
-    value and the new. now(): the value as a page shows it, for "was" (#923)."""
+    value and the new. now(): the value as a page shows it, for "was" (#923). (#156) A setting of a page of its own
+    (settings.OWN_PAGES) is refused first (403, saying where), before its value is checked or anything is logged."""
+    if (no := settings.elsewhere(d)):   # (#156) a page's own: never through here, not even a bad value's message
+        raise HTTPException(403, no)
     try:
         value = d.clean(body.value)
     except settings.SettingError as e:
@@ -112,7 +115,11 @@ for _d in settings.SETTINGS.values():   # (#1001) each sign-in length's change, 
 
 def _reset_install(db, s, defs, request, section=None, label=None, confirm=None):
     """(#1006) Install settings back to their defaults: the fresh check when one has a saved value (403
-    reauth_required); logged with what each held and goes back to. Returns the keys that had one."""
+    reauth_required); logged with what each held and goes back to. Returns the keys that had one. (#156) Refused
+    first (403, saying where) when one is a page's own (settings.OWN_PAGES), whatever is saved."""
+    for d in defs:   # (#156) a page's own: never through here
+        if (no := settings.elsewhere(d)):
+            raise HTTPException(403, no)
     have, unread = settings.read_install(db)   # (#1735) a row that doesn't read back is taken away too
     if not any(d.key in have or d.key in unread for d in defs):
         return []
@@ -382,6 +389,8 @@ def _install_sections(db):
     have = settings.stored(db, "install")
     out = []
     for sid, title, help in settings.SECTIONS:
+        if sid in settings.OWN_PAGES:   # (#156) that page has its own (Off-site copies: slice 4)
+            continue
         items = [_install_item(d, have) for d in settings.SETTINGS.values() if d.section == sid and d.scope == "install"]
         if items:
             out.append({"id": sid, "title": title, "help": help, "settings": items})

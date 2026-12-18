@@ -924,6 +924,86 @@ class Settings(unittest.TestCase):
             self.assertIn("No outside connections at all", said)
             self.assertNotIn("records.example.org", said)
 
+    def test_off_site_settings_are_changed_only_on_their_own_page(self):   # #156
+        """The off-site settings (section "offsite") are changed only on their own page (slice 4's routes, which ask for
+        a passing test of a new target and the recovery phrase's steps first): every generic route refuses (403, a
+        sentence saying where), before any check of the value or the fresh check and with nothing logged, and so does
+        the command line; config reset --all leaves them and says so. The install's sections leave them out; an admin's
+        merged settings still carry their values, a member's none of them."""
+        from server import manage
+        ada = self.c["ada"]
+        with contextlib.closing(dbm.connect()) as db:
+            was = db.execute("SELECT id, verified_at FROM sessions WHERE user_id=?", (self.uid["ada"],)).fetchall()
+
+        def fresh_again():
+            with contextlib.closing(dbm.connect()) as db:
+                for r in was:
+                    db.execute("UPDATE sessions SET verified_at=? WHERE id=?", (r["verified_at"], r["id"]))
+        self.addCleanup(fresh_again)
+        self.stale()
+        no = "“Off-site copies” is changed under Settings → Install → Backups → Off-site copies, not here."
+        before = len(self.install_log())
+        sent = [ada.put("/api/settings/install/offsite.kind", json={"value": "s3"}, headers=H),
+                ada.put("/api/profiles/1/settings/offsite.kind", json={"value": "s3"}, headers=H),
+                ada.delete("/api/profiles/1/settings/offsite.kind", headers=H),
+                ada.post("/api/settings/install/reset", json={"section": "offsite"}, headers=H),
+                ada.post("/api/profiles/1/settings/reset", json={"section": "offsite"}, headers=H)]
+        self.assertEqual([(r.status_code, r.json().get("detail")) for r in sent], [(403, no)] * 5, "not reauth_required: the page's own")
+        for r in (ada.put("/api/settings/install/offsite.keepDaily", json={"value": -1}, headers=H),   # a bad value: the same
+                  ada.put("/api/profiles/1/settings/offsite.endpoint", json={"value": "https://AKIA:SECRET@s3.example.com"}, headers=H)):
+            label = {"offsite.keepDaily": "Off-site daily copies kept", "offsite.endpoint": "Off-site address"}[r.url.path.split("/")[-1]]
+            self.assertEqual((r.status_code, r.json()["detail"]),
+                             (403, f"“{label}” is changed under Settings → Install → Backups → Off-site copies, not here."))
+            self.assertNotIn("SECRET", r.text)
+        r = self.c["robin"].put("/api/profiles/1/settings/offsite.kind", json={"value": "s3"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Only an admin can change this."))
+        self.assertEqual(self.c["robin"].put("/api/settings/install/offsite.kind", json={"value": "s3"}, headers=H).status_code, 403)
+        self.assertNotIn("offsite", {sec["id"] for sec in ada.get("/api/settings/install").json()["sections"]})
+        self.assertNotIn("offsite", {sec["id"] for sec in ada.get("/api/profiles/1/settings/sections").json()["sections"]})
+        self.assertEqual(self.merged(1, "ada")["offsite"]["kind"], "off")
+        self.assertNotIn("offsite", self.merged(1, "robin"))
+        with contextlib.closing(dbm.connect()) as db:
+            self.assertEqual([k for k in settings.stored(db, "install") if k.startswith("offsite.")], [])
+        self.assertEqual(len(self.install_log()), before, "nothing logged")
+
+        def run(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                manage.run(["config", *args])
+            return out.getvalue()
+        for args, sentence in ((("set", "offsite.kind", "s3"), no), (("reset", "offsite.kind"), no),
+                               (("set", "offsite.keepDaily", "-1"), no.replace("Off-site copies”", "Off-site daily copies kept”"))):
+            with self.subTest(args=args), self.assertRaises(SystemExit) as e:
+                run(*args)
+            self.assertEqual(str(e.exception), sentence)
+        self.assertRegex(run("show"), r"(?m)^offsite\.kind\s+off\s+the default$")
+        with contextlib.closing(dbm.connect()) as db:
+            before_rows = settings.stored(db, "install")
+            settings.put(db, "offsite.prefix", "home")   # (as slice 4's page saves it: settings.put)
+        left = ("The settings under Settings → Install → Backups → Off-site copies were left as they are: they're changed "
+                "only there.")
+        try:
+            with mock.patch.object(manage.server_settings, "reset", return_value={}):
+                said = run("reset", "--all")
+                self.assertIn(left, said)
+                with contextlib.closing(dbm.connect()) as db:
+                    self.assertEqual(settings.stored(db, "install"), {"offsite.prefix": "home"})
+                said = run("reset", "--all")   # only theirs saved: said, not "nothing to reset"
+                self.assertIn(left, said)
+                self.assertNotIn("Nothing to reset", said)
+            with contextlib.closing(dbm.connect()) as db:
+                self.assertEqual(settings.stored(db, "install"), {"offsite.prefix": "home"})
+                settings.clear(db, ["offsite.prefix"], "install")
+            with mock.patch.object(manage.server_settings, "reset", return_value={}):
+                said = run("reset", "--all")
+            self.assertIn("Nothing to reset: no setting has a value saved in the app.", said)
+            self.assertNotIn(left, said, "none of theirs saved: nothing to say of them")
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                settings.clear(db, ["offsite.prefix"], "install")
+                for k, v in before_rows.items():
+                    settings.put(db, k, v, scope="install")
+
     def test_command_line_shows_and_resets_server_settings(self):
         """#1006: python -m server.manage config show lists every server setting, its value and where it comes from;
         config reset SETTING (its variable or its key) and --all take away what's saved in the app, logged as the
