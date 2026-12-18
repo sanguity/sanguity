@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 72**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 73**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -1013,7 +1013,7 @@ erDiagram
     }
 ```
 
-One row per profile and user (unique). `internet` (schema version 69, SHR, #1339) is 1 for a feed that may be fetched
+One row per profile and user (unique). `internet` (schema version 73, SHR, #1339) is 1 for a feed that may be fetched
 through the sharing port (Settings → Install → General → Sharing port); every feed made before that step is 0, so
 turning the port on shares none of them. A plain number, not encrypted.
 
@@ -1026,7 +1026,7 @@ while the owner who made it is still an owner with an account that isn't disable
 `created_by` becomes `NULL` and the link stops. Once its maker isn't an owner, the link is revoked for good (#590):
 `revoked` is set with `revoked_name` left `NULL` (no one revoked it), listed as stopped with its maker. Every view is counted here and logged in the profile's activity
 (`link`, actor "share link", with the viewer's address). Revoked and expired links stay listed for 30 days, then
-are deleted. `internet` (schema version 69, SHR, #1339) is 1 for a link that may be opened through the sharing port;
+are deleted. `internet` (schema version 73, SHR, #1339) is 1 for a link that may be opened through the sharing port;
 every link made before that step is 0. A plain number, not encrypted; a restore keeps today's, with the rest of the row.
 
 ```mermaid
