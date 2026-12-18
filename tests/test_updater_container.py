@@ -443,6 +443,10 @@ class Commands(unittest.TestCase):
             ["image", "inspect", "--format", "{{.Id}}", IMAGE + ":9.0.1"],
             ["image", "inspect", "--format", "{{.Id}}", IMAGE + "-updater:9.0.1"],
             [*cand, "config", "--services"],
+            [*cand, "config", "--images"],   # (read again after the wait, just before the stop)
+            ["image", "inspect", "--format", "{{.Id}}", IMAGE + ":9.0.1"],
+            ["image", "inspect", "--format", "{{.Id}}", IMAGE + "-updater:9.0.1"],
+            [*cand, "config", "--services"],
             [*base, "stop", "app", "web", "receiver"],
             [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "setup", "app", "web", "receiver"],
             [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
@@ -456,7 +460,7 @@ class Commands(unittest.TestCase):
         file (a whole run's at least), and that the check catches a command not on the list."""
         self.whole_run()
         Fake.only_allowed(self.fake_of_none(), self)
-        self.assertGreaterEqual(len(CALLS), 26)
+        self.assertGreaterEqual(len(CALLS), 30)
         self.assertEqual([a for a in CALLS if not allowed(a)], [])
         self.assertFalse(allowed(["exec", "x", "sh"]))
         self.assertFalse(allowed(["compose", "-p", "sanguity", "--project-directory", "/s", "-f", "/s/c.yaml", "--env-file",
@@ -1421,8 +1425,12 @@ class Apply(Applies):
         self.committed()
         self.assertIs(said(self.r.apply)[0], True)
         d = self.site.d
-        self.assertEqual(self.after()[0], ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml",
-                                           "--env-file", d + "/.env", "stop", "app", "web", "receiver"])
+        base = ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml", "--env-file", d + "/.env"]
+        cand = [*base[:5], "-f", os.path.join(self.scratch, f"candidate-{RUN[:8]}.yaml"), *base[7:]]
+        self.assertEqual(self.after()[:5], [   # the candidate read again, then the stop
+            [*cand, "config", "--images"], ["image", "inspect", "--format", "{{.Id}}", IMAGE + ":9.0.1"],
+            ["image", "inspect", "--format", "{{.Id}}", IMAGE + "-updater:9.0.1"], [*cand, "config", "--services"],
+            [*base, "stop", "app", "web", "receiver"]])
         self.assertEqual([x for x in self.stages() if x[0] == "applying"],
                          [("applying", "Stopping Sanguity 9.0.0"), ("applying", "Keeping copies of .env and compose.yaml"),
                           ("applying", "Writing Sanguity 9.0.1 into .env and compose.yaml")])
@@ -1476,6 +1484,35 @@ class Apply(Applies):
         self.assertEqual(got.words, u.F_EDITED.format(to="9.0.1"))
         self.assertEqual(self.after(), [], "not stopped")
         self.assertEqual(self.text("compose.yaml"), EDITED.encode())
+
+    def test_an_override_edited_while_waiting_is_checked_again(self):
+        """The compose files read by compose again just before the stop: an override that now pins web to a version of
+        its own is refused, and nothing is stopped."""
+        u = self.u
+        override = os.path.join(self.site.d, "compose.override.yaml")
+        put(override, "services:\n  web:\n    environment:\n      TZ: UTC\n", 0o644)
+        self.site.labels[COMPOSE_LABEL + "project.config_files"] = self.site.compose + "," + override
+        self.site.me()
+        self.committed()
+        put(override, f"services:\n  web:\n    image: {IMAGE}:8.9.0\n", 0o644)
+        self.site.images([f"{IMAGE}:9.0.1"] * 3 + [f"{IMAGE}:8.9.0", f"{IMAGE}-updater:9.0.1"])
+        got = said(self.r.apply)[0]
+        self.assertIsInstance(got, u.Stop)
+        self.assertEqual(got.words, u.F_OTHER_IMAGES.format(to="9.0.1"))
+        compose = [a[a.index("--env-file") + 2:] for a in self.after() if a[0] == "compose"]
+        self.assertEqual(compose, [["config", "--images"]], "the candidate read again, and nothing stopped")
+        self.assertEqual({n: self.text(n) for n in (".env", "compose.yaml")}, self.files)
+
+    def test_an_edit_while_waiting_is_kept_when_the_release_leaves_the_compose_file(self):
+        """Decided again just before the stop: a compose file edited during the wait, which this release doesn't change
+        (\"leave\"), is applied: only .env written, the edit kept."""
+        self.site.fake.on(f"cp {NEW_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": R1})
+        self.committed()
+        put(self.site.compose, EDITED, 0o644)
+        self.assertIs(said(self.r.apply)[0], True)
+        self.assertEqual(self.r.decision, "leave")
+        self.assertEqual(self.text("compose.yaml"), EDITED.encode())
+        self.assertEqual(self.text(".env"), self.files[".env"].replace(b"SANGUITY_VERSION=9.0.0", b"SANGUITY_VERSION=9.0.1"))
 
     def test_a_write_that_fails_after_the_stop_is_the_stand_in(self):
         u = self.u

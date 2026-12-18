@@ -1123,7 +1123,7 @@ class Runner:
         self.run, self.updater_cid, self.status = run, updater_cid, Status(run)
         self.inst = self.old = self.to = self.digest = self.updater_digest = None
         self.new_app = self.new_updater = self.new_compose = self.old_compose = self.decision = self.services = None
-        self.backup = self.schema = self.host = None
+        self.backup = self.schema = None
         self.stopped = self.copied = self.edited = self.up_started = False
 
     def stage(self, state, words):
@@ -1177,7 +1177,6 @@ class Runner:
             raise Stop(F_FILES.format(why=W_CANT_READ.format(name=os.path.basename(self.inst.files[0])))) from None
         if host is None:
             raise Stop(F_FILES.format(why=W_NOT_RELEASE))
-        self.host = host
         self.decision = decide(host, self.old_compose, self.new_compose)
         if self.decision is None:
             raise Stop(F_EDITED.format(to=self.to) if self.old_compose is not None
@@ -1258,10 +1257,10 @@ class Runner:
             time.sleep(POLL)
 
     def apply(self):
-        """(Design §5.3 step 4) .env and the compose file checked again (still plain files; the compose file as it was
-        decided on, so one edited during the wait is never overwritten); then Sanguity stopped, the copies kept, and the
-        version written in: .env, and the compose file when it is replaced. True when applied; False when it ended
-        stuck (after_stop_failed). Raises Stop before the stop."""
+        """(Design §5.3 step 4) The files checked, the decision made and the candidate read again, as they are after the
+        wait (a compose file edited during it never overwritten, an override or .env edited during it read by compose);
+        then Sanguity stopped, the copies kept, and the version written in: .env, and the compose file when it is
+        replaced. True when applied; False when it ended stuck (after_stop_failed). Raises Stop before the stop."""
         inst, old, to = self.inst, self.old, self.to
         env_name, compose_name = os.path.basename(inst.env), os.path.basename(inst.files[0])
         try:
@@ -1269,12 +1268,18 @@ class Runner:
             host, _ = read_plain(inst.files[0])
         except Stop as e:
             raise Stop(F_FILES.format(why=e.words)) from None
+        ok, why = check_files(inst.dir, inst.files, inst.env)
+        if not ok:
+            raise Stop(F_FILES.format(why=why))
         try:
-            same = normalize(host.decode("utf-8")) == normalize(self.host)
+            text = host.decode("utf-8")
         except UnicodeDecodeError:
-            same = False
-        if not same:
-            raise Stop(F_EDITED.format(to=to))
+            raise Stop(F_FILES.format(why=W_NOT_RELEASE)) from None
+        self.decision = decide(text, self.old_compose, self.new_compose)
+        if self.decision is None:
+            raise Stop(F_EDITED.format(to=to) if self.old_compose is not None
+                       else F_OLD_UNREADABLE.format(**{"from": old}))
+        self.candidate()   # the compose files and .env as they are now (Stop: nothing changed)
         self.stage("applying", S_STOP.format(**{"from": old}))   # (a write that fails here stops it: nothing changed)
         self.status.after_stop = self.stopped = True
         try:
