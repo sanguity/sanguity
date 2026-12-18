@@ -280,6 +280,8 @@ def make_followup(pid: int, prep_id: str, iid: int, body: FollowUp, request: Req
     role = need(db, s, pid, "editor")
     with _said(), dbm.transaction(db):
         p, iid, row, b = _writable(db, s, pid, prep_id, iid)
+        if b.get("kind") != "question" or (b.get("state") or "open") != "asked":
+            raise visitprep.PrepError(visitprep.FU_ASKED)
         if b.get("followup") and followups.get(db, pid, b["followup"]):
             raise visitprep.Taken(visitprep.HAS_FOLLOWUP)
         f = {**body.model_dump(by_alias=True), "about": visitprep.followup_about(db, pid, p), "done": False}
