@@ -997,7 +997,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .lt-v{display:block}
 .lt-v>.val{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:var(--sp-1);font-size:var(--fs-5);font-weight:var(--fw-semibold);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lt-v>.val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
-.lt-v.out>.val,#ovNews .v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' (and What's new's, #1670) */
+.lt-v.out>.val,:is(#ovNews,#histNews) .v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' (and What's new's and What it brought's, #1670) */
 .lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
 .lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
 .lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
@@ -1477,7 +1477,7 @@ dialog.ins-desk:not([open]){display:none}
 .up-what{margin:0;max-width:34rem;font-size:var(--fs-2);color:var(--muted)}
 .up-msg{margin:0;font-size:var(--fs-3)}
 .up-msg:empty{display:none}
-.up-msg.bad,#ovNews .news-msg.bad{color:var(--crit)}   /* (and What's new's Done refused, #1670) */
+.up-msg.bad,:is(#ovNews,#histNews) .news-msg.bad{color:var(--crit)}   /* (and What's new's Done refused, What it brought's read failing, #1670) */
 .up-jobs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .up-jobs:empty{display:none}
 /* (#1680) uploads left at their review, above the drop target: a line, then a row each (Waiting for you's .src-wait-row) */
@@ -1720,7 +1720,7 @@ dialog.ins-desk:not([open]){display:none}
 .imp .hist-kn{white-space:nowrap}   /* a count kept beside its icon */
 .imp .hist-kn>.imp-k{width:.95em;height:.95em;padding:3px;margin-right:var(--sp-1);vertical-align:-.3em}
 .imp .hist-range{color:var(--ink2)}
-.imp .hist-act{align-self:start}
+.imp .hist-act{align-self:start;display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-1)}   /* What it brought over Undo (#1670) */
 .imp .hist-act>.btn.quiet{color:var(--accent)}   /* a quiet control, in ink */
 .imp .hist>li.hl{background:var(--raised);box-shadow:inset 3px 0 0 var(--accent)}
 .imp .hist>li:focus{outline:2px solid var(--accent);outline-offset:-2px}
@@ -1733,6 +1733,7 @@ dialog.ins-desk:not([open]){display:none}
   .imp .hist>.ov-row.hist-row{grid-template-columns:52px minmax(0,1fr)}
   .imp .hist-row>.hist-act{grid-column:2;margin-top:calc(-1 * var(--sp-1))}
   .imp .hist-row>.hist-act>.btn{margin-left:calc(-1 * var(--sp-2))}   /* its words in line with the row's */
+  .imp .hist-row>.hist-act{flex-direction:row;flex-wrap:wrap;align-items:center}
 }
 /* settings page (settings.js) */
 .sets .set .row{margin:var(--sp-2) 0 var(--sp-2)}
@@ -3882,15 +3883,21 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 #ovNews>.ov-card-h>.btn{margin-left:auto}
 #ovNews .news-line{margin:var(--sp-1) 0}
 #ovNews h3{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:var(--sp-3) 0 var(--sp-1)}
-#ovNews .news-flags{list-style:none;margin:0;padding:0}
-#ovNews .news-row{overflow-wrap:anywhere}
-#ovNews .news-row>.n{flex:1 1 12em}
-#ovNews .news-row .val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
-#ovNews .news-row>.d{color:var(--muted);font-size:var(--fs-2)}
+:is(#ovNews,#histNews) .news-flags{list-style:none;margin:0;padding:0}
+:is(#ovNews,#histNews) .news-row{overflow-wrap:anywhere}
+:is(#ovNews,#histNews) .news-row>.n{flex:1 1 12em}
+:is(#ovNews,#histNews) .news-row .val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
+:is(#ovNews,#histNews) .news-row>.d{color:var(--muted);font-size:var(--fs-2)}
 #ovNews .news-msg:empty{display:none}
 #newsAll{display:none}   /* a phone's only: the first 3 there (news.js NEWS_PHONE), all of them wider */
 @media (max-width:700px){ #ovNews:not(.news-all) .news-row:nth-child(n+4){display:none} #newsAll{display:inline-flex} }
 @media (max-width:640px),(pointer:coarse){ #ovNews .news-go{display:flex;flex-wrap:wrap;column-gap:var(--sp-4)} #ovNews .news-go a{display:inline-flex;align-items:center;min-height:44px} #ovNews .news-dot{display:none} }
+/* What it brought (import-history.js, whats-new 3, #1670): Import history's side panel, a sheet on a phone; its
+   flagged results as What's new's rows (news.js newsSaidRow, the rules above) */
+#histNews.sg-dlg-side>.sheet-hd{padding-top:var(--sp-3)}
+#histNews .news-line{margin:var(--sp-1) 0}
+#histNews .news-msg:empty{display:none}
+@media (max-width:640px),(pointer:coarse){ #histNews .news-go a{display:inline-flex;align-items:center;min-height:44px} }
 /* (#1673, claim appeals 2) Costs' appeals: a claim's chip (after its status and a space), the Which claims menu, the
    Appeals card, the Summary's line, the drawer's Show its words */
 .cost-show{min-width:0}

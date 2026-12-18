@@ -11,11 +11,15 @@
    with its day's badge (Up next's .up-date), its name and where it came from, what it brought by kind, each with its
    kind's icon in its colour (import-jobs.js importParts), and its Undo, quiet, on the right; an undone one greyed, with
    its tag. The category rules are rows of the same ledger.
-   Plain script in its own scope; $, el and api come from util.js, the counts' words and the Undo's question from import-jobs.js (importCounts, undoAsks). */
+   Each import still here that brought lab results has What it brought, a side panel (a sheet on a phone) with What's
+   new's summary of it: the results its report flags, or a range from settings, in the server's words (news.js, #1670).
+   Plain script in its own scope; $, el and api come from util.js, the counts' words and the Undo's question from import-jobs.js (importCounts, undoAsks),
+   news.js's words and rows (newsCountsLine, newsFlagHead, newsMoreLine, newsSaidRow), nav.js's phoneSheet and PHONE. */
 "use strict";
 (function () {
   const ORIGIN = {upload: "Uploaded", manual: "Typed in", sync: "Synced", dataset: "Loaded from the command line", build: "From the setup build"};
   const when = t => fmtDT(t * 1000);   // dates.js
+  const whoWhen = e => `${ORIGIN[e.origin] || e.origin} ${when(e.at)}` + (e.by ? ` · ${e.by}` : "");   // the row's, and What it brought's
   let ME = null, PID = null, seq = 0;
 
   const section = el("section", {class: "card", id: "history", hidden: true, "aria-labelledby": "historyTitle"},
@@ -94,18 +98,27 @@
       el("div", {class: "hist-body"},
         el("div", {class: "hd"}, el("b", {class: "n", text: e.name || e.label}), e.name ? el("span", {class: "orig", text: `(${e.label})`}) : null,   // its own name (#38)
           undone ? el("span", {class: "tag", text: "undone"}) : null),
-        el("p", {class: "r", text: `${ORIGIN[e.origin] || e.origin} ${when(e.at)}` + (e.by ? ` · ${e.by}` : "")}),   // no name: typed in before it was kept (#325)
+        el("p", {class: "r", text: whoWhen(e)}),   // no name: typed in before it was kept (#325)
         el("p", {class: "what s"}, ...brought(e),
           e.range ? el("span", {class: "hist-range", text: ` (${e.range.from === e.range.to ? recordDate(e.range.from) : recordDate(e.range.from) + " to " + recordDate(e.range.to)})`}) : null),   // dates.js (#317)
         e.files && e.files.length ? el("p", {class: "files s", text: "Files: " + e.files.join(", ") +
           (e.file_count > e.files.length ? ` and ${(e.file_count - e.files.length).toLocaleString("en-US")} more` : "")}) : null,
         undone ? el("p", {class: "s", text: `Undone ${when(e.undone_at)} by ${e.undone_by}.`}) : null,
         !undone && e.note ? el("p", {class: "hint note", text: e.note}) : null));
+    const acts = [];
+    // (#1670, whats-new 3) what it brought, its flagged results among it, for one still here that brought lab results
+    if (brings(e)) {
+      const b = el("button", {class: "btn small quiet news-open", type: "button", text: "What it brought",
+        "aria-label": `What it brought: ${e.name || e.label}, ${when(e.at)}`, "aria-haspopup": "dialog"});
+      b.onclick = () => openNews(e);
+      acts.push(b);
+    }
     if (!undone && canUndo && e.can_undo) {
       const go = el("button", {class: "btn small quiet undo", type: "button", text: "Undo this import…"});
       go.onclick = () => confirmUndo(e, go);
-      li.append(el("div", {class: "hist-act"}, go));
+      acts.push(go);
     }
+    if (acts.length) li.append(el("div", {class: "hist-act"}, ...acts));
     return li;
   }
 
@@ -140,6 +153,45 @@
     say(why, true);
     const li = document.getElementById("import-" + e.id);
     (opener.isConnected ? opener : li?.querySelector("button.undo") || li)?.focus();
+  }
+
+  /* (#1670, whats-new 3) What it brought: an import's summary as What's new says it (GET …/news/import/{iid}): what it
+     brought and the days it covers, then the results its report flags, or a range from settings, each in the
+     server's words (news.js newsSaidRow: Sources hasn't the records, so the name and unit as charted, what was
+     reported beside a converted one), the range note under them and the way to Labs' Latest. A side panel, a sheet
+     on a phone (nav.js PHONE, phoneSheet), focus on its heading; closed, back on the button pressed, or on the
+     import's row if the list was drawn again meanwhile. Only for an import still here that brought lab results */
+  const brings = e => e.state !== "undone" && !e.removal && (e.counts?.results || 0) > 0;
+  let panel = null, panelSeq = 0;
+  async function openNews(e) {
+    if (!panel) {
+      panel = phoneSheet("What it brought", el("div", {class: "sheet-body"}));
+      panel.id = "histNews";
+      // (not while it's shown again the other way, a phone turned: openDialog closes and opens it at once)
+      panel.addEventListener("close", () => { if (!panel.open && !panel.sgBack?.isConnected) document.getElementById("import-" + panel.dataset.import)?.focus(); });
+      PHONE.addEventListener("change", () => { if (panel.open) openDialog(panel, {as: PHONE.matches ? "sheet" : "side"}); });
+    }
+    const mine = ++panelSeq, pid = PID, body = panel.querySelector(".sheet-body"), h = panel.querySelector(".sheet-hd h2");
+    panel.dataset.import = e.id;
+    const head = el("p", {class: "news-line"}, el("b", {text: e.name || e.label}), " · " + whoWhen(e));
+    body.replaceChildren(head, el("p", {class: "news-msg", id: "histNewsMsg", role: "status", text: "Reading…"}));
+    openDialog(panel, {as: PHONE.matches ? "sheet" : "side"});
+    h.tabIndex = -1;
+    h.focus();
+    let j;
+    try { j = await call(`profiles/${pid}/news/import/${e.id}`); }
+    catch (err) {
+      if (mine === panelSeq && panel.open) sayIn(document.getElementById("histNewsMsg"), "Couldn't read what it brought: " + err.message, true);
+      return;
+    }
+    if (mine !== panelSeq || !panel.open) return;   // another opened since, or closed
+    const flagged = j.flagged || [], more = j.flagged_more || 0, counts = newsCountsLine(j, d => recordDate(d));
+    body.replaceChildren(...[head, counts ? el("p", {class: "news-line", text: counts}) : null,   // (replaceChildren would write a null as "null")
+      ...(flagged.length ? [el("h3", {id: "histNewsFlagsH", text: newsFlagHead(flagged.map(x => x.flag), more)}),
+        el("ul", {class: "news-flags", "aria-labelledby": "histNewsFlagsH"}, ...flagged.map(x => newsSaidRow(x, n => n, t => fmtD(t)))),
+        more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null,
+        el("p", {class: "news-go"}, el("a", {class: "news-labs", href: `index.html?profile=${pid}#labs-latest`, text: "See them on Labs"})),
+        el("p", {class: "hint news-note", text: RANGE_NOTE + (flagged.some(x => x.source === "settings") ? RANGE_NOTE_SETTINGS : "")})] : [])].filter(Boolean));
   }
 
   async function load() {

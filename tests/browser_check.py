@@ -5675,7 +5675,88 @@ def news_imports_check(browser, base, cookies, check):
         pg.unroute(news_url)
         check("…the read failing: the save line as it was, and a warning in the console with the status only",
               failed == ["Saved 1 result. See them on Labs", ["Flagged results not shown: 500"]], failed)
-        # (Task 5: Import history)
+        # ---- Import history: What it brought on each import here with lab results; its panel lists the summary's results
+        pg.goto(base + f"/sources.html?profile={pid}#history")
+        pg.wait_for_selector(f"#import-{up} .news-open", timeout=15000)
+        opens = js("[...document.querySelectorAll('#historyList .news-open')].map(b => [b.closest('li').id, b.textContent, b.getAttribute('aria-label').startsWith('What it brought: ')])")
+        pg.focus(f"#import-{up} .news-open")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector("#histNews[open] .news-row", timeout=15000)
+        PANEL = """() => (d => [d.classList.contains('sg-dlg-side'), d.classList.contains('sg-dlg-sheet'), d.querySelector('.sheet-hd h2').textContent,
+          document.activeElement === d.querySelector('.sheet-hd h2'), d.querySelector('#histNewsFlagsH').textContent,
+          [...d.querySelectorAll('.news-row')].map(r => [r.dataset.lab, r.querySelector('.val').textContent, r.querySelector('.st').textContent]),
+          d.querySelector('.news-note').textContent === RANGE_NOTE, d.querySelector('a.news-labs')?.getAttribute('href')])(document.getElementById('histNews'))"""
+        panel = js(PANEL)
+        want = [[e["series"], f"{e['value']} {unit_said(e['unit'])}", SAID[e["flag"]]] for e in s_up["flagged"]]
+        check("Import history (#1670, whats-new 3): What it brought on each import still here with lab results, named for it; pressed, "
+              "a side panel, focus on its heading, listing the import's flagged results as its summary does, in its order, "
+              "with the range note and See them on Labs",
+              {f"import-{up}", f"import-{man['id']}"} <= {o[0] for o in opens} and all(o[1] == "What it brought" and o[2] for o in opens)
+              and panel == [True, False, "What it brought", True, "3 results outside their reference range or flagged on their report", want, True,
+                            f"index.html?profile={pid}#labs-latest"], [opens, panel, want])
+        parts = js("""() => [[...document.querySelector('#histNews .sheet-body').childNodes].map(n => n.nodeType === 1 ? `${n.tagName}.${n.className}` : '#text'),
+          document.querySelectorAll('#histNews .news-line')[1]?.textContent, recordDate(%s)]""" % json2.dumps(d3))
+        check("…in it, in order: its name and the row's own words, what it brought and the day it covers, the heading, the rows, "
+              "the link and the range note, and nothing else",
+              parts[0] == ["P.news-line", "P.news-line", "H3.", "UL.news-flags", "P.news-go", "P.hint news-note"]
+              and parts[1] == f"4 lab results · records of {parts[2]}", parts)
+        words = js("document.getElementById('histNews').textContent.toLowerCase()")
+        serious, _ = axe_check(pg, "What it brought (#1670)")
+        theme = js("document.documentElement.dataset.theme ?? null")
+        js("document.documentElement.dataset.theme = 'dark'")
+        serious += axe_check(pg, "What it brought, dark (#1670)")[0]
+        js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme)
+        check("…no word of meaning in it, and axe finds nothing serious, light and dark", not [w for w in DENY if w in words] and not serious, serious)
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
+        back = js(f"document.activeElement === document.querySelector('#import-{up} .news-open')")
+        check("…Escape closes it, focus back on its What it brought", back, back)
+        # ---- the list drawn again while it's open (another save told it): closed, focus on the import's row, its button gone
+        pg.click(f"#import-{up} .news-open")
+        pg.wait_for_selector("#histNews[open] .news-row", timeout=15000)
+        js(f"window.sgOldOpen = document.querySelector('#import-{up} .news-open'); sanguityImport.told({pid}, {up}, false)")
+        pg.wait_for_function("!window.sgOldOpen.isConnected", timeout=10000)
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
+        row = js("document.activeElement.id")
+        check("…the list drawn again while it's open: closed, focus on the import's row", row == f"import-{up}", row)
+        # ---- a phone: a sheet; 320 px; 44 px (the upload named with one long word now, as a file's name may be: the panel wraps it)
+        LONG = "Labs1670" * 8
+        named = js(f"fetch('api/profiles/{pid}/imports/{up}/name', {{method: 'PUT', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{name: '{LONG}'}})}}).then(r => r.status)")
+        pg.set_viewport_size({"width": 375, "height": 800})
+        pg.reload()
+        pg.wait_for_selector(f"#import-{up} .news-open", timeout=15000)
+        pg.click(f"#import-{up} .news-open")
+        pg.wait_for_selector("#histNews[open] .news-row", timeout=15000)
+        sheet = js(PANEL)
+        serious, _ = axe_check(pg, "What it brought on a phone (#1670)")
+        pg.set_viewport_size({"width": 320, "height": 800})
+        pg.wait_for_function("innerWidth === 320", timeout=5000)
+        fit = js(f"""() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('#histNews .sheet-x, #histNews a.news-labs')]
+          .map(x => [x.className, Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44)]""")
+        wide = js("""() => (b => [b.scrollWidth - b.clientWidth, b.querySelector('.news-line b')?.textContent])(document.querySelector('#histNews .sheet-body'))""")
+        check("…at 320 px a name of one long word wraps in the panel, nothing in it scrolls sideways", named == 200 and wide == [0, LONG], [named, wide])
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.getElementById('histNews').open", timeout=5000)
+        btn = js(f"Math.round(document.querySelector('#import-{up} .news-open').getBoundingClientRect().height)")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…on a phone a sheet with the same rows, axe finds nothing serious; at 320 px nothing scrolls sideways, and Close, the link "
+              "and What it brought are 44 px",
+              sheet[:2] == [False, True] and sheet[5] == want and not serious and fit == [0, []] and btn >= 44, [sheet, serious, fit, btn])
+        # ---- the read failing: said in the panel
+        one = re.compile(rf"/api/profiles/{pid}/news/import/{up}$")
+        pg.route(one, lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))
+        pg.click(f"#import-{up} .news-open")
+        pg.wait_for_selector("#histNews[open] .news-msg.bad", timeout=10000)
+        failed = js("[document.querySelector('#histNews .news-msg').textContent, document.querySelectorAll('#histNews .news-row').length]")
+        pg.unroute(one)
+        pg.keyboard.press("Escape")
+        check("…the read failing: the panel says so, and lists nothing", failed == ["Couldn't read what it brought: The server answered 500.", 0], failed)
+        # ---- an undone import has none
+        undone = js(f"fetch('api/profiles/{pid}/imports/{man['id']}/undo?at={man['at']}', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        pg.reload()
+        pg.wait_for_selector(f"#import-{man['id']}.undone", timeout=15000)
+        check("…an import undone has no What it brought", undone == 200 and not js(f"!!document.querySelector('#import-{man['id']} .news-open')"), undone)
         # ---- A brought it: no What's new card on the Overview (design §7)
         pg.goto(base + f"/?profile={pid}#overview")
         pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
