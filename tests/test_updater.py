@@ -164,6 +164,7 @@ def reset():
             db.close()
     getattr(updater, "_work", {}).clear()
     getattr(updater, "_started_once", set()).clear()
+    getattr(updater, "_cant_said", {}).clear()
     if hasattr(updater, "_pruned"):
         updater._pruned[0] = 2 ** 40   # (pruned now: Finish.test_run_files_go_a_week_on asks for it)
     if os.path.lexists(box()) and (os.path.islink(box()) or not os.path.isdir(box())):
@@ -1160,9 +1161,12 @@ class Timeouts(unittest.TestCase):
         self.assertEqual(updater.frozen()["run"], R)
 
 
-CANT_WITHDRAW = ("Couldn't take the backup back from the updater: its folder isn't as setup makes it, or can't be "
-                 "changed, so the update may still go ahead. Changes keep waiting until Sanguity can take it back or "
-                 "the update ends.")
+CANT_WITHDRAW = ("Couldn't take the backup back from the updater: the updater's folder (DATA_DIR/updater), or a file in "
+                 "it, isn't as setup makes it (a folder of the app's user's, chmod 700) or can't be changed, so the "
+                 "update may still go ahead, and changes keep waiting. Put the folder right (the install's log says "
+                 "what's wrong with it): then Cancel, or Sanguity itself when it next tries, takes the backup back, "
+                 "unless the updater took it first. python -m server.manage update --end ends the update by hand, or "
+                 "says what's still in the way.")
 
 
 class FailClosed(unittest.TestCase):
@@ -1244,6 +1248,80 @@ class FailClosed(unittest.TestCase):
                 updater.cancel(db, ada(), ADA_IP, Spy())
         self.assertEqual(str(e.exception), CANT_WITHDRAW)
         self.held(handed)
+
+    def test_the_log_says_where_what_is_wrong_how_to_fix_it_and_the_way_out(self):   # (re-review R2-1)
+        """The install's log, once for each thing wrong: the folder's path, what's wrong with it, how to put it right,
+        and update --end; never what a file holds."""
+        from server import updater
+        import errno
+        db, T = self.db, self.T
+        moved = box() + ".moved"
+        self.addCleanup(shutil.rmtree, moved, True)
+        uid = f"uid {os.geteuid()}"
+        for kind, wrong, fix in (
+                ("others can write", "can be written by others than its owner (mode 770)", "chmod 700"),
+                ("moved away", "isn't there", "chmod 700"),
+                ("a link", "is a link, not a folder", "chmod 700"),
+                ("a file", "isn't a folder", "chmod 700"),
+                ("a file it won't read", "holds backup.json, but not one Sanguity reads", "chmod 600"),
+                ("a rename refused", "won't let Sanguity rename backup.json in it (fictional read-only)", "read-write")):
+            with self.subTest(kind):
+                reset()
+                handed_over(db, now=T)
+                handed = read("backup.json")
+                if kind == "others can write":
+                    self.odd()
+                elif kind in ("moved away", "a link", "a file"):
+                    os.rename(box(), moved)
+                    if kind == "a link":
+                        os.symlink(moved, box())
+                    elif kind == "a file":
+                        open(box(), "w").close()
+                elif kind == "a file it won't read":
+                    with open(box("backup.json"), "w") as f:
+                        f.write("not JSON (fictional)")
+                try:
+                    with contextlib.ExitStack() as stack:
+                        if kind == "a rename refused":
+                            # weakened: a rename the filesystem refuses (read-only, say), which a test can't otherwise make as the folder's owner
+                            stack.enter_context(mock.patch.object(updater.os, "rename", side_effect=OSError(
+                                errno.EROFS, "fictional read-only")))
+                        with self.assertLogs("sanguity.updater", logging.WARNING) as said:
+                            self.assertTrue(updater.step(db, now=T + 5000))   # the timeout: it can't be taken back
+                        lines = [l for l in said.output if "couldn't be taken back" in l]
+                        self.assertEqual(len(lines), 1, said.output)
+                        for words in (updater.folder(), wrong, fix, uid, "python -m server.manage update --end"):
+                            self.assertIn(words, lines[0])
+                        self.assertNotIn(handed["name"], lines[0], "never what a file holds")
+                        with self.assertNoLogs("sanguity.updater", logging.WARNING):
+                            self.assertTrue(updater.step(db, now=T + 5002))   # the same thing wrong: said once
+                finally:
+                    if os.path.isdir(moved):
+                        if os.path.lexists(box()):
+                            os.remove(box())
+                        os.rename(moved, box())
+                    os.chmod(box(), 0o700)
+
+    def test_the_stage_names_the_updaters_folder_and_the_way_out(self):   # (re-review R2-1)
+        """An install without DATA_DIR/updater (setup didn't make it) started on a run backing up: the stage the page
+        shows, and Cancel's refusal, say it's the updater's folder, what setup makes, and the ways out."""
+        from server import updater
+        db, T = self.db, self.T
+        row(db, "backing_up", created=T - 7200)
+        db.execute("UPDATE update_runs SET stage='Backing up' WHERE run=?", (R,))
+        updater.freeze(db, R, "9.0.1", now=T - 7200)
+        shutil.rmtree(box())
+        updater._work.clear()   # a restart
+        updater._frozen = None
+        updater.at_start(db, now=T)
+        stage = self.state()[1]
+        for words in ("the updater's folder (DATA_DIR/updater)", "chmod 700", "the install's log says what's wrong",
+                      "Cancel", "python -m server.manage update --end"):
+            self.assertIn(words, stage)
+        self.assertEqual(updater.frozen()["run"], R)
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual(str(e.exception), stage)
 
     def test_a_restart_with_the_folder_odd_waits_and_makes_no_backup(self):
         from server import updater
@@ -2213,6 +2291,42 @@ class Rollback(unittest.TestCase):
                         self.assertIsNone(dbm.meta_get(db, "update.freeze"))
                     finally:
                         db.close()
+
+    def test_the_way_back_on_an_install_without_the_updaters_folder(self):   # (re-review R2-1)
+        """The same way back on an install setup didn't make (no DATA_DIR/updater: a catalog app, a checkout): the app,
+        started on it, keeps the freeze (backup.json may still be offered: a folder moved away keeps the updater's
+        mount), the stage and the log saying where and how; once the folder is made as setup does, the next look ends
+        the run and lifts the freeze."""
+        from server import updater
+        folder, path, name = self.made_before_update()
+        today = os.path.join(folder, "sanguity.db")
+        os.remove(today)
+        said, con = self.rollback(folder, path, "--yes")   # the plain restore, as disaster recovery
+        con.close()
+        self.assertIn("Restored.", said)
+        box_there = os.path.join(folder, "updater")
+        self.assertFalse(os.path.lexists(box_there))
+        # weakened: a data folder of its own
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=today):
+            db = dbm.connect()
+            try:
+                updater._frozen = None
+                with self.assertLogs("sanguity.updater", logging.WARNING) as logged:
+                    updater.at_start(db)
+                self.assertEqual(updater.frozen()["run"], R, "frozen")
+                self.assertEqual(tuple(db.execute("SELECT state, stage FROM update_runs WHERE run=?", (R,)).fetchone()),
+                                 ("backing_up", CANT_WITHDRAW))
+                lines = [l for l in logged.output if "couldn't be taken back" in l]
+                self.assertEqual(len(lines), 1, logged.output)
+                for words in (box_there, "isn't there", "chmod 700", "python -m server.manage update --end"):
+                    self.assertIn(words, lines[0])
+                os.makedirs(box_there, mode=0o700)   # made as setup does
+                self.assertFalse(updater.step(db))
+                self.assertEqual(db.execute("SELECT state FROM update_runs WHERE run=?", (R,)).fetchone()[0], "failed")
+                self.assertIsNone(updater.frozen(), "lifted")
+                self.assertIsNone(dbm.meta_get(db, "update.freeze"))
+            finally:
+                db.close()
 
     def test_refuses_another_backup(self):
         from server import backup
