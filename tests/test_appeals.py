@@ -1010,6 +1010,91 @@ class Export(RouteCase):
         self.assertEqual(appeals.count(DB, pid), appeals.MOST - 1, "nothing of it kept")
 
 
+# ---------------------------------------------------------------- the calendar feed and each person's Show choice (claim appeals 2)
+
+def events(text):
+    """sorted (DTSTART value, SUMMARY value, UID value) of each event of a feed's text"""
+    out = []
+    for blk in re.findall(r"BEGIN:VEVENT(.*?)END:VEVENT", text, re.S):
+        f = dict(re.findall(r"^([A-Z]+)[^:\r\n]*:(.*?)\r?$", blk, re.M))
+        out.append((f.get("DTSTART"), f.get("SUMMARY"), f.get("UID")))
+    return sorted(out)
+
+
+def unstamped(text):
+    """a feed's text but the lines whose values are hashes and days (UID, DTSTAMP, DTSTART, DTEND): what it says"""
+    return re.sub(r"^(UID|DTSTAMP|DTSTART|DTEND)[^\r\n]*\r?\n", "", text, flags=re.M)
+
+
+class Feed(RouteCase):
+    def setUp(self):
+        super().setUp()
+        calendar.throttle._fails.clear()
+        DB.execute("DELETE FROM calendar_feeds WHERE profile_id=?", (self.pid,))
+
+    def feed(self, who, details="full", internet=False):
+        """who's own feed of the profile as a calendar app fetches it (no session), unfolded; made and gone again"""
+        r = self.c[who].post(f"/api/profiles/{self.pid}/calendar", json={"tz": "UTC", "details": details}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            if internet:
+                DB.execute("UPDATE calendar_feeds SET internet=1 WHERE profile_id=?", (self.pid,))
+            got = self.c[None].get("/" + r.json()["path"])
+            self.assertEqual(got.status_code, 200, got.text)
+            return re.sub(r"\r\n[ \t]", "", got.text)
+        finally:
+            self.c[who].delete(f"/api/profiles/{self.pid}/calendar", headers=H)
+
+    def choose(self, who, aid, show=True):
+        with dbm.transaction(DB):
+            appeals.set_show(DB, self.pid, WHO[who], aid, show)
+
+    def test_sanguity_appeal_unless_chosen_and_only_in_the_choosers_full_feed(self):
+        aid = self.made(status="sent", filed="2026-04-02")
+        t = self.feed("robin")
+        self.assertEqual([(d, s) for d, s, _ in events(t)], [("20260601", "Sanguity appeal")])
+        self.assertIn(appeals.FEED_DESC, t)
+        for w in ("Lakeside", NOTE, "AP-1", "260"):
+            self.assertNotIn(w, unstamped(t), w)
+        self.choose("lee", aid)
+        self.assertEqual([(d, s) for d, s, _ in events(self.feed("lee"))], [("20260601", "Appeal decision due: Lakeside Clinic (fictional)")])
+        self.assertEqual([(d, s) for d, s, _ in events(self.feed("lee", "minimal"))], [("20260601", "Sanguity appeal")], "a minimal feed: never")
+        for who, details in (("robin", "full"), ("kim", "minimal")):
+            t = self.feed(who, details)
+            self.assertNotIn("Lakeside", t, (who, "another's choice never shows in their feed"))
+            self.assertIn("Sanguity appeal", t, who)
+        self.choose("lee", aid, False)
+        self.assertNotIn("Lakeside", self.feed("lee"))
+
+    def test_which_appeals_on_which_dates(self):
+        G = "Sanguity appeal"
+        self.made()   # drafting: File by, 180 days from the denial notice
+        self.made(claim_id="CL-2", status="sent", filed="2026-04-02")   # sent: Decision due by, 60 days from the day sent
+        a3 = self.made(claim_id="CL-4", status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")   # Ask for external review by
+        self.made(status="withdrawn")
+        self.made(claim_id="CL-2", status="decided", filed="2026-04-02", decided="2026-06-20", outcome="approved")
+        got = events(self.feed("robin"))
+        self.assertEqual([(d, s) for d, s, _ in got], [("20260601", G), ("20260830", G), ("20261020", G)])
+        u3 = got[2][2]
+        self.made(claim_id="CL-4", level="external", denied="2026-06-20", prev=a3)   # Next level…
+        got = events(self.feed("robin"))
+        self.assertEqual([(d, s) for d, s, _ in got], [("20260601", G), ("20260830", G), ("20261020", G)])
+        self.assertNotEqual(got[2][2], u3, "the decided one left out, its next level in: File by its own date")
+
+    def test_a_feed_opened_from_the_internet_says_the_same(self):
+        aid = self.made(claim_id="CL-2", status="sent", filed="2026-04-02")
+        self.choose("lee", aid)
+        strip = lambda t: re.sub(r"^DTSTAMP:.*\r?\n", "", t, flags=re.M)   # noqa: E731
+        got = {}
+        for who, details in (("lee", "full"), ("robin", "full"), ("kim", "minimal")):
+            got[who] = self.feed(who, details, internet=True)
+            self.assertEqual(strip(self.feed(who, details)), strip(got[who]), who)
+        self.assertIn("Appeal decision due: Lakeside Clinic (fictional)", got["lee"])
+        for who in ("robin", "kim"):
+            self.assertIn("Sanguity appeal", got[who])
+            self.assertNotIn("Lakeside", got[who], who)
+
+
 # ---------------------------------------------------------------- the page's words (www/js/appeals.js, claim appeals 1b)
 
 NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)

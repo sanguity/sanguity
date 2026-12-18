@@ -19,6 +19,9 @@ What a feed holds:
                  and nothing more unless they chose to show that one's words and the feed's detail is full
   records requests (#1133, rec_requests.py)  waiting or extended, on the response date of the rule picked, all day:
                  "Sanguity records request" unless the person chose to show that one's words, in a full feed
+  appeals of claims (#1673, appeals.py)  each one drafting or sent, or decided with a next level not here yet, on its
+                 next date (File by, Decision due by, the next level's), all day: "Sanguity appeal" unless the
+                 person chose to show its words (what the date is, who the claim was from), in a full feed
                  Show is each person's own choice for their own feed (#1194, words_for): theirs alone shows the
                  words, and only while it's full (#1570); every other member's, and a minimal one, says only the
                  generic words
@@ -555,10 +558,11 @@ def build(db, feed, base_url, now=None):
             event(e["ident"], e["summary"], desc, None, None, False, when=e["lines"])
 
     # (#1138) follow-ups not done, on their day: "Sanguity follow-up" unless the person chose to show that one's words;
-    # (#1133) records requests waiting, on the day the rule picked gives for a response, worded the same way; the words
-    # only in the feed of the person who chose them (#1194, words_for), and only while it's full (#1570: a minimal one
-    # may sync to a phone vendor's cloud, and says only the generic words)
-    from . import followups, rec_requests
+    # (#1133) records requests waiting, on the day the rule picked gives for a response, worded the same way; (#1673)
+    # appeals of claims, on the next date the rule picked gives; the words only in the feed of the person who chose them
+    # (#1194, words_for), and only while it's full (#1570: a minimal one may sync to a phone vendor's cloud, and says
+    # only the generic words)
+    from . import appeals, followups, rec_requests
     whose = feed["user_id"] if full and "user_id" in feed.keys() else None   # (None: no one's words, feed_events)
     # (#1217) one on the calendar's last day, kept before such dates were refused, has no next day to end on: left out
     for e in followups.feed_events(db, pid, whose):
@@ -571,6 +575,10 @@ def build(db, feed, base_url, now=None):
             continue
         desc = "The response date of the rule you picked for a records request. Details are in Sanguity." + f"\nOpen Sanguity: {link}"
         event(e["ident"], e["summary"], desc, e["day"], e["day"] + timedelta(days=1), True)
+    for e in appeals.feed_events(db, pid, whose):   # (#1673) each open appeal on its next date, worded as requests are
+        if e["day"] >= date.max:
+            continue
+        event(e["ident"], e["summary"], appeals.FEED_DESC + f"\nOpen Sanguity: {link}", e["day"], e["day"] + timedelta(days=1), True)
 
     lines.append("END:VCALENDAR")
     return "".join(fold(l) for l in lines)
