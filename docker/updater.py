@@ -739,10 +739,10 @@ def relayed(line):
 
 
 def runners():
-    """The IDs of the runners running (a container labelled RUN_LABEL), or [] (none, or docker can't say)."""
+    """The IDs of the runners running (a container labelled RUN_LABEL), [] when none, or None when docker can't say."""
     code, out = docker(["ps", "-q", "--no-trunc", "--filter", f"label={RUN_LABEL}", "--filter", "status=running"],
                        TIMEOUT["inspect"])
-    return [c for c in lines(out) if re.fullmatch(r"[0-9a-f]{64}", c)] if code == 0 else []
+    return [c for c in lines(out) if re.fullmatch(r"[0-9a-f]{64}", c)] if code == 0 else None
 
 
 class Watcher:
@@ -843,9 +843,10 @@ class Watcher:
 
     def take(self, now):
         """(R3) request.json, checked in this order: an id seen, or the one status.json names, or one asked over OLDEST
-        ago or AHEAD ahead, is left without an answer; a runner at work, the cool-down, not ready (checked again now)
-        and a version not newer than the app's are refused, failed with words (owner question 9). Else claimed (R2):
-        status.json preparing, a heartbeat, then its runner started."""
+        ago or AHEAD ahead, is left without an answer (and when docker can't say whether a runner is at work, left for
+        the next round); a runner at work, the cool-down, not ready (checked again now) and a version not newer than the
+        app's are refused, failed with words (owner question 9). Else claimed (R2): status.json preparing, a heartbeat
+        that isn't ready, then its runner started."""
         if not LABEL.fullmatch(version()):
             return
         req = read(REQUEST)
@@ -860,7 +861,11 @@ class Watcher:
             return say(L_OLD.format(run=run))
         if req["at"] - now > AHEAD:
             return say(L_AHEAD.format(run=run))
-        if runners():   # (its status is its own: nothing written)
+        busy = runners()
+        if busy is None:   # docker can't say: asked again next round (never two runners at once)
+            self.seen.discard(run)
+            return None
+        if busy:   # (its status is its own: nothing written)
             return say(L_REFUSED.format(run=run, why=W_UNDER_WAY))
         if self.ran is not None and self.ran[0] != "done" and now - self.ran[1] < COOL:
             return self.refuse(run, F_COOLING, now)
@@ -877,7 +882,7 @@ class Watcher:
                            "message": None})
         except OSError:   # (folder_ok says why, once): unclaimed, so no runner
             return None
-        self.beat(now)
+        self.beat(now, busy=True)   # (claimed: not ready, as its runner starts)
         code = start_runner(run, inst)
         if code != 0:
             return self.refuse(run, F_RUNNER.format(code=code), now)
@@ -892,10 +897,10 @@ class Watcher:
             write(STATUS, {"protocol": PROTOCOL, "id": run, "state": "failed", "at": int(now), "stage": None,
                            "message": words})
 
-    def beat(self, now, force=False):
+    def beat(self, now, force=False, busy=False):
         """(Design §5.3 step 0) heartbeat.json: ready only when the socket's side (every TICK) and the files' side
-        (every CHECK_EVERY) both say so and no runner is at work. force: both run again now (a request, a run's end).
-        Returns (ready, None or why)."""
+        (every CHECK_EVERY) both say so and no runner is at work (nor docker unable to say). force: both run again now
+        (a request, a run's end). busy: a run just claimed. Returns (ready, None or why)."""
         if not LABEL.fullmatch(version()):
             return False, once(("version",), L_NO_VERSION)
         if force or self.socket is None or now - self.socket[2] >= TICK:
@@ -905,7 +910,7 @@ class Watcher:
             if force or self.files is None or now - self.files[2] >= CHECK_EVERY:
                 self.files = (*ready_files(inst), now)
             why = None if self.files[0] else self.files[1]
-        if why is None and runners():
+        if why is None and (busy or runners() != []):
             why = W_UNDER_WAY
         if why != self.said:
             self.said = why

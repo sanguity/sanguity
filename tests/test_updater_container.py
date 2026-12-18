@@ -851,6 +851,14 @@ class Heartbeat(unittest.TestCase):
             self.assertEqual(said(w.beat, now, force=True)[0], (False, u.W_SELF))
         self.assertEqual(self.hb()["project"], "")
 
+    def test_docker_that_cant_say_isnt_ready(self):
+        """Whether a runner is at work unknown (docker ps failed): not ready, as if one were."""
+        u, site, now = self.u, self.site, 1_800_000_000
+        w = said(u.Watcher)[0]
+        site.fake.on("ps -q --no-trunc --filter label=org.sanguity.updater.run --filter status=running", code=1)
+        self.assertEqual(said(w.beat, now)[0], (False, u.W_UNDER_WAY))
+        self.assertEqual((self.hb()["ready"], self.hb()["why_not"]), (False, u.W_UNDER_WAY))
+
     def test_no_version_writes_nothing(self):
         u = self.u
         # weakened: an image built without its version
@@ -2017,7 +2025,9 @@ class Request(unittest.TestCase):
         got, out = self.take()
         st = site.read("status.json")
         self.assertEqual((st["id"], st["state"], st["stage"], st["message"]), (RUN, "preparing", "Starting the update", None))
-        self.assertEqual(site.read("heartbeat.json")["at"], self.NOW, "a heartbeat in the same take")
+        hb = site.read("heartbeat.json")
+        self.assertEqual(hb["at"], self.NOW, "a heartbeat in the same take")
+        self.assertEqual((hb["ready"], hb["why_not"]), (False, u.W_UNDER_WAY), "claimed: no longer ready")
         self.assertEqual(site.runner_started(), [
             ["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
              "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true",
@@ -2114,6 +2124,21 @@ class Request(unittest.TestCase):
         self.site.request(at=self.NOW)
         self.take()
         self.refused(u.F_NOT_READY.format(why=u.W_NOT_RELEASE))
+
+    def test_docker_that_cant_say_leaves_it_for_the_next_round(self):
+        """Whether a runner is at work unknown (docker ps failed): neither taken nor answered, so asked again next round."""
+        site = self.site
+        ps = "ps -q --no-trunc --filter label=org.sanguity.updater.run --filter status=running"
+        site.request(at=self.NOW)
+        site.fake.on(ps, code=1)
+        before = site.read("status.json")
+        self.assertEqual(self.take(), (None, ""))
+        self.assertEqual((site.read("status.json"), site.runner_started()), (before, []))
+        self.assertNotIn(RUN, self.w.seen)
+        site.fake.on(ps)
+        self.take(self.NOW + 2)
+        self.assertEqual(site.read("status.json")["state"], "preparing")
+        self.assertEqual(len(site.runner_started()), 1)
 
     def test_a_runner_that_wont_start(self):
         site = self.site
