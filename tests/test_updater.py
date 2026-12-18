@@ -628,6 +628,13 @@ class Apply(unittest.TestCase):
         self.db = dbm.connect()
         self.addCleanup(self.db.close)
 
+    def test_one_at_a_time_never_taken_twice(self):   # (review M1)
+        """step, apply and cancel share one lock that nothing takes twice: a re-entry (_fail calling step, say) hangs
+        in a test, rather than running a step inside a step."""
+        from server import updater
+        with updater._steps:
+            self.assertFalse(updater._steps.acquire(blocking=False), "not re-entrant")
+
     def test_refusals_write_no_request(self):
         from server import backup_jobs, outside, updater, uploads
         db = self.db

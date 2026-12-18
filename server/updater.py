@@ -473,7 +473,7 @@ def oneclick(db, now=None):
 
 RUNS_KEPT = 50   # ended runs kept (the open one never goes)
 ORDER = {s: i for i, s in enumerate(OPEN)}   # a run only moves forward through these
-_steps = threading.RLock()   # step, apply and cancel: one at a time
+_steps = threading.Lock()   # step, apply, cancel and end_by_hand: one at a time, never taken twice (nothing nests)
 _wake = threading.Event()
 
 
