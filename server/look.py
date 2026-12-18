@@ -15,6 +15,15 @@ by a route that already exists, and is gone from the list once it is.
             counted_once true), or one with no evidence, counted twice until a person says ("twin"). Answered on Costs,
             a mark {"same": true | false} (PUT .../costs/mark, kept in cost_marks); a mark of another field (an HSA
             tag) is no answer, so the payment stays listed.
+  visit     the same appointment from two imports (needs-a-look 3, #1671; owner decision 17, the strict rule): two
+            records of one kind among visit, stay, procedure and imaging, from different imports, each starting at
+            a time of day (not a date alone, crossmatch._when), at the same minute (as instants when both carry an
+            offset, else as written, crossmatch.same_time's reading with no window), titled alike once
+            labmap.even evens them, and not one record twice (one key: Merge can't tell them apart). One item a
+            pair, by the keyed hash of both keys (lookmarks.target("event", a, b), either order), the older
+            import's first. Settled by Merge with… (edits merge: the other leaves the records) or "Not the same"
+            (say(), kept in lookmarks.py by both keys, so it stays through a re-import, an import's Undo and
+            Export everything). crossmatch.py says why nothing looser is asked.
   dates     a record or a day of lab results dated where no record can be: ahead of today (after today and a day's
             slack for a time zone ahead, as importers.ahead_of_today), before the person's birth date (a day's slack,
             only with a birth date), or on or before 1900-01-01 (a placeholder like 0001-01-01 or 1900-01-01).
@@ -32,15 +41,15 @@ setting, which doesn't move the revision, nor does an answer (nothing in the rec
 "ahead of today" moves with the day. A list kept is read again from the records page kept (records.page), never by
 putting the records together again (records.assemble).
 
-Each section lists at most LISTED items (results and payments LISTED each, so neither pushes the other off); its
+Each section lists at most LISTED items (results, payments and visits LISTED each, so none pushes another off); its
 count is of them all (crossmatch lists its own pairs up to its LISTED).
 Each item's ref is a keyed hash (security.pepper_mac) of what identifies it, so it names the item across reads
 without saying what it is (lookmarks.ref: an answer to a record's date is found by the same hash).
 """
-import collections, json, re, threading
-from datetime import date, timedelta
+import collections, itertools, json, re, threading
+from datetime import date, timedelta, timezone
 
-from . import connections, crossmatch, csvmap, edits, jobs, lookmarks, oop, person, records, settings
+from . import connections, crossmatch, csvmap, edits, jobs, labmap, lookmarks, oop, person, records, settings
 
 LISTED = 500         # items listed per section, at most; the counts are of every one
 TOO_EARLY = "1900-01-01"
@@ -93,6 +102,82 @@ def same_payments(data, said):
                     "a": {"label": _label(data, p.get("imp")), "src": oop.SRC_LABELS.get(p.get("src"), "")},
                     "b": {"label": _label(data, o.get("imp")), "src": oop.SRC_LABELS.get(o.get("src"), ""), "d": row(other).get("d")}})
     return out
+
+
+# ---------------------------------------------------------------- possibly the same visit (needs-a-look 3)
+
+VISITS = ("visit", "stay", "procedure", "imaging")   # the kinds one appointment arrives as (design §5.2, item 5)
+PAIRS_MOST = 5000   # visit pairs found at most, and counted: two files of thousands of copies of one appointment can't fill memory
+
+
+def _start(t):
+    """(the minute as written, the instant's minute in UTC or None without an offset) of a start with a time of day,
+    each "YYYY-MM-DDTHH:MM"; None for a date alone (crossmatch._when: a bare date, or 00:00:00 or 12:00:00 with no
+    offset, as importers write a date with no time, common.iso) or what isn't a time."""
+    w = crossmatch._when(t)
+    if not w or w[2]:
+        return None
+    dt = w[1]
+    utc = dt.astimezone(timezone.utc).replace(tzinfo=None).isoformat(timespec="minutes") if dt.tzinfo else None
+    return dt.replace(tzinfo=None).isoformat(timespec="minutes"), utc
+
+
+def _pairs(members):
+    """The pairs of one (kind, title evened)'s records [(record, _start's)] that start in the same minute, from two
+    imports: (a, its key, b, its key), a the older import's (the lower import id, as crossmatch._imp_order keeps a
+    point). One record a key in each minute (one record twice is one: the older import's, Ruling 4). Only pairs that
+    are ones are gone through, never one import's records with each other, so a file of thousands of copies of one
+    appointment costs what it finds."""
+    slots = collections.defaultdict(dict)   # ("written" | "instant", the minute) -> {key: (record, offset)}
+    for e, (written, utc) in sorted(members, key=lambda m: m[0]["imp"]):
+        k = edits.key_of(e)
+        slots[("written", written)].setdefault(k, (e, utc is not None))
+        if utc:
+            slots[("instant", utc)].setdefault(k, (e, False))   # (both with an offset: compared as instants)
+    for (how, _), got in slots.items():
+        if len(got) < 2:
+            continue
+        # as written, two that both carry an offset are compared as instants instead: only one without pairs here
+        imps = collections.defaultdict(lambda: ([], []))   # import -> (records that pair here with any, with one without an offset only)
+        for k, (e, off) in got.items():
+            imps[e["imp"]][1 if how == "written" and off else 0].append((k, e))
+        order = sorted(imps)
+        for i, ia in enumerate(order):
+            for ib in order[i + 1:]:
+                (pa, oa), (pb, ob) = imps[ia], imps[ib]
+                for (ka, a), (kb, b) in itertools.chain(itertools.product(pa, pb + ob), itertools.product(oa, pb)):
+                    yield a, ka, b, kb
+
+
+def same_visits(data, said=frozenset()):
+    """Two records of one appointment from two imports (the strict rule, owner decision 17; the module's docstring),
+    one item per pair, oldest first: [{"ref", "kind": "visit", "k", "title", "t", "a": {"event", "label"}, "b": {"event",
+    "label"}}], a the older import's record (Merge… opens it). said: the pairs answered "not the same" (lookmarks.said's
+    targets), left out. One pass over the events, grouped by (kind, title evened), each group by the minute it starts;
+    at most PAIRS_MOST pairs found."""
+    groups = collections.defaultdict(list)
+    for e in data.get("events") or []:
+        if (not isinstance(e, dict) or e.get("hidden") or e.get("k") not in VISITS
+                or not isinstance(e.get("imp"), int) or isinstance(e["imp"], bool) or not isinstance(e.get("title"), str)
+                or not (title := labmap.even(e["title"])) or (at := _start(e.get("t"))) is None):
+            continue
+        groups[(e["k"], title)].append((e, at))
+    found = {}
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        for a, ka, b, kb in _pairs(members):
+            r = lookmarks.target("event", ka, kb)
+            if r in said or r in found:
+                continue
+            found[r] = {"ref": r, "kind": "visit", "k": a["k"], "title": a["title"], "t": a.get("t"),
+                        "a": {"event": a.get("id"), "label": _label(data, a["imp"])},
+                        "b": {"event": b.get("id"), "label": _label(data, b["imp"])}}
+            if len(found) >= PAIRS_MOST:
+                break
+        if len(found) >= PAIRS_MOST:
+            break
+    return sorted(found.values(), key=lambda x: (str(x["t"]), x["ref"]))
 
 
 # ---------------------------------------------------------------- dates that can't be right
@@ -174,7 +259,7 @@ _cache, _cache_lock = {}, threading.Lock()   # pid -> {"key", "part"}, at most r
 
 
 def records_part(db, pid, uid):
-    """{"rev", "same" (results, then payments), "dates", "counts": {"same", "dates"}, "said" (Your answers:
+    """{"rev", "same" (results, then payments, then visits), "dates", "counts": {"same", "dates"}, "said" (Your answers:
     lookmarks.listing)} of profile pid, read from its records; kept per (the records' revision, the answers' revision,
     the birth date, today). With no records, the answers alone, read each time (Ask again still works once every import
     is undone)."""
@@ -190,10 +275,12 @@ def records_part(db, pid, uid):
             _cache[pid] = _cache.pop(pid)   # most recently used last
             return hit["part"]
     data = json.loads(got[0])
+    said = lookmarks.said(db, pid)
     results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
-    found = dates(data, birth, today, lookmarks.said(db, pid).get("date_ok", frozenset()))
-    part = {"rev": got[1], "same": results[:LISTED] + pays[:LISTED], "dates": found[:LISTED],   # payments never pushed off by results
-            "counts": {"same": len(results) + len(pays), "dates": len(found)}, "said": lookmarks.listing(db, pid)}
+    visits = same_visits(data, said.get("not_same_visit", frozenset()))
+    found = dates(data, birth, today, said.get("date_ok", frozenset()))
+    part = {"rev": got[1], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED], "dates": found[:LISTED],   # none pushes another off
+            "counts": {"same": len(results) + len(pays) + len(visits), "dates": len(found)}, "said": lookmarks.listing(db, pid)}
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = {"key": key, "part": part}
