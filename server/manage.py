@@ -72,8 +72,9 @@
   update --end [--yes]                   end a one-click update that never finished (one the updater's runner took
                                          and left, holding every change): marked failed, the freeze lifted (in the
                                          running app within seconds), its files cleared from the updater's folder,
-                                         after a typed yes; never while the updater showed a sign of work on it in
-                                         the last 15 minutes (#1598)
+                                         after a typed yes; never while it showed a sign of life in the last 15
+                                         minutes (30 once it applies or goes back), nor while a sign in the updater's
+                                         folder can't be read or the folder isn't there (#1598)
 """
 import json, os, sys, zipfile
 
@@ -558,19 +559,22 @@ def _update_end(db, yes):
     from . import updater
     from datetime import datetime
     try:
-        r = updater.to_end(db)
+        got = updater.to_end(db)
     except updater.Refused as e:
         sys.exit(str(e))
-    if r is None:
+    if got is None:
         lifted = updater.frozen() is not None or dbm.meta_get(db, updater.META) is not None
         if lifted:
             updater.thaw(db)
         print("There's no update under way." + (" A freeze no update held was lifted: the app takes changes again (a "
                                                   "running app within seconds)." if lifted else ""))
         return
+    r, ahead = got
     when = datetime.fromtimestamp(r["created"]).strftime("%Y-%m-%d %H:%M")
+    were = "it was" if len(ahead) == 1 else "they were"
+    left_out = f" ({' and '.join(ahead)} gave a time ahead of this server's clock, so {were} left out)" if ahead else ""
     print(f"The update from {r['from_version']} to {r['to_version']}, asked for by {r['created_name']} at {when}, is "
-          f"{r['state'].replace('_', ' ')}, and the updater has shown no sign of work on it for 15 minutes or more. Ending it "
+          f"{r['state'].replace('_', ' ')}, and it has shown no sign of life for long enough{left_out}. Ending it "
           "by hand marks it failed, lifts the freeze, tells the updater to stand down and clears the update's files from "
           "its folder. If the update went ahead in part, Sanguity may be half updated: check the version it runs and its "
           "records afterwards.")
