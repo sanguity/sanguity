@@ -119,15 +119,18 @@ def stop(timeout=5):
 
 
 def _should_stop():
-    """Asked by the target between pieces of a copy and pages of a listing, and here between deletes."""
-    return _stop.is_set()
+    """Asked by the target between pieces of a copy and pages of a listing, and here between deletes: the app
+    stopping, or an update's freeze (slice 4, Q5 a: the run goes back to the queue, see run)."""
+    return _stop.is_set() or updater.frozen() is not None
 
 
 @updater.pauses("off-site copies")
 def _turn():
     """(F7, #1598) A look's runs, asked for and due: none while an update's freeze is on (a run sends, deletes and
-    writes offsite_runs and the activity log), and the freeze waits for one under way. What was queued, and the backup
-    the update made, are sent at the first look after it."""
+    writes offsite_runs and the activity log). A run under way when the freeze begins stops between parts, pages and
+    deletes (_should_stop), its multipart upload aborted, and goes back to the queue with nothing said and no try
+    counted (slice 4, Q5 a), so the freeze isn't held up by an upload that can take hours. What was queued, and the
+    backup the update made, are sent at the first look after it."""
     run_queued()
     run_due()
 
@@ -514,7 +517,7 @@ def _failing_before(db, rid):
 
 def run(rid, now=None):
     """Run one queued off-site run (in the thread, manage's own process, or a test). now: the clock it goes by."""
-    db = dbm.connect()
+    db, requeued = dbm.connect(), False
     try:
         if db.execute("UPDATE offsite_runs SET state='running', started=? WHERE id=? AND state='queued'",
                       (now or dbm.now(), rid)).rowcount != 1:
@@ -532,13 +535,20 @@ def run(rid, now=None):
         except Exception:   # weakened: logged where, never what; the run says WENT_WRONG
             log.exception("off-site run %s", rid)
             said = Refused.WENT_WRONG
+        if said == offsite_s3.S3Error.STOPPED and updater.frozen() is not None and not _stop.is_set():
+            # (Q5 a) stopped by an update's freeze: back in the queue, as asked, for the first look after it
+            db.execute("""UPDATE offsite_runs SET state='queued', stage=NULL, done=NULL, total=NULL, started=NULL
+                          WHERE id=? AND state='running'""", (rid,))
+            requeued = True
+            return
         if said is not None:
             db.execute("UPDATE offsite_runs SET state='failed', stage=NULL, message=?, finished=? WHERE id=? AND state='running'",
                        (said, now or dbm.now(), rid))
             if r["kind"] == "upload" and not failing:   # once per spell of failures, not at every retry
                 activity.log(db, "offsite.fail", who, detail={"error": said[:300]}, ip=ip, actor=actor)
     finally:
-        _ips.pop(rid, None)
+        if not requeued:   # (one back in the queue keeps who asked's address for its next start)
+            _ips.pop(rid, None)
         db.close()
 
 
@@ -1146,9 +1156,45 @@ def status(db, now=None):
             "runs": [_run_row(r) for r in db.execute("SELECT * FROM offsite_runs ORDER BY id DESC LIMIT 10")]}
 
 
+PAUSED = "Paused while Sanguity updates: what's waiting is sent after the update."
+_VIEW = ("kind", "endpoint", "region", "bucket", "prefix", "addressing", "send", "keep_daily", "keep_weekly",
+         "keep_monthly", "deletes", "lock_days", "check", "limit_kbps", "escrow")   # the page's names, _SETTINGS' order
+
+
+def view(db, now=None):
+    """GET /api/offsite (slice 4's page): the settings by the page's names (never a sign-in: none is a setting),
+    whether a sign-in and a recovery phrase are kept (never either), status(), the copies at the target with when each
+    was sent and checked, the newest local backup's size (the estimate), whether an update's freeze holds runs
+    (paused), late(), and where the key file is and what mounts it (keeping the key file instead of a phrase)."""
+    saved = settings.install_values(db, "offsite.")
+    st = status(db, now)
+    rows = []
+    with contextlib.suppress(Refused):
+        cfg = config(db)
+        if cfg is not None:
+            rows = [dict(r) for r in db.execute("""SELECT name, size, uploaded, checked, check_ok FROM offsite_copies
+                                                   WHERE target=? AND state='present' ORDER BY name DESC""",
+                                                (target_id(cfg),))]
+    local = backup.list_backups()
+    size = None
+    with contextlib.suppress(OSError):
+        size = os.path.getsize(local[-1]) if local else None
+    from . import general
+    return {"settings": {n: saved[k] for n, k in zip(_VIEW, _SETTINGS)},
+            "has_secret": dbm.meta_get(db, offsite.SECRET_META) is not None,
+            "has_phrase": dbm.meta_get(db, offsite.RECOVERY_META) is not None,
+            "status": st, "copies": rows, "backup_size": size,
+            "paused": updater.frozen() is not None, "paused_said": PAUSED,
+            "late": st["state"] in LATE_STATES,
+            "key": {"file": appconfig.KEY_FILE, "where": general.KINDS[general.deployment()]["mounts"].get("key")}}
+
+
+LATE_STATES = ("late", "failed")   # status()'s states the Backups menu marks
+
+
 def late(db, now=None):
     """Whether off-site copies want an admin's look (late, or failed); False while off."""
-    return status(db, now)["state"] in ("late", "failed")
+    return status(db, now)["state"] in LATE_STATES
 
 
 def copies(db):

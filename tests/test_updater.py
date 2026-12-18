@@ -1835,6 +1835,66 @@ class Pauses(unittest.TestCase):
             offsite_jobs._turn()
         ran.assert_called_once_with(rid)
 
+    def test_an_off_site_run_under_way_goes_back_to_the_queue(self):   # (off-site 4, Q5 a)
+        """An upload under way when the freeze begins stops between parts (its multipart upload aborted) and goes back
+        to the queue: no failure, no message, no try counted; sent at the first look after the thaw."""
+        from server import backup, offsite, offsite_jobs, offsite_s3, updater
+        from tests import fakes3
+        fake = fakes3.FakeS3()
+        fake.start()
+        self.addCleanup(fake.stop)
+        keys = [k for k in settings.SETTINGS if k.startswith("offsite.")]
+
+        def tidy():
+            settings.clear(self.db, keys, "install")
+            settings.forget_saved()
+            for k in (offsite.SECRET_META, offsite.RECOVERY_META, offsite.KEYS_META, offsite.UID_META, offsite.LOCK_META):
+                dbm.meta_set(self.db, k, None)
+            for t in ("offsite_runs", "offsite_copies"):
+                self.db.execute(f"DELETE FROM {t}")
+            self.db.execute("DELETE FROM activity WHERE action LIKE 'offsite.%'")
+            for p in backup.list_backups():
+                os.remove(p)
+        self.addCleanup(tidy)
+        for k, v in {"kind": "s3", "endpoint": fake.url, "region": fakes3.REGION, "bucket": fakes3.BUCKET,
+                     "prefix": "sanguity", "addressing": "path", "check": "off"}.items():
+            settings.put(self.db, "offsite." + k, v)
+        settings.forget_saved()
+        offsite.set_storage_secret(self.db, {"access_key_id": fakes3.ACCESS_KEY_ID, "secret": fakes3.SECRET})
+        offsite.set_recovery_entropy(self.db, bytes(range(16)))
+        backup.create(config.BACKUP_DIR)
+
+        def freeze_after_part_1(fake, bucket, key, query):
+            if query.get("partNumber") == "1":
+                db = dbm.connect()
+                try:
+                    updater.freeze(db, R, "9.0.1")
+                finally:
+                    db.close()
+        fake.on_put = freeze_after_part_1
+        rid = offsite_jobs.submit(self.db, "upload", actor="zq7 fictional admin")
+        retry = offsite_jobs._retry_at(self.db)
+        with (mock.patch.object(offsite_s3, "PART", 4 << 10),   # weakened: 16 MB parts are too slow for a unit test; the logic is the same
+              mock.patch.object(offsite_s3, "SINGLE_MOST", 8 << 10)):   # weakened: as PART
+            offsite_jobs._turn()
+            self.assertIsNotNone(updater.frozen())
+            r = self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone()
+            self.assertEqual((r["state"], r["stage"], r["message"], r["started"], r["done"], r["total"], r["finished"]),
+                             ("queued", None, None, None, None, None, None))
+            self.assertEqual(len(fake.seen("PUT", "part")), 1, "stopped after the first part")
+            self.assertEqual(len(fake.seen("DELETE", "abort")), 1, "the multipart upload aborted")
+            self.assertEqual(fake.uploads, {})
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM activity WHERE action='offsite.fail'").fetchone()[0], 0)
+            self.assertEqual(offsite_jobs._retry_at(self.db), retry)
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM offsite_runs").fetchone()[0], 1, "nothing else ran")
+            fake.on_put = None
+            updater.thaw(self.db)
+            offsite_jobs._turn()
+        r = self.db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone()
+        self.assertEqual((r["state"], r["message"]), ("done", None))
+        name = os.path.basename(backup.list_backups()[-1])
+        self.assertIn(f"sanguity/{name}.sge", fake.keys())
+
     def test_an_update_check_under_way_is_waited_for(self):   # (review M9) its write of what it found, counted
         from server import updater, updates
         install(self.db, "updates.check", True)

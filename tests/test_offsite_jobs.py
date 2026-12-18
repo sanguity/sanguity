@@ -1608,6 +1608,32 @@ class Status(Base):
         self.assertNotIn("offsite", " ".join(activity.PROFILE_ACTIONS))
 
 
+class Paused(Base):
+    """(slice 4, Q5 a) While an update's freeze is on, the page says so (view's paused) and a run stops between parts
+    (tests/test_updater.py Pauses has the run that goes back to the queue)."""
+
+    def test_status_says_paused(self):
+        from server import updater
+        self.addCleanup(updater.thaw, self.db)
+        self.assertIs(offsite_jobs.view(self.db)["paused"], False)
+        self.assertIs(offsite_jobs._should_stop(), False)
+        updater.freeze(self.db, "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b", "9.0.1")
+        v = offsite_jobs.view(self.db)
+        self.assertEqual((v["paused"], v["paused_said"]), (True, "Paused while Sanguity updates: what's waiting is sent "
+                                                                 "after the update."))
+        self.assertIs(offsite_jobs._should_stop(), True)
+        updater.thaw(self.db)
+        self.assertIs(offsite_jobs.view(self.db)["paused"], False)
+
+    def test_a_stop_while_not_frozen_still_fails(self):
+        self.backups(D1)
+        configure(self.db, self.fake)
+        offsite_jobs._stop.set()
+        self.addCleanup(offsite_jobs._stop.clear)
+        r = self.ask("upload")
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.S3Error.STOPPED))
+
+
 class Manage(Base):
     """python -m server.manage offsite status|send|list|check NAME|fetch NAME: in its own process while the app is
     stopped; while it runs, asked of the app's thread and waited for."""
