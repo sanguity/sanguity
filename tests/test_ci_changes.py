@@ -876,5 +876,6 @@ class StoresJob(unittest.TestCase):
         self.assertIn(dry, run.splitlines(), "the dry run is release.yml's stores command, only its inputs made up")
         self.assertFalse(re.search(r"\b(push|gh release|docker login)\b", run), "a dry run: nothing pushed or attached")
 
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
