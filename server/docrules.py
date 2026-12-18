@@ -7,9 +7,9 @@ words once (lower case, whitespace folded, whole words), each rule a set lookup 
 them, linear in the text (#1221 item 11). A rule only ever files a document: tags, a Kind, a From; nothing of what a
 document says is read for anything else, and none of it is ever logged.
 """
-import json, logging, re
+import itertools, json, logging, re
 
-from . import crypto, db as dbm, doccat, documents, records
+from . import clock, crypto, db as dbm, doccat, documents, edits, records
 
 log = logging.getLogger("sanguity.docrules")
 
@@ -326,3 +326,92 @@ def delete(db, pid, rid):
     _one(db, pid, rid)
     db.execute("DELETE FROM doc_rules WHERE id=? AND profile_id=?", (rid, pid))
     records._bump(db, pid)
+
+
+# ---------------------------------------------------------------- the background run, on the OCR thread (Task 6)
+
+_BY_HAND = "(SELECT id FROM imports WHERE origin = 'manual' AND format = 'documents')"   # an Add's (doc_add.FORMAT)
+
+
+def step(db):
+    """One turn of the background run (ocr._turn, after doc_sha.step): first every due document of a profile with
+    no rules that wasn't added on Documents marked done (nothing to run), then at most BATCH due ones run: one never
+    run (rules_run 0), or one run on its name whose text is settled now (read, none, failed, a type never read, or
+    no Tesseract). Per profile: its listing (records.document_list) and rules read first, then each row read and
+    written in one transaction (doccat.put, by nobody, one revision move). A document added on Documents, in the
+    Inbox, whose text was found and that has no "suggest" yet gets docsuggest's. Returns whether more are due."""
+    from . import ocr
+    if not db.execute("SELECT 1 FROM documents WHERE rules_run < 2 LIMIT 1").fetchone():
+        return False   # (the partial index: no write, no lock, on a turn with nothing due)
+    db.execute(f"""UPDATE documents SET rules_run = 2 WHERE rules_run < 2
+                   AND profile_id NOT IN (SELECT profile_id FROM doc_rules)
+                   AND (import_id IS NULL OR import_id NOT IN {_BY_HAND})""")
+    off = 0 if ocr.available() else 1
+    due = db.execute(f"""SELECT d.id, d.profile_id, d.ext, d.import_id IN {_BY_HAND} AS by_hand, t.state, t.tries
+                         FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+                         WHERE d.rules_run < 2 AND (d.rules_run = 0 OR ? OR d.ext NOT IN ({ocr._TYPES_SQL})
+                               OR t.state IN ('found', 'none', 'failed') OR (t.state = 'reading' AND t.tries >= ?))
+                         ORDER BY d.rowid LIMIT ?""", (off, *ocr.TYPES, ocr.TRIES, BATCH + 1)).fetchall()
+    for pid, docs in itertools.groupby(sorted(due[:BATCH], key=lambda r: r["profile_id"]), key=lambda r: r["profile_id"]):
+        _profile(db, pid, list(docs))
+    return len(due) > BATCH
+
+
+def _profile(db, pid, docs):
+    """step's run of the profile's due documents (docs: step's rows). Read first, outside the transaction: the profile's
+    listing (records.document_list: each document's first record and its title, the "file name" a rule looks at, Owner
+    question 7), its rules and tags, the text of each whose text is settled and found, and, only when a document added
+    on Documents with text is among them, the names its records give (docsuggest.names_of). Then, in one transaction,
+    each document's row read again (what a person changed meanwhile is theirs), run (run) and written when it changed,
+    and its rules_run: 2, or 1 while its text is still to be read. A document gone from the listing, or whose record
+    won't read, is marked 2. An error is logged where it happened, never its message (ocr's log, main.QuietTracebacks),
+    and the batch is marked 2, so a broken document never runs again (Ruling 6)."""
+    from . import docsuggest, ocr
+    ids = [d["id"] for d in docs]
+    try:
+        rules, known = load(db, pid), _known(db, pid)
+        listed = (records.document_list(db, pid) or (None, {}))[1]
+        settled = {d["id"]: ocr.text_state(d["ext"], d["state"], d["tries"]) != "waiting" for d in docs}
+        found = [d["id"] for d in docs if settled[d["id"]] and d["state"] == "found"]
+        texts = {r["doc_id"]: crypto.dec(r["body"]) or "" for r in db.execute(
+            f"SELECT doc_id, body FROM document_text WHERE state='found' AND doc_id IN ({','.join('?' * len(found))})", found)} \
+            if found else {}
+        plan = []
+        for d in docs:
+            x = listed.get(d["id"]) or {}
+            if not x.get("events"):
+                continue
+            try:
+                key = edits.key_of(edits._event(db, pid, min(x["events"])))
+            except edits.EditError:
+                continue
+            plan.append((d, key, x))
+        names = []
+        if any(d["by_hand"] and d["id"] in texts for d, _, _ in plan):
+            page = records.page(db, pid)
+            names = docsuggest.names_of(json.loads(page[0])) if page else []
+        today = clock.today()
+        with dbm.transaction(db):
+            wrote = False
+            for d, key, x in plan:
+                if not db.execute("SELECT 1 FROM documents WHERE id=?", (d["id"],)).fetchone():
+                    continue   # (deleted meanwhile)
+                have = doccat.row(db, pid, key)
+                body = have["body"] if have else {}
+                text = texts.get(d["id"])
+                out, _ = run(rules, body, prepared(x.get("title") or "", text), known)
+                if d["by_hand"] and text is not None and out.get("filed") is False and "suggest" not in out:
+                    got = docsuggest.suggest(text, names, today, {"title": x.get("title"), "date": x.get("t"), "from": out.get("from")})
+                    if got:
+                        out["suggest"] = got
+                if out != body:
+                    doccat.put(db, pid, key, out, None, bump=False)
+                    wrote = True
+            ran = {d["id"] for d, _, _ in plan}
+            db.executemany("UPDATE documents SET rules_run=? WHERE id=?",
+                           [(2 if settled[i] or i not in ran else 1, i) for i in ids])
+            if wrote:
+                records._bump(db, pid)
+    except Exception:
+        log.exception("document rules")   # where, never the message (main.QuietTracebacks): no document's words
+        db.executemany("UPDATE documents SET rules_run=2 WHERE id=?", [(i,) for i in ids])

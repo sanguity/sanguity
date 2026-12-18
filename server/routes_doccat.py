@@ -1,7 +1,9 @@
 """The documents' catalogue (documents 3, #1401; doccat.py). The route:
 
   PUT    /api/profiles/{pid}/documents/{doc}/details    editors and up: a document's Details, any of {title, date, kind,
-                                                        keyKind, from, tags, note, kept, filed}. Title and Date are
+                                                        keyKind, from, tags, note, kept, filed, suggest}; suggest: false
+                                                        (Not these alone: the document's suggestions put away, neither
+                                                        filed nor logged; with others, Use these). Title and Date are
                                                         corrections of the document's first record (edits.py, logged as
                                                         an edit is); the rest its catalogue row, changed only in the keys
                                                         sent (a key sent as null or "" removes it) and filed; refused in
@@ -84,6 +86,7 @@ class Details(BaseModel):
     filed: Optional[Literal[True]] = None
     title: Optional[constr(max_length=300)] = None
     date: Optional[constr(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None
+    suggest: Optional[Literal[False]] = None   # (documents 4) the suggestions from its text put away: Use these, Not these
 
 
 def _clock(db, pid, e):
@@ -103,6 +106,7 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
     title, date = sent.pop("title", None), sent.pop("date", None)
     if not sent and title is None and date is None:
         raise HTTPException(400, "There's nothing to change.")
+    quiet = sent == {"suggest": False} and title is None and date is None   # (documents 4) Not these: neither filed nor logged
     try:
         with dbm.transaction(db):
             e = doccat.first_event(db, pid, doc)
@@ -113,8 +117,9 @@ def details(pid: int, doc: str, body: Details, request: Request, s=Depends(user)
             if date is not None:
                 edits.add(db, pid, s["id"], "date", e["id"], t=date + _clock(db, pid, e))
                 activity.log(db, "edit", s, pid, {"action": "date", "title": e.get("title")}, ip)
-            doccat.change(db, pid, edits.key_of(e), lambda was: {**sent, "filed": True}, s["id"])
-            activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, ip)
+            doccat.change(db, pid, edits.key_of(e), (lambda was: sent) if quiet else (lambda was: {**sent, "filed": True}), s["id"])
+            if not quiet:
+                activity.log(db, "documents", s, pid, {"change": "details", "count": 1}, ip)
     except doccat.CatalogError as x:
         raise HTTPException(404 if isinstance(x, doccat.NotFound) else 400, str(x)) from None
     except edits.EditError as x:

@@ -1,7 +1,10 @@
 """Text recognition for scanned documents (#1129): the words of a scanned letter or report, read on this server by
 Tesseract, so the Timeline's search and the command palette's find the document. Nothing leaves the machine. The
-text kept is for finding a document only: it is never read for lab values or anything else, and never shown as the
-document's data (the drawer has it behind "Text found by text recognition", drawer.js). When a person asks for a
+text kept is for finding a document, and for filing it (documents 4, #1402): the words a profile's document rules look
+for, and, for a document added on Documents, a date, From and title suggested in its Inbox row, used only when a person
+chooses Use these and kept only in its catalogue row, encrypted (docrules.py, docsuggest.py). It is never read for lab
+values or anything else, and never shown as the document's data (the drawer has it behind "Text found by text
+recognition", drawer.js). When a person asks for a
 document's lab results, layout() reads its file again, with each line's place on the page, and keeps nothing.
 
 What's read: a document of a type in TYPES, a PDF or a picture. A PDF page with text of its own (a text layer) is
@@ -14,7 +17,7 @@ document are read: what's left out is said.
 
 When: a document added (profiles.index_documents wakes the thread once its import is saved), and every document there
 was before, one at a time in the background (the pass: newest first, its progress in General → Text recognition,
-status()). A row in document_text (schema 58) is a document read, or being read: a stop in the middle reads it again
+status()); and the rules and suggestions due, a batch a turn (docrules.step). A row in document_text (schema 58) is a document read, or being read: a stop in the middle reads it again
 at the next start, and one whose reading was begun TRIES times is marked failed, never tried again. One where no
 text is found (a photo, a blank page) is marked so, and not read again either.
 
@@ -40,7 +43,7 @@ English. Each run gets a folder of its own in the temporary folder with links to
 """
 import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse
 
-from . import config, crypto, db as dbm, doc_sha, net, ocr_lines, records, settings
+from . import config, crypto, db as dbm, doc_sha, docrules, net, ocr_lines, records, settings
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -638,16 +641,22 @@ def wake():
 
 def _turn(db):
     """One turn of the thread: the next document read, when Tesseract is here; then, on every install, Tesseract or
-    not, one older document's keyed hash worked out (doc_sha.step, documents 2, #1400). Returns how long to wait before
-    the next turn: 0 when a document was read, 1.0 when only a hash was (a document a second), TICK when neither. A
-    hash that fails is logged and never changes the reading's wait."""
+    not, one older document's keyed hash worked out (doc_sha.step, documents 2, #1400), then the document rules and
+    suggestions due (docrules.step, documents 4, #1402), 1.0 while more are due. Returns how long to wait before the
+    next turn: 0 when a document was read, 1.0 when only a hash was (a document a second) or more rules are due, TICK
+    when neither. A hash or a rules' run that fails is logged and never changes the reading's wait."""
     read = step(db) if available() else False
     try:
         hashed = doc_sha.step(db)
     except Exception:
         log.exception("document hashes")
         hashed = False
-    return 0 if read else 1.0 if hashed else TICK
+    try:
+        more = docrules.step(db)
+    except Exception:
+        log.exception("document rules")   # where, never the message (main.QuietTracebacks): no document's words
+        more = False
+    return 0 if read else 1.0 if hashed or more else TICK
 
 
 def _loop():
