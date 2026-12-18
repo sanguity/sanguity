@@ -64,7 +64,10 @@ Profile events (profile_id set), readable by the profile's owners:
                 "taking.stop" | "taking.again" | "taking.back"}: a medication of the profile's own added, put back,
                 changed or deleted, or one of the records' changed, put back as listed, hidden or shown again
                 (medications.py, #1091; never which medication); either marked stopped, started again, or that undone
-                (#1161)
+                (#1161); {"change": "supply.usual" | "supply.lead" | "supply.remind.on" | "supply.remind.off" |
+                "supply.uncounted" | "supply.counted" | "supply.count.add" | "supply.count.delete"}: a medication's
+                supply numbers set, one entry for each part changed, or a count of what's left noted or removed
+                (routes_meds.py, refill running low #1667; never the medication, an amount or a day)
   family        {"change": "add" | "back" | "change" | "delete" | "hide" | "show"}: a family history entry of the
                 profile's own added, put back, changed or deleted, or one of the records' hidden or shown again
                 (family.py, #1134; never the relative or a condition)

@@ -7,7 +7,7 @@ same, each kind in exactly one. Fictional people only.
 
   python3 tests/test_activity_words.py
 """
-import os, shutil, sys, tempfile, unittest
+import os, re, shutil, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-activity-words-test-")
@@ -91,6 +91,18 @@ class Words(unittest.TestCase):
             "set a medication reminder", "paused a medication reminder", "removed a medication reminder",
             "added a medication", "hid a medication of the records", "marked a medication stopped",
             "undid marking a medication stopped or started", "changed a medication"])
+
+    def test_a_medications_supply_entries(self):   # refill running low (#1667, refill 4): which part changed, never the medication
+        m = lambda change: {"action": "medication", "detail": {"change": change}}   # noqa: E731
+        said = words([m("supply.usual"), m("supply.lead"), m("supply.remind.on"), m("supply.remind.off"), m("supply.uncounted"),
+                      m("supply.counted"), m("supply.count.add"), m("supply.count.delete")])
+        self.assertEqual(said, [
+            "changed a medication's usual supply", "changed when a medication's supply is said to be running low",
+            "turned on Remind me for a medication's supply", "turned off Remind me for a medication's supply",
+            "chose not to count a medication's supply", "chose to count a medication's supply again",
+            "noted how much of a medication is left", "removed a note of how much of a medication was left"])
+        bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+        self.assertEqual([w for w in said if bad.search(w)], [])
 
     def test_documents_added_or_deleted(self):   # documents 2 (#1400): counts only, never a title
         d = lambda **x: {"action": "documents", "detail": x}

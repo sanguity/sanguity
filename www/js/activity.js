@@ -31,7 +31,8 @@ const WHAT = {
   // family history (#1134), never who or what
   family: d => ({add: "added a family history entry", back: "put back a family history entry", change: "changed a family history entry",
     delete: "removed a family history entry", hide: "hid a family history entry of the records", show: "showed a family history entry of the records again"}[d.change] || "changed the family history"),
-  // a medication's reminders, its doses and the medications of its own or the records' (#162, #235, #1091, #1161; words #1687),
+  // a medication's reminders, its doses, the medications of its own or the records' and its supply numbers (#162, #235, #1091, #1161,
+  // refill running low #1667; words #1687),
   // never which medication: the log doesn't keep it
   medication: d => ({"reminder.add": "set a medication reminder", "reminder.change": "changed a medication reminder",
     "reminder.on": "turned on a medication reminder", "reminder.off": "turned off a medication reminder",
@@ -42,7 +43,11 @@ const WHAT = {
     "listed.change": "changed a medication of the records", "listed.back": "put a medication of the records back as listed",
     "listed.hide": "hid a medication of the records", "listed.show": "showed a medication of the records again",
     "taking.stop": "marked a medication stopped", "taking.again": "marked a medication as taken again",
-    "taking.back": "undid marking a medication stopped or started"})[d.change] || "changed a medication",
+    "taking.back": "undid marking a medication stopped or started",
+    "supply.usual": "changed a medication's usual supply", "supply.lead": "changed when a medication's supply is said to be running low",
+    "supply.remind.on": "turned on Remind me for a medication's supply", "supply.remind.off": "turned off Remind me for a medication's supply",
+    "supply.uncounted": "chose not to count a medication's supply", "supply.counted": "chose to count a medication's supply again",
+    "supply.count.add": "noted how much of a medication is left", "supply.count.delete": "removed a note of how much of a medication was left"})[d.change] || "changed a medication",
   // a lab name match of the profile's own (#1097), never its names
   labmap: d => ({add: "matched a lab name to a test", keep: "kept a lab name as its own test", change: "changed a lab name match", check: "kept a lab name match to check",
     remove: "removed a lab name match", undo: "undid a change to a lab name match"}[d.change] || "changed a lab name match") + (d.moved ? `, moving ${d.moved} saved result${d.moved === 1 ? "" : "s"}` : ""),
