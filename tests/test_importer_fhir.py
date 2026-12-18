@@ -205,6 +205,11 @@ class Bundle(Shape, unittest.TestCase):
         self.assertEqual(m["title"], "Atorvastatin 20 mg tablet")
         self.assertEqual(self.data["details"][m["id"]]["instructions"], "Take 1 tablet by mouth daily")
 
+    def test_a_conditions_code_is_kept(self):
+        probs = {p["name"]: p for p in self.data["problems"]}
+        self.assertEqual((probs["Hyperlipidemia"]["code"], probs["Hyperlipidemia"]["system"]), ("55822004", "SNOMED CT"))   # (#1831) as C-CDA's keep theirs
+        self.assertNotIn("code", probs["Pneumonia"])   # text only
+
     def test_imaging_and_documents(self):
         (x,) = by_kind(self.data, "imaging")
         self.assertIn("pneumonia", self.data["details"][x["id"]]["report"][0][1])
@@ -410,6 +415,35 @@ class PortalEverything(Shape, unittest.TestCase):
         self.assertEqual(keys(again), keys(self.data))
         ks = [e["key"] for e in self.data["events"]]
         self.assertEqual(len(ks), len(set(ks)))
+
+
+class ConditionCodes(unittest.TestCase):
+    """(#1831) A Condition keeps one code, as C-CDA's problems keep theirs, for the condition presets to read first:
+    ICD-10-CM's, else WHO ICD-10's, else SNOMED CT's; another system's, or none, keeps none."""
+
+    def test_icd_10_cm_first_then_icd_10_then_snomed_ct(self):
+        imo = {"system": "http://www.imohealth.com/codes", "code": "123"}
+        codes = {"c1": {"coding": [imo, {"system": "http://snomed.info/sct", "code": "44054006"},
+                                   {"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "E11.9"}], "text": "Type 2 diabetes (fictional)"},
+                 "c2": {"coding": [{"system": "http://snomed.info/sct/", "code": "38341003"}], "text": "Hypertension (fictional)"},
+                 "c3": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10", "code": "J45"}], "text": "Asthma (fictional)"},
+                 "c4": {"coding": [imo], "text": "Something coded elsewhere (fictional)"},
+                 "c5": {"text": "Typed in (fictional)"},
+                 "c6": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "  "}, {"system": "http://snomed.info/sct", "code": "84114007"}],
+                        "text": "Heart failure (fictional)"},
+                 "c7": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": ["E11"]}, {"system": ["x"], "code": "1"}, "E11", None],
+                        "text": "Odd codings (fictional)"}}
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Bundle", "type": "collection", "entry": [
+                {"resource": {"resourceType": "Condition", "id": i, "clinicalStatus": {"coding": [{"code": "active"}]}, "code": cc}}
+                for i, cc in codes.items()]}, f)
+        got = {p["name"]: (p.get("code"), p.get("system")) for p in fhir.parse({"b.json": os.path.join(tmp, "b.json")})["data"]["problems"]}
+        self.assertEqual(got, {"Type 2 diabetes (fictional)": ("E11.9", "ICD-10-CM"), "Hypertension (fictional)": ("38341003", "SNOMED CT"),
+                               "Asthma (fictional)": ("J45", "ICD-10"), "Something coded elsewhere (fictional)": (None, None),
+                               "Typed in (fictional)": (None, None), "Heart failure (fictional)": ("84114007", "SNOMED CT"),
+                               "Odd codings (fictional)": (None, None)})
 
 
 class HealthCard(unittest.TestCase):
