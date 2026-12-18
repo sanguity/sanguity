@@ -350,6 +350,7 @@ async function recordsDraw(data) {
   applyTabs(CFG.tabs);
   applyTheme(CFG.theme, CFG.inRange, CFG.tone, CFG.textSize);   // this user's default theme (#45), unless this browser has its own (the light/dark toggle), and In-range results (#1108), the tone (#1316) and the text size (#1688)
   const seen = ltSeenLoad();   // what's new to this account on Latest (latest.js, #1259), alongside the rest
+  const news = newsLoad();   // what others' imports brought since this account's Done (news.js, #1670), alongside the rest
   const workouts = hAsk(data);   // the visits the workout rules count (health.js, #1468), so Body is drawn once, with them
   // optional: watch data from the Health Connect receiver
   try {
@@ -361,6 +362,7 @@ async function recordsDraw(data) {
   if (RANGES_USED) for (const n of document.querySelectorAll(".range-note")) n.textContent += RANGE_NOTE_SETTINGS;
   await cycleLoad();   // cycle tracking, only when turned on and for owners and editors (cycle.js, #183)
   await seen;
+  await news;
   await workouts;
   storeSpan();
   // when the records were built from their imports, and the watch's last sync: not the build's own name (a file's,

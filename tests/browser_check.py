@@ -5242,6 +5242,140 @@ def appeals_check(browser, base, cookies, check):
     return errs
 
 
+def news_card_check(browser, base, cookies, check):
+    """(#1670, whats-new 2) What's new on the Overview. As the owner whose cookies are given (A), on a profile of A's own:
+    Hemoglobin typed in, a viewer (B) given access by Sharing, then five results typed in, one in g/L beside the g/dL,
+    one with no range but a range from settings, one flagged "A" with no range. A sees no card (their own imports) and
+    /news is asked for once, after /data. B's card after the headline, before the two columns: the import since B was
+    given access, what it brought, the four flagged results each as Labs' Latest says it, the range note, the About
+    words, no word of meaning, axe; the keyboard through the ⓘ, Done and the links, See them on Labs opening Latest.
+    (Task 4: a phone's first 3. Task 5: Done failing and done, the GET failing.) Everything it made goes in finally.
+    Returns script errors."""
+    import json as json2
+    from server import db as dbm2, security as sec2
+    NAME, V, VPW = "News card 1670 (fictional)", "news1670v", "news viewer passphrase 1670"
+    errs, warns, made = [], [], {"pid": None, "uid": None}
+    sdb = dbm2.connect()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    today = check_today()
+    d1, d30 = (today - dt1751.timedelta(days=1)).isoformat(), (today - dt1751.timedelta(days=30)).isoformat()
+    send = """([path, body, method]) => fetch(path, {method: method || 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    ROWS = """() => [...document.querySelectorAll('#ovNews .news-row')].map(r => [r.dataset.lab, r.querySelector('.val').textContent,
+        r.querySelector('.st')?.textContent ?? null, r.querySelector('.r').textContent, r.querySelector('.orig')?.textContent ?? null])"""
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        st, j = js(send, ["api/profiles", {"name": NAME}, None])
+        made["pid"] = pid = j["id"]
+        st1, j1 = js(send, [f"api/profiles/{pid}/manual", {"save": True, "rows": [
+            {"date": d30, "time": "08:00", "test": "Hemoglobin", "value": "13.9", "unit": "g/dL", "range": "12.0-15.5"}]}, None])
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec2.hash_password(VPW))).lastrowid
+        sdb.commit()
+        shared = js(send, [f"api/profiles/{pid}/members", {"username": V, "role": "viewer"}, "PUT"])[0]   # (whats_new.start: B at import 1)
+        st2, j2 = js(send, [f"api/profiles/{pid}/manual", {"save": True, "rows": [
+            {"date": d1, "time": "08:00", "test": "Hemoglobin", "value": "109", "unit": "g/L", "range": "120-155"},
+            {"date": d1, "time": "08:00", "test": "Platelets", "value": "455", "unit": "K/uL", "range": "150-450"},
+            {"date": d1, "time": "08:00", "test": "Vitamin D", "value": "18", "unit": "ng/mL"},
+            {"date": d1, "time": "08:00", "test": "Sodium", "value": "140", "unit": "mmol/L", "range": "135-145"},
+            {"date": d1, "time": "08:00", "test": "C-Reactive Protein", "value": "4", "unit": "mg/L", "flag": "A"}]}, None])
+        imp1, imp2 = j1["import_id"], j2["import_id"]
+        # the names the save stored: the lab list's for those it knows (lab-aliases.json: "CRP", "Platelet Count"), read back
+        names = js(f"fetch('api/profiles/{pid}/data').then(r => r.json()).then(d => d.labs.map(s => s.name))")
+        crp, plt, vit = ([n for n in names if any(k in n.lower() for k in keys)] for keys in (("crp", "c-reactive"), ("platelet",), ("vitamin d",)))
+        ranged = js(send, [f"api/profiles/{pid}/settings/ranges.overrides", {"value": [{"lab": vit[0], "unit": "ng/mL", "sex": "any", "low": 30, "high": 100}]}, "PUT"])[0] if vit else None
+        check("What's new (#1670): its fixture, a profile of A's: Hemoglobin typed in, a viewer given access by Sharing, five results "
+              "typed in after, a range from settings for the one with none",
+              [st, st1, shared, st2, ranged, len(crp), len(plt), len(vit)] == [200, 200, 200, 200, 200, 1, 1, 1] and imp2 > imp1,
+              [st, st1, shared, st2, ranged, names])
+        # ---- A: their own imports aren't news; /news asked for once, after /data has answered
+        seen = []
+        pg.on("request", lambda r: seen.append("ask") if re.search(rf"/api/profiles/{pid}/news$", r.url) else None)
+        pg.on("requestfinished", lambda r: seen.append("data") if re.search(rf"/api/profiles/{pid}/data(\?|$)", r.url) else None)
+        pg.goto("about:blank")
+        pg.goto(base + f"/?profile={pid}#overview")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
+        asked, card_a = list(seen), js("!!document.getElementById('ovNews')")
+        mine = js(f"fetch('api/profiles/{pid}/news').then(r => r.json()).then(j => j.imports.length)")
+        check("…A, who typed both in, sees no card and has nothing new; the page asks once, after the records have answered",
+              not card_a and mine == 0 and asked.count("ask") == 1 and "data" in asked and asked.index("data") < asked.index("ask"), [card_a, mine, asked])
+        # ---- B: the card
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.on("console", lambda m: warns.append(m.text) if m.type == "warning" else None)
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+
+        def overview():   # the page loaded anew (the news read again)
+            vp.goto("about:blank")
+            vp.goto(base + f"/?profile={pid}#overview")
+            vp.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
+        overview()
+        vp.wait_for_selector("#ovNews", timeout=10000)
+        card = vp.evaluate("""d1 => { const c = document.getElementById('ovNews');
+          return [c.parentElement.id, c.nextElementSibling?.id, c.querySelector('h2').textContent, c.querySelector('#newsImports').textContent,
+            c.querySelector('#newsCounts').textContent, c.querySelector('#newsFlagsH').textContent,
+            ovShortD(NEWS.reply.since.at * 1000), ovShortD(NEWS.reply.imports[0].at * 1000), ovShortD(Date.now()), ovShortD(dayTs(d1)),
+            c.querySelector('.news-note').textContent === RANGE_NOTE + RANGE_NOTE_SETTINGS, c.querySelectorAll('.range-note').length,
+            NEWS.reply.imports.map(i => i.id), !!c.querySelector('#newsDone')]; }""", d1)
+        S, D, T, D1 = card[6:10]
+        check("…B's card after the headline, before the two columns: the import since B was given access, by whom, what it brought "
+              "and how many are flagged; the range note with the settings line; Done for a viewer too",
+              card[:6] == ["view-overview", "ovGrid", "What's new since you last looked", f"1 import since {S}: Typed in (by {USER}, {D})",
+                           f"5 lab results · records of {D1}", "4 results outside their reference range or flagged on their report"]
+              and D == T and card[10:] == [True, 0, [imp2], True], card)
+        rows = vp.evaluate(ROWS)
+        check("…the four flagged results, by name: a converted value with what was reported, ▲ ▼ ◆ with words, a range from settings "
+              "labelled, none on its report",
+              [r[0] for r in rows] == [crp[0], "Hemoglobin", plt[0], vit[0]]
+              and rows[1][1:3] == ["10.9 g/dL", "▼ Low"] and rows[1][4] == ", Reported 109 g/L, ref 120–155"
+              and rows[2][2] == "▲ High" and rows[0][2:4] == ["◆ Flagged", "no range on its report"]
+              and rows[3][2] == "▼ Low" and "(range from settings)" in rows[3][3], rows)
+        words = vp.evaluate("document.getElementById('ovNews').textContent.toLowerCase()")
+        meaning = [w for w in ("abnormal", "normal", "concerning", "improv", "worse", "good", "bad") if w in words]
+        serious, _ = axe_check(vp, "What's new card (#1670)")
+        check("…no word of meaning in it or its About words (design §6), and axe finds nothing serious", not meaning and not serious, [meaning, serious])
+        # ---- the keyboard: from its heading to the ⓘ, Done, the two links; See them on Labs opens Latest, each row as there
+        vp.evaluate("(h => { h.tabIndex = -1; h.focus(); })(document.querySelector('#ovNews h2'))")
+        order = []
+        for _ in range(4):
+            vp.keyboard.press("Tab")
+            order.append(vp.evaluate("(a => a.closest('.menu.info') ? a.getAttribute('aria-label') : a.id)(document.activeElement)"))
+        check("…the keyboard goes from its heading to its ⓘ, Done, See them on Labs and See them on the timeline",
+              order == ["About What's new since you last looked", "newsDone", "newsLabs", "newsTimeline"], order)
+        vp.keyboard.press("Shift+Tab")
+        vp.keyboard.press("Enter")
+        vp.wait_for_function("state.tab === 'labs' && state.labsView === 'latest' && !!document.querySelector('#labsLatest .lt-row')", timeout=10000)
+        latest = vp.evaluate("""names => names.map(n => [...document.querySelectorAll('#labsLatest .lt-row')].find(r => r.dataset.lab === n))
+          .map(r => r && [r.dataset.lab, r.querySelector('.val').textContent, r.querySelector('.st')?.textContent ?? null, r.querySelector('.r').textContent,
+            r.querySelector('.lt-orig')?.textContent ?? null])""", [r[0] for r in rows])
+        check("…See them on Labs opens Labs' Latest, where each of the four reads as on the card: its value and unit, flag, range and what was reported",
+              latest == rows, [latest, rows])
+        # (Task 4: the phone) (Task 5: Done failing, Done, the GET failing)
+    finally:
+        try:
+            if made["pid"]:
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json2.dumps(NAME)}}})}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -20655,6 +20789,8 @@ def main():
             check("…and no script fails in prep_export_check (#1668)", not errs1668x, errs1668x)
             errs1673 = appeals_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 1b)
             check("…and no script fails in appeals_check (#1673)", not errs1673, errs1673)
+            errs1670 = news_card_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1670, whats-new 2)
+            check("…and no script fails in news_card_check (#1670)", not errs1670, errs1670)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile

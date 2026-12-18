@@ -997,7 +997,7 @@ svg text.db-name{fill:var(--ink);font-size:var(--fs-2)}
 .lt-v{display:block}
 .lt-v>.val{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:var(--sp-1);font-size:var(--fs-5);font-weight:var(--fw-semibold);white-space:nowrap;font-variant-numeric:tabular-nums}
 .lt-v>.val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
-.lt-v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' */
+.lt-v.out>.val,#ovNews .v.out>.val{color:var(--crit)}   /* a flagged result's value, as Key labs' (and What's new's, #1670) */
 .lt-v>.st{display:block;margin:0;font-size:var(--fs-1)}
 .lt-row>.v>.lt-day{display:block;font-size:var(--fs-1);color:var(--muted)}   /* the day it was taken and how long ago, with its result (#1694) */
 .lt-row>.lt-orig{grid-area:orig;text-align:right;font-size:var(--fs-1);color:var(--muted)}
@@ -3846,6 +3846,20 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 .apl-form fieldset label{display:inline-flex;align-items:center;gap:var(--sp-1)}
 .apl-form .apl-days{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
 @media (max-width:640px),(pointer:coarse){ .apl-form fieldset label,.apl-form select,.apl-item .btn{min-height:44px} }
+/* What's new (news.js, whats-new 2, #1670): the page's width over the two columns (#ovGrid); its heading row as
+   Medications' cards (Done on its right, the ⓘ beside the heading); each flagged result a row as Latest says it, its
+   value red as Latest's (.lt-v.out, above), its flag in words */
+#ovNews{margin-bottom:var(--sp-5)}
+#ovNews>.ov-card-h{justify-content:flex-start;align-items:center}
+#ovNews>.ov-card-h>.btn{margin-left:auto}
+#ovNews .news-line{margin:var(--sp-1) 0}
+#ovNews h3{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:var(--sp-3) 0 var(--sp-1)}
+#ovNews .news-flags{list-style:none;margin:0;padding:0}
+#ovNews .news-row{overflow-wrap:anywhere}
+#ovNews .news-row>.n{flex:1 1 12em}
+#ovNews .news-row .val small{font-size:var(--fs-2);font-weight:var(--fw-medium);color:var(--muted)}
+#ovNews .news-row>.d{color:var(--muted);font-size:var(--fs-2)}
+#ovNews .news-msg:empty{display:none}
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}

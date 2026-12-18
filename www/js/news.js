@@ -56,3 +56,69 @@ const newsFlagHead = (flags, more = 0) => { const n = flags.length + more;
   return `${newsN(n, ["result", "results"])} ${flaggedWords(flags, n === 1 ? "its" : "their")}`; };
 const newsMoreLine = n => `${n} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
 const newsAllWords = (n, all) => all ? `Show the first ${NEWS_PHONE}` : `Show all ${n}`;
+
+let NEWS = null;   // {pid, reply (GET …/news's), done (Done said: no card till the page loads again), all (Show all, on a phone)}
+/* GET …/news, beside Latest's own (app.js recordsDraw, after /data has answered: slice 1 reads the records it filled);
+   not offline (nothing of it is kept). A failure is no card, and a line in the console with its status only */
+async function newsLoad() {
+  NEWS = null;
+  if (!PROFILE || (typeof OFFLINE !== "undefined" && OFFLINE.on)) return;
+  const pid = PROFILE.id;
+  try {
+    const r = await api(`profiles/${pid}/news`);
+    if (!r.ok) return void console.warn("What's new not shown:", r.status);
+    const reply = await r.json();
+    if (PROFILE?.id === pid) NEWS = {pid, reply, done: false, all: false};
+  } catch (e) { console.warn("What's new not shown:", e?.name || "no answer"); }
+}
+/* a flagged result as the page has it: the lab series (not a watch's) of its name with the result at its time from its
+   import (or a copy of it, same.js p.also), flagged on the page too (ranges.js applyRangeOverrides); null for none */
+function newsPoint(e) {
+  for (const s of SERIES) if (!s.watch && s.name === e.series)
+    for (const p of s.pts) if (p[0] === e.t && (p.imp === e.imp || p.also?.includes(e.imp)) && FLAG_OF(p[4])) return {s, p};
+  return null;
+}
+const newsSep = () => el("span", {class: "vh", text: ", "});
+/* a flagged result's row as Labs' Latest says it (latest.js ltRow): its name, its value and unit (lab-ledger.js
+   labLedgerCells: converted where the person's units or a joined series put it, #1540), its flag with its word, its
+   range as refWords says it ("ref" said, not shown), its day, and what was reported beside a converted one (units.js
+   ucOrig); the server's own words where the page has no such result */
+function newsRow(e) {
+  const got = newsPoint(e), s = got?.s, p = got?.p, f = FLAG_OF(p ? p[4] : e.flag);
+  const val = p ? labLedgerCells(s, p).val : el("span", {class: "val"}, e.value, el("small", {text: unitSaid(e.unit)}));
+  val.insertBefore(document.createTextNode(" "), val.lastChild);
+  const range = p ? (refWords(p) ? `${refWords(p)} ${s.unit}` : null)
+    : e.range ? `${e.range}${e.source === "settings" ? ` (${RANGE_FROM_SETTINGS})` : ""} ${unitSaid(e.unit)}` : null;
+  const orig = p ? ucOrig(s, p) : e.reported || "";
+  return el("li", {class: "ov-row still news-row", "data-lab": e.series},
+    el("span", {class: "n", text: nice(e.series)}), newsSep(),
+    el("span", {class: "v" + (f ? " out" : "")}, val, " ",
+      f ? el("span", {class: "st " + f.cls}, el("span", {"aria-hidden": "true", text: f.mark}), " " + f.word) : null), newsSep(),
+    el("span", {class: "r"}, ...(range ? [el("span", {class: "vh", text: "ref "}), range] : ["no range on its report"])), newsSep(),
+    el("span", {class: "d", text: ovShortD(p ? p.ts : dayTs(e.day))}),
+    orig ? el("span", {class: "orig"}, newsSep(), "Reported " + orig) : null);
+}
+/* the card (overview.js renderOverview: after the headline, which is in the page header, and before the two columns),
+   or null: nothing new, Done said, or not read */
+function ovNews() {
+  const n = NEWS, reply = n?.reply;
+  if (!n || n.done || n.pid !== PROFILE?.id || !reply?.imports?.length) return null;
+  const flagged = reply.flagged || [], more = reply.flagged_more || 0, rows = flagged.map(newsRow), tabs = shownTabs();
+  const settings = flagged.some(e => (newsPoint(e)?.p.rs ?? (e.source === "settings" ? "settings" : "")) === "settings");
+  const links = [rows.length && tabs.includes("labs") ? el("a", {id: "newsLabs", href: "#labs-latest", text: "See them on Labs"}) : null,
+                 tabs.includes("timeline") ? el("a", {id: "newsTimeline", href: "#timeline", text: "See them on the timeline"}) : null].filter(Boolean);
+  const counts = newsCountsLine(reply, d => ovShortD(dayTs(d)));
+  return el("div", {class: "card ov-card" + (n.all ? " news-all" : ""), id: "ovNews"},
+    el("div", {class: "ov-card-h set-hd"}, el("h2", {text: "What's new since you last looked"}),
+      el("button", {class: "btn", type: "button", id: "newsDone", text: "Done", "aria-label": "Done: mark what's new as seen", onclick: newsDone})),
+    aboutWords(...NEWS_ABOUT),
+    el("p", {class: "news-line", id: "newsImports", text: newsImportsLine(reply, t => ovShortD(t * 1000))}),
+    counts ? el("p", {class: "news-line", id: "newsCounts", text: counts}) : null,
+    ...(rows.length ? [el("h3", {id: "newsFlagsH", text: newsFlagHead(flagged.map(e => e.flag), more)}),
+      el("ul", {class: "news-flags", id: "newsFlags", "aria-labelledby": "newsFlagsH"}, ...rows),
+      more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null] : []),
+    links.length ? el("p", {class: "news-go"}, ...links.flatMap((a, i) => [i ? " · " : null, a])) : null,
+    el("p", {class: "news-msg", id: "newsMsg"}),   // what Done's failure says (Task 5)
+    rows.length ? el("p", {class: "hint news-note", text: RANGE_NOTE + (settings ? RANGE_NOTE_SETTINGS : "")}) : null);
+}
+function newsDone() {}   // (Task 5)

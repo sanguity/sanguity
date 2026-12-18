@@ -604,7 +604,8 @@ function renderOverview() {
   const record = el("div", {class: "ov-side ov-side-rec"}, ...present(fu), ...ovRecord());
   if (!noLabs) ovHeadline(lastDraw);
   $("#pageTools").replaceChildren(...(noLabs ? [] : [ovPeriodSeg(lastDraw)]));   // the page's period, in its top bar
-  box.append(...ovStart(), el("div", {class: "ov-grid", id: "ovGrid"}, ...present(today, main, next, record)));
+  // (#1670, whats-new 2) What's new, the page's width, after the headline and before the columns (news.js)
+  box.append(...ovStart(), ...present(typeof ovNews === "function" ? ovNews() : null), el("div", {class: "ov-grid", id: "ovGrid"}, ...present(today, main, next, record)));
   ovOrder();
   if (typeof prepAfterRows === "function") prepAfterRows();   // (#1668, visit-prep 7) Up next's after rows, from the prep kept
 }
