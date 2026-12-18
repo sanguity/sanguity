@@ -2128,6 +2128,32 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
         self.assertEqual((n["here"], n["prep"]), (2, 1))
         got = {i["text"]: i for i in visitprep.preps(DB, b, UID["robin"], T)["general"]["items"]}
         self.assertEqual(got["From A (fictional)?"]["carried_from"], first)
+    def test_past_what_a_profile_keeps_the_rest_is_left_out_shared_first(self):   # (re-review N1)
+        from unittest import mock
+        b = self.profile()
+        _put(b, None, "Here already (fictional)?", created=950)
+        shared = {"appt": None, "items": [{"id": k, "kind": "question", "text": f"Shared {k}?", "by": "robin", "at": 960 + k} for k in range(3)]}
+        own = {"appt_ident": None, "items": [{"id": 9, "kind": "note", "text": "Mine (fictional)", "by": "robin", "at": 990}]}
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [visitprep.from_export(shared)], [visitprep.own_from_export(own)], WHO["robin"], {})
+        self.assertEqual(n, {"prep": 2, "prepOwn": 0, "here": 0, "prepLeft": 1, "prepOwn_room": 1})
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (b,)).fetchone()[0], 3)
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):   # what's here never needs room
+            self.assertEqual(visitprep.restore(DB, b, [visitprep.from_export(shared)], [], None, {})["here"], 2)
+        self.assertEqual(visitprep.ALL_ITEMS_MOST, 2 * 201 * 60)
+
+    def test_two_hundred_appointment_preps_and_the_general_one_load_back(self):   # (review M4)
+        from server import export
+        entries = [{"appt": {"ident": f"upcoming|k{i}", "t": "2027-01-01"}, "items": []} for i in range(visitprep.PREPS_MAX)]
+        entries.append({"appt": None, "items": [{"id": 1, "kind": "question", "text": "In general (fictional)?", "by": "robin", "at": 970}]})
+        got = export.check_parts({"prep": entries})   # never counted as a 201st prep
+        b = self.profile()
+        with dbm.transaction(DB):
+            n = visitprep.restore(DB, b, [x for _, x in got["prep"]], [], None, {})
+        self.assertEqual(n["prep"], 1)
+        self.assertEqual(DB.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (b,)).fetchone()[0], visitprep.PREPS_MAX)
+        self.assertEqual([i["text"] for i in visitprep.preps(DB, b, UID["robin"], T)["general"]["items"]], ["In general (fictional)?"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,8 +7,9 @@ in an owner's export. Fictional data only.
 
   python3 tests/test_export.py
 """
-import io, json, os, struct, sys, tempfile, time, unittest, zipfile, zlib
+import contextlib, io, json, os, re, struct, sys, tempfile, time, unittest, zipfile, zlib
 from datetime import date, timedelta
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-export-test-")
@@ -1190,8 +1191,11 @@ class PrepExport(unittest.TestCase):
     def test_the_readme_names_the_parts(self):
         readme = self.entries(self.export("robin"))["README.txt"].decode()
         self.assertIn('"prep": 1', readme)
-        self.assertIn("prep/only-me.json  your own Only me questions and notes for visits: 1", readme)
-        self.assertNotIn("prep/only-me.json  your own", self.entries(self.export("vic"))["README.txt"].decode())
+        line = [x for x in readme.splitlines() if x.startswith("  prep/only-me.json")]
+        self.assertEqual(len(line), 1, readme)
+        self.assertNotRegex(line[0], r"\d", "no count: the README stays in an upload of it (re-review N4)")
+        self.assertEqual([x for x in self.entries(self.export("vic"))["README.txt"].decode().splitlines() if "only-me" in x],
+                         [x for x in readme.splitlines() if "only-me" in x], "the same whether one has any or not")
 
     def test_fhir_has_no_prep(self):
         db = dbm.connect()
@@ -1405,7 +1409,7 @@ class PrepExport(unittest.TestCase):
         self.assertEqual(j["message"], jobs.NOTHING_NEW)
         self.assertEqual(self.items(pid), before)
 
-    def test_an_export_of_only_own_items_is_saved(self):
+    def test_an_export_of_only_own_items_ends_as_nothing_new_for_everyone_else(self):   # (re-review concern 1)
         archive = os.path.join(TMP, "prep-own-1668.zip")
         blob = self.export("robin")
         with open(archive, "wb") as f:
@@ -1419,10 +1423,11 @@ class PrepExport(unittest.TestCase):
         up = self.upload(pid, blob)
         jid, j = self.start(pid, up)
         j = self.confirm(pid, jid)
-        self.assertEqual(j["state"], "done", j)
-        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/jobs/{jid}").json().get("restored"), {"prepOwn": 1})
-        self.assertIsNone(j.get("restored"))
+        from server import jobs
+        self.assertEqual((j["state"], j["message"], j.get("restored")), ("discarded", jobs.NOTHING_NEW, None), j)
+        self.assertEqual(self.told(pid, jid), {"robin": ({"prepOwn": 1}, None), "lee": (None, None)})
         self.assertEqual(self.items(pid), [("Robin only 1668x (fictional)", self.uid["robin"]), ("Shared 1668x (fictional)?", None)])
+        self.assertEqual(self.logged(pid, jid), [("discard", {"importer": "sanguity", "job": jid, "upload": up})])
 
     def with_only_me(self, body):
         """robin's export with its prep/only-me.json's bytes swapped for body."""
@@ -1449,13 +1454,26 @@ class PrepExport(unittest.TestCase):
         finally:
             db.close()
 
-    def load_made(self, name, blob):
-        """blob uploaded by robin to a new profile (robin owner, lee editor), started and confirmed by lee."""
+    def load_made(self, name, blob, before=None):
+        """blob uploaded by robin to a new profile (robin owner, lee editor), started and confirmed by lee; before(pid,
+        upload id, job id) with it in review."""
         pid = self.new_profile(name)
         up = self.upload(pid, blob)
         jid, j = self.start(pid, up)
         self.assertEqual(j["state"], "preview", j)
+        if before:
+            before(pid, up, jid)
         return pid, up, jid, self.confirm(pid, jid)
+
+    def logged(self, pid, jid):
+        """The activity log's entries about job jid: [(action, detail)]."""
+        db = dbm.connect()
+        try:
+            rows = [(a, json.loads(crypto.dec(d))) for a, d in
+                    db.execute("SELECT action, detail FROM activity WHERE profile_id=? ORDER BY id", (pid,))]
+        finally:
+            db.close()
+        return [(a, d) for a, d in rows if isinstance(d, dict) and d.get("job") == jid]
 
     def test_a_bad_group_in_the_only_me_file_is_left_out_and_only_its_uploader_told(self):   # (fix round 1, I2)
         from server import jobs
@@ -1469,7 +1487,8 @@ class PrepExport(unittest.TestCase):
 
     def test_an_only_me_file_that_cant_be_read_never_fails_the_import(self):   # (fix round 1, I2)
         from server import jobs
-        for k, body in enumerate((b"[{not json", b"\xff\xfe\x00junk", json.dumps({"not": "a list"}), b"")):
+        for k, body in enumerate((b"[{not json", b"\xff\xfe\x00junk", json.dumps({"not": "a list"}), b"",
+                                 b"[" * 200_000 + b"]" * 200_000)):   # (the last: RecursionError, re-review N3)
             with self.subTest(k=k):
                 pid, up, jid, j = self.load_made(f"Prep, unreadable {k} (fictional)", self.with_only_me(body))
                 self.assertEqual((j["state"], j.get("restored"), j.get("prepOwnNote")), ("done", {"prep": 1}, None), j)
@@ -1515,12 +1534,79 @@ class PrepExport(unittest.TestCase):
         self.assertIn(b"Robin alone 1668z", z["prep/only-me.json"])
         self.assertFalse([n for n, b in z.items() if b"Robin alone 1668z" in b and n != "prep/only-me.json"])
         self.assertNotIn("prep/only-me.json", self.entries(self.export("lee", pid)))
-        to, up, jid, j = self.load_made("Prep, own loaded back (fictional)", self.export("robin", pid))
-        self.assertEqual((j["state"], j.get("restored"), j.get("prepOwnNote")), ("done", None, None), j)
+        def review(to, up, jid):   # (re-review concern 1) new to its uploader alone
+            seen = {w: self.c[w].get(f"/api/profiles/{to}/jobs/{jid}").json() for w in ("robin", "lee")}
+            self.assertEqual((seen["robin"]["new"], seen["robin"].get("ownFile")), (True, True))
+            self.assertEqual((bool(seen["lee"]["new"]), seen["lee"].get("ownFile")), (False, None))
+            for w in ("robin", "lee"):
+                listed = self.c[w].get(f"/api/profiles/{to}/jobs").json()
+                self.assertNotIn("ownF", json.dumps(listed))
+                self.assertFalse([x for x in (listed if isinstance(listed, list) else listed.get("jobs", [])) if x.get("id") == jid and x.get("new")])
+        to, up, jid, j = self.load_made("Prep, own loaded back (fictional)", self.export("robin", pid), review)
+        from server import jobs
+        self.assertEqual((j["state"], j["message"], j.get("restored"), j.get("prepOwnNote")), ("discarded", jobs.NOTHING_NEW, None, None), j)
         self.assertEqual(self.told(to, jid), {"robin": ({"prepOwn": 1}, None), "lee": (None, None)})
+        self.assertEqual(self.logged(to, jid), [("discard", {"importer": "sanguity", "job": jid, "upload": up})])
         self.assertEqual(self.items(to), [("Robin alone 1668z (fictional)?", self.uid["robin"])])
         self.assertEqual(self.shown_to(to, "lee"), [])
         self.assertTrue(self.taken_out(to, up))
+
+
+    def test_the_decrypted_copy_is_in_a_folder_the_start_up_sweep_removes(self):   # (re-review N2)
+        from server import jobs
+        made, real = [], uploads.plain_folder
+
+        @contextlib.contextmanager
+        def watched(prefix):
+            with real(prefix) as tmp:
+                made.append((prefix, tmp, os.listdir(tmp)))
+                yield tmp
+        for k, body in enumerate((None, b"[{not json")):
+            pid = self.new_profile(f"Prep, temp copy {k} (fictional)")
+            up = self.upload(pid, self.export("robin") if body is None else self.with_only_me(body))
+            made.clear()
+            db = dbm.connect()
+            try:
+                with mock.patch.object(uploads, "plain_folder", watched):
+                    own, rels, unread = jobs._prep_own(db, pid, up, "sanguity")
+            finally:
+                db.close()
+            self.assertEqual((own is not None, unread), (body is None, body is not None))
+            self.assertEqual(len(made), 1, made)
+            prefix, tmp, _ = made[0]
+            self.assertTrue(prefix.startswith(uploads.PLAIN) and os.path.basename(tmp).startswith(uploads.PLAIN), made)
+            self.assertFalse(os.path.exists(tmp), "removed once read, or once it couldn't be")
+
+    def test_another_editor_never_sees_the_only_me_file_nor_its_count(self):   # (re-review N4)
+        def traces(z):
+            return ([n for n in z if "only-me" in n],
+                    [n for n, b in z.items() if n.endswith("README.txt") and re.search(rb"only-me\.json[^\n]*\d", b)],
+                    [n for n, b in z.items() if b"Robin only 1668x" in b])
+
+        def before(pid, up, jid):
+            seen = {w: self.c[w].get(f"/api/profiles/{pid}/uploads/{up}").json() for w in ("robin", "lee")}
+            self.assertTrue([p for p in seen["robin"]["paths"] if p.endswith("prep/only-me.json")], seen["robin"])
+            self.assertFalse([p for p in seen["lee"]["paths"] if "only-me" in p], seen["lee"])
+            self.assertEqual(seen["lee"]["files"], seen["robin"]["files"] - 1)
+            self.assertEqual(traces(self.entries(self.export("lee", pid))), ([], [], []))
+        pid, up, jid, j = self.loaded_by_upload("Prep, another editor (fictional)", before)
+        self.assertEqual(j["state"], "done", j)
+        self.assertEqual(traces(self.entries(self.export("lee", pid))), ([], [], []))
+
+    def test_an_export_past_what_a_profile_keeps_loads_what_fits(self):   # (re-review N1)
+        from server import jobs, visitprep
+        data = {"prep": [{"appt": None, "items": [{"id": k, "kind": "note", "text": f"N{k}", "by": "robin", "at": 10 + k} for k in range(2)]},
+                         {"appt": {"ident": "upcoming|k1"}, "items": [{"id": 9, "kind": "note", "text": "N9", "by": "robin", "at": 30}]}]}
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 2):
+            got = export.check_parts(data)
+            self.assertEqual(([len(b["items"]) for _, b in got["prep"]], got["prepLeft"]), ([2, 0], 1))
+            self.assertEqual(export.brings(data), {"prep": 2, "prepLeft": 1})
+        with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 1):   # the class's export: 1 shared, 1 of robin's own
+            pid, up, jid, j = self.loaded_by_upload("Prep, no room (fictional)")
+        self.assertEqual((j["state"], j.get("restored"), j.get("prepOwnNote")), ("done", {"prep": 1}, None), j)
+        self.assertEqual(self.told(pid, jid), {"robin": ({"prep": 1}, jobs.ONLY_ME_ROOM.format(n=1, most=visitprep.ALL_ITEMS_MOST)), "lee": ({"prep": 1}, None)})
+        self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
+        self.assertTrue(self.taken_out(pid, up))
 
 
 class HtmlParts(unittest.TestCase):

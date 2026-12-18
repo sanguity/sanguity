@@ -441,6 +441,12 @@
       "questions and notes for visits that only you see"])}. Undoing this import keeps them.`}) : null,
       j.prepOwnNote ? node("p", {class: "hint", text: j.prepOwnNote}) : null];
   }
+  // (re-review N1) an export's visit prep items past what a profile keeps, left out: on its review (restores) and result
+  function prepLeftLine(r) {
+    const n = (r || {}).prepLeft;
+    return n > 0 ? node("p", {class: "hint", text: `${plural(n, ["question or note for a visit was", "questions and notes for visits were"])
+      } left out: a profile keeps at most ${(24120).toLocaleString("en-US")} of them.`}) : null;   // (visitprep.ALL_ITEMS_MOST)
+  }
   // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
   function droppedLine(n) {
     if (!(n > 0)) return null;
@@ -707,7 +713,7 @@
           if (!r.ok) {
             const why = await detail(r);
             const now = r.status === 409 ? await call(base).then(g => g.ok ? g.json() : null).catch(() => null) : null;
-            if (now?.state === "discarded") { showCancelled(card, now.message, null, null, now.links_dropped); done(now); return null; }
+            if (now?.state === "discarded") { showCancelled(card, now.message, null, {restored: now.restored, prepOwnNote: now.prepOwnNote}, now.links_dropped); done(now); return null; }
             if (now?.state === "done") { showDone(card, pid, now); done(now); return null; }
             if (now?.stage === "saving") { saving(); return null; }
             say(why);
@@ -801,7 +807,9 @@
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores),
+          j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
+          labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
             node("span", {class: "sg-bar-what"}, node("span", {class: "sg-bar-n", text: "Not saved yet"}), msg, still ? why : null),
             node("span", {class: "sg-bar-acts"}, cancel, add)));
@@ -818,7 +826,7 @@
       f.fresh = async () => {
         let j = null;
         try { const r = await call(base); if (r.ok) j = await r.json(); } catch (e) {}
-        if (j?.state === "discarded" && f.card.dataset.step === "review") { showCancelled(card, j.message, null, null, j.links_dropped); done(j); return; }   // (#539: nothing left once cycle tracking was turned off)
+        if (j?.state === "discarded" && f.card.dataset.step === "review") { showCancelled(card, j.message, null, {restored: j.restored, prepOwnNote: j.prepOwnNote}, j.links_dropped); done(j); return; }   // (#539: nothing left once cycle tracking was turned off)
         if (!j || j.state !== "preview" || f.card.dataset.step !== "review") return;   // (saved or cancelled meanwhile)
         if (card.querySelector(".imp-choose")) return;   // (#1164) a form being filled in isn't drawn over
         // each list's open state, and focus on the same control, found again by what it's for (#500), where it's
@@ -891,6 +899,7 @@
       items.length ? node("ul", {}, items) : j.restored || j.prepOwnNote ? null
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       restoredLine(j.restored, true),
+      prepLeftLine(j.restored),
       ...ownLine(j),
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
@@ -1172,6 +1181,7 @@
     card.replaceChildren(said);
     const links = droppedLine(dropped || j?.links_dropped);   // (#1899) an export that only left links out
     if (links) card.append(links);
+    if (j) for (const p of ownLine(j)) if (p) card.append(p);   // (visit-prep 8) the uploader's own put back, to them alone
     const offer = asideOffer(pid, j?.aside, "over");
     if (offer) card.append(offer);
     // said where focus didn't go to it (#548: focus on Choose files, an upload holding nothing), as showFailed says

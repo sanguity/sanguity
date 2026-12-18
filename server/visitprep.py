@@ -25,6 +25,11 @@ _ITEM_COLS = "id, prep_id, private_to, position, body, created_by, created_name,
 _PREP_COLS = "id, body, created_by, created_name, created, changed_by, changed_name, changed"
 
 TEXT_MAX, ANSWER_MAX, ITEMS_MAX, PREPS_MAX = 1000, 2000, 60, 200
+# (visit-prep 8, re-review N1) the items a profile keeps at most, everyone's together, as an export loads (restore): twice
+# every prep full, the general one too, (PREPS_MAX + 1) * ITEMS_MAX. Typing in stops each prep at ITEMS_MAX; only a prep
+# removed (its others' private items moved to the general prep) and a draft unfolded go past it, so this leaves an export
+# of any profile the app made room, and keeps one hand-made file from filling a profile with ~850,000 (a slow page after)
+ALL_ITEMS_MOST = 2 * (PREPS_MAX + 1) * ITEMS_MAX
 NO_PREP = "That visit prep isn't here any more."
 NO_ITEM = "That item isn't in this visit prep any more."
 NO_APPT = "That appointment isn't among the upcoming ones in the records."
@@ -951,9 +956,12 @@ def restore(db, pid, preps_, own, owner, idmap):
     export Sanguity wrote always loads back, nothing of it lost): a prep the profile has no room for (PREPS_MAX) puts its
     items in the general prep, and a prep may end above ITEMS_MAX, as a prep removed can leave the general prep (adding
     is refused there until it's under it again). Of the items made by one person at one moment, one of the same kind
-    and words is found first (review M3: a carry's copies made in one second). -> {"prep", "prepOwn", "here"}"""
+    and words is found first (review M3: a carry's copies made in one second). Past ALL_ITEMS_MOST in the profile,
+    everyone's together, the rest is left out, counted (re-review N1): the shared ones before the own. -> {"prep",
+    "prepOwn", "here"}, with "prepLeft" and "prepOwn_room" when some was left out"""
     uid = owner["id"] if owner else None
-    n = {"prep": 0, "prepOwn": 0, "here": 0}
+    n = {"prep": 0, "prepOwn": 0, "here": 0, "prepLeft": 0, "prepOwn_room": 0}
+    room = [ALL_ITEMS_MOST - db.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (pid,)).fetchone()[0]]
     made = {}
     for r, b in _items(db, pid, uid):
         for d in (_draft_items(r, b, uid) if isinstance(b, str) else ({"kind": b.get("kind"), "text": b.get("text") or ""},)):
@@ -976,6 +984,10 @@ def restore(db, pid, preps_, own, owner, idmap):
                     ids.setdefault(i["id"], x)
                 n["here"] += 1
                 continue
+            if room[0] <= 0:
+                n["prepLeft" if count == "prep" else "prepOwn_room"] += 1
+                continue
+            room[0] -= 1
             ref = i["ref"]
             if i["kind"] in ("journal", "followup") and ref is not None:
                 ref = {"id": idmap[(i["kind"], ref["id"])]} if (i["kind"], ref["id"]) in idmap else None
@@ -1009,4 +1021,4 @@ def restore(db, pid, preps_, own, owner, idmap):
     for x, body, old in carried:   # (Ruling 3) among this load's items, else dropped
         if old in ids and ids[old] != x:
             db.execute("UPDATE visit_prep_items SET body=? WHERE id=?", (_seal({**body, "carried_from": ids[old]}), x))
-    return n
+    return {k: v for k, v in n.items() if v or k in ("prep", "prepOwn", "here")}   # (what was left out, only when some was)
