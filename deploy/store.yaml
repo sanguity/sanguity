@@ -72,8 +72,9 @@ ports:
     without a reverse proxy. Not published by default: publish it once a certificate is set there.
 variables:
   TZ: >-
-    The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or
-    Europe/London.
+    The containers' time zone. On the first start Sanguity takes it in as the phone receiver's, which assigns watch
+    and smart-scale readings to days (for example America/Chicago or Europe/London); after that it's set on
+    Settings, Install, General, Phone receiver.
   PUID: The user the app runs as, who owns its files.
   PGID: The group the app runs as.
   RECEIVER_PORT: >-

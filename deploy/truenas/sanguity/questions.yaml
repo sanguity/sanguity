@@ -13,7 +13,7 @@ questions:
   - variable: TZ
     group: Sanguity Configuration
     label: Timezone
-    description: The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or Europe/London.
+    description: The containers' time zone. On the first start Sanguity takes it in as the phone receiver's, which assigns watch and smart-scale readings to days (for example America/Chicago or Europe/London); after that it's set on Settings, Install, General, Phone receiver.
     schema:
       type: string
       default: Etc/UTC

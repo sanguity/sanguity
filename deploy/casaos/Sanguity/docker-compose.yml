@@ -103,7 +103,7 @@ services:
             en_US: 'The watch receiver''s published port again: Sanguity can''t see which port is published, and gives this one in the phone app''s upload address. Change both together.'
         - container: TZ
           description:
-            en_US: The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or Europe/London.
+            en_US: The containers' time zone. On the first start Sanguity takes it in as the phone receiver's, which assigns watch and smart-scale readings to days (for example America/Chicago or Europe/London); after that it's set on Settings, Install, General, Phone receiver.
       volumes:
         - container: /run/secrets/sanguity
           description:
@@ -198,7 +198,7 @@ services:
             en_US: The watch receiver's secret, in the key folder. Leave it as it is.
         - container: TZ
           description:
-            en_US: The time zone, used to assign watch and smart-scale readings to days, for example America/Chicago or Europe/London.
+            en_US: The containers' time zone. On the first start Sanguity takes it in as the phone receiver's, which assigns watch and smart-scale readings to days (for example America/Chicago or Europe/London); after that it's set on Settings, Install, General, Phone receiver.
       ports:
         - container: '8080'
           description:
