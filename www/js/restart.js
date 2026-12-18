@@ -1,9 +1,10 @@
 /* Sanguity · the server settings that need a restart (#1121; server/server_settings.py: the upload and Health Link
    limits, the timeouts, the password checks at once, the trusted proxies, the URL base, built-in HTTPS, the log level,
-   the receiver's time zone and unclaimed data's days, what a restore replaced). (#1173, the owner's decision) no
-   section of their own: each is drawn in the Install section its server definition names (its "section", the card's
-   id), in a box of rows of its own (rsPlace keeps it there when that card's own script draws it again), each row marked
-   "Applies after a restart". The outbound proxy's are Outside connections' own (outside.js), saved there.
+   the receiver's time zone and unclaimed data's days, what a restore replaced, the sharing port's four (#1339)).
+   (#1173, the owner's decision) no section of their own: each is drawn in the Install section its server definition
+   names (its "section", the card's id), in a box of rows of its own (rsPlace keeps it there when that card's own script
+   draws it again), each row marked "Applies after a restart". The outbound proxy's are Outside connections' own
+   (outside.js), saved there.
    - A value typed is marked "not saved" and counted in its card's data-dirty (util.js cardDirty, beside the card's own
      changes) until the group's bar saves them (settings-nav.js: rsSave, every one typed in the parts shown, in one
      change, the fresh check in the first one's box) or puts them back (rsDiscard).
@@ -16,10 +17,10 @@
      said in the bar, with why (#1121).
    call(), sayIn(), ask(), fresh(), confirmed() and plural() are the page's. */
 "use strict";
-let RS = null;   // the server's answer: {settings: [...], restart_needed, trying, fell_back, unreadable, restart_says, https}
+let RS = null;   // the server's answer: {settings: [...], restart_needed, trying, fell_back, unreadable, restart_says, https, sharing}
 const RS_BOX = {};   // section (a card's id) -> the box of its rows
 const rsId = name => "rs-" + name.toLowerCase().replace(/_/g, "-");
-const rsShown = (st, v) => st.kind === "number" ? (st.unit ? `${Number(v).toLocaleString("en-US")} ${st.unit}` : String(v)) : st.choices ? st.choices[v] : v === "" ? "none" : String(v);
+const rsShown = (st, v) => st.kind === "number" ? (v === "" ? "off" : st.unit ? `${Number(v).toLocaleString("en-US")} ${st.unit}` : String(v)) : st.choices ? st.choices[v] : v === "" ? "none" : String(v);   // (#1339: an empty port is off)
 const rsTag = () => el("span", {class: "tag rs-tag", text: "Applies after a restart"});
 const rsHere = st => st.section !== "outside";   // (#1167) the proxy's are on Outside connections (outside.js)
 const rsOf = sec => RS ? RS.settings.filter(st => rsHere(st) && st.section === sec) : [];
@@ -82,7 +83,7 @@ function rsRow(sec, st, typed) {
   return row;
 }
 /* (#1159) under Built-in HTTPS's heading: its certificate as the next start loads it (its names and expiry, warned 30
-   days before) */
+   days before); (#1339) under the Sharing port's, the server's note on what its settings leave to put right */
 function rsGroupNote(group) {
   if (group === "Built-in HTTPS" && RS.https) {
     const h = RS.https;
@@ -90,6 +91,7 @@ function rsGroupNote(group) {
     return [el("p", {class: h.warn ? "warn" : "hint"}, `Certificate for ${h.names.join(", ")}; it expires ${fmtD(h.expires * 1000)}`,
       h.warn ? `, in ${plural(h.days_left, "day")}: renew it soon.` : ".")];
   }
+  if (group === "Sharing port" && RS.sharing) return [el("p", {class: "warn", text: RS.sharing.warn})];   // (#1339) what the next start's settings leave to put right
   return [];
 }
 function rsCount(sec) {

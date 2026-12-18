@@ -156,6 +156,11 @@ const SG_PAGES = {
        ["Name of this server", "gen-instance", "instance title"],   // (#1166: its row's own, found before the profile's page's Lab name matches)
        ["Host", "gen-host", "public addresses origins reverse proxy domain url passkey names published web port forwarded request " +
         "taken from the environment env once got trusted proxies url base path address certificate key file built-in https port hsts strict transport security"],   // (#1158: what the first start took, its Got it; #1177 HSTS)
+       // (#1339) the sharing port; each of its rows' labels its own (#524), found here first
+       ["Sharing port", "gen-sharing", "sharing port internet outside tunnel publish published"],
+       ["Sharing address", "gen-sharing", "domain"],
+       ["Sharing port's HTTPS", "gen-sharing", "tls"],
+       ["Sharing port's trusted proxies", "gen-sharing", "forwarded"],
        ["Phone receiver", "gen-phone", "upload address watch scale health connect receiver port time zone unclaimed data kept days restore replaced trusted proxies reverse proxy bad signatures"],
        ["Notifications", "gen-notify", "notification server ntfy topic push access token test send timeout wait"],   // (#1130)
        // ("ones", so "one" is found but "one-time password" stays Accounts', #502)

@@ -1014,8 +1014,8 @@ erDiagram
 ```
 
 One row per profile and user (unique). `internet` (schema version 69, SHR, #1339) is 1 for a feed that may be fetched
-through the sharing port; every feed made before that step is 0, so turning the port on shares none of them. A plain
-number, not encrypted.
+through the sharing port (Settings → Install → General → Sharing port); every feed made before that step is 0, so
+turning the port on shares none of them. A plain number, not encrypted.
 
 ## Share links
 
