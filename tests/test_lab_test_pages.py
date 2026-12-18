@@ -39,11 +39,10 @@ NO_PAGE = {"Immature Granulocytes %", "Immature Granulocytes Absolute", "Metamye
 
 
 def page_of(name, code=None):
-    """The page the records page would link, as explain.js chooses it: by code, then by name."""
+    """The page the records page would link, as explain.js chooses it: by the code alone when there is one, else by
+    name (#1951)."""
     ix = lab_pages.index()
-    n = ix["codes"].get(code or "")
-    if n is None:
-        n = ix["names"].get(name.strip().lower())
+    n = ix["codes"].get(code) if code else ix["names"].get(name.strip().lower())
     return ix["pages"][n]["url"] if n is not None else None
 
 

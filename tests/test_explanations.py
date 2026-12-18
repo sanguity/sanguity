@@ -64,10 +64,9 @@ L0 = lambda d: d["labs"][0]   # noqa: E731
 
 
 def explained(name, code=None):
-    """The entry the page would show, as explain.js matches: by code, then by name."""
+    """The entry the page would show, as explain.js matches: by the code alone when there is one, else by name (#1951)."""
     ix = explanations.index()
-    n = ix["codes"].get(code or "")
-    return n if n is not None else ix["names"].get(name.strip().lower())
+    return ix["codes"].get(code) if code else ix["names"].get(name.strip().lower())
 
 
 # lab keys (a code, else a lab-aliases.json name) with no entry and none planned, each with why: filled by the text
