@@ -21,7 +21,6 @@ function helpCarry(pid) {
 }
 
 async function helpStart() {
-  document.getElementById("logout").onclick = logOut;   // asks first about what isn't saved (util-app.js)
   document.getElementById("helpWhere").append(exportWhere());
   if (document.readyState === "complete") helpFocus(); else addEventListener("load", () => setTimeout(helpFocus), {once: true});
   addEventListener("hashchange", helpFocus);

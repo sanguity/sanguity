@@ -1,4 +1,4 @@
-/* Sanguity · the top bar on every signed-in page (after util.js, pwa.js and groups.js, before the page's own script).
+/* Sanguity · the top bar on every signed-in page (after util.js, pwa.js, util-app.js and groups.js, before the page's own script).
 
    The same on every page (#264), a row only on a phone: the brand (back to the records), the profile menu (its own page, "<name>'s profile",
    #1166, and its Emergency card; Sources; switch profile; New profile), the records tabs as links, then two menus. Add:
@@ -7,7 +7,8 @@
    one page; "backups late" beside it for an admin: nav.js asks the API itself, #200), Getting started (the first-run
    guide, #199), Help (#1689), the light/dark toggle, log out. The items keep the ids the pages
    already use (#importLink, #journalBtn, #settingsLink, #theme, #logout, #who, #profile, #tab-labs), so each page's
-   script sets them up as before; nav.js only builds the bar and its menus (menuWire, below). At 1100 px or wider the
+   script sets them up as before; nav.js only builds the bar and its menus (menuWire, below), and sets up the two that
+   are the same on every page itself, the light/dark toggle and Log out. At 1100 px or wider the
    bar is a sidebar down the left instead (SIDE, below; app.css), with Manage's links too, and from 701 to 1099 px that
    sidebar narrowed to a rail of icons (RAIL, #1272). On a phone it's a row, the tabs at the screen's foot. (More, and
    its Edit tabs…, only on a phone: in the rail and the sidebar Tabs is reached from the profile's page, Manage's
@@ -548,6 +549,10 @@ const SgNav = (() => {
     sep(),
     action("logout", "logout", "Log out"),
   ]);
+  /* Log out (util-app.js logOut: it asks first about what isn't saved, #391) works from the moment it's shown: set here,
+     as the menu is built, not by the page's own script, which runs later (every script deferred, cold load 1, #1321).
+     Pressed in between, it did nothing */
+  user.list.querySelector("#logout").onclick = logOut;
   /* its foot (#1405): the version this server runs, to anyone signed in (from /api/me, below), and the details a bug report
      needs, put together on the click and copied: nothing is sent anywhere */
   // (#1740) the version line is no menu item, so the arrows pass it by: it's Copy details' description, heard with it

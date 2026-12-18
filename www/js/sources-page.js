@@ -96,7 +96,6 @@ const SgSources = (() => {
   }
 
   /* ---------------------------------------------------------------- start */
-  $("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
   const ready = (async () => {
     let r;
     try { r = await api("me"); } catch (e) { return null; }
