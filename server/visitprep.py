@@ -622,23 +622,28 @@ def _ref(db, pid, uid, kind, ref, data=None):
     route read them before its transaction (kept_records), else read here (_records)."""
     if kind not in REFS:
         return None
-    if kind in ("journal", "followup"):
-        x = _id(ref)
-        if x is None or not 0 < x < 2 ** 63:   # (an id SQLite can hold: a bigger number would fail the read)
-            raise PrepError(REF_SAID)
-        ref = {"id": x}
-    else:
-        r = ref if isinstance(ref, dict) else {}
-        name, unit, d = r.get("name"), r.get("unit"), r.get("d")
-        if not (isinstance(name, str) and 1 <= len(name) <= 200 and isinstance(unit, str) and len(unit) <= 50
-                and isinstance(d, str) and _DAY.fullmatch(d)):
-            raise PrepError(REF_SAID)
-        ref = {"name": name, "unit": unit, "d": d}
+    ref = _ref_shape(kind, ref)
     probe = {"kind": kind, "ref": ref}
     _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)), [probe])
     if probe["target"] is None:
         raise NotHere(NO_RECORD)
     return ref
+
+
+def _ref_shape(kind, ref):
+    """(visit-prep 8) A reference item's reference, only the keys it has, its shape checked (PrepError), never against
+    the records: _ref's pure half, which an export's check (from_export) needs without a database."""
+    if kind in ("journal", "followup"):
+        x = _id(ref)
+        if x is None or not 0 < x < 2 ** 63:   # (an id SQLite can hold: a bigger number would fail the read)
+            raise PrepError(REF_SAID)
+        return {"id": x}
+    r = ref if isinstance(ref, dict) else {}
+    name, unit, d = r.get("name"), r.get("unit"), r.get("d")
+    if not (isinstance(name, str) and 1 <= len(name) <= 200 and isinstance(unit, str) and len(unit) <= 50
+            and isinstance(d, str) and _DAY.fullmatch(d)):
+        raise PrepError(REF_SAID)
+    return {"name": name, "unit": unit, "d": d}
 
 
 def kept_records(db, pid):
@@ -814,3 +819,199 @@ def remove_item(db, pid, uid, prep_id, iid, row, b):
                **({"carried_from": b["carried_from"]} if b.get("carried_from") else {})}   # (visit-prep 7: an Undo keeps them)
     db.execute("DELETE FROM visit_prep_items WHERE id=? AND profile_id=?", (iid, pid))
     return removed
+
+
+# ---------------------------------------------------------------- export and restore (visit-prep 8)
+
+EXPORT_PREPS = (f"The export has {{n:,}} visit preps, and a profile keeps at most {PREPS_MAX} visit preps. Remove some in the "
+                "profile it came from, then export it again.")
+EXPORT_ITEMS = f"it holds more than {ITEMS_MAX} items"
+EXPORT_APPT = "its appointment isn't one Sanguity keeps"
+EXPORT_VISIT = "the visit it was matched to isn't one Sanguity keeps"
+EXPORT_DONE = "it doesn't say whether it's done"
+EXPORT_SHAPE = "it isn't a visit prep Sanguity writes"
+RESTORE_PREPS = (f"With this profile's own, there would be more than {PREPS_MAX} visit preps. Remove some you no longer need, "
+                 "then load the export again.")
+RESTORE_ITEMS = (f"With this profile's own, a visit prep would hold more than {ITEMS_MAX} items. Remove some there, then load "
+                 "the export again.")
+EXPORT_ITEM = ("id", "kind", "text", "ref", "state", "answer", "followup", "carried_from", "by", "at", "changed", "changed_by")
+_NAME_MAX, _IDENT_MAX, _SHOWN_MAX = 200, 4000, 200
+
+
+def for_export(db, pid, uid):
+    """(§5.7) What an export holds of the visit prep, as uid sees it: (shared, own).
+    shared: every prep, [{"appt", "visit" ({t, title}: the visit's id is this install's), "done", "done_at", "by", "at",
+    "changed", "changed_by", "items"}], each with its shared items, the general prep first ({"appt": None, "items"}) when
+    it has any. own: uid's own Only me items, [{"appt_ident" (None: the general prep), "items"}], a moved draft's lines
+    as questions (_draft_items); never anyone else's (_visible), none without an account. Reads only the prep tables."""
+    shared, own = {}, {}
+    for r, b in _items(db, pid, uid):
+        if r["private_to"] is not None and (uid is None or r["private_to"] != uid):
+            continue   # (never reached: _visible) another's is never exported
+        if isinstance(b, str):
+            if r["prep_id"] is None and r["private_to"] is not None:
+                own.setdefault(None, []).extend({k: i[k] for k in EXPORT_ITEM} for i in _draft_items(r, b, uid))
+            continue
+        i = _item(r, b, uid)
+        (own if r["private_to"] is not None else shared).setdefault(r["prep_id"], []).append({k: i[k] for k in EXPORT_ITEM})
+    out, idents = [], {None: None}
+    if shared.get(None):
+        out.append({"appt": None, "items": shared[None]})
+    for r, b in _preps(db, pid):
+        appt = b.get("appt") if isinstance(b.get("appt"), dict) else {}
+        idents[r["id"]] = appt.get("ident")
+        visit = b.get("visit") if isinstance(b.get("visit"), dict) else None
+        out.append({"appt": {k: appt.get(k) for k in ("ident", "t", "title", "who", "where")},
+                    "visit": {k: visit.get(k) for k in ("t", "title")} if visit else None,
+                    "done": bool(b.get("done")), "done_at": b.get("done_at"), "by": r["created_name"], "at": r["created"],
+                    "changed": r["changed"], "changed_by": r["changed_name"], "items": shared.get(r["id"], [])})
+    mine = [{"appt_ident": idents.get(k), "items": v} for k, v in own.items() if v and k in idents]
+    mine.sort(key=lambda g: g["appt_ident"] is not None)
+    return out, mine
+
+
+def _stamp(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 2 ** 42 else None
+
+
+def _name(v):
+    return v[:_NAME_MAX] if isinstance(v, str) else None
+
+
+def _export_item(x):
+    if not isinstance(x, dict):
+        raise PrepError(EXPORT_SHAPE)
+    kind = x.get("kind")
+    if kind not in KINDS:
+        raise PrepError(KIND_SAID)
+    ref = x.get("ref")
+    return {"id": _id(x), "kind": kind, "text": _text(kind, x.get("text")),
+            # (Ruling 3) a reference dropped before (None) is kept as it is: it reads "No longer in the records"
+            "ref": None if kind not in REFS or ref is None else _ref_shape(kind, ref),
+            "state": _state(x.get("state") or "open"), "answer": _answer(x.get("answer")),
+            "followup": _id({"id": x.get("followup")}), "carried_from": _id({"id": x.get("carried_from")}),
+            "by": _name(x.get("by")) or "", "at": _stamp(x.get("at")), "changed": _stamp(x.get("changed")),
+            "changed_by": _name(x.get("changed_by"))}
+
+
+def _export_items(x):
+    items = x.get("items") if "items" in x else []
+    if not isinstance(items, list):
+        raise PrepError(EXPORT_SHAPE)
+    if len(items) > ITEMS_MAX:
+        raise PrepError(EXPORT_ITEMS)
+    return [_export_item(i) for i in items]
+
+
+def _shown(v):
+    return v is None or isinstance(v, str) and len(v) <= _SHOWN_MAX
+
+
+def from_export(x):
+    """An export's prep (data.json "prep"), checked: {"appt", "visit", "done", "done_at", "by", "at", "changed",
+    "changed_by", "items"}, or PrepError in plain words. Needs no database (export.check_parts)."""
+    if not isinstance(x, dict):
+        raise PrepError(EXPORT_SHAPE)
+    appt = x.get("appt")
+    if appt is not None:
+        if not (isinstance(appt, dict) and isinstance(appt.get("ident"), str) and 0 < len(appt["ident"]) <= _IDENT_MAX
+                and all(_shown(appt.get(k)) for k in ("t", "title", "who", "where"))):
+            raise PrepError(EXPORT_APPT)
+        appt = {"ident": appt["ident"], "t": appt.get("t"), **{k: appt.get(k) or "" for k in ("title", "who", "where")}}
+    visit = x.get("visit")
+    if visit is not None:
+        if not (isinstance(visit, dict) and isinstance(visit.get("t"), str) and _DAY.fullmatch(visit["t"])
+                and isinstance(visit.get("title"), str) and len(visit["title"]) <= _SHOWN_MAX):
+            raise PrepError(EXPORT_VISIT)
+        visit = {"t": visit["t"], "title": visit["title"]}
+    done = x.get("done", False)
+    if not isinstance(done, bool):
+        raise PrepError(EXPORT_DONE)
+    return {"appt": appt, "visit": visit, "done": done, "done_at": _stamp(x.get("done_at")) if done else None,
+            "by": _name(x.get("by")) or "", "at": _stamp(x.get("at")), "changed": _stamp(x.get("changed")),
+            "changed_by": _name(x.get("changed_by")), "items": _export_items(x)}
+
+
+def own_from_export(x):
+    """One group of an export's prep/only-me.json, checked: {"appt_ident" (None: the general prep), "items"}."""
+    if not isinstance(x, dict):
+        raise PrepError(EXPORT_SHAPE)
+    a = x.get("appt_ident")
+    if a is not None and not (isinstance(a, str) and 0 < len(a) <= _IDENT_MAX):
+        raise PrepError(EXPORT_APPT)
+    return {"appt_ident": a, "items": _export_items(x)}
+
+
+def restore(db, pid, preps_, own, owner, idmap):
+    """(§5.7) An export's visit prep put back into profile pid, inside the caller's transaction (export.restore).
+    preps_: from_export's; own: own_from_export's, written only for owner ({"id", "username"}: the account that uploaded
+    the export), never without one. A prep is found by its appointment's identity, left as the profile has it (only its
+    missing items added), else made, by nobody here (created_name: the export's). An item one owner sees here already
+    (_visible), made by the same person at the same moment, is "here" (each found once: a second load adds nothing).
+    References: a journal entry's or follow-up's, and an item's follow-up, through idmap (export.restore's: the export's
+    id -> this profile's), else dropped; a result's as it is; carried_from among the items of this load, else dropped.
+    Own items whose appointment has no prep go to the general prep. Past PREPS_MAX or ITEMS_MAX with the profile's own:
+    PrepError (the caller's transaction undoes everything). -> {"prep", "prepOwn", "here"}"""
+    uid = owner["id"] if owner else None
+    n = {"prep": 0, "prepOwn": 0, "here": 0}
+    made = {}
+    for r, b in _items(db, pid, uid):
+        for _ in (_draft_items(r, b, uid) if isinstance(b, str) else (r,)):
+            made.setdefault((r["created"], r["created_name"] or ""), []).append(r["id"])
+    ids = {}   # the export's item id -> the id here (written or found): carried_from's
+    carried = []   # (id here, the export's carried_from)
+    where, args = _visible(uid)
+    have = {}
+    for r, b in _preps(db, pid):
+        a = b.get("appt") if isinstance(b.get("appt"), dict) else {}
+        if isinstance(a.get("ident"), str):
+            have.setdefault(a["ident"], r["id"])
+
+    def put(prep_id, items, private, count):
+        for i in items:
+            found = made.get((i["at"], i["by"])) if i["at"] is not None else None
+            if found:
+                x = found.pop(0)
+                if i["id"] is not None:
+                    ids.setdefault(i["id"], x)
+                n["here"] += 1
+                continue
+            if db.execute(f"SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}",
+                          (pid, prep_id, *args)).fetchone()[0] >= ITEMS_MAX:   # as the loader sees it (Ruling 4)
+                raise PrepError(RESTORE_ITEMS)
+            ref = i["ref"]
+            if i["kind"] in ("journal", "followup") and ref is not None:
+                ref = {"id": idmap[(i["kind"], ref["id"])]} if (i["kind"], ref["id"]) in idmap else None
+            body = {"kind": i["kind"], "text": i["text"], "ref": ref, "state": i["state"], "answer": i["answer"]}
+            if i["followup"] is not None and ("followup", i["followup"]) in idmap:
+                body["followup"] = idmap[("followup", i["followup"])]
+            x = db.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name,
+                              created, changed_by, changed_name, changed) VALUES(?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)""",
+                           (prep_id, pid, uid if private else None, _next_position(db, pid, prep_id), _seal(body),
+                            uid if private else None, i["by"], i["at"] if i["at"] is not None else dbm.now(),
+                            i["changed_by"], i["changed"])).lastrowid
+            if i["id"] is not None:
+                ids.setdefault(i["id"], x)
+            if i["carried_from"] is not None:
+                carried.append((x, body, i["carried_from"]))
+            n[count] += 1
+
+    for p in preps_:
+        prep_id = None
+        if p["appt"] is not None:
+            prep_id = have.get(p["appt"]["ident"])
+            if prep_id is None:
+                if db.execute("SELECT COUNT(*) FROM visit_preps WHERE profile_id=?", (pid,)).fetchone()[0] >= PREPS_MAX:
+                    raise PrepError(RESTORE_PREPS)
+                prep_id = db.execute("""INSERT INTO visit_preps(profile_id, body, created_by, created_name, created, changed_by,
+                                        changed_name, changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""",
+                                     (pid, _seal({"appt": p["appt"], "visit": p["visit"], "done": p["done"], "done_at": p["done_at"]}),
+                                      p["by"], p["at"] if p["at"] is not None else dbm.now(), p["changed_by"], p["changed"])).lastrowid
+                have[p["appt"]["ident"]] = prep_id
+        put(prep_id, p["items"], False, "prep")
+    for g in own if owner else ():
+        put(have.get(g["appt_ident"]) if g["appt_ident"] is not None else None, g["items"], True, "prepOwn")
+    for x, body, old in carried:   # (Ruling 3) among this load's items, else dropped
+        if old in ids and ids[old] != x:
+            db.execute("UPDATE visit_prep_items SET body=? WHERE id=?", (_seal({**body, "carried_from": ids[old]}), x))
+    return n
