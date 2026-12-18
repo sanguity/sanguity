@@ -1,7 +1,7 @@
 """(#1598) The updater's image and the release files it reads: the app image's own compose file (its version written in,
 as the release's asset has it) and docker/update.json, the release's one-click policy. Stdlib only. The updater itself
 (slice 3), against a fake docker on PATH (design §7)."""
-import ast, contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, unittest
+import ast, contextlib, importlib.util, io, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,7 +74,8 @@ class Stub(unittest.TestCase):
 
     def test_anything_else_is_usage(self):
         u = load()
-        for argv in ([], ["update"], ["version", "x"]):
+        for argv in ([], ["update"], ["version", "x"], ["run", "x"], ["run", RUN], ["run", RUN, "--updater", "x"], ["check"],
+                     ["watch", "x"]):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(u.main(argv), 2, argv)
 
@@ -238,6 +239,7 @@ sys.stdout.flush()
 sys.exit(rule["code"])
 """
 CALLS = []   # every argv a strict Fake saw, in every scenario of this file (Commands.test_every_command_is_on_the_list)
+WRITTEN = []   # every status.json a run test wrote (Logs.test_every_status_message_is_clean)
 
 
 class Fake:
@@ -338,6 +340,7 @@ ALLOWED = [re.compile(r) for r in (
                               "|exec\x1f-T\x1fapp\x1fprintenv\x1fSANGUITY_IMAGE_VERSION"
                               "|up\x1f-d\x1f--no-deps\x1f--pull\x1fnever\x1fupdater)"),
     seq(w("image", "inspect", "--format", "{{.Id}}"), "[a-zA-Z0-9][a-zA-Z0-9._/:@-]*"),
+    seq(w("logs", "--follow"), HEX),
 )]
 
 
@@ -883,7 +886,7 @@ class Runs(unittest.TestCase):
         self.statuses = []
         real = u.write
         # weakened: each status.json written, recorded as it goes (the file holds only the last)
-        patch = mock.patch.object(u, "write", side_effect=lambda n, d: (self.statuses.append(d) if n == "status.json" else None) or real(n, d))
+        patch = mock.patch.object(u, "write", side_effect=lambda n, d: (self.statuses.append(d) or WRITTEN.append(d) if n == "status.json" else None) or real(n, d))
         patch.start()
         self.addCleanup(patch.stop)
         self.scratch = temp(self)
@@ -1661,6 +1664,247 @@ class Stuck(Runs):
         self.assertIn("were changed, but Sanguity 9.0.1 wasn't started", st["message"])
         self.assertNotIn("Traceback", out)
         self.assertNotIn("fictional-secret", out + json.dumps(st))
+
+
+
+class Watch(unittest.TestCase):
+    """(R18, R20) The loop: a heartbeat each TICK, requests every POLL; a run whose runner is gone settled; SIGTERM
+    stops it."""
+
+    def setUp(self):
+        self.u = u = load()
+        self.site = Site(self, u)
+
+    def test_one_round(self):
+        u, site = self.u, self.site
+        site.request(at=int(time.time()))
+        w = u.Watcher()
+        now = time.time()
+        got, out = said(w.round, now)
+        self.assertEqual(site.read("heartbeat.json")["at"], int(now))
+        self.assertEqual(len(site.runner_started()), 1, "the request taken")
+        self.assertIn(f"updater: update {RUN}: the runner started\n", out)
+        os.remove(os.path.join(site.mbox, "heartbeat.json"))
+        names = []
+        real = u.read
+        # weakened: a spy on the mailbox's reads, calling the real one
+        with mock.patch.object(u, "read", side_effect=lambda n: names.append(n) or real(n)):
+            said(w.round, now + 2)
+        self.assertIsNone(site.read("heartbeat.json"), "no heartbeat within TICK")
+        self.assertIn("request.json", names)
+
+    def test_sigterm_stops_it(self):
+        u = self.u
+        original = signal.getsignal(signal.SIGTERM)
+        self.addCleanup(signal.signal, signal.SIGTERM, original)
+        stop = threading.Event()
+        sent = []
+
+        def send():
+            t = time.monotonic()
+            while signal.getsignal(signal.SIGTERM) is original and time.monotonic() - t < 10:
+                time.sleep(0.01)
+            sent.append(time.monotonic())
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
+
+        helper = threading.Thread(target=send, daemon=True)
+        helper.start()
+        # weakened: the 2-second poll made short
+        with mock.patch.object(u, "POLL", 0.05):
+            got, out = said(u.watch, stop)
+        ended = time.monotonic()
+        self.assertEqual(got, 0)
+        self.assertTrue(stop.is_set())
+        self.assertLess(ended - sent[0], 2 * 0.05 + 1)
+        self.assertIn("updater: 9.0.0: watching for requests\n", out)
+        self.assertTrue(out.endswith("updater: stopping\n"), out[-200:])
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        with contextlib.redirect_stderr(io.StringIO()):
+            u.main(["run", RUN, "--updater", "x"])
+        self.assertIs(signal.getsignal(signal.SIGTERM), signal.SIG_DFL, "the runner keeps SIGTERM's default")
+        with open(os.path.join(ROOT, "docker", "updater.py"), encoding="utf-8") as f:
+            self.assertEqual(f.read().count("signal.signal("), 1, "only watch installs a handler")
+
+    def test_no_runner_before_apply_fails(self):
+        u, site = self.u, self.site
+        for state in ("preparing", "ready_for_backup"):
+            with self.subTest(state):
+                site.status(state, stage="Waiting for the backup")
+                w, out = said(u.Watcher)
+                st = site.read("status.json")
+                self.assertEqual((st["state"], st["stage"], st["message"]), ("failed", "Waiting for the backup", u.F_INTERRUPTED))
+                self.assertIn(f"updater: update {RUN}: its runner stopped before it said how the update ended\n", out)
+                self.assertEqual(w.ran[0], "failed", "counts for the cool-down")
+
+    def test_no_runner_while_applying_is_the_stand_in(self):
+        u, site = self.u, self.site
+        taken = os.path.join(site.mbox, "taken.json")
+        for what, files, to, backup, added in (
+                ("both", ("request", "taken"), "9.0.1", BACKUP_FILE, ""),
+                ("no taken.json", ("request",), "9.0.1", "NAME", u.SOME_BACKUP_SAID),
+                ("no request.json", ("taken",), "the new version", BACKUP_FILE, "")):
+            with self.subTest(what):
+                for p in (taken, os.path.join(site.mbox, "request.json")):
+                    with contextlib.suppress(FileNotFoundError):
+                        os.remove(p)
+                if "request" in files:
+                    site.request()
+                if "taken" in files:
+                    put(taken, json.dumps(handed()))
+                site.status("applying", stage="Starting Sanguity 9.0.1")
+                said(u.Watcher)
+                st = site.read("status.json")
+                self.assertEqual(st["state"], "stuck")
+                self.assertEqual(st["message"], u.STUCK_INTERRUPTED.format(to=to, backup=backup) + added)
+        site.status("rolling_back")
+        said(u.Watcher)
+        self.assertEqual(site.read("status.json")["state"], "stuck")
+
+    def test_a_runner_alive_is_left_and_relayed(self):
+        u, site = self.u, self.site
+        site.fake.on(f"ps -q --no-trunc --filter label=org.sanguity.updater.run={RUN} --filter status=running", out=RUNNER_CID + "\n")
+        site.fake.on(f"logs --follow {RUNNER_CID}", out="updater run 0f0e0d0c: Waiting for the backup\n")
+        site.status("ready_for_backup", stage="Waiting for the backup")
+        before = site.read("status.json")
+        w, out = said(u.Watcher)
+        for t in list(w.threads):
+            t.join(10)
+        self.assertEqual(site.read("status.json"), before, "nothing written")
+        self.assertIn(["logs", "--follow", RUNNER_CID], site.fake.calls())
+
+    def test_an_ending_is_left(self):
+        u, site = self.u, self.site
+        site.status("done", at=1_800_000_000)
+        before = site.read("status.json")
+        w, out = said(u.Watcher)
+        self.assertEqual((site.read("status.json"), w.ran), (before, ("done", 1_800_000_000)))
+        self.assertEqual([a for a in site.fake.calls() if a[0] == "ps"], [], "an ending: its runner isn't looked for")
+
+
+class Logs(unittest.TestCase):
+    """(R19) The log: fixed words; the runner's lines relayed only when they are its own kind of line; no secret in the
+    log or the mailbox."""
+
+    def setUp(self):
+        self.u = load()
+        self.site = Site(self, self.u)
+
+    def test_relay_filters(self):
+        u, site = self.u, self.site
+        site.fake.on(f"logs --follow {RUNNER_CID}", out="".join(l + "\n" for l in (
+            "updater run 0f0e0d0c: Downloading Sanguity 9.0.1", SECRET, "updater run 0f0e0d0c: " + SECRET,
+            "Traceback (most recent call last):", "updater run 0f0e0d0c: done")))
+        site.status("preparing", stage="Downloading Sanguity 9.0.1")
+        w = said(u.Watcher)[0]   # (no runner yet: settled at once)
+        site.status("preparing", stage="Downloading Sanguity 9.0.1")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            w.relay(RUN, RUNNER_CID).join(10)
+        self.assertEqual(out.getvalue().splitlines()[:2], ["updater run 0f0e0d0c: Downloading Sanguity 9.0.1", "updater run 0f0e0d0c: done"])
+        self.assertNotIn("fictional-secret", out.getvalue())
+        self.assertNotIn("Traceback", out.getvalue())
+        self.assertEqual(site.read("status.json")["state"], "failed", "settled once the log ended")
+
+    def test_a_relay_is_bounded(self):
+        u, site = self.u, self.site
+        site.fake.on(f"logs --follow {RUNNER_CID}", out="updater run 0f0e0d0c: done\n", sleep=30)
+        site.status("done")
+        w = said(u.Watcher)[0]
+        t = time.monotonic()
+        # weakened: the relay's 8 hours made 0.3 s
+        with mock.patch.object(u, "RELAY_MOST", 0.3):
+            said(lambda: w.relay(RUN, RUNNER_CID).join(10))
+        self.assertLess(time.monotonic() - t, 5)
+
+    def test_no_secret_reaches_the_log_or_the_mailbox(self):
+        u, site = self.u, self.site
+        noisy = SECRET + "\n" + "export " + SECRET + "\n"
+        for pattern in ("compose * stop app web receiver", "compose * up -d --no-deps --pull never updater"):
+            site.fake.on(pattern, out=noisy)
+        site.request(at=int(time.time()))
+        site.fake.on(f"ps -q --no-trunc --filter label=org.sanguity.updater.run={RUN} --filter status=running", out=RUNNER_CID + "\n")
+        printed = []
+        w, out = said(u.Watcher)
+        printed.append(out)
+        printed.append(said(w.round, time.time())[1])
+        self.assertEqual(len(site.runner_started()), 1)
+        for t in w.threads:   # (the relay of the runner's log, ended: its own output caught too)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                t.join(10)
+            printed.append(out.getvalue())
+        site.whole()
+        site.fake.on("compose * up -d --wait *", out=noisy, side={os.path.join(site.mbox, "started.json"): json.dumps(
+            {"protocol": 1, "id": RUN, "version": "9.0.1", "schema": 74, "at": int(time.time())})},
+            after=[{"pattern": f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", "code": 0, "tar": None,
+                    "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}), "sleep": 0, "side": None,
+                    "envfile": None, "after": []}])
+        scratch = temp(self)
+        # weakened: the runner's /tmp at a temp folder, and the 2-second poll made short
+        for patch in (mock.patch.object(u, "SCRATCH", scratch), mock.patch.object(u, "POLL", 0.01)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        code, run_out = said(u.run_main, [RUN, "--updater", CID])
+        self.assertEqual((code, site.read("status.json")["state"]), (0, "done"))
+        boxes = [site.mbox]
+        # and a failure after the stop, on another install, up printing the secret and failing
+        site = Site(self, u)
+        boxes.append(site.mbox)
+        site.status("preparing", stage="Starting the update")
+        site.request()
+        site.whole()
+        site.fake.on("compose * stop app web receiver", out=noisy)
+        site.fake.on("compose * up -d --wait *", out=noisy, code=1)
+        code, failed_out = said(u.run_main, [RUN, "--updater", CID])
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "stuck"))
+        for text in (*printed, run_out, failed_out):
+            self.assertNotIn("fictional-secret-1598", text)
+        for line in "".join(printed).splitlines():
+            self.assertTrue(line.startswith("updater: "), line)
+        for line in (run_out + failed_out).splitlines():
+            self.assertTrue(u.RELAY.fullmatch(line) and not u.ENV_LINE.search(line.split(": ", 1)[1]), line)
+        for mbox in boxes:
+            for n in os.listdir(mbox):
+                with open(os.path.join(mbox, n), "rb") as f:
+                    self.assertNotIn(b"fictional-secret", f.read(), n)
+
+    def test_every_status_message_is_clean(self):
+        u = self.u
+        names = protocol_of(os.path.join(ROOT, "server", "updater.py"))
+        env_line = re.compile(ast.literal_eval(names["ENV_LINE"].args[0]), re.M)
+        v, name = "1" * 36 + ".0.0", "n" * u.NAME_MOST
+        fill = {"to": v, "from": v, "which": "updater", "code": -1, "what": u.POLICY_WHAT, "release": v,
+                "one_click_from": v, "why": u.W_PATHS, "name": name, "error": "e" * 60, "version": "v" * 40, "kind": "k" * 60,
+                "env": name, "compose": name, "files": f"{name} and {name}", "backup": BACKUP_FILE}
+        made = []
+        for k in dir(u):
+            if re.fullmatch(r"(?:S|F|A|STUCK|W)_[A-Z_]+", k) and isinstance(getattr(u, k), str):
+                made.append((k, getattr(u, k).format(**{**fill, "stage": "s" * 200})))
+        self.assertGreater(len(made), 50)
+        for k, text in made:
+            with self.subTest(k):
+                self.assertEqual(text.splitlines(), [text])
+                self.assertLessEqual(len(text), 200 if k.startswith("S_") else 500 if k.startswith("W_") else 2000)
+                self.assertIsNone(env_line.search(text))
+        # a whole run's statuses too, and every one a run test of this file wrote before
+        site = self.site
+        site.status("preparing", stage="Starting the update")
+        site.request()
+        site.whole()
+        real = u.write
+        # weakened: the runner's /tmp at a temp folder, the 2-second poll made short, and a spy on the mailbox's writes
+        for patch in (mock.patch.object(u, "SCRATCH", temp(self)), mock.patch.object(u, "POLL", 0.01),
+                      mock.patch.object(u, "write", side_effect=lambda n, d: (WRITTEN.append(d) if n == "status.json" else None) or real(n, d))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.assertEqual(said(u.run_main, [RUN, "--updater", CID])[0], 0)
+        self.assertGreater(len(WRITTEN), 5)
+        for d in WRITTEN:
+            self.assertLessEqual(len(d.get("stage") or ""), 200)
+            m = d.get("message") or ""
+            self.assertLessEqual(len(m), 2000)
+            self.assertEqual(m.splitlines(), [m] if m else [])
+            self.assertIsNone(env_line.search(m), m)
 
 
 class Request(unittest.TestCase):

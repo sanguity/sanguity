@@ -64,6 +64,8 @@ RELAY = re.compile(r"updater run [0-9a-f]{8}: [^\x00-\x1f\x7f]{1,4000}")
 TICK, POLL, FRESH, AHEAD = 60, 2, 180, 60
 CHECK_EVERY = 600
 STATUS_EVERY = 60          # (carry-over) at most 300: status.json at least every 5 minutes, through applying
+RELAY_MOST = 8 * 3600      # a runner's log followed at most this long at a time (longer than a whole run's limits)
+RELAY_LINE = 8192          # bytes read of a relayed line at most (the runner's own are short)
 OLDEST, COOL = 600, 600    # (design §5.2, §6)
 BACKUP_WAIT_MOST = 4 * 3600
 STARTED_WAIT = 120
@@ -719,6 +721,23 @@ def start_runner(run, inst):
     return code
 
 
+def runner_of(run):
+    """(R18) The runner of run: (True, its ID) when one runs, (True, None) when none does, (False, None) when docker
+    can't say."""
+    code, out = docker(["ps", "-q", "--no-trunc", "--filter", f"label={RUN_LABEL}={run}", "--filter", "status=running"],
+                       TIMEOUT["inspect"])
+    if code != 0:
+        return False, None
+    found = [c for c in lines(out) if re.fullmatch(r"[0-9a-f]{64}", c)]
+    return True, (found[0] if found else None)
+
+
+def relayed(line):
+    """(R19) A line of a runner's log as the updater prints it, or None: only the runner's own kind of line (its prefix,
+    one line of printable characters), and never one that looks like an environment setting."""
+    return line if RELAY.fullmatch(line) and not ENV_LINE.search(line.split(": ", 1)[1]) else None
+
+
 def runners():
     """The IDs of the runners running (a container labelled RUN_LABEL), or [] (none, or docker can't say)."""
     code, out = docker(["ps", "-q", "--no-trunc", "--filter", f"label={RUN_LABEL}", "--filter", "status=running"],
@@ -733,10 +752,94 @@ class Watcher:
 
     def __init__(self, now=None):
         self.seen, self.socket, self.files, self.ran, self.relaying = set(), None, None, None, set()
-        self.said, self.beat_at = (), None
+        self.said, self.beat_at, self.relayed_at, self.threads = (), None, {}, []
+        self.lock = threading.RLock()
         st = read(STATUS)
         if st is not None and st["state"] in ENDINGS:   # (R3) at start, the last ending counts for the cool-down
             self.ran = (st["state"], st["at"])
+        elif st is not None:   # (R18) at start, the run status.json names: its runner relayed, or the run settled
+            self.settle(st["id"], time.time() if now is None else now)
+
+    def settle(self, run, now):
+        """(R18) The run status.json names, when its runner may be gone (at the start, when its log ends, each TICK
+        while it's open): an ending is left (and counts for the cool-down); a runner alive is left alone and its log
+        relayed (again); with none, preparing or ready_for_backup is failed (nothing was changed), applying or
+        rolling_back is the stand-in (stuck, the way back by hand). When docker can't say, it's asked again next TICK."""
+        st = read(STATUS)
+        if st is None or st["id"] != run:
+            return
+        if st["state"] in ENDINGS:
+            self.ran = (st["state"], st["at"])
+            return
+        ok, cid = runner_of(run)
+        if not ok:
+            return
+        if cid is not None:
+            if run not in self.relaying and now - self.relayed_at.get(run, -TICK) >= TICK:
+                self.relay(run, cid)
+            return
+        say(L_GONE.format(run=run))
+        if st["state"] in ("preparing", "ready_for_backup"):
+            state, words = "failed", F_INTERRUPTED
+        else:
+            req, taken = read(REQUEST), read(TAKEN)
+            to = req["to"] if req is not None and req["id"] == run else NEW_VERSION
+            mine = taken is not None and taken["id"] == run
+            state = "stuck"
+            words = STUCK_INTERRUPTED.format(to=to, backup=taken["name"] if mine else SOME_BACKUP) + ("" if mine else SOME_BACKUP_SAID)
+        with contextlib.suppress(OSError):   # (folder_ok says why, once)
+            write(STATUS, {"protocol": PROTOCOL, "id": run, "state": state, "at": int(now), "stage": st.get("stage"),
+                           "message": words})
+        self.ran = (state, now)
+
+    def relay(self, run, cid):
+        """(R19) The runner's log followed in a thread of its own (at most RELAY_MOST), each line printed only as
+        relayed() lets it; when it ends, the run settled and the ready check run again. Returns the thread."""
+        self.relaying.add(run)
+        self.relayed_at[run] = time.time()
+        t = threading.Thread(target=self._relay, args=(run, cid), name="relay", daemon=True)
+        self.threads = [x for x in self.threads if x.is_alive()] + [t]
+        t.start()
+        return t
+
+    def _relay(self, run, cid):
+        try:
+            p = subprocess.Popen(["docker", "logs", "--follow", cid], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, env=env())
+        except OSError:
+            p = None
+        if p is not None:
+            limit = threading.Timer(RELAY_MOST, p.kill)
+            limit.daemon = True
+            limit.start()
+            try:
+                while (raw := p.stdout.readline(RELAY_LINE)):
+                    line = relayed(raw.decode("utf-8", "replace").rstrip("\r\n"))
+                    if line is not None:
+                        print(line, flush=True)
+            finally:
+                limit.cancel()
+                p.kill()
+                p.wait()
+                p.stdout.close()
+        with self.lock:
+            self.relaying.discard(run)
+            now = time.time()
+            self.settle(run, now)
+            self.beat(now, force=True)
+
+    def round(self, now):
+        """One round of the loop (every POLL): the heartbeat when due (each TICK), with the open run's runner looked
+        for; then request.json; a runner just started has its log relayed."""
+        with self.lock:
+            if self.beat_at is None or now - self.beat_at >= TICK:
+                self.beat(now)
+                st = read(STATUS)
+                if st is not None and st["state"] not in ENDINGS and st["id"] not in self.relaying:
+                    self.settle(st["id"], now)
+            run = self.take(now)
+            if run is not None:
+                self.settle(run, now)
 
     def take(self, now):
         """(R3) request.json, checked in this order: an id seen, or the one status.json names, or one asked over OLDEST
@@ -779,6 +882,7 @@ class Watcher:
         if code != 0:
             return self.refuse(run, F_RUNNER.format(code=code), now)
         say(L_RUNNER.format(run=run))
+        return run
 
     def refuse(self, run, words, now):
         """A request refused: failed with words, so the page says why within seconds. Not a run with a runner, so the
@@ -1340,6 +1444,26 @@ class Runner:
             raise Stop(F_MANUAL.format(to=self.to))
 
 
+def watch(stop=None):
+    """`watch` (the updater service): a heartbeat each TICK, request.json every POLL, until SIGTERM (R20: as PID 1,
+    Python would otherwise ignore it, and docker stop would wait 10 s and kill it). A round's own error is logged by
+    its kind only, and the loop goes on."""
+    stop = stop or threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
+    say(L_STARTED.format(version=version() or "?"))
+    w = None
+    while not stop.is_set():
+        try:
+            if w is None:
+                w = Watcher()   # (the run status.json names, settled)
+            w.round(time.time())
+        except Exception as e:   # weakened: (R21) the loop outlives an error of its own; only its kind is logged
+            once(("odd", type(e).__name__), L_ODD.format(kind=type(e).__name__))
+        stop.wait(POLL)
+    say(L_STOPPING)
+    return 0
+
+
 def run_main(argv):
     """`run ID --updater CONTAINER` (the runner, as the updater starts it, R4): 0 unless the run ended failed or stuck
     (1); 2 for arguments that aren't a run id and a container ID."""
@@ -1401,6 +1525,8 @@ def main(argv: list[str]) -> int:
         return alive()
     if argv[:1] == ["check"]:
         return check_main(argv[1:])
+    if argv == ["watch"]:
+        return watch()
     if argv[:1] == ["run"]:
         return run_main(argv[1:])
     return _usage()
