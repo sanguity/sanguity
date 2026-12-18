@@ -940,8 +940,11 @@ plain on purpose (`AtRest`).
   (its day, or a day either side with the same provider or place), from the kept records, on demand; a match is set only
   to an offered visit, by an owner or editor. Carry copies items marked not asked that the carrier may change
   (`get_item`, `_visible`; shared ones an editor's), all or nothing, each copy as its original's visibility. A follow-up
-  made from an item is an editor's (`followups.check`), about the visit matched; the item keeps its id. Logged kinds
-  only, never words or the visit.
+  made from an item is an editor's (`followups.check`), only from a question marked asked, about the visit matched; the
+  item keeps its id. An Undo's `carried_from` is kept only when it names an item the poster sees, or one gone since
+  (`visitprep._may_carry_from`). Answers to shared questions are seen by every member, as the after view says. Up next's
+  and a visit drawer's first read is light (`GET …/prep?results=0`: a result's reference unread, the records never read).
+  Logged kinds only, never words or the visit.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
 - **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
