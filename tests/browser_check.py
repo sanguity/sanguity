@@ -3554,6 +3554,15 @@ def prep_after_check(browser, base, cookies, check):
               "asked.”, focus kept on it, its answer form shown, saved, “Answer saved.”; ArrowRight to question 2's Not asked: “Marked not asked.”",
               m == [f"Matched: {VISIT}, {D}", "Change the visit it's matched to"] and t1 == [True, True] and t2 == [True, ANS], [m, t1, t2])
         check("…axe finds nothing serious in the matched view", not serious, serious)
+        # (review M1) a tick refused: the radio back as saved, the server's words said
+        pg.route(f"**/api/profiles/1/prep/{A}/items/{qid[2]}", lambda route: route.fulfill(status=500, content_type="application/json", body='{"detail": "Refused 1668a (fictional)."}'))
+        radio(pg, 2, "asked")
+        pg.keyboard.press("Space")
+        pg.wait_for_function("(document.querySelector('#dbody .prep-after .prep-msg')?.textContent || '') === 'Refused 1668a (fictional).'", timeout=10000)
+        pg.wait_for_timeout(100)
+        refused = js(f"[...({ITEM})({json7.dumps(Q[2])}).querySelectorAll('input[type=radio]')].map(r => r.checked)")
+        pg.unroute(f"**/api/profiles/1/prep/{A}/items/{qid[2]}")
+        check("…(review M1) a tick refused: its words said, the radio back as saved (neither ticked)", refused == [False, False], refused)
         # stale: question 3 removed behind the page; the drawer's guard on an answer typed
         sdb.execute("DELETE FROM visit_prep_items WHERE id=?", (qid[2],))
         sdb.commit()
@@ -3600,6 +3609,15 @@ def prep_after_check(browser, base, cookies, check):
               fus == [True, "Make a follow-up from question 1", False] and cancel and form[:2] == [f"About {VISIT} · {D}", Q[0]] and not any("only yours" in h for h in form[2])
               and fu == [f"Follow-up: {FU} by {DUE}", f"Follow-up: {FU} by {DUE}", [True], True], [fus, cancel, form, fu])
         check("…axe finds nothing serious in the follow-up's form", not serious, serious)
+        # (review M6) an Only me question's hint is said with the field it's about
+        js("fuForm(null, null, {text: 'x', hint: PREP_FU_PRIVATE, about: null, path: 'x', back: () => closeDrawer({force: true}), done: () => {}})")
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Add a follow-up'", timeout=10000)
+        desc = js("(() => { const t = document.querySelector('#dbody form input[type=text]'), h = document.getElementById(t.getAttribute('aria-describedby')); return h && h.textContent; })()")
+        pg.click("#dbody form button:text-is('Cancel')")
+        pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
+        check("…(review M6) a follow-up from an Only me question: its hint describes the words' field", desc == js("PREP_FU_PRIVATE"), desc)
+        js("id => prepAfterOpen(id)", A)   # (back to the after view)
+        pg.wait_for_selector("#dbody section.prep-after[data-state=ready]", timeout=10000)
         # Carry question 2 (not asked) to the next appointment
         nx = js(f"""() => {{ const r = [...document.querySelectorAll('#ovUpcoming .up-row[data-up]')].find(r => r.querySelector('.n').textContent === {json7.dumps(nxt['title'])});
           return r?.querySelector('.up-prep')?.textContent ?? null; }}""")
@@ -3731,6 +3749,17 @@ def prep_after_check(browser, base, cookies, check):
         said(pg, "No longer matched.")
         pg.wait_for_selector("#dbody .prep-after [data-prep-match]", timeout=10000)
         pg.wait_for_function("document.activeElement.matches('#dbody [data-prep-match]')", timeout=5000)
+        # (review M2) a Match refused (the visit gone from the records since): the offers read again
+        NOV = "That visit isn't one the records have for this appointment."
+        pg.route(f"**/api/profiles/1/prep/{A}", lambda route: route.fulfill(status=404, content_type="application/json", body=json7.dumps({"detail": NOV}))
+                 if route.request.method == "PUT" else route.continue_())
+        reqs.clear()
+        pg.click("#dbody [data-prep-match]")
+        said(pg, NOV)
+        pg.wait_for_selector("#dbody .prep-after [data-prep-match]", timeout=10000)
+        pg.unroute(f"**/api/profiles/1/prep/{A}")
+        again2 = [re.sub(r"^.*?/api/", "/api/", u) for m, u in reqs if m == "GET" and "/match" in u]
+        check("…(review M2) a Match refused: the server's words, the visits offered read again", again2 == [f"/api/profiles/1/prep/{A}/match"], again2)
         fit = js("""() => { const b = document.getElementById('dbody'), all = [...document.querySelectorAll('.prep-after .prep-ticks label, .prep-after button, .up-after')].filter(x => x.checkVisibility());
           return [document.documentElement.scrollWidth - innerWidth, b.scrollWidth - b.clientWidth, all.length, all.map(x => { const r = x.getBoundingClientRect();
             return [x.getAttribute('aria-label') || x.textContent, Math.round(r.width), Math.round(r.height), x.tagName]; })
