@@ -1,8 +1,10 @@
 """Off-site backups (#156): sealing a local backup again before it leaves this machine, and opening it back.
 
-Slice 1 is library-only: plain functions with no routes, no network, no thread, no settings and no table. Nothing here
-makes an outside request, imports a network module or server/net.py, logs, or prints. Every error message is a fixed
-sentence, raised `from None`, and never holds a key, a key's hex or base64, or anything derived from one.
+Slice 1 was library-only. Slice 2 adds the tables (db.SCHEMA, step OFF), the install settings (settings.py, section
+"offsite", changed only on their own page) and the meta keys' names (below), kept as today's by a restore (backup.py)
+and resealed after a rotation (atrest). Still no routes, no network, no thread. Nothing here makes an outside request,
+imports a network module or server/net.py, logs, or prints. Every error message is a fixed sentence, raised
+`from None`, and never holds a key, a key's hex or base64, or anything derived from one.
 
 Formats: only crypto's existing ones, unchanged on disk, with a key of their own passed explicitly (never cached):
   copy   an SGS1 stream (see crypto) of the local backup's bytes, chunk size crypto.CHUNK, under K_out.
@@ -18,7 +20,8 @@ Keys (derived when needed, never stored):
           cryptography's Scrypt (hashlib's refuses that cost under OpenSSL's default memory limit). The salt is fixed:
           the input is 128 generated bits, and recovery would have no way to find another. A wrong phrase is known
           from the envelope's key id before anything is decrypted.
-What is stored: nothing here. Data keys stay in the key file, as today.
+What is stored: meta offsite.secret, offsite.recovery, offsite.keys and offsite.hostkey, sealed; offsite.uid, plain.
+Nothing here writes them but remember_keys. Data keys stay in the key file, as today.
 
 Writer lease: an envelope names the install that wrote it and when (epoch seconds, passed in by the caller). Another
 install's envelope younger than LEASE (or dated in the future) holds off this one's deletes.

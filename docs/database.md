@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 68**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 69**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -1013,6 +1013,7 @@ row today's, the wrong authenticator codes since the last right one, `totp_fails
 upload secret (the `_watch.receiver` settings row) and its cycle tracking (the `_cycle` row, #964: none where today's
 has none), and the `require_2fa`, `setup_code` and `watch_legacy_retired` meta
 rows from the database it replaces, every `sqlite_sequence` count moved past today's (#588); `sessions` is emptied.
+Off-site copies' tables and `offsite.*` meta rows are today's too ([below](#off-site-copies-install-wide)).
 A profile whose cycle records the backup holds and today's tracking doesn't keep (off now, or a deletion asked for
 since) is noted in the `cycle_restored` meta row, sealed, and its records deleted as turning tracking off deletes them
 once the files are back (`cycle_tracking.restored`, again at the next start if a stop came between), the note with
@@ -1065,6 +1066,66 @@ erDiagram
         int ok "a check: 1 good, 0 not"
         text message "why it failed, or what a check found"
         text result "JSON: a check's counts, or the backups a backup removed"
+        int created_by FK "NULL: the schedule, or the account is gone"
+        text created_name "the username then, or scheduled backup"
+        int created
+        int started
+        int finished
+    }
+```
+
+## Off-site copies (install-wide)
+
+Off-site copies (#156, `server/offsite.py`; schema version 69, OFF) are each backup sealed again and sent to storage
+the admin chooses. **offsite_copies** has one row per copy at a target. `target` is the SHA-256 hex of the kind, the
+address, the bucket or folder and the folder within it, so a change of target starts a fresh list. `name` is the local
+backup's. `size` and `sha256` are the sealed copy's. `key_id` is the outer key's id, hex: which data key the copy needs
+(an id, not a secret). `state` is `present`, `deleted`, `missing` (gone from the storage's listing) or `expired` (aged
+out by the storage's own rule), and `gone` is when it was deleted or found missing. **offsite_runs** is as
+`backup_runs`, with the kinds `upload`, `check`, `fetch`, `prune`, `rekey` and `list`. Neither holds health
+information, so nothing in them is encrypted.
+
+The settings are the install's, section `offsite`, changed only under Settings → Install → Backups → Off-site copies
+(`settings.OWN_PAGES`: the other settings routes and `server.manage config` refuse them). None holds a sign-in. `meta`
+holds `offsite.secret` (the storage's sign-in), `offsite.recovery` (the recovery phrase), `offsite.keys` (older data
+keys a copy still needs) and `offsite.hostkey` (an SFTP server's pinned key), sealed with the data key and sealed again
+after a key rotation (`atrest.seal_everything`), and `offsite.uid` (this install's random id, the key envelope's
+writer), plain.
+
+A restore keeps all of it as today's (`backup.INSTALL_META`, `backup.OFFSITE_TABLES`), so an older backup never takes
+the server back to an older recovery phrase than the one the key envelope is under, or forgets an older key a copy
+still needs. Disaster recovery takes the backup's, except `offsite.uid` and `offsite.recovery`: the recovered install
+is another writer to the key envelope, and the restore asks for a new phrase.
+
+```mermaid
+erDiagram
+    users ||--o{ offsite_runs : "asked for"
+
+    offsite_copies {
+        int id PK
+        text target "SHA-256 hex of the kind, address, bucket or folder and folder within it"
+        text name "the local backup's name"
+        int size "bytes of the sealed copy"
+        text sha256 "of the sealed copy"
+        text key_id "the outer key's id, hex: which data key it needs"
+        int uploaded
+        int checked "when it was last checked"
+        int check_ok "1 the check passed, 0 not"
+        text state "present, deleted, missing or expired"
+        int gone "when it was deleted or found missing"
+    }
+    offsite_runs {
+        int id PK
+        text kind "upload, check, fetch, prune, rekey or list"
+        text origin "manual or schedule"
+        text state "queued, running, done or failed"
+        text file "the backup's name"
+        text stage "with done and total: how far it has got"
+        int done
+        int total
+        int ok "a check: 1 good, 0 not"
+        text message "why it failed"
+        text result "JSON"
         int created_by FK "NULL: the schedule, or the account is gone"
         text created_name "the username then, or scheduled backup"
         int created
@@ -1214,7 +1275,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `activity` | `detail` |
 | `outside_contacts` | `host` |
 | `users` | `totp_secret`, `totp_pending` |
-| `meta` | the pepper |
+| `meta` | the pepper; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
 
 The list the start-up check and key rotation use is `FIELDS` in [`server/atrest.py`](../server/atrest.py); keep the
 two in step. Every other text column is listed in `PLAIN` in `tests/test_security_refresh.py` with why it holds no
@@ -1226,7 +1287,7 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before, the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders and doses, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: up to 12 months with the default off-site settings, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
 | An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them | edits, same-result links, journal entries, medication reminders and doses, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own or a journal entry (its Delete or Remove, #1766) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to |

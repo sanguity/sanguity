@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Off-site backups (#156), slice 1: the sealing core. So far: crypto's existing formats (SGE1, SGS1) with a key of
-the caller's own, as off-site copies and the key envelope use, pinned by vectors computed apart from this code; such
-keys are never cached, need no key file, and refuse plaintext; and offsite's outer key, seal_file and unseal_file
+"""Off-site backups (#156), slices 1 and 2: the sealing core. So far: crypto's existing formats (SGE1, SGS1) with a
+key of the caller's own, as off-site copies and the key envelope use, pinned by vectors computed apart from this code;
+such keys are never cached, need no key file, and refuse plaintext; and offsite's outer key, seal_file and unseal_file
 (any change, cut, hostile header or wrong key refused, nothing left behind), object names and check_name; and the
 recovery phrase, 128 random bits as 10 words of EFF's large wordlist, whose errors never echo a word; and the key
 envelope under the phrase's scrypt key (wrong phrase known before decrypting, any change or odd shape refused), its
 numbered names and the writer lease; which data keys are kept, and which copies retention keeps; and that no key,
-phrase entropy or word reaches a log line or an error, and the module has no way out. Fictional data and fictional
-keys only.
+phrase entropy or word reaches a log line or an error, and the module has no way out; and step OFF's tables, the
+off-site meta keys resealed and kept through a restore, and the off-site settings' checks. Fictional data and
+fictional keys only.
 
   python3 tests/test_offsite.py
 """
