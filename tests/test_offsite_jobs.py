@@ -272,6 +272,107 @@ class Config(Base):
         self.assertEqual(str(cm.exception), "The storage's access key and secret key aren't set.")
 
 
+def place(fake, **over):
+    """The values Test connection is given for the fake S3, by the page's names."""
+    return {"kind": "s3", "endpoint": fake.url, "region": fakes3.REGION, "bucket": fakes3.BUCKET, "prefix": "sanguity",
+            "addressing": "path", "deletes": "sanguity", "lock_days": 0, **over}
+
+
+SIGN_IN = {"access_key_id": fakes3.ACCESS_KEY_ID, "secret": fakes3.SECRET}
+
+
+class Testing(Base):
+    """(slice 4) Test connection of values not yet saved: at the typed host alone, under Outside connections'
+    switches, noted, remembered for ten minutes when every step passed; a kept secret only for its own place."""
+
+    def setUp(self):
+        super().setUp()
+        offsite_jobs._TESTED.clear()
+        self.admin = {"id": None, "username": "ada"}
+
+    def test_unsaved_values_are_tested_at_their_host_alone(self):
+        got = offsite_jobs.test_values(self.db, place(self.fake), SIGN_IN, self.admin, "192.0.2.7")
+        self.assertEqual([(s["step"], s["ok"]) for s in got["steps"]],
+                         [("write", True), ("list", True), ("read", True), ("delete", True), ("lock", True)])
+        self.assertEqual((got["ok"], got["lock_on"], got["steps"][-1]["lock"]), (True, False, False))
+        contacts = [(r["purpose"], crypto.dec(r["host"])) for r in self.db.execute("SELECT * FROM outside_contacts")]
+        self.assertEqual(contacts, [("Off-site backups", self.fake.host)])
+        self.assertEqual(noted(self.db, "offsite.test"), [("ada", {"host": self.fake.host, "ok": True})])
+        self.assertEqual(settings.stored(self.db, "install").keys() & set(OFFSITE_KEYS), set())
+        self.assertIsNone(dbm.meta_get(self.db, offsite.SECRET_META))
+        self.fake.lock = True
+        got = offsite_jobs.test_values(self.db, place(self.fake, lock_days=30), SIGN_IN, self.admin)
+        self.assertEqual((got["ok"], got["lock_on"], got["steps"][-1]["lock"]), (True, True, True))
+
+    def test_the_switches_govern_it(self):
+        self.addCleanup(settings.forget_saved)
+        self.addCleanup(settings.clear, self.db, ["outside.offsite"], "install")
+        settings.put(self.db, "outside.offsite", False)
+        settings.forget_saved()
+        got = offsite_jobs.test_values(self.db, place(self.fake), SIGN_IN, self.admin)
+        self.assertEqual(got["steps"], [{"step": "write", "ok": False, "said": f"Sanguity won't contact {self.fake.host}: "
+                                         "Off-site backups is off under Outside connections."}])
+        self.assertFalse(got["ok"])
+        self.assertEqual(self.fake.requests, [])
+        self.assertEqual(noted(self.db, "offsite.test"), [("ada", {"host": self.fake.host, "ok": False})])
+        self.assertFalse(offsite_jobs.tested(place(self.fake), SIGN_IN))
+
+    def test_a_bad_value_is_refused_before_any_request(self):
+        with self.assertRaises(settings.SettingError) as e:
+            offsite_jobs.test_values(self.db, place(self.fake, endpoint="ftp://x"), SIGN_IN, self.admin)
+        self.assertEqual(str(e.exception), settings.OFFSITE_ADDRESS)
+        with self.assertRaises(ValueError) as e:
+            offsite_jobs.test_values(self.db, place(self.fake), {"access_key_id": "has a space", "secret": "x"}, self.admin)
+        self.assertEqual(str(e.exception), offsite.BAD_SIGN_IN)
+        with self.assertRaises(offsite_jobs.Refused) as e:
+            offsite_jobs.test_values(self.db, place(self.fake, kind="sftp"), SIGN_IN, self.admin)
+        self.assertEqual(str(e.exception), offsite_jobs.Refused.NOT_YET)
+        self.assertEqual(self.fake.requests, [])
+        self.assertEqual(noted(self.db, "offsite.test"), [])
+
+    def test_tested_remembers_a_pass_for_ten_minutes(self):
+        t = 1_000_000
+        offsite_jobs.test_values(self.db, place(self.fake), SIGN_IN, self.admin, now=t)
+        self.assertTrue(offsite_jobs.tested(place(self.fake), SIGN_IN, now=t))
+        self.assertTrue(offsite_jobs.tested(place(self.fake, deletes="storage", lock_days=3), SIGN_IN, now=t + 600),
+                        "what's kept and the lock aren't the place")
+        self.assertFalse(offsite_jobs.tested(place(self.fake), SIGN_IN, now=t + 601))
+        for other in ({"bucket": "another-bucket"}, {"prefix": "elsewhere"}, {"region": "us-east-1"},
+                      {"addressing": "virtual"}, {"endpoint": "http://127.0.0.1:9"}):
+            self.assertFalse(offsite_jobs.tested(place(self.fake, **other), SIGN_IN, now=t), other)
+        self.assertFalse(offsite_jobs.tested(place(self.fake), {**SIGN_IN, "secret": "zq7AnotherFictionalSecret"}, now=t))
+        self.assertFalse(offsite_jobs.tested(place(self.fake), {**SIGN_IN, "access_key_id": "ZQ7FICTIONALKEYID001"}, now=t))
+        bad = {**SIGN_IN, "secret": "zq7WrongFictionalSecret"}
+        got = offsite_jobs.test_values(self.db, place(self.fake), bad, self.admin, now=t)
+        self.assertEqual((got["ok"], got["steps"][0]["said"]), (False, offsite_s3.S3Error.WRONG_SECRET))
+        self.assertFalse(offsite_jobs.tested(place(self.fake), bad, now=t), "a failed test isn't remembered")
+        self.fake.lock = False
+        got = offsite_jobs.test_values(self.db, place(self.fake, bucket="my-sanguity", lock_days=30), SIGN_IN, self.admin,
+                                       now=t + 1000)
+        self.assertEqual((got["ok"], got["steps"][-1]["ok"]), (False, False))
+        self.assertFalse(offsite_jobs.tested(place(self.fake), SIGN_IN, now=t + 1000), "nor one whose lock step failed")
+
+    def test_the_saved_secret_only_for_its_own_place(self):
+        configure(self.db, self.fake)
+        settings.forget_saved()
+        got = offsite_jobs.test_values(self.db, place(self.fake), None, self.admin)
+        self.assertTrue(got["ok"], got)
+        self.assertTrue(offsite_jobs.tested(place(self.fake), SIGN_IN))
+        for other in ({"bucket": "another-bucket"}, {"endpoint": "http://127.0.0.1:9"}, {"addressing": "virtual"},
+                      {"region": "us-east-1"}):
+            n = len(self.fake.requests)
+            with self.assertRaises(offsite_jobs.Refused) as e:
+                offsite_jobs.test_values(self.db, place(self.fake, **other), None, self.admin)
+            self.assertEqual(str(e.exception), offsite_jobs.Refused.NEW_SECRET)
+            self.assertEqual(len(self.fake.requests), n, "nothing sent")
+        got = offsite_jobs.test_values(self.db, place(self.fake, prefix="another-folder"), None, self.admin)
+        self.assertTrue(got["ok"], "another folder at the same place may use it")
+        offsite.set_storage_secret(self.db, None)
+        with self.assertRaises(offsite_jobs.Refused) as e:
+            offsite_jobs.test_values(self.db, place(self.fake), None, self.admin)
+        self.assertEqual(str(e.exception), offsite_jobs.Refused.NO_SIGN_IN)
+
+
 class Runs(Base):
     """submit and run: one off-site run at a time, each a row of offsite_runs (the newest RUNS_KEPT kept), a failure
     its own sentence; and recover at start-up."""

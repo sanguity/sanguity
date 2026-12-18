@@ -85,6 +85,7 @@ class Refused(Exception):
     INTERRUPTED = "Interrupted: the app stopped while this ran. Start it again, or wait for the next scheduled try."
     BUSY = "Something off-site is running already. Wait for it to finish, then try again."
     WENT_WRONG = "Something went wrong; the app's log says what."
+    NEW_SECRET = "Type the secret key again: a kept one is only used with the address it was kept for."
     CHECK_FAILED = "That copy failed its check: "   # then the refusal, or backup.check's problems
 
 
@@ -195,6 +196,108 @@ def target(db, cfg, p, stop=None):
         raise Refused(Refused.NO_SIGN_IN)
     return offsite_s3.Target(p, cfg.endpoint, cfg.bucket, cfg.prefix, cfg.region, cfg.addressing,
                              sign_in["access_key_id"], sign_in["secret"], cfg.limit_kbps, stop=stop)
+
+
+# ---------------------------------------------------------------- Test connection of values not yet saved (slice 4)
+
+TESTED_FOR = 600   # seconds a passing test of a new place counts for saving it (routes_offsite's PUT)
+_TESTED = {}       # the tested key (_tested_key) -> when its test passed; in memory: a restart only means testing again
+_PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing")   # what a test is of, and the tested key's
+_SHORT = {"lock_days": "lockDays", "keep_daily": "keepDaily", "keep_weekly": "keepWeekly", "keep_monthly": "keepMonthly",
+          "limit_kbps": "limitKbps"}   # the page's names -> the settings' (slice 2 Q6)
+LOCK_SAID = "Object lock is on for this bucket, so copies can be locked."   # offsite_s3.Target.test's lock step, when on
+
+
+def setting_key(name):
+    """The install setting for one of the page's names (lock_days -> offsite.lockDays)."""
+    return "offsite." + _SHORT.get(name, name)
+
+
+def _target_values(values):
+    """The place's values (_PLACE), and deletes and lock_days when given, each cleaned by its setting's check
+    (settings.SettingError, which never repeats the value). Missing ones are their defaults."""
+    out = {}
+    for name in (*_PLACE, "deletes", "lock_days"):
+        d = settings.get_def(setting_key(name))
+        out[name] = d.clean(values[name] if name in values else d.default)
+    return out
+
+
+def _url_of(v):
+    """As url(), from values: "scheme://host[:port]/", the bucket's own name first with virtual-host addressing."""
+    scheme = v["endpoint"].split("://", 1)[0].lower()
+    host = net.host_of(v["endpoint"])
+    return f"{scheme}://{v['bucket']}.{host}/" if v["addressing"] == "virtual" else f"{scheme}://{host}/"
+
+
+def _tested_key(v, sign_in):
+    inner = hashlib.sha256(f"{sign_in['access_key_id']}\0{sign_in['secret']}".encode("utf-8")).hexdigest()
+    place = json.dumps({k: v[k] for k in _PLACE}, sort_keys=True)
+    return hashlib.sha256(f"{place}\0{inner}".encode("utf-8")).hexdigest()
+
+
+def sign_in_for(db, values, secret):
+    """The sign-in a test or a save of values uses: secret ({"access_key_id", "secret"}) when given, checked
+    (ValueError BAD_SIGN_IN, never the value); else the one kept, only while the address, bucket, addressing and
+    region are as saved (R5: a kept secret never goes to another place): Refused NEW_SECRET otherwise, NO_SIGN_IN when
+    none is kept, offsite.Refused SECRET_UNREADABLE when it can't be read."""
+    if secret is not None:
+        if not (isinstance(secret, dict) and set(secret) == {"access_key_id", "secret"}
+                and all(isinstance(x, str) and offsite.SIGN_IN.fullmatch(x) for x in secret.values())):
+            raise ValueError(offsite.BAD_SIGN_IN)
+        return dict(secret)
+    saved = settings.install_values(db, "offsite.")
+    if any(values[k] != saved["offsite." + k] for k in ("endpoint", "bucket", "addressing", "region")):
+        raise Refused(Refused.NEW_SECRET)
+    kept = offsite.storage_secret(db)
+    if kept is None:
+        raise Refused(Refused.NO_SIGN_IN)
+    return kept
+
+
+def test_values(db, values, secret, who=None, ip=None, now=None):
+    """Test connection (offsite_s3.Target.test) of values not yet saved: {"kind", "endpoint", "region", "bucket",
+    "prefix", "addressing", "deletes", "lock_days"}, the page's names, cleaned first (settings.SettingError before any
+    request). secret: the sign-in typed, or None for the one kept (sign_in_for). The permit allows the typed place's
+    host alone, under Outside connections' switches as any off-site request (net.policy), each contact recorded. Notes
+    offsite.test {"host" (the address's, never the bucket), "ok"}; a test that passed every step, lock included, is
+    remembered for TESTED_FOR (tested). Nothing is saved. Returns {"steps", "ok", "lock_on"}; the lock step carries
+    "lock" (whether the bucket has object lock on)."""
+    v = _target_values(values)
+    if v["kind"] != "s3":
+        raise Refused(Refused.OFF if v["kind"] == "off" else Refused.NOT_YET)
+    sign_in = sign_in_for(db, v, secret)
+    host = net.host_of(v["endpoint"]) if v["endpoint"] else ""
+    steps = None
+    try:
+        p = net.Permit(PURPOSE, {net.host_of(_url_of(v))},
+                       lambda h, purpose: outside.record(db, None, h, purpose, who, ip))
+        t = offsite_s3.Target(p, v["endpoint"], v["bucket"], v["prefix"], v["region"], v["addressing"],
+                              sign_in["access_key_id"], sign_in["secret"])
+    except offsite_s3.S3Error as e:   # (the address, the bucket's name: said before any request)
+        steps = [{"step": "write", "ok": False, "said": str(e)}]
+    if steps is None:
+        steps = t.test(v["deletes"], v["lock_days"])
+    for s in steps:
+        if s["step"] == "lock":
+            s["lock"] = s["ok"] and s["said"] == LOCK_SAID
+    ok = len(steps) == 5 and all(s["ok"] for s in steps)
+    lock_on = any(s.get("lock") for s in steps)
+    activity.log(db, "offsite.test", who, detail={"host": host[:255], "ok": ok}, ip=ip)
+    t0 = now if now is not None else time.time()
+    for k in [k for k, at in _TESTED.items() if t0 - at > TESTED_FOR]:
+        _TESTED.pop(k, None)
+    if ok:
+        _TESTED[_tested_key(v, sign_in)] = t0
+    return {"steps": steps, "ok": ok, "lock_on": lock_on}
+
+
+def tested(values, secret, now=None):
+    """Whether values (the place's, as test_values takes them) with the sign-in secret passed a test within
+    TESTED_FOR."""
+    v = _target_values(values)
+    at = _TESTED.get(_tested_key(v, secret))
+    return at is not None and (now if now is not None else time.time()) - at <= TESTED_FOR
 
 
 def needed(db):
