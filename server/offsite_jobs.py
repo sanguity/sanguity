@@ -27,9 +27,9 @@ backup_jobs.recover runs.
 What the storage says is never kept: a run fails with one of offsite_s3.S3Error's sentences or one of this module's own
 (Refused), never a key, a phrase or the storage's words.
 """
-import collections, contextlib, hashlib, json, logging, math, os, shutil, tempfile, threading, time
+import collections, contextlib, datetime, hashlib, json, logging, math, os, shutil, tempfile, threading, time
 
-from . import activity, backup, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
+from . import activity, backup, clock, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
 
 log = logging.getLogger("sanguity.offsite")
 
@@ -309,6 +309,7 @@ def run_due(now=None):
         if cfg is None or (cfg.escrow and _no_phrase(db)):
             return made
         t, tid = now or dbm.now(), target_id(cfg)
+        sent = False
         if t >= _retry_at(db):
             for name in _to_send(db, cfg, tid, t):
                 r = _due(db, "upload", name, now)
@@ -317,8 +318,15 @@ def run_due(now=None):
                 made.append(r["id"])
                 if _stop.is_set():
                     return made
+                sent = sent or r["state"] == "done"
                 if r["state"] != "done" and r["message"] not in (Refused.NOT_HERE, Refused.NOT_VERIFIED):
+                    sent = False   # (nothing is deleted after a failed upload)
                     break   # (a backup that can't be sent is passed over; anything else waits for the next try)
+        if sent and cfg.deletes == "sanguity" and not _stop.is_set():
+            r = _due(db, "prune", None, now)
+            if r is None:
+                return made
+            made.append(r["id"])
         if not _stop.is_set() and _list_due(db, t):
             r = _due(db, "list", None, now)
             if r is None:
@@ -660,7 +668,59 @@ def _listed(db, ctx, force):
 
 
 def _prune(db, r, ctx):
-    raise NotImplementedError
+    """Old copies deleted by retention (offsite.keep), while Sanguity deletes them; never after a failed upload, while
+    another install's lease holds or an envelope is dated ahead, while the older keys can't be read, or when keep
+    refuses (PRUNE_REFUSED, logged). Only copies the table has present and a fresh listing shows, oldest first; never
+    one still locked, or the newest that passed its check. Then the envelope again, without keys no copy needs now."""
+    cfg, now = ctx.cfg, ctx.now()
+    last = db.execute("""SELECT state FROM offsite_runs WHERE kind='upload' AND state IN ('done', 'failed')
+                         ORDER BY id DESC LIMIT 1""").fetchone()
+    if cfg.deletes != "sanguity" or last is None or last["state"] != "done":
+        _done(db, ctx, result={"deleted": 0})
+        return
+    listing = _listing(ctx)
+    _mark(db, ctx, listing)
+    env = _envelope(db, ctx, listing)
+    if env["keys_unreadable"] or env["lease"] or env["future"]:
+        _done(db, ctx, message=Refused.KEYS_UNREADABLE if env["keys_unreadable"] else Refused.LEASE,
+              result={"deleted": 0, **env})
+        return
+    listed = _copies_in(listing)
+    rows = db.execute("SELECT name, uploaded, check_ok FROM offsite_copies WHERE target=? AND state='present'",
+                      (ctx.tid,)).fetchall()
+    names = [x["name"] for x in rows if x["name"] in listed]
+    checked = [x["name"] for x in rows if x["check_ok"] and x["name"] in listed]
+    locked = {x["name"] for x in rows if cfg.lock_days and x["uploaded"] + cfg.lock_days * 86400 > now}
+    protect = ({max(checked)} if checked else set()) | locked
+    today = clock.today() if ctx._now is None else datetime.date.fromtimestamp(ctx._now)
+    kept = None
+    try:
+        kept = offsite.keep(names, today, cfg.daily, cfg.weekly, cfg.monthly, protect)
+    except Exception as e:   # weakened: any refusal deletes nothing; logged by its type alone (carried item 8)
+        log.warning("off-site: which copies to keep couldn't be worked out (%s); nothing was deleted", type(e).__name__)
+    if kept is None:
+        raise Refused(Refused.PRUNE_REFUSED)
+    gone = sorted(set(names) - set(kept))
+    ctx.stage("deleting")
+    deleted, failed = 0, None
+    for name in gone:
+        if _should_stop():
+            failed = offsite_s3.S3Error(offsite_s3.S3Error.STOPPED)
+            break
+        try:
+            ctx.target.delete(offsite.object_name(name))
+        except (offsite_s3.S3Error, net.Refused) as e:
+            failed = e
+            break
+        db.execute("UPDATE offsite_copies SET state='deleted', gone=? WHERE target=? AND name=?", (now, ctx.tid, name))
+        deleted += 1
+        ctx.say("deleting", deleted, len(gone))
+    if deleted:
+        ctx.note("offsite.prune", {"deleted": deleted})
+    if failed is not None:
+        raise failed
+    env = _envelope(db, ctx, listing) if deleted else env
+    _done(db, ctx, result={"deleted": deleted, **env})
 
 
 def _check(db, r, ctx):

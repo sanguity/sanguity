@@ -5,7 +5,7 @@ copies need, remembered at start-up. Fictional keys and fictional data only.
 
   python3 tests/test_offsite_jobs.py
 """
-import base64, contextlib, glob, hashlib, io, json, logging, os, shutil, sys, tempfile, threading, time, unittest
+import base64, contextlib, datetime, glob, hashlib, io, json, logging, os, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -105,6 +105,9 @@ def leftovers():
 
 
 DAY = 86400
+_TODAY = datetime.date.today()
+D1, D2, D3, D4 = (f"{_TODAY - datetime.timedelta(days=n):%Y%m%d}-030000" for n in (4, 3, 2, 1))   # four backups' times,
+# in the last 7 days: retention keeps them all
 P2 = bytes(range(16, 32))   # another fictional phrase's
 K9 = bytes([9]) * 32        # a fictional data key of another install's
 
@@ -391,7 +394,7 @@ class Sending(Base):
     newest once a day or a week; verified first; backoff after failures; a lock; the backups folder left clean."""
 
     def test_the_first_send_is_the_newest_only(self):
-        names = self.backups("20261201-030000", "20261202-030000", "20261203-030000")
+        names = self.backups(D1, D2, D3)
         configure(self.db, self.fake)
         made = offsite_jobs.run_due()
         ups = runs(self.db, "upload")
@@ -420,15 +423,15 @@ class Sending(Base):
         self.assertEqual(leftovers(), [])
 
     def test_every_sends_each_newer_one_oldest_first(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake)
         offsite_jobs.run_due()
-        newer = self.backups("20261202-030000", "20261203-030000")
+        newer = self.backups(D2, D3)
         offsite_jobs.run_due()
         ups = runs(self.db, "upload")
         self.assertEqual([(r["file"], r["state"]) for r in ups],
-                         [("sanguity-backup-20261201-030000.tar.gz", "done"), (newer[0], "done"), (newer[1], "done")])
-        self.assertEqual([r["name"] for r in copies(self.db)], ["sanguity-backup-20261201-030000.tar.gz"] + newer)
+                         [(f"sanguity-backup-{D1}.tar.gz", "done"), (newer[0], "done"), (newer[1], "done")])
+        self.assertEqual([r["name"] for r in copies(self.db)], [f"sanguity-backup-{D1}.tar.gz"] + newer)
         offsite_jobs.run_due()
         self.assertEqual(len(runs(self.db, "upload")), 3, "nothing newer: nothing sent")
 
@@ -438,25 +441,25 @@ class Sending(Base):
                 reset_install(self.db)
                 for p in glob.glob(os.path.join(FOLDER, "sanguity-backup-*")):
                     os.remove(p)
-                self.backups("20261201-030000")
+                self.backups(D1)
                 configure(self.db, self.fake, send=send)
                 t0 = int(time.time())
                 offsite_jobs.run_due(t0)
                 self.assertEqual(len(runs(self.db, "upload")), 1)
                 offsite_jobs.run_due(t0 + wait)
                 self.assertEqual(len(runs(self.db, "upload")), 1, "no newer backup: nothing to send")
-                self.backups("20261202-030000", "20261203-030000")
+                self.backups(D2, D3)
                 offsite_jobs.run_due(t0 + wait - 3600)
                 self.assertEqual(len(runs(self.db, "upload")), 1, "not due yet")
                 offsite_jobs.run_due(t0 + wait)
                 self.assertEqual([r["file"] for r in runs(self.db, "upload")],
-                                 ["sanguity-backup-20261201-030000.tar.gz", "sanguity-backup-20261203-030000.tar.gz"])
+                                 [f"sanguity-backup-{D1}.tar.gz", f"sanguity-backup-{D3}.tar.gz"])
                 self.assertEqual(self.last("upload")["state"], "done")
                 offsite_jobs.run_due(t0 + 2 * wait - 1)
                 self.assertEqual(len(runs(self.db, "upload")), 2)
 
     def test_backoff(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake)
         self.fake.fail("PUT", "object", 403, "AccessDenied", times=9)
         t, said = int(time.time()), offsite_s3.S3Error.ACCESS_DENIED
@@ -477,13 +480,13 @@ class Sending(Base):
         offsite_jobs.run_due(t + 21600)
         self.assertEqual(self.last("upload")["state"], "done")
         self.fake.fail("PUT", "object", 403, "AccessDenied", times=1)
-        self.backups("20261202-030000")
+        self.backups(D2)
         offsite_jobs.run_due(t + 21601)
         self.assertEqual(self.last("upload")["state"], "failed")
         self.assertEqual(len(noted(self.db, "offsite.fail")), 2, "a new spell of failures, said again")
 
     def test_an_unverified_backup_isn_t_sent(self):
-        (name,) = self.backups("20261201-030000")
+        (name,) = self.backups(D1)
         flip(os.path.join(FOLDER, name))
         configure(self.db, self.fake)
         offsite_jobs.run_due()
@@ -499,13 +502,13 @@ class Sending(Base):
         rid = offsite_jobs.submit(self.db, "upload")
         offsite_jobs.run(rid)
         self.assertEqual(self.last()["message"], "There's no backup to send yet.")
-        rid = offsite_jobs.submit(self.db, "upload", name="sanguity-backup-20261201-030000.tar.gz", origin="schedule")
+        rid = offsite_jobs.submit(self.db, "upload", name=f"sanguity-backup-{D1}.tar.gz", origin="schedule")
         offsite_jobs.run(rid)
         self.assertEqual(self.last()["message"], "That backup isn't in the backups folder any more.")
         self.assertEqual(self.fake.seen("PUT"), [])
 
     def test_no_room_to_seal(self):
-        (name,) = self.backups("20261201-030000")
+        (name,) = self.backups(D1)
         size = os.path.getsize(os.path.join(FOLDER, name))
         configure(self.db, self.fake)
         with mock.patch.object(offsite_jobs.shutil, "disk_usage", return_value=shutil._ntuple_diskusage(10 << 30, 10 << 30, 0)):   # weakened: a full disk can't be made in a test
@@ -518,7 +521,7 @@ class Sending(Base):
         self.assertEqual(leftovers(), [])
 
     def test_escrow_on_without_a_phrase_sends_nothing(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake, phrase=None)
         self.assertEqual(offsite_jobs.run_due(), [])
         self.assertEqual(runs(self.db), [])
@@ -533,14 +536,14 @@ class Sending(Base):
         self.assertEqual(self.fake.seen("PUT"), [])
 
     def test_escrow_off_sends_without_an_envelope(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake, escrow=False)
         offsite_jobs.run_due()
         self.assertEqual(self.last("upload")["state"], "done")
         self.assertEqual([k for k in self.fake.keys() if "sanguity-keys" in k], [])
 
     def test_a_local_backup_pruned_while_sent_still_arrives(self):
-        (name,) = self.backups("20261201-030000")
+        (name,) = self.backups(D1)
         local = os.path.join(FOLDER, name)
         want = read(local)
 
@@ -560,7 +563,7 @@ class Sending(Base):
         self.assertEqual(read(opened), want)
 
     def test_a_backup_pruned_before_it_s_sealed_still_arrives(self):
-        (name,) = self.backups("20261201-030000")
+        (name,) = self.backups(D1)
         local = os.path.join(FOLDER, name)
         want = read(local)
         verify = backup.verify
@@ -580,12 +583,12 @@ class Sending(Base):
         self.assertEqual(read(opened), want)
 
     def test_nothing_left_in_the_backups_folder(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake)
         offsite_jobs.run_due()
         self.assertEqual(self.last("upload")["state"], "done")
         self.assertEqual(leftovers(), [])
-        self.backups("20261202-030000")
+        self.backups(D2)
         self.fake.fail("PUT", "object", 500, "InternalError", times=3)
         with mock.patch.object(offsite_s3, "WAITS", (0, 0)):   # weakened: the 2 and 8 seconds between tries aren't waited here
             offsite_jobs.run_due()
@@ -595,7 +598,7 @@ class Sending(Base):
 
     def test_a_lock_is_sent(self):
         self.fake.lock = True
-        (name,) = self.backups("20261201-030000")
+        (name,) = self.backups(D1)
         configure(self.db, self.fake, lockDays=30)
         t = int(time.time())
         offsite_jobs.run_due(t)
@@ -613,27 +616,27 @@ class Sending(Base):
         self.assertEqual(self.db.execute("SELECT state FROM backup_runs WHERE id=?", (rid,)).fetchone()[0], "done")
 
     def test_manual_send_is_the_newest(self):
-        names = self.backups("20261201-030000", "20261202-030000")
+        names = self.backups(D1, D2)
         configure(self.db, self.fake)
         offsite_jobs.run_due()
-        newest = self.backups("20261203-030000", "20261204-030000")[-1]
+        newest = self.backups(D3, D4)[-1]
         rid = offsite_jobs.submit(self.db, "upload", actor=activity.COMMAND_LINE)
         offsite_jobs.run(rid)
         r = self.last("upload")
         self.assertEqual((r["id"], r["file"], r["state"], r["origin"]), (rid, newest, "done", "manual"))
         self.assertEqual(noted(self.db, "offsite.upload")[-1][0], "command line")
-        self.assertIsNone(self.stored("sanguity-backup-20261203-030000.tar.gz"))
+        self.assertIsNone(self.stored(f"sanguity-backup-{D3}.tar.gz"))
         self.assertEqual(names[-1], copies(self.db)[0]["name"])
 
     def test_another_target_starts_afresh(self):
-        self.backups("20261201-030000", "20261202-030000")
+        self.backups(D1, D2)
         configure(self.db, self.fake)
         offsite_jobs.run_due()
-        newer = self.backups("20261203-030000", "20261204-030000")
+        newer = self.backups(D3, D4)
         self.fake.objects["other-sanguity"] = {}
         settings.put(self.db, "offsite.bucket", "other-sanguity")
         offsite_jobs.run_due()
-        self.assertEqual([r["file"] for r in runs(self.db, "upload")], ["sanguity-backup-20261202-030000.tar.gz", newer[-1]])
+        self.assertEqual([r["file"] for r in runs(self.db, "upload")], [f"sanguity-backup-{D2}.tar.gz", newer[-1]])
         self.assertEqual(sorted(self.fake.objects["other-sanguity"]), [f"sanguity/{newer[-1]}.sge", "sanguity/sanguity-keys.sge"])
         self.assertEqual(len({r["target"] for r in copies(self.db)}), 2)
 
@@ -644,10 +647,10 @@ class Listing(Base):
     nothing."""
 
     def test_a_copy_gone_is_missing_and_said_once(self):
-        a, = self.backups("20261201-030000")
+        a, = self.backups(D1)
         configure(self.db, self.fake)
         offsite_jobs.run_due()
-        b, = self.backups("20261202-030000")
+        b, = self.backups(D2)
         offsite_jobs.run_due()
         self.gone_at_the_storage(a)
         t = int(time.time())
@@ -662,7 +665,7 @@ class Listing(Base):
         self.assertEqual(offsite_jobs.needed(self.db), {rows[a]["key_id"]}, "a copy missing still needs its key")
 
     def test_a_missing_copy_that_comes_back(self):
-        a, = self.backups("20261201-030000")
+        a, = self.backups(D1)
         configure(self.db, self.fake)
         offsite_jobs.run_due()
         kept = self.stored(a)
@@ -676,7 +679,7 @@ class Listing(Base):
     def test_storage_mode_expired(self):
         configure(self.db, self.fake, deletes="storage")
         names = []
-        for stamp in ("20261201-030000", "20261202-030000", "20261203-030000", "20261204-030000"):
+        for stamp in (D1, D2, D3, D4):
             names += self.backups(stamp)
             offsite_jobs.run_due()
         self.assertEqual([c["state"] for c in copies(self.db)], ["present"] * 4)
@@ -693,12 +696,12 @@ class Listing(Base):
                          "while Sanguity deletes, a copy gone is always missing")
 
     def test_an_incomplete_listing_changes_nothing(self):
-        for stamp in ("20261201-030000", "20261202-030000"):
+        for stamp in (D1, D2):
             self.backups(stamp)
             configure(self.db, self.fake)
             offsite_jobs.run_due()
         before, puts = copies(self.db), len(self.envelope_puts())
-        self.gone_at_the_storage("sanguity-backup-20261201-030000.tar.gz")
+        self.gone_at_the_storage(f"sanguity-backup-{D1}.tar.gz")
         self.fake.page, self.fake.drop_token = 1, True
         r = self.ask("list")
         self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.S3Error.LIST_INCOMPLETE))
@@ -707,7 +710,7 @@ class Listing(Base):
         self.assertEqual(noted(self.db, "offsite.missing"), [])
 
     def test_sent_but_not_listed(self):
-        name, = self.backups("20261201-030000")
+        name, = self.backups(D1)
         configure(self.db, self.fake)
         self.fake.fail("GET", "list", 403, "AccessDenied")
         r = self.ask("upload")
@@ -718,11 +721,11 @@ class Listing(Base):
         self.assertEqual(self.envelope_puts(), [])
 
     def test_a_list_run_daily(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake)
         t = int(time.time())
         offsite_jobs.run_due(t)
-        self.assertEqual([r["kind"] for r in runs(self.db)], ["upload", "list"])
+        self.assertEqual([r["kind"] for r in runs(self.db)], ["upload", "prune", "list"])
         offsite_jobs.run_due(t + offsite_jobs.LIST_EVERY - 1)
         self.assertEqual(len(runs(self.db, "list")), 1)
         offsite_jobs.run_due(t + offsite_jobs.LIST_EVERY)
@@ -742,34 +745,34 @@ class Envelope(Base):
 
     def test_written_after_the_first_copy(self):
         t = int(time.time())
-        self.send("20261201-030000", t)
+        self.send(D1, t)
         env = self.envelope()
         self.assertEqual(env["keys"], [crypto.keyring.load()[0]])
         self.assertEqual((env["writer"], env["updated"]), (offsite.install_uid(self.db), t))
         self.assertEqual(len(self.envelope_puts()), 1)
         r = self.last("upload")
         self.assertEqual(r["result"] and json.loads(r["result"]),
-                         {"name": "sanguity-backup-20261201-030000.tar.gz", "size": copies(self.db)[0]["size"],
+                         {"name": f"sanguity-backup-{D1}.tar.gz", "size": copies(self.db)[0]["size"],
                           "lease": False, "future": None, "missing_keys": 0, "keys_unreadable": False,
                           "envelope": "sanguity-keys.sge"})
 
     def test_holds_the_older_keys_copies_need(self):
         k1 = crypto.keyring.load()[0]
-        self.send("20261201-030000")
+        self.send(D1)
         k2 = rotate()
-        self.send("20261202-030000")
+        self.send(D2)
         self.assertEqual(self.envelope()["keys"], [k2, k1])
         atrest.seal_everything(self.db)   # as the app's start does after a rotation, before the old line can go
         drop_line(KEY_FILE, k1)
         crypto.keyring.reset()
         offsite_jobs.recover(self.db)
-        self.send("20261203-030000")
+        self.send(D3)
         self.assertEqual(self.envelope()["keys"], [k2, k1], "k1 from offsite.keys: a copy still needs it")
         r = self.ask("rekey")
         self.assertEqual(r["state"], "done")
         self.assertEqual(self.envelope()["keys"], [k2, k1])
         # the oldest copy opens with the envelope's keys alone
-        name = "sanguity-backup-20261201-030000.tar.gz"
+        name = f"sanguity-backup-{D1}.tar.gz"
         sealed, opened = os.path.join(TMP, "k1.sge"), os.path.join(TMP, name)
         write(sealed, self.stored(name)["data"])
         self.addCleanup(lambda: [os.remove(p) for p in (sealed, opened) if os.path.exists(p)])
@@ -778,7 +781,7 @@ class Envelope(Base):
 
     def test_not_rewritten_without_a_change(self):
         t = int(time.time())
-        self.send("20261201-030000", t)
+        self.send(D1, t)
         self.assertEqual(len(self.envelope_puts()), 1)
         self.ask("list", now=t + 60)
         self.ask("list", now=t + offsite_jobs.REFRESH - 1)
@@ -791,7 +794,7 @@ class Envelope(Base):
     def test_lock_mode_writes_the_next_number(self):
         self.fake.lock = True
         t = int(time.time())
-        self.send("20261201-030000", t, lockDays=30)
+        self.send(D1, t, lockDays=30)
         self.assertEqual([k for k in self.fake.keys() if "sanguity-keys" in k], ["sanguity/sanguity-keys-1.sge"])
         self.ask("rekey", now=t + 5)
         self.assertEqual([k for k in self.fake.keys() if "sanguity-keys" in k],
@@ -805,7 +808,7 @@ class Envelope(Base):
         t = int(time.time())
         theirs = offsite.seal_envelope(P2, [K9], "other", t)
         self.fake.put_object("sanguity/sanguity-keys.sge", theirs)
-        self.send("20261201-030000", t)
+        self.send(D1, t)
         self.assertEqual(self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"], theirs)
         self.assertEqual(self.envelope("sanguity-keys-1.sge")["keys"], [crypto.keyring.load()[0]])
         self.assertEqual(self.envelope("sanguity-keys.sge", P2)["keys"], [K9])
@@ -821,7 +824,7 @@ class Envelope(Base):
         t = int(time.time())
         theirs = offsite.seal_envelope(P1, [K9], "other", t - DAY)
         self.fake.put_object("sanguity/sanguity-keys.sge", theirs)
-        self.send("20261201-030000", t)
+        self.send(D1, t)
         r = json.loads(self.last("upload")["result"])
         self.assertEqual((r["lease"], r["envelope"]), (True, "sanguity-keys-1.sge"))
         self.assertEqual(self.envelope("sanguity-keys-1.sge")["keys"], [crypto.keyring.load()[0], K9])
@@ -834,7 +837,7 @@ class Envelope(Base):
     def test_a_future_envelope_warns(self):
         t = int(time.time())
         self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K9], "other", t + 3 * DAY))
-        self.send("20261201-030000", t)
+        self.send(D1, t)
         r = json.loads(self.last("upload")["result"])
         self.assertEqual((r["lease"], r["future"]), (True, t + 3 * DAY))
         self.fake.objects[fakes3.BUCKET].clear()
@@ -843,7 +846,7 @@ class Envelope(Base):
         self.assertEqual((r["result"]["lease"], r["result"]["future"]), (True, t + 3 * DAY), "its LastModified, unopened")
 
     def test_more_than_64_keys_fails_and_writes_nothing(self):
-        self.send("20261201-030000")
+        self.send(D1)
         before = self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"]
         keys = [hashlib.sha256(b"zq7 key %d" % i).digest() for i in range(64)]
         for i, k in enumerate(keys):
@@ -861,7 +864,7 @@ class Envelope(Base):
     def test_unreadable_older_keys(self):
         bad = crypto.enc("[")
         dbm.meta_set(self.db, offsite.KEYS_META, bad)
-        self.send("20261201-030000")
+        self.send(D1)
         r = self.last("upload")
         self.assertEqual((r["state"], json.loads(r["result"])["keys_unreadable"]), ("done", True))
         self.assertEqual(self.envelope_puts(), [])
@@ -873,7 +876,7 @@ class Envelope(Base):
                 d = fake.objects[bucket][key]["data"]
                 fake.objects[bucket][key]["data"] = d[:-1] + bytes([d[-1] ^ 1])
         self.fake.on_put = alter
-        self.send("20261201-030000")
+        self.send(D1)
         r = self.last("upload")
         self.assertEqual((r["state"], r["message"]), ("failed", "The key envelope read back from the storage wasn't the one written."))
         self.assertEqual(copies(self.db)[0]["state"], "present", "the copy itself was sent")
@@ -881,21 +884,193 @@ class Envelope(Base):
     def test_missing_keys_warn(self):
         self.db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state)
                            VALUES('elsewhere', 'sanguity-backup-20250101-000000.tar.gz', 1, 'x', 'deadbeef', 1, 'present')""")
-        self.send("20261201-030000")
+        self.send(D1)
         self.assertEqual(json.loads(self.last("upload")["result"])["missing_keys"], 1)
 
     def test_escrow_off_no_envelope_and_no_lease(self):
         self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P2, [K9], "other", int(time.time())))
-        self.send("20261201-030000", escrow=False)
+        self.send(D1, escrow=False)
         r = json.loads(self.last("upload")["result"])
         self.assertEqual((r["lease"], r["envelope"]), (False, None))
         self.assertEqual(self.envelope_puts(), [])
 
 
+class Pruning(Base):
+    """Old copies deleted by retention (offsite.keep, 7 days, 4 weeks, 12 months), right after a copy is sent: only
+    while Sanguity deletes them, only what the table knows and the listing shows, never after a failed upload, under a
+    lease, when keep refuses, a copy still locked, or the newest that passed its check."""
+
+    def seed(self, days, key=None, **row):
+        """Copies at the storage and in the table, of backups made at midnight `days` days ago each (none today):
+        their names, oldest first."""
+        tid = offsite_jobs.target_id(offsite_jobs.config(self.db))
+        kid = offsite.outer_key_id(key or crypto.keyring.load()[0])
+        today = datetime.date.today()
+        names = []
+        for d in sorted(set(days), reverse=True):
+            name = f"sanguity-backup-{today - datetime.timedelta(days=d):%Y%m%d}-000000.tar.gz"
+            data = b"zq7 a fictional sealed copy of " + name.encode()
+            self.fake.put_object(f"sanguity/{name}.sge", data)
+            self.db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state, checked, check_ok)
+                               VALUES(?, ?, ?, ?, ?, ?, 'present', ?, ?)""",
+                            (tid, name, len(data), hashlib.sha256(data).hexdigest(), kid,
+                             row.get("uploaded", backup.made_at(name)), row.get("checked"), row.get("check_ok")))
+            names.append(name)
+        return names
+
+    def send_now(self, now=None):
+        """A backup made now, sent by the schedule's tick (which prunes after it)."""
+        backup.create(FOLDER)
+        return offsite_jobs.run_due(now)
+
+    def present(self):
+        return [c["name"] for c in copies(self.db) if c["state"] == "present"]
+
+    def test_grandfather_father_son(self):
+        configure(self.db, self.fake)
+        names = self.seed(range(1, 425, 3))
+        self.send_now()
+        names.append(copies(self.db)[-1]["name"])
+        kept = offsite.keep(names, datetime.date.today(), 7, 4, 12)
+        gone = set(names) - kept
+        self.assertGreater(len(gone), 50)
+        r = self.last("prune")
+        self.assertEqual((r["state"], r["origin"], json.loads(r["result"])["deleted"]), ("done", "schedule", len(gone)))
+        self.assertEqual(set(self.present()), kept)
+        self.assertEqual({c["name"] for c in copies(self.db) if c["state"] == "deleted"}, gone)
+        self.assertTrue(all(c["gone"] for c in copies(self.db) if c["state"] == "deleted"))
+        self.assertEqual({k[len("sanguity/"):-len(".sge")] for k in self.fake.keys() if k.endswith(".tar.gz.sge")}, kept)
+        self.assertEqual(noted(self.db, "offsite.prune"), [("scheduled backup", {"deleted": len(gone)})])
+        self.assertEqual([r["kind"] for r in runs(self.db)], ["upload", "prune", "list"])
+        dels = [r[1] for r in self.fake.seen("DELETE", "object")]
+        self.assertEqual(dels, sorted(dels), "oldest first")
+
+    def test_the_newest_checked_copy_is_kept(self):
+        configure(self.db, self.fake)
+        old = self.seed([400], checked=1, check_ok=1)
+        older = self.seed([410, 420])
+        self.send_now()
+        self.assertIn(old[0], self.present())
+        self.assertNotIn(older[0], self.present())
+        self.assertIn(f"sanguity/{old[0]}.sge", self.fake.keys())
+
+    def test_a_locked_copy_is_kept(self):
+        self.fake.lock = True
+        configure(self.db, self.fake, lockDays=30)
+        t = int(time.time())
+        locked = self.seed([400], uploaded=t - DAY)
+        free = self.seed([410], uploaded=t - 31 * DAY)
+        self.send_now(t)
+        self.assertEqual(self.present()[0], locked[0])
+        self.assertNotIn(free[0], self.present())
+
+    def test_nothing_after_a_failed_upload(self):
+        configure(self.db, self.fake)
+        names = self.seed(range(1, 425, 7))
+        self.fake.fail("PUT", "object", 403, "AccessDenied")
+        self.send_now()
+        self.assertEqual(self.last("upload")["state"], "failed")
+        self.assertEqual(runs(self.db, "prune"), [])
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(self.present(), names)
+
+    def test_storage_mode_never_deletes(self):
+        configure(self.db, self.fake, deletes="storage")
+        names = self.seed(range(1, 425, 7))
+        self.send_now()
+        self.assertEqual(self.last("upload")["state"], "done")
+        self.assertEqual(runs(self.db, "prune"), [])
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        r = self.ask("prune")
+        self.assertEqual((r["state"], r["result"]["deleted"]), ("done", 0))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(self.present()[:-1], names)
+
+    def test_nothing_under_a_lease(self):
+        configure(self.db, self.fake)
+        names = self.seed(range(1, 425, 7))
+        self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K9], "other", int(time.time()) - DAY))
+        self.send_now()
+        r = self.last("prune")
+        self.assertEqual((r["state"], r["message"], json.loads(r["result"])["deleted"]), ("done", offsite_jobs.Refused.LEASE, 0))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(self.present()[:-1], names)
+        self.fake.objects[fakes3.BUCKET]["sanguity/sanguity-keys.sge"]["data"] = offsite.seal_envelope(
+            P1, [K9], "other", int(time.time()) + 3 * DAY)
+        r = self.ask("prune")
+        self.assertEqual((r["state"], r["message"], r["result"]["deleted"]), ("done", offsite_jobs.Refused.LEASE, 0),
+                         "a future-dated envelope holds them off too")
+        self.assertEqual(self.fake.seen("DELETE"), [])
+
+    def test_nothing_when_keys_can_t_be_read(self):
+        configure(self.db, self.fake)
+        names = self.seed(range(1, 425, 7))
+        dbm.meta_set(self.db, offsite.KEYS_META, crypto.enc("["))
+        self.send_now()
+        r = self.last("prune")
+        self.assertEqual((r["state"], r["message"], json.loads(r["result"])["deleted"]),
+                         ("done", offsite_jobs.Refused.KEYS_UNREADABLE, 0))
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(self.present()[:-1], names)
+
+    def test_nothing_when_keep_refuses(self):
+        configure(self.db, self.fake)
+        names = self.seed(range(1, 425, 7))
+        with mock.patch.object(offsite_jobs.offsite, "keep", side_effect=ValueError("zq7 a name")), \
+                self.assertLogs("sanguity.offsite", "WARNING") as logs:   # weakened: keep raising is what's tested; its own tests are test_offsite's
+            self.send_now()
+        r = self.last("prune")
+        self.assertEqual((r["state"], r["message"]), ("failed", "Which copies to keep couldn't be worked out, so nothing was deleted."))
+        self.assertEqual([l.getMessage() for l in logs.records],
+                         ["off-site: which copies to keep couldn't be worked out (ValueError); nothing was deleted"])
+        self.assertEqual(self.fake.seen("DELETE"), [])
+        self.assertEqual(self.present()[:-1], names)
+
+    def test_only_what_the_table_knows(self):
+        configure(self.db, self.fake)
+        self.seed(range(1, 425, 7))
+        stray = "sanguity/sanguity-backup-20250101-000000.tar.gz.sge"
+        self.fake.put_object(stray, b"zq7 not ours")
+        self.fake.put_object("sanguity/notes.txt", b"zq7 the admin's")
+        gone = self.seed([430])
+        self.gone_at_the_storage(gone[0])   # in the table, not at the storage: never asked to be deleted
+        self.send_now()
+        self.assertGreater(json.loads(self.last("prune")["result"])["deleted"], 10)
+        self.assertIn(stray, self.fake.keys())
+        self.assertIn("sanguity/notes.txt", self.fake.keys())
+        self.assertNotIn(f"/my-sanguity/sanguity/{gone[0]}.sge", [r[1] for r in self.fake.seen("DELETE")])
+
+    def test_a_refused_delete(self):
+        configure(self.db, self.fake)
+        names = self.seed([400, 410, 420])
+        self.fake.objects[fakes3.BUCKET][f"sanguity/{names[1]}.sge"]["lock_until"] = time.time() + DAY   # it refuses
+        self.send_now()
+        r = self.last("prune")
+        self.assertEqual((r["state"], r["message"]), ("failed", offsite_s3.S3Error.NO_DELETE))
+        states = {c["name"]: c["state"] for c in copies(self.db)}
+        self.assertEqual([states[n] for n in names], ["deleted", "present", "present"])
+        self.assertEqual(noted(self.db, "offsite.prune"), [("scheduled backup", {"deleted": 1})])
+
+    def test_a_key_no_copy_needs_leaves_the_envelope(self):
+        configure(self.db, self.fake)
+        k1 = crypto.keyring.load()[0]
+        self.seed([400])
+        k2 = rotate()
+        offsite_jobs.recover(self.db)   # as the app's start after setup new-key: k1 remembered, a copy needs it
+        atrest.seal_everything(self.db)
+        drop_line(KEY_FILE, k1)
+        crypto.keyring.reset()
+        self.assertEqual(offsite._remembered(dbm.meta_get(self.db, offsite.KEYS_META)), [k1])
+        self.send_now()
+        self.assertEqual(json.loads(self.last("prune")["result"])["deleted"], 1)
+        self.assertEqual(self.envelope()["keys"], [k2])
+        self.assertIsNone(dbm.meta_get(self.db, offsite.KEYS_META))
+
+
 class Rekey(Base):
 
     def test_a_rekey_run_rewrites_at_once(self):
-        self.backups("20261201-030000")
+        self.backups(D1)
         configure(self.db, self.fake)
         t = int(time.time())
         offsite_jobs.run_due(t)
