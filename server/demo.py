@@ -143,15 +143,15 @@ def own_parts(db, pid, data, renew=False, folder=None, written=None):
     them. Call inside the transaction that loads the records.
 
     Without renew (a new demo profile, or demo mode's reset after clearing it): every part data.json brings, the whole
-    of it passed on, so a part export.PARTS gains later needs nothing here; the photos it names read from folder (the
-    generator's output, sealed), any written removed again if the transaction fails (export.photo_files; given written,
+    of it passed on, so a part export.PARTS gains later needs nothing here (visit prep's preps, shared, visit-prep 8);
+    the photos it names read from folder (the generator's output, sealed), any written removed again if the transaction fails (export.photo_files; given written,
     the caller's export.photo_files list, which removes them if anything up to its end fails); then each
     setting of folder's demo-profile.json stored as the profile's own. Only into a profile with no dose or schedule
     line yet: a demo added once.
 
     renew (#1286): the setup build that is the demo, which the Docker setup regenerates on each start with its last day
     today (docker/setup.py), so its records' dates move forward. It keeps only the schedule lines and the logged doses
-    ("reminders" and "doses"): those the demo wrote before (by DEMO_BY, put back here, so no account made them, and
+    ("reminders" and "doses"; its visit prep is left, as its journal is): those the demo wrote before (by DEMO_BY, put back here, so no account made them, and
     changed by nobody since) are taken out first and this build's put in, so the four weeks of doses keep ending
     yesterday. Whatever a person logged or changed stays; a medication with a schedule line of theirs left gets no demo
     line beside it."""
