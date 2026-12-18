@@ -127,11 +127,19 @@ const sightHold = () => { sightHeld = performance.now() + 1000; return sightWas;
    top bar, as the 190 px above it settled). Each frame, if the page round it has moved it, it's put back again; till
    it has stayed put a second (5 s at most), or the person presses a key, wheels, touches or presses (a scrollbar
    too), a scroll moves it with the page round it as it was (the page's own: that one wins), focus moves on, or the
-   next keepSight begins. Only where the page's scroll moves it: not in a dialog, the top bar or anything fixed or
-   sticky */
+   next keepSight begins. Only where the page's scroll alone moves it: not in a dialog, the top bar or anything fixed
+   or sticky, nor in a box that scrolls (a card's table, .tablewrap: health.js's Show more), whose own scroll this
+   can't tell from the page settling; those get the first frame only, as before */
 let sightKeeps = 0, sightInput = 0;
 for (const k of ["keydown", "wheel", "touchstart", "pointerdown"]) addEventListener(k, () => sightInput++, {capture: true, passive: true});
-const scrollsWith = x => { for (; x; x = x.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(x).position)) return false; return true; };
+const scrollsWith = f => {
+  for (let x = f; x; x = x.parentElement) {
+    const s = getComputedStyle(x);
+    if (["fixed", "sticky"].includes(s.position)) return false;
+    if (x !== f && x !== document.body && x !== document.documentElement && ["auto", "scroll"].includes(s.overflowY) && x.scrollHeight > x.clientHeight) return false;
+  }
+  return true;
+};
 function keepSight(f, top) {
   const me = ++sightKeeps, input = sightInput, t0 = performance.now(), held = scrollsWith(f);
   let y = 0, at = 0, still = t0;
@@ -143,7 +151,9 @@ function keepSight(f, top) {
     else {
       const r = f.getBoundingClientRect().top;
       if (Math.abs(r - at) >= 1) {
-        // a scroll, the page round it as it was, the page's own: that one wins (but not the page pulled up to its foot as it got shorter)
+        // a scroll, the page round it as it was, the page's own: that one wins (but not the page pulled up to its foot as it got
+        // shorter). One not counted above that lands in the same frame as the page settling is taken for the settling and
+        // undone, once: if it goes on, the next frame sees it alone, the page round it as it was, and the hold ends
         if (Math.abs(r + scrollY - at - y) < 1 && !(scrollY < y && atFoot())) return;
         keepAt(f, top); still = now;
       }
