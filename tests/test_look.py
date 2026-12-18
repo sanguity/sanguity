@@ -517,6 +517,57 @@ class Marks(Profiles):
         with dbm.transaction(db):
             self.assertEqual(lookmarks.remove(db, self.pid, mid), {"kind": "not_same_visit", "title": "Fictional visit", "n": 1})
 
+    def test_an_answer_follows_its_record_when_its_key_moves(self):
+        """(review M5) A rebuild of the setup build that re-titles a record without a key of its own moves its edits and
+        catalogue row to its new content key (edits.follow_rebuild); its answers move with them, as does a pair's side.
+        One already under the new key wins. Results, found by point keys, are left as they are."""
+        db = self.db()
+        old = {"id": 1, "t": "0001-01-01", "k": "visit", "title": "Placeholder visit (fictional)"}
+        new = {**old, "title": "Placeholder visit, rebuilt (fictional)"}
+        was, now = edits.key_of(old), edits.key_of(new)
+        self.assertNotEqual(was, now)
+        with dbm.transaction(db):
+            lookmarks.write(db, self.pid, self.who, "date_ok", [("event", was, None)], SHOWN)
+            lookmarks.write(db, self.pid, self.who, "not_same_visit", [("event", "ev:other", was)], SHOWN)
+            lookmarks.write(db, self.pid, self.who, "date_ok", [("result", was, None)], SHOWN)   # (a point key never is one)
+            edits.follow_rebuild(db, self.pid, [old], [new])
+        self.assertEqual(lookmarks.said(db, self.pid), {"date_ok": {lookmarks.target("event", now), lookmarks.target("result", was)},
+                                                        "not_same_visit": {lookmarks.target("event", now, "ev:other")}})
+        got = {(x["kind"], x["of"]): (x["key"], x.get("other")) for x in lookmarks.for_export(db, self.pid)}
+        self.assertEqual(got, {("date_ok", "event"): (now, None), ("not_same_visit", "event"): ("ev:other", now), ("date_ok", "result"): (was, None)})
+        self.assertNotIn(now, "".join(r["value"] for r in self.rows(db)), "the moved key sealed")
+        # moved onto an answer already there: that one wins, the moved one is gone
+        with dbm.transaction(db):
+            lookmarks.write(db, self.pid, self.who, "date_ok", [("event", "ev:later", None)], {**SHOWN, "title": "Kept"})
+            self.assertEqual(lookmarks.move_keys(db, self.pid, {now: "ev:later"}), 1, "the pair's side")
+        self.assertEqual([x["title"] for x in lookmarks.listing(db, self.pid) if x["of"] == "event" and x["kind"] == "date_ok"], ["Kept"])
+        self.assertEqual(lookmarks.said(db, self.pid)["not_same_visit"], {lookmarks.target("event", "ev:later", "ev:other")})
+        self.assertEqual(lookmarks.move_keys(db, self.pid, {}), 0)
+        # a row that can't be read: raised, or with `left` (rekey_stamped's) named there while the rest move
+        with dbm.transaction(db):
+            bad = db.execute("INSERT INTO look_marks(profile_id, kind, target, value, created) VALUES(?, 'date_ok', ?, 'not sealed (fictional)', 0)",
+                             (self.pid, "f" * 32)).lastrowid
+        with self.assertRaises(ValueError):
+            lookmarks.move_keys(db, self.pid, {"ev:none": "ev:x"})
+        left = []
+        with dbm.transaction(db):
+            self.assertEqual(lookmarks.move_keys(db, self.pid, {"ev:later": "ev:last"}, left), 2)
+        self.assertEqual(left, [f"Waiting for you answer {bad}"])
+
+    def test_an_answer_follows_a_stamped_record_rekeyed(self):
+        """(review M5) records.rekey_stamped keys a record saved before #1022 by its stable source, moving its
+        corrections and catalogue row: its answers move with them."""
+        stamped = "fhir:http://a.example/fhir#req-7|Encounter/enc-7"
+        self.store({"events": [{"id": 1, "t": "0001-01-01", "k": "visit", "title": "Placeholder visit (fictional)", "key": stamped}],
+                    "labs": [], "costs": []}, "Visits file")
+        db = self.db()
+        with dbm.transaction(db):
+            lookmarks.write(db, self.pid, self.who, "date_ok", [("event", stamped, None)], SHOWN)
+        dbm.meta_set(db, records.STAMPED_KEYS, "1")
+        self.assertGreater(records.rekey_stamped(db), 0)
+        self.assertEqual(lookmarks.said(db, self.pid), {"date_ok": {lookmarks.target("event", "fhir:Encounter/enc-7")}})
+        self.assertEqual([x["key"] for x in lookmarks.for_export(db, self.pid)], ["fhir:Encounter/enc-7"])
+
     # ---------------------------------------------------------------- an answered date stays gone (look.py)
 
     AHEAD = f"{date.today().year + 2}-03-04"   # (a fixed year would stop being after today)
