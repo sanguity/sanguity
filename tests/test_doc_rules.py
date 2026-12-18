@@ -789,6 +789,30 @@ class Runs(RunCase):
             self.assertEqual(ocr._turn(db), ocr.TICK)
         logged.assert_called_with("document rules")
 
+    def test_each_documents_text_is_read_alone(self):   # the step holds one document's text at a time, never its batch's
+        self.make_rule()
+        added = [self.add(f"Letter {n} (fictional).pdf", f"Fictional letter {n}") for n in range(6)]
+        for n, a in enumerate(added):
+            self.found(a["doc"], f"Alone {n}: Example Health Plan writes, fictional")
+        opened, seen = [], []
+        dec, prepared = crypto.dec, docrules.prepared
+
+        def counted(v):   # weakened: decrypts as it does, counting the documents' texts opened
+            out = dec(v)
+            if isinstance(out, str) and out.startswith("Alone "):
+                opened.append(out)
+            return out
+
+        def prep(name, text):   # weakened: prepared as it is, noting how many texts were open by each document's turn
+            if text is not None:
+                seen.append(len(opened))
+            return prepared(name, text)
+
+        with mock.patch.object(crypto, "dec", side_effect=counted), mock.patch.object(docrules, "prepared", side_effect=prep):
+            self.assertFalse(self.step())
+        self.assertEqual(seen, list(range(1, 7)))
+        self.assertEqual([self.served(a["event"])["doc"]["kind"] for a in added], ["insurance"] * 6)
+
     def test_a_failing_batch_is_marked_done(self):
         self.make_rule()
         plan = self.add("Example Health Plan notice (fictional).pdf", "A fictional notice")
