@@ -259,6 +259,24 @@ class RestartSettings(unittest.TestCase):
             self.assertEqual(r.status_code, 400, (word, r.text))
             self.assertIn("must be a whole number from", r.json()["detail"])
 
+    def refused_whatever_its_type(self, name, words):
+        """(sharing-port 2's review, I1) A choice sent as a list, a dict, a number or true: refused in its own words,
+        400, never a 500 (one_of tried it as a dict key), and nothing saved."""
+        for v in ([], {}, ["on"], {"on": 1}, 1, True):
+            r = self.put({name: v}, CHANGE_IT)
+            self.assertEqual(r.status_code, 400, (name, v, r.text))
+            self.assertEqual(r.json()["detail"], words, (name, v))
+        self.assertEqual(ss.next_values(), {})
+
+    def test_d_hsts_sent_as_a_list_or_dict_is_refused_not_a_500(self):
+        self.refused_whatever_its_type("HTTPS_HSTS", "HSTS is one of: Off, On.")
+
+    def test_d_the_log_level_sent_as_a_list_or_dict_is_refused_not_a_500(self):
+        self.refused_whatever_its_type("LOG_LEVEL", "The log level is one of: Info, Debug, Trace.")
+
+    def test_d_the_sharing_ports_https_sent_as_a_list_or_dict_is_refused_not_a_500(self):   # #1339
+        self.refused_whatever_its_type("SHARING_TLS", "The sharing port's HTTPS is one of: Off, Built-in certificate.")
+
     def test_e_a_pending_value_that_fails_falls_back(self):
         """Tried at start, a value that never runs healthy (the server stopped before PROMOTE_SECONDS, a crash) is
         dropped at the next start, the good ones used, and why said on General and in the install log."""
