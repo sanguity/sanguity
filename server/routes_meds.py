@@ -13,7 +13,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, doccat, med_log, med_reminders as mr, medications, records, settings, stale
+from . import activity, db as dbm, doccat, med_log, med_reminders as mr, medications, records, settings, stale, supply
 from .main import _client_ip, get_db, need, user
 from .routes_doccat import DocBack, relink, relink_plan
 
@@ -375,3 +375,24 @@ def hide_listed(pid: int, body: Hidden, request: Request, s=Depends(user), db=De
         _, eid = medications.set_change(db, pid, s, body.key, _listed(db, pid, body.key), hidden=body.hidden)
         activity.log(db, "medication", s, pid, medications.log_detail("listed.hide" if body.hidden else "listed.show"), _client_ip(request))
     return _entry_reply(db, pid, {"id": eid, "key": body.key})
+
+
+# ---------------------------------------------------------------- refill running low (#1667, refill 4)
+# med_supply.py keeps a medication's own numbers, supply.py counts. Viewers read each current medication's count;
+# owners and editors set its numbers and note what's left. The medication is named in the body by its grouping key, as
+# every medication write here names it (Reminder.med, Taking.key): never in the path, so no request line carries it.
+# Only a current medication's (the records list it, its latest listing open, not hidden): 404 otherwise. Each reply
+# carries the medication's row as the records list it ("supply", #271) and its count now ("estimate"), with
+# X-Records-Rev (records.stamp, #405). Logged as "medication": which part changed, never the medication, an amount or
+# a day.
+
+@router.get("/api/profiles/{pid}/medications/supply")
+def list_supply(pid: int, s=Depends(user), db=Depends(get_db)):
+    """Each current medication's count for the person's today (supply.estimate, from the kept records: never put
+    together here), the profile's days before (meds.refillLead) and the words a count may show (supply.WORDS).
+    Counted on each read: it depends on today and the phone's doses, which don't move the records' revision."""
+    need(db, s, pid, "viewer")
+    today = settings.local_now(db, s["id"]).date()
+    lead = settings.effective(db, pid, None)[supply.LEAD_SETTING][0]
+    return {"estimates": list(supply.estimate(db, pid, today, lead=lead).values()), "today": today.isoformat(),
+            "lead": lead, "words": supply.WORDS}

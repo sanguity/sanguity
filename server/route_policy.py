@@ -141,6 +141,7 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/medications/doses"): ALLOW,
     ("GET", "/api/profiles/{pid}/insurance"): ALLOW, ("GET", "/api/profiles/{pid}/insurance/{iid}/{side}"): ALLOW,
     ("GET", "/api/profiles/{pid}/medications/entries"): ALLOW,
+    ("GET", "/api/profiles/{pid}/medications/supply"): ALLOW,   # refill running low (#1667, refill 4): each current medication's count
     ("GET", "/api/profiles/{pid}/person"): ALLOW,
     ("GET", "/api/profiles/{pid}/summary"): ALLOW,
     ("GET", "/api/profiles/{pid}/prep"): ALLOW, ("POST", "/api/profiles/{pid}/prep"): READ_ONLY,   # visit prep (#1668): a viewer's read, and a prep row a viewer may make

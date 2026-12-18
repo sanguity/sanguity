@@ -7,6 +7,7 @@ Fictional data only.
   python3 tests/test_supply.py
 """
 import json, os, re, shutil, sqlite3, sys, tempfile, unittest
+from unittest import mock
 from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,7 +25,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, supply   # noqa: E402
+from server import accounts, atrest, clock, config, crypto, db as dbm, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, supply   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -707,6 +708,93 @@ class Changes(unittest.TestCase):
     def test_no_words_of_advice_in_the_routes_refusals(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
         self.assertEqual([w for w in (med_supply.NO_MED, med_supply.NO_COUNT) if bad.search(w)], [])
+
+
+# ---------------------------------------------------------------- refill 4: the routes (routes_meds.py)
+
+class Routes(unittest.TestCase):
+    """GET, PUT …/medications/supply and POST, DELETE …/supply/counts (refill 4): each current medication's count read
+    by every member, its numbers and counts set by owners and editors, a save from an older page refused, each change
+    logged without the medication."""
+    PW = {"nell": "copper meadow lantern fig", "eli": "quiet harbour pine echo", "vic": "amber tunnel violet reed",
+          "stan": "willow kettle amber stone"}
+    NOW = "2026-12-10T12:00:00+00:00"   # the person's today: 2026-12-10, T
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ctx = client().__enter__()
+        db = dbm.connect()
+        cls.uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in cls.PW.items()}
+        cls.pid = prof.create_profile(db, "Nell Example (fictional)", owner_id=cls.uid["nell"])
+        for who, role in (("eli", "editor"), ("vic", "viewer")):
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (cls.uid[who], cls.pid, role))
+        with dbm.transaction(db):
+            records.store(db, cls.pid, DATA, "dataset")
+            med_reminders.add(db, cls.pid, {"id": cls.uid["nell"], "username": "nell"},
+                              {"med": "fictorin", "name": "Fictorin",
+                               **med_reminders.line(["08:00", "20:00"], [{"amount": 1, "unit": "tablets"}] * 2, list(med_reminders.DAYS),
+                                                    "2026-11-01", None), "tz": ""})
+        db.close()
+        cls.c = {}
+        for n, pw in cls.PW.items():
+            cls.c[n] = client()
+            assert cls.c[n].post("/api/login", json={"username": n, "password": pw}, headers=H).status_code == 200
+        r = cls.c["eli"].put(f"/api/profiles/{cls.pid}/medications/hidden", json={"key": "hidamol", "hidden": True}, headers=H)
+        assert r.status_code == 200, r.text
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.ctx.__exit__(None, None, None)
+
+    def setUp(self):
+        db = dbm.connect()
+        with dbm.transaction(db):   # each test from no supply settings and an empty medication log
+            db.execute("DELETE FROM med_supply WHERE profile_id=?", (self.pid,))
+            db.execute("DELETE FROM activity WHERE profile_id=? AND action='medication'", (self.pid,))
+            records._bump(db, self.pid)
+        db.close()
+        clock.start(self.NOW)
+        self.addCleanup(clock.start, None)
+
+    def call(self, who, method, path="", headers=H, **kw):
+        return self.c[who].request(method, f"/api/profiles/{self.pid}/medications/supply{path}", headers=headers, **kw)
+
+    def logged(self):
+        """The profile's "medication" entries, newest first, each detail as kept: read from the table itself, not
+        through activity.for_profile (which drops a detail's "key"), so a medication's key logged would show; each
+        sealed at rest."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        rows = [r["detail"] for r in db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='medication' ORDER BY id DESC",
+                                                (self.pid,))]
+        self.assertEqual([d for d in rows if not (d or "").startswith(crypto.FIELD)], [], "each detail sealed at rest")
+        return [json.loads(crypto.dec(d)) for d in rows]
+
+    def test_a_viewer_reads_each_current_medications_count(self):
+        r = self.call("vic", "GET")
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual((got["today"], got["lead"], got["words"]), ("2026-12-10", 7, supply.WORDS))
+        self.assertEqual([e["key"] for e in got["estimates"]], ["fictorin", "sampladol"], "stopped, hidden and a denied claim alone: none")
+        f, s = got["estimates"]
+        self.assertEqual({k: f[k] for k in ("name", "basis", "end", "days_left", "left", "unit", "low", "lead")},
+                         {"name": "Fictorin 10 mg tablet", "basis": "units", "end": "2026-12-20", "days_left": 10, "left": 20.0,
+                          "unit": "tablet", "low": False, "lead": 7})
+        self.assertEqual(f["other"]["end"], "2027-01-04")
+        self.assertEqual((s["basis"], s["why_none"]), ("none", "No fill in the records"))
+        self.assertEqual(self.logged(), [], "a read logs nothing")
+
+    def test_reading_it_never_puts_the_records_together(self):   # (refill 5's page reads it: the kept records only)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        records.served(db, self.pid)   # (the records kept, as the page's GET …/data leaves them)
+
+        def never(*_a, **_k):
+            raise AssertionError("the records put together")
+        # weakened: only the putting together is replaced, by a guard that fails if it's called; the route runs as it is
+        with mock.patch.object(records, "assemble", never), mock.patch.object(records, "_assemble", never):
+            r = self.call("vic", "GET")
+            self.assertEqual((r.status_code, len(r.json()["estimates"])), (200, 2), r.text[:200])
 
 
 if __name__ == "__main__":

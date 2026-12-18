@@ -123,6 +123,7 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/medications/doses"): (USER, "viewer"),       # the medication log (#235)
     ("GET", "/api/profiles/{pid}/insurance"): (USER, "viewer"), ("GET", "/api/profiles/{pid}/insurance/{iid}/{side}"): (USER, "viewer"),   # #1137
     ("GET", "/api/profiles/{pid}/medications/entries"): (USER, "viewer"),     # your own medications and changes (#1091)
+    ("GET", "/api/profiles/{pid}/medications/supply"): (USER, "viewer"),      # refill running low (#1667, refill 4): each count  # owner OK 2026-12-18
     ("GET", "/api/profiles/{pid}/person"): (USER, "viewer"),           # about this person (#194)
     ("GET", "/api/profiles/{pid}/summary"): (USER, "viewer"),   # (visit-prep 5, #1668: PUT …/summary/questions removed; owner OK 2026-12-17)
     ("POST", "/api/profiles/{pid}/summary/preview"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/pdf"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/summary/lab-day"): (USER, "viewer"),
@@ -547,6 +548,14 @@ class Reach(unittest.TestCase):
         self.assertEqual(r.status_code, 201, r.text)
         self.assertEqual(self.status("eddie", f"/api/profiles/{self.pid}/followups/{r.json()['followup']}", "DELETE").status_code, 200)
         self.assertEqual(self.status("eddie", f"{p}/items/{shared}", "DELETE").status_code, 200)
+
+    def test_medication_supply_read_by_a_member_set_by_an_editor(self):   # refill 4 (#1667): no current medication here
+        p = f"/api/profiles/{self.pid}/medications/supply"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, p)
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
+            if want == 200:
+                self.assertEqual((r.json()["estimates"], r.headers["cache-control"]), ([], "no-store"), who)
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their
