@@ -2123,6 +2123,9 @@ dialog.ins-desk:not([open]){display:none}
 .ec-p-qr{display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:end;margin-top:var(--sp-3);color:var(--muted);font-size:var(--fs-1)}
 .ec-p-qr>svg.qr{width:min(100%,160px)}
 .ec-new{display:flex;flex-wrap:wrap;gap:var(--sp-1);align-items:baseline}
+.ec-own>legend{overflow-wrap:anywhere;max-width:100%}   /* (#1697) a heading of one's own, up to 40 characters, wraps on a phone */
+.ec-own-acts{display:inline-flex;flex-wrap:wrap;gap:var(--sp-1)}
+.ec-own-add{margin:0 0 var(--sp-1)}
 .jphotos>.btn.pick{align-self:flex-start;margin:0}
 .jphoto-msg:empty{display:none}
 .jscale>label{display:flex;align-items:center;gap:var(--sp-2)}

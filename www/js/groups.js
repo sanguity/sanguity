@@ -87,10 +87,12 @@ const SG_PAGES = {
      finds: [["Remove a plan", "insurance", "delete"]]},   // (its own: in the group's words, "remove member" found it before Who has access, #510)
     {id: "emergency", title: "Emergency card", icon: "id-card", part: "About", place: "sharing", has: ["emergency"],   // #1126 (emergency.js)
      words: "emergency ice in case of emergency wallet card lock screen image phone allergies blood type contacts medications print printable pdf png download ambulance paramedic " +
-       // (#1162) the editor's: a suggestion's Use, Save the card, its fields, a line of your own for each section, the print's
-       "use suggestion save full legal name preferred language hospital organ donor weight line own critical alerts current conditions care team devices implants insurance key documents format paper size letter a4 qr code fold",
-     // the card's own date of birth, a copy of About this person's: that comes first (palette.js later)
-     finds: [["Date of birth", "emergency", "born dob age", null, "about"]]},
+       // (#1162) the editor's: a suggestion's Use, Save the card, its fields, a line of your own for each section, the print's;
+       // (#1697) Add a section, a section's Rename
+       "use suggestion save full legal name preferred language hospital organ donor weight line own critical alerts current conditions care team devices implants insurance key documents format paper size letter a4 qr code fold add section heading rename",
+     // the card's own date of birth, a copy of About this person's: that comes first (palette.js later); (#1697) Add a
+     // section, for editors and owners
+     finds: [["Date of birth", "emergency", "born dob age", null, "about"], ["Add a section", "emergency", "section of your own heading rename remove", "editor"]]},
     {id: "milestones", title: "Milestones", icon: "flag", part: "About", who: "profile", place: "settings", has: ["sec-milestones"], words: "diagnosis surgery treatment named dates"},
     {id: "profile", title: "Rename or delete", icon: "user-pen", part: "About", who: "profile", place: "settings", has: ["profileCard"], needs: "owner",   // on Sharing before #402
      why: "Only a profile's owners can rename or delete it.", words: "profile name rename change delete remove", finds: [["Delete this profile", "profileCard", "remove erase"]]},

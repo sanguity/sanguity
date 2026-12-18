@@ -9818,6 +9818,217 @@ def emergency_typed_check(check, browser, base, cookies):
     return errs
 
 
+def emergency_own_sections_check(check, browser, base, cookies):
+    """(#1697) Sections of one's own on the emergency card, as the owner whose cookies are given, on profile 1, at 375 px
+    and by keyboard: Add a section, under the last section, asks for a heading in the app's own dialog, Save off until it
+    has one no section has; the section drawn last, on the printed card and off the lock screen, nothing suggested into
+    it; its lines on the preview, moved up, renamed (focus back on Rename), put on the lock screen; a line typed and not
+    added kept on Save (#1353); a 40-character heading at 320 and 375 px, with text at 200% and as usual; 44 px buttons
+    and no serious axe finding, light and dark, on the editor and each question; at five, Add a section off; Remove asks
+    first (focus on Cancel), Escape keeps it, the group bar's Discard brings a removed one back. Puts the card back.
+    Returns script errors."""
+    errs, serious = [], []
+    ctx = browser.new_context(viewport={"width": 375, "height": 800}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    card_back = """() => fetch('api/profiles/1/emergency', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: JSON.stringify({card: {}})}).then(r => r.status)"""
+    put = """card => fetch('api/profiles/1/emergency', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: JSON.stringify({card})}).then(r => r.status)"""
+    saved = "() => fetch('api/profiles/1/emergency').then(r => r.json()).then(g => g.card)"
+    save_off = "document.querySelector('dialog.sg-ask[open] .sg-ask-acts button:last-child').disabled"
+    msg = lambda: js("document.getElementById('ecMsg').textContent")   # noqa: E731
+    preview = lambda: js("document.getElementById('ecPrint').innerText")   # noqa: E731
+
+    def press(sel, key="Enter"):   # a control used by keyboard, as a person would
+        page.focus(sel)
+        page.keyboard.press(key)
+
+    def save_card():
+        press("#ecSave")
+        page.wait_for_function("document.getElementById('ecMsg').textContent.includes('Saved.') && !document.getElementById('emergency').hasAttribute('data-dirty')",
+                               timeout=10000)
+    try:
+        ready = lambda: page.wait_for_selector("#emergency[data-profile='1'] #ecOwnAdd", timeout=20000)   # noqa: E731
+        page.goto(base + "/sharing.html?profile=1#emergency")
+        ready()
+        js(card_back)
+        page.reload()
+        ready()
+
+        # ---- the button, under the last section and above the QR code
+        b = js("""(() => { const b = document.getElementById('ecOwnAdd'), row = b.closest('.row'), qr = document.getElementById('ecQrSec');
+          const secs = [...document.querySelectorAll('#ecEdit > fieldset.ec-sec:not(#ecQrSec)')];
+          return {text: b.textContent, off: b.disabled, after: !!(secs.at(-1).compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING),
+                  before: !!(row.compareDocumentPosition(qr) & Node.DOCUMENT_POSITION_FOLLOWING), own: document.querySelectorAll('.ec-own').length}; })()""")
+        check("Emergency card: Add a section under the last section, above the QR code, and no section of one's own yet (#1697)",
+              b == {"text": "Add a section", "off": False, "after": True, "before": True, "own": 0}, b)
+
+        # ---- Add, by keyboard: Save off until the heading is one no section has
+        press("#ecOwnAdd")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        asked = js(f"({{h: document.querySelector('dialog.sg-ask[open] h2').textContent, focus: document.activeElement?.id, off: {save_off}}})")
+        page.keyboard.type("allergies")
+        taken = js(f"[{save_off}, document.getElementById('ecOwnHeadTaken').textContent]")
+        page.keyboard.press("Enter")   # (Save off: Enter does nothing)
+        still = js("!!document.querySelector('dialog.sg-ask[open]')")
+        page.keyboard.press("Control+a")
+        page.keyboard.type(" \u202e ")   # a direction control alone: no heading (the server would drop the section)
+        unseen = js(save_off)
+        page.keyboard.press("Control+a")
+        page.keyboard.type("Pets at home")
+        free = js(f"[{save_off}, document.getElementById('ecOwnHeadTaken').textContent]")
+        check("…Add a section asks for a heading in the app's own dialog, focus in its box, Save off (Enter too) until it has one no section has (#1697)",
+              asked == {"h": "Add a section", "focus": "ecOwnHead", "off": True} and still is True and unseen is True
+              and taken == [True, "The card has a section called “allergies” already."] and free == [False, ""], [asked, taken, still, unseen, free])
+        serious.extend(axe_check(page, "Add a section, asked")[0])
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#ecSecHd-custom-1", timeout=10000)
+        page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=5000)
+        added = js("""(() => ({head: document.getElementById('ecSecHd-custom-1').textContent, focus: document.activeElement?.id,
+          msg: document.getElementById('ecMsg').textContent, print: document.getElementById('ecPrint-custom-1').checked,
+          lock: document.getElementById('ecLock-custom-1').checked, dirty: document.getElementById('emergency').hasAttribute('data-dirty'),
+          last: [...document.querySelectorAll('#ecEdit > fieldset.ec-sec:not(#ecQrSec)')].at(-1).id,
+          sugs: document.querySelectorAll('#ecSec-custom-1 .ec-sugs').length}))()""")
+        check("…Save adds it last, on the printed card and off the lock screen, nothing suggested into it, focus in its line box, said (#1697)",
+              added == {"head": "Pets at home", "focus": "ecAdd-custom-1", "msg": "Added the section “Pets at home”.", "print": True,
+                        "lock": False, "dirty": True, "last": "ecSec-custom-1", "sugs": 0}, added)
+
+        # ---- its lines, on the printed card's preview and not on the lock screen's
+        for line in ("Two cats, indoors only (fictional)", "Neighbour with a key (fictional)"):
+            page.keyboard.type(line)
+            page.keyboard.press("Enter")
+            page.wait_for_function(f"document.getElementById('ecPrint').innerText.includes({json.dumps(line)})", timeout=10000)
+        pv, alt = preview(), js("document.getElementById('ecImg').alt")
+        check("…its lines added, under its heading on the printed card's preview, not on the lock screen's (#1697)",
+              "PETS AT HOME" in pv and pv.index("PETS AT HOME") < pv.index("Two cats, indoors only (fictional)") < pv.index("Neighbour with a key (fictional)")
+              and "Two cats" not in alt and js("document.activeElement?.id") == "ecAdd-custom-1", [pv[-300:], alt])
+
+        # ---- moved up, by keyboard
+        press("#ecSecUp-custom-1")
+        page.wait_for_function("EC.card.order.at(-1) === 'documents'", timeout=5000)
+        moved = js("""(() => ({order: EC.card.order.slice(-2), focus: document.activeElement?.id, msg: document.getElementById('ecMsg').textContent,
+          dom: [...document.querySelectorAll('#ecEdit > fieldset.ec-sec:not(#ecQrSec)')].map(f => f.id.slice(6)).slice(-2)}))()""")
+        check("…moved up as any section, focus kept on its Up, said (#1697)",
+              moved == {"order": ["custom-1", "documents"], "focus": "ecSecUp-custom-1", "msg": "Moved Pets at home up.", "dom": ["custom-1", "documents"]}, moved)
+
+        # ---- renamed: the same question, Save off when it's emptied
+        press("#ecOwnRename-custom-1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        ren = js(f"({{h: document.querySelector('dialog.sg-ask[open] h2').textContent, value: document.getElementById('ecOwnHead').value, off: {save_off}}})")
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Backspace")
+        emptied = js(save_off)
+        serious.extend(axe_check(page, "Rename a section, asked")[0])
+        page.keyboard.type("Pets and keys")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.getElementById('ecSecHd-custom-1')?.textContent === 'Pets and keys' && document.getElementById('ecPrint').innerText.includes('PETS AND KEYS')",
+                               timeout=10000)
+        renamed = js("[document.activeElement?.id, document.activeElement?.getAttribute('aria-label'), document.getElementById('ecMsg').textContent]")
+        check("…Rename asks with its heading in the box, Save off when it's emptied; renamed, focus back on Rename, said, the preview following (#1697)",
+              ren == {"h": "Rename “Pets at home”", "value": "Pets at home", "off": False} and emptied is True
+              and renamed == ["ecOwnRename-custom-1", "Rename Pets and keys", "Renamed “Pets at home” to “Pets and keys”."], [ren, emptied, renamed])
+
+        # ---- on the lock screen too, when ticked
+        press("#ecLock-custom-1", "Space")
+        page.wait_for_function("document.getElementById('ecImg').alt.includes('PETS AND KEYS')", timeout=10000)
+        alt = js("document.getElementById('ecImg').alt")
+        check("…ticked for Lock screen, it's on the lock-screen image (#1697)", "Two cats, indoors only (fictional)" in alt, alt)
+
+        # ---- saved, with a line typed and not added (#1353): kept, and said; there after a reload
+        page.fill("#ecAdd-custom-1", "Food in the blue cupboard (fictional)")
+        save_card()
+        said, got = msg(), js(saved)["sections"].get("custom-1")
+        page.reload()
+        ready()
+        check("…saved, a line typed and not added kept and said (#1353), and there after a reload (#1697)",
+              "“Food in the blue cupboard (fictional)” to Pets and keys" in said
+              and got == {"heading": "Pets and keys", "print": True, "lock": True, "lines": [{"text": t, "from": ""} for t in (
+                  "Two cats, indoors only (fictional)", "Neighbour with a key (fictional)", "Food in the blue cupboard (fictional)")]}
+              and js("document.getElementById('ecSecHd-custom-1')?.textContent") == "Pets and keys", [said, got])
+
+        # ---- a 40-character heading: the box takes no more; the editor fits 320 and 375 px, with text at 200% and as usual
+        press("#ecOwnRename-custom-1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        page.keyboard.press("Control+a")
+        page.keyboard.type("Hearing aid in the left ear; speak to me on the right")
+        forty = js("document.getElementById('ecOwnHead').value")
+        page.keyboard.press("Enter")
+        page.wait_for_function("t => document.getElementById('ecSecHd-custom-1')?.textContent === t", arg=forty, timeout=10000)
+        save_card()
+        out = []
+        for w in (320, 375):
+            page.set_viewport_size({"width": w, "height": 800})
+            for big in (True, False):
+                js(ADOPT_CSS_JS, BIG_TEXT_CSS if big else "")
+                page.wait_for_timeout(200)
+                out += phone_fits(page, f"Emergency card with a 40-character heading at {w} px{', 200%' if big else ''}")
+        js(ADOPT_CSS_JS, "")
+        page.set_viewport_size({"width": 375, "height": 800})
+        check("…a heading of 40 characters at most, and the editor with one fits 320 and 375 px, with text at 200% and as usual (#1697)",
+              forty == "Hearing aid in the left ear; speak to me" and not out, [forty, out])
+
+        # ---- 44 px targets, and no serious axe finding, light and dark
+        small = js("""['ecOwnAdd', 'ecOwnRename-custom-1', 'ecOwnRemove-custom-1'].map(id => { const r = document.getElementById(id).getBoundingClientRect();
+          return r.width >= 44 && r.height >= 44 ? '' : `${id}: ${Math.round(r.width)}x${Math.round(r.height)}`; }).filter(Boolean)""")
+        # (at the page's top: scrolled to the section's Remove, Key documents' Add sat partly under the sticky top bar,
+        # which axe counts as a target partly hidden, a matter of where the page was scrolled, as Sign-in rules' check says)
+        js("scrollTo(0, 0)")
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            serious.extend(axe_check(page, f"Emergency card with a section of one's own, {scheme}")[0])
+        page.emulate_media(color_scheme="light")
+        check("…Add a section, Rename and Remove are 44 px at 375 px, and no serious axe finding on the editor or the questions, light or dark (#1697)",
+              not small and not serious, small + serious)
+
+        # ---- five: Add a section off, saying so
+        keep = js(saved)
+        five = {**keep, "sections": {**keep["sections"], **{f"custom-{n}": {"heading": f"Own section {n} (fictional)", "lines": [{"text": "A line (fictional)"}]}
+                                                            for n in range(2, 6)}}}
+        js(put, five)
+        page.reload()
+        ready()
+        full = js("[document.getElementById('ecOwnAdd').disabled, document.getElementById('ecOwnAdd').textContent, document.querySelectorAll('.ec-own').length]")
+        js(put, keep)
+        page.reload()
+        ready()
+        check("…at five sections of one's own, Add a section is off, saying so (#1697)", full == [True, "Up to 5 sections of your own", 5], full)
+
+        # ---- Remove asks first, focus on Cancel; Escape keeps it; removed, Discard brings it back; removed and saved
+        press("#ecOwnRemove-custom-1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        rm = js("[document.querySelector('dialog.sg-ask[open] h2').textContent, document.activeElement?.textContent]")
+        serious2 = axe_check(page, "Remove a section, asked")[0]
+        page.keyboard.press("Escape")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=5000)
+        kept = js("[!!document.getElementById('ecSec-custom-1'), document.activeElement?.id]")
+        press("#ecOwnRemove-custom-1")
+        answer_ask(page, yes=True)
+        page.wait_for_function("!document.getElementById('ecSec-custom-1')", timeout=5000)
+        gone = js("[document.activeElement?.id, document.getElementById('ecMsg').textContent]")
+        check("…Remove asks first, naming its lines, focus on Cancel; Escape keeps it, focus back on Remove; removed, focus on Add a section, said (#1697)",
+              rm == [f"Remove “{forty}” and its 3 lines?", "Cancel"] and not serious2 and kept == [True, "ecOwnRemove-custom-1"]
+              and gone == ["ecOwnAdd", f"Removed the section “{forty}”."], [rm, serious2, kept, gone])
+        page.click("#setBar button:text-is('Discard')")
+        page.wait_for_selector("#ecSec-custom-1", timeout=10000)
+        back = js("[document.getElementById('ecSecHd-custom-1').textContent, document.getElementById('emergency').hasAttribute('data-dirty')]")
+        press("#ecOwnRemove-custom-1")
+        answer_ask(page, yes=True)
+        page.wait_for_function("!document.getElementById('ecSec-custom-1')", timeout=5000)
+        save_card()
+        check("…the group bar's Discard brings a removed one back; removed and saved, it's gone from the card (#1697)",
+              back == [forty, False] and "custom-1" not in js(saved)["sections"], [back, list(js(saved)["sections"])])
+    finally:
+        try:
+            js(card_back)
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
 def milestones_reset_check(check, browser, base, cookies):
     """(#1357) Milestones' Reset to defaults (beside the group's title) asks first, naming the milestones it removes
     (it took them all with one click); Cancel keeps them, and the danger button removes them. Lab names' asks the same
@@ -46554,6 +46765,8 @@ def main():
             check("…and no script fails there (#1192)", not errs1192, errs1192)
             errs1353 = emergency_typed_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1353)", not errs1353, errs1353)
+            errs1697 = emergency_own_sections_check(check, browser, base, page.context.cookies())   # (#1697) sections of one's own
+            check("…and no script fails there (#1697)", not errs1697, errs1697)
             errs1357 = milestones_reset_check(check, browser, base, page.context.cookies())
             check("…and no script fails there (#1357)", not errs1357, errs1357)
             errs1359 = med_start_check(check, browser, base, page.context.cookies())
