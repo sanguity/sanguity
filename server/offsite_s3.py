@@ -16,10 +16,14 @@ every part, so the storage refuses bytes changed on the way.
   Target(permit, endpoint, bucket, prefix, region, addressing, access_key_id, secret, limit_kbps, stop, clock, sleep)
     .write(name, data, lock_until=None)       a small object (the key envelope, Test connection's file)
     .read(name, most=SMALL_MOST) -> bytes
-    .put(name, path, sha256, progress=None, lock_until=None)   a sealed copy from a file
+    .put(name, path, sha256, progress=None, lock_until=None)   a sealed copy from a file: one PUT up to SINGLE_MOST,
+                                              else a multipart upload of PART-sized parts, aborted on any failure
     .get(name, into, progress=None, most=None) -> its size   into a file made new (mode 600)
     .list() -> [{"name", "size", "at"}]       every object directly in the folder, all pages, or S3Error: never part
     .delete(name)                             (one already gone is fine)
+    .lock_on() -> bool                        whether the bucket has object lock on
+    .test(deletes, lock_days) -> [{"step", "ok", "said"}]   Test connection
+    .abort_stale() -> n                       multipart uploads of copies left unfinished STALE ago, aborted
   S3Error: .said, one of its sentences and the whole message; .code (an error code of the allow-list, or None),
     .status (the HTTP status, or None) and .retry
 
@@ -32,10 +36,11 @@ raised here carries another in its __context__, so nothing caught rides along.
 Each request is tried TRIES times in all when it fails to connect or is answered 500 or 503, SlowDown, RequestTimeout
 or InternalError, waiting WAITS between; a refusal is said at once.
 """
-import base64, datetime, hashlib, hmac, ipaddress, os, re, time, urllib.parse
+import base64, datetime, hashlib, hmac, ipaddress, os, re, secrets, time, urllib.parse
 from xml.parsers import expat
+from xml.sax.saxutils import escape
 
-from . import net
+from . import net, offsite
 
 ALGORITHM, SERVICE, REGION_DEFAULT = "AWS4-HMAC-SHA256", "s3", "us-east-1"
 _HEX64 = re.compile(r"[0-9a-f]{64}")
@@ -115,6 +120,11 @@ _DOTTED = re.compile(r"[0-9]+(?:\.[0-9]+){3}")   # an IPv4-shaped name: not a bu
 _COUNT = re.compile(r"[0-9]{1,18}")
 RETRY_CODES, RETRY_STATUS = frozenset({"SlowDown", "RequestTimeout", "InternalError"}), frozenset({500, 503})
 LOCK_MODE = "COMPLIANCE"
+PART, SINGLE_MOST, MOST_PARTS = 16 << 20, 64 << 20, 10000   # a part; the largest copy sent in one PUT; parts at most
+STALE = 7 * 86400   # an unfinished multipart upload of a copy this old is aborted (abort_stale)
+_ETAG = re.compile(r'"[\x20-\x7e]{0,126}"')
+_UPLOAD_ID = re.compile(r"[\x21-\x7e]{1,1024}")
+TEST_BODY = b"Sanguity's connection test. Safe to delete.\n"
 
 
 class S3Error(Exception):
@@ -320,6 +330,36 @@ class _File:
                 yield piece
 
 
+class Limit:
+    """The upload speed limit: a token bucket of rate bytes a second, holding at most max(rate, PIECE) (so one piece
+    always fits), full at first. take(n) sleeps for the shortfall, at most 1 second at a time; a rate of 0 never
+    sleeps. clock and sleep can be injected (tests)."""
+
+    def __init__(self, rate, clock=time.monotonic, sleep=time.sleep):
+        self.rate, self.clock, self.sleep = rate, clock, sleep
+        self.capacity = max(rate, PIECE)
+        self.tokens, self.at = float(self.capacity), clock()
+
+    def _fill(self):
+        now = self.clock()
+        self.tokens = min(self.capacity, self.tokens + max(0.0, now - self.at) * self.rate)
+        self.at = now
+
+    def take(self, n, stop=None):
+        if not self.rate:
+            return
+        self._fill()
+        self.tokens -= n
+        owed = -self.tokens / self.rate
+        while owed > 0:
+            if stop:
+                stop()
+            step = min(1.0, owed)
+            self.sleep(step)
+            owed -= step
+        self._fill()
+
+
 class Target:
     """An S3-compatible bucket (and a folder in it) as an off-site target. Every request is made through net.py under
     permit; stop() is asked between pieces and pages, and raises STOPPED once it says yes."""
@@ -342,6 +382,7 @@ class Target:
         self.url = f"{self.scheme}://{self.host}/"
         self._key_id, self._secret = access_key_id, secret
         self._stop, self._clock, self._sleep = stop, clock, sleep
+        self._limit = Limit(int(limit_kbps or 0) * 1024, clock, sleep)
 
     # ---- where
 
@@ -383,20 +424,24 @@ class Target:
 
     # ---- one request
 
-    def _request(self, method, name=None, query=None, headers=None, body=None, want=(200,), stream=False, progress=None):
+    def _request(self, method, name=None, query=None, headers=None, body=None, want=(200,), stream=False, progress=None,
+                 stoppable=True, error_body=False):
         """Make a request, tried again as the module says. body: bytes or a _File. Returns (status, headers, the body up to
-        XML_MOST), or with stream (resp, conn) for the caller to read and close."""
+        XML_MOST), or with stream (resp, conn) for the caller to read and close. stoppable False: made even once stop()
+        says yes (an abort). error_body: a 200 whose answer is an <Error> is that error (CompleteMultipartUpload)."""
         for attempt in range(TRIES):
             if attempt:
                 self._sleep(WAITS[attempt - 1])
             try:
-                return self._once(method, name, query or {}, dict(headers or {}), body, want, stream, progress)
+                return self._once(method, name, query or {}, dict(headers or {}), body, want, stream, progress, stoppable,
+                                  error_body)
             except S3Error as e:
                 if not e.retry or attempt == TRIES - 1:
                     raise
 
-    def _once(self, method, name, query, headers, body, want, stream, progress):
-        self._check_stop()
+    def _once(self, method, name, query, headers, body, want, stream, progress, stoppable, error_body):
+        if stoppable:
+            self._check_stop()
         path, _ = self.address(name)
         ip = self._ip()
         conn = net.connection(self.permit, self.url, ip=ip, timeout=TIMEOUT)
@@ -417,7 +462,7 @@ class Target:
             if method in ("PUT", "POST"):
                 conn.putheader("content-length", str(size))
             conn.endheaders()
-            self._send(conn, body, size, progress)
+            self._send(conn, body, size, progress, stoppable)
             resp = conn.getresponse()
         except net.Errors as e:
             why = net.why(e)
@@ -437,13 +482,18 @@ class Target:
         conn.close()
         if too_big:
             raise S3Error(S3Error.NOT_S3, None, resp.status)
+        if error_body and (_fields(raw) or {}).get("Error/Code") is not None:
+            raise _refusal(500, raw, False)   # (S3: a 200 whose answer is an error is that error, as a 500 would be)
         return resp.status, resp.headers, raw
 
-    def _send(self, conn, body, size, progress):
+    def _send(self, conn, body, size, progress, stoppable=True):
         pieces = body.pieces() if isinstance(body, _File) else (body[i:i + PIECE] for i in range(0, len(body), PIECE))
         done = 0
+        stop = self._check_stop if stoppable else None
         for piece in pieces:
-            self._check_stop()
+            if stop:
+                stop()
+            self._limit.take(len(piece), stop)
             conn.send(piece)
             done += len(piece)
             if progress:
@@ -478,8 +528,13 @@ class Target:
         return int(length)
 
     def put(self, name, path, sha256, progress=None, lock_until=None):
-        """Send the sealed copy at path as name. sha256: its hash as sealed (offsite.seal_file), checked against the
-        file before it's sent and again as it's read for sending: CHANGED, and nothing kept, if it differs."""
+        """Send the sealed copy at path as name, locked until lock_until (epoch seconds) if given. sha256: its hash as
+        sealed (offsite.seal_file), checked against the file before it's sent and again as it's read for sending:
+        CHANGED, and nothing kept, if it differs. Larger than SINGLE_MOST, in parts (TOO_BIG past MOST_PARTS, before
+        anything is sent)."""
+        size = os.path.getsize(path)
+        if size > SINGLE_MOST:
+            return self._parts(name, path, size, sha256, progress, lock_until)
         md5, h, size = hashlib.md5(usedforsecurity=False), hashlib.sha256(), 0
         with open(path, "rb") as f:
             while piece := f.read(READ_PIECE):
@@ -490,6 +545,48 @@ class Target:
             raise S3Error(S3Error.CHANGED)
         body = _File(path, size, sha256, base64.b64encode(md5.digest()).decode("ascii"))
         self._request("PUT", name, headers=_lock_headers(lock_until), body=body, progress=progress)
+
+    def _parts(self, name, path, size, sha256, progress, lock_until):
+        """A multipart upload: CreateMultipartUpload (with the lock), each part's bytes with their own SHA-256 signed
+        and Content-MD5, the whole file's SHA-256 checked against sha256, then Complete. Any failure once it began
+        aborts it (its own failure ignored), then is raised as it was."""
+        parts = -(-size // PART)
+        if parts > MOST_PARTS:
+            raise S3Error(S3Error.TOO_BIG)
+        _, _, raw = self._request("POST", name, {"uploads": ""}, headers=_lock_headers(lock_until))
+        upload = (_fields(raw) or {}).get("InitiateMultipartUploadResult/UploadId") or ""
+        if not _UPLOAD_ID.fullmatch(upload):
+            raise S3Error(S3Error.NOT_S3)
+        try:
+            tags, whole, done = [], hashlib.sha256(), 0
+            with open(path, "rb") as f:
+                for n in range(1, parts + 1):
+                    data = f.read(min(PART, size - done))
+                    if len(data) != min(PART, size - done):
+                        raise S3Error(S3Error.CHANGED)
+                    whole.update(data)
+                    _, headers, _ = self._request("PUT", name, {"partNumber": str(n), "uploadId": upload}, body=data,
+                                                  progress=(lambda d, _n, at=done: progress(at + d, size)) if progress else None)
+                    tag = headers.get("ETag") or ""
+                    if not _ETAG.fullmatch(tag):
+                        raise S3Error(S3Error.NOT_S3)
+                    tags.append(tag)
+                    done += len(data)
+            if whole.hexdigest() != sha256:
+                raise S3Error(S3Error.CHANGED)
+            body = ("<CompleteMultipartUpload>" + "".join(f"<Part><PartNumber>{n}</PartNumber><ETag>{escape(t)}</ETag></Part>"
+                                                          for n, t in enumerate(tags, 1)) + "</CompleteMultipartUpload>")
+            self._request("POST", name, {"uploadId": upload}, body=body.encode("utf-8"), error_body=True)
+        except Exception:   # weakened: any failure once the upload began aborts it, then is raised as it was
+            self._abort(name, upload)
+            raise
+
+    def _abort(self, name, upload):
+        """AbortMultipartUpload, once, even while stopping; its own failure is ignored (abort_stale tries again)."""
+        try:
+            self._request("DELETE", name, {"uploadId": upload}, want=(200, 204), stoppable=False)
+        except (S3Error, net.Refused):
+            pass
 
     def get(self, name, into, progress=None, most=None):
         """Download name into the file into, made new (mode 600); its size. WRONG_SIZE for one larger than most, before
@@ -540,6 +637,95 @@ class Target:
             refused = S3Error(S3Error.NO_DELETE, e.code, e.status)
         if refused is not None:
             raise refused
+
+    def lock_on(self):
+        """Whether the bucket has object lock on (S3Error for anything but yes or no)."""
+        try:
+            _, _, raw = self._request("GET", None, {"object-lock": ""})
+        except S3Error as e:
+            if e.code == "ObjectLockConfigurationNotFoundError":
+                return False
+            raise
+        fields = _fields(raw)
+        if fields is None:
+            raise S3Error(S3Error.NOT_S3)
+        return fields.get("ObjectLockConfiguration/ObjectLockEnabled") == "Enabled"
+
+    def test(self, deletes="sanguity", lock_days=0):
+        """Test connection: write a test file (sanguity-test-<16 hex>.txt, TEST_BODY), list the folder, read it back,
+        delete it (left for the storage's own rule with deletes "storage"), then whether copies can be locked:
+        [{"step", "ok", "said"}], each said in words, ending at the first that fails (its said the error's sentence).
+        Nothing is raised for the storage's refusals or the gateway's."""
+        name = f"sanguity-test-{secrets.token_hex(8)}.txt"
+        steps, left = [], False
+
+        def step(what, ok, said):
+            steps.append({"step": what, "ok": ok, "said": said})
+            return ok
+        current = "write"
+        try:
+            self.write(name, TEST_BODY)
+            left = deletes != "storage"
+            step("write", True, f"Wrote a test file, {name}.")
+            current = "list"
+            there = any(x["name"] == name for x in self.list())
+            if not step("list", there, "Listed the folder, and the test file is there." if there else
+                        "Listed the folder, but the test file isn't in it."):
+                return steps
+            current = "read"
+            same = self.read(name) == TEST_BODY
+            if not step("read", same, "Read the test file back, unchanged." if same else
+                        "Read the test file back, but it had changed."):
+                return steps
+            current = "delete"
+            if deletes == "storage":
+                step("delete", True, "Left the test file for your storage's own rule to delete, as “My storage does” asks.")
+            else:
+                self.delete(name)
+                left = False
+                step("delete", True, "Deleted the test file.")
+            current = "lock"
+            if self.lock_on():
+                step("lock", True, "Object lock is on for this bucket, so copies can be locked.")
+            elif not lock_days:
+                step("lock", True, "Object lock isn't on for this bucket. Copies aren't locked.")
+            else:
+                step("lock", False, "Object lock isn't on for this bucket, so copies can't be locked. Turn it on when "
+                                    "making a bucket, or set the lock to 0 days.")
+        except (S3Error, net.Refused) as e:
+            step(current, False, str(e))
+        finally:
+            if left:   # a step after the write failed: the test file goes all the same, quietly
+                try:
+                    self.delete(name)
+                except (S3Error, net.Refused):
+                    pass
+        return steps
+
+    def abort_stale(self):
+        """Abort the multipart uploads of copies (offsite.NAME, directly in the folder) begun more than STALE ago and
+        never finished (a stop in the middle). Returns how many."""
+        prefix = f"{self.prefix}/" if self.prefix else ""
+        _, _, raw = self._request("GET", None, {"uploads": "", "prefix": prefix})
+        try:
+            found = _xml(raw)
+        except _Unreadable:
+            found = None
+        if found is None or found[-1][0] != "ListMultipartUploadsResult":
+            raise S3Error(S3Error.NOT_S3)
+        now, n, upload = self._clock(), 0, {}
+        for path, text in found:
+            if path.startswith("ListMultipartUploadsResult/Upload/"):
+                upload[path.rsplit("/", 1)[1]] = text
+            elif path == "ListMultipartUploadsResult/Upload":
+                key, uid, at = upload.get("Key") or "", upload.get("UploadId") or "", _when(upload.get("Initiated"))
+                upload = {}
+                name = key[len(prefix):] if key.startswith(prefix) else None
+                if name and offsite.NAME.fullmatch(name) and _UPLOAD_ID.fullmatch(uid) and at is not None \
+                        and at < now - STALE:
+                    self._abort(name, uid)
+                    n += 1
+        return n
 
     def list(self):
         """Every object directly in the folder (none in a folder below it): [{"name", "size", "at"}], by name. The

@@ -10,7 +10,7 @@ Fictional keys and fictional data only.
 
   python3 tests/test_offsite_s3.py
 """
-import ast, contextlib, hashlib, http.client, os, stat, sys, tempfile, unittest
+import ast, contextlib, hashlib, http.client, os, re, stat, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -587,6 +587,285 @@ class Gateway(WithFake):
         with self.assertRaisesRegex(net.Refused, "isn't one of the hosts allowed for off-site backups"):
             t.write("a.sge", b"zq7")
         self.assertEqual(self.fake.requests, [])
+
+
+
+SMALL_PARTS = dict(PART=64 << 10, SINGLE_MOST=128 << 10)   # 16 MB parts are too slow for a unit test
+NAME = "sanguity-backup-20261211-030000.tar.gz.sge"
+
+
+@contextlib.contextmanager
+def small_parts(**more):
+    with contextlib.ExitStack() as stack:
+        for k, v in {**SMALL_PARTS, **more}.items():
+            stack.enter_context(mock.patch.object(offsite_s3, k, v))   # weakened: 16 MB parts are too slow for a unit test; the logic is the same
+        yield
+
+
+class Multipart(WithFake):
+    """A copy larger than SINGLE_MOST goes in parts of PART: each part's own SHA-256 signed and its Content-MD5 sent,
+    the whole file's hash checked before Complete; any failure after the upload began aborts it."""
+
+    def big(self, n=300 << 10):
+        data = fictional(n)
+        return data, self.file(NAME, data), hashlib.sha256(data).hexdigest()
+
+    def test_a_large_copy_goes_in_parts_each_signed(self):
+        data, path, sha = self.big()
+        seen = []
+        with small_parts():
+            make(self.fake).put(NAME, path, sha, progress=lambda d, n: seen.append((d, n)))
+        self.assertEqual([r[4] for r in self.fake.requests], ["create"] + ["part"] * 5 + ["complete"])
+        self.assertEqual([r[2]["partNumber"] for r in self.fake.seen("PUT", "part")], ["1", "2", "3", "4", "5"])
+        self.assertEqual({r[3] for r in self.fake.requests}, {200})   # each part's sha256 and Content-MD5 checked there
+        self.assertEqual(self.stored("sanguity/" + NAME), data)
+        self.assertEqual(self.fake.uploads, {})
+        self.assertEqual(seen[-1], (len(data), len(data)))
+        self.assertEqual([d for d, _ in seen], sorted(d for d, _ in seen))
+
+    def test_a_failed_part_aborts_the_upload(self):
+        data, path, sha = self.big()
+        self.fake.fail("PUT", "part", 403, "AccessDenied")
+        with small_parts(), self.assertRaises(E) as cm:
+            make(self.fake).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.ACCESS_DENIED)
+        self.assertEqual([r[4] for r in self.fake.requests], ["create", "part", "abort"])
+        self.assertEqual((self.fake.uploads, self.fake.keys()), ({}, []))
+
+    def test_a_complete_that_answers_200_with_an_error_aborts(self):
+        data, path, sha = self.big()
+        self.fake.complete_error = "InternalError"
+        t = make(self.fake)
+        with small_parts(), self.assertRaises(E) as cm:
+            t.put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.UNAVAILABLE.format(status=500))
+        self.assertEqual([r[4] for r in self.fake.requests], ["create"] + ["part"] * 5 + ["complete"] * 3 + ["abort"])
+        self.assertEqual(t.waits, [2, 8], "tried again, as an InternalError is")
+        self.assertEqual((self.fake.uploads, self.fake.keys()), ({}, []))
+
+    def test_too_many_parts_refused_before_anything_is_sent(self):
+        data, path, sha = self.big()
+        with small_parts(MOST_PARTS=4), self.assertRaises(E) as cm:   # weakened: 10,000 parts are too slow for a unit test
+            make(self.fake).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.TOO_BIG)
+        self.assertEqual(self.fake.requests, [])
+
+    def test_a_file_changed_while_sent_isn_t_kept(self):
+        data, path, sha = self.big()
+
+        def change(fake, bucket, key, query):
+            if query.get("partNumber") == "2":
+                with open(path, "r+b") as f:
+                    f.seek(250 << 10)
+                    f.write(bytes([data[250 << 10] ^ 1]))
+        self.fake.on_put = change
+        with small_parts(), self.assertRaises(E) as cm:
+            make(self.fake).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.CHANGED)
+        self.assertEqual([r[4] for r in self.fake.requests], ["create"] + ["part"] * 5 + ["abort"])
+        self.assertEqual((self.fake.uploads, self.fake.keys()), ({}, []))
+
+    def test_a_single_copy_changed_while_sent_isn_t_kept(self):
+        data, path, sha = self.big(100 << 10)
+        with open(path, "r+b") as f:   # changed after it was sealed
+            f.write(b"\x00")
+        with small_parts(), self.assertRaises(E) as cm:
+            make(self.fake).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.CHANGED)
+        self.assertEqual(self.fake.requests, [])
+        real = offsite_s3._File.pieces
+
+        def changing(body):   # changed between the hashing and the sending: its last piece never leaves
+            with open(body.path, "r+b") as f:
+                f.write(b"\x01")
+            yield from real(body)
+        with open(path, "wb") as f:
+            f.write(data)
+        with small_parts(), mock.patch.object(offsite_s3._File, "pieces", changing), self.assertRaises(E) as cm:   # weakened: a change made at the one moment between the hash and the send
+            make(self.fake).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.CHANGED)
+        self.assertEqual(self.fake.keys(), [])
+
+    def test_stopping_aborts(self):
+        data, path, sha = self.big()
+        stop = [False]
+        self.fake.on_put = lambda fake, bucket, key, query: stop.__setitem__(0, True)
+        with small_parts(), self.assertRaises(E) as cm:
+            make(self.fake, stop=lambda: stop[0]).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.STOPPED)
+        self.assertEqual([r[4] for r in self.fake.requests], ["create", "part", "abort"])
+        self.assertEqual((self.fake.uploads, self.fake.keys()), ({}, []))
+
+    def test_an_upload_id_or_etag_that_isn_t_one(self):
+        data, path, sha = self.big()
+        real = self.fake._send
+
+        def odd(h, status, body=b"", headers=()):
+            headers = [(k, 'x"\x7f' if k == "ETag" else v) for k, v in headers]
+            real(h, status, body, headers)
+        self.fake._send = odd
+        with small_parts(), self.assertRaises(E) as cm:
+            make(self.fake).put(NAME, path, sha)
+        self.assertEqual(str(cm.exception), E.NOT_S3)
+        self.assertEqual(self.fake.requests[-1][4], "abort")
+        self.assertEqual(self.fake.uploads, {})
+
+
+class Lock(WithFake):
+    """Object lock: a copy sent with COMPLIANCE mode and its until date, in one PUT or on its CreateMultipartUpload;
+    whether the bucket has lock on."""
+    lock = True
+
+    def test_a_locked_copy_carries_its_lock_and_md5(self):
+        until = 1799550000   # 2027-01-10T03:00:00Z
+        small = fictional(1000)
+        make(self.fake).put(NAME, self.file(NAME, small), hashlib.sha256(small).hexdigest(), lock_until=until)
+        o = self.fake.objects[fakes3.BUCKET]["sanguity/" + NAME]
+        self.assertEqual((o["data"], o["lock_until"], o["mode"]), (small, until, "COMPLIANCE"))
+        large = fictional(300 << 10, b"zq7 large")
+        os.remove(os.path.join(self.dir, NAME))
+        with small_parts():
+            make(self.fake).put(NAME, self.file(NAME, large), hashlib.sha256(large).hexdigest(), lock_until=until + 1)
+        o = self.fake.objects[fakes3.BUCKET]["sanguity/" + NAME]
+        self.assertEqual((o["data"], o["lock_until"], o["mode"]), (large, until + 1, "COMPLIANCE"))
+        self.assertEqual(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)), "2027-01-10T03:00:00Z")
+        with self.assertRaises(E) as cm:   # locked: the storage refuses to delete it
+            make(self.fake).delete(NAME)
+        self.assertEqual(str(cm.exception), E.NO_DELETE)
+
+    def test_lock_on_detected(self):
+        self.assertIs(make(self.fake).lock_on(), True)
+        self.fake.lock = False
+        self.assertIs(make(self.fake).lock_on(), False)
+        self.fake.fail("GET", "lock", 403, "AccessDenied")
+        with self.assertRaises(E) as cm:
+            make(self.fake).lock_on()
+        self.assertEqual(str(cm.exception), E.ACCESS_DENIED)
+
+    def test_a_lock_on_a_bucket_without_one_is_refused_there(self):
+        self.fake.lock = False
+        with self.assertRaises(E):
+            make(self.fake).write("a.sge", b"zq7", lock_until=1799550000)
+        self.assertEqual(self.fake.keys(), [])
+
+
+class Speed(WithFake):
+    """The upload speed limit: a token bucket in the sending loop, timed with an injected clock."""
+
+    def clocked(self, **kw):
+        now, waits = [time.time()], []
+
+        def sleep(s):
+            waits.append(s)
+            now[0] += s
+        return make(self.fake, clock=lambda: now[0], sleep=sleep, **kw), waits
+
+    def test_the_limit_with_a_fake_clock(self):
+        data = fictional(1 << 20)
+        t, waits = self.clocked(limit_kbps=100)
+        t.put(NAME, self.file(NAME, data), hashlib.sha256(data).hexdigest())
+        self.assertEqual(self.stored("sanguity/" + NAME), data)
+        self.assertTrue(9.0 <= sum(waits) <= 10.5, sum(waits))
+        self.assertLessEqual(max(waits), 1.0)
+
+    def test_no_limit_never_sleeps(self):
+        data = fictional(1 << 20)
+        t, waits = self.clocked()
+        t.put(NAME, self.file(NAME, data), hashlib.sha256(data).hexdigest())
+        self.assertEqual(waits, [])
+
+    def test_the_bucket(self):
+        now, waits = [0.0], []
+        limit = offsite_s3.Limit(1000, lambda: now[0], lambda s: (waits.append(s), now.__setitem__(0, now[0] + s)))
+        limit.take(65536)   # the bucket holds at least one piece
+        self.assertEqual(waits, [])
+        limit.take(1500)
+        self.assertAlmostEqual(sum(waits), 1.5)
+        self.assertEqual(max(waits), 1.0)
+        offsite_s3.Limit(0, lambda: 0, lambda s: self.fail("no limit, no sleep")).take(1 << 30)
+
+
+class Test(WithFake):
+    """Test connection: write, list, read back, delete and the lock, each said in words; the first that fails ends it."""
+
+    def test_every_step_passes(self):
+        steps = make(self.fake).test()
+        self.assertEqual([s["step"] for s in steps], ["write", "list", "read", "delete", "lock"])
+        self.assertTrue(all(s["ok"] for s in steps), steps)
+        name = re.fullmatch(r"Wrote a test file, (sanguity-test-[0-9a-f]{16}\.txt)\.", steps[0]["said"]).group(1)
+        self.assertEqual([s["said"] for s in steps[1:]],
+                         ["Listed the folder, and the test file is there.", "Read the test file back, unchanged.",
+                          "Deleted the test file.", "Object lock isn't on for this bucket. Copies aren't locked."])
+        self.assertEqual(self.fake.keys(), [])
+        self.assertIn(("PUT", f"/my-sanguity/sanguity/{name}"), [r[:2] for r in self.fake.requests])
+        self.fake.lock = True
+        self.assertEqual(make(self.fake).test(lock_days=30)[-1],
+                         {"step": "lock", "ok": True, "said": "Object lock is on for this bucket, so copies can be locked."})
+
+    def test_storage_deletes_leaves_the_file(self):
+        steps = make(self.fake).test(deletes="storage")
+        self.assertTrue(all(s["ok"] for s in steps), steps)
+        self.assertEqual(steps[3]["said"], "Left the test file for your storage's own rule to delete, as “My storage "
+                                           "does” asks.")
+        (key,) = self.fake.keys()
+        self.assertRegex(key, r"^sanguity/sanguity-test-[0-9a-f]{16}\.txt$")
+        self.assertEqual(self.stored(key), b"Sanguity's connection test. Safe to delete.\n")
+        self.assertEqual(self.fake.seen("DELETE"), [])
+
+    def test_a_lock_asked_for_without_lock_on(self):
+        steps = make(self.fake).test(lock_days=30)
+        self.assertEqual(steps[-1], {"step": "lock", "ok": False,
+                                     "said": "Object lock isn't on for this bucket, so copies can't be locked. Turn it on "
+                                             "when making a bucket, or set the lock to 0 days."})
+
+    def test_the_first_failing_step_ends_it(self):
+        self.fake.fail("PUT", "object", 403, "AccessDenied")
+        self.assertEqual(make(self.fake).test(), [{"step": "write", "ok": False, "said": E.ACCESS_DENIED}])
+        self.fake.requests.clear()
+        self.fake.fail("GET", "object", 403, "AccessDenied")
+        steps = make(self.fake).test()
+        self.assertEqual([(s["step"], s["ok"]) for s in steps], [("write", True), ("list", True), ("read", False)])
+        self.assertEqual(steps[-1]["said"], E.ACCESS_DENIED)
+        self.assertEqual(self.fake.keys(), [], "the test file still deleted, quietly")
+        self.fake.message = "zq7-provider-text"
+        self.fake.fail("GET", "list", 403, "AccessDenied")
+        self.assertNotIn("zq7-provider-text", repr(make(self.fake).test()))
+
+    def test_a_changed_read_is_said(self):
+        self.fake.on_put = lambda fake, bucket, key, query: fake.objects[bucket][key].update(data=b"zq7 changed")
+        steps = make(self.fake).test()
+        self.assertEqual(steps[-1], {"step": "read", "ok": False, "said": "Read the test file back, but it had changed."})
+
+    def test_off_under_outside_connections_said(self):
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "outside.none", True)
+        settings.forget_saved()
+        try:
+            steps = make(self.fake).test()
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                settings.put(db, "outside.none", False)
+            settings.forget_saved()
+        self.assertEqual(len(steps), 1)
+        self.assertFalse(steps[0]["ok"])
+        self.assertIn("No outside connections at all", steps[0]["said"])
+        self.assertEqual(self.fake.requests, [])
+
+
+class Stale(WithFake):
+    """Uploads begun and never finished (a stop in the middle) are aborted once they're a week old: only the folder's
+    own, and only for a copy's name."""
+
+    def test_unfinished_uploads_older_than_7_days_are_aborted(self):
+        now = self.fake.clock()
+        for uid, key, age in (("old", "sanguity/" + NAME, 8 * 86400), ("new", "sanguity/" + NAME, 3600),
+                              ("other", "elsewhere/" + NAME, 8 * 86400), ("odd", "sanguity/not-a-copy.bin", 8 * 86400),
+                              ("deep", "sanguity/sub/" + NAME, 8 * 86400)):
+            self.fake.uploads[uid] = {"bucket": fakes3.BUCKET, "key": key, "parts": {}, "initiated": now - age,
+                                      "lock_until": None, "mode": None}
+        self.assertEqual(make(self.fake).abort_stale(), 1)
+        self.assertEqual(sorted(self.fake.uploads), ["deep", "new", "odd", "other"])
+        self.assertEqual([r[2]["uploadId"] for r in self.fake.seen("DELETE", "abort")], ["old"])
 
 
 if __name__ == "__main__":

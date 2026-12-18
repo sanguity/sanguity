@@ -69,12 +69,12 @@ class FakeS3:
         fake.requests: [(method, path, query, status, what)] (no header, so no signature or key, is kept)
 
     Faults, for the tests: fail(method, what, status, code, times=1) where what is "object", "list", "part",
-    "complete", "create", "abort", "lock" or "uploads"; complete_error (a 200 whose body is <Error>); truncate_next_get
+    "complete", "create", "abort", "lock" or "uploads"; complete_error (each Complete answered 200 with an <Error> of that code, until it's None); truncate_next_get
     (send the declared length but only that many bytes, then close); doctype_next (the next XML body declares a
     DOCTYPE and an ENTITY); huge_next (the next XML body is 2 MiB); drop_token (a listing truncated with no token);
     foreign_key (a listed key outside the prefix asked for); corrupt ({field: text} in the first listed object);
     message (every error's <Message>, so the tests can look for it anywhere); on_put(fake, bucket, key, query), run
-    once a PUT's object or part is stored."""
+    once a PUT's object or part is stored, before it's answered."""
 
     def __init__(self, access_key_id=ACCESS_KEY_ID, secret=SECRET, region=REGION, bucket=BUCKET, lock=False, page=1000):
         self.access_key_id, self.secret, self.region, self.lock, self.page = access_key_id, secret, region, lock, page
@@ -268,7 +268,7 @@ class FakeS3:
         elif bucket not in self.objects:
             self._error(h, 404, "NoSuchBucket")
         else:
-            getattr(self, "_" + what)(h, method, bucket, key, query, body)
+            getattr(self, "_on_" + what)(h, method, bucket, key, query, body)
 
     # ---- objects
 
@@ -278,14 +278,14 @@ class FakeS3:
             return None, None
         return mode, calendar.timegm(time.strptime(until, "%Y-%m-%dT%H:%M:%SZ"))
 
-    def _object(self, h, method, bucket, key, query, body):
+    def _on_object(self, h, method, bucket, key, query, body):
         objects = self.objects[bucket]
         if method == "PUT":
             mode, until = self._lock_of(h)
             objects[key] = {"data": body, "at": self.clock(), "lock_until": until, "mode": mode}
-            self._send(h, 200, b"", (("ETag", f'"{hashlib.md5(body, usedforsecurity=False).hexdigest()}"'),))
-            if self.on_put:
+            if self.on_put:   # (before the answer: the client goes on only once it has run)
                 self.on_put(self, bucket, key, query)
+            self._send(h, 200, b"", (("ETag", f'"{hashlib.md5(body, usedforsecurity=False).hexdigest()}"'),))
             return 200
         if key not in objects:
             return self._error(h, 404, "NoSuchKey")
@@ -310,7 +310,7 @@ class FakeS3:
                                   ("ETag", f'"{hashlib.md5(data, usedforsecurity=False).hexdigest()}"')))
         return 200
 
-    def _list(self, h, method, bucket, key, query, body):
+    def _on_list(self, h, method, bucket, key, query, body):
         if query.get("list-type") != "2":
             return self._error(h, 400, "InvalidArgument")
         prefix = query.get("prefix", "")
@@ -345,7 +345,7 @@ class FakeS3:
                   % (len(page), most, b"true" if more else b"false") + b"".join(items) + tail + b"</ListBucketResult>")
         return 200
 
-    def _lock(self, h, method, bucket, key, query, body):
+    def _on_lock(self, h, method, bucket, key, query, body):
         if not self.lock:
             return self._error(h, 404, "ObjectLockConfigurationNotFoundError")
         self._xml(h, 200, b'<ObjectLockConfiguration xmlns="' + NS.encode()
@@ -354,7 +354,7 @@ class FakeS3:
 
     # ---- multipart
 
-    def _create(self, h, method, bucket, key, query, body):
+    def _on_create(self, h, method, bucket, key, query, body):
         with self._lock:
             self._ids += 1
             uid = f"zq7-upload+{self._ids}"
@@ -366,25 +366,24 @@ class FakeS3:
                   + b"</Bucket><Key>" + e(key) + b"</Key><UploadId>" + e(uid) + b"</UploadId></InitiateMultipartUploadResult>")
         return 200
 
-    def _part(self, h, method, bucket, key, query, body):
+    def _on_part(self, h, method, bucket, key, query, body):
         u = self.uploads.get(query.get("uploadId"))
         if u is None or u["key"] != key or method != "PUT":
             return self._error(h, 404, "NoSuchUpload")
         if h.headers.get("Content-MD5") is None:
             return self._error(h, 400, "InvalidRequest")
         u["parts"][int(query["partNumber"])] = body
-        self._send(h, 200, b"", (("ETag", f'"{hashlib.md5(body, usedforsecurity=False).hexdigest()}"'),))
         if self.on_put:
             self.on_put(self, bucket, key, query)
+        self._send(h, 200, b"", (("ETag", f'"{hashlib.md5(body, usedforsecurity=False).hexdigest()}"'),))
         return 200
 
-    def _complete(self, h, method, bucket, key, query, body):
+    def _on_complete(self, h, method, bucket, key, query, body):
         u = self.uploads.get(query.get("uploadId"))
         if u is None or u["key"] != key:
             return self._error(h, 404, "NoSuchUpload")
-        if self.complete_error:
-            code, self.complete_error = self.complete_error, None
-            self._error(h, 200, code)
+        if self.complete_error:   # (until it's set to None: a client tries an InternalError again)
+            self._error(h, 200, self.complete_error)
             return 200
         root = ElementTree.fromstring(body)
         listed = [(int(p.find("PartNumber").text), p.find("ETag").text) for p in root.findall("Part")]
@@ -399,13 +398,13 @@ class FakeS3:
                   + b"</Key><ETag>\"x-%d\"</ETag></CompleteMultipartUploadResult>" % len(listed))
         return 200
 
-    def _abort(self, h, method, bucket, key, query, body):
+    def _on_abort(self, h, method, bucket, key, query, body):
         if method != "DELETE" or self.uploads.pop(query.get("uploadId"), None) is None:
             return self._error(h, 404, "NoSuchUpload")
         self._send(h, 204)
         return 204
 
-    def _uploads(self, h, method, bucket, key, query, body):
+    def _on_uploads(self, h, method, bucket, key, query, body):
         prefix = query.get("prefix", "")
         e = lambda s: escape(str(s)).encode()   # noqa: E731
         items = b"".join(b"<Upload><Key>" + e(u["key"]) + b"</Key><UploadId>" + e(i) + b"</UploadId><Initiated>"
