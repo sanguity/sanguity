@@ -42977,11 +42977,12 @@ def main():
                 sw_pages[path] = js("s => [...document.querySelectorAll(s)].every(i => i.getAttribute('role') === 'switch' && i.closest('label.switch'))", sel)
             check("…as are the other single on/off settings: Require two-factor sign-in, Offline records, the calendar feed's options",
                   all(sw_pages.values()), sw_pages)
-            # ---- the controls still outside the components (#353): Body and activity's and Costs' on/off options are toggle
-            # chips, not bare checkboxes; no file picker is the browser's own (the journal's photos, a typed-in record's file,
-            # Sources' upload: the button's look); the quiet icon buttons (a chart's ✕, the ✎, Settings' drag grip) are 44 px
-            # on a phone; a Labs chart is a card, its corner and inset the lab list's at 375 px; the visit summary's picked labs
-            # are action chips; Settings' milestones' Primary is a radio of its native size named with its milestone
+            # ---- the controls still outside the components (#353): Body and activity's on/off options are toggle chips, not
+            # bare checkboxes, and Costs' Claims has no bare checkbox (its Which claims is a menu, #1673); no file picker is the
+            # browser's own (the journal's photos, a typed-in record's file, Sources' upload: the button's look); the quiet icon
+            # buttons (a chart's ✕, the ✎, Settings' drag grip) are 44 px on a phone; a Labs chart is a card, its corner and
+            # inset the lab list's at 375 px; the visit summary's picked labs are action chips; Settings' milestones' Primary is
+            # a radio of its native size named with its milestone
             c353, bad353 = {}, []
             page.goto(base + "/")
             page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
@@ -43061,9 +43062,10 @@ def main():
             js("() => { PICKED.length = 0; drawPicked(); }")
             if not chips or not all(n == 1 and c == "chip" and a.startswith("Don't trend ") for n, c, a in chips) or gone[0] != len(chips) - 1 or gone[1] not in ("chip", "labIn"):
                 bad353.append(f"the picked labs: {chips} {gone}")
-            check("controls on their components (#353): toggle chips for Body and activity's and Costs' on/off options, no browser file "
-                  "button, the ✕, ✎ and grip 44 px on a phone, a chart a card like the lab list, picked labs as chips, a milestone's Primary "
-                  "its native size and named with its milestone", not bad353, bad353[:8] or c353)
+            check("controls on their components (#353): toggle chips for Body and activity's on/off options, no bare checkbox on Costs' "
+                  "Claims (its Which claims a menu, #1673), no browser file button, the ✕, ✎ and grip 44 px on a phone, a chart a card "
+                  "like the lab list, picked labs as chips, a milestone's Primary its native size and named with its milestone",
+                  not bad353, bad353[:8] or c353)
             page.goto(base + "/")
             page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             unit_of = "n => { const s = SERIES.find(s => s.name === n); const p = s && s.pts.at(-1); return s && {unit: s.unit, from: s.uc ? s.uc.from : null, v: p[1], orig: p.orig ? p.orig.v : null, lo: p[2]}; }"
