@@ -402,6 +402,16 @@ class Flags(unittest.TestCase):
         got, _ = whats_new.flagged({"imports": {}, "events": [], "labs": both}, RCFG, {7, 8}, T)
         self.assertEqual([(e["series"], e["imp"]) for e in got], [("Platelets", 7)])
 
+    def test_one_import_holding_a_result_twice_lists_it_once(self):   # (review I1) as the page and the visit summary show it
+        pt = [D, 470, 150, 450, "H", "470"]
+        for labs in ([{"name": "Platelets", "unit": "K/uL", "panel": panel, "imp": NEW, "pts": [pt]} for panel in ("CBC", "Other")],   # under two panels
+                     [{"name": "Platelets", "unit": "K/uL", "imp": NEW, "pts": [pt, pt]}]):   # a row repeated
+            data = {"imports": {}, "events": [], "labs": labs}
+            for ids in ({NEW}, None):
+                got, _ = whats_new.flagged(data, RCFG, ids, T)
+                self.assertEqual([(e["series"], e["value"], e["imp"]) for e in got], [("Platelets", "470", NEW)], ids)
+            self.assertEqual([p["v"] for p in summary._series(data, RCFG)["Platelets"]["pts"]], [470])
+
 
 # ---------------------------------------------------------------- what the new imports brought; the count
 DENY = ("abnormal", "normal", "concerning", "improv", "worse", "good", "bad")   # (design §6) no word of meaning
@@ -558,6 +568,16 @@ class Count(Brought):
         self.assertEqual(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev,
                          "a range set doesn't move the records' revision: the count's key has the ranges")
         self.assertEqual(whats_new.count(db, robin, self.pid, T)["results_flagged"], 1)
+
+    def test_a_result_held_twice_by_one_import_counts_once(self):   # (review I1)
+        t = "2026-12-09T08:00:00"
+        pt = [t, 470, 150, 450, "H", "470"]
+        self.store({"events": [{"id": 1, "t": t, "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                    "labs": [{"name": "Platelets", "unit": "K/uL", "panel": panel, "n": 1, "txt": [], "pts": [pt]} for panel in ("CBC", "Other")]},
+                   "upload", job=("kim", "kim"))
+        db = self.db()
+        self.assertEqual([f["series"] for f in whats_new.news(db, self.uid["robin"], self.pid, T)["flagged"]], ["Platelets"])
+        self.assertEqual(whats_new.count(db, self.uid["robin"], self.pid, T), {"imports": 1, "results_flagged": 1})
 
     def test_count_agrees_with_news(self):
         self.two()
