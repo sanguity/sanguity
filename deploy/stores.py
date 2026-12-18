@@ -384,10 +384,54 @@ def truenas(store, root):
     return out, missing
 
 
+UNRAID = "deploy/unraid/sanguity.xml"
+UNRAID_PORTS = {"8080": "web", "8081": "receiver", "8443": "https"}   # each Port Config's role, by its container port
+# (#1158) the legacy fields, going away, keep their own words: deploy/check.py's LEGACY
+UNRAID_OWN_WORDS = {"PUBLIC_ORIGINS", "COOKIE_SECURE"}
+
+
+def unraid(store, root):
+    """(fields, missing words) of the Unraid template: its name, Overview (Unraid's markup: [br]), category, pictures,
+    Requires (the first steps), links, and the Description of every Config but the legacy ones."""
+    fr, kn = first_steps(store, "unraid")
+    d, links = store["description"], store["links"]
+    own = store["stores"]["unraid"]
+    overview = "[br][br]".join([f"{store['tagline']}. {d[0]}", *d[1:], store["not_advice"], f"{fr} {kn}"])
+    support, support_from = (own["support"], "stores.unraid.support") if own.get("support") else (links["support"], "links.support")
+    out = [Field(UNRAID, tag, ("xml-text", tag), v, src) for tag, v, src in (
+        ("Name", store["name"], "name"),
+        ("Overview", overview, "tagline, description, not_advice, first_run, key_note and stores.unraid"),
+        ("Category", own["category"], "stores.unraid.category"), ("Icon", url(store, store["icon"]), "links.files and icon"))]
+    out.append(Field(UNRAID, "Screenshot", ("xml-list", "Screenshot", "Icon"), [url(store, p) for p in store["screenshots"]],
+                     "links.files and screenshots"))
+    out += [Field(UNRAID, tag, ("xml-text", tag), v, src) for tag, v, src in (
+        ("Requires", f"{fr} {kn}", "first_run, key_note and stores.unraid"), ("Support", support, support_from),
+        ("Project", links["home"], "links.home"), ("Changes", "[b]See the changelog:[/b] " + links["changelog"], "links.changelog"))]
+    missing = []
+    if _unreadable(root, UNRAID):
+        return out, missing   # check says why
+    for c in ET.fromstring(_read(root, UNRAID).encode()).findall("Config"):
+        t = c.get("Target")
+        if t is None or t in UNRAID_OWN_WORDS:
+            continue
+        name = f"Config {t}'s Description"
+        key = UNRAID_PORTS.get(t) if c.get("Type") == "Port" else t
+        if key is None:
+            missing.append(f"{UNRAID}: {name} has no words in store.yaml (add ports: a role for port {t}, and the role in "
+                           "deploy/stores.py's UNRAID_PORTS)")
+            continue
+        text, source = words(store, "unraid", key)
+        if text is None:
+            missing.append(no_words(UNRAID, name, source, key))
+            continue
+        out.append(Field(UNRAID, name, ("xml-attr", t, "Description"), text, source))
+    return out, missing
+
+
 def collect(store, root=ROOT):
     """(every field store.yaml gives, in FILES' order; what has no words in store.yaml, each as a problem)."""
     out, missing = [], []
-    for part in (truenas,):
+    for part in (truenas, unraid):
         f, m = part(store, root)
         out += f
         missing += m

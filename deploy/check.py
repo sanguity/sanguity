@@ -28,7 +28,8 @@ its root supervisor needs.
 
 The CasaOS AppStore's own validator (.github/actions/validate-compose in github.com/IceWhaleTech/CasaOS-AppStore)
 checks the top-level name, x-casaos.id and `docker compose config -q`; the first two are checked here too, and
-check.yml runs the third.
+check.yml runs the third. (#1757) The Unraid template's Overview and Requires are plain text, no < or > (CA's policy);
+deploy/stores.py writes them from deploy/store.yaml.
 
 (#1598) docker/update.json, the release's one-click policy, is checked too: exactly {release, one_click_from,
 manual_steps}, and `release` is the version being released (the release part of --version, or CHANGELOG.md's newest),
@@ -649,6 +650,14 @@ def truenas(want, lib_dir):
 
 # ---------------------------------------------------------------- Unraid
 
+def unraid_plain(root):
+    """(#1757) Overview and Requires are plain text: in CA's policy anything like an HTML tag breaks them (deploy/
+    stores.py writes both from deploy/store.yaml, which refuses < and > too)."""
+    for k in ("Overview", "Requires"):
+        text = root.findtext(k) or ""
+        check(f"unraid: {k} is plain text, no < or > (CA's policy; #1757)", not re.search(r"[<>]", text), text[:80])
+
+
 def unraid(want):
     path = os.path.join(HERE, "unraid", "sanguity.xml")
     try:
@@ -662,6 +671,7 @@ def unraid(want):
               "TemplateURL", "Icon"):
         check(f"unraid: has {k}", (root.findtext(k) or "").strip() != "")
     image_ok("unraid", root.findtext("Repository"))
+    unraid_plain(root)
     check("unraid: runs the image's default command (the all-in-one container)", not (root.findtext("PostArgs") or "").strip())
     configs = root.findall("Config")
     for c in configs:
