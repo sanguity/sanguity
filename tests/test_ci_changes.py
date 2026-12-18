@@ -74,6 +74,12 @@ class Changes(unittest.TestCase):
     def test_something_new_counts_as_code(self):
         self.assertEqual(run("brand-new-folder/thing.py"), {"app": True, "image": True, "templates": False})
 
+    def test_the_templates_jobs_own_tests_run_it(self):
+        """(#1757) tests/test_deploy_check.py and tests/test_deploy_stores.py run only in the templates job: a pull
+        request that changes only one of them runs that job (and the tests job, as any test does)."""
+        for p in ("tests/test_deploy_check.py", "tests/test_deploy_stores.py"):
+            self.assertEqual(run(p), {"app": True, "image": False, "templates": True}, p)
+
 
 class ReleaseNotes(unittest.TestCase):
     """(#1179) The GitHub release's notes: the overview, the Upgrade notes and a link to every change, at most 125,000
@@ -680,6 +686,14 @@ class TestFilesInCI(unittest.TestCase):
         self.assertEqual(unlisted(["test_planted.py"], wf), ["test_planted.py: not run"])
         wf["jobs"]["tests"]["steps"].append({"run": "python tests/test_planted.py"})
         self.assertEqual(unlisted(["test_planted.py"], wf), [])
+
+
+class TemplatesJob(unittest.TestCase):
+    """(#1757) The templates job checks the stores' words against deploy/store.yaml and runs stores.py's tests."""
+    def test_it_runs_the_stores_check(self):
+        runs = [str(st.get("run", "")) for st in workflow()["jobs"]["templates"]["steps"]]
+        self.assertIn("/usr/bin/python3 -I deploy/stores.py --check", runs)
+        self.assertIn("/usr/bin/python3 -I tests/test_deploy_stores.py", runs)
 
 
 def release_workflow():
