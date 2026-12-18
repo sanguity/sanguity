@@ -9,6 +9,8 @@ A profile's out-of-pocket amounts arrive these ways:
             so ("payments-csv:"), loaded back in from a Sanguity export too
   firefly   payments from a Firefly III transactions export uploaded (importers/payments_firefly.py, #1164): keyed
             "payments-firefly:", and loaded back in the same way (FILE_SOURCES: each payments file's format and source)
+  ofx       payments from an OFX or QFX download uploaded (importers/payments_ofx.py, #1164): keyed "payments-ofx:",
+            loaded back in the same way
   records   payments imported with other records (a Sanguity data.json loaded back in, build.py's payments.json):
             any other outOfPocket.payments entry an import other than hand entry brought
   claim     a claim's patient responsibility (its Costs row's "owe"), as the insurer reported it
@@ -81,8 +83,8 @@ MAX_MONEY = common.MAX_MONEY   # an amount past it is none (_money)
 MAX_SAME = 64      # the payments of one amount within DUP_DAYS days looked at after each, for one sent again (_same_payments)
 HSA_TAGS = ("HSA", "FSA")
 SRC_LABELS = {"typed": "Typed in by you", "file": "From a payments file you uploaded", "firefly": "From a Firefly III file you uploaded",
-              "records": "Imported with your records"}
-FILE_SOURCES = {"payments-csv": "file", "payments-firefly": "firefly"}   # a payments file's format (its keys' prefix): its source
+              "ofx": "From an OFX or QFX file you uploaded", "records": "Imported with your records"}
+FILE_SOURCES = {"payments-csv": "file", "payments-firefly": "firefly", "payments-ofx": "ofx"}   # a payments file's format (its keys' prefix): its source
 PREMIUM = re.compile(r"premium", re.I)
 _WORDS_IGNORED = {"the", "and", "inc", "llc", "pllc", "ltd", "corp", "dba", "of", "for", "fictional", "payment", "pmt",
                   "bill", "medical", "health", "center", "services", "group", "associates", "hospital", "clinic", "dr"}
