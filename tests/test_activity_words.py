@@ -137,6 +137,13 @@ class Words(unittest.TestCase):
                           "carried a question to another visit prep", "carried a question to another visit prep (only they can see it)",
                           "made a follow-up from a question in a visit prep"])
 
+    def test_waiting_for_you_answers(self):   # needs-a-look 2 (#1671): the record's title, as an edit's; how many results
+        e = lambda **x: {"action": "edit", "detail": x}   # noqa: E731
+        self.assertEqual(words([e(action="date_ok", title="Fictional visit"), e(action="date_ok", title="Lab results", n=3),
+                                e(action="date_ok", title="Fictional visit", undone=True)]),
+                         ["said the date of “Fictional visit” is right", "said the date of “Lab results” is right, for 3 results",
+                          "undid saying the date of “Fictional visit” is right"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]

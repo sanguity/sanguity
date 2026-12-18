@@ -575,6 +575,96 @@ class Marks(Profiles):
         self.assertEqual((look.GONE, look.TOO_MANY), ("That isn't waiting for you any more. Reload the page.",
                                                        "That day has more than 2,000 results, too many to answer at once."))
 
+    # ---------------------------------------------------------------- the routes (routes_look.py)
+
+    def marks(self):
+        return f"/api/profiles/{self.pid}/look/marks"
+
+    def logged(self):
+        db = dbm.connect()
+        try:
+            return [json.loads(crypto.dec(d)) for (d,) in db.execute(
+                "SELECT detail FROM activity WHERE profile_id=? AND action='edit' ORDER BY id", (self.pid,))]
+        finally:
+            db.close()
+
+    def test_the_marks_routes(self):
+        self.store({"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}, "Visits file")
+        (x,) = self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"]
+        r = self.robin.post(self.marks(), json={"ref": x["ref"], "kind": "date_ok"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        mid = r.json()["id"]
+        self.assertEqual(r.json(), {"id": mid, "n": 1})
+        got = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual((got["dates"], got["said"]["n"], got["said"]["items"][0]["id"]), ([], 1, mid))
+        r = self.robin.delete(f"{self.marks()}/{mid}", headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"ok": True, "n": 1}), r.text)
+        got = self.robin.get(f"/api/profiles/{self.pid}/look").json()
+        self.assertEqual(([d["ref"] for d in got["dates"]], got["said"]), ([x["ref"]], {"items": [], "n": 0}))
+        self.assertEqual(self.logged(), [{"action": "date_ok", "title": "Fictional visit"},
+                                         {"action": "date_ok", "title": "Fictional visit", "undone": True}])
+        # a day of results: how many, in the log too
+        self.glucose(3)
+        x = next(x for x in self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"] if x["kind"] == "lab")
+        r = self.robin.post(self.marks(), json={"ref": x["ref"], "kind": "date_ok"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["n"]), (201, 3), r.text)
+        self.assertEqual(self.robin.delete(f"{self.marks()}/{r.json()['id']}", headers=H).json(), {"ok": True, "n": 3})
+        self.assertEqual(self.logged()[2:], [{"action": "date_ok", "title": "Lab results", "n": 3},
+                                             {"action": "date_ok", "title": "Lab results", "undone": True, "n": 3}])
+
+    def test_the_marks_routes_refuse(self):
+        self.store({"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}, "Visits file")
+        self.glucose(3)
+        refs = {x["kind"]: x["ref"] for x in self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"]}
+        post = lambda ref, kind="date_ok", headers=H: self.robin.post(self.marks(), json={"ref": ref, "kind": kind}, headers=headers)  # noqa: E731
+        for ref, kind in (("0" * 32, "date_ok"), (refs["visit"], "not_same_visit")):
+            r = post(ref, kind)
+            self.assertEqual((r.status_code, r.json()["detail"]), (409, look.GONE), (ref, kind))
+        for ref, kind in ((refs["visit"], "other"), ("a" * 65, "date_ok"), ("", "date_ok")):
+            self.assertEqual(post(ref, kind).status_code, 422, (ref, kind))
+        # weakened: only the cap is lowered (to 2, not 2,000); the route runs as is
+        with mock.patch.object(lookmarks, "MOST", 2):
+            r = post(refs["lab"])
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, look.TOO_MANY))
+        r = post(refs["visit"], headers={})
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Request refused (cross-site check)."), "main.guard, as every change")
+        mid = post(refs["visit"]).json()["id"]
+        r = post(refs["visit"])
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, look.GONE), "answered already")
+        self.assertEqual(self.robin.delete(f"{self.marks()}/{mid}").status_code, 403, "main.guard, as every change")
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                other = profiles.create_profile(db, "Look other routes (fictional)", owner_id=self.uid)
+                theirs, _ = lookmarks.write(db, other, self.who, "date_ok", [("event", "ev:9", None)], SHOWN)
+        finally:
+            db.close()
+        for gone in (theirs, 10 ** 9):
+            r = self.robin.delete(f"{self.marks()}/{gone}", headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such answer."), gone)
+        r = self.robin.delete(f"{self.marks()}/{'9' * 30}", headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "Not found."), "#1478")
+        self.assertEqual(self.robin.delete(f"{self.marks()}/{mid}", headers=H).status_code, 200)
+        self.assertEqual(len(self.logged()), 2, "a refusal logs nothing")
+
+    def test_the_marks_routes_are_an_editors(self):
+        """Both are an owner's and an editor's, as Waiting for you is: a viewer 403, a stranger 404, no session 401."""
+        self.store({"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}, "Visits file")
+        (x,) = self.robin.get(f"/api/profiles/{self.pid}/look").json()["dates"]
+        body = {"ref": x["ref"], "kind": "date_ok"}
+        mid = self.robin.post(self.marks(), json=body, headers=H).json()["id"]
+        for who, code in ((self.kim, 403), (self.lee, 404), (client(), 401)):
+            self.assertEqual(who.post(self.marks(), json=body, headers=H).status_code, code)
+            self.assertEqual(who.delete(f"{self.marks()}/{mid}", headers=H).status_code, code)
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uids["lee"], self.pid))
+        finally:
+            db.close()
+        self.assertEqual(self.lee.delete(f"{self.marks()}/{mid}", headers=H).status_code, 200)
+        self.assertEqual(self.lee.post(self.marks(), json=body, headers=H).status_code, 201)
+
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)
 
