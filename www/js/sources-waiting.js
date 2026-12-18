@@ -7,11 +7,14 @@
      preview left open when a tab was closed is found again here.
    - Portals: each that needs you (access ended, or stopped syncing), with the way to it.
    - Possibly the same: a lab result from two imports (Same result, Not the same), a payment from two (Same payment,
-     Two payments), each with an Undo in its toast.
+     Two payments), each with an Undo in its toast; a visit, stay, procedure or imaging from two at the same minute with
+     the same title (Merge…, the records page with the older one's Merge with… open and the other chosen; Not the
+     same, kept: needs-a-look 3).
    - Dates that can't be right: a record, or a day of an import's lab results, dated after today, before the birth date
      or before 1900, with Open (the record on the records page, palette.js) when it has one to open, and The date is
      right (needs-a-look 2, #1671: not asked again, with an Undo in its toast).
-   - Your answers, closed, under them while there's one: what was answered here (The date is right), each with Ask
+   - Your answers, closed, under them while there's one: what was answered here (The date is right, Not the same of
+     a visit twice), each with Ask
      again, which lists it again while it still needs a look; focus then on the next answer, else Your answers, else
      the page's title. Not counted as waiting: with nothing else, "Nothing is waiting for you." above it.
    After an action the list is read again, and focus goes to the same section's next item, else its title, else the
@@ -22,8 +25,9 @@
      POST   api/profiles/{pid}/jobs/{id}/discard    Cancel import…
      POST   api/profiles/{pid}/same                 {ref, same}: Same result, Not the same; DELETE .../same/{id} undoes it
      PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it
-     POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok"}: The date is right; DELETE .../look/marks/{id}
-                                                    undoes it (the toast's Undo, Your answers' Ask again) */
+     POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok" | "not_same_visit"}: The date is right, Not the
+                                                    same of a visit twice; DELETE .../look/marks/{id} undoes it (the
+                                                    toast's Undo, Your answers' Ask again) */
 "use strict";   // $, el and api come from util.js
 (() => {
   const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
@@ -187,6 +191,24 @@
       el("button", {class: "btn small needs-server", type: "button", "data-key": "two" + x.ref, "aria-label": `Two payments: ${what}`, onclick: () => go(false)}, "Two payments")));
     return li;
   }
+  /* (needs-a-look 3) the same appointment from two imports: Merge… (the records page, the older one's Merge with…
+     open and the other chosen: palette.js, drawer.js; nothing merged until Save there) or Not the same (kept) */
+  function visitRow(x) {
+    const pid = SgSources.pid(), title = x.title || "A visit", kind = KIND_LABEL[x.k] || "Visit";
+    const when = fmtDT(x.t) || day(String(x.t || "").slice(0, 10)), what = `${title}, ${when}`;
+    const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("stethoscope"),
+      el("div", {class: "src-wait-t"}, el("b", {text: what}),
+        el("p", {text: `${kind} · from “${x.a.label || "an import"}” and from “${x.b.label || "an import"}”`})));
+    const not = () => answer("same", li,
+      () => api(`profiles/${pid}/look/marks`, {method: "POST", body: JSON.stringify({ref: x.ref, kind: "not_same_visit"})}),
+      "Noted: not the same; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn primary small", type: "button", "data-key": "merge" + x.ref, "aria-label": `Merge: ${what}`,
+                    "data-tip": "Opens the older record on the Timeline, its Merge with… open and the other chosen. Nothing is merged until you save.",
+                    onclick: () => SgPalette.openMerge(x.a.event, x.b.event)}, "Merge…"),
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "not" + x.ref, "aria-label": `Not the same: ${what}`, onclick: not}, "Not the same")));
+    return li;
+  }
 
   /* ---------------------------------------------------------------- dates that can't be right */
   const WHY = {ahead: "after today", before_birth: "before the birth date", too_early: "before 1900"};
@@ -230,9 +252,10 @@
   function saidRow(x) {
     // its day as listed when answered; none (an answer from a hand-made export) leaves it out, never "Jan 1, 1970"
     const when = typeof x.t === "string" && x.t ? day(x.t) : "", name = (x.title || "A record") + (when ? `, ${when}` : "");
-    const said = "Said the date is right" + (x.n > 1 ? ` (${plural(x.n, "result", "results")})` : "")
+    const said = (x.kind === "not_same_visit" ? "Said the two aren't the same"   // (needs-a-look 3) a visit twice
+      : "Said the date is right" + (x.n > 1 ? ` (${plural(x.n, "result", "results")})` : ""))
       + (x.by ? ` · ${x.by}` : "") + (x.at ? ` · ${fmtD(x.at * 1000)}` : "");
-    const li = el("li", {class: "src-wait-row", "data-mark": x.id}, icon("calendar"),
+    const li = el("li", {class: "src-wait-row", "data-mark": x.id}, icon(x.kind === "not_same_visit" ? "stethoscope" : "calendar"),
       el("div", {class: "src-wait-t"}, el("b", {text: name}), el("p", {text: said})));
     li.append(el("div", {class: "src-wait-acts"},
       el("button", {class: "btn small needs-server", type: "button", "data-key": "again" + x.id, "aria-label": `Ask again: ${name}`,
@@ -267,7 +290,7 @@
     if (!jobs.length && review.children.length) waitList.append(el("li", {class: "src-wait-none", text: "Nothing else is waiting for you."}));
     SECTIONS.imports.box.hidden = !jobs.length && !review.children.length;
     SECTIONS.portals.box.hidden = !section(SECTIONS.portals, j.portals || [], portalRow, c.portals || 0);
-    SECTIONS.same.box.hidden = !section(SECTIONS.same, j.same || [], x => x.kind === "payment" ? paymentRow(x) : resultRow(x), c.same || 0);
+    SECTIONS.same.box.hidden = !section(SECTIONS.same, j.same || [], x => x.kind === "payment" ? paymentRow(x) : x.kind === "visit" ? visitRow(x) : resultRow(x), c.same || 0);
     SECTIONS.dates.box.hidden = !section(SECTIONS.dates, j.dates || [], dateRow, c.dates || 0);
     SAID.box.hidden = !section(SAID, (j.said && j.said.items) || [], saidRow, (j.said && j.said.n) || 0);   // (open or closed as it was)
     none.hidden = Object.values(SECTIONS).some(s => !s.box.hidden);   // (Your answers isn't waiting)
