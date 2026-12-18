@@ -16060,6 +16060,88 @@ def doc_views_1402_check(check, browser, base, cookies):
                              [["Dental letters (fictional)", True], ["Other tab (fictional)", False]], "Undone: “Dental letters (fictional)” is back.", "dvSaveOpen"],
               [deleted, undone])
 
+        # ---- the views read again since the Filters column was drawn (applySettings, as journal.js, rename.js and
+        # trends-views.js do, Documents not drawn again): Pin acts on the view shown as it is now, never on the one drawn
+        REREAD = f"api('profiles/{pid}/settings').then(r => r.json()).then(j => {{ applySettings(j); return CFG.documents.views.map(v => v.name); }})"
+        PINS = "CFG.documents.views.map(v => [v.name, v.pin])"
+        SAID = "(re => re.test(document.getElementById('dvMsg')?.textContent || ''))(%s)"
+        reread = [js(REREAD)]
+        page.click("#dvPin")
+        page.wait_for_function(SAID % "/no longer on the Overview/", timeout=10000)
+        stale = [js(f"[{PINS}, document.getElementById('dvPin')?.getAttribute('aria-pressed')]")]
+        if js("CFG.documents.views[0].pin") is False:   # (pinned again for what follows)
+            page.click("#dvPin")
+            page.wait_for_function(SAID % "/is pinned to the Overview/", timeout=10000)
+        stale.append(js(PINS))
+        check("…the views read again since they were drawn (as another script's settings do): Pin unpins the view shown, “Dental letters "
+              "(fictional)”, and Pin again pins it, never saving the views unchanged (documents 5, #1402)",
+              reread == [["Dental letters (fictional)", "Other tab (fictional)"]]
+              and stale == [[[["Dental letters (fictional)", False], ["Other tab (fictional)", False]], "false"],
+                            [["Dental letters (fictional)", True], ["Other tab (fictional)", False]]], [reread, stale])
+
+        # ---- Pin, Delete and Undo with Save this view…'s form open: the form and the name typed kept, only Save's own
+        # success puts it away; Delete with the views read again since the draw deletes the view shown
+        page.click("#dvSaveOpen")
+        page.wait_for_function("document.activeElement?.id === 'dvName'", timeout=5000)
+        page.fill("#dvName", "Kept (fictional)")
+        FORM = f"[document.getElementById('dvName')?.value ?? null, document.activeElement?.id, {PINS}]"
+        page.click("#dvPin")
+        page.wait_for_function(SAID % "/no longer on the Overview/", timeout=10000)
+        typed = [js(FORM)]
+        page.click("#dvPin")
+        page.wait_for_function(SAID % "/is pinned to the Overview/", timeout=10000)
+        typed.append(js(FORM))
+        if not js("!!document.getElementById('dvName')"):   # (put away by the Pin: opened again, for Delete's own part)
+            page.click("#dvSaveOpen")
+            page.fill("#dvName", "Kept (fictional)")
+        reread.append(js(REREAD))
+        page.click("#dvDelete")
+        page.wait_for_function(SAID % "/^Deleted /", timeout=10000)
+        page.wait_for_timeout(300)
+        typed.append(js(FORM))
+        page.locator("#sgToasts .sg-toast-acts button:text-is('Undo')").last.click()
+        page.wait_for_function(SAID % "/^Undone|saved since/", timeout=10000)
+        page.wait_for_timeout(300)
+        typed.append(js(f"[{DV1402_VIEWS}, {FORM}]"))
+        if js("!!document.getElementById('dvCancel')"):
+            page.click("#dvCancel")
+        page.wait_for_function("!document.getElementById('dvName')", timeout=5000)
+        check("…with Save this view…'s form open and “Kept (fictional)” typed: Pin, Pin again, Delete (the views read again since the draw) and "
+              "its Undo each leave the form and the name as they were; focus kept on Pin, then on the name when Delete takes Pin away; Delete "
+              "deletes the view shown, and Undo puts it back first, pinned (documents 5, #1402)",
+              typed == [["Kept (fictional)", "dvPin", [["Dental letters (fictional)", False], ["Other tab (fictional)", False]]],
+                        ["Kept (fictional)", "dvPin", [["Dental letters (fictional)", True], ["Other tab (fictional)", False]]],
+                        ["Kept (fictional)", "dvName", [["Other tab (fictional)", False]]],
+                        [[["Dental letters (fictional)", "true"], ["Other tab (fictional)", "false"]],
+                         ["Kept (fictional)", "dvName", [["Dental letters (fictional)", True], ["Other tab (fictional)", False]]]]],
+              [typed, reread])
+
+        # ---- two views with the same filters: the one shown (saved, or pressed) is the one pressed, and the one Delete deletes
+        page.click("#dvSaveOpen")
+        page.fill("#dvName", "Same filters (fictional)")
+        page.press("#dvName", "Enter")
+        page.wait_for_function("!!document.getElementById('dvView2')", timeout=10000)
+        page.wait_for_timeout(300)
+        twins = [js(f"[{DV1402_VIEWS}, document.activeElement?.id]")]
+        page.click("#dvView0")
+        page.wait_for_timeout(300)
+        twins.append(js(DV1402_VIEWS))
+        page.click("#dvView2")
+        page.wait_for_timeout(300)
+        twins.append(js(DV1402_VIEWS))
+        page.click("#dvDelete")
+        page.wait_for_function(SAID % "/^Deleted /", timeout=10000)
+        page.wait_for_timeout(300)
+        twins.append(js(f"[{DV1402_VIEWS}, {PINS}, document.activeElement?.id]"))
+        check("…a second view saved with the same filters, “Same filters (fictional)”: it's the one pressed; Dental letters' button presses "
+              "Dental letters, the second's the second; Delete then deletes the second, Dental letters pressed again and still pinned, focus "
+              "kept on Delete, now Dental letters' (documents 5, #1402)",
+              twins == [[[["Dental letters (fictional)", "false"], ["Other tab (fictional)", "false"], ["Same filters (fictional)", "true"]], "dvView2"],
+                        [["Dental letters (fictional)", "true"], ["Other tab (fictional)", "false"], ["Same filters (fictional)", "false"]],
+                        [["Dental letters (fictional)", "false"], ["Other tab (fictional)", "false"], ["Same filters (fictional)", "true"]],
+                        [[["Dental letters (fictional)", "true"], ["Other tab (fictional)", "false"]],
+                         [["Dental letters (fictional)", True], ["Other tab (fictional)", False]], "dvDelete"]], twins)
+
         # ---- Cancel and Escape put the form away, focus on Save this view…
         closed = []
         for how in ("Cancel", "Escape"):

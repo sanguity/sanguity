@@ -11,6 +11,7 @@
 const DOC_VIEW_PINS = 3, DOC_VIEW_ROWS = 5;
 let docViewForm = {open: false, name: ""};   // Save this view…'s form and the name typed: kept across draws and tabs
 let docViewSaid = {text: "", bad: false, quiet: false};   // said under the group at its next draw
+let docViewShown = "";   // the name of the view last shown or saved: of two with the same filters, the one pressed
 
 /* a name as the server compares names (casefold, near enough: "ß" and "SS" alike) */
 const docViewFold = n => n.toUpperCase().toLowerCase();
@@ -32,14 +33,15 @@ function docViewOf(st = docState) {
 /* one key for what a view shows, its values in any order */
 const docViewKey = v => JSON.stringify([v.q || "", v.sort || "new", v.filters?.view || "all", !!v.filters?.key,
   ...["kind", "tag", "from", "year", "source", "linked"].map(k => (v.filters?.[k] || []).map(String).sort())]);
-/* the saved view that is what's shown now, if one is */
+/* the saved view that is what's shown now, if one is (of two with the same filters, the one last shown or saved) */
 function docViewCurrent() {
-  const now = docViewKey(docViewOf());
-  return (CFG.documents?.views || []).find(v => docViewKey(v) === now) || null;
+  const now = docViewKey(docViewOf()), same = (CFG.documents?.views || []).filter(v => docViewKey(v) === now);
+  return same.find(v => v.name === docViewShown) || same[0] || null;
 }
 /* view v shown on the tab (the rows chosen stay chosen); quiet: opened from its card, which says where it goes */
 function docViewApply(v, {quiet = false} = {}) {
   const st = docViewState(v);
+  docViewShown = v.name;
   Object.assign(docState, {q: st.q, sort: st.sort, view: st.view, key: st.key, facets: st.facets, shown: DOC_PAGE, pid: PROFILE.id});
   if (docUI) { docUI.q.value = docState.q; docUI.sort.value = docState.sort; }
   docTextSearch();
@@ -48,7 +50,7 @@ function docViewApply(v, {quiet = false} = {}) {
 }
 /* views saved (whole, with those they were made from: changed since elsewhere, refused and read again) on profile pid
    (this one's unless said); focus: where focus goes when what had it was drawn away (as trends-views.js tvStore, #1198) */
-async function docViewStore(views, said, {quiet = false, was = CFG.documents.views, focus = null, pid = PROFILE.id} = {}) {
+async function docViewStore(views, said, {quiet = false, was = CFG.documents.views, focus = null, pid = PROFILE.id, closeForm = false} = {}) {
   let ok = false, now = null;
   try {
     const r = await saveWhole(`profiles/${pid}/doc-views`, views, was);   // (util-app.js, #923, #956)
@@ -61,12 +63,12 @@ async function docViewStore(views, said, {quiet = false, was = CFG.documents.vie
     }
     ok = r.ok;
   } catch (e) { if (PROFILE?.id === pid) docViewSaid = {text: "Couldn't reach the server: " + e.message, bad: true}; }
-  if (ok) docViewForm = {open: false, name: ""};   // (refused: the form stays, with the name typed)
+  if (ok && closeForm) docViewForm = {open: false, name: ""};   // (Save's own: Pin, Delete and Undo, and a refusal, leave the form and the name typed as they are)
   if (PROFILE?.id !== pid || state.tab !== "documents" || !docUI?.wrap.isConnected) return ok;
   const a = document.activeElement;
   keepFocus(docDraw);
   if (a && a !== document.body && !a.isConnected && document.activeElement === document.body)
-    ((focus && $(focus)) || $("#dvSaveOpen") || $("#docViewAll"))?.focus();
+    ((focus && $(focus)) || $("#dvSaveOpen") || $("#dvName") || $("#docViewAll"))?.focus();
   return ok;
 }
 async function docViewSave() {
@@ -74,8 +76,9 @@ async function docViewSave() {
   if (!n) { docViewSaid = {text: "Give the view a name.", bad: true}; keepFocus(docDraw); $("#dvName")?.focus(); return; }
   const views = CFG.documents.views, old = views.find(v => docViewFold(v.name) === docViewFold(n));
   const made = {name: n, ...docViewOf(), pin: !!old?.pin};
+  docViewShown = n;   // (before the save's draw, which presses it; refused, no view has the name and the first of its filters is pressed)
   await docViewStore(old ? views.map(v => v === old ? made : v) : [...views, made], old ? `Updated “${n}”.` : `Saved “${n}”.`,
-    {focus: "#dvView" + (old ? views.indexOf(old) : views.length)});
+    {focus: "#dvView" + (old ? views.indexOf(old) : views.length), closeForm: true});
 }
 /* a deleted view's Undo: back among the views as the server has them now, in its place, pinned again only if there's
    room; one saved under its name since is left as it is (tvPutBack's rule, #359). pid: the profile it was deleted on */
@@ -110,11 +113,13 @@ function docViewGroup() {
   const tools = el("div", {class: "dv-tools"});
   if (cur) tools.append(
     el("button", {class: "btn small", type: "button", id: "dvPin", "aria-pressed": String(!!cur.pin), text: "Pin to Overview",
-      onclick: () => docViewStore(CFG.documents.views.map(v => v === cur ? {...v, pin: !v.pin} : v),
-        cur.pin ? `“${cur.name}” is no longer on the Overview.` : `“${cur.name}” is pinned to the Overview.`, {focus: "#dvPin"})}),
+      onclick: () => { const c = docViewCurrent(); if (!c) return keepFocus(docDraw);   // (CFG read again since the draw: the view as it is now)
+        return docViewStore(CFG.documents.views.map(v => v === c ? {...v, pin: !v.pin} : v),
+          c.pin ? `“${c.name}” is no longer on the Overview.` : `“${c.name}” is pinned to the Overview.`, {focus: "#dvPin"}); }}),
     el("button", {class: "btn small", type: "button", id: "dvDelete", text: "Delete", "aria-label": `Delete the view ${cur.name}`, onclick: async () => {
-      const all = CFG.documents.views, said = `Deleted “${cur.name}”.`, gone = {...cur}, order = all.map(v => v.name), pid = PROFILE.id;
-      if (await docViewStore(all.filter(v => v !== cur), said, {quiet: true, focus: "#dvSaveOpen"}))
+      const c = docViewCurrent(); if (!c) return keepFocus(docDraw);   // (as Pin's)
+      const all = CFG.documents.views, said = `Deleted “${c.name}”.`, gone = {...c}, order = all.map(v => v.name), pid = PROFILE.id;
+      if (await docViewStore(all.filter(v => v !== c), said, {quiet: true, focus: docViewForm.open ? "#dvName" : "#dvSaveOpen"}))
         toast(said, {action: "Undo", onAction: () => docViewPutBack(gone, order, pid)});
     }}));
   if (!docViewForm.open) tools.append(el("button", {class: "btn small", type: "button", id: "dvSaveOpen", text: "Save this view…", onclick: () => {
