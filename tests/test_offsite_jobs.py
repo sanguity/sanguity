@@ -1529,7 +1529,7 @@ class Status(Base):
         self.assertEqual((st["state"], st["warnings"]),
                          ("missing", ["1 copy Sanguity sent is gone from the storage, not deleted by Sanguity.",
                                       "No backup has been sent off-site for 30 hours."]))
-        self.assertIs(offsite_jobs.late(self.db, late), False)
+        self.assertIs(offsite_jobs.late(self.db, late), True)   # a copy missing marks it too (design §5.8; off-site 4, Q3)  # owner OK 2026-12-18
         self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K9], "other", self.t - DAY))
         self.ask("list", now=self.t)
         st = offsite_jobs.status(self.db, late)
@@ -1544,6 +1544,37 @@ class Status(Base):
         self.assertEqual(st["warnings"][0], "The last try to send a copy failed: " + offsite_s3.S3Error.ACCESS_DENIED)
         self.assertEqual(len(st["warnings"]), 4, st["warnings"])
         self.assertIs(offsite_jobs.late(self.db, late), True)
+
+    def test_late_is_lean(self):
+        """(slice 4, Q3) late() is status()'s state among late, failed and missing, from the table and the runs alone:
+        /api/me asks it on every page, so it lists no backups folder and works out no next send."""
+        lean = lambda now: offsite_jobs.late(self.db, now)   # noqa: E731
+        full = lambda now: offsite_jobs.status(self.db, now)["state"] in ("late", "failed", "missing")   # noqa: E731
+        spies = (mock.patch.object(offsite_jobs, "_local", side_effect=AssertionError("listed")),   # weakened: only that they aren't reached
+                 mock.patch.object(offsite_jobs, "_next_send", side_effect=AssertionError("worked out")))   # weakened: as above
+        late = self.t + offsite_jobs.LATE["every"] + 1
+        seen = []
+
+        def same(now):
+            want = full(now)
+            with spies[0], spies[1]:
+                self.assertIs(lean(now), want)
+            seen.append(offsite_jobs.status(self.db, now)["state"])
+        same(self.t)   # off
+        self.ready()
+        same(self.t + 60)   # ok
+        same(late)   # late
+        self.gone_at_the_storage(f"sanguity-backup-{D1}.tar.gz")
+        self.ask("list", now=self.t)
+        same(late)   # missing
+        self.fake.put_object("sanguity/sanguity-keys.sge", offsite.seal_envelope(P1, [K9], "other", self.t - DAY))
+        self.ask("list", now=self.t)
+        same(late)   # lease
+        self.fake.fail("PUT", "object", 403, "AccessDenied")
+        self.backups(D2)
+        offsite_jobs.run_due(self.t + 1)
+        same(late)   # failed
+        self.assertEqual(seen, ["off", "ok", "late", "missing", "lease", "failed"])
 
     def test_what_fails(self):
         configure(self.db, self.fake, phrase=None)

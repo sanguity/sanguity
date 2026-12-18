@@ -981,7 +981,7 @@ def _deletes_held(env):
         raise Refused(Refused.LEASE)
 
 
-def _locked_said(end):
+def locked_said(end):
     return Refused.LOCKED.format(date=datetime.date.fromtimestamp(end).isoformat())
 
 
@@ -996,7 +996,7 @@ def _delete_one(db, r, ctx):
     row = _copy_row(db, ctx, name)
     end = locked(db, cfg, row, now)
     if end is not None:
-        raise Refused(_locked_said(end))
+        raise Refused(locked_said(end))
     listing = _listing(ctx)
     _mark(db, ctx, listing)
     _deletes_held(_envelope(db, ctx, listing))
@@ -1287,21 +1287,9 @@ def _plural(n, one, more):
     return one if n == 1 else more
 
 
-def status(db, now=None):
-    """How off-site copies stand, for slice 4's page and python -m server.manage offsite status: {"kind", "state",
-    "warnings"}, and while they're set up the target (its host, bucket and folder: never the sign-in), the copies
-    there, the newest, when the next is sent and checked, what's running and the latest runs. state, by precedence:
-    "failed" (sending or the newest check failed, or nothing can be sent), "lease" (deletes held off), "missing",
-    "late", "ok"; "off" while off."""
-    now = now or dbm.now()
-    try:
-        cfg = config(db)
-    except Refused as e:
-        kind = settings.install_value("offsite.kind") if str(e) == Refused.NOT_YET else None
-        return {"kind": kind, "state": "failed", "warnings": [str(e)]}
-    if cfg is None:
-        return {"kind": "off", "state": "off", "warnings": []}
-    tid = target_id(cfg)
+def _warnings(db, cfg, tid, now):
+    """status()'s warnings by kind, (failed, lease, missing, late), and the rows at the target: from the table and the
+    runs alone (no listing of the backups folder, no request), so late() stays cheap."""
     failed, lease, missing, late = [], [], [], []
     if cfg.escrow and _no_phrase(db):
         failed.append(Refused.NO_PHRASE)
@@ -1330,13 +1318,32 @@ def status(db, now=None):
             missing.append(Warn.MISSING_KEYS.format(n=n, copies=_plural(n, "copy", "copies"), need=_plural(n, "needs", "need")))
     rows = [dict(r) for r in db.execute("SELECT name, size, uploaded, checked, check_ok, state FROM offsite_copies "
                                         "WHERE target=? ORDER BY name", (tid,))]
-    present = [r for r in rows if r["state"] == "present"]
     gone = sum(r["state"] == "missing" for r in rows)
     if gone:
         missing.append(Warn.MISSING.format(n=gone, copies=_plural(gone, "copy", "copies"), are=_plural(gone, "is", "are")))
     sent = max((r["uploaded"] for r in rows), default=None)
     if sent is not None and now - sent > LATE[cfg.send]:
         late.append(Warn.LATE.format(age=backup_jobs._age(now - sent)))
+    return failed, lease, missing, late, rows
+
+
+def status(db, now=None):
+    """How off-site copies stand, for slice 4's page and python -m server.manage offsite status: {"kind", "state",
+    "warnings"}, and while they're set up the target (its host, bucket and folder: never the sign-in), the copies
+    there, the newest, when the next is sent and checked, what's running and the latest runs. state, by precedence:
+    "failed" (sending or the newest check failed, or nothing can be sent), "lease" (deletes held off), "missing",
+    "late", "ok"; "off" while off."""
+    now = now or dbm.now()
+    try:
+        cfg = config(db)
+    except Refused as e:
+        kind = settings.install_value("offsite.kind") if str(e) == Refused.NOT_YET else None
+        return {"kind": kind, "state": "failed", "warnings": [str(e)]}
+    if cfg is None:
+        return {"kind": "off", "state": "off", "warnings": []}
+    tid = target_id(cfg)
+    failed, lease, missing, late, rows = _warnings(db, cfg, tid, now)
+    present = [r for r in rows if r["state"] == "present"]
     state = "failed" if failed else "lease" if lease else "missing" if missing else "late" if late else "ok"
     newest = present[-1] if present else None
     return {"kind": cfg.kind, "state": state, "warnings": failed + lease + missing + late,
@@ -1381,12 +1388,22 @@ def view(db, now=None):
             "key": {"file": appconfig.KEY_FILE, "where": general.KINDS[general.deployment()]["mounts"].get("key")}}
 
 
-LATE_STATES = ("late", "failed")   # status()'s states the Backups menu marks
+LATE_STATES = ("late", "failed", "missing")   # status()'s states the Backups menu marks (design §5.8)
 
 
 def late(db, now=None):
-    """Whether off-site copies want an admin's look (late, or failed); False while off."""
-    return status(db, now)["state"] in LATE_STATES
+    """Whether off-site copies want an admin's look (late, failed or a copy missing); False while off. As status()'s
+    state, from the table and the runs alone (no listing of the backups folder): /api/me asks it on every page."""
+    now = now or dbm.now()
+    try:
+        cfg = config(db)
+    except Refused:
+        return True   # (status: "failed")
+    if cfg is None:
+        return False
+    failed, lease, missing, late_, _ = _warnings(db, cfg, target_id(cfg), now)
+    state = "failed" if failed else "lease" if lease else "missing" if missing else "late" if late_ else "ok"
+    return state in LATE_STATES
 
 
 def copies(db):

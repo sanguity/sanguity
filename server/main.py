@@ -2493,6 +2493,7 @@ app.include_router(__import__("server.routes_docrules", fromlist=["router"]).rou
 app.include_router(__import__("server.routes_share_links", fromlist=["router"]).router)  # share links (#47)
 app.include_router(__import__("server.routes_costs", fromlist=["router"]).router)     # out-of-pocket costs: HSA/FSA, matched to claims (#55)
 app.include_router(__import__("server.routes_backups", fromlist=["router"]).router)   # backups on the Admin page (#200)
+app.include_router(__import__("server.routes_offsite", fromlist=["router"]).router)   # off-site copies under Backups (#156)
 app.include_router(__import__("server.routes_person", fromlist=["router"]).router)    # about this person: birth date, sex, height (#194)
 app.include_router(__import__("server.routes_cycle", fromlist=["router"]).router)     # menstrual cycle tracking, opt-in (#183)
 app.include_router(__import__("server.routes_family", fromlist=["router"]).router)    # family history (#1134)
