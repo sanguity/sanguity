@@ -1484,6 +1484,7 @@ class Finish(unittest.TestCase):
         # weakened: config.DEMO is the switch, read at call time
         with mock.patch.object(config, "DEMO", False):
             self.assertIn(updater, main.background_workers())
+        # weakened: config.DEMO is the switch, read at call time (on, this time: nothing of the updater runs)
         with mock.patch.object(config, "DEMO", True):
             self.assertNotIn(updater, main.background_workers())
             self.frozen_run()
