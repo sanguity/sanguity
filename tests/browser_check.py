@@ -1253,6 +1253,49 @@ def demo_walk_check(browser, base, cookies, check):
     pg.context.close()
 
 
+def prep_demo_check(browser, base, cookies, check):
+    """(#1668, visit-prep 8) The demo's visit prep: Up next's Follow-up visit has 2 to ask, its drawer's Prepare for this
+    visit the journal's rash and an out of range Hemoglobin; Timeline's Office visit 40 days back, its prep done: 1 asked,
+    1 not asked, its after view read only (a demo visitor ticks nothing), what was stored; axe; no script error, nothing
+    refused."""
+    demo = demo_app()
+    pg, seen = demo_page(browser)
+    pg.goto(demo + "/index.html#overview")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.querySelector('#ovUpcoming .up-prep')")
+    row = pg.evaluate("""[...document.querySelectorAll('#ovUpcoming .up-row')].filter(r => r.querySelector('.n').textContent === 'Follow-up visit')
+      .map(r => r.querySelector('.up-prep')?.textContent ?? null)""")
+    pg.locator("#ovUpcoming .up-row", has=pg.locator(".n", has_text="Follow-up visit")).first.focus()
+    pg.keyboard.press("Enter")
+    demo_until(pg, "!!document.querySelector('#dbody section.prep[data-state=ready]')")
+    lines = pg.evaluate("[...document.querySelectorAll('#dbody section.prep .prep-what')].map(s => s.textContent)")
+    head = pg.evaluate("document.querySelector('#dbody section.prep h4')?.textContent")
+    serious, _ = axe_check(pg, "demo: the next visit's prep")
+    check("demo (#1668, visit-prep 8): Up next's Follow-up visit says 2 to ask; its drawer's Prepare for this visit holds two questions, "
+          "a note, the journal's rash and a Hemoglobin result out of range",
+          row == ["2 to ask"] and head == "Prepare for this visit" and len(lines) == 5
+          and any(x.startswith("Journal") and "Rash (severity 3)" in x for x in lines)
+          and any(x.startswith("Result") and "Hemoglobin" in x and "range" in x for x in lines), [row, head, lines])
+    check("…axe finds nothing serious there", not serious, serious)
+    pg.evaluate("closeDrawer()")
+    pg.evaluate("""(() => { const v = EV.filter(e => e.k === 'visit' && e.title === 'Office visit').sort((a, b) => b.ts - a.ts)[0]; openEvent(v); })()""")
+    demo_until(pg, "!!document.querySelector('#dbody .prep-visit button')")
+    btn = pg.evaluate("[...document.querySelectorAll('#dbody .prep-visit button')].map(b => b.textContent)")
+    pg.click("#dbody .prep-visit button")
+    demo_until(pg, "!!document.querySelector('#dbody section.prep-after[data-state=ready]')")
+    qs = pg.evaluate("""[...document.querySelectorAll('#dbody .prep-after .prep-item')].map(li => [li.querySelector('.prep-what').textContent,
+      li.querySelectorAll('input[type=radio]').length, [...li.querySelectorAll('.prep-own')].map(s => s.textContent)])""")
+    serious, _ = axe_check(pg, "demo: the past visit's prep")
+    check("…Timeline's Office visit has “Visit prep: 1 asked, 1 not asked”, which opens its after view read only (a demo visitor's: no "
+          "Asked / Not asked to tick), each question's state and the answer as stored",
+          btn == ["Visit prep: 1 asked, 1 not asked"]
+          and qs == [["1. Is my blood count back to normal yet?", 0, ["Asked", "Answer: Dr. Okafor wants a repeat blood count in a month."]],
+                     ["2. Do I need any vaccines this year?", 0, ["Not asked"]]], [btn, qs])
+    check("…axe finds nothing serious there", not serious, serious)
+    refused = [h for h in seen["http"] if not (h[0] != "GET" and h[2] == 403)]   # (a write the demo refuses, as it refuses any: the page's own settings saved)
+    check("…no script error, no read refused", not seen["errors"] and not refused, seen)
+    pg.context.close()
+
+
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
 EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
 # each shown tab of an empty profile, and the next steps its empty state offers
@@ -4087,6 +4130,125 @@ def prep_missing_check(browser, base, cookies, check):
         try:
             if made["imp"]:
                 js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM visit_prep_items WHERE id > ?", (first["visit_prep_items"],))
+        sdb.execute("DELETE FROM visit_preps WHERE id > ?", (first["visit_preps"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action='prep'", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
+def prep_export_check(browser, base, cookies, check):
+    """(#1668, visit-prep 8) Visit prep in Export everything, as the owner whose cookies are given, on profile 1: a shared
+    question and an Only me note of the owner's, an Only me question of a viewer's; the owner's export holds the shared
+    one in data.json and their own in prep/only-me.json, never the viewer's; Sharing's Export everything says what comes
+    back; the import page, on a profile of its own, says the shared item comes back, then the owner's own, for them
+    alone; the guide's last step names visit prep; axe. Everything it made goes in finally. Returns script errors."""
+    import json as json9
+    from server import db as dbm9, security as sec9
+    V9, VPW9 = "exportv1668", "export viewer passphrase 1668"
+    SHARED, OWN, OTHER = "Shared 1668x (fictional)?", "Own 1668x (fictional)", "Other 1668x (fictional)?"
+    NEW = "Prep export 1668x (fictional)"
+    errs, made = [], {"uid": None, "pid": None}
+    sdb = dbm9.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify(body)}).then(r => r.status)"""
+    words = lambda n, one, many: f"{n} {one if n == 1 else many}"   # noqa: E731
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        got = [js(post, ["api/profiles/1/prep/general/items", {"kind": "question", "text": SHARED, "private": False}]),
+               js(post, ["api/profiles/1/prep/general/items", {"kind": "note", "text": OWN, "private": True}])]
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V9, sec9.hash_password(VPW9))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V9)
+        vp.fill("#p", VPW9)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        got.append(vp.evaluate(post, ["api/profiles/1/prep/general/items", {"kind": "question", "text": OTHER, "private": True}]))
+        # the owner's export
+        r = ctx.request.get(base + "/api/profiles/1/export", timeout=120000)
+        with zipfile.ZipFile(io.BytesIO(r.body())) as z:
+            entries = {n: z.read(n) for n in z.namelist()}
+        prep = json9.loads(entries["data.json"]).get("prep") or []
+        own = json9.loads(entries.get("prep/only-me.json") or b"[]")
+        shared_texts = [i["text"] for p in prep for i in p["items"]]
+        own_texts = [i["text"] for g in own for i in g["items"]]
+        check("Visit prep (#1668, visit-prep 8): an owner's export holds the shared prep in data.json and their own Only me items in prep/only-me.json",
+              got == [201, 201, 201] and r.status == 200 and SHARED in shared_texts and OWN not in shared_texts and own_texts == [OWN],
+              [got, r.status, shared_texts, own_texts])
+        check("…never another account's", not [n for n, b in entries.items() if b"Other 1668x" in b], [n for n, b in entries.items() if b"Other 1668x" in b])
+        # Sharing: what Export everything says comes back
+        pg.goto(base + "/sharing.html?profile=1#export")
+        # (its ⓘ goes with the heading, which the page's head holds for a part shown alone: not inside #export)
+        pg.wait_for_function("document.querySelector(\"button[aria-label='About Export everything']\")?.checkVisibility()", timeout=20000)
+        pg.click("button[aria-label='About Export everything']")
+        pg.wait_for_selector(".about-words[aria-label='About Export everything']:popover-open", timeout=5000)
+        about = js("document.querySelector(\".about-words[aria-label='About Export everything']\").textContent.replace(/\\s+/g, ' ')")
+        serious, _ = axe_check(pg, "sharing export words (#1668)")
+        check("…Sharing's Export everything says visit prep is in it and comes back, your own Only me items only for you",
+              "visit prep (the shared questions and notes, and your own Only me ones), documents and settings" in about
+              and "Visit prep comes back too: shared items shared, and your own Only me items only for you, when you upload it." in about, about)
+        check("…axe finds nothing serious there", not serious, serious)
+        pg.keyboard.press("Escape")
+        # the import page, on a profile of its own: the review, then the saved card
+        made["pid"] = js("""name => fetch('api/profiles', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify({name})}).then(r => r.json()).then(j => j.id)""", NEW)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:   # its visit prep alone, as the export has it
+            z.writestr("README.txt", entries["README.txt"])
+            z.writestr("data.json", json9.dumps({"events": [], "details": {}, "labs": [], "costs": [], "prep": prep}))
+            z.writestr("prep/only-me.json", entries["prep/only-me.json"])
+        pg.goto(base + f"/sources.html?profile={made['pid']}#upload")
+        pg.wait_for_function("typeof SgSources !== 'undefined'", timeout=20000)
+        pg.set_input_files("#pickFiles", files=[{"name": "sanguity-export.zip", "mimeType": "application/zip", "buffer": buf.getvalue()}])
+        pg.wait_for_function(f"/^(Ready to import|All duplicates|Not imported)/.test({last_card}?.textContent || '')", timeout=30000)
+        card = js(f"{last_card}.innerText")
+        n = len(shared_texts)
+        serious, _ = axe_check(pg, "an export's visit prep in review (#1668)")
+        check("…uploaded on the import page, its review says the shared questions and notes come back",
+              card.startswith("Ready to import") and "From the export, put back with the records: "
+              + words(n, "question or note for a visit", "questions and notes for visits") + "." in card and "only you see" not in card, card[:600])
+        check("…axe finds nothing serious on the review", not serious, serious)
+        js(f"{last_card}.querySelector('.imp-actions .primary').click()")
+        pg.wait_for_function(f"/^(Imported|Not imported|Nothing new)/.test({last_card}.textContent) || /failed/i.test({last_card}.textContent)", timeout=30000)
+        done = js(f"{last_card}.innerText")
+        check("…saved, its card says the owner's own came back, for them alone",
+              "Put back from the export: " + words(n, "question or note for a visit", "questions and notes for visits") + " and 1 question or note for a visit that only you see." in done,
+              done[:600])
+        mine = js(f"fetch('api/profiles/{made['pid']}/prep').then(r => r.json()).then(v => v.general.items.map(i => [i.text, i.private]))")
+        check("…and the new profile has them: the shared one shared, the owner's own Only me, nothing of the viewer's",
+              sorted(mine) == sorted([[t, False] for t in shared_texts] + [[OWN, True]]), mine)
+        # the guide's last step
+        pg.goto(base + "/guide.html?profile=1#done")
+        pg.wait_for_function("document.getElementById('doneSays')?.textContent.length > 0", timeout=20000)
+        says = js("document.getElementById('doneSays').textContent")
+        serious, _ = axe_check(pg, "the guide's last step (#1668)")
+        check("…the guide's last step says where to write questions for an appointment",
+              says.endswith("Open an appointment under Up next to write down questions for it, under Prepare for this visit."), says)
+        check("…axe finds nothing serious there", not serious, serious)
+    finally:
+        try:
+            if made["pid"]:
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json9.dumps(NEW)}}})}}).then(r => r.status)")
         except Exception:
             pass
         for c in (vctx, ctx):
@@ -18078,6 +18240,7 @@ def main():
             demo_menus_check(browser, base, demo_cookies, check)
             demo_links_check(browser, base, demo_cookies, check)
             demo_walk_check(browser, base, demo_cookies, check)
+            prep_demo_check(browser, base, demo_cookies, check)   # (#1668, visit-prep 8)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:
@@ -18445,6 +18608,8 @@ def main():
             check("…and no script fails in prep_after_check (#1668)", not errs1668a, errs1668a)
             errs1668m = prep_missing_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 7b)
             check("…and no script fails in prep_missing_check (#1668)", not errs1668m, errs1668m)
+            errs1668x = prep_export_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 8)
+            check("…and no script fails in prep_export_check (#1668)", not errs1668x, errs1668x)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
