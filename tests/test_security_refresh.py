@@ -260,6 +260,9 @@ ROUTES = {
     ("GET", "/api/settings/install/instance"): (ADMIN, None), ("PUT", "/api/settings/install/defaults/{key}"): (ADMIN, None),   # General → This server (#1159)
     ("POST", "/api/settings/install/updates/check"): (ADMIN, None),
     ("POST", "/api/settings/install/updates/seen"): (ADMIN, None),   # (#1597) "Updated to X.Y.Z" read: not shown again until the next version
+    # (#1598) one-click update: every one an admin's; apply and cancel the fresh check too
+    ("GET", "/api/settings/install/updates/oneclick"): (ADMIN, None), ("POST", "/api/settings/install/updates/apply"): (ADMIN, None),
+    ("POST", "/api/settings/install/updates/cancel"): (ADMIN, None), ("GET", "/api/settings/install/updates/run"): (ADMIN, None),
     ("POST", "/api/settings/install/taken/seen"): (ADMIN, None),   # General's word on what was taken from the environment (#1158)
     # General -> Text recognition (#1129): the pass, a language imported, downloaded or removed; and a document's text and
     # the search of documents' text, as the records are
@@ -399,7 +402,7 @@ class Reach(unittest.TestCase):
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
                 "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory",
-                "/api/diagnostic?errors=1"]),
+                "/api/diagnostic?errors=1", "/api/settings/install/updates/oneclick", "/api/settings/install/updates/run"]),
             (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user",
                 "/api/diagnostic", "/api/explanations", "/api/household"]),
         ]

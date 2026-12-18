@@ -1309,5 +1309,115 @@ class Finish(unittest.TestCase):
         self.assertEqual(self.ended()[0], "backing_up")
 
 
+# ---------------------------------------------------------------- the routes
+
+ONECLICK, APPLY = "/api/settings/install/updates/oneclick", "/api/settings/install/updates/apply"
+CANCEL_PATH, RUN = "/api/settings/install/updates/cancel", "/api/settings/install/updates/run"
+FOUR = [("GET", ONECLICK, None), ("POST", APPLY, {"version": "9.0.1"}), ("POST", CANCEL_PATH, None), ("GET", RUN, None)]
+
+
+class Routes(unittest.TestCase):
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+        ready(self.db)
+
+    def test_roles(self):
+        for m, path, body in FOUR:
+            for who in ("olive", "eddie", "vera", "stan"):
+                r = C[who].request(m, path, json=body, headers=H)
+                self.assertEqual((r.status_code, r.json()["detail"]), (403, "Only an admin can do that."), f"{who} {m} {path}")
+            r = client().request(m, path, json=body, headers=H)
+            self.assertEqual(r.status_code, 401, f"no session {m} {path}")
+        secret = self.db.execute("SELECT totp_secret FROM users WHERE id=?", (UID["ada"],)).fetchone()[0]
+        self.db.execute("UPDATE users SET totp_secret=NULL WHERE id=?", (UID["ada"],))
+        try:
+            for m, path, body in FOUR:
+                r = C["ada"].request(m, path, json=body, headers=H)
+                self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"), f"{m} {path}")
+        finally:
+            self.db.execute("UPDATE users SET totp_secret=? WHERE id=?", (secret, UID["ada"]))
+        self.assertFalse(os.path.exists(box("request.json")))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM update_runs").fetchone()[0], 0)
+
+    def test_not_fresh_is_reauth_required(self):
+        db = self.db
+        db.execute("UPDATE sessions SET verified_at = verified_at - 600 WHERE user_id=?", (UID["ada"],))
+        self.addCleanup(db.execute, "UPDATE sessions SET verified_at = verified_at + 600 WHERE user_id=?", (UID["ada"],))
+        r = C["ada"].post(APPLY, json={"version": "9.0.1"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
+        self.assertFalse(os.path.exists(box("request.json")))
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM update_runs").fetchone()[0], 0)
+        row(db, "preparing")
+        r = C["ada"].post(CANCEL_PATH, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "reauth_required"))
+        self.assertEqual(db.execute("SELECT state FROM update_runs").fetchone()[0], "preparing")
+        self.assertFalse(os.path.exists(box("cancel.json")))
+
+    def test_cross_site_post_refused(self):
+        for path, body in ((APPLY, {"version": "9.0.1"}), (CANCEL_PATH, None)):
+            r = C["ada"].post(path, json=body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "Request refused (cross-site check)."))
+            r = C["ada"].post(path, json=body, headers={**H, "Origin": "https://elsewhere.example"})
+            self.assertEqual(r.status_code, 403)
+        self.assertFalse(os.path.exists(box("request.json")))
+
+    def test_not_on_the_sharing_port_nor_in_the_demo(self):
+        from server import route_policy as rp
+        for m, path, _ in FOUR:
+            self.assertIs(rp.verdict("sharing", m, path), rp.HIDDEN, path)
+            self.assertIs(rp.DEMO[(m, path)], rp.HIDDEN, path)
+        # weakened: config.DEMO is the switch, read at call time
+        with mock.patch.object(config, "DEMO", True):
+            for m, path, body in FOUR:
+                r = C["ada"].request(m, path, json=body, headers=H)
+                self.assertEqual(r.status_code, 404, f"{m} {path}")
+        self.assertFalse(os.path.exists(box("request.json")))
+
+    def test_apply_and_its_shape(self):
+        from server import updater
+        db = self.db
+        self.assertEqual(C["ada"].post(APPLY, json={"version": "9.0.1", "x": 1}, headers=H).status_code, 422)
+        self.assertEqual(C["ada"].post(APPLY, json={"version": "9" * 41}, headers=H).status_code, 422)
+        self.assertEqual(C["ada"].post(APPLY, json={}, headers=H).status_code, 422)
+        r = C["ada"].post(APPLY, json={"version": "9.0.2"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, WHY[11].format(latest="9.0.1")))
+        self.assertFalse(os.path.exists(box("request.json")))
+        r = C["ada"].post(APPLY, json={"version": "9.0.1"}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        run = r.json()["run"]
+        self.assertEqual(r.json(), {"run": run})
+        self.assertEqual(read("request.json")["id"], run)
+        r = C["ada"].post(APPLY, json={"version": "9.0.1"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, WHY[14]))
+        got = C["ada"].get(ONECLICK).json()
+        self.assertEqual(got, json.loads(json.dumps(updater.oneclick(db))))
+        self.assertEqual((got["available"], got["run"]["run"], got["run"]["state"]), (False, run, "requested"))
+        self.assertEqual(C["ada"].get("/api/settings/install/instance").json()["oneclick"]["run"]["run"], run)
+        got = C["ada"].get(RUN).json()
+        self.assertEqual(set(got), {"run", "freeze"})
+        self.assertEqual((got["run"]["run"], got["run"]["state"], got["freeze"]), (run, "requested", None))
+        status(run, "preparing", stage="Downloading the new version")
+        self.assertEqual(C["ada"].get(RUN).json()["run"]["stage"], "Downloading the new version", "a poll moves it on")
+
+    def test_cancel_goes_through_the_freeze(self):
+        from server import updater
+        db = self.db
+        row(db, "backing_up")
+        updater.freeze(db, R, "9.0.1")
+        self.assertEqual(C["ada"].get(RUN).status_code, 200)
+        self.assertEqual(C["ada"].get(RUN).json()["freeze"]["run"], R)
+        self.assertEqual(C["ada"].post("/api/settings/install/updates.check", json={"value": False}, headers=H).status_code, 405)
+        self.assertEqual(C["ada"].put("/api/settings/install/updates.check", json={"value": False}, headers=H).status_code, 503)
+        r = C["ada"].post(CANCEL_PATH, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual((r.json()["run"]["state"], r.json()["freeze"]), ("cancelled", None))
+        self.assertIsNone(updater.frozen())
+        r = C["ada"].post(CANCEL_PATH, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, NOTHING))
+
+
 if __name__ == "__main__":
     unittest.main()

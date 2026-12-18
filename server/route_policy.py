@@ -285,6 +285,8 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/settings/install/instance"): HIDDEN, ("PUT", "/api/settings/install/defaults/{key}"): HIDDEN,
     ("POST", "/api/settings/install/updates/check"): HIDDEN,
     ("POST", "/api/settings/install/updates/seen"): HIDDEN,
+    ("GET", "/api/settings/install/updates/oneclick"): HIDDEN, ("POST", "/api/settings/install/updates/apply"): HIDDEN,
+    ("POST", "/api/settings/install/updates/cancel"): HIDDEN, ("GET", "/api/settings/install/updates/run"): HIDDEN,   # (#1598) apply and cancel refuse in the demo (§5.11)
     ("POST", "/api/settings/install/taken/seen"): HIDDEN,
     # Text recognition (#1129) is an admin's: HIDDEN; a document's text is a viewer's read (ALLOW) and the search of
     # documents' text saves nothing (PREVIEW); lab maps, connected sources and backups are an admin's: HIDDEN
@@ -355,6 +357,7 @@ UPDATING: dict[Route, Verdict] = {
     ("POST", "/api/logout"): ALLOW,
     ("POST", "/api/me/reauth"): ALLOW, ("POST", "/api/me/reauth/passkey/options"): ALLOW,
     ("POST", "/api/me/reauth/passkey"): ALLOW,
+    ("POST", "/api/settings/install/updates/cancel"): ALLOW,
 }
 
 
