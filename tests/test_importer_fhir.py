@@ -513,7 +513,7 @@ class UnlistedCodes(unittest.TestCase):
         for i, (name, code, value, unit) in enumerate(obs):
             o = {"resourceType": "Observation", "id": f"u{i}", "status": "final",
                  "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory"}]}],
-                 "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": code}] if code else []},
+                 "code": {"text": name, "coding": [{"system": "http://loinc.org", "code": c} for c in (code if isinstance(code, tuple) else [code] if code else [])]},
                  "effectiveDateTime": f"2026-03-0{1 + i % 3}T08:00:00Z"}
             o.update({"valueString": value} if isinstance(value, str) else {"valueQuantity": {"value": value, "unit": unit}})
             entries.append({"resource": o})
@@ -535,6 +535,14 @@ class UnlistedCodes(unittest.TestCase):
         self.assertEqual(importers.check(out), [])
         got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s.get("loinc")) for s in out["data"]["labs"]}
         self.assertEqual(got, SPELLINGS_SERIES)
+
+    def test_of_several_loinc_codings_one_the_list_knows_names_it(self):
+        """A result with two LOINC codings is named by one lab-aliases.json lists, then by the first; its code (and so
+        its key) is the first, as before."""
+        labs = self.parse([("Hemoglobin", ("20509-6", "718-7"), 13.1, "g/dL"), ("HGB", ("718-7", "20509-6"), 13.4, "g/dL"),
+                           ("Creatinine", ("2161-8", "99999-9"), 120, "mg/dL")])["data"]["labs"]
+        self.assertEqual(sorted((s["name"], s["loinc"], s["key"], sorted(p[1] for p in s["pts"])) for s in labs), [
+            ("Creatinine (LOINC 2161-8)", "2161-8", "loinc:2161-8", [120]), ("Hemoglobin", "20509-6", "loinc:20509-6", [13.1, 13.4])])
 
     def test_a_name_read_as_reported_stays_as_it_is(self):   # (#1337)
         from server.importers import common

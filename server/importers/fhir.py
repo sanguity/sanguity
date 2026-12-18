@@ -855,8 +855,8 @@ def parse(files):
             base, x, s_unit = common.vital(vc, v, unit)
             if x != v:   # converted: its value as reported keeps its unit ("37 Cel"), its range (in that unit) left out
                 said, lo, hi, edge = f"{rep} {unit}".strip(), None, None, ""
-        else:
-            base = series_name(name, loinc)   # the series: lab-aliases.json's name when it knows the test (#1954)
+        else:   # the series: lab-aliases.json's name when it knows the test (#1954), by a code of it it lists first
+            base = series_name(name, next((c for c in loincs if common.canonical_lab(loinc=c)), loinc))
         key = base
         s = labs.get(key)
         if s and s["unit"] and s_unit and unit_split(s["unit"]) != unit_split(s_unit):   # same name, other unit: keep apart (frozen: keys)
