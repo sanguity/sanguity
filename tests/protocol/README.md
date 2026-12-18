@@ -44,8 +44,7 @@ makes.
 ## A new release
 
 Copy both files from the new tag unchanged, check them against its `vectors/SHA256SUMS`, put the tag, its commit and
-both SHA-256 here, and run the test. The pull
-request's diff shows what changed. Nothing downloads them in CI.
+both SHA-256 here, and run the test. The pull request's diff shows what changed. Nothing downloads them in CI.
 
 ## What the checker is given
 
