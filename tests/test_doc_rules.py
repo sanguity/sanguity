@@ -484,6 +484,11 @@ class Running(unittest.TestCase):
         self.assertIsNone(docrules.served_ruled(body, {11}, {1, 2, 3}))
         self.assertIsNone(docrules.served_ruled({"kind": "letter"}, {10}, {1}))
         self.assertIsNone(docrules.served_ruled({"ruled": "damaged"}, {10}, {1}))
+        for tags in ([["1", 10]], "1", 5, None):   # a ruled whose tags aren't an object: nothing of them, never an error
+            self.assertEqual(docrules.served_ruled({"kind": "letter", "tags": [1], "ruled": {"kind": [10, "letter"], "tags": tags}},
+                                                   {10}, {1}), {"kind": 10}, tags)
+        self.assertEqual(docrules.served_ruled({"tags": [1, 2], "ruled": {"tags": {"1": 10, 2: 10}}}, {10}, {1, 2}), {"tags": {"1": 10}})
+        self.assertEqual(docrules.served_ruled({"tags": "1", "ruled": {"tags": {"1": 10}}}, {10}, {1}), None)
 
 
 
