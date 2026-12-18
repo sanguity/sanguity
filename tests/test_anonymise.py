@@ -1752,13 +1752,17 @@ class Pieces(unittest.TestCase):
         CHECKNUM) is replaced as that is, so "CHECK 1042" still matches its check. Both modes, OFX 1 and 2."""
         every = "".join(chr(c) for a, b in A.OFX_MASKS for c in range(a, b))   # no character left to mask with
         rows = [("STORE 1450 MAIN", None), ("SHOP 2026", None), ("CHECK 1042 TO ANA LI", "1042"),
-                ("STORE 1450 " + every, None)]
+                ("STORE 1450 " + every, None), ("SHOP 77123", None)]
         work = tempfile.mkdtemp(prefix="anonymise-ofx-")
         self.addCleanup(shutil.rmtree, work, ignore_errors=True)
         src = os.path.join(work, "in")
         os.makedirs(src)
         with open(os.path.join(src, "claims.csv"), "w", encoding="utf-8") as f:
             f.write("Service Date,Provider,Billed,Patient Responsibility\n2026-03-02,Lakeside Clinic,1450.00,2026\n")
+        claims_json = {"serviceDate": "2026-03-02", "billed": "1450", "patientResponsibility": "77123",
+                       "provider": "Lakeside Clinic"}
+        with open(os.path.join(src, "z_claims.json"), "w", encoding="utf-8") as f:   # read after the statements
+            json.dump({"claims": [claims_json]}, f)
         for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
             with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
                 f.write(ofx_payee_doc(rows, closed))
@@ -1769,6 +1773,10 @@ class Pieces(unittest.TestCase):
                 claims = f.read().splitlines()
             with self.subTest(keep_orgs=keep, rel="claims.csv"):
                 self.assertTrue(claims[1].endswith(",1450.00,2026"), claims[1])
+            with open(os.path.join(dst, "z_claims.json"), encoding="utf-8") as f:
+                claim = json.load(f)["claims"][0]
+            with self.subTest(keep_orgs=keep, rel="z_claims.json"):
+                self.assertEqual((claim["billed"], claim["patientResponsibility"]), ("1450", "77123"))
             for rel in ("sgml.ofx", "xml.ofx"):
                 with open(os.path.join(dst, rel), encoding="utf-8") as f:
                     text = f.read()
@@ -1783,6 +1791,8 @@ class Pieces(unittest.TestCase):
                     self.assertNotIn("2026", names[1])
                     self.assertEqual(names[2][:len("CHECK 1042 TO ")], f"CHECK {check[0]} TO ")
                     self.assertEqual(names[3], names[0][:-len("MAIN")] + every)
+                    self.assertRegex(names[4], r"^[A-Z]+ [0-9]{5}$")
+                    self.assertNotIn("77123", names[4])
 
     def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
         """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
