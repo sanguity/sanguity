@@ -941,7 +941,7 @@ plain on purpose (`AtRest`).
   to an offered visit, by an owner or editor. Carry copies items marked not asked that the carrier may change
   (`get_item`, `_visible`; shared ones an editor's), all or nothing, each copy as its original's visibility. A follow-up
   made from an item is an editor's (`followups.check`), only from a question marked asked, about the visit matched; the
-  item keeps its id. An Undo's `carried_from` is kept only when it names an item the poster sees, or one gone since
+  item keeps its id. An Undo's `carried_from` is kept only when it names an item the poster sees (else dropped alike, so an id gone and one hidden read the same)
   (`visitprep._may_carry_from`). Answers to shared questions are seen by every member, as the after view says. Up next's
   and a visit drawer's first read is light (`GET …/prep?results=0`: a result's reference unread, the records never read).
   Logged kinds only, never words or the visit.
