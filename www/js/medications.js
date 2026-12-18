@@ -185,7 +185,8 @@ function medSchedCard(cur) {
 }
 /* (#1287) the tab as the Overview is laid out (.med-grid, app.css): where there's room, what's listed (Current, Past,
    the lane) on the left, Today, the schedules and Hidden on the right; in one column Today first, under the headline,
-   the schedules and Hidden after the lists */
+   the schedules and Hidden after the lists. The Supply card under Today (refill 5, #1667, supply.js): whenever a
+   medication is current, for every role, "Counting…" until the count is in */
 function renderMedications() {
   const box = $("#view-medications");
   if (!MEDS.length) {   // (#199) what would be here, and a way to start: one of your own (medmine.js, #1092)
@@ -231,7 +232,7 @@ function renderMedications() {
     el("p", {class: "hint", text: "A row a medication: listings, fills and doses logged."}),
     el("p", {class: "ov-feat-find", text: find + "."}), rows.length ? svg : null);
   const side = (cls, ...kids) => (kids = present(...kids)).length ? el("div", {class: "med-side " + cls}, ...kids) : null;
-  box.replaceChildren(el("div", {class: "med-grid", id: "medGrid"}, ...present(side("med-side-top", today),
+  box.replaceChildren(el("div", {class: "med-grid", id: "medGrid"}, ...present(side("med-side-top", today, cur.length ? supplyCard() : null),
       el("div", {class: "med-main"}, ...present(now, before, lane)), side("med-side-rec", cur.length ? medSchedCard(cur) : null, medHiddenCard()))),   // Hidden (medmine.js, #1093)
     el("p", {class: "hint", text: "What the records list, in order: a listing's dates may not be when a medication started or ended. This isn't medical advice."}));
   if (rows.length) drawMedLane(svg, rows, a, b);

@@ -208,3 +208,43 @@ function supplyHead() {
   const h = document.querySelector("#medSupply h2");
   if (h) { h.tabIndex = -1; h.focus(); }
 }
+
+/* ---- the Medications tab's card (#medSupply), beside Today: a row a medication counted, its name opening its drawer
+   at Supply; the pill in words; Set a usual supply for owners and editors where the fills give no count */
+function supplyCard() {
+  supplyLoad();
+  const have = supplyHave(), pid = PROFILE?.id;
+  const card = el("div", {class: "card ov-card", id: "medSupply"}, medCardHd("Supply", aboutWords({title: "the supply count"}, ...SUPPLY_ABOUT(have?.lead ?? 7))),
+    el("p", {class: "hint", text: SUPPLY_HINT}));
+  if (!have) {
+    const failed = supplyFail?.pid === pid ? supplyFail.said : "";
+    card.append(el("p", {class: "hint sup-state", role: "status", text: supplyAway() ? SUPPLY_AWAY : failed || "Counting…"}));
+    return card;
+  }
+  const {rows, off, ended} = supplyRows(have.est, MEDS.filter(mrCurrent)), write = canEdit();
+  const named = m => ({type: "button", text: m.name, "aria-label": `${m.name}: its supply`, onclick: () => supplyOpen(m)});
+  if (rows.length) card.append(el("ul", {class: "sup-rows", "aria-label": "Supply"}, rows.map(([m, e]) => {
+    const from = supplyFrom(e, supplyRow(m));
+    return el("li", {class: "ov-row still sup-row", "data-sup-key": m.key}, el("button", {class: "cell-btn n", ...named(m)}),
+      el("span", {class: "r"}, ...keepDates(supplyRowSays(e)), e.low ? el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"}) : null),
+      from ? el("span", {class: "s"}, ...keepDates(from)) : null,
+      e.basis === "none" && write ? el("button", {class: "btn small needs-server", type: "button", text: "Set a usual supply",
+        "aria-label": `Set a usual supply: ${m.name}`, onclick: () => supplyOpen(m, "usual")}) : null);
+  })));
+  else if (ended.length) card.append(el("p", {class: "hint", text: SUPPLY_NONE}));
+  if (off.length) card.append(el("details", {class: "sup-off"}, el("summary", {text: `${off.length} not counted (turned off)`}),
+    el("ul", {class: "sup-off-list"}, off.map(m => el("li", {}, el("button", {class: "cell-btn", ...named(m)}))))));
+  return card;
+}
+/* its drawer opened at Supply: the section's heading focused, or (what: "usual") its usual days' field, once drawn */
+function supplyOpen(m, what = null) {
+  supplyWant = {key: m.key, what};
+  openMedication(m);   // (asks first where words are typed in the drawer: drawer.js drawerHeld)
+}
+function supplyFocusIn(sect, what) {
+  const x = what === "usual" ? sect.querySelector("input[name=usual_days]") : sect.querySelector(".sect");
+  if (!x || !sect.isConnected) return;
+  if (!what) x.tabIndex = -1;
+  x.scrollIntoView({block: "nearest"});
+  x.focus({preventScroll: true});
+}
