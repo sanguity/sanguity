@@ -471,3 +471,40 @@ def set_supply(pid: int, body: SupplySet, request: Request, response: Response, 
         for change in done:
             _supply_log(db, s, pid, request, change)
     return _supply_reply(db, pid, s, body.med, response)
+
+
+@router.post("/api/profiles/{pid}/medications/supply/counts", status_code=201)
+def add_supply_count(pid: int, body: SupplyCount, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
+    """What's left of a current medication on a day, no later than the person's today (a day's grace: the browser's
+    zone may be ahead, as a dose's); the latest 20 kept. Undo of a count removed adds it again the same way."""
+    need(db, s, pid, "editor")
+    name = _supply_med(db, pid, body.med)
+    today = settings.local_now(db, s["id"]).date() + timedelta(days=1)   # a day's grace, as _dose's
+    with dbm.transaction(db):
+        have = med_supply.find(db, pid, body.med)
+        try:
+            now = med_supply.with_count(have and have[1], body.med, name, {"day": body.day, "amount": body.amount, "unit": body.unit}, today)
+        except med_supply.SupplyError as x:
+            raise HTTPException(400, str(x))
+        med_supply.put(db, pid, s, now)
+        _supply_log(db, s, pid, request, "count.add")
+    return _supply_reply(db, pid, s, body.med, response)
+
+
+@router.delete("/api/profiles/{pid}/medications/supply/counts/{i}")
+def remove_supply_count(pid: int, i: int, body: SupplyWas, request: Request, response: Response, s=Depends(user), db=Depends(get_db)):
+    """A current medication's count i (its place in the row's counts, oldest first) removed; "removed": the count, for
+    Undo."""
+    need(db, s, pid, "editor")
+    _supply_med(db, pid, body.med)
+    with dbm.transaction(db):
+        have = med_supply.find(db, pid, body.med)
+        if have is None:
+            raise HTTPException(404, med_supply.NO_COUNT)
+        stale.held(body.was, stale.rev(have[0]))
+        out = med_supply.without_count(have[1], i)
+        if out is None:
+            raise HTTPException(404, med_supply.NO_COUNT)
+        med_supply.put(db, pid, s, out[0])
+        _supply_log(db, s, pid, request, "count.delete")
+    return _supply_reply(db, pid, s, body.med, response, {"removed": out[1]})

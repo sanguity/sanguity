@@ -34,7 +34,7 @@ sys.path.insert(0, ROOT)
 from fastapi.routing import APIRoute   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, crypto, db as dbm, jobs, main, profiles as prof, records, settings, uploads, visitprep, whats_new   # noqa: E402
+from server import accounts, atrest, crypto, db as dbm, jobs, main, med_supply, profiles as prof, records, settings, uploads, visitprep, whats_new   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -219,6 +219,8 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/medications/stopped"): (USER, "editor"),    # stopped taking, started again, undo (#1161)
     ("POST", "/api/profiles/{pid}/medications/again"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/medications/taking"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/medications/supply"): (USER, "editor"),      # its numbers set (refill 4, #1667)  # owner OK 2026-12-18
+    ("POST", "/api/profiles/{pid}/medications/supply/counts"): (USER, "editor"),   # a count noted and removed  # owner OK 2026-12-18
+    ("DELETE", "/api/profiles/{pid}/medications/supply/counts/{i}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/family/own"): (USER, "editor"),             # family history of your own (#1134)
     ("PUT", "/api/profiles/{pid}/family/own/{eid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/family/own/{eid}"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/family/hidden"): (USER, "editor"),
@@ -557,6 +559,14 @@ class Reach(unittest.TestCase):
             self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
             if want == 200:
                 self.assertEqual((r.json()["estimates"], r.headers["cache-control"]), ([], "no-store"), who)
+        for method, path, body in (("PUT", "", {"med": "fictorin", "usual_days": 30, "was": ""}),
+                                   ("POST", "/counts", {"med": "fictorin", "day": "2026-11-01", "amount": 1, "unit": "tablets"}),
+                                   ("DELETE", "/counts/0", {"med": "fictorin", "was": ""})):
+            for who, want in (("olive", 404), ("eddie", 404), ("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):
+                r = self.status(who, p + path, method, json=body)
+                self.assertEqual(r.status_code, want, f"{who} {method}: {r.text[:200]}")
+                if who in ("olive", "eddie"):
+                    self.assertEqual(r.json()["detail"], med_supply.NO_MED, "past the role: the medication checked")
 
     def test_settings_install_is_the_admins_alone(self):
         """Settings → Install (#991): the Admin page's groups, now on the Settings page every account opens, so their

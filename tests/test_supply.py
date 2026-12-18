@@ -849,7 +849,47 @@ class Routes(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()), (409, {"detail": stale.CHANGED}), "nell saved since")
         self.assertEqual(self.logged(), [{"change": "supply.usual"}, {"change": "supply.usual"}], "a refused save logs nothing")
 
-    WRITES = (("PUT", "", {"usual_days": 30, "was": ""}),)   # refill 4's writes (Task 4 adds the counts')
+    def test_a_count_noted_removed_and_noted_again(self):
+        r = self.call("eli", "POST", "/counts", json={"med": "fictorin", "day": "2026-12-10", "amount": 12, "unit": "tablets"})
+        self.assertEqual(r.status_code, 201, r.text)
+        (row,) = r.json()["supply"]
+        self.assertEqual(row["counts"], [{"day": "2026-12-10", "amount": 12.0, "unit": "tablets"}])
+        e = r.json()["estimate"]
+        self.assertEqual({k: e[k] for k in ("basis", "end", "days_left", "left", "low")},
+                         {"basis": "count", "end": "2026-12-16", "days_left": 6, "left": 12.0, "low": True})
+        r = self.call("eli", "POST", "/counts", json={"med": "fictorin", "day": "2026-12-11", "amount": 30, "unit": "tablets"})
+        self.assertEqual(r.status_code, 201, "a day's grace: the browser's zone may be ahead")
+        self.assertEqual((r.json()["estimate"]["basis"], r.json()["estimate"]["end"]), ("count", "2026-12-16"),
+                         "a count dated tomorrow isn't counted before then: today's still is")
+        r = self.call("eli", "POST", "/counts", json={"med": "fictorin", "day": "2026-12-12", "amount": 30, "unit": "tablets"})
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS["day_later"]}))
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        (row,) = med_supply.listing(db, self.pid)
+        r = self.call("nell", "DELETE", "/counts/1", json={"med": "fictorin", "was": row["rev"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["removed"], {"day": "2026-12-11", "amount": 30.0, "unit": "tablets"})
+        self.assertEqual(r.json()["estimate"]["basis"], "count")
+        stale_ = self.call("eli", "DELETE", "/counts/0", json={"med": "fictorin", "was": row["rev"]})
+        self.assertEqual((stale_.status_code, stale_.json()), (409, {"detail": stale.CHANGED}), "removed since: refused, no other count taken")
+        r = self.call("nell", "DELETE", "/counts/0", json={"med": "fictorin", "was": r.json()["supply"][0]["rev"]})
+        self.assertEqual((r.status_code, r.json()["removed"], r.json()["supply"][0]["counts"]),
+                         (200, {"day": "2026-12-10", "amount": 12.0, "unit": "tablets"}, []))
+        self.assertEqual((r.json()["estimate"]["basis"], r.json()["estimate"]["end"]), ("units", "2026-12-20"))
+        r = self.call("eli", "POST", "/counts", json={"med": "fictorin", **r.json()["removed"]})   # Undo: the count added again
+        self.assertEqual((r.status_code, r.json()["estimate"]["end"]), (201, "2026-12-16"))
+        was = r.json()["supply"][0]["rev"]
+        for i in ("1", "-1", "99"):
+            r = self.call("eli", "DELETE", f"/counts/{i}", json={"med": "fictorin", "was": was})
+            self.assertEqual((r.status_code, r.json()), (404, {"detail": med_supply.NO_COUNT}), i)
+        r = self.call("eli", "DELETE", "/counts/0", json={"med": "sampladol", "was": ""})
+        self.assertEqual((r.status_code, r.json()), (404, {"detail": med_supply.NO_COUNT}), "no row")
+        self.assertEqual(self.logged(), [{"change": "supply.count.add"}, {"change": "supply.count.delete"}, {"change": "supply.count.delete"},
+                                         {"change": "supply.count.add"}, {"change": "supply.count.add"}])
+
+    WRITES = (("PUT", "", {"usual_days": 30, "was": ""}),
+              ("POST", "/counts", {"day": "2026-12-10", "amount": 1, "unit": "tablets"}),
+              ("DELETE", "/counts/0", {"was": ""}))   # refill 4's writes
 
     def test_only_a_current_medication(self):
         for med in ("examplomab", "hidamol", "otherin", "nothing", "x" * 301):
