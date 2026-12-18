@@ -308,6 +308,8 @@ A test probe reads a tile's lab from its `data-lab`, never from its tip, which o
   new one is added there and to [docs/security-review.md](docs/security-review.md#who-can-reach-what), and its verdict
   in demo mode (`server/route_policy.py` `DEMO`: a viewer's read is ALLOW, a write a viewer can make READ_ONLY, admin,
   editor and owner routes HIDDEN); `tests/test_demo_mode.py` fails until it has one.
+  On the sharing port (#1339) a new route answers nowhere: `route_policy.SHARING` is deny by default, and a key added
+  there puts a route on the internet, so it needs the security review's sign-off.
 - **No outside requests.** Sanguity makes none and has no telemetry; a feature that needs one is opt-in, and goes
   through `server/net.py`: in the tests that guard the network (`tests/netguard.py`), a connection the app's code
   makes around it is refused, even to a test server.

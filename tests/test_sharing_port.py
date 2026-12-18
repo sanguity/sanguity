@@ -14,6 +14,10 @@
 - (sharing-port 2) With the sharing port's settings saved and in force, and an admin with a second factor signed in,
   the mark still serves nothing but those three: Settings' own routes and every page are the bare 404 (Configured).
   Step SHR adds share_links.internet and calendar_feeds.internet, 0 for every link and feed made before it (Schema).
+- (sharing-port 3) The listener (server/sharing.py) as python -m server serves it on SHARING_PORT: only those routes,
+  the share page's files and robots.txt answer, everything else the bare 404; no cookie in or out; only its trusted
+  proxies name a visitor's address; 120 requests a minute an address; its address stands in for the public ones in
+  the host and cross-site checks (Address, Listener, PeerAddress, PerAddress).
 
 Fictional data only.
 
