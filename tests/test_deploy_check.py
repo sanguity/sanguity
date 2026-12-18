@@ -91,6 +91,33 @@ class UnraidHardening(unittest.TestCase):
             self.assertTrue(self.fails(bad), f"passed: {bad}")
 
 
+class UnraidPlainText(unittest.TestCase):
+    """(#1757) The Unraid template's Overview and Requires are plain text: in CA's policy anything like an HTML tag
+    breaks them."""
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+        self.root = ET.parse(os.path.join(ROOT, "deploy", "unraid", "sanguity.xml")).getroot()
+
+    def fails(self, **texts):
+        root = copy.deepcopy(self.root)
+        for k, v in texts.items():
+            root.find(k).text = v
+        del self.check.failed[:], self.check.passed[:]
+        self.check.unraid_plain(root)
+        self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+        return list(self.check.failed)
+
+    def test_overview_and_requires_are_plain(self):
+        self.assertEqual(self.fails(), [])
+        self.assertTrue(self.fails(Overview="a <b>"))
+        self.assertTrue(self.fails(Requires="x > y"))
+        self.assertEqual(len(self.fails(Overview="a <b>", Requires="x > y")), 2)
+
+
 class UpdatePolicy(unittest.TestCase):
     """(#1598) docker/update.json: its shape, and that it names the release being released."""
     GOOD = {"release": "0.4.0", "one_click_from": "0.4.0", "manual_steps": False}

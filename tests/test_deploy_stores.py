@@ -6,10 +6,11 @@ Needs PyYAML, as deploy/stores.py does: check.yml's templates job runs this on t
 
   python3 tests/test_deploy_stores.py
 """
-import copy, importlib.util, os, unittest
+import copy, importlib.util, os, shutil, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORES = os.path.join(ROOT, "deploy", "stores.py")
+CHECK = os.path.join(ROOT, "deploy", "check.py")
 
 try:
     import yaml
@@ -43,6 +44,22 @@ class Base(unittest.TestCase):
         if not HAVE_YAML:
             self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
         self.s = stores()
+
+    def tree(self):
+        """A copy of what stores.py reads and writes (deploy/ and README.md; docs/, only read, linked), removed after."""
+        d = tempfile.mkdtemp(prefix="sanguity-stores-")
+        self.addCleanup(shutil.rmtree, d)
+        shutil.copytree(os.path.join(ROOT, "deploy"), os.path.join(d, "deploy"), ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(os.path.join(ROOT, "README.md"), d)
+        os.symlink(os.path.join(ROOT, "docs"), os.path.join(d, "docs"))
+        return d
+
+    def edit(self, root, file, change):
+        path = os.path.join(root, *file.split("/"))
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(change(text))
 
 
 class StoreFile(Base):
@@ -249,6 +266,56 @@ class TrueNAS(Base):
 
     def test_the_repos_truenas_files_say_it(self):
         self.assertEqual([p for p in self.s.check(ROOT) if "deploy/truenas/" in p], [])
+
+
+UNRAID = "deploy/unraid/sanguity.xml"
+FIRST_STEPS_UNRAID = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the "
+                      "container's log (Docker, Sanguity's icon, Logs), and in setup-code.txt in the Data folder. Keep a copy of "
+                      "the Encryption key folder somewhere other than the data and its backups: without it, the records can't be read.")
+OVERVIEW = ("Your medical records, insurance claims and wearable data on one private timeline, on your own server. Sanguity "
+            "brings together what your patient portals, insurers, phone and watch know about you: lab trends, visits, hospital "
+            "stays, medications, documents and what your care actually cost. Upload the exports you can download, type records "
+            "in, and let your phone send its readings. It runs on hardware you control, encrypts what it keeps, and talks to no "
+            "one you haven't connected.[br][br]Several people, one install: each person signs in with their own account, and "
+            "profiles can be shared as owner, editor or viewer.[br][br]Not medical advice: Sanguity shows what your records "
+            "say. It does not diagnose, interpret results or recommend treatment.[br][br]" + FIRST_STEPS_UNRAID)
+
+
+class Unraid(Base):
+    def setUp(self):
+        super().setUp()
+        self.store = self.s.load(ROOT)
+        self.fs = [f for f in self.s.fields(self.store, ROOT) if f.file == UNRAID]
+
+    def test_overview_requires_and_links(self):
+        got = {f.name: f.value for f in self.fs if f.where[0] != "xml-attr"}
+        self.assertEqual(len(OVERVIEW), 1077)
+        self.assertEqual(got, {
+            "Name": "Sanguity", "Overview": OVERVIEW, "Requires": FIRST_STEPS_UNRAID, "Category": "Productivity: Tools:",
+            "Icon": FILES + "docs/logo/sanguity-avatar.png", "Screenshot": SHOTS,
+            "Support": "https://github.com/sanguity/sanguity/issues", "Project": "https://github.com/sanguity/sanguity",
+            "Changes": "[b]See the changelog:[/b] https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md"})
+
+    def test_every_config_has_words_but_the_legacy_ones(self):
+        configs = {f.where[1]: f for f in self.fs if f.where[0] == "xml-attr"}
+        self.assertEqual(set(configs), {"8080", "8081", "8443", "RECEIVER_PORT", "/data", "/run/secrets/sanguity", "/backups",
+                                        "/watch", "/srv/records", "/config", "TZ", "PUID", "PGID", "SANGUITY_DEPLOYMENT"})
+        self.assertEqual(configs["PUID"].name, "Config PUID's Description")
+        self.assertEqual((configs["PUID"].value, configs["PUID"].source),
+                         ("The user the app runs as, who owns its files (99 = nobody).", "stores.unraid.descriptions.PUID"))
+        self.assertEqual((configs["8443"].value, configs["8443"].source), (self.store["ports"]["https"], "ports.https"))
+        self.assertEqual(configs["TZ"].source, "variables.TZ")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        self.assertEqual(self.s.UNRAID_OWN_WORDS, check.LEGACY)
+
+    def test_a_config_without_words_is_named(self):
+        tmp = self.tree()
+        self.edit(tmp, UNRAID, lambda t: t.replace("</Container>", '  <Config Name="N" Target="NEW_VAR" Default="" Mode="" '
+                  'Description="" Type="Variable" Display="always" Required="false" Mask="false"></Config>\n</Container>'))
+        self.assertIn("deploy/unraid/sanguity.xml: Config NEW_VAR's Description has no words in store.yaml (add variables: NEW_VAR)",
+                      self.s.check(tmp))
 
 
 if __name__ == "__main__":
