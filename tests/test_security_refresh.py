@@ -658,6 +658,7 @@ PLAIN = {
     "share_links": {"created_name", "token_hash", "revoked_name"}, "signin_failures": {"ip", "step"},
     "smart_clients": {"name", "vendor", "issuer", "client_id", "auth", "scopes", "discovery"},
     "sync_removed": {"what"}, "sync_skipped": {"ref_hash"}, "upload_files": {"name", "file"}, "uploads": {"state"},
+    "update_runs": {"run", "from_version", "to_version", "state", "stage", "backup", "message", "created_name"},   # (#1598) versions, a backup file's name, an account name, the updater's words cleaned: no health data
     "users": {"username", "pw_hash", "webauthn_handle"},
 }
 # settings kept in settings.value, not sealed: how things look and the install's sync rules, never a record

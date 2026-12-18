@@ -1722,6 +1722,39 @@ SCHEMA = [
            body TEXT NOT NULL, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
            created INTEGER NOT NULL, changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed_name TEXT, changed INTEGER);
        CREATE INDEX claim_appeals_profile ON claim_appeals(profile_id);""",
+    # version 69 (UPD, updater 2, #1598): one-click updates through the updater (server/updater.py): one row per update
+    # asked for, and how it went. Nothing here is health information (versions, a backup's file name, the asker's name,
+    # the updater's words, cleaned), so nothing is sealed. And backup_runs made again so its origin may be 'update': the
+    # backup an update makes first. Every row and id kept (steps run with foreign keys off).
+    """
+    CREATE TABLE update_runs(
+        id INTEGER PRIMARY KEY,
+        run TEXT NOT NULL UNIQUE,                 -- the mailbox request's id (a UUID)
+        from_version TEXT NOT NULL, to_version TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('requested', 'preparing', 'backing_up', 'applying', 'rolling_back',
+                                            'done', 'rolled_back', 'failed', 'cancelled', 'stuck')),
+        stage TEXT,                               -- in words, for the page
+        backup TEXT,                              -- the pre-update backup's file name in BACKUP_DIR
+        message TEXT,                             -- why it failed or rolled back (cleaned: no secrets, no environment)
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL, finished INTEGER);
+    CREATE TABLE backup_runs_upd(
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL CHECK(kind IN ('backup', 'check')),
+        origin TEXT NOT NULL CHECK(origin IN ('manual', 'schedule', 'update')),
+        state TEXT NOT NULL CHECK(state IN ('queued', 'running', 'done', 'failed')),
+        file TEXT, size INTEGER, stage TEXT, done INTEGER, total INTEGER, ok INTEGER, message TEXT, result TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,                -- the username then, "scheduled backup" or "updater"
+        created INTEGER NOT NULL, started INTEGER, finished INTEGER);
+    INSERT INTO backup_runs_upd(id, kind, origin, state, file, size, stage, done, total, ok, message, result, created_by,
+                                created_name, created, started, finished)
+        SELECT id, kind, origin, state, file, size, stage, done, total, ok, message, result, created_by, created_name,
+               created, started, finished FROM backup_runs;
+    DROP TABLE backup_runs;
+    ALTER TABLE backup_runs_upd RENAME TO backup_runs;
+    """,
 ]
 
 
