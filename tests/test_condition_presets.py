@@ -261,6 +261,15 @@ class ProblemList(unittest.TestCase):
                         ("Chronic myeloid leukemia, BCR/ABL-positive, in remission", []),
                         ("Acute myeloid leukemia in remission not requiring treatment", [])):
             self.assertEqual(self.ids(n), want, n)
+        for n in ("no longer in remission", "not currently in remission", "out of remission", "didn't achieve remission",
+                  "didn\u2019t achieve remission", "did not achieve remission", "hasn't achieved remission", "isn't in remission",
+                  "never had a remission", "failure to achieve remission", "unable to achieve remission", "not in clinical remission",
+                  "not in hematologic remission", "not in molecular remission", "came out of remission"):
+            self.assertEqual(self.ids("Acute myeloid leukemia, " + n), ["cancer-treatment"], f"{n}: not in remission, so not past")
+        for n in ("in complete hematologic remission", "in molecular remission", "in remission, no longer on treatment",
+                  "in remission, not achieved MRD negativity", "never been out of remission", "has not been out of remission since 2019",
+                  "remission: not achieved"):
+            self.assertEqual(self.ids("Acute myeloid leukemia " + n), [], f"{n}: past (the last is fewer offers, never a wrong one)")
         self.assertEqual(self.ids("Multiple myeloma in relapse"), ["multiple-myeloma"], "in relapse is current")
 
     def test_a_family_history_is_never_offered(self):

@@ -239,14 +239,25 @@ ICD10 = {"icd-10-cm", "icd-10", "http://hl7.org/fhir/sid/icd-10-cm", "http://hl7
          "2.16.840.1.113883.6.3", "urn:oid:2.16.840.1.113883.6.90", "urn:oid:2.16.840.1.113883.6.3"}
 SNOMED = {"snomed ct", "snomed", "http://snomed.info/sct", "2.16.840.1.113883.6.96", "urn:oid:2.16.840.1.113883.6.96"}
 FAMILY = re.compile(r"(?<![a-z0-9])(?:family history|fhx)(?![a-z0-9])")   # someone else's condition: never read
-# a negated remission, before the word ("not having achieved remission", "with failed remission") or after it
-# ("remission not yet achieved", "remission was not achieved"): the negation reaches remission only through remission's
-# own words, so "without complications in remission" and "in remission not requiring treatment" stay in remission
-NOT_YET = re.compile(r"(?<![a-z0-9])(?:(?:not|without|never|no|failed(?: to)?)"
-                     r"(?:\s+(?:yet|having|have|has|been|achieved?|achieving|attained|reached|in|a|complete|full|partial|or|sustained|early|to))*"
-                     r"\s+remission"
-                     r"|remission(?:\s+(?:was|has|had|is|been))*\s+(?:not|never)(?:\s+(?:yet|been))*\s+(?:achieved|attained|reached|obtained))"
+# a remission negated before the word ("not having achieved remission", "no longer in remission", "didn't achieve
+# remission"), after it ("remission not yet achieved"), or "out of remission": the negation reaches remission only
+# through remission's own words, never across punctuation, so "without complications in remission", "in remission not
+# requiring treatment" and "in remission, not achieved MRD" stay in remission; "never been out of remission" (group
+# "still") is a remission too
+_NEG = r"(?:not|without|never|no|failed(?: to)?|failure to|unable to|(?:did|does|has|have|had|is|was|were)n['\u2019]t)"
+_FILL = (r"(?:yet|having|have|has|had|been|achieved?|achieving|attained|reached|in|a|complete|full|partial|or|sustained|early|to"
+         r"|longer|currently|clinical|hematologic|haematologic|molecular)")
+NOT_YET = re.compile(rf"(?<![a-z0-9])(?:{_NEG}(?:\s+{_FILL})*\s+remission"
+                     r"|remission(?:\s+(?:was|has|had|is|been))*\s+(?:not|never)(?:\s+(?:yet|been))*\s+(?:achieved|attained|reached|obtained)"
+                     rf"|(?P<still>{_NEG}(?:\s+(?:been|gone|fallen|come|once|ever|yet|having|have|has|had))*\s+)?out\s+of\s+remission)"
                      r"(?![a-z0-9])")
+
+
+def _not_remission(m):
+    """NOT_YET's replacement: a negated remission says nothing; a negated "out of remission" is a remission."""
+    return "remission" if m.group("still") else " "
+
+
 PAST = re.compile(r"(?<![a-z0-9])(?:remission|history of|h/o|hx|resolved|status post|s/p)(?![a-z0-9])")
 ICD_FAMILY, ICD_PAST = ("Z80", "Z81", "Z82", "Z83", "Z84"), ("Z85", "Z86", "Z87", "Z92", "Z94", "Z98")
 # every ICD-10-CM code whose title says in remission (FY2026 and FY2027, checked against CDC's code files): the
@@ -329,7 +340,7 @@ def suggestions(doc, problems):
         state, text, icd, sct = str(p.get("status") or "").strip().lower(), p["name"].lower(), _icd(p), _sct(p)
         if state in ENDED or FAMILY.search(text) or icd.startswith(ICD_FAMILY):
             continue
-        past = "remission" in state or bool(PAST.search(NOT_YET.sub(" ", text))) or icd.startswith(ICD_PAST) or bool(_ICD_REMISSION.match(icd))
+        past = "remission" in state or bool(PAST.search(NOT_YET.sub(_not_remission, text))) or icd.startswith(ICD_PAST) or bool(_ICD_REMISSION.match(icd))
         for i in _by_code(doc, icd, sct, text) or _named(doc, text):
             i = by_id[i].get("after") if past else i
             if i:
