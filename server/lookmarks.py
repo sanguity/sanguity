@@ -3,7 +3,9 @@ listed (look.py), kept so it isn't asked again.
 
   date_ok          "The date is right": a record, or a day of an import's lab results, dated where none can be
                    (look.dates), said to be dated right. Nothing in the records changes: no date is moved.
-  not_same_visit   (needs-a-look 3) two visits said not to be the same one.
+  not_same_visit   (needs-a-look 3) two records of one appointment from two imports (look.same_visits) said not to
+                   be the same: one row, found by both records' keys in either order (target("event", a, b)), its
+                   other key sealed beside the first.
 
 Each row answers one thing, found by a keyed hash (security.pepper_mac, target()) of the key the records find it by: a
 record by the key its edits find it by (edits.key_of, "event": the same hash as its item's ref, look.ref("date", key)),
@@ -28,7 +30,7 @@ import json, re, secrets
 from . import crypto, db as dbm, security as sec
 
 KINDS = ("date_ok", "not_same_visit")
-OF = {"event": "date", "result": "date-pt"}   # what an answer finds its item by -> its hash's kind word (slice 3 adds "visit")
+OF = {"event": "date", "result": "date-pt"}   # what an answer finds its item by -> its hash's kind word (a pair: "event" with its other key, target())
 MOST = 2000                                   # results answered at once (edits.SIMILAR_MAX's number)
 KEY_MAX = 4000                                # export.KEY_MAX's (export imports this module, so not from there)
 TITLE_MAX = 300                               # what's kept of a title or an import's label (edits.TITLE_MAX's number)
