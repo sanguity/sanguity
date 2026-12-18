@@ -5621,6 +5621,23 @@ def appeals_costs_check(browser, base, cookies, check):
         check("…its first line opens the claim's drawer, “Office visit 2673 (fictional)”, with its Appeal section",
               js("document.getElementById('dtitle').textContent") == TITLES["A"] and sect and sect["head"] == "Appeal" and len(sect["items"]) == 1, sect)
         js("closeDrawer()")
+
+        # ---- 4. the Summary: the open appeals of the year's claims, and their amounts in question added up; the tiles, lines and cards as they were
+        js("summaryState.year = null; costState.view = 'summary'; renderCosts(); scrollTo(0, 0)")
+        pg.wait_for_function("!!document.getElementById('sumCard')", timeout=10000)
+        y = js("summaryYears()[1]")
+        want = [amt for d, amt in ((D(-25), 260), (D(-30), 200)) if y and y["start"] <= d <= y["end"]]
+        sum_line = js("document.getElementById('sumAppeals')?.textContent ?? null")
+        sum_rest = js("""y => [[...document.querySelectorAll('#sumCard .stats.four .tile')].map(t => [t.querySelector('.lbl').textContent, t.querySelector('.val').textContent]),
+            [['Your share of claims', usd(y.share)], ['You paid for care', usd(y.paid)], ['Not yet paid', usd(y.notPaid)], ['Insurance paid', usd(y.insurancePaid)]],
+            [...document.querySelectorAll('#sumLines .ov-row')].map(r => r.querySelector('.n').textContent),
+            [...document.querySelectorAll('#view-costs .card[id]:not(.card .card)')].map(c => c.id),
+            document.getElementById('sumAppeals')?.parentElement?.id ?? null]""", y)
+        check("…the Summary says “Open appeals: <n> · $<sum> in question” of the open appeals whose claim is in the year shown, in the year's card "
+              "after its four figures, which stay the server's; its lines and cards as they were",
+              (sum_line == f"Open appeals: {len(want)} · ${sum(want):,} in question" and sum_rest[4] == "sumCard" if want else sum_line is None)
+              and sum_rest[0] == sum_rest[1] and sum_rest[2] == ["Premiums paid", "Paid with an HSA", "Paid with an FSA"]
+              and sum_rest[3] == ["sumCard", "planCard", "sumMore"], [y and [y["start"], y["end"]], want, sum_line, sum_rest])
     finally:
         try:
             if made["imp"]:
