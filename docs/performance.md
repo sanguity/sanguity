@@ -188,9 +188,9 @@ after the commit before it, so its own gain is the difference from its left neig
   `util-app.js` (28.0 KB) has the rest, for the app's pages. Sign-in already painted before its scripts arrived, so
   this shows in its load event, 120 ms sooner, and in its 48.3 KB of scripts where it was 75.1 KB.
 - **defer.** Every page's scripts are deferred (`theme.js` aside, in the head), so a page paints once its
-  stylesheets are in. The Overview's ready, which needs every script, doesn't move; unthrottled, the records page
-  is ready as soon as before (`page_ready_ms`: the Overview 289 ms on both, every tab within 9%, the median of three
-  runs each).
+  stylesheets are in. The Overview's ready, which needs every script, moves by about 1.5% (6,705 → 6,805 ms), within
+  its budget; unthrottled, the records page is ready as soon as before (`page_ready_ms`: the Overview 289 ms on both,
+  every tab within 9%, the median of three runs each).
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
