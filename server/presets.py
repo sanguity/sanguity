@@ -239,11 +239,14 @@ ICD10 = {"icd-10-cm", "icd-10", "http://hl7.org/fhir/sid/icd-10-cm", "http://hl7
          "2.16.840.1.113883.6.3", "urn:oid:2.16.840.1.113883.6.90", "urn:oid:2.16.840.1.113883.6.3"}
 SNOMED = {"snomed ct", "snomed", "http://snomed.info/sct", "2.16.840.1.113883.6.96", "urn:oid:2.16.840.1.113883.6.96"}
 FAMILY = re.compile(r"(?<![a-z0-9])(?:family history|fhx)(?![a-z0-9])")   # someone else's condition: never read
-# a negated remission ("not having achieved remission", "with failed remission"): the negation reaches remission only
-# through remission's own words, so "without complications in remission" stays in remission
-NOT_YET = re.compile(r"(?<![a-z0-9])(?:not|without|never|no|failed(?: to)?)"
+# a negated remission, before the word ("not having achieved remission", "with failed remission") or after it
+# ("remission not yet achieved", "remission was not achieved"): the negation reaches remission only through remission's
+# own words, so "without complications in remission" and "in remission not requiring treatment" stay in remission
+NOT_YET = re.compile(r"(?<![a-z0-9])(?:(?:not|without|never|no|failed(?: to)?)"
                      r"(?:\s+(?:yet|having|have|has|been|achieved?|achieving|attained|reached|in|a|complete|full|partial|or|sustained|early|to))*"
-                     r"\s+remission(?![a-z0-9])")
+                     r"\s+remission"
+                     r"|remission(?:\s+(?:was|has|had|is|been))*\s+(?:not|never)(?:\s+(?:yet|been))*\s+(?:achieved|attained|reached|obtained))"
+                     r"(?![a-z0-9])")
 PAST = re.compile(r"(?<![a-z0-9])(?:remission|history of|h/o|hx|resolved|status post|s/p)(?![a-z0-9])")
 ICD_FAMILY, ICD_PAST = ("Z80", "Z81", "Z82", "Z83", "Z84"), ("Z85", "Z86", "Z87", "Z92", "Z94", "Z98")
 # every ICD-10-CM code whose title says in remission (FY2026 and FY2027, checked against CDC's code files): the
