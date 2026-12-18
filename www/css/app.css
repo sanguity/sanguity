@@ -3970,6 +3970,7 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .doc-cat>h4{margin:0 0 var(--sp-2)}
 .doc-cat>.btns{margin:0 0 var(--sp-2)}
 .doc-cat .doc-note{white-space:pre-line}
+.doc-cat .doc-ruled-line{display:block;overflow-wrap:anywhere}   /* (documents 4, #1402) "Set by a rule": a line each */
 .doc-cat .doc-filed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
 .doc-cat .doc-filed .btn{margin:0}
 .doc-cat .edit-form label{display:flex;flex-direction:column;gap:var(--sp-1);margin:var(--sp-2) 0;color:var(--ink2)}

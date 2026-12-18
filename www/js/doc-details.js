@@ -1,8 +1,10 @@
 /* Sanguity · a document's Details (documents 3, #1401): the part of a document's drawer, on any tab, that reads and
    edits its catalogue. What it shows is the record's "doc" (server/doccat.py annotate): its Kind (and, for a Key
    document, its legal kind), who it's From, its tags (the profile's own, DATA.docTags, each a chip in one of the
-   twelve colours, tokens.css --tag-N), a note, where the paper is Kept at, and whether it's Filed or still In the
-   Inbox (a document added by hand waits there until a person files it; one that came with an import has no such line).
+   twelve colours, tokens.css --tag-N), a note, where the paper is Kept at, what a document rule set on it and still
+   holds ("Set by a rule": "Kind, by the rule “…”", documents 4, #1402; the rule by its label, DATA.docRules), and whether
+   it's Filed or still In the Inbox (a document added by hand waits there until a person files it; one that came with an
+   import has no such line).
    Where each is kept: Title and Date are the corrections of the document's first record (server/edits.py, as the ⋯
    menu's Rename and Fix date are: changed everywhere, Undo in its Edited list); the rest its catalogue row, kept by a
    keyed hash of that record's key, so a re-pull keeps it. Any save files it.
@@ -51,6 +53,11 @@ function docDetailsPart(e, d) {
   if (tags.length) rows.push(["Tags", el("span", {class: "tag-chips"}, ...tags.map(docTagChip))]);
   if (doc.note) rows.push(["Note", el("span", {class: "doc-note", text: doc.note})]);
   if (doc.kept) rows.push(["Kept at", doc.kept]);
+  // (documents 4, #1402) what a rule set and still holds (the server sends only those, doccat.annotate), by its label
+  const ruleOf = rid => (DATA.docRules || []).find(r => r.id === rid);
+  const byRule = [["kind", "Kind"], ["from", "From"]].filter(([f]) => ruleOf(doc.ruled?.[f])).map(([f, w]) => `${w}, by the rule “${ruleOf(doc.ruled[f]).label}”`)
+    .concat(Object.entries(doc.ruled?.tags || {}).filter(([t, r]) => docTagOf(+t) && ruleOf(r)).map(([t, r]) => `Tag ${docTagOf(+t).name}, by the rule “${ruleOf(r).label}”`));
+  if (byRule.length) rows.push(["Set by a rule", el("span", {class: "doc-ruled"}, ...byRule.map(t => el("span", {class: "doc-ruled-line", text: t})))]);
   const sect = el("section", {class: "doc-cat", id: "docCat", "aria-labelledby": "docCatHead"}, el("h4", {id: "docCatHead", text: "Details"}));
   const dl = el("dl", {class: "kv"}, ...rows.flatMap(([k, v]) => [el("dt", {text: k}), el("dd", {}, v)]));
   // one save at a time, from the form or Mark filed; the records come back with it (afterEdit draws the drawer again)
