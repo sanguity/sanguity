@@ -873,8 +873,12 @@ class Visits(Profiles):
         flood = [ev(n, 1, key=f"a:{n}") for n in range(1, 301)]
         self.assertEqual(look.same_visits(data(*flood)), [])
         self.assertEqual(len(look.same_visits(data(*flood, ev(301, 2)))), 300)
+        # (review M3) and a second appointment after it, of another title: the ceiling stops there too
+        other = [ev(401, 1, title="Cardiology follow-up (fictional)"), ev(402, 2, title="Cardiology follow-up (fictional)")]
+        self.assertEqual(len(look.same_visits(data(*flood, ev(301, 2), ev(302, 2), *other))), 601)
         with mock.patch.object(look, "PAIRS_MOST", 50):   # weakened: the ceiling lowered to 50 (not 5,000) to need 600 pairs, not 5,001
             self.assertEqual(len(look.same_visits(data(*flood, ev(301, 2), ev(302, 2)))), 50)
+            self.assertEqual(len(look.same_visits(data(*flood, ev(301, 2), ev(302, 2), *other))), 50)
         # what isn't a record is passed over, never raised on
         self.assertEqual(look.same_visits({"events": [None, "x (fictional)", 3, {"k": "visit"}], "imports": None}), [])
         self.assertEqual(look.same_visits({}), [])
