@@ -1775,6 +1775,35 @@ class Backups(unittest.TestCase):
             (pid, uid["val"], uid["lee"]))]
         self.assertEqual(got, [(uid["val"], uid["val"], 7, None, -1, drafts["val"])], "val's draft hers, in the general prep; lee's gone")
 
+    def test_13s_a_restore_keeps_todays_internet_marks(self):   # sharing-port 2, #1339
+        """share_links and calendar_feeds are access (ACCESS_TABLES): a restore keeps today's rows, their internet mark
+        (step SHR) with them, whatever the backup's was."""
+        robin = self.uids["robin"]
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Sharing port (fictional)", owner_id=robin)
+        db.close()
+
+        def clean():
+            db = dbm.connect()
+            prof.delete_profile(db, pid)
+            db.close()
+        self.addCleanup(clean)
+        lid = self.robin.post(f"/api/profiles/{pid}/links", json={"sections": ["journal"], "hours": 168}, headers=H).json()["link"]["id"]
+        self.assertEqual(self.robin.post(f"/api/profiles/{pid}/calendar", json={"tz": "UTC"}, headers=H).status_code, 200)
+        db = dbm.connect()
+        db.execute("UPDATE share_links SET internet=1 WHERE id=?", (lid,))   # marked when the backup was made
+        db.close()
+        out = os.path.join(TMP, "made-shr")
+        self.addCleanup(shutil.rmtree, out, True)
+        path = backup.create(out)
+        db = dbm.connect()
+        db.execute("UPDATE share_links SET internet=0 WHERE id=?", (lid,))   # unmarked since
+        db.execute("UPDATE calendar_feeds SET internet=1 WHERE profile_id=? AND user_id=?", (pid, robin))   # marked since
+        db.close()
+        said, con = self.restore_into(os.path.join(TMP, "restored-shr"), path, today=True)
+        self.assertEqual(con.execute("SELECT internet FROM share_links WHERE id=?", (lid,)).fetchone(), (0,))
+        self.assertEqual(con.execute("SELECT internet FROM calendar_feeds WHERE profile_id=? AND user_id=?", (pid, robin)).fetchone(), (1,))
+
     def test_13g_a_restore_keeps_todays_activity_and_logs_itself(self):   # #1522
         """A restore that keeps today's access keeps the activity log's entries made since the backup (a viewer removed,
         the records opened, an account event), each with its actor, but not those of a profile made since (it isn't in
