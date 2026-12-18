@@ -366,7 +366,7 @@ no longer need.
 
   data.json          the records as they were imported ({len(included)} documents linked), hidden and merged ones too,
                      with the corrections made to them in Sanguity ("corrections": {len(fixes.get('edits') or [])} edits, {len(fixes.get('same') or [])} same-result
-                     decisions, {len(fixes.get('marks') or [])} Costs marks, {len(fixes.get('look') or [])} Waiting for you answers, {len(fixes.get('columns') or [])} spreadsheet column matches), the journal ("journal": {len(got.get('journal') or [])} entries),
+                     decisions, {len(fixes.get('marks') or [])} Costs marks, {lookmarks.answers(fixes.get('look'))} Waiting for you answers, {len(fixes.get('columns') or [])} spreadsheet column matches), the journal ("journal": {len(got.get('journal') or [])} entries),
                      the medication log ("doses": {len(got.get('doses') or [])} logged; a phone's are in watch/daily.json) and
                      the medication reminders ("reminders": {len(got.get('reminders') or [])}) and the medications of
                      your own and your changes to those of the records ("medEntries": {len(got.get('medEntries') or [])}),

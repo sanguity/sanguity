@@ -520,7 +520,7 @@ class Export(unittest.TestCase):
         self.assertEqual(len({x["value"]["batch"] for x in fixes["look"] if x["of"] == "result"}), 1, "the day's one answer")
         self.assertEqual([(x["headers"], x["columns"]) for x in fixes["columns"]], [self.COLUMNS_1671])
         self.assertNotIn("edits", [k for k, v in fixes.items() if v], "nothing else")
-        self.assertIn("3 Waiting for you answers, 1 spreadsheet column matches", " ".join(z.read("README.txt").decode().split()))
+        self.assertIn("2 Waiting for you answers, 1 spreadsheet column matches", " ".join(z.read("README.txt").decode().split()), "answers, not the rows of a day's results (review M1)")
         archive = os.path.join(TMP, "answered-1671.zip")
         with open(archive, "wb") as f:
             f.write(content)
