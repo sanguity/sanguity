@@ -19,7 +19,8 @@ from datetime import date, timedelta, datetime
 
 from . import clock, med_log, medications
 
-LEAD = 7            # days before the end that a count is running low (design §5.4; refill 3's setting overrides)
+LEAD = 7            # days before the end that a count is running low: meds.refillLead's default (settings.py)
+LEAD_SETTING = "meds.refillLead"   # the profile's days before (refill 3); estimate() reads it
 WINDOW = 400        # days: fills older than this before the latest kept one are left out of the chain
 MERGE_DAYS = 3      # a dispense and its claim, or two sources' copies of a fill, this many days apart are one fill
 ENDED_DAYS = 30     # an end more than this many days ago: the count ended (no fill in the records since)
@@ -331,7 +332,7 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown; an end
     beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
     doses: its doses logged ({t, status, amount, unit}, typed and the phone's); own: the person's own numbers for it
-    (refill 3: usual_days, usual_qty, counts, lead, remind, off), {} until then."""
+    (med_supply's, refill 3: usual_days, usual_qty, counts, lead, remind, off), or {}."""
     own = own if isinstance(own, dict) else {}
     lead = own.get("lead") if isinstance(own.get("lead"), int) and not isinstance(own.get("lead"), bool) and own["lead"] > 0 else lead
     out = {"key": m.get("key"), "name": m.get("name"), "basis": "none", "end": None, "days_left": None, "left": None, "unit": None,
@@ -373,15 +374,17 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
 
 # ---------------------------------------------------------------- a profile's
 
-def estimate(db, pid, today, meds=None, phone_doses=None, own=None):
+def estimate(db, pid, today, meds=None, phone_doses=None, own=None, lead=None):
     """{key: count()} for each of the profile's current medications (the served records' medications whose latest span
     is open, as med_reminders.current: so none stopped, none hidden), with its schedule lines (the served reminders),
     its doses logged (the served doses, and the phone's from the watch summary, as the records page reads them, by
-    their name's key) and the person's own numbers for it (own: {key: {...}}, refill 3). Inside a transaction the records
-    are put together afresh (records.assemble), as medications.of_records does. meds and phone_doses: given by a caller
-    that has them already. Refill 4's route, refill 6's feed and refill 7's notifications call it."""
+    their name's key) and the person's own numbers for it (own: {key: {...}}, else the records' "supply", med_supply,
+    refill 3); lead: the days before, else the profile's setting meds.refillLead (a medication's own still wins). Inside
+    a transaction the records are put together afresh (records.assemble), as medications.of_records does. meds,
+    phone_doses, own and lead: given by a caller that has them already. Refill 4's route, refill 6's feed and refill 7's
+    notifications call it."""
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-    from . import records, watch_store
+    from . import records, settings, watch_store
     if db.in_transaction:
         data = records.assemble(db, pid) or {}
     else:
@@ -395,7 +398,11 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None):
             phone_doses = med_log.phone_doses(watch, ZoneInfo(str(watch.get("tz") or "UTC")))
         except (OSError, ValueError, ZoneInfoNotFoundError):   # an unreadable watch file, or a zone this server doesn't know
             phone_doses = []
+    if own is None:   # (refill 3) the person's own numbers: the records' "supply", by key
+        own = {r["med"]: r for r in data.get("supply") or [] if isinstance(r, dict) and r.get("med")}
     own = own if isinstance(own, dict) else {}
+    if lead is None:   # (refill 3) the profile's days before, unless the caller has it
+        lead = settings.effective(db, pid, None)[LEAD_SETTING][0]
     lines, doses = data.get("reminders") or [], data.get("doses") or []
     out = {}
     for m in meds:
@@ -407,5 +414,5 @@ def estimate(db, pid, today, meds=None, phone_doses=None, own=None):
         key = m["key"]
         mine = [d for d in doses if isinstance(d, dict) and d.get("med") == key] \
             + [d for d in phone_doses if isinstance(d, dict) and medications.med_key(d.get("name")) == key]
-        out[key] = count(m, [r for r in lines if isinstance(r, dict) and r.get("med") == key], mine, today, own.get(key))
+        out[key] = count(m, [r for r in lines if isinstance(r, dict) and r.get("med") == key], mine, today, own.get(key), lead)
     return out
