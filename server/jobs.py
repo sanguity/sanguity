@@ -1666,9 +1666,13 @@ def _refuse_not_preview(db, pid, jid):
 
 
 def _remembered(db, pid):
-    """(#1164) What the profile last chose for each kind of payments file, {format key: choice}; {} for none."""
+    """(#1164) What the profile last chose for each kind of payments file, {format key: choice}; {} for none. A kind
+    whose importer names what it remembers (REMEMBERS) holds only those, however the setting was written: a QIF file's
+    dates are never read, nor a file of it ticked as all care, by a remembered answer (finance 5)."""
     from . import settings
-    return (settings.stored(db, "profile", pid).get("costs.paymentChoices") or {}) if pid else {}
+    had = (settings.stored(db, "profile", pid).get("costs.paymentChoices") or {}) if pid else {}
+    keys = {m.CHOOSES: m.REMEMBERS for m in registry.importers() if getattr(m, "CHOOSES", None) and getattr(m, "REMEMBERS", None) is not None}
+    return {k: {x: y for x, y in v.items() if x in keys[k]} if k in keys and isinstance(v, dict) else v for k, v in had.items()}
 
 
 def _payee_words(db, pid):

@@ -1384,6 +1384,17 @@ class Jobs(unittest.TestCase):
         self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200))
         self.assertEqual(self.remembered(), {"qif": {"categories": ["Medical"], "words": ["clinic", "lab"]}})
 
+    def test_1164_qif_reads_with_no_remembered_dates_or_files_even_written_by_hand(self):
+        """(finance 5) A QIF choice written into the setting by hand, holding what one is never remembered with (how
+        its dates read, a file ticked as all care): a card's download is read with its words alone, its unsettled rows
+        still not read and said so, never by a remembered answer."""
+        self.remember({"qif": {"dates": ["day first"], "whole": ["card-1164.qif"], "words": ["clinic", "lab"]}})
+        self.addCleanup(self.remember, None)
+        card = self.wait(self.start(self.qif(self.QIF_CARD, "card-1164.qif")), confirm=False)
+        self.addCleanup(self.discard, card["id"])
+        self.assertEqual(card["choice"]["applied"], {"words": ["clinic", "lab"]})
+        self.assertIn("Choose which under Change to read those rows.", " ".join(card["warnings"]))
+
     def test_1164_qif_an_overlapping_export_adds_only_whats_new(self):
         """A later Quicken export of the checking account (20 Jan to 3 Feb), its rows keyed by date, account, payee,
         amount and memo: the refund already here is found by its key, and only the 3 Feb visit is added."""
