@@ -1,6 +1,7 @@
 """(#1757) deploy/stores.py: the words, links and pictures every app store shows come from one file, deploy/store.yaml.
 store.yaml's own rules (every key there, plain one-line text, the placeholders, pictures that exist); setting a value
-in a YAML file or Unraid's XML in place, every other byte kept; and what each store's files must say.
+in a YAML file or Unraid's XML in place, every other byte kept; what each store's files must say; and the stores' files for a release (bundle), with a
+made-up digest.
 
 Needs PyYAML, as deploy/stores.py does: check.yml's templates job runs this on the system Python with Ubuntu's.
 

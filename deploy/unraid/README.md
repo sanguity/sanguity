@@ -61,7 +61,9 @@ Docker → Add Container, pick **Sanguity** under Template, check the paths and 
 2. CA reads templates from a GitHub repository that holds only templates. Either point CA at this repository's
    `deploy/unraid/` folder, if its maintainers accept a subfolder, or copy `sanguity.xml` to a templates
    repository of its own (e.g. `sanguity/unraid-templates`). Then update `<TemplateURL>`, which Unraid uses for
-   template updates, to the file's raw URL there.
+   template updates, to the file's raw URL there. The release's `store-files-X.Y.Z.tar.gz` (see
+   [`../README.md`](../README.md)) holds `unraid/`, that repository's layout: `LICENSE`, `ca_profile.xml` and
+   `templates/sanguity.xml`.
 3. Open a support thread for Sanguity in the Docker Containers section of the Unraid forums and set `<Support>`
    to it. CA expects one per application.
 4. Submit the repository to CA as its current policy describes (the "Community Applications" policies and

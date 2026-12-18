@@ -34,10 +34,11 @@ from the data folder and serves under it.
 
 1. Tag a release first (the image must exist), and make the GHCR package public (see [`../README.md`](../README.md)).
    Set the image tags and `x-casaos.version` to the release.
-2. Fork [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore) and copy `Sanguity/` to
-   `Apps/Sanguity/`. Add `icon.png`, `thumbnail.png` and `screenshot-1.png`… beside it, as the other apps do, and
-   point `icon`, `thumbnail` and `screenshot_link` at their `cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Sanguity/`
-   URLs. Their docs (`docs/specs/compose-and-x-casaos.md`, `docs/specs/assets-and-i18n.md`) give the sizes.
+2. Fork [IceWhaleTech/CasaOS-AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore) and copy `casaos/Sanguity/`
+   from the release's `store-files-X.Y.Z.tar.gz` (see [`../README.md`](../README.md)) to `Apps/Sanguity/`: the
+   compose file with the icon, thumbnail and screenshots beside it, as the other apps have them, already linked at
+   `cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Sanguity/`. Their docs
+   (`docs/specs/compose-and-x-casaos.md`, `docs/specs/assets-and-i18n.md`) give the sizes.
 3. Run their build locally: `./scripts/build_dist.sh`. Their PR checks run the same build, plus
    `.github/actions/validate-compose`: the top-level `name`, `x-casaos.id`, and `docker compose config -q`.
 4. Open a pull request there, as their `CONTRIBUTING.md` describes. Say it's a new app, what it does, and how you

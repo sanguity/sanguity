@@ -47,10 +47,10 @@ The owner does this, in their own words: nothing in this repository posts to tru
 
 1. Tag a release first (the image must exist), and make the GHCR package public (see [`../README.md`](../README.md)).
 2. Open an issue on [truenas/apps](https://github.com/truenas/apps) first, as their `CONTRIBUTIONS.md` asks; then
-   fork it and copy `sanguity/` to `ix-dev/community/sanguity/`.
-3. Set `app_version` in `app.yaml` and the tag in `ix_values.yaml` to the release, pinned by digest the way the
-   other apps are (`"1.2.0@sha256:..."`, from `docker buildx imagetools inspect ghcr.io/sanguity/sanguity:1.2.0`).
-   Keep `version` at `1.0.0`. `lib_version` and `lib_version_hash` are the newest library at the commit `check.yml`
+   fork it and copy `truenas/sanguity/` from the release's `store-files-X.Y.Z.tar.gz` (see
+   [`../README.md`](../README.md)) to `ix-dev/community/sanguity/`. Its image is already pinned by digest, the way the
+   other apps' are (`"1.2.0@sha256:..."`), and `app_version` is the release.
+3. Keep `version` at `1.0.0`. `lib_version` and `lib_version_hash` are the newest library at the commit `check.yml`
    pins; if their `library/hashes.yaml` has a newer one by then, bump both and the pin here first.
 4. In the fork (it needs Docker): `python3 .github/scripts/check_metadata.py --train community --app sanguity` finds
    nothing to change; `python3 .github/scripts/port_validation.py` finds no default taken (if one is, take the next

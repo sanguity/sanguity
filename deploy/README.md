@@ -39,6 +39,26 @@ description; the CasaOS app's `x-casaos` and each service's own. Change the word
 any field that isn't what `store.yaml` says, naming the file and the field. The services themselves (images, ports,
 folders, users) stay written by hand in each template, and `check.py` compares them with `compose.release.yaml`.
 
+## The release's store files: `store-files-X.Y.Z.tar.gz`
+
+Each release (not a prerelease) carries the stores' files, ready to copy: `store-files-X.Y.Z.tar.gz`, and beside it
+`image-digest.txt`, the image the release pushed (`ghcr.io/sanguity/sanguity:X.Y.Z@sha256:…`). Release.yml's `stores`
+job writes them from the tag with `python3 deploy/stores.py bundle --version X.Y.Z --digest sha256:… --out dist` and
+attaches them to the published release:
+
+- `truenas/sanguity/`: the TrueNAS app, its image pinned to that digest (`"X.Y.Z@sha256:…"`) as the catalog's apps
+  pin theirs. Nothing else differs from [`truenas/sanguity/`](truenas/sanguity/).
+- `unraid/`: the layout of a templates repository, which Community Applications reads: `templates/sanguity.xml` (this
+  template, on `latest`: Unraid compares the image's digest itself), `ca_profile.xml` (the repository's profile,
+  from `store.yaml`) and `LICENSE`.
+- `casaos/Sanguity/`: the CasaOS app with its icon, thumbnail and screenshots beside it, named as the AppStore's apps
+  name theirs (`icon`, `thumbnail`, `screenshot-1`…), and linked where the AppStore serves them: its own
+  `Apps/Sanguity/`, through jsDelivr. Its images stay on the version's tag: the AppStore's build pins each
+  architecture's digest itself.
+
+Nothing is sent to any store: each submission is made by hand, from these files (each folder's README says how). The
+`templates` job runs the same command on every pull request and before every release, with a made-up digest.
+
 ## Checks
 
 `python3 deploy/check.py` (run by the `templates` job in [`check.yml`](../.github/workflows/check.yml)):
