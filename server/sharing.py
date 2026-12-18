@@ -15,8 +15,9 @@ python -m server serves it on SHARING_PORT, for the internet. Outermost first:
 
 The settings are read once, as the server starts (restart settings). Imported once main is (python -m server, after
 the settings are started)."""
-import collections, ipaddress, logging, math, os, secrets, threading, time
+import collections, functools, ipaddress, logging, math, os, secrets, threading, time
 
+from starlette.requests import Request
 from starlette.responses import FileResponse, PlainTextResponse
 
 from . import demo_limits, https_guard, main, route_policy, routes_share_links, server_settings
@@ -123,11 +124,22 @@ class Only:
             if scope["type"] == "websocket":
                 await send({"type": "websocket.close", "code": 1008})
             return
-        scope = {**scope, route_policy.LISTENER: route_policy.SHARING_MODE}
+        scope = {**scope, route_policy.LISTENER: route_policy.SHARING_MODE,
+                 "headers": [(k, v) for k, v in scope.get("headers") or [] if k.lower() != b"cookie"]}
+
+        async def no_cookie(msg):
+            if msg["type"] == "http.response.start":
+                msg = {**msg, "headers": [(k, v) for k, v in msg.get("headers", ()) if k.lower() != b"set-cookie"]}
+            await send(msg)
+        path = scope["path"]
+        if wait := LIMIT.admit((scope.get("client") or ("?",))[0]):
+            return await refusal(path, 429, wait)(scope, receive, no_cookie)
+        if (refused := main.host_refused(Request(scope), [self.address], audit=False)) is not None:
+            return await refused(scope, receive, no_cookie)
         if (kind := self.kind(scope)) is None:
             log.debug("request %s (not served) 404", scope["method"][:16])
-            return await refusal(scope["path"])(scope, receive, send)
-        await self.answer(kind, scope, receive, send)
+            return await refusal(path)(scope, receive, no_cookie)
+        await https_guard.Limits(functools.partial(self.answer, kind))(scope, receive, no_cookie)
 
     def kind(self, scope):
         """What the request is here: "robots", "page", "api" (a route SHARING allows), or None: not served."""

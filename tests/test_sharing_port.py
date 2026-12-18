@@ -512,6 +512,63 @@ class Listener(unittest.TestCase):
                 self.assertNotIn("set-cookie", r.headers)
                 self.assertNotIn("strict-transport-security", r.headers, "plain HTTP: never HSTS")
 
+    def test_a_session_cookie_is_neither_read_nor_set(self):
+        cookie = dict(self.owner.cookies)
+        self.assertTrue(cookie)
+        self.same(self.client(cookies=cookie).get("/api/me"))
+        r = self.client(cookies=cookie).post("/api/share/view", json={"token": self.link}, headers=H)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("set-cookie", r.headers)
+        seen = []
+
+        async def behind(scope, receive, send):
+            seen.append(dict(scope["headers"]))
+            await PlainTextResponse("behind", headers={"Set-Cookie": "s=fictional; Path=/"})(scope, receive, send)
+        c = self.client(app=listener.Only(behind, main.app, "https://share.example.test"), cookies=cookie)
+        r = c.post("/api/share/view", json={"token": self.link}, headers=H)
+        self.assertEqual((r.status_code, r.headers.get("set-cookie")), (200, None))
+        self.assertNotIn(b"cookie", seen[-1])
+
+    def test_a_name_not_the_sharing_addresss_is_refused_unlogged(self):
+        for path in ("/share.html", "/robots.txt", "/api/share/view", "/login.html"):
+            with self.subTest(path=path), self.assertNoLogs("sanguity.security", logging.INFO):
+                r = self.c.get(path, headers={"Host": "rebind.example.net"})
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": main.HOST_REFUSED}), path)
+            self.assertEqual(r.headers["x-robots-tag"], "noindex, nofollow")
+        for host in ("share.example.test", "203.0.113.5", "sanguity:8444"):
+            self.assertEqual(self.c.get("/robots.txt", headers={"Host": host}).status_code, 200, host)
+        r = self.c.get("/robots.txt", headers={"Host": "share.example.test", "X-Forwarded-Host": "rebind.example.net"})
+        self.assertEqual(r.status_code, 200, "a forwarded name is dropped (Peer), never read")
+
+    def test_nginxs_caps_on_what_it_serves(self):
+        sent = {**H, "Content-Type": "application/json"}
+        r = self.c.post("/api/share/view", content=b"x" * 2048, headers=sent)
+        self.assertEqual((r.status_code, r.text), (413, "That's more than this address takes."))
+        self.assertEqual(r.headers["x-robots-tag"], "noindex, nofollow")
+        r = self.c.post("/api/share/view", content=(b"x" * 512 for _ in range(4)), headers=sent)
+        self.assertEqual(r.status_code, 413, "sent without its length: refused as it arrives")
+        r = self.c.request("GET", f"/api/profiles/{self.pid}/calendar.ics", params={"token": self.feed}, content=b"x" * 2048)
+        self.assertEqual(r.status_code, 413)
+        self.assertEqual(self.c.request("GET", "/share.html", content=b"x").status_code, 413, "a page takes nothing")
+        self.assertEqual(self.c.post("/api/share/view", json={"token": self.link}, headers=H).status_code, 200, "within them")
+
+    def test_each_address_gets_120_requests_a_minute(self):
+        self.assertEqual([self.c.get("/robots.txt").status_code for _ in range(119)], [200] * 119)   # (setUp's was the 1st)
+        for path in ("/robots.txt", "/share.html", "/login.html", "/api/share/view"):
+            r = self.c.get(path)
+            self.assertEqual((r.status_code, r.content), (429, b"Too many requests. Try again later.\n"), path)
+            self.assertTrue(1 <= int(r.headers["retry-after"]) <= 60, path)
+            self.assertEqual(r.headers["x-robots-tag"], "noindex, nofollow", path)
+        other = self.client(("198.51.100.50", 50000))
+        self.assertEqual(other.get("/robots.txt").status_code, 200, "another address: its own count")
+        for _ in range(10):
+            other.post("/api/share/view", json={"token": "w" * 43}, headers=H)
+        theirs = other.post("/api/share/view", json={"token": "w" * 43}, headers=H)   # the share route's own 429
+        mine = self.c.post("/api/share/view", json={"token": "w" * 43}, headers=H)     # the listener's
+        self.assertEqual((mine.status_code, mine.content), (theirs.status_code, theirs.content))
+        strip = lambda r: {k: v for k, v in r.headers.items() if k not in ("date", "retry-after")}   # noqa: E731
+        self.assertEqual(strip(mine), strip(theirs))
+
 
 class Marked(unittest.TestCase):
     """main.app with the sharing listener's mark: only the SHARING routes answer, everything else is the bare 404."""
