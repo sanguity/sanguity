@@ -1735,7 +1735,7 @@ SCHEMA = [
                                             'done', 'rolled_back', 'failed', 'cancelled', 'stuck')),
         stage TEXT,                               -- in words, for the page
         backup TEXT,                              -- the pre-update backup's file name in BACKUP_DIR
-        message TEXT,                             -- why it failed or rolled back (cleaned: no secrets, no environment)
+        message TEXT,                             -- why it failed or rolled back (cleaned: no control characters, no NAME= lines)
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
         created_name TEXT NOT NULL,
         created INTEGER NOT NULL, finished INTEGER);
