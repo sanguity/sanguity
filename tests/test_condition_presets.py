@@ -142,6 +142,8 @@ class Definitions(unittest.TestCase):
         self.assertEqual(ids("HIV pre-exposure prophylaxis (PrEP)"), ["hiv-prep"])
         self.assertEqual(ids("Familial hypercholesterolemia"), ["familial-hypercholesterolemia"])
         self.assertEqual(ids("End stage renal disease (ESRD)"), ["dialysis"])
+        self.assertEqual(ids("Alcohol-induced pseudo-Cushing's syndrome"), [])
+        self.assertEqual(ids("Pseudo Cushing syndrome"), [])
 
     def test_home_readings_and_summary_ticks_exist(self):
         for h, (label, tile, sec) in presets.HOME.items():
@@ -192,8 +194,8 @@ class Definitions(unittest.TestCase):
         self.assertEqual(by["immune-thrombocytopenia"]["synonyms"], ["ITP", "immune thrombocytopenia", "immune thrombocytopenic purpura",
                                                                      "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"], "no generic words (#1831)")
         codes = [k for c in DOC["conditions"] for k in c.get("icd10", [])]
-        for wide in ("C73", "C90.0", "D57", "D56", "I48", "E66", "C18", "Z79.01"):
-            self.assertNotIn(wide, codes, f"{wide} covers more than one preset's condition: its words decide")
+        for wide in ("C73", "C90.0", "D57", "D56", "I48", "E66", "C18", "Z79.01", "C83.0", "E04", "E27.4", "E24", "K51"):
+            self.assertNotIn(wide, codes, f"{wide} covers more than one preset's condition, or another condition: its words decide")
         self.assertFalse([c["id"] for c in DOC["conditions"] if (c.get("icd10") or c.get("snomed")) and (c["system"] == "medicines" or c["id"] == "cancer-treatment")])
         self.assertEqual({c["id"]: c["after"] for c in DOC["conditions"] if "after" in c},
                          {i: i for i in ("kidney-transplant", "multiple-myeloma", "prostate-cancer", "colorectal-cancer", "ovarian-cancer",
@@ -256,6 +258,14 @@ class ProblemList(unittest.TestCase):
         self.assertEqual(self.ids(I("Hypercholesterolemia (fictional words)", "E78.01")), ["familial-hypercholesterolemia"], "the longer code")
         self.assertEqual(self.ids(I("Low platelets", "D69.3")), ["immune-thrombocytopenia"])
         self.assertEqual(self.ids(I("Thrombocytopenia, unspecified", "D69.6")), [])
+        for p, want in ((I("Splenic marginal zone lymphoma", "C83.07"), ["cancer-treatment"]), (I("Thyroid nodule", "E04.1"), []),
+                        (I("Hypoaldosteronism", "E27.40"), []), (I("Hyporeninemic hypoaldosteronism", "E27.40"), []),
+                        (I("Adrenal hemorrhage", "E27.49"), []), (I("Nelson's syndrome", "E24.1"), []),
+                        (I("Alcohol-induced pseudo-Cushing's syndrome", "E24.4"), []), (I("Inflammatory polyp of colon", "K51.40"), []),
+                        (I("Gland problem (fictional words)", "E04.2"), ["thyroid-disease"]), (I("Gland problem (fictional words)", "E27.1"), ["adrenal-insufficiency"]),
+                        (I("Gland problem (fictional words)", "E24.0"), ["cushings-syndrome"]), (I("Bowel problem (fictional words)", "K51.90"), ["ulcerative-colitis"]),
+                        (I("Blood problem (fictional words)", "C91.10"), ["chronic-lymphocytic-leukemia"])):
+            self.assertEqual(self.ids(p), want, f"{p}: a code is listed only where every condition it covers (its inclusion terms, the index) is the preset's")
         self.assertEqual(self.ids(I("Thrombocytopenic disorder", "302215000", "SNOMED CT")), [])
         self.assertEqual(self.ids(I("Acute lymphoblastic leukemia", "C91.01")), [], "in remission by its code")
         self.assertEqual(self.ids(I("Acute lymphoblastic leukemia", "C91.00")), ["cancer-treatment"])
