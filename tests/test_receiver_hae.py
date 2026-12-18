@@ -468,6 +468,32 @@ class Upload(unittest.TestCase):
             self.assertIn("from 127.0.0.1", line)
             self.assertNotIn(word, line)
 
+    def test_a_bearer_upload_that_also_signs_is_read_strictly(self):   # #1701 (lead, 2026-12-18)
+        """A right bearer secret picks the profile, but a sender that also signs (X-Signature) has said it speaks the
+        Life Dashboard Protocol: its body is read strictly, as a signed one's. The same body with the bearer secret
+        alone is read as before."""
+        import contextlib, io
+        day = '"daily_totals":[{"date":"2024-03-09","steps":%s}]'
+        bad = {
+            "another major version": '{"protocol":"2.0","source":"health_connect",%s}' % (day % "10"),
+            "NaN": '{"source":"health_connect",%s}' % (day % "NaN"),
+            "a name twice": '{"source":"health_connect",%s,%s}' % (day % "10", day % "20"),
+        }
+        self.queued()
+        before = len(rx.raw_files("7"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            for what, text in bad.items():
+                b = text.encode()
+                sig = "sha256=" + hmac.new(b"fictional-second-profile-secret", b, hashlib.sha256).hexdigest()
+                with self.subTest(what, signs=True):
+                    self.assertEqual(self.post(b, Authorization="Bearer fictional-second-profile-secret", **{"X-Signature": sig}), 400)
+        self.assertEqual(len(rx.raw_files("7")), before, "nothing archived")
+        self.assertEqual(self.queued(), [], "nor folded in")
+        for what, text in bad.items():
+            with self.subTest(what, signs=False):
+                self.assertEqual(self.bearer_post(text.encode()), 200)
+        self.assertEqual(len(self.queued()), len(bad))
+
     def bearer_post(self, b):
         return self.post(b, Authorization="Bearer fictional-second-profile-secret")
 
