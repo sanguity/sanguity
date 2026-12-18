@@ -100,9 +100,10 @@ DEMO: dict[Route, Verdict] = {
     ("POST", "/api/me/notify/topic"): HIDDEN, ("POST", "/api/me/notify/test"): HIDDEN,
     ("DELETE", "/api/me/notify/renewed"): HIDDEN,
     # anyone signed in: the app's own tables and one's own settings, read (ALLOW); a new profile or a settings change
-    # READ_ONLY; upload limits (no uploads here), outside contact and the directory, and a connected source's return
-    # (an editor's) HIDDEN
+    # READ_ONLY; upload limits and the lab spreadsheet template (no uploads here, #1383), outside contact and the
+    # directory, and a connected source's return (an editor's) HIDDEN
     ("POST", "/api/profiles"): READ_ONLY, ("GET", "/api/uploads/limits"): HIDDEN, ("GET", "/api/lab-names"): ALLOW,
+    ("GET", "/api/import/templates/lab-results.csv"): HIDDEN,
     ("GET", "/api/lab-test-pages"): ALLOW, ("GET", "/api/diagnostic"): ALLOW,   # (#1118) the report: a read, nothing kept
     ("GET", "/api/explanations"): ALLOW,   # (#1520) the app's own text, the same for everyone
     ("GET", "/api/household"): ALLOW,   # (#1669) Household: the demo profile's today, read-only as every page

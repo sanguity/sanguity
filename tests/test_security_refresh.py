@@ -88,6 +88,7 @@ ROUTES = {
     # anyone signed in: nothing of anyone's records
     ("POST", "/api/profiles"): (USER, None), ("GET", "/api/uploads/limits"): (USER, None), ("GET", "/api/lab-names"): (USER, None),
     ("GET", "/api/lab-test-pages"): (USER, None),                     # "What is this test?" pages: the app's own table (#163)
+    ("GET", "/api/import/templates/lab-results.csv"): (USER, None),   # the lab spreadsheet template: the app's own file, nothing of anyone's (#1383)  # owner OK 2026-12-18
     ("GET", "/api/explanations"): (USER, None),   # what records mean: the app's own text (#1520)
     ("GET", "/api/household"): (USER, None),   # Household: today across the profiles one is on, only those (#1669)
     ("GET", "/api/settings/user"): (USER, None), ("PUT", "/api/settings/user/{key}"): (USER, None),
@@ -409,7 +410,7 @@ class Reach(unittest.TestCase):
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
                 "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory",
                 "/api/diagnostic?errors=1", "/api/settings/install/updates/oneclick", "/api/settings/install/updates/run"]),
-            (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/settings/user",
+            (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/import/templates/lab-results.csv", "/api/settings/user",
                 "/api/diagnostic", "/api/explanations", "/api/household"]),
         ]
         for rule, paths in table:

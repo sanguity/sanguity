@@ -1,6 +1,7 @@
 """Upload routes (issue #19): the import page sends a profile's files here, one request each.
 
   GET    /api/uploads/limits                              what an upload may hold
+  GET    /api/import/templates/lab-results.csv            the lab spreadsheet template (#1383)
   POST   /api/profiles/{pid}/uploads                      a new upload: {"id", "limits"}
   PUT    /api/profiles/{pid}/uploads/{id}/files?path=...  one file: the request body is the file, streamed to disk
   POST   /api/profiles/{pid}/uploads/{id}/finish          unpack zips, check, and mark it ready: {"files", "bytes"}
@@ -11,10 +12,11 @@ Owners and editors only. The bodies are raw (no multipart parser), so nginx lets
 other /api/ request stays under its 64 KB cap. Changes need the X-Sanguity header, as every API write does.
 """
 import anyio
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from . import activity, config, cycle_tracking, export, uploads
+from .importers import csv_labs
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -43,6 +45,13 @@ class _Body:
 @router.get("/api/uploads/limits")
 def upload_limits(s=Depends(user)):
     return uploads.limits()
+
+
+@router.get("/api/import/templates/lab-results.csv")
+def lab_template(s=Depends(user)):
+    """(#1383) The lab spreadsheet template (csv_labs.TEMPLATE) to download: the app's own file, nothing of anyone's."""
+    return Response(csv_labs.TEMPLATE.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="lab-results.csv"'})
 
 
 @router.post("/api/profiles/{pid}/uploads")

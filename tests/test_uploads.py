@@ -23,6 +23,8 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, crypto, db as dbm, export, jobs, main, profiles as prof, sync, uploads   # noqa: E402
+from server import route_policy   # noqa: E402
+from server.importers import csv_labs   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -396,6 +398,14 @@ class Uploads(unittest.TestCase):
         self.assertEqual(r.status_code, 413, r.text)
         self.assertIn("altogether", r.json()["detail"])
         self.assertEqual(self.c["edna"].get("/api/uploads/limits").json()["total_bytes"], 2500)
+
+    def test_the_lab_spreadsheet_template(self):   # #1383: offered when a spreadsheet is refused
+        for who in ("edna", "vera", "stan"):   # an editor, a viewer, an account the profile isn't shared with: anyone signed in
+            r = self.c[who].get("/api/import/templates/lab-results.csv")
+            self.assertEqual((r.status_code, r.content, r.headers["content-type"], r.headers["content-disposition"], r.headers["cache-control"]),
+                             (200, csv_labs.TEMPLATE.encode(), "text/csv; charset=utf-8", 'attachment; filename="lab-results.csv"', "no-store"), who)
+        self.assertEqual(TestClient(main.app).get("/api/import/templates/lab-results.csv").status_code, 401)
+        self.assertIs(route_policy.DEMO[("GET", "/api/import/templates/lab-results.csv")], route_policy.HIDDEN)   # no uploads in demo
 
     # ---- at rest, and the plaintext importers read
 
