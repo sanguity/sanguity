@@ -2184,6 +2184,94 @@ def settings_taken_check(browser, base, cookies, check, db_path):
     return errs
 
 
+def sharing_port_settings_check(browser, base, cookies, check):
+    """(#1339, sharing-port 2) Settings → Install → General → Sharing port, after Host. Its four rows each say Applies
+    after a restart: the port with its bounds and "off unless changed", the HTTPS a choice. A port without an address is
+    refused and kept as typed; with the address it's asked first ("change it"), saved for a restart, and after Later
+    focus is back on the port; Install's bar names both. Built-in certificate without built-in HTTPS's certificate is
+    refused. The server's note shows under the card's heading. axe in both themes, Tab in the rows' order, 320 px and
+    200% text. Puts everything back. Returns script errors."""
+    from server import server_settings as ss
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_cookies(cookies)
+    pg, errs, got, serious, fits = ctx.new_page(), [], {}, [], []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    note = ("The built-in certificate is for health.example.test, not share.example.test: browsers will warn on the sharing "
+            "address until it names share.example.test.")
+    real = ss.sharing_warning
+    try:
+        pg.goto(base + "/settings.html?profile=1#general")
+        pg.wait_for_selector("#rs-sharing-port", timeout=20000)
+        got["card"] = pg.evaluate("""(c => [c.id, c.previousElementSibling?.id, c.querySelector('h2').textContent, c.querySelector(':scope > p.hint').textContent,
+          [...c.querySelectorAll('.set label')].map(l => l.firstChild.textContent), [...c.querySelectorAll('.set .rs-tag')].length,
+          document.getElementById('rs-sharing-port-h').textContent,
+          [...document.querySelectorAll('#rs-sharing-tls option')].map(o => [o.value, o.textContent])])(document.getElementById('rs-sharing-port').closest('section'))""")
+        pg.fill("#rs-sharing-port", "8444")
+        got["dirty"] = pg.evaluate("document.getElementById('gen-sharing').getAttribute('data-dirty')")
+        pg.click("#setBar button:has-text('Save')")
+        pg.locator("#setBar .msg", has_text="Not saved").wait_for(timeout=10000)
+        got["refused"] = [pg.inner_text("#setBar .msg"), pg.input_value("#rs-sharing-port")]
+        serious += axe_check(pg, "Sharing port, a save refused")[0]
+        pg.fill("#rs-sharing-address", "https://share.example.test")
+        pg.click("#setBar button:has-text('Save')")
+        got["asked"] = answer_ask(pg, fill="change it")
+        got["restart"] = answer_ask(pg, yes=False)   # Later
+        pg.wait_for_selector("#rsRestart", timeout=10000)
+        got["saved"] = [pg.evaluate("document.activeElement.id"), pg.inner_text("#restartBar"),
+                        pg.evaluate("document.getElementById('rs-sharing-port-h').textContent")]
+        pg.select_option("#rs-sharing-tls", "builtin")
+        pg.click("#setBar button:has-text('Save')")
+        pg.locator("#setBar .msg", has_text="Built-in certificate").wait_for(timeout=10000)
+        got["tls"] = [pg.inner_text("#setBar .msg"), pg.input_value("#rs-sharing-tls")]
+        pg.select_option("#rs-sharing-tls", "off")   # (back as saved: nothing typed, so the reload isn't held)
+        ss.sharing_warning = lambda values: note   # (the server's words, set here; their cases are tests/test_server_settings.py's)
+        pg.reload()
+        pg.wait_for_selector("#gen-sharing .rs-box p.warn", timeout=20000)
+        got["note"] = pg.evaluate("(p => [p.textContent, p.nextElementSibling?.matches('.set')])(document.querySelector('#gen-sharing .rs-box p.warn'))")
+        serious += axe_check(pg, "Sharing port, light")[0]
+        pg.emulate_media(color_scheme="dark")
+        serious += axe_check(pg, "Sharing port, dark")[0]
+        pg.emulate_media(color_scheme="light")
+        pg.focus("#rs-sharing-port")
+        got["tabs"] = []
+        for _ in range(3):
+            pg.keyboard.press("Tab")
+            got["tabs"].append(pg.evaluate("document.activeElement.id"))
+        pg.set_viewport_size({"width": 320, "height": 800})
+        pg.wait_for_timeout(200)
+        fits += phone_fits(pg, "General with Sharing port, at 320 px")
+        pg.set_viewport_size({"width": 412, "height": 900})
+        pg.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = [s]; }", BIG_TEXT_CSS)
+        pg.wait_for_timeout(300)
+        fits += phone_fits(pg, "General with Sharing port, at 200% text")
+        fits += [f"at 200% text it scrolls sideways by {n} px" for n in [pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")] if n > 0]
+    except Exception as e:
+        got["stopped"] = stopped(e)
+    finally:
+        ss.sharing_warning = real
+        ss.change({n: None for n in ("SHARING_PORT", "SHARING_ADDRESS", "SHARING_TLS", "SHARING_TRUSTED_PROXIES")}, by="the browser check")
+        ctx.close()
+    ok = "stopped" not in got and not errs
+    check("General → Sharing port (#1339), after Host: its four rows, each Applies after a restart, the port from 1,024 to 65,535 "
+          "and off unless changed, its HTTPS Off or Built-in certificate", ok
+          and got["card"][:4] == ["gen-sharing", "gen-host", "Sharing port", "Lets share links and calendar feeds you choose open from the internet, without the rest of Sanguity."]
+          and got["card"][4] == ["Sharing port", "Sharing address", "Sharing port's HTTPS", "Sharing port's trusted proxies"] and got["card"][5] == 4
+          and "From 1,024 to 65,535; off unless changed." in got["card"][6] and got["card"][7] == [["off", "Off"], ["builtin", "Built-in certificate"]], [got, errs])
+    check("…a port without its address refused, kept as typed and counted as not saved; with the address it's asked first, saved "
+          "for a restart (Later: focus back on the port), and Install's bar names both", ok and got["dirty"] == "1"
+          and got["refused"][0].startswith("Not saved: The sharing port needs a sharing address") and got["refused"][1] == "8444"
+          and got["asked"][0] == "Change how the server is reached?" and "the sharing port answers anyone who can reach it" in got["asked"][1]
+          and got["restart"][0] == "Saved. Sharing port and Sharing address apply after a restart. Restart now?"
+          and got["saved"][0] == "rs-sharing-port" and got["saved"][1].startswith("2 changes wait for a restart: Sharing port and Sharing address.")
+          and "In force now: off; 8444 after a restart." in got["saved"][2], got)
+    check("…Built-in certificate without built-in HTTPS's certificate refused, the choice kept; the server's note under the "
+          "card's heading", ok and got["tls"][0].startswith("Not saved: The sharing port's Built-in certificate is built-in HTTPS's own")
+          and got["tls"][1] == "builtin" and got["note"] == [note, True], got)
+    check("…Tab goes port, address, HTTPS, trusted proxies; no serious axe finding (light, dark, a refusal shown); fits at 320 px and 200% text",
+          ok and got["tabs"] == ["rs-sharing-address", "rs-sharing-tls", "rs-sharing-trusted-proxies"] and not serious and not fits, [got.get("tabs"), serious, fits])
+    return errs
+
+
 def stale_error_check(browser, base, cookies, check, db_path):
     """(#1744) After a failed action, a later success is said alone: the status and alert lines (what a screen reader hears)
     and the page hold none of the old error. Accounts: a wrong fresh check, then the right one, then Remove; Costs: a
@@ -2493,7 +2581,7 @@ def install_moved_check(browser, base, cookies, check):
     install = ["General", "Accounts and sign-in", "Backups", "Logs and activity", "Connected sources (experimental)", "Outside connections", "About"]
     check("Install in order (#1153): General, Accounts and sign-in, Backups, Logs and activity, Connected sources (experimental), Outside "
           "connections, About; General keeps its install-wide setup alone", ok and got["install"][-7:] == install
-          and got["general"][2] == ["gen-instance", "gen-host", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], [got, errs])
+          and got["general"][2] == ["gen-instance", "gen-host", "gen-sharing", "gen-phone", "gen-notify", "gen-uploads", "gen-ocr", "gen-demo"], [got, errs])
     check("…Backups holds Folder and key after the backups; Logs and activity, Logging then Install activity; Connected sources its switch "
           "first, then Set up a source, the sync defaults and the Provider directory (they're on here); About is About alone",
           ok and got["backups"][2] == ["backups", "bk-files"] and got["logs"][2] == ["logging", "installLog"]
@@ -16068,6 +16156,8 @@ def main():
                   and got1121["again"] == "Restart the server now?"
                   and got1121["after"][:3] == [[1], 2048, False] and "waits for a restart" not in got1121["after"][3]
                   and got1121["after"][4] == "groupTitle", got1121)
+            errs1339 = sharing_port_settings_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
+            check("…nor on General → Sharing port (#1339)", not errs1339, errs1339)
             # General → This server (#1159): the server's name goes into the browser's title and the top bar at once; a
             # default for new people saved as it's picked; Logging offers the log level as a choice (#1173), and the outbound
             # proxy with its write-only password is on Outside connections (#1167)
@@ -47923,7 +48013,7 @@ def main():
             # no longer the only account: admin actions now wait for the admin's own second factor (issue #75)
             check("with a second account, the admin is asked for a second factor",
                   js("!document.getElementById('adminTf').hidden && document.getElementById('adminTools').hidden"))
-            check("…and every other part of Install the server now refuses says so", js("['gen-host', 'signin-rules', 'signin-provider', 'gen-phone', 'gen-notify', 'gen-uploads', 'gen-ocr', 'gen-demo', 'backups', 'bk-files', 'logging', 'installLog', "
+            check("…and every other part of Install the server now refuses says so", js("['gen-host', 'gen-sharing', 'signin-rules', 'signin-provider', 'gen-phone', 'gen-notify', 'gen-uploads', 'gen-ocr', 'gen-demo', 'backups', 'bk-files', 'logging', 'installLog', "
                                                                                     "'cs-switch', 'admin', 'sec-sync', 'directory', 'install-about'].every(id => document.querySelector('#' + id + ' .adm-gate'))"))   # (#1153)
             # (#1442) connected sources off: none of their parts gated or shown, and no Connected sources group in Install
             from server import db as db1442, settings as set1442
