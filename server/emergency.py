@@ -365,17 +365,26 @@ def _column(page, rows, x, top, bottom, folds=()):
 def _fit(page, parts, x, top, bottom, room, sizes, more, folds=()):
     """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, the longest
     parts show fewer lines ("and N more", counted, never cut silently), then the last parts none; (#1697) the sections of
-    one's own first, a line at a time down to none, before any other loses a line. -> lines left out"""
+    one's own first, at each size, a line at a time down to none, before the type gets smaller or any other part loses a
+    line (review I1: type made smaller to keep them crowded the medical sections). -> lines left out"""
+    own = [n for n, p in enumerate(parts) if p["id"] in ecard.CUSTOM]
     for size in sizes:
         blocks, shown = {}, [len(p["lines"]) for p in parts]
         fits = lambda: _column(None, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds) >= bottom   # noqa: E731
         if fits():
             break
-    own = [n for n, p in enumerate(parts) if p["id"] in ecard.CUSTOM]
-    for _ in range(sum(shown[n] for n in own)):   # (#1697) the sections of one's own give way first, down to none
-        if fits():
-            break
-        shown[max(reversed(own), key=lambda n: shown[n])] -= 1
+        if own:   # (#1697) the sections of one's own give way at this size: none of them first, to know whether they can
+            mine = [shown[n] for n in own]
+            for n in own:
+                shown[n] = 0
+            if fits():   # (then as few as need to, a line at a time)
+                for n, k in zip(own, mine):
+                    shown[n] = k
+                for _ in range(sum(mine)):
+                    if fits():
+                        break
+                    shown[max(reversed(own), key=lambda n: shown[n])] -= 1
+                break
     for _ in range(sum(shown)):   # (one line fewer each time: no more times than there are lines)
         if fits() or max(shown, default=0) <= 1:
             break

@@ -406,8 +406,9 @@ function ecImageLines(v, wallet, keep = {}) {
 /* a canvas the size of this screen in device pixels, upright: white on black, the lines in the lower two thirds (the
    clock and notifications have the top), in the largest type that fits, EC_MIN of the width at the least; the QR code
    of the lock-screen sections alone (view.qr.lockText), when the card has one for the lock screen, under them, dark on
-   a light square. When even that doesn't fit, the lines start higher (below the clock), then sections are cut short
-   ("and N more", the first line kept): the others first (the sections of one's own before any, #1697), then
+   a light square. The sections of one's own give way first at each size, down to their first line, before the type
+   gets smaller (#1697). When even that doesn't fit, the lines start higher (below the clock), then sections are cut
+   short ("and N more", the first line kept): the others first (the sections of one's own before any, #1697), then
    allergies, then contacts, then critical alerts, never
    below their first line (#1580); then the QR code is left off the image and the sections cut again in its room; then
    the type goes below EC_MIN, the largest that fits with the lines from below the clock: it never runs off the bottom.
@@ -440,11 +441,25 @@ function ecCanvas(v, wallet) {
   const lock = v.parts.filter(x => x.lock), count = id => (lock.find(x => x.id === id) || {lines: []}).lines.length;
   let keep = {}, s, top, laid;
   const lay = () => { laid = ecImageLines(v, wallet, keep).map(l => ({...l, rows: wrap(l.t, l.k, s)})); return height(laid, s); };
-  const fit = () => {   // the largest type down to EC_MIN that fits, the lines lower down while they can be
+  const last = () => s * 0.94 < W * EC_MIN;
+  const fitsAt = () => {   // at size s: the lines lower down while they can be; at the last size (EC_MIN) higher, up to below the clock
+    const h = lay();
+    if (h <= foot - H * 0.36) { top = H * 0.36; return true; }
+    if (last()) { top = Math.max(H * 0.12, foot - h); return h <= foot - H * 0.12; }
+    return false;
+  };
+  const fit = () => {   // the largest type down to EC_MIN that fits
+    for (s = W / 15; ; s *= 0.94) { if (fitsAt()) return true; if (last()) return false; }
+  };
+  // (#1697, review I1) fit(), but at each size the sections of one's own give way first, the last first, a line at a
+  // time down to their first (#1580), before the type gets smaller: type made smaller to keep them crowds the others
+  const mine = lock.map(x => x.id).filter(ecIsOwn).reverse();
+  const fitMine = () => {
     for (s = W / 15; ; s *= 0.94) {
-      const h = lay();
-      if (h <= foot - H * 0.36) { top = H * 0.36; return true; }
-      if (s * 0.94 < W * EC_MIN) { top = Math.max(H * 0.12, foot - h); return h <= foot - H * 0.12; }
+      for (const id of mine) delete keep[id];
+      if (fitsAt()) return true;
+      for (const id of mine) while ((keep[id] ?? count(id)) > 1) { keep[id] = (keep[id] ?? count(id)) - 1; if (fitsAt()) return true; }
+      if (last()) return false;
     }
   };
   const shrink = () => {   // (#1580) below EC_MIN: the largest type whose lines fit from below the clock
@@ -456,7 +471,7 @@ function ecCanvas(v, wallet) {
   const trim = id => { while (!fit() && (keep[id] ?? count(id)) > 1) keep[id] = (keep[id] ?? count(id)) - 1; };
   const ids = lock.map(x => x.id).reverse(), others = [...ids.filter(ecIsOwn), ...ids.filter(id => !ecIsOwn(id) && !["alerts", "allergies", "contacts"].includes(id))];   // (#1697) one's own cut first
   const cut = () => { for (const id of [...others, "allergies", "contacts", "alerts"]) trim(id); return fit(); };
-  if (!fit() && !cut() && q) { q = null; foot = H * 0.95; keep = {}; fit() || cut(); }
+  if (!fitMine() && !cut() && q) { q = null; foot = H * 0.95; keep = {}; fitMine() || cut(); }
   if (!fit()) shrink();   // (#1580) smaller type before any section's first line goes
   const tok = getComputedStyle(document.documentElement);   // white on black whatever the theme (tokens.css --lock-*)
   g.fillStyle = tok.getPropertyValue("--lock-bg").trim(); g.fillRect(0, 0, W, H);
