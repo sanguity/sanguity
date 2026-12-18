@@ -1642,6 +1642,54 @@ SCHEMA = [
                CAST(strftime('%s', 'now') AS INTEGER)
         FROM memberships m JOIN users u ON u.id = m.user_id JOIN profiles p ON p.id = m.profile_id;
     """,
+    # version 69 (LOOK-1, needs-a-look 2, #1671): Waiting for you's answers (look_marks: "the date is right"; needs-a-look
+    # 3's "not the same visit"), each found by a keyed hash of what it answers (a record's key, a lab result's point
+    # key), its words sealed for Your answers; a lab spreadsheet's matched columns (csv_maps, needs-a-look 7, #1383),
+    # found by a keyed hash of its header row evened out. And edits made again with 'result_day' in its action CHECK
+    # (needs-a-look 8), every row and id copied, its sqlite_sequence row carried over (DROP TABLE takes it) so no id is
+    # given again (#588).
+    """
+    CREATE TABLE look_marks(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('date_ok', 'not_same_visit')),
+        target TEXT NOT NULL,
+        value TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
+    CREATE UNIQUE INDEX look_marks_target ON look_marks(profile_id, kind, target);
+    CREATE TABLE csv_maps(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        lookup TEXT NOT NULL,
+        mapping TEXT NOT NULL,
+        import_id INTEGER,
+        used INTEGER NOT NULL DEFAULT 0,
+        created INTEGER NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL);
+    CREATE UNIQUE INDEX csv_maps_lookup ON csv_maps(profile_id, lookup);
+    CREATE TABLE edits_look1(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        target TEXT NOT NULL,
+        target_key TEXT NOT NULL,
+        action TEXT NOT NULL CHECK(action IN ('hide', 'rename', 'date', 'not_stay', 'merge', 'kind', 'kind_rule', 'result_day')),
+        other TEXT,
+        other_key TEXT,
+        value TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        at INTEGER NOT NULL);
+    INSERT INTO edits_look1(id, profile_id, target, target_key, action, other, other_key, value, created_by, at)
+        SELECT id, profile_id, target, target_key, action, other, other_key, value, created_by, at FROM edits;
+    INSERT INTO sqlite_sequence(name, seq) SELECT 'edits_look1', 0
+        WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='edits_look1')
+          AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name='edits');
+    UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name='edits'), 0))
+        WHERE name='edits_look1';
+    DROP TABLE edits;
+    ALTER TABLE edits_look1 RENAME TO edits;
+    CREATE INDEX edits_target ON edits(profile_id, target);
+    """,
 ]
 
 
