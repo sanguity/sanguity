@@ -630,10 +630,14 @@ DROPPED = "The update ended before it ran."
 
 def _ended_first(db, run, now):
     """(Review M4) The run ended: its backup before updating, or that backup's check, still queued won't run (only one
-    run is open at a time, so every queued row of origin update is its); one running finishes as any does."""
+    run is open at a time, so every queued row of origin update is its); one running finishes as any does. And its stage
+    no longer says it waits to take the backup back (re-review N4)."""
     _work.pop(run, None)
     db.execute("UPDATE backup_runs SET state='failed', message=?, finished=? WHERE origin='update' AND state='queued'",
                (DROPPED, now))
+    # (re-review N4) once it's ended, the words of the wait for the folder go: the stage back to the hand-over's
+    db.execute("UPDATE update_runs SET stage=CASE WHEN backup IS NULL THEN NULL ELSE ? || backup END "
+               "WHERE run=? AND stage=?", (HANDED.split("{")[0], run, CANT_WITHDRAW))
 
 
 _work = {}   # run -> the backup before updating, as it goes: {"since", "backup" (its backup_runs id), "check"}
