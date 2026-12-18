@@ -370,7 +370,7 @@ def sender(p):
         return IOS
     if not isinstance(s, str):
         return ""
-    s = " ".join("".join(" " if c.isspace() else c for c in s if c.isprintable() or c.isspace()).split())[:SENDER_MAX].strip()
+    s = " ".join("".join(c for c in s if c.isprintable() or c.isspace()).split())[:SENDER_MAX].strip()
     return "" if s in (IOS, *APP) else s
 
 
@@ -1208,8 +1208,9 @@ class Store:
     def _vitals_tables(self):
         """Health Auto Export's readings kept one by one, and the store's own migration: a database from before #180
         has samples without v3, a blood pressure reading's pulse (its readings there show, without one); one from before
-        Life Dashboard for iPhone, without app (which phone sent a sample: NULL for Android, IOS for an iPhone); one from
-        before #1701, without method (how an HRV is read, R28: rmssd, sdnn or unknown; NULL, by its app, in rows from before)."""
+        Life Dashboard for iPhone, without app (which phone sent a sample: NULL for Android, IOS for an iPhone, another
+        sender's own source since #1943); one from before #1701, without method (how an HRV is read, R28: rmssd, sdnn or
+        unknown; NULL, by its app, in rows from before)."""
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(samples)")}
         if "v3" not in cols:
             self.db.execute("ALTER TABLE samples ADD COLUMN v3 REAL")
