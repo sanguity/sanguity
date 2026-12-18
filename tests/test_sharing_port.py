@@ -269,7 +269,7 @@ class Configured(unittest.TestCase):
         c = TestClient(marked, cookies=dict(self.admin.cookies))
         before = server_settings.next_values()
         heads = {**H, "Origin": "http://testserver"}
-        with mock.patch.object(server_settings, "stop_soon") as stop:
+        with mock.patch.object(server_settings, "stop_soon") as stop:   # weakened: no real stop is scheduled; the call is asserted
             for r in route_policy.api_routes(main.app):
                 path = re.sub(r"\{[^}]+\}", "1", r.path)
                 for m in r.methods:
