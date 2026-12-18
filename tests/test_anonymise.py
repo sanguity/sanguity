@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import anonymise as A                  # noqa: E402
 from server import importers as reg    # noqa: E402
 from server.importers import payments_ofx as P   # noqa: E402
+from server.importers import payments_qif as Q   # noqa: E402
 
 FIX = os.path.join(ROOT, "tests", "fixtures", "importers")
 TOOL = os.path.join(ROOT, "tools", "anonymise.py")
@@ -42,6 +43,9 @@ OFX_LEAF = re.compile(r"<(NAME|ORG|ACCTID|BANKID|FITID|CHECKNUM|FID|INTU\.BID|IN
 OFX_DATE = re.compile(r"<(DT[A-Z]+)>([0-9]{8})")
 OFX_PAYEES = ["Maple Court", "Lakeside", "Harbor", "Northfield", "Example Employer", "Corner", "Café Rosé", "Sunrise",
               "Westside", "Streamflix", "Example Bank", "Example Card", "Lake Road", "Springfield", "fictional-user"]
+# The QIF files (#1164, finance 5): their account names' own words and numbers, payees, a check's number, memos, address
+QIF_WORDS = ["Everyday", "Rewards", "Maple Court", "Lakeside", "Harbor", "Northfield", "Corner", "Café Rosé", "Sunrise",
+             "Example Employer", "Springfield", "Example Index", "000123454471", "1042", "Copay", "Weekly shop", "January rent"]
 
 
 def ofx_payee_doc(rows, closed, bank="Example Savings"):
@@ -274,6 +278,41 @@ class Fixtures(unittest.TestCase):
                 for (_, a), (_, b) in zip(was, now):
                     self.assertEqual(date(int(b[:4]), int(b[4:6]), int(b[6:])),
                                      date(int(a[:4]), int(a[4:6]), int(a[6:])) + off)
+
+
+    def test_qif_files_read_the_same_without_account_names_numbers_or_payees(self):
+        """(#1164, finance 5) A QIF file from Quicken (cp1252, lists, an account list, a split, a check's address), a
+        bank or with decimal commas and day-first dates: the copy reads the same (its rows, its days moved by the run's
+        weeks, the same counts offered, the same payments with everything offered ticked, what is left out), its
+        headers and the way its dates are written kept, and none of its account names but their kind words, its
+        account or check numbers, payees, memos or addresses left. (The card whose dates could be read either way is
+        moved as month first, so its copy may settle them: the other Fixtures tests cover it.)"""
+        for case in ("quicken-categories", "bank-no-categories", "european-decimal-comma"):
+            src = os.path.join(FIX, "payments-qif", case)
+            dst, rep = self.out[("payments-qif", src)]
+            with self.subTest(case=case):
+                off = timedelta(days=rep["offset_days"])
+                first = [Q.parse(reg.files_in(d))["choices"] for d in (src, dst)]
+                self.assertEqual(first[1]["total"], first[0]["total"])
+                for end in ("from", "to"):
+                    self.assertEqual(first[1][end], (date.fromisoformat(first[0][end]) + off).isoformat())
+                self.assertEqual([(l["key"], [i["n"] for i in l["items"]]) for l in first[1]["lists"]],
+                                 [(l["key"], [i["n"] for i in l["items"]]) for l in first[0]["lists"]])
+                every = [{l["key"]: [i["name"] for i in l["items"]] for l in c["lists"]} for c in first]
+                read = [Q.parse(reg.files_in(d), choose=ch) for d, ch in zip((src, dst), every)]
+                pays = [r["data"]["outOfPocket"]["payments"] for r in read]
+                self.assertEqual(sorted((date.fromisoformat(p["d"]) + off, p["amount"]) for p in pays[0]),
+                                 sorted((date.fromisoformat(p["d"]), p["amount"]) for p in pays[1]))
+                self.assertEqual([read[1]["choice"][k] for k in ("read", "kept", "left_out")],
+                                 [read[0]["choice"][k] for k in ("read", "kept", "left_out")])
+                self.assertEqual(len(read[1]["warnings"]), len(read[0]["warnings"]))
+                self.assertEqual(rep["unknown_format"], [])
+                orig, copy = ("".join(t for _, t in texts(d)) for d in (src, dst))
+                self.assertEqual(re.findall(r"(?m)^!.*$", copy), re.findall(r"(?m)^!.*$", orig), "headers kept")
+                was, now = (re.findall(r"(?m)^D([0-9 ][0-9 /.'-]*)$", t) for t in (orig, copy))
+                self.assertEqual([re.sub(r"[0-9 ]", "", v) for v in now], [re.sub(r"[0-9 ]", "", v) for v in was], "written the way it was")
+                for word in QIF_WORDS:
+                    self.assertIsNone(re.search(rf"(?i)(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", copy), f"{word!r} is still in the copy")
 
 
 class Options(unittest.TestCase):
@@ -1578,6 +1617,46 @@ class Pieces(unittest.TestCase):
                 self.assertEqual(pays[0]["d"], self.moved(2026, 3, 3).isoformat())
         self.assertTrue(copy["download.ofx"].startswith("OFXHEADER:100\r\nDATA:OFXSGML\r\nNEWFILEUID:"))
         self.assertIn("\r\nText removed.\r\n", copy["download.ofx"])
+
+    def test_qif_what_the_fixtures_dont_hold(self):
+        """(#1164, finance 5) A QIF file named .txt with an HSA card's number in its account's name, a 1900s-style
+        padded date ("12/21' 7"), a check number, a person paid by Venmo with a note and a category naming them, and a
+        transfer to an account named for its owner: each is cleaned, and the copy is still QIF and reads."""
+        work = tempfile.mkdtemp(prefix="anonymise-qif-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        path = os.path.join(src, "export.txt")
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write("!Account\nNHSA Card 000099990921\nTCCard\n^\n!Type:CCard\n"
+                    "D12/21' 7\nT-25.00\nN4471\nPVENMO JANE QUILLFEATHER\nMfor robin\nLGifts:Jane Quillfeather\n^\n"
+                    "D 1/ 2'26\nT-30.00\nPROWAN & ELLIS DENTAL\nL[Quillfeather Savings]\n^\n")
+        any_text = os.path.join(src, "x.qif")
+        with open(any_text, "w", encoding="utf-8") as f:
+            f.write("Some notes, not QIF at all\n")
+        self.assertEqual((A.file_kind("export.txt", path), A.file_kind("x.qif", any_text)), ("qif", "qif"))
+        os.remove(any_text)
+        dst = os.path.join(work, "out")
+        rep = run(src, dst)
+        self.assertEqual((rep["left_out"], rep["unknown_format"]), ([], []))
+        out = os.path.join(dst, "export.txt")
+        with open(out, encoding="utf-8") as f:
+            copy = f.read()
+        for s in ("000099990921", "4471", "jane", "quillfeather", "robin", "rowan", "ellis"):
+            self.assertNotIn(s, copy.casefold())
+        self.assertRegex(copy, r"(?m)^NHSA Card [0-9]{12}$")
+        self.assertRegex(copy, r"(?m)^L\[[A-Z][a-z]+ Savings\]$")
+        days = re.findall(r"(?m)^D(.*)$", copy)
+        self.assertEqual(len(days), 2)
+        for v, (y, m, d) in zip(days, ((2007, 12, 21), (2026, 1, 2))):
+            with self.subTest(v=v):
+                got = re.fullmatch(r"\s*([0-9]{1,2})/\s*([0-9]{1,2})'\s*([0-9]{1,4})\s*", v)
+                self.assertIsNotNone(got, v)
+                year = int(got[3]) + (2000 if len(got[3]) <= 2 else 0)
+                self.assertEqual(date(year, int(got[1]), int(got[2])), self.moved(y, m, d))
+                self.assertEqual(re.sub(r"[0-9 ]", "", v), "/'")
+        self.assertEqual(Q.detect({"export.txt": out}), 0.98)
+        self.assertEqual(Q.parse({"export.txt": out})["choices"]["total"], 2)
 
     def test_ofx_payees_who_are_people_are_replaced_with_keep_organisations_too(self):
         """(#1164, review I1) A statement's payee who is a person, short or accented ("Zoë Ng", "BO LI", "JOHN Q

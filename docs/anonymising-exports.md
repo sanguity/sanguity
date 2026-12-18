@@ -86,8 +86,13 @@ kept; one that is an identifier too, as a check number is, is replaced as that i
 organisation's; account, routing, transaction and check numbers as identifiers (digits stay digits, and a card's
 `XXXX` mask stays), memos as notes, and every date moved, its time and zone kept. A digit, `#`, `&` or a long line
 doesn't make a payee a business: a check, transfer or Zelle line has those whoever is paid; nor does a word that is
-also a person's name (Cross, Blue, Senior, Family, St, Home). Other JSON, XML, CSV and text it cleans by the same
-general rules, and says so in the report.
+also a person's name (Cross, Blue, Senior, Family, St, Home). QIF files from Quicken, a bank's or card's website or
+another money app too: their headers and record ends kept, payees as in OFX, memos as notes, a check's address lines
+as an address, account names with their kind words kept (Checking, Savings, Card, Visa, HSA) and their other words and
+numbers replaced, the same in a transfer's `[account]`, check numbers as identifiers, categories as free text, and
+every date moved and written the way it was (`1/ 2'26` stays in that form). A file whose dates could be read month
+first or day first is moved as the run's other dates say, else month first, so the copy may no longer be ambiguous.
+Other JSON, XML, CSV and text it cleans by the same general rules, and says so in the report.
 
 ### People and organisations: how it finds them
 

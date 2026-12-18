@@ -6,8 +6,9 @@
 
 EXPORT is a file, a folder or a zip in the formats Sanguity's importers read, or close to them: C-CDA and other
 XML, FHIR JSON bundles, resources and NDJSON, Apple Health's export.xml and clinical-records, lab and claims CSV,
-insurers' claims JSON, Epic MyChart and CareSpace exports, bank and card statements in OFX or QFX. The copy keeps the
-folders, file and field names, codes, units, values and reference ranges, so it still imports, and changes:
+insurers' claims JSON, Epic MyChart and CareSpace exports, bank and card statements in OFX or QFX, and QIF files from
+money apps. The copy keeps the folders, file and field names, codes, units, values and reference ranges, so it still
+imports, and changes:
 
   - names of people (patients, relatives, clinicians), consistently: the same name gets the same made-up name;
   - names of clinics, hospitals, labs and insurers, keeping words such as "Clinic" or "Pharmacy" (unless
@@ -347,7 +348,7 @@ OTHER_DOC_EXT = {".tif", ".tiff", ".heic", ".heif", ".bmp", ".webp", ".doc", ".d
                  ".svg", ".eml", ".msg"}
 LOCATION_EXT = {".gpx", ".kml", ".kmz", ".geojson"}
 ARCHIVE_EXT = {".tar", ".gz", ".tgz", ".7z", ".rar", ".bz2", ".xz", ".zst"}
-RECORDS = {"xml", "json", "ndjson", "csv", "text", "ofx"}   # kinds that hold records the tool can clean
+RECORDS = {"xml", "json", "ndjson", "csv", "text", "ofx", "qif"}   # kinds that hold records the tool can clean
 
 
 def _pdf(text=PLACEHOLDER_TEXT):
@@ -2721,6 +2722,187 @@ def ofx_file(an, dst, text, enc, bom):
         write_text(dst, "".join(out), enc, bom)
 
 
+# ------------------------------------------------------------------ QIF files (#1164)
+# Quicken Interchange Format: lines of a field's letter and its value, records ended by "^", sections started by
+# header lines ("!Type:Bank", "!Account"). Each line is cleaned by its letter and its section, as the importer reads it
+# (server/importers/payments_qif.py); headers, record ends and blank lines are kept as written.
+
+# words of an account's name that say what kind it is, kept; its other words are replaced and its numbers made up
+QIF_KINDS = {"checking", "chequing", "savings", "saving", "card", "credit", "debit", "cash", "hsa", "fsa", "hra", "visa",
+             "mastercard", "amex", "discover", "joint", "personal", "account", "wallet", "money", "market",
+             "brokerage", "loan", "mortgage", "line", "current", "giro", "cd"}
+QIF_TRANSACTIONS = {"bank", "cash", "ccard", "otha", "othl", "invst", "memorized"}   # the rest are lists
+QIF_DATE = re.compile(r"(\s*)([0-9]{1,2})([/.-])(\s*)([0-9]{1,2})(\s*)(['/.-])(\s*)([0-9]{1,4})(\s*)")
+QIF_PIECE = re.compile(r"\d{4,}|[^\W\d_][^\W\d_'’]*")   # a number (in any script) or a word of an account's name
+QIF_AMOUNT = re.compile(r"[-+$0-9.,' ]*")
+QIF_CHECK = re.compile(r"[A-Za-z]{0,12}")   # a check number's word for what it is (ATM, EFT, Print, Buy)
+
+
+def qif_head(line):
+    """Whether a line is a QIF header, as the importer reads one: lower-cased, its whitespace out, it starts "!type",
+    "!option:" or "!clear:", or is "!account"."""
+    h = re.sub(r"\s+", "", line.lower())
+    return h.startswith(("!type", "!option:", "!clear:")) or h == "!account"
+
+
+def _qif_section(line, kind):
+    """The section a header line starts: a "!Type:" kind ("bank", "cat"...), "account", or the one it was in."""
+    h = re.sub(r"\s+", "", line.lower())
+    if h.startswith("!type"):
+        return h[5:].lstrip(":")
+    return "account" if h == "!account" else kind
+
+
+def qif_account(an, s):
+    """An account's name: its words that say its kind (QIF_KINDS: Checking, Savings, Card, Visa, HSA...) kept, every
+    other word replaced as a place's, and every run of 4 digits or more made up as a statement payee's number is
+    (_ofx_number), the same in an "!Account" record and in a transfer's "[account]"."""
+    if an.collecting:
+        for m in QIF_PIECE.finditer(s):
+            w = m.group()
+            if w[0].isdigit():
+                an.used_ids.add(w)   # so that no made-up number is one of them
+            elif _norm(w) not in QIF_KINDS and len(w) > 2:
+                an.place_tokens.add(_norm(w))   # sought in every text, as an address's words are
+        return s
+
+    def one(m):
+        w = m.group()
+        if w[0].isdigit():
+            return _ofx_number(an, w)
+        return w if _norm(w) in QIF_KINDS else _case_like(w, an._fake_word(_norm(w), "place"))
+    return QIF_PIECE.sub(one, s)
+
+
+def qif_category(an, s):
+    """A category: a transfer's "[account]" as an account's name (and a class after it as free text); otherwise each
+    level between ":" and the class after "/" as free text, so a name found elsewhere in the run is replaced."""
+    lead = s[:len(s) - len(s.lstrip())]
+    core = s[len(lead):]
+    if core.startswith("["):
+        inner, close, rest = core[1:].partition("]")
+        if not close:
+            return lead + "[" + qif_account(an, inner)
+        head, slash, cls = rest.partition("/")
+        return lead + "[" + qif_account(an, inner) + "]" + an.text(head, flag=False) + slash + an.text(cls, flag=False)
+    head, slash, cls = core.partition("/")
+    return lead + ":".join(an.text(x, flag=False) for x in head.split(":")) + slash + an.text(cls, flag=False)
+
+
+def _qif_number(an, spaces, digits, n):
+    """A date's number written as it was: with the spaces before it, in their combined width ("1/ 2'26"); else padded
+    with zeros as it was (an._pad)."""
+    return str(n).rjust(len(spaces) + len(digits)) if spaces else an._pad(digits, n)
+
+
+def _qif_year(ysep, y):
+    """A QIF date's year: after an apostrophe, one or two digits in the 2000s, or four as written; after a slash, dot
+    or dash, four as written or two by the importers' pivot (00-69 in the 2000s); else None."""
+    if len(y) == 4:
+        return int(y)
+    if ysep == "'" and len(y) <= 2:
+        return 2000 + int(y)
+    if len(y) == 2:
+        return 2000 + int(y) if int(y) < 70 else 1900 + int(y)
+    return None
+
+
+def qif_date(an, s, dayfirst):
+    """A QIF date ("1/ 2'26", "12/21' 7", "02.03.2026", "04/01/2026") moved by the run's weeks and written the way it
+    was: its numbers in their places (the day where the file writes the day: a number over 12 says which, else
+    `dayfirst`), their padding, its separators and apostrophe, and its year's digits; a moved apostrophe year before
+    2000 is written as Quicken writes the 1900s, "/" and two digits. Anything else as a date or as free text."""
+    m = QIF_DATE.fullmatch(s)
+    year = _qif_year(m[7], m[9]) if m else None
+    if year is not None:
+        lead, a, sep, sp_b, b, mid, ysep, sp_y, y, trail = m.groups()
+        ai, bi = int(a), int(b)
+        first = ai > 12 or (bi <= 12 and bool(dayfirst))   # the first number is the day
+        new = an._move(year, bi if first else ai, ai if first else bi)
+        if new is not None:
+            ny, nmo, nd = new
+            x, z = (nd, nmo) if first else (nmo, nd)
+            if ysep == "'" and len(y) <= 2 and ny < 2000:
+                ysep, ytext = "/", f"{ny % 100:02d}".rjust(len(sp_y) + len(y))
+            elif len(y) == 4:
+                ytext = sp_y + f"{ny:04d}"
+            else:
+                ytext = _qif_number(an, sp_y, y, ny % 100) if sp_y or len(y) == 1 else f"{ny % 100:02d}"
+            return _qif_number(an, lead, a, x) + sep + _qif_number(an, sp_b, b, z) + mid + ysep + ytext + trail
+    return an.date_value(s) or an.text(s, flag=False)
+
+
+def _qif_dayfirst(an, lines):
+    """Whether the file's transaction dates are written day first: by its dates (dayfirst_of), else the run's."""
+    kind, values = None, []
+    for line in lines:
+        core = line.strip()
+        if core.startswith("!"):
+            kind = _qif_section(core, kind)
+        elif kind in QIF_TRANSACTIONS and core[:1] == "D" and (m := QIF_DATE.fullmatch(core[1:])):
+            values.append(f"{m[2]}{m[3]}{m[5]}{m[3]}{m[9]}")
+    found = dayfirst_of(values)
+    return an.dayfirst if found is None else found
+
+
+def _qif_value(an, kind, code, v, dayfirst):
+    """One field's value cleaned by its letter and its section."""
+    if kind == "account":
+        if code == "N":
+            return qif_account(an, v)
+        if code == "D":
+            return an.note(v, "a QIF account's description")
+        if code == "/":
+            return qif_date(an, v, dayfirst)
+        return v if code in "TL$" else an.text(v, flag=False)   # its type, credit limit and balance
+    if kind not in QIF_TRANSACTIONS:   # a list: categories, classes, tags, securities...
+        if code == "N":
+            return an.text(v, flag=False)
+        return an.note(v, "a QIF list's description") if code == "D" else v
+    if code == "D":
+        return qif_date(an, v, dayfirst)
+    if code == "P":
+        return ofx_payee(an, v)
+    if code in "ME":
+        return an.note(v, "a QIF memo")
+    if code == "A":
+        return an.address_text(v)
+    if code == "N":   # a check's number, or what kind of payment it was
+        if re.search(r"\d{4}", v):
+            return an.ident(v, kind="account")
+        return v if QIF_CHECK.fullmatch(v.strip()) else an.text(v, flag=False)
+    if code in "LS":
+        return qif_category(an, v)
+    if code in "TU$%QIO":
+        return v if QIF_AMOUNT.fullmatch(v) else an.text(v, flag=False)
+    return v if code == "C" else an.text(v, flag=False)
+
+
+def qif_file(an, dst, text, enc, bom):
+    """A QIF file, a line at a time: header lines ("!..."), record ends ("^") and blank lines kept as written; a line
+    above the first header cleaned as a note; each field by its letter and section (_qif_value): payees as in OFX,
+    memos as notes, an address, account names, check numbers, categories, and dates moved and written the way they
+    were (in the order the file's dates show, else the run's); amounts and cleared marks kept."""
+    lines = text.splitlines(keepends=True)
+    dayfirst, kind, out = _qif_dayfirst(an, lines), None, []
+    for line in lines:
+        body = line.rstrip("\r\n")
+        end = line[len(body):]
+        core = body.lstrip()
+        lead = body[:len(body) - len(core)]
+        if not core.strip() or core[0] == "^":
+            out.append(line)
+        elif core[0] == "!":
+            kind = _qif_section(core, kind)
+            out.append(line)
+        elif kind is None:
+            out.append(lead + an.note(core, "a line above a QIF file's first header") + end)
+        else:
+            out.append(lead + core[0] + _qif_value(an, kind, core[0].upper(), core[1:], dayfirst) + end)
+    if not an.collecting:
+        write_text(dst, "".join(out), enc, bom)
+
+
 # ------------------------------------------------------------------ files and folders
 
 def file_kind(rel, path):
@@ -2730,6 +2912,8 @@ def file_kind(rel, path):
         return "junk"
     if ext == ".zip":
         return "zip" if zipfile.is_zipfile(path) else "unknown"
+    if ext == ".qif":
+        return "qif"
     if ext in XML_EXT:
         return "xml"
     if ext in JSON_EXT:
@@ -2755,6 +2939,8 @@ def file_kind(rel, path):
     if b"\0" in head:
         return "unknown"
     stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if qif_head(stripped.split(b"\n", 1)[0].decode("utf-8", "replace")):
+        return "qif"   # a QIF file of payments, whatever its name (#1164)
     ofx = ext in OFX_EXT or stripped.startswith((b"OFXHEADER:", b"<OFX>"))
     if ofx and not stripped.startswith((b"<?xml", b"<?OFX")):
         return "ofx"   # an OFX 1 (SGML) bank or card statement; OFX 2 is XML
@@ -2885,6 +3071,9 @@ class Run:
         elif kind == "ofx":
             text, enc, bom, _ = read_text(path)
             ofx_file(an, dst, text, enc, bom)
+        elif kind == "qif":
+            text, enc, bom, _ = read_text(path)
+            qif_file(an, dst, text, enc, bom)
         elif kind in ("csv", "text"):
             text, enc, bom, newline = read_text(path)
             delim = "\t" if rel.lower().endswith((".tsv", ".tab")) else sniff_delimiter(text)
