@@ -95,14 +95,11 @@ KNOWN_MISSING = {
     "1518-0",
     "1558-6",
     "16128-1",
-    "1751-7",
     "17849-1",
     "1798-8",
     "1834-1",
     "1884-6",
-    "1920-8",
     "1952-1",
-    "1975-2",
     "1988-5",
     "2039-6",
     "20447-9",
@@ -134,7 +131,6 @@ KNOWN_MISSING = {
     "2828-2",
     "2842-3",
     "2857-1",
-    "2885-2",
     "2889-4",
     "2890-2",
     "2915-7",
@@ -184,7 +180,6 @@ KNOWN_MISSING = {
     "62292-8",
     "6301-6",
     "6687-8",
-    "6768-6",
     "6874-2",
     "69380-4",
     "6948-4",
@@ -201,7 +196,7 @@ KNOWN_MISSING = {
     "D-Dimer",
     "Squamous Epithelial Cells, UA",
 }
-KNOWN_MISSING_DEMO = {"AST", "Total Bilirubin"}
+KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
                         "Viral load", "Hepatitis", "Urine"}      # slice 8
 KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"}   # slice 7
