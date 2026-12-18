@@ -885,8 +885,10 @@ too. With none set, every name works, as before.
   lithium or warfarin, and more, #187) to preview and fill in the key labs and home readings commonly followed for them,
   as a published guideline lists them (named and linked), and if you like a Labs view per condition and the visit
   summary's ticks. Filled in once, then yours to change; Discard and Reset to defaults undo it. Labs with no
-  results here are named, never suggested; a child's profile leaves adult measures out. A condition the problem list
-  names is offered (never from allergies). [docs/condition-presets.md](docs/condition-presets.md) lists them by body system,
+  results here are named, never suggested; a child's profile leaves adult measures out. The conditions the problem
+  list names are ticked at the top of the picker, by their codes first and the most specific each (never from
+  allergies or a family history; one in remission or a history of one only where a preset is for after it, #1831).
+  [docs/condition-presets.md](docs/condition-presets.md) lists them by body system,
   the ones left out and why, and how to add one.
 - **Units:** each person picks, for themself, mg/dL or mmol/L for lab tests, lb or kg, °F or °C, and cm or feet and
   inches for heights (**Settings → You → Display → Units**). A value is converted only when the conversion is exact for that test (`server/units.py` lists them:

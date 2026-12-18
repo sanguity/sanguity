@@ -19,9 +19,13 @@ picker.
 - **Add to my tiles** puts the preset's labs after the person's own; **Replace my tiles** uses only the preset's.
   Several conditions are interleaved by rank (each condition's first lab, then each one's second, ...), without
   repeats, and at most 12 tiles come from a preset. Only labs with results in the profile get a tile.
-- **The problem list's suggestion:** a current problem (never an allergy, and not one marked resolved or inactive)
-  that names a condition, by its name or a synonym as a whole word, is offered above the picker. Nothing is applied
-  until the person chooses it and fills it in.
+- **The problem list's conditions** (#1831): a current problem (never an allergy, a family history, or one marked
+  resolved or inactive) is read by its ICD-10 or SNOMED CT code first (`icd10`, `snomed`), else by its name: the
+  condition whose name or synonym it says as a whole word, the most specific only ("chronic lymphocytic leukemia" is
+  CLL, not also "Cancer, during treatment"). A problem in remission, a history of one, resolved or status post (its
+  words, its status or its code) gets the condition's `after` preset, or nothing. The conditions found are ticked at
+  the top of the picker under "From the problem list", each with the problem it came from; nothing is filled in until
+  Fill these in.
 - **Children:** on a profile whose birth date (About this person) makes it under 18, a lab marked `"adult": true` is
   left out, and the preview says so.
 
@@ -58,6 +62,16 @@ picker.
   (optional: problems that contain a synonym but aren't this condition, like "pulmonary hypertension"), `sources`
   (one or more published guidelines: publisher, title, year and an `https://` address), `labs` (LOINC codes, most
   important first), `home` (some of `bp`, `glucose`, `temp`, `oxygen`, `weight`) and `reviewed`.
+- **`icd10` and `snomed`** (optional, #1831): the codes a problem list's entry is read by before its words, listed
+  only where a code means exactly this condition, and each code one condition's. `icd10` holds ICD-10-CM codes or
+  categories as published (`E11`, `E78.01`); a problem's code matches the longest one listed (dots aside), so
+  `E78.01` is familial hypercholesterolemia's though `E78.0` is high cholesterol's. A code that covers more than the
+  condition is left out and its words decide: `C73` (every thyroid cancer, medullary too) and `D57` (sickle cell trait
+  too) aren't listed. `snomed` holds SNOMED CT concept ids, matched exactly (a code says nothing of its place in the
+  hierarchy). A condition's `except` words in a problem's name still rule it out.
+- **`after`** (optional, #1831): the id of the preset a problem gets once it's past (in remission, a history of one,
+  resolved or status post): this condition's own, or another's. Without `after`, such a problem is offered nothing,
+  so a cancer in remission never gets "Cancer, during treatment".
 - **Matching a profile's labs:** a series matches a lab by its LOINC code, else by `lab-aliases.json`'s name for that
   code, else by any spelling of it (case aside). When several series match, the one with the most results is used.
 
@@ -108,7 +122,8 @@ source lists a standing set of labs to follow. A contributor with a source that 
   markers; follow-up is mammograms and examination. During treatment, "Cancer, during treatment" covers it.
 - **Lymphomas, after treatment:** followed by scans and examination; during treatment, "Cancer, during treatment".
 - **Cancer survivorship in general:** what's followed depends on the cancer and its treatment; the cancers whose
-  follow-up is a lab (PSA, CEA, CA-125, AFP, thyroglobulin, myeloma's M-protein) have their own.
+  follow-up is a lab (PSA, CEA, CA-125, AFP, thyroglobulin, myeloma's M-protein) have their own (their `after` is their
+  own, so a problem in remission or a history of one is offered it, #1831).
 - **Psoriatic arthritis, ankylosing spondylitis:** followed by joints, skin, spine and questionnaires; their medicines'
   blood tests are in "On methotrexate or another DMARD".
 - **COPD, asthma, cystic fibrosis:** followed by lung function, symptoms and (for cystic fibrosis) sputum cultures; the
@@ -133,12 +148,16 @@ source lists a standing set of labs to follow. A contributor with a source that 
 2. Add the condition to `conditions`, its labs in the guideline's order of importance as best it says, by LOINC code.
    Look each code up at [loinc.org](https://loinc.org/search/); for a code `lab-aliases.json` doesn't know, add it to
    the file's `labs` with its common name and the spellings labs print. Mark a lab `"adult": true` when it's meant
-   for adults only (an adult eGFR equation, say).
+   for adults only (an adult eGFR equation, say). List its codes where one names exactly the condition: ICD-10-CM
+   codes or categories ([icd10cmtool.cdc.gov](https://icd10cmtool.cdc.gov/)), SNOMED CT concept ids
+   ([browser.ihtsdotools.org](https://browser.ihtsdotools.org/)); leave out a code that covers more. Set `after` when
+   what's followed once it's past is this preset or another, as its guideline says.
 3. Leave `"reviewed": false`. A clinician's review of each definition before it ships is recommended; once one has
    checked it against the source, they (or you, saying who in the pull request) set it to `true`.
 4. Run `python tests/test_condition_presets.py`. It checks every code's form and check digit, that each is named
    somewhere, that no lab is listed twice and no spelling stands for two tests, that each condition has a source,
-   known home readings, and a name and synonyms no other condition uses.
+   known home readings, and a name and synonyms no other condition uses; and the ICD-10 and SNOMED CT codes' forms and
+   SNOMED CT check digits, each code one condition's, `after` a condition in the file.
 5. Open a pull request with the guideline linked. Wording, here and in the app, stays "commonly followed for",
    never "you should test". A medicine's entry names what's commonly monitored while taking it, never a dose. Where a
    synonym also appears in problems that aren't the condition ("sickle cell trait", "lupus anticoagulant", "hepatitis
