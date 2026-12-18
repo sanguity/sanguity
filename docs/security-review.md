@@ -1826,64 +1826,91 @@ plain on purpose (`AtRest`).
 
 ### One-click update, the updater and its runner (#1598)
 - Three containers from one image (`ghcr.io/sanguity/sanguity-updater`, `docker/updater.py`, the standard library
-  only, no network module), each with only what its job needs:
-  - the `updater` service (`compose.release.yaml`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the Docker
-    socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, a read-only root filesystem, root with every
-    capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the heartbeat, checks requests and
-    starts a runner. `deploy/check.py` (`updater_service`) checks the service key for key;
-  - a runner for each update: the same socket and mailbox, and the install's folder at its own path (writable: the
-    runner edits it); `--network none`, a read-only root filesystem, the same two capabilities. Its arguments are fixed (`start_runner`, `Commands.test_the_runner_is_started_exactly`);
-  - the check container (the file side of the ready check, every 10 minutes and on each request): only the install's
-    folder (writable, so it can tell whether the folder is), `--network none`, a read-only root filesystem,
-    `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
+  only, no network module: `docker/updater.py:1-40`, `docker/updater.Dockerfile`), each with only what its job needs:
+  - the `updater` service (`compose.release.yaml:151-178`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the
+    Docker socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, a read-only root
+    filesystem, root with every capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the
+    heartbeat, checks requests and starts a runner. `deploy/check.py:570-600` (`updater_service`) checks the service
+    key for key against `deploy/check.py:58-75` (`UPDATER`);
+  - a runner for each update (`docker/updater.py:718-730`, `start_runner`): the same socket and mailbox, and the
+    install's folder at its own path (writable: the runner edits it); `--network none`, a read-only root filesystem,
+    the same two capabilities. Its arguments are fixed (`Commands.test_the_runner_is_started_exactly`);
+  - the check container (the file side of the ready check, every 10 minutes and on each request:
+    `docker/updater.py:694-709`, `ready_files`; what it checks, `:650-678`, `check_files`; its arguments, `:681-691`,
+    `check_main`): only the install's folder (writable, so it can tell whether the folder is), `--network none`, a
+    read-only root filesystem, `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
 - Why root with `DAC_OVERRIDE` (owner question 2): the mailbox is the app's user's (0700) and its files are 0600, and
   the runner must read and write `.env` and the compose file whoever owns them, keeping their owner and mode. `FOWNER`
-  isn't needed: each file is given its mode while it is still root's, then handed to its owner (`CHOWN`). The socket is
-  root on this machine already, so these add no reach. Only `updater` mounts a `docker.sock`, only at
-  `/var/run/docker.sock`; `compose.yaml` and CasaOS's mount none; web and receiver can't reach `DATA_DIR/updater`
-  (`ComposeService.*`, `UpdaterService.test_each_gap_fails`).
+  isn't needed: each file is given its mode while it is still root's, then handed to its owner (`CHOWN`:
+  `docker/updater.py:387-412`, `write`; `:1027-1049`, `write_like`). The socket is root on this machine already, so
+  these add no reach. Only `updater` mounts a `docker.sock`, only at `/var/run/docker.sock`; `compose.yaml` and
+  CasaOS's mount none; web and receiver can't reach `DATA_DIR/updater` (`deploy/check.py:570-600`;
+  `ComposeService.*`, `UpdaterService.test_each_gap_fails`).
 - What it trusts, and what it checks before acting (tests in `tests/test_updater_container.py`):
   - the mailbox, by the app's own rules with the app's user (PUID) in its place: a folder of PUID's own that nobody
     else can write; each file opened without following a link, a regular file of PUID's or root's, at most 16 KB,
     exactly its keys and types; written through a temp file of its own, handed to PUID, then put in place
-    (`Mailbox.*`);
+    (`docker/updater.py:249-273`, `folder_ok`; `:322-333`, `SHAPES`; `:340-384`, `read`; `:387-412`, `write`;
+    `Mailbox.*`);
   - `request.json`, which anything writing as the app's user can write: an id is never taken twice, nor one over 10
-    minutes old or a minute ahead; then a runner at work, a cool-down of 10 minutes after a run that didn't end done,
-    the ready check run again and a version not newer than the running app's are refused with words (`Request.*`). The
-    request names only a version and two digests: never an image, a command, a mount, a path or a repository;
+    minutes old or a minute ahead; when Docker can't say whether a runner is at work, it waits for the next round and
+    the heartbeat isn't ready; then a runner at work, a cool-down of 10 minutes after a run that didn't end done, the
+    ready check run again and a version not newer than the running app's are refused with words
+    (`docker/updater.py:864-910`, `take`; `:750-754`, `runners`; `:920-942`, `beat`; `Request.*`, `Heartbeat.*`).
+    The request names only a version and two digests: never an image, a command, a mount, a path or a repository
+    (`:322-333`, `SHAPES`);
   - the images: pulled by the digests the request names (from the release's notes, which the app fetched over TLS),
-    tagged, then their `RepoDigests` and version label checked; the new image's `update.json` must name this very
-    release (`release` is `to`), allow one click from the version running and ask no steps by hand; its compose file is
-    read through `docker create` and `docker cp`, never run (`Prepare.*`). Any refusal ends the run `failed` before
-    anything changes;
+    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1431-1445`, `pull`); the new
+    image's `update.json` must name this very release (`release` is `to`), allow one click from the version running
+    and ask no steps by hand (`:1467-1478`, `policy`); its compose file is read through `docker create` and
+    `docker cp`, never run (`:1447-1465`, `files_of`; `:1121-1135`, `_member`; `Prepare.*`). Any refusal ends the run
+    `failed` before anything changes (`:1162-1205`, `prepare`);
   - the repository is `SANGUITY_IMAGE` from `.env`, an image name with no tag or digest, which the running app's image
-    must be of; the install (project, folder, compose files, env file) is the compose labels on the updater's own
-    container: absolute paths in the install's folder, with no `:`, `,` or control character (`Labels.*`, `Files.*`);
+    must be of (`docker/updater.py:536-540`, `repository`; `:569-583`, `app_version`); the install (project, folder,
+    compose files, env file) is the compose labels on the updater's own container: absolute paths in the install's
+    folder, with no `:`, `,` or control character, names of at most 60 characters, and the folder never `/` nor in the
+    paths the runner's image uses (`:508-533`, `labels`; `:493-498`, `path_ok`; `:479-483`, `PATH_ODD`, `NAME_MOST`,
+    `RESERVED`; `Labels.*`, `Files.*`);
   - the compose file: replaced only by the checked image's own, and only when it is the running release's as it was
-    shipped; one edited by hand is left when the release doesn't change it, and refused when it does, also when it was
-    edited during the wait for the backup (`Compose.test_the_four_cases`,
-    `Apply.test_a_compose_file_edited_while_waiting_is_never_overwritten`). Read with the new version written in, the
-    compose files must bring Sanguity's two checked images and no other version of them, and every image they name must
-    be on this machine, as `up` never pulls (`Compose.test_candidate_images`);
+    shipped; one edited by hand is left when the release doesn't change it, and refused when it does
+    (`docker/updater.py:958-975`, `normalize`, `decide`; `:1200`, in `prepare`; `Compose.test_the_four_cases`). Just
+    before the stop, after the wait for the backup, the files are checked, the decision made and the compose files
+    read by compose again, so an edit made during the wait is never overwritten and an override or `.env` edited then
+    is held to the same rules (`:1286-1302`, in `apply`;
+    `Apply.test_a_compose_file_edited_while_waiting_is_never_overwritten`,
+    `Apply.test_an_override_edited_while_waiting_is_checked_again`). Read with the new version written in, the compose
+    files must bring Sanguity's two checked images and no other version of them, and every image they name must be on
+    this machine, as `up` never pulls nor builds (`:1207-1242`, `candidate`; `:1323-1330`, `start`;
+    `Compose.test_candidate_images`);
   - `.env`: only its `SANGUITY_VERSION` lines change (the version is three numbers, so nothing else can be written in);
     a copy is kept first (`.env.before-update-<the version before>`, as the compose file's); owner and mode kept; a link
-    is refused, never followed (`Env.*`).
+    is refused, never followed (`docker/updater.py:982-998`, `env_edit`; `:1001-1024`, `read_plain`; `:1027-1049`,
+    `write_like`; `:1052-1057`, `copy_before`; `:1405-1415`, `keep`, `put`; `Env.*`).
 - The commit point: the runner takes the backup only by renaming `backup.json` to `taken.json`, reads `taken.json` back
-  and uses only it, and applies only when no `cancel.json` names the run, before and after the rename (`Commit.*`).
+  and uses only it, and applies only when no `cancel.json` names the run, before and after the rename
+  (`docker/updater.py:1248-1277`, `wait_for_backup`, the rename at `:1261`; `Commit.*`).
 - Every Docker call is a fixed list of words with no shell, a minimal environment (`PATH`, `HOME` and `DOCKER_CONFIG`,
-  and the new version for reading the compose files) and a time limit (`TIMEOUT`; the runner's log followed at most 8
-  hours). Inspects ask only for the fields they need, never a container's environment, and compose is asked only for
-  its images and services, never the whole configuration, which would inline `.env` (`Commands.*`).
+  and the new version for reading the compose files) and a time limit (`docker/updater.py:435-450`, `env`, `docker`;
+  `:75-76`, `TIMEOUT`; the runner's log followed at most 8 hours, `:69`, `RELAY_MOST`, and `:823-842`, `_follow`).
+  Inspects ask only for the fields they need, never a container's environment (`:429-432`), and compose is asked only
+  for its images and services (`:1222`, `:1232`), never the whole configuration, which would inline `.env`
+  (`Commands.*`).
 - The ticker: while a runner works, `status.json` is written every minute, through every command, so the app's
-  silences (15 minutes, 30 once applying) only mean a runner that's gone (`Ticker.*`).
+  silences (15 minutes, 30 once applying: `server/updater.py:852`, `:1031`) only mean a runner that's gone
+  (`docker/updater.py:1075-1118`, `Status`, its `_tick` at `:1111-1118`; `:68`, `STATUS_EVERY`; `Ticker.*`).
 - Once Sanguity was stopped, any failure ends the run `stuck`, saying how far it got and the steps to go back by hand
-  (the copies, then a restore of the backup made just before); a run found applying with no runner alive is `stuck` too.
-  This stands in until slice 4's rollback (`Stuck.*`, `Watch.test_no_runner_while_applying_is_the_stand_in`). An error
-  of its own is said by its kind only, never a traceback.
+  (stop it, put back the copies, then restore the backup made just before); once the new version was started, the
+  runner stops it again before it writes `stuck`, so the run is still under way for the restore
+  (`docker/updater.py:1417-1429`, `after_stop_failed`; the words, `:168-183`). A run found applying with no runner
+  alive is `stuck` too (`:772-802`, `settle`). This stands in until slice 4's rollback (`Stuck.*`, `Verify.*`,
+  `Watch.test_no_runner_while_applying_is_the_stand_in`). An error of its own is said by its kind only, never a
+  traceback (`:1392-1400`, in `go`; `:814-821`, `_relay`; `:1494-1495`, in `watch`).
 - No secrets: `.env`'s content is never logged, relayed, put in a status or a heartbeat, nor passed in a command's
-  environment; Docker's output is never printed or stored; the updater prints fixed words with versions, run ids, file
-  names, states and exit codes only, and relays a runner's line only when it is the runner's own kind of line and not
-  one that looks like a setting (`Logs.*`). The app cleans the words again before it keeps or shows them.
+  environment; Docker's output is never printed or stored (`docker/updater.py:441-450`, `docker`); the updater prints
+  fixed words with versions, run ids, file names, states and exit codes only (`:188-211`, `:218-220`, `say`), and
+  relays a runner's line only when it is the runner's own kind of line and not one that looks like a setting
+  (`:65`, `RELAY`; `:744-747`, `relayed`; `Logs.*`). The app cleans the words again before it keeps or shows them
+  (`server/updater.py:298`, `clean`, used at `:466` and `:940`).
 
 ### Sign in with OIDC (#1109)
 - One provider per install (`server/oidc.py`, `routes_oidc.py`): the authorization code flow with PKCE (S256), `state`
