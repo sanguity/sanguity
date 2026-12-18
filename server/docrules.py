@@ -433,9 +433,6 @@ def apply(db, pid, rid, by, dry):
     _one(db, pid, rid)
     rules, known = load(db, pid), _known(db, pid)
     listed = (records.document_list(db, pid) or (None, {}))[1]
-    texts = {r["doc_id"]: crypto.dec(r["body"]) or "" for r in db.execute(
-        """SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
-           WHERE d.profile_id=? AND t.state='found'""", (pid,))}
     keys = {}   # document: its first record's key (the lowest id of those linking to it, as doccat.bulk finds it)
     for doc, x in listed.items():
         if x.get("events"):
@@ -452,7 +449,7 @@ def apply(db, pid, rid, by, dry):
             continue
         seen.add(h)
         was = have.get(h) or {}
-        out, did = run(rules, was, prepared(listed[doc].get("title") or "", texts.get(doc)), known, only=rid)
+        out, did = run(rules, was, prepared(listed[doc].get("title") or "", _text(db, doc)), known, only=rid)
         if did["kind"] or did["from"] or did["tags"]:
             changes.append((key, h in have, was, out, did))
     if dry:
@@ -472,6 +469,13 @@ def apply(db, pid, rid, by, dry):
     if changes:
         records._bump(db, pid)
     return {"changed": len(changes), "undo": {"rule": rid, "apply": stamp, "sig": _sign(db, pid, rid, stamp)}}
+
+
+def _text(db, doc):
+    """A document's text when it was read and found (decrypted), else None. Apply reads each document's as it comes to
+    it, so it holds one text at a time (each at most ocr.MAX_CHARS), never a profile's every one."""
+    r = db.execute("SELECT body FROM document_text WHERE doc_id=? AND state='found'", (doc,)).fetchone()
+    return (crypto.dec(r["body"]) or "") if r else None
 
 
 # (#1880) Apply's Undo is signed, as a tag's deletion's is (doccat._undo_mac): undo takes only one this install gave

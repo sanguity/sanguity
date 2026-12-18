@@ -445,6 +445,22 @@ class Reach(unittest.TestCase):
         r = self.status("eddie", base + "/not-a-hash", "DELETE")
         self.assertEqual((r.status_code, r.json()["detail"]), (404, "That link isn't one of this document's."))
 
+    def test_document_rules_an_editors_and_read_by_a_viewer(self):   # documents 4 (#1402): an admin not shared 404, as anyone's
+        base = f"/api/profiles/{self.pid}/doc-rules"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            self.assertEqual(self.status(who, base).status_code, want, who)
+        def writes(rid):
+            return [("POST", base, {"words": "fictional", "kind": "letter"}), ("PUT", f"{base}/{rid}", {"on": False}),
+                    ("DELETE", f"{base}/{rid}", None), ("POST", f"{base}/{rid}/apply", {"dry": True}),
+                    ("POST", f"{base}/{rid}/undo", {"undo": {"rule": rid, "apply": "0" * 16, "sig": "0"}})]
+        for who, want in (("vera", 403), ("stan", 404), ("ada", 404), (None, 401)):   # the role asked before the rule
+            for method, path, body in writes(1):
+                r = self.status(who, path, method, **({"json": body} if body is not None else {}))
+                self.assertEqual(r.status_code, want, f"{who} {method} {path}: {r.text[:200]}")
+        for method, path, body in writes(999_999)[1:]:   # an editor: a rule this profile hasn't, in words
+            r = self.status("eddie", path, method, **({"json": body} if body is not None else {}))
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That rule isn't one of this profile's."), (method, path))
+
     def test_visit_prep_a_viewers_own_and_an_editors_shared(self):   # visit-prep 3 (#1668): another's own item is a 404 to everyone
         p = f"/api/profiles/{self.pid}/prep"
         for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
