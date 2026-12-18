@@ -1026,8 +1026,9 @@ def at_start(db, now=None):
 
 ENDED_BY_HAND = "Ended by hand from the command line."
 QUIET = SILENT   # (to_end) before the runner applies: the app's own timeout for a silent updater (R10)
-# Once it applies or rolls back: longer than the runner's longest designed silence, its wait for the new (or old) version
-# to start, `docker compose up -d --wait --wait-timeout 1200` (design §5.3 step 4: 20 minutes, no status written then).
+# Once it applies or rolls back: longer than the runner's longest wait for the new (or old) version to start, `docker
+# compose up -d --wait --wait-timeout 1200` (design §5.3 step 4: 20 minutes); its status is written every minute through
+# it, and through the rollback's restore (updater 4, R2-2), so this much quiet means the runner has gone.
 QUIET_APPLYING = 1800
 AHEAD = 60   # seconds a sign's time may be ahead of this clock and still count (as heartbeat()'s fresh allows)
 STILL_AT_WORK = ("This update last showed a sign of life {ago} ago ({what}), so the updater's runner may still be at work "
@@ -1037,8 +1038,8 @@ STILL_AT_WORK = ("This update last showed a sign of life {ago} ago ({what}), so 
                  "took the backup, and started.json once a version started on it; the updater's own log says what it's "
                  "doing.")
 WAIT_WHY = {QUIET: "the time the app itself gives a silent updater",
-            QUIET_APPLYING: "once it applies or goes back: its runner waits up to 20 minutes for a version to start, "
-                            "writing nothing"}
+            QUIET_APPLYING: "once it applies or goes back: its runner writes its status every minute, through each "
+                            "step, so 30 minutes without one means it has gone"}
 SIGNS = {"created": "asked for", STATUS: "the updater's status", BACKUP: "the backup handed over",
          TAKEN: "the runner took the backup", STARTED: "a version started on it"}
 UNREADABLE_SIGN = ("The updater's folder holds {name}, but not one Sanguity reads (its owner, its mode or what it holds), "

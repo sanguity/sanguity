@@ -113,7 +113,8 @@ def check_key(db):
 def load_pepper(db):
     """Load the pepper (security.py), making it on the first start: 32 random bytes kept in the meta table,
     encrypted with the data key like any secret field. It never changes, so password hashes don't either; a key
-    rotation only re-encrypts it (seal_everything). Call after check_key."""
+    rotation only re-encrypts it (seal_everything). Call after check_key. (#1598, R2-3) Keep its sealing readable by
+    the release before: a one-click rollback runs that release's code on this database (backup._judge_today)."""
     stored = dbm.meta_get(db, "pepper")
     if stored is None:
         peppered = db.execute("""SELECT 1 FROM users WHERE pw_hash LIKE ? UNION ALL

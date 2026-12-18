@@ -1973,7 +1973,7 @@ class EndByHand(unittest.TestCase):
 
     def test_applying_waits_out_the_runners_longest_silence(self):   # (re-review N1)
         """The runner writes applying, then waits up to 20 minutes for the new version (design §5.3 step 4: up --wait
-        --wait-timeout 1200), writing nothing: once it applies or rolls back, 30 minutes, not 15."""
+        --wait-timeout 1200): once it applies or rolls back, 30 minutes, not 15."""
         for state in ("applying", "rolling_back"):
             with self.subTest(state):
                 reset()
@@ -1981,6 +1981,7 @@ class EndByHand(unittest.TestCase):
                 said = self.refused("--yes")
                 self.assertIn("25 minutes ago", said)
                 self.assertIn("30 minutes", said)
+                self.assertIn("its runner writes its status every minute", said)
                 self.unchanged(state)
         reset()
         self.stuck(quiet=31 * 60)
@@ -2088,9 +2089,9 @@ class EndByHand(unittest.TestCase):
 
 REFUSED = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore it: "
            "restore it without --rollback.")
-NOT_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or isn't there, "
-             "or names another backup), so --rollback won't restore it: restore it without --rollback, which keeps "
-             "today's accounts and access.")
+NOT_TODAY = ("Today's database doesn't have the update this backup was made for under way, nor as its newest update, "
+             "stuck (it ended, or isn't there, or names another backup), so --rollback won't restore it: restore it "
+             "without --rollback, which keeps today's accounts and access.")   # owner OK 2026-12-18 (updater 4, C1)
 NO_TODAY = ("Today's database here can't be read as this install's (it's missing, damaged, empty or another install's), "
             "so --rollback can't tell whether the update this backup was made for is under way, and won't restore it: "
             "restore it without --rollback, which puts all of this backup in place, its accounts and access too, as "
@@ -2205,6 +2206,56 @@ class Rollback(unittest.TestCase):
         folder, path, name = self.made_before_update()
         self.today(folder, "UPDATE update_runs SET state='done', finished=1 WHERE run=?", R)
         self.refused(folder, path, NOT_TODAY)
+
+    def test_a_stuck_run_newest_today_is_gone_back_from(self):   # (updater 4, C1)
+        """An app started on the new version read stuck and ended the run before the way back by hand: today's newest
+        run, ended stuck, naming this backup, is gone back from as one under way."""
+        folder, path, name = self.made_before_update()
+        self.today(folder, "UPDATE update_runs SET state='stuck', finished=1 WHERE run=?", R)
+        said, con = self.rollback(folder, path)
+        self.assertIn("Restored, going back from the update.", said)
+        self.assertEqual(con.execute("SELECT state, backup FROM update_runs WHERE run=?", (R,)).fetchone(), ("backing_up", name))
+        self.assertEqual(len([d for d in os.listdir(folder) if d.startswith("before-restore-")]), 1, "today's moved aside")
+
+    def test_a_stuck_run_not_the_newest_is_refused(self):
+        folder, path, name = self.made_before_update()
+        self.today(folder, "UPDATE update_runs SET state='stuck', finished=1 WHERE run=?", R)
+        self.today(folder, "INSERT INTO update_runs(run, from_version, to_version, state, created_name, created, finished) "
+                           "VALUES('1f0e0d0c-0b0a-4908-8706-050403020100', '9.0.0', '9.0.2', 'failed', 'ada', 2, 3)")
+        self.refused(folder, path, NOT_TODAY)
+
+    def test_a_stuck_run_naming_another_backup_is_refused(self):
+        folder, path, name = self.made_before_update()
+        self.today(folder, "UPDATE update_runs SET state='stuck', finished=1, backup='sanguity-backup-20261218-031500.tar.gz' "
+                           "WHERE run=?", R)
+        self.refused(folder, path, NOT_TODAY)
+
+    def test_from_the_next_versions_database(self):   # (updater 4, R2-3)
+        """A rollback runs the release before's code (this one) on the next version's database: its schema a step on, a
+        table of its own, and its pepper sealed again (the same pepper, another text). Accepted; the backup's in place."""
+        folder, path, name = self.made_before_update()
+        con = sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        v = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone()[0]
+        again = crypto.enc(crypto.dec(v))
+        self.assertNotEqual(again, v)
+        con.execute("UPDATE meta SET v=? WHERE k='pepper'", (again,))
+        con.commit()
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA) + 1)
+        self.assertIsNotNone(con.execute("SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_1'").fetchone())
+        con.close()
+        said, con = self.rollback(folder, path)
+        self.assertIn("Restored, going back from the update.", said)
+        self.assertIsNone(con.execute("SELECT 1 FROM sqlite_master WHERE name='made_by_9_0_1'").fetchone())
+        self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+
+    def test_the_pepper_is_sealed_as_the_release_before_reads_it(self):
+        # (R2-3) a rollback runs the release before's code on this database: a new way of sealing the pepper makes
+        # every automatic rollback refuse as another install's
+        import base64
+        v = dbm.meta_get(self.db, "pepper")
+        self.assertTrue(v.startswith("enc:1:"), v[:8])
+        self.assertEqual(crypto.FIELD, "enc:1:")
+        self.assertEqual(len(base64.b64decode(crypto.dec(v))), 32)
 
     def test_refuses_when_today_names_another_backup(self):
         folder, path, name = self.made_before_update()

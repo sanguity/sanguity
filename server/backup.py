@@ -1295,9 +1295,9 @@ def _unwritable(e):
 
 NOT_FOR_ROLLBACK = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore "
                     "it: restore it without --rollback.")
-NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or isn't "
-                       "there, or names another backup), so --rollback won't restore it: restore it without --rollback, "
-                       "which keeps today's accounts and access.")
+NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way, nor as its newest "
+                       "update, stuck (it ended, or isn't there, or names another backup), so --rollback won't restore it: "
+                       "restore it without --rollback, which keeps today's accounts and access.")
 NO_DATABASE_TODAY = ("Today's database here can't be read as this install's (it's missing, damaged, empty or another "
                      "install's), so --rollback can't tell whether the update this backup was made for is under way, and "
                      "won't restore it: restore it without --rollback, which puts all of this backup in place, its "
@@ -1308,7 +1308,10 @@ def _rollback_run(path, name, live):
     """(#1598) restore --rollback's guard: the run whose backup this is, still open in the backup's own database
     (updater.named wrote it there before the copy) and (review I2) in today's database at live (only read), naming the
     same backup; else BackupError: it isn't a general restore without the merge. The backup's own database names its
-    run open in every backup an update made, so only today's says the update is still under way. Today's is judged as
+    run open in every backup an update made, so only today's says the update is still under way. (Updater 4, C1)
+    Today's may also have it ended stuck, as its newest run: the way back by hand a stuck run's words give, after an
+    app started on the new version read stuck and ended the run (today's data still moved aside, today's activity
+    carried). Today's is judged as
     a restore without --rollback judges it (_judge_today): one that's none, damaged, empty or another install's says
     nothing, and is refused with words naming that restore as disaster recovery (NO_DATABASE_TODAY); this install's,
     without the run under way, with words naming it as keeping today's accounts and access (NOT_UNDER_WAY_TODAY)."""
@@ -1330,7 +1333,8 @@ def _rollback_run(path, name, live):
         if why is not None:
             raise BackupError(NO_DATABASE_TODAY)
         try:
-            today = con.execute(f"SELECT 1 FROM now.update_runs WHERE run=? AND backup=? AND state IN ({states})",
+            today = con.execute(f"SELECT 1 FROM now.update_runs WHERE run=? AND backup=? AND (state IN ({states}) OR "
+                                "(state='stuck' AND id=(SELECT MAX(id) FROM now.update_runs)))",
                                 (r[0], name, *OPEN)).fetchone()
         except sqlite3.Error:   # (this install's, readable, without the table: the update isn't under way there)
             today = None
