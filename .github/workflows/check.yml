@@ -327,7 +327,7 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_med_log.py
 
-      - name: "Refill running low: the count (#1667; days and units bases, merged fills, the earlier end, no advice wording)"
+      - name: "Refill running low: the count and the supply settings (#1667; days and units bases, merged fills, the earlier end, no advice wording; step SUP, sealed, kept by key, the days-before setting)"
         if: matrix.shard == 3
         run: python tests/test_supply.py
 
