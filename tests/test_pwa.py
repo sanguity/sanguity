@@ -209,6 +209,20 @@ class Pwa(unittest.TestCase):
         self.assertIn("default-src 'self'", csp)
         self.assertNotRegex(csp, r"(worker|manifest)-src [^;]*(\*|https?:|blob:)")
 
+    def test_nginx_compresses_what_the_app_sends_as_text(self):
+        # (#1321) nginx gzips the stylesheets, scripts, JSON and the SVG icons: each by the type the app sends it as
+        # (STATIC_TYPES, read from server/main.py without importing it: see SERVED's note) and a script by nginx's own
+        # name for it too (application/javascript in its mime.types), so a cold load's scripts go compressed whichever
+        # name nginx gives them; 1 KB and more
+        import ast
+        with open(os.path.join(ROOT, "server", "main.py"), encoding="utf-8") as f:
+            types = next(ast.literal_eval(n.value) for n in ast.parse(f.read()).body
+                         if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "STATIC_TYPES")
+        gzipped = set(re.search(r"(?m)^\s*gzip_types\s+([^;]+);", self.nginx).group(1).split())
+        self.assertEqual(({types[e] for e in (".css", ".js", ".json", ".svg")} | {"application/javascript"}) - gzipped, set(),
+                         "a type nginx.conf's gzip_types leaves out")
+        self.assertRegex(self.nginx, r"(?m)^\s*gzip_min_length 1024;")
+
     def test_the_sign_in_and_setup_forms_post_and_a_too_early_post_is_refused_unlogged(self):
         for page in ("login", "setup"):
             with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
