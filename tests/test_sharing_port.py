@@ -11,12 +11,15 @@
   told from a wrong token.
 - pages("sharing") is the share page and exactly the files it loads (its src/href and its stylesheets' fonts), without
   the manifest (owner decision), so it stays equal to www/share.html as that changes.
+- (sharing-port 2) With the sharing port's settings saved and in force, and an admin with a second factor signed in,
+  the mark still serves nothing but those three: Settings' own routes and every page are the bare 404 (Configured).
+  Step SHR adds share_links.internet and calendar_feeds.internet, 0 for every link and feed made before it (Schema).
 
 Fictional data only.
 
   python3 tests/test_sharing_port.py
 """
-import html.parser, logging, os, re, sqlite3, sys, tempfile, unittest
+import html.parser, logging, os, re, sqlite3, sys, tempfile, time, unittest
 from datetime import date, timedelta
 from unittest import mock
 
@@ -34,7 +37,8 @@ sys.path.insert(0, ROOT)
 import starlette.requests   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, config, db as dbm, main, profiles as prof, records, route_policy, routes_share_links   # noqa: E402
+from server import (accounts, config, crypto, db as dbm, main, profiles as prof, records, route_policy, routes_share_links,   # noqa: E402
+                    server_settings, twofactor)
 
 CLIENT = None
 H = {"X-Sanguity": "1"}
@@ -210,6 +214,76 @@ class Table(unittest.TestCase):
 
 
 
+ADA_SECRET = "KRUGS4ZANFZSAYJB"   # a fictional authenticator app's secret
+SETTINGS = {"SHARING_PORT": 8444, "SHARING_ADDRESS": "https://share.example.test", "SHARING_TRUSTED_PROXIES": "172.18.0.0/16"}
+DOES = {"/api/settings/install/restart/values": {"values": {"SHARING_PORT": None}, "confirm": "change it"}}   # served, it'd turn the port off
+
+
+def same(tc, r, wrong):
+    """r is a wrong token's answer (wrong): status, body (none for a HEAD, as HTTP says) and every header but date."""
+    tc.assertEqual((wrong.status_code, wrong.content), BARE)
+    tc.assertEqual(r.status_code, wrong.status_code)
+    tc.assertEqual(r.content, b"" if r.request.method == "HEAD" else wrong.content)
+    tc.assertEqual({k: v for k, v in r.headers.items() if k != "date"}, {k: v for k, v in wrong.headers.items() if k != "date"})
+
+
+def signed_in(username, secret):
+    """A client signed in as username with the authenticator app's code now: an admin with a second factor."""
+    c = TestClient(main.app)
+    r = c.post("/api/login", json={"username": username, "password": PW}, headers=H)
+    assert r.status_code == 200, r.text
+    code = twofactor._code(secret, int(time.time() // twofactor.PERIOD))
+    r = c.post("/api/login/code", json={"ticket": r.json()["ticket"], "code": code}, headers=H)
+    assert r.status_code == 200, r.text
+    return c
+
+
+class Configured(unittest.TestCase):
+    """(sharing-port 2) With the sharing port's settings saved and in force, and an admin with a second factor signed
+    in, the listener's mark still serves only the three SHARING routes: every other route, Settings' own among them,
+    and every page is the bare 404 whatever the cookie, and nothing is saved or restarted through it."""
+    @classmethod
+    def setUpClass(cls):
+        db = dbm.connect()
+        accounts.create(db, "ada", password=PW, is_admin=True)
+        db.execute("UPDATE users SET totp_secret=? WHERE username='ada'", (crypto.enc(ADA_SECRET),))
+        db.close()
+        cls.admin = signed_in("ada", ADA_SECRET)
+        r = cls.admin.put("/api/settings/install/restart/values", json={"values": SETTINGS, "confirm": "change it"}, headers=H)
+        assert r.status_code == 200, r.text
+        server_settings.start(say=lambda *a: None)   # (the restart, in-process, as tests/test_server_settings.py does)
+        cls.wrong = sharing.post("/api/share/view", json={"token": "y" * 43}, headers=H)
+
+    @classmethod
+    def tearDownClass(cls):
+        server_settings.reset()
+
+    def test_the_settings_are_in_force_and_the_table_didnt_grow(self):
+        self.assertEqual({n: server_settings.value(n) for n in SETTINGS}, SETTINGS)
+        rows = {r["name"]: r for r in self.admin.get("/api/settings/install/restart").json()["settings"]}
+        self.assertEqual(rows["SHARING_PORT"]["value"], 8444)   # (the app's own port: Settings as before)
+        self.assertEqual(set(route_policy.SHARING), {("POST", "/api/share/view"), ("GET", "/api/profiles/{pid}/calendar.ics"),
+                                                     ("HEAD", "/api/profiles/{pid}/calendar.ics")})
+
+    def test_every_other_route_and_page_is_refused_with_an_admin_signed_in(self):
+        c = TestClient(marked, cookies=dict(self.admin.cookies))
+        before = server_settings.next_values()
+        heads = {**H, "Origin": "http://testserver"}
+        with mock.patch.object(server_settings, "stop_soon") as stop:
+            for r in route_policy.api_routes(main.app):
+                path = re.sub(r"\{[^}]+\}", "1", r.path)
+                for m in r.methods:
+                    if (m, r.path) in route_policy.SHARING:
+                        continue
+                    with self.subTest(m=m, path=r.path), self.assertNoLogs("sanguity.security", logging.WARNING):
+                        same(self, c.request(m, path, headers=heads, json=DOES.get(r.path) if m in ("PUT", "POST", "PATCH") else None), self.wrong)
+            for page in ("/", "/settings.html", "/js/restart.js", "/js/settings-nav.js", "/js/groups.js", "/login.html", "/sw.js"):
+                r = c.get(page)
+                self.assertEqual((r.status_code, r.content), BARE, page)
+        stop.assert_not_called()
+        self.assertEqual(server_settings.next_values(), before, "nothing saved through the sharing port")
+
+
 class Marked(unittest.TestCase):
     """main.app with the sharing listener's mark: only the SHARING routes answer, everything else is the bare 404."""
     @classmethod
@@ -233,13 +307,7 @@ class Marked(unittest.TestCase):
         cls.wrong = sharing.post("/api/share/view", json={"token": "x" * 43}, headers=H)
 
     def same(self, r):
-        """r is a wrong token's answer: status, body (none for a HEAD, as HTTP says) and every header but date."""
-        w = self.wrong
-        self.assertEqual((w.status_code, w.content), BARE)
-        self.assertEqual(r.status_code, w.status_code)
-        self.assertEqual(r.content, b"" if r.request.method == "HEAD" else w.content)
-        self.assertEqual({k: v for k, v in r.headers.items() if k != "date"},
-                         {k: v for k, v in w.headers.items() if k != "date"})
+        same(self, r, self.wrong)
 
     def test_only_the_listed_routes(self):
         for r in route_policy.api_routes(main.app):
