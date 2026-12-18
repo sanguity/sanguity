@@ -1784,7 +1784,12 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             for at in range(0, size, len(part)):
                 await send({"type": "http.response.body", "body": part, "more_body": at + len(part) < size})
         cert, key = make_certificate("send")
-        port = free_port()
+        listening = socket.socket()   # (each connection's own send buffer as a slow client's: small, so what it takes shows
+        self.addCleanup(listening.close)   # within the second here, not only once a third of loopback's megabytes is free)
+        listening.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 64 * 1024)
+        listening.bind(("127.0.0.1", 0))
+        listening.listen(16)
+        port = listening.getsockname()[1]
         logged = []
         seen = logging.Handler(logging.ERROR)
         seen.emit = logged.append
@@ -1792,7 +1797,7 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             https = entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
             logging.getLogger("uvicorn.error").addHandler(seen)
             self.addCleanup(logging.getLogger("uvicorn.error").removeHandler, seen)
-            t = threading.Thread(target=https.run, daemon=True)
+            t = threading.Thread(target=https.run, kwargs={"sockets": [listening]}, daemon=True)
             t.start()
             self.addCleanup(t.join, 10)
             self.addCleanup(setattr, https, "should_exit", True)
@@ -1837,6 +1842,103 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             self.assertGreater(time.monotonic() - began, 3, "longer in all than the time to send on")
         self.assertEqual([r.getMessage() for r in logged], [], "nothing logged as an error")
         self.assertEqual(entry.SEND_SECONDS, 60, "nginx's send_timeout")
+
+    def test_b9e_a_closing_connection_whose_answer_isnt_taken_is_closed_in_its_send_time(self):
+        """(request body limits) A connection closing with some of its answer still unsent, too little of it to pause
+        the app's writing (an answer whose end is left over once the client's and the server's buffers are full), as
+        it's answered with Connection: close or once its keep-alive runs out: its send time holds while it closes, so
+        a client that never takes it doesn't keep it open, nor counted against the most connections; nor does one
+        that takes some as it closes, until writing would resume, then stops. On a plain
+        listener using HeadInTime (as the sharing port's, with its own TLS off) and on built-in HTTPS alike, for a
+        sweep of answer sizes, so some end in that leftover however large the buffers are. On built-in HTTPS one whose
+        answer was all sent may still wait for TLS's own close, which asyncio ends in 30 seconds (as before)."""
+        import socket, ssl, threading, time
+        import uvicorn
+        from server import __main__ as entry
+        part = b"x" * (8 * 1024)
+
+        async def app(scope, receive, send):   # an answer of the size its path says, in parts; /whole, in one
+            if scope["type"] != "http":
+                return
+            size = 256 * 1024 if scope["path"] == "/whole" else int(scope["path"].strip("/"))
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"%d" % size)]})
+            if scope["path"] == "/whole":
+                return await send({"type": "http.response.body", "body": b"x" * size})
+            for at in range(0, size, len(part)):
+                await send({"type": "http.response.body", "body": part[:size - at], "more_body": at + len(part) < size})
+        cert, key = make_certificate("closing")
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        logged = []
+        seen = logging.Handler(logging.ERROR)
+        seen.emit = logged.append
+        logging.getLogger("uvicorn.error").addHandler(seen)
+        self.addCleanup(logging.getLogger("uvicorn.error").removeHandler, seen)
+        sizes = range(16 * 1024, 512 * 1024 + 1, 8 * 1024)
+        with mock.patch.object(entry, "SEND_SECONDS", 1, create=True):   # weakened: 1 s instead of 60 so the test reaches it quickly; server code unmocked
+            for name, server, tls in (
+                    ("a plain listener", uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, http=entry.HeadInTime,
+                                                                       lifespan="off", access_log=False)), False),
+                    ("built-in HTTPS", entry.https_server(app, (os.path.join(TMP, cert), os.path.join(TMP, key)), 0), True)):
+                listening = socket.socket()
+                self.addCleanup(listening.close)
+                listening.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16 * 1024)   # each connection's own: small, so the sweep is short
+                listening.bind(("127.0.0.1", 0))
+                listening.listen(256)
+                port = listening.getsockname()[1]
+                t = threading.Thread(target=server.run, kwargs={"sockets": [listening]}, daemon=True)
+                t.start()
+                self.addCleanup(t.join, 10)
+                self.addCleanup(setattr, server, "should_exit", True)
+                until = time.monotonic() + 20
+                while not server.started:
+                    self.assertTrue(t.is_alive(), "the listener stopped")
+                    self.assertLess(time.monotonic(), until)
+                    time.sleep(0.05)
+                if not tls:   # an answer written in one part (as an export's megabyte), so it closes with writing paused
+                    raw = socket.socket()
+                    raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024)
+                    raw.settimeout(10)
+                    raw.connect(("127.0.0.1", port))
+                    self.addCleanup(raw.close)
+                    raw.sendall(b"GET /whole HTTP/1.1\r\nHost: health.example.test\r\nConnection: close\r\n\r\n")
+                    until = time.monotonic() + 10
+                    while not (open_ := list(server.server_state.connections)) or not open_[0].transport.is_closing():
+                        self.assertLess(time.monotonic(), until)
+                        time.sleep(0.01)
+                    p = open_[0]
+                    self.assertTrue(p.flow.write_paused, "it closes with writing paused")
+                    while p.flow.write_paused:   # its client takes some, until writing would resume, then no more
+                        self.assertTrue(raw.recv(4096))
+                        time.sleep(0.002)
+                    self.assertNotEqual(p.unsent(), (0, 0), "some of it is still unsent")
+                    began = time.monotonic()
+                    while p in server.server_state.connections and time.monotonic() - began < 10:
+                        time.sleep(0.05)
+                    self.assertNotIn(p, server.server_state.connections, f"{name}: what's left is timed as it closes")
+                for size in sizes:
+                    for close in (b"Connection: close\r\n", b""):   # closed once answered, or once its keep-alive runs out
+                        raw = socket.socket()
+                        raw.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024)   # takes little, and never reads
+                        raw.settimeout(10)
+                        raw.connect(("127.0.0.1", port))
+                        c = ctx.wrap_socket(raw) if tls else raw
+                        self.addCleanup(c.close)
+                        c.sendall(b"GET /%d HTTP/1.1\r\nHost: health.example.test\r\n%s\r\n" % (size, close))
+
+                def held(p, tls=tls):   # open past its send time: on built-in HTTPS, unless its answer is all sent and
+                    shutdown = getattr(p.transport, "_ssl_protocol", None)   # only TLS's close waits, on asyncio's own time
+                    return not (tls and p.transport.is_closing() and p.unsent() == (0, 0)
+                                and getattr(shutdown, "_shutdown_timeout_handle", None) is not None)
+                began, most_left = time.monotonic(), 0
+                while any(held(p) for p in list(server.server_state.connections)) and time.monotonic() - began < 15:
+                    most_left = max(most_left, sum(1 for p in list(server.server_state.connections) if p.transport.is_closing()
+                                                   and p.unsent() != (0, 0) and not p.flow.write_paused))
+                    time.sleep(0.05)
+                self.assertGreater(most_left, 0, f"{name}: some answers' ends are left unsent as their connections close")
+                self.assertEqual([p.unsent() for p in list(server.server_state.connections) if held(p)], [],
+                                 f"{name}: each closed within its keep-alive and its send time, its client taking none of it")
+        self.assertEqual([r.getMessage() for r in logged], [], "nothing logged as an error")
 
     def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
         from server import server_settings as ss
