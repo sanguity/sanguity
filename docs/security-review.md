@@ -693,9 +693,9 @@ made, failed, checked and the schedule changed, and diagnostic reports made (onl
 | 14.2.1 | Components up to date | Met | Dependabot: weekly proposals for the Python locks, the images and the GitHub Actions. The README's update command pulls newer images and base images (#77). |
 | 14.2.2 | Unneeded features off | Met | No API docs or OpenAPI. Static serving only in development (`SANGUITY_SERVE_STATIC`). Outside contact only for what someone connected. |
 | 14.2.3 | Subresource integrity for outside assets | N/A | Nothing is loaded from elsewhere (`default-src 'self'`): no fonts, maps or logos from other sites. |
-| 14.2.4 | Components from trusted sources | Met | PyPI with `--require-hashes`. Official Python and nginx images. The provider directory is a bundled file, plus each install's own copy of Epic's and Oracle Health's published lists, which the server downloads only when an admin presses Add the lists or turned on the weekly update (#992), through the gateway from those two hosts alone, and reads in a process of its own. Release images carry GitHub build attestations, and each release's notes name both images' digests (#1598). |
+| 14.2.4 | Components from trusted sources | Met | PyPI with `--require-hashes`. Official Python and nginx images. The provider directory is a bundled file, plus each install's own copy of Epic's and Oracle Health's published lists, which the server downloads only when an admin presses Add the lists or turned on the weekly update (#992), through the gateway from those two hosts alone, and reads in a process of its own. Release images carry GitHub build attestations, and each release's notes name both images' digests (#1598). The optional one-click updater installs only the images whose digests the release's notes list: the runner pulls by digest and checks each image's version label and its update rules before anything changes (#1598). |
 | 14.2.5 | Inventory of components | Met | `requirements.txt` (with hashes) and the image tags. |
-| 14.2.6 | Third-party components isolated | Met | Separate containers. The app has no published port and only nginx can reach it. |
+| 14.2.6 | Third-party components isolated | Met | Separate containers. The app has no published port and only nginx can reach it. The optional updater, the only container given the Docker socket, has no network and no ports (#1598). |
 | 14.3.1 | Generic server errors | Met | As 7.4.1. |
 | 14.3.2 | Debug modes off | Met | Nothing enables them. |
 | 14.3.3 | No version headers | Met | `server_tokens off`. uvicorn `server_header=False`. |
@@ -1823,6 +1823,66 @@ plain on purpose (`AtRest`).
   runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:109-117`), and `recover` marks the run
   interrupted at the next start (`server/offsite_jobs.py:1035-1039`). Tests: `tests/test_offsite_s3.py`,
   `tests/test_offsite_jobs.py`.
+
+### One-click update, the updater and its runner (#1598)
+- Three containers from one image (`ghcr.io/sanguity/sanguity-updater`, `docker/updater.py`, the standard library
+  only, no network module), each with only what its job needs:
+  - the `updater` service (`compose.release.yaml`, off unless `.env` sets `COMPOSE_PROFILES=updater`): the Docker
+    socket and `DATA_DIR/updater` (the mailbox), nothing else; `network_mode: none`, no ports, read-only, root with every
+    capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the heartbeat, checks requests and
+    starts a runner. `deploy/check.py` (`updater_service`) checks the service key for key;
+  - a runner for each update: the same socket and mailbox, and the install's folder at its own path; `--network none`,
+    read-only, the same two capabilities. Its arguments are fixed (`start_runner`, `Commands.test_the_runner_is_started_exactly`);
+  - the check container (the file side of the ready check, every 10 minutes and on each request): only the install's
+    folder, `--network none`, read-only, `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
+- Why root with `DAC_OVERRIDE` (owner question 2): the mailbox is the app's user's (0700) and its files are 0600, and
+  the runner must read and write `.env` and the compose file whoever owns them, keeping their owner and mode. `FOWNER`
+  isn't needed: each file is given its mode while it is still root's, then handed to its owner (`CHOWN`). The socket is
+  root on this machine already, so these add no reach. Only `updater` mounts a `docker.sock`, only at
+  `/var/run/docker.sock`; `compose.yaml` and CasaOS's mount none; web and receiver can't reach `DATA_DIR/updater`
+  (`ComposeService.*`, `UpdaterService.test_each_gap_fails`).
+- What it trusts, and what it checks before acting (tests in `tests/test_updater_container.py`):
+  - the mailbox, by the app's own rules with the app's user (PUID) in its place: a folder of PUID's own that nobody
+    else can write; each file opened without following a link, a regular file of PUID's or root's, at most 16 KB,
+    exactly its keys and types; written through a temp file of its own, handed to PUID, then put in place
+    (`Mailbox.*`);
+  - `request.json`, which anything writing as the app's user can write: an id is never taken twice, nor one over 10
+    minutes old or a minute ahead; then a runner at work, a cool-down of 10 minutes after a run that didn't end done,
+    the ready check run again and a version not newer than the running app's are refused with words (`Request.*`). The
+    request names only a version and two digests: never an image, a command, a mount, a path or a repository;
+  - the images: pulled by the digests the request names (from the release's notes, which the app fetched over TLS),
+    tagged, then their `RepoDigests` and version label checked; the new image's `update.json` must name this very
+    release (`release` is `to`), allow one click from the version running and ask no steps by hand; its compose file is
+    read through `docker create` and `docker cp`, never run (`Prepare.*`). Any refusal ends the run `failed` before
+    anything changes;
+  - the repository is `SANGUITY_IMAGE` from `.env`, an image name with no tag or digest, which the running app's image
+    must be of; the install (project, folder, compose files, env file) is the compose labels on the updater's own
+    container: absolute paths in the install's folder, with no `:`, `,` or control character (`Labels.*`, `Files.*`);
+  - the compose file: replaced only by the checked image's own, and only when it is the running release's as it was
+    shipped; one edited by hand is left when the release doesn't change it, and refused when it does, also when it was
+    edited during the wait for the backup (`Compose.test_the_four_cases`,
+    `Apply.test_a_compose_file_edited_while_waiting_is_never_overwritten`). Read with the new version written in, the
+    compose files must bring Sanguity's two checked images and no other version of them, and every image they name must
+    be on this machine, as `up` never pulls (`Compose.test_candidate_images`);
+  - `.env`: only its `SANGUITY_VERSION` lines change (the version is three numbers, so nothing else can be written in);
+    a copy is kept first (`.env.before-update-<the version before>`, as the compose file's); owner and mode kept; a link
+    is refused, never followed (`Env.*`).
+- The commit point: the runner takes the backup only by renaming `backup.json` to `taken.json`, reads `taken.json` back
+  and uses only it, and applies only when no `cancel.json` names the run, before and after the rename (`Commit.*`).
+- Every Docker call is a fixed list of words with no shell, a minimal environment (`PATH`, `HOME` and `DOCKER_CONFIG`,
+  and the new version for reading the compose files) and a time limit (`TIMEOUT`; the runner's log followed at most 8
+  hours). Inspects ask only for the fields they need, never a container's environment, and compose is asked only for
+  its images and services, never the whole configuration, which would inline `.env` (`Commands.*`).
+- The ticker: while a runner works, `status.json` is written every minute, through every command, so the app's
+  silences (15 minutes, 30 once applying) only mean a runner that's gone (`Ticker.*`).
+- Once Sanguity was stopped, any failure ends the run `stuck`, saying how far it got and the steps to go back by hand
+  (the copies, then a restore of the backup made just before); a run found applying with no runner alive is `stuck` too.
+  This stands in until slice 4's rollback (`Stuck.*`, `Watch.test_no_runner_while_applying_is_the_stand_in`). An error
+  of its own is said by its kind only, never a traceback.
+- No secrets: `.env`'s content is never logged, relayed, put in a status or a heartbeat, nor passed in a command's
+  environment; Docker's output is never printed or stored; the updater prints fixed words with versions, run ids, file
+  names, states and exit codes only, and relays a runner's line only when it is the runner's own kind of line and not
+  one that looks like a setting (`Logs.*`). The app cleans the words again before it keeps or shows them.
 
 ### Sign in with OIDC (#1109)
 - One provider per install (`server/oidc.py`, `routes_oidc.py`): the authorization code flow with PKCE (S256), `state`
