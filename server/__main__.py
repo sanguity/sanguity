@@ -42,9 +42,10 @@ class HeadInTime(H11Protocol):
     body in its time (body_seconds), however its parts arrive: past it the connection is closed without an answer.
     Once the request is answered, the rest of its body is waited for LINGER_SECONDS at most, as nginx's lingering
     close. (request body limits) Sending its answer gets a time of its own, as nginx's send_timeout: while what's
-    written waits for the client (writing paused), SEND_SECONDS in which it takes none of it closes the connection;
-    each time it takes some, timed again. And a connection past MOST_CONNECTIONS is closed as it's made, without an
-    answer, as nginx past its worker_connections."""
+    written waits for the client (writing paused), or while the connection closes with some of it unsent,
+    SEND_SECONDS in which it takes none of it closes the connection at once; each time it takes some, timed again.
+    And a connection past MOST_CONNECTIONS is closed as it's made, without an answer, as nginx past its
+    worker_connections."""
     head_timer = None
     body_timer = None
     body_deadline = None
@@ -95,6 +96,7 @@ class HeadInTime(H11Protocol):
 
     def on_response_complete(self):
         super().on_response_complete()
+        self.time_closing()
         if self.conn.their_state is h11.SEND_BODY and self.body_deadline is not None:   # answered before its body came
             when = min(self.body_deadline.when(), self.loop.time() + LINGER_SECONDS)
             self.body_deadline.cancel()
@@ -132,6 +134,17 @@ class HeadInTime(H11Protocol):
     def resume_writing(self):
         self.stop("send_timer")
         super().resume_writing()
+        self.time_closing()   # the client took some: the rest, while it closes, timed again
+
+    def timeout_keep_alive_handler(self):
+        super().timeout_keep_alive_handler()
+        self.time_closing()
+
+    def time_closing(self):
+        """A closing connection with some of its answer unsent and its sending not timed (too little of it to pause
+        writing, or writing resumed): timed as sending, until it's all taken or the time runs out."""
+        if self.send_timer is None and self.transport.is_closing() and self.unsent() != (0, 0):
+            self.time_sending()
 
     def time_sending(self):
         self.send_mark = self.unsent()
@@ -145,7 +158,7 @@ class HeadInTime(H11Protocol):
 
     def send_too_slow(self):
         self.send_timer = None
-        if not self.flow.write_paused:
+        if not (self.flow.write_paused or self.transport.is_closing()):
             return
         if self.unsent() != self.send_mark:   # the client took some: timed again
             self.time_sending()

@@ -140,17 +140,20 @@ server's is refused once public addresses are set (`main._foreign_host`), and a 
 body model, FastAPI reads the request's body and decodes its JSON before the session dependency answers 401 (the
 model's own checks come after it): so anyone can make the server decode up to 64 KB of JSON (nginx's cap for `/api/`,
 and built-in HTTPS's) at any such route, signed in or not; nothing is written. The sizes are nginx's, and built-in HTTPS's own (`https_guard.Limits`,
-the same table). Built-in HTTPS (`server/__main__.py:184` `https_server`, its protocol `HeadInTime` at `:193`):
-- closes a connection whose request head hasn't arrived within 60 seconds (#1519) (`:21`, `:108`);
-- closes one whose request body stops arriving for 60 seconds (#1640) (`:22`, `:113`);
+the same table). Built-in HTTPS (`server/__main__.py:197` `https_server`, its protocol `HeadInTime` at `:206`):
+- closes a connection whose request head hasn't arrived within 60 seconds (#1519) (`:21`, `:110`);
+- closes one whose request body stops arriving for 60 seconds (#1640) (`:22`, `:115`);
 - closes one whose whole request body hasn't arrived in its time, however its parts arrive: 60 seconds and a second
   for each 16 KB (16,384 bytes, the phone receiver's own floor) its Content-Length says, at most its route's cap, or
-  the cap's time without a length (`:28-29`, `:87` `body_seconds`, `:122`). That is about a minute for 64 KB or less,
+  the cap's time without a length (`:28-29`, `:88` `body_seconds`, `:124`). That is about a minute for 64 KB or less,
   every route's but the photos', a text recognition language's and an upload's, about 28 minutes for a 25 MB photo,
   and about 73 hours for a 4 GB upload;
-- once a request is answered, waits for the rest of its body 30 seconds at most, then closes it (`:30`, `:96`);
+- once a request is answered, waits for the rest of its body 30 seconds at most, then closes it (`:30`, `:97`);
 - gives sending an answer a time of its own: closes a connection whose answer waits 60 seconds with its client taking
-  none of it, as nginx's `send_timeout`, timed again each time the client takes some (`:31`, `:127-153`);
+  none of it, as nginx's `send_timeout`, timed again each time the client takes some (`:31`, `:129-166`): while
+  writing waits for the client, and while the connection closes with some of its answer unsent, once answered or
+  once its keep-alive is over, however little is left (`:99`, `:137`, `:139-147`), on built-in HTTPS and on any plain
+  listener using `HeadInTime`;
 - sends its own 400 and 413 with `Connection: close`, so the connection closes once it's sent
   (`server/https_guard.py:59`);
 - reads a request body of 64 KB or less whole, within its route's cap, before any route runs, as nginx does: one that
@@ -158,13 +161,14 @@ the same table). Built-in HTTPS (`server/__main__.py:184` `https_server`, its pr
   recent errors (`server/https_guard.py:45`, `:66` `whole_body`, `:117-121`). A larger body (a photo's, a text
   recognition language's, an upload's) reaches its route as it arrives; its client going before it all came is no
   error either (`:132`);
-- closes a connection past its 1,024 as it's made, without an answer (#1640) (`server/__main__.py:32`, `:54`).
+- closes a connection past its 1,024 as it's made, without an answer (#1640) (`server/__main__.py:32`, `:55`).
 
 Tests: `tests/test_server_settings.py` `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`,
 `test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`,
 `test_b9b_built_in_https_gives_a_whole_body_its_time_and_closes_once_its_past`,
 `test_b9c_a_body_cut_short_reaches_no_route_and_is_no_error`,
-`test_b9d_built_in_https_gives_sending_an_answer_a_time_of_its_own`.
+`test_b9d_built_in_https_gives_sending_an_answer_a_time_of_its_own`,
+`test_b9e_a_closing_connection_whose_answer_isnt_taken_is_closed_in_its_send_time`.
 
 In public demo mode (#1176) the visitor needs no account: every request is the built-in viewer, so what this table ranks is reached only as `route_policy.DEMO` lets it (below), and the sign-in and setup routes are HIDDEN there.
 
