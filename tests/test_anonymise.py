@@ -1221,6 +1221,28 @@ class OwnExport(unittest.TestCase):
         self.assertEqual((got["level"], got["rule"], got["status"]), ("internal", "aca", "sent"), "what the dates come from stays")
         self.assertTrue(got["ref"], "a reference still, made up")
 
+    def test_a_disputes_bill_id_is_kept(self):   # (claim appeals 3, #1673) a dispute names its bill by the export's id
+        with zipfile.ZipFile(self.src) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        data = json.loads(parts["data.json"])
+        who = {"by": "tpomfrey", "at": 1794298512, "changed": None, "changed_by": None}
+        data["costBills"] = [{"id": 4, "service": "2026-11-01", "provider": "Lakeside Clinic", "amount": 85.0, **who}]
+        data["appeals"] = [{"id": 1, "of": "bill", "bill": 4, "rule": "none", "level": "provider", "status": "sent", "care": None,
+                            "days": None, "outcome": None, "denied": "2026-11-01", "filed": "2026-11-05", "decided": None, "prev": None,
+                            "amount": 85.0, "ref": "PR-77120-QX", "note": None, **who}]
+        parts["data.json"] = json.dumps(data, separators=(",", ":")).encode()
+        src = os.path.join(self.work, "with-dispute.zip")
+        with zipfile.ZipFile(src, "w") as z:
+            for n, b in parts.items():
+                z.writestr(n, b)
+        dst = os.path.join(self.work, "out-dispute.zip")
+        run(src, dst)
+        with zipfile.ZipFile(dst) as z:
+            got = json.loads(z.read("data.json").decode("utf-8"))
+        self.assertEqual(got["appeals"][0]["bill"], 4, "the bill it names: the same id")
+        self.assertEqual(got["costBills"][0]["id"], 4)
+        self.assertNotEqual(got["appeals"][0]["ref"], "PR-77120-QX")
+
     def test_notes_with_no_latin_letter_are_cleaned(self):
         """A note of numbers alone or in another script is replaced, or with --keep-notes cleaned, never kept."""
         src = os.path.join(self.work, "own")

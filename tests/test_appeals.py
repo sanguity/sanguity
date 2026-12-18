@@ -1129,7 +1129,7 @@ class Export(RouteCase):
         with zipfile.ZipFile(io.BytesIO(self.exported())) as z:
             data, readme = json.loads(z.read("data.json")), z.read("README.txt").decode()
         self.assertEqual(data["appeals"], kept)
-        self.assertIn('the appeals of claims ("appeals": 2)', " ".join(readme.split()))
+        self.assertIn('the appeals of claims and disputes of bills ("appeals": 2)', " ".join(readme.split()))   # claim appeals 3 (#1673)  # owner OK 2026-12-18
         self.assertEqual(export.brings(data)["appeals"], 2)
 
     def test_an_export_of_appeals_alone(self):
@@ -1202,6 +1202,60 @@ class Export(RouteCase):
                 export.restore(DB, pid, two, lambda f: None, [])
         self.assertEqual(str(r.exception), appeals.LOAD_PAST)
         self.assertEqual(appeals.count(DB, pid), appeals.MOST - 1, "nothing of it kept")
+
+    def test_a_dispute_round_trips_with_its_bill_remapped(self):   # (claim appeals 3; design 8: slice 3's done line)
+        no_bills(self.pid)
+        b1 = bill_of(self.pid, LAKESIDE, "2026-03-01", 85)
+        b2 = bill_of(self.pid, "Harbor Imaging (fictional)", "2026-04-10", 200)
+        try:
+            post = lambda **kw: self.at("kim", "POST", json={"of": "bill", **kw})   # noqa: E731
+            r = post(bill=b1, rule="other", days={"file": 30}, status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
+            self.assertEqual(r.status_code, 201, r.text)
+            d1 = r.json()["id"]
+            r = post(bill=b1, rule="other", days={"file": 30}, level="independent", prev=d1, denied="2026-06-20")
+            self.assertEqual(r.status_code, 201, r.text)
+            r = post(bill=b2, status="sent", filed="2026-04-12", ref="PR-3")
+            self.assertEqual(r.status_code, 201, r.text)
+            DB.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+            with dbm.transaction(DB):
+                doccat.link(DB, self.pid, "fict:doc:letter", {"type": "appeal", "id": d1}, UID["kim"], made=False)
+            r = self.c["kim"].delete(f"/api/profiles/{self.pid}/costs/bills/{b2}", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            blob = self.exported()
+            before = [x for x in listed(self.pid) if x["of"] == "bill"]
+        finally:
+            no_bills(self.pid)
+        new = new_profile("Uma Example (fictional)")
+        export.import_archive(DB, new, io.BytesIO(blob))
+        nb = costplan.bills(DB, new)
+        self.assertEqual([(x["provider"], x["id"] != b1) for x in nb], [(LAKESIDE, True)], "the bill brought, under its new id")
+        after = [x for x in listed(new) if x["of"] == "bill"]
+        self.assertEqual(len(after), 3)
+        self.assertEqual([x["bill"] for x in after], [nb[0]["id"], nb[0]["id"], None])
+        self.assertEqual(after[1]["prev"], after[0]["id"], "the level before: the new one's")
+        self.assertEqual((after[2]["bill"], after[2].get("billGone")), (None, True), "a bill the export didn't bring: none")
+        drop = lambda x: {k: v for k, v in x.items() if k not in ("id", "at", "rev", "claim", "prev", "bill")}   # noqa: E731
+        self.assertEqual([drop(x) for x in after], [drop(x) for x in before])
+        letter = doc_id(new, "fict:doc:letter")
+        got = next(d["links"] for d in documents.listing(DB, new)["docs"] if d["doc"] == letter)
+        self.assertEqual([(x["type"], x.get("id")) for x in got if not x.get("from")], [("appeal", after[0]["id"])], "its letter, linked to the new d1")
+        data = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("data.json"))
+        with dbm.transaction(DB):
+            n = export.restore(DB, new, data, lambda f: None, [])
+        self.assertEqual((n["appeals"], n["here"] >= 4), (0, True), "loaded again: each one here already")
+        self.assertEqual(len(costplan.bills(DB, new)), 1)
+
+    def test_a_hand_made_disputes_bill_is_mapped_or_dropped(self):
+        pid = new_profile("Vic Example (fictional)")
+        data = {"costBills": [{"id": 7, "service": "2026-03-01", "provider": LAKESIDE, "amount": 85, "by": "kim", "at": 300}],
+                "appeals": [{"id": 1, "of": "bill", "bill": 7, "by": "kim", "at": 301}, {"id": 2, "of": "bill", "bill": 99, "by": "kim", "at": 302},
+                            {"id": 3, "of": "bill", "bill": 99, "level": "independent", "prev": 2, "by": "kim", "at": 303}]}
+        with dbm.transaction(DB):
+            export.restore(DB, pid, data, lambda f: None, [])
+        nb = costplan.bills(DB, pid)
+        self.assertEqual(len(nb), 1)
+        self.assertEqual([(x["bill"], x["prev"]) for x in appeals.for_export(DB, pid)], [(nb[0]["id"], None), (None, None), (None, None)],
+                         "a bill not brought: no bill, and no level before")
 
 
 # ---------------------------------------------------------------- the calendar feed and each person's Show choice (claim appeals 2)

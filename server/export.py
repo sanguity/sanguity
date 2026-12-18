@@ -384,7 +384,7 @@ no longer need.
                      the family history of your own and the records' you hid ("familyEntries": {len(got.get('familyEntries') or [])}),
                      the insurance plans ("insurance": {len(got.get('insurance') or [])}),
                      the follow-ups noted ("followups": {len(got.get('followups') or [])}), the records
-                     requests ("requests": {len(got.get('requests') or [])}) and the appeals of claims ("appeals":
+                     requests ("requests": {len(got.get('requests') or [])}) and the appeals of claims and disputes of bills ("appeals":
                      {len(got.get('appeals') or [])}); data.json also holds the documents'
                      catalogue, tags and rules ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])}, "docRules": {len(got.get('docRules') or [])})
                      and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])}),
@@ -775,7 +775,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
     "reminders", "supply", "here", "photos_missing"}: what was put back.
 
-    (#1673) Appeals of claims, after the records requests, their prev through idmap.
+    (#1673) Appeals of claims and disputes of bills, after the records requests, their prev and bills through idmap.
 
     (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
     data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
@@ -1003,7 +1003,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["requests"] += 1
     # (#1673) appeals of claims, each claim by its key: one added by the same person at the same moment is here already;
     # each one's prev (the level before) mapped once all are in, to the row written or found for it when that's another
-    # appeal of the same claim, as the routes hold it (appeals.check_prev), else dropped. Past what a profile keeps
+    # appeal of the same claim, as the routes hold it (appeals.check_prev), else dropped; (claim appeals 3) a dispute's
+    # bill through idmap (the bills are restored above), none when the export didn't bring it. Past what a profile keeps
     # (appeals.MOST, with its own): refused whole, as the transaction is undone
     have, later, room = _made(db, "claim_appeals", pid), [], appeals.MOST - appeals.count(db, pid)
     for x, body in got["appeals"]:
@@ -1014,6 +1015,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
             continue
         if n["appeals"] >= room:
             raise appeals.AppealError(appeals.LOAD_PAST)
+        if body["of"] == "bill":   # (claim appeals 3) its bill: the row written or found for the export's (costBills, above), else none
+            body = {**body, "bill": idmap.get(("bill", body["bill"])) if body["bill"] is not None else None}
         aid = db.execute("""INSERT INTO claim_appeals(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                             changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""",
                          (pid, _enc({**body, "prev": None}), by, at or dbm.now(), changed_by, changed)).lastrowid
@@ -1023,7 +1026,8 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["appeals"] += 1
     for aid, body in later:
         to = idmap.get(("appeal", body["prev"]))
-        if to is not None and (to == aid or (appeals.get(db, pid, to) or {}).get("claim") != body["claim"]):
+        if to is not None and (to == aid or appeals.subject(appeals.get(db, pid, to) or {}) != appeals.subject(body)
+                               or appeals.subject(body)[1] is None):   # (claim appeals 3: a bill not brought holds no level before)
             to = None
         if to is not None:
             db.execute("UPDATE claim_appeals SET body=? WHERE id=? AND profile_id=?", (_enc({**body, "prev": to}), aid, pid))
