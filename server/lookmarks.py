@@ -5,14 +5,14 @@ listed (look.py), kept so it isn't asked again.
                    (look.dates), said to be dated right. Nothing in the records changes: no date is moved.
   not_same_visit   (needs-a-look 3) two visits said not to be the same one.
 
-Each row answers one thing, found by a keyed hash (security.pepper_mac, target()) of the key the records find it by:
-a record by the key its edits find it by (edits.key_of, "event": the same hash as its item's ref, look.ref("date", key)),
-a lab result by its point key (crossmatch.point_key, "result"). So an answer follows what it answers across
-re-imports, an import's Undo and Export everything, as edits do. A day of lab results is answered result by result,
-one row each, all of one answer with one batch: Undo and Ask again take the whole batch, and a result added to that
-day later is asked about on its own. The rest is sealed (atrest.FIELDS, value): the key, what the item was when
-answered (its title, day, why and the import's label, for Your answers), who answered and the batch. Plain: the
-profile, the kind and the keyed hash.
+Each row answers one thing, found by a keyed hash (security.pepper_mac, target()) of the key the records find it by: a
+record by the key its edits find it by (edits.key_of, "event": the same hash as its item's ref, look.ref("date", key)),
+a lab result by its point key (crossmatch.point_key, "result"). So an answer follows what it answers across re-imports,
+an import's Undo and Export everything, as edits do, and moves with them when a record's key does (move_keys). A day of
+lab results is answered result by result, one row each, all of one answer with one batch: Undo and Ask again take the
+whole batch, and a result added to that day later is asked about on its own. The rest is sealed (atrest.FIELDS, value):
+the key, what the item was when answered (its title, day, why and the import's label, for Your answers), who answered
+and the batch. Plain: the profile, the kind and the keyed hash.
 
 Answers belong to the profile, never to an import: undoing an import leaves them, as it leaves edits. They never move
 the records' revision (records._bump): nothing in the records changes. Waiting for you keeps its list per (the records'
@@ -124,6 +124,38 @@ def listing(db, pid):
         out[(kind, v.get("batch") or i)] = {"id": i, "kind": kind, "of": v.get("of"), "title": v.get("title"), "t": v.get("t"),
                                             "why": v.get("why"), "label": v.get("label"), "n": 1, "by": v.get("by"), "at": created}
     return sorted(out.values(), key=lambda x: (x["at"], x["id"]), reverse=True)
+
+
+def move_keys(db, pid, moves, left=None):
+    """Profile pid's answers about a record whose key moved ({old key: new key}, as edits.follow_rebuild and
+    records.rekey_stamped move its corrections, review M5): each row of a record (of "event"), or a pair's side,
+    found again under the new key, sealed. One already under the new key wins and the moved one is deleted. A result's
+    answer stays: a point key isn't a record's key. With `left` (a list), a row that can't be read or moved is named there
+    and the rest go on; else the error is raised. Call inside the transaction that moves the corrections, which moves
+    the records' revision too: rev() doesn't see a row changed in place, so that is what reads Waiting for you's list
+    again. Returns how many rows moved."""
+    moves = {k: v for k, v in (moves or {}).items() if isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip() and k != v}
+    if not moves:
+        return 0
+    n = 0
+    for i, value in db.execute("SELECT id, value FROM look_marks WHERE profile_id=?", (pid,)).fetchall():
+        try:
+            v = _dec(value)
+            if v.get("of") != "event" or (v.get("key") not in moves and v.get("other") not in moves):
+                continue
+            v["key"] = moves.get(v["key"], v["key"])
+            if v.get("other") is not None:
+                v["other"] = moves.get(v["other"], v["other"])
+            if db.execute("UPDATE OR IGNORE look_marks SET target=?, value=? WHERE id=?",
+                          (target("event", v["key"], v.get("other")), _enc(v), i)).rowcount:
+                n += 1
+            else:   # an answer under the new key already: it wins
+                db.execute("DELETE FROM look_marks WHERE id=?", (i,))
+        except Exception:
+            if left is None:
+                raise
+            left.append(f"Waiting for you answer {i}")
+    return n
 
 
 # ---------------------------------------------------------------- Export everything

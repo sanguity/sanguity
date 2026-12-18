@@ -233,7 +233,7 @@ def rekey_stamped(db):
     Record by record (#1044): one it can't read or key (an event, a list's entry, an import's lists, a correction or
     Costs mark) is left as it is, named in the app's log and the install log, and the rest are keyed; the mark is
     cleared only once none was left, so each start-up tries those again, and the app starts whatever they hold."""
-    from . import activity, db as dbm, doccat, preview
+    from . import activity, db as dbm, doccat, lookmarks, preview
     if not dbm.meta_get(db, STAMPED_KEYS):
         return 0
     secret, n, left = _key_secret(db), 0, []
@@ -349,6 +349,7 @@ def rekey_stamped(db):
                 except Exception:
                     left.append(f"Costs mark {r['id']}")
             doccat.move_keys(db, pid, to, left)   # (#1879) the documents' catalogue rows, found by the same keys
+            lookmarks.move_keys(db, pid, to, left)   # (#1671) and Waiting for you's answers about the records
             _bump(db, pid)
         if left:   # tried again at the next start-up
             print(f"Couldn't key {len(left)} record(s) saved before #1022 as they are now, so they were left as they were "

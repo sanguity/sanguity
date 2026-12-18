@@ -179,16 +179,16 @@ nothing of the file and survives a key rotation; NULL until worked out, empty wh
 **look_marks** (schema version 69, LOOK-1, #1671, `server/lookmarks.py`) hold Waiting for you's answers: a date that
 can't be right said to be right ("The date is right"; nothing in the record changes). Like edits they belong to the
 profile and find what they answer by a keyed hash (`target`): a record by its key (`edits.key_of`), a lab result by its
-point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything.
-A day of lab results is answered result by result, a row each, all of one answer with one batch (in `value`, encrypted,
-with the key, the item as it was listed and who answered); Undo and Ask again take the whole batch, and a result added
-to that day later is asked about on its own. **csv_maps** (the same step, `server/csvmap.py`; read from needs-a-look 7
-on, #1383) are a lab spreadsheet's columns matched by hand, found by a keyed hash of its header row evened out
-(`lookup`: letters in any script kept), the header row and columns encrypted (`mapping`). One an import's review made
-notes the import (`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo,
-unless another import was read with it since (`used`, a time). The step also made **edits** again with `result_day` in
-its action CHECK (for needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id
-is given again (#588).
+point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything,
+and moves with the record's edits when its key does (a rebuild of the setup build). A day of lab results is answered
+result by result, a row each, all of one answer with one batch (in `value`, encrypted, with the key, the item as it was
+listed and who answered); Undo and Ask again take the whole batch, and a result added to that day later is asked about
+on its own. **csv_maps** (the same step, `server/csvmap.py`; read from needs-a-look 7 on, #1383) are a lab
+spreadsheet's columns matched by hand, found by a keyed hash of its header row evened out (`lookup`: letters in any
+script kept), the header row and columns encrypted (`mapping`). One an import's review made notes the import
+(`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo, unless another import
+was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK (for
+needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id is given again (#588).
 
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
 accounts, profiles, sessions, passkeys, uploads, jobs, events, series, edits, lab-name matches, connected sources and
