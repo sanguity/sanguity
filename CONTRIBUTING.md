@@ -100,6 +100,7 @@ python tests/test_documents.py      # the Documents page: what's listed, named, 
 python tests/test_documents_add.py  # adding documents, already here, delete (#1400)
 python tests/test_doc_catalog.py   # the documents' catalogue, tags, Key documents' move (#1401)
 python tests/test_doc_links.py      # documents linked to records and records to documents (#1766)
+python tests/test_doc_rules.py      # document rules and suggestions from a document's text (#1402)
 python tests/test_upload_aside.py   # files an upload's read sets aside, added as documents (#1863)
 python tests/test_person.py            # About this person: birth date, sex for ranges, height history (#194)
 python tests/test_export.py            # Export everything loaded elsewhere: corrections, journal, doses back, undoable (#589); visit prep, Only me items for the uploader alone (#1668)
