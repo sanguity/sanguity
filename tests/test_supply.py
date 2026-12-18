@@ -239,6 +239,25 @@ class Count(unittest.TestCase):
         self.assertEqual((e["basis"], e["end"]), ("count", "2026-12-11"))
         self.assertEqual(e["fill"]["t"], "2026-11-20", "the latest fill before the count")
 
+    ONCE = [line(["08:00"], 1, "tablets", "2026-09-01")]
+
+    def test_a_count_on_or_after_the_latest_fill_is_shown_over_a_days_supply_that_ended(self):   # #1961
+        c = [{"day": "2026-12-18", "amount": 90, "unit": "tablets"}]
+        for fill in ("2026-11-16", "2026-10-01"):   # the days' supply ended 2 days before, and more than 30
+            e = supply.count(med([rx(1, fill, 30, "30 TAB")]), self.ONCE, [], date(2026, 12, 18), own={"counts": c})
+            self.assertEqual((e["basis"], e["end"], e["low"], e["ended"], e["left"]), ("count", "2027-03-18", False, False, 90.0), fill)
+            self.assertEqual(e["other"]["basis"], "days", "the days basis kept as the other")
+
+    def test_a_fill_after_the_count_is_compared_as_before(self):   # #1961
+        c = [{"day": "2026-12-05", "amount": 90, "unit": "tablets"}]
+        e = supply.count(med([rx(1, "2026-11-16", 30, "30 TAB"), rx(2, "2026-12-08", 5, "30 TAB")]), self.ONCE, [], date(2026, 12, 10), own={"counts": c})
+        self.assertEqual((e["basis"], e["end"]), ("days", "2026-12-18"), "the earlier end wins: the fill came after the count")
+
+    def test_a_count_before_the_latest_fill_changes_nothing(self):   # #1961
+        c = [{"day": "2026-12-01", "amount": 90, "unit": "tablets"}]
+        e = supply.count(med([rx(1, "2026-12-05", 5, "30 TAB")]), self.ONCE, [], date(2026, 12, 10), own={"counts": c})
+        self.assertEqual((e["basis"], e["end"]), ("days", "2026-12-10"), "the earlier end wins")
+
     def test_two_strengths_filled_the_same_day_are_one_fill(self):   # Ruling 6: errs early, never 60 days from 30
         got = supply.merge_fills([rx(1, "2026-11-01", 30, "60 TAB"), rx(2, "2026-11-01", 30, "30 TAB")])
         self.assertEqual([(f["ids"], f["supply"], f["quantity"], f["qty"]) for f in got], [([1, 2], 30, "30 TAB", (30.0, "tablet"))],

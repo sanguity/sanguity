@@ -6,8 +6,10 @@ Two counts, from what the records already hold (design §1, §5.1):
 - the units basis: a fill's quantity ("60 TAB") against the medication's schedule (med_reminders' lines, #1094) and the
   doses logged (med_log, typed and the phone's), a dose logged beyond the schedule's taking more, a skipped one never
   giving any back.
-The earlier end of the two is shown, the other kept beside it: wherever the inputs disagree or aren't known, the count
-errs early (an earlier end, or no basis), never late.
+The earlier end of the two is shown, the other kept beside it, except that a count the person noted on or after the
+days basis's latest fill is shown whatever its end: a count is what was left on its day, the fills before it already in
+it (#1961). A fill after the count is compared as ever. Wherever
+the inputs disagree or aren't known, the count errs early (an earlier end, or no basis), never late.
 
 It states a count from the records, never what to do: every sentence it can give is in WORDS, none says a dose is due,
 to take, change or stop one, or to refill. It never reads a clock (today is always an argument, from server/clock.py
@@ -329,7 +331,7 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     end ("YYYY-MM-DD", the first day not covered) and days_left (to it from today), left and unit (from the units
     basis whenever there is one), fill (the shown basis's latest fill), low (days_left at most lead), ended (end more than
     ENDED_DAYS ago: the count ended), lead, other (the basis not shown: {basis, end, left, unit}), notes ([{code, t?,
-    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown; an end
+    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown (a count on or after the latest fill, whatever its end); an end
     beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
     doses: its doses logged ({t, status, amount, unit}, typed and the phone's); own: the person's own numbers for it
     (med_supply's, refill 3: usual_days, usual_qty, counts, lead, remind, off), or {}."""
@@ -348,7 +350,8 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
         return out
     dd = {"basis": "days", "end": d["end"], "left": None, "unit": None} if d else None
     uu = {"basis": "count" if u["from"]["kind"] == "count" else "units", "end": u["end"], "left": u["left"], "unit": u["unit"]} if u else None
-    if dd is None or (uu is not None and uu["end"] is not None and uu["end"] < dd["end"]):
+    counted = u is not None and d is not None and u["from"]["kind"] == "count" and _date(u["from"]["t"]) >= _date(d["fill"]["t"])
+    if dd is None or counted or (uu is not None and uu["end"] is not None and uu["end"] < dd["end"]):
         shown, other = uu, dd
     else:
         shown, other = dd, uu
