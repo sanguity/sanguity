@@ -1074,9 +1074,13 @@ function similarChoice(e, rule) {
   }).catch(() => box.replaceChildren());
   return [box, got];
 }
+/* (needs-a-look 3, #1671) the open record's Merge with… ({id, run(other)}, editPanel's), for Waiting for you's
+   Merge… (openMergeWith); null while the drawer shows a record that can't be corrected */
+let drawerMergeWith = null;
 /* the open record's corrections: the ⋯ menu's (drawerMenu), a form opened from it at the top of the body, then what
    was corrected (with Undo) and what's being saved; null when there's nothing to show and it can't be corrected */
 function editPanel(e) {
+  drawerMergeWith = null;
   const box = el("div", {class: "edits"}), msg = el("p", {class: "hint edit-msg", role: "status"});
   const mine = editsOf(e);
   if (mine.length) box.append(el("div", {class: "edited"}, el("b", {text: "Edited"}),
@@ -1098,6 +1102,22 @@ function editPanel(e) {
         el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { forms.replaceChildren(); $("#dmoreBtn").focus(); }})));
     $("#dbody").scrollTop = 0; input.focus();
   };
+  // only a kind it can be one with (#1023, server/edits.py mergeable): a lab draw's or a lab result's own kind alone.
+  // pre (needs-a-look 3): the record Waiting for you asked about, chosen; not among them now (merged, hidden or its
+  // import undone since), no form at all, so Save can't fold in a record nobody asked about. Chosen before the form is
+  // drawn: as drawn, not a change (the drawer's guard asks only once it's changed)
+  const mergeWith = pre => {
+    const lab = k => k === "lab" || k === "labitem", fits = x => lab(x.k) || lab(e.k) ? x.k === e.k : true;
+    const near = DATA.events.filter(x => x.id !== e.id && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
+      .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts)).slice(0, 50);
+    if (pre != null && !near.some(x => x.id === pre)) { sayIn(msg, "The other record isn't in these records now, so nothing is chosen to merge."); return; }
+    if (!near.length) { sayIn(msg, `No other ${lab(e.k) ? KIND_LABEL[e.k].toLowerCase() : "event"} within a week of this one to merge with.`); return; }
+    const sel = el("select", {"aria-label": "Event to merge into this one"},
+      ...near.map(x => el("option", {value: x.id, text: `${fmtDT(x.ts)} · ${KIND_LABEL[x.k] || x.k} · ${x.title}`})));
+    if (pre != null) sel.value = String(pre);
+    form("Fold this event into the open one (it keeps its own title and date)", sel, () => post({action: "merge", other: +sel.value}));
+  };
+  drawerMergeWith = {id: e.id, run: mergeWith};
   // a lab draw's or report's Hide says its results stay in Labs (#950: on no lab day, server/edits.py)
   const draw = e.k === "lab" ? "this lab draw and its reports out of the Timeline" : e.k === "labitem" ? "this report out of its lab draw" : null;
   drawerMenu([
@@ -1128,19 +1148,18 @@ function editPanel(e) {
       form("Starts", i, () => post({action: "date", t: i.value}));
     }},
     e.k === "stay" ? {text: "Not a hospital stay", run: () => post({action: "not_stay"})} : null,
-    {text: "Merge with…", run: () => {
-      // only a kind it can be one with (#1023, server/edits.py mergeable): a lab draw's or a lab result's own kind alone
-      const lab = k => k === "lab" || k === "labitem", fits = x => lab(x.k) || lab(e.k) ? x.k === e.k : true;
-      const near = DATA.events.filter(x => x.id !== e.id && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
-        .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts)).slice(0, 50);
-      if (!near.length) { sayIn(msg, `No other ${lab(e.k) ? KIND_LABEL[e.k].toLowerCase() : "event"} within a week of this one to merge with.`); return; }
-      const sel = el("select", {"aria-label": "Event to merge into this one"},
-        ...near.map(x => el("option", {value: x.id, text: `${fmtDT(x.ts)} · ${KIND_LABEL[x.k] || x.k} · ${x.title}`})));
-      form("Fold this event into the open one (it keeps its own title and date)", sel, () => post({action: "merge", other: +sel.value}));
-    }},
+    {text: "Merge with…", run: () => mergeWith()},
     (DATA.edits || []).length + (DATA.same || []).length ? {text: `All edits (${(DATA.edits || []).length + (DATA.same || []).length})`, run: openEdits} : null]);
   box.prepend(forms); box.append(msg);
   return box;
+}
+/* (needs-a-look 3, #1671) Sources → Waiting for you's Merge… (palette.js SgPalette.openMerge, on the records page):
+   record e open in the drawer (once its details are in, details.js), its Merge with… open with the record whose id is
+   other chosen, focus on that choice (form()); the person saves it, or not */
+async function openMergeWith(e, other) {
+  if (drawerHeld(openMergeWith, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  await openEvent(e);
+  if (state.selEv === e.id && drawer.classList.contains("open") && drawerMergeWith?.id === e.id) drawerMergeWith.run(other);
 }
 /* every edit to these records, including those whose event is gone (its import undone, or changed at the source) */
 function openEdits() {
