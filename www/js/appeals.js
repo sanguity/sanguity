@@ -9,7 +9,9 @@
    them out, due ({what, day, lead, why}: the one date its status looks to, and the rule that gave it) and next_level
    (a decided one upheld or partly, where its rule has a level after). Facts only: "First appeal · Sent Apr 2, 2026",
    "Decision due by Jun 1, 2026 (60 days from when you sent it: the US plan rule you picked)"; never whether to appeal,
-   what to say, or what the outcome may be. Plain script, loaded by index.html after requests.js. */
+   what to say, or what the outcome may be. Costs' Claims chip, Which claims menu and Appeals card, the Summary's line
+   (costs.js), Show its words for one's own calendar feed (#1194) and Draft a letter (claim appeals 2). Plain script,
+   loaded by index.html after requests.js. */
 "use strict";
 // the rules an appeal's dates are counted by (appeals.RULES' keys, in its order), and each one's levels and care
 const APL_RULES = {aca: "US plan (Affordable Care Act)", medicare: "Original Medicare (Parts A and B)", ma: "Medicare Advantage (Part C)",
@@ -36,6 +38,22 @@ const APL_NOTE = {
 const APL_AMOUNT_NOTE = "A hearing and a court review need a minimum amount in question, set each year; your decision letter gives it.";
 const APL_LONGER = "Your plan's letter says if it takes longer.";   // (a Medicare Advantage plan's decision, care before or after)
 const APL_PAST = "Past the date the rule you picked gives";
+// (claim appeals 2) a claim's chip on Costs' Claims: its latest appeal's status, or once decided its outcome
+const APL_CHIP = {drafting: "Appeal: drafting", sent: "Appeal: sent", withdrawn: "Appeal: withdrawn", approved: "Appeal: approved",
+  partly: "Appeal: partly approved", upheld: "Appeal: upheld"};
+// the calendar feed's words, the server's (appeals.GENERIC, FEED_SAID): its words only in the chooser's own full feed
+const APL_FEED_GENERIC = "Sanguity appeal";
+const APL_FEED_SAID = {file: "Appeal file-by date", decide: "Appeal decision due", next: "Appeal next-level date"};
+const APL_NOT_IN_FEED = {none: "Not listed: it has no date", withdrawn: "Not listed: it's withdrawn", decided: "Not listed: it's decided",
+  next: "Not listed: its next level has its own date"};
+const APL_SHOW_LABEL = "Show its words in my own calendar feed, if set to Full";   // (follow-ups' label)
+const APL_SHOW_SAID = {on: "Its words now show in your own calendar feed, if it's set to Full.",
+  off: "Your own calendar feed now says only “Sanguity appeal” for it.", others: "Its words no longer show in other people's feeds."};
+const APL_GONE = "A claim not in the records now";
+const APL_CARD_HINT = "Your own records of appealing a claim. Each date comes only from the rule you picked for it.";
+const APL_LETTER_HINT = "Made from this appeal, its claim and your insurance cards; nothing of it is kept. Copy it into your own letter or your " +
+  "plan's message form, or download or print it. The blanks (________) and [Your reasons] are yours to fill in.";
+const APL_BLANK = "________";
 
 const aplById = id => (DATA?.appeals || []).find(a => a.id === id) || null;
 const aplOf = claimId => (DATA?.appeals || []).filter(a => a.claim === claimId);   // oldest first (ids in order)
@@ -68,6 +86,51 @@ function aplRuleFrom(plans, d) {
   const by = set.find(p => ins && (p.payers || []).some(x => String(x).toLowerCase() === ins))
     || (set.filter(p => p.kind === "medical").length === 1 && (plans || []).filter(p => p.kind === "medical").length === 1 ? set.find(p => p.kind === "medical") : null);
   return by ? {rule: by.appeals, card: by.name} : {rule: "aca", card: null};
+}
+
+/* ---------------------------------------------------------------- (claim appeals 2) Costs, the feed and the letter: words */
+/* open: drafting or sent */
+const aplOpen = a => a.status === "drafting" || a.status === "sent";
+/* each claim's latest appeal (the highest id: DATA.appeals lists them oldest first): claim event id -> appeal */
+const aplClaims = (list = DATA?.appeals) => new Map((list || []).filter(a => a.claim != null).map(a => [a.claim, a]));
+/* a claim's chip on Costs' Claims: its latest appeal's status, or once decided its outcome */
+const aplChip = a => APL_CHIP[a.status === "decided" ? a.outcome : a.status] || "Appeal";
+/* why the calendar feed doesn't list it, as appeals.feed_events leaves it out, or "" (listed) */
+function aplNotInFeed(a, list = []) {
+  if (a.status === "withdrawn") return APL_NOT_IN_FEED.withdrawn;
+  if (a.status === "decided" && (list || []).some(x => x.prev === a.id)) return APL_NOT_IN_FEED.next;
+  return a.due?.day ? "" : APL_NOT_IN_FEED[a.status === "decided" ? "decided" : "none"];
+}
+/* its words in the chooser's own feed, as the server's (appeals.FEED_SAID and who the claim was from) */
+const aplFeedWords = (a, prov) => APL_FEED_SAID[a.due?.what] ? APL_FEED_SAID[a.due.what] + (prov ? `: ${prov}` : "") : APL_FEED_GENERIC;
+/* the Appeals card's line: c, its claim {prov, ts}, or null when it isn't in the records now -> {text, past} */
+function aplCardLine(a, c, today = zToday()) {
+  const d = aplDueLine(a, today), first = Object.keys(APL_LEVELS[a.rule] || {})[0] === a.level, low = s => s ? s[0].toLowerCase() + s.slice(1) : "";
+  return {text: [c ? `${c.prov || "A claim"}, ${fmtD(c.ts)}` : APL_GONE, first ? "" : aplLevel(a), APL_STATUS[a.status] || "",
+    a.status === "decided" ? APL_OUTCOME[a.outcome] || "" : "", d ? low(d.text) : ""].filter(Boolean).join(" · "), past: d?.past || ""};
+}
+/* the Summary's line: the open appeals of the claims whose Costs day is in y ({start, end}), and their amounts in
+   question added up (arithmetic only), or "" with none */
+function aplSumLine(list, costs, y) {
+  const day = new Map((costs || []).map(c => [c.id, c.d]));
+  const open = (list || []).filter(a => aplOpen(a) && (d => !!d && d >= y.start && d <= y.end)(day.get(a.claim)));
+  if (!open.length) return "";
+  const said = open.filter(a => a.amount != null);
+  return `Open appeals: ${open.length}` + (said.length ? ` · ${usd(said.reduce((s, a) => s + a.amount, 0))} in question` : "");
+}
+/* the insurance card a letter names: the one whose payers hold the claim's insurer, else the only medical card */
+function aplCardOf(plans, insurer) {
+  const ins = String(insurer || "").trim().toLowerCase(), med = (plans || []).filter(p => p.kind === "medical");
+  return (plans || []).find(p => ins && (p.payers || []).some(x => String(x).toLowerCase() === ins)) || (med.length === 1 ? med[0] : null);
+}
+/* the design's letter (§5.4), facts and blanks only: x {name, member, day, insurer, claimId, service, provider,
+   denied, titles}, days as YYYY-MM-DD */
+function aplLetter(x) {
+  const f = v => v || APL_BLANK, on = d => d ? fmtD(dayTs(d)) : APL_BLANK;
+  return [`${x.name}${x.member ? `, member ID ${x.member}` : ""}`, on(x.day), `To: ${f(x.insurer)}`,
+    `Re: Appeal of claim ${f(x.claimId)} for services on ${on(x.service)} by ${f(x.provider)}`, "",
+    `I am asking for a review of your decision on the claim above, dated ${on(x.denied)}.`, "[Your reasons]",
+    ...((x.titles || []).length ? [`Enclosed: ${x.titles.join("; ")}`] : []), ""].join("\n");
 }
 
 /* ---------------------------------------------------------------- a claim's appeals, and an appeal's own drawer */

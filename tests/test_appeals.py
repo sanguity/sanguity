@@ -1160,7 +1160,8 @@ NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "
 # the page's date and money words as the page says them (dates.js fmtD, dayTs; costs.js usd2), in the en-US calendar
 PAGE_PRE = ('var fmtD = t => new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"}),'
             ' dayTs = d => Date.parse(String(d).slice(0, 10) + "T12:00:00Z"), zToday = () => "2026-04-03",'
-            ' usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});')
+            ' usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"}),'
+            ' usd = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});')   # (core.js)
 
 
 def apl_js(expr):
@@ -1249,6 +1250,80 @@ class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, th
                  ([], d, {"rule": "aca", "card": None}), (None, None, {"rule": "aca", "card": None})]
         got = apl_js(f"{json.dumps([[p, x] for p, x, _ in cases])}.map(([p, x]) => aplRuleFrom(p, x))")
         self.assertEqual(got, [want for _, _, want in cases])
+
+    # ---- (claim appeals 2) Costs' chip, card and Summary line, the feed's words and the letter draft
+
+    def test_the_feed_words_are_the_servers(self):
+        self.assertEqual(object_literal("appeals.js", "APL_FEED_SAID"), appeals.FEED_SAID)
+        self.assertEqual(apl_js("APL_FEED_GENERIC"), appeals.GENERIC)
+        sent = {"id": 1, "status": "sent", "due": appeals.due(b(status="sent", filed="2026-04-02", care="after"))}
+        up = {"id": 3, "status": "decided", "due": appeals.due(b(status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld", care="after"))}
+        rows = [{"status": "drafting", "due": None}, {"status": "drafting", "due": appeals.due(b(rule="ma", level="ire", care="after"))},
+                {"status": "withdrawn", "due": None}, {"status": "decided", "outcome": "approved", "due": None}]
+        got = apl_js(f"(([sent, up, rows]) => [aplFeedWords(sent, 'Lakeside Clinic (fictional)'), aplFeedWords(sent, ''), aplNotInFeed(sent, [sent]),"
+                     f" rows.map(a => aplNotInFeed(a)), aplNotInFeed(up, [up, {{id: 4, prev: 3}}]), aplNotInFeed(up, [up])])"
+                     f"({json.dumps([sent, up, rows])})")
+        self.assertEqual(got[:3], ["Appeal decision due: Lakeside Clinic (fictional)", "Appeal decision due", ""])
+        self.assertEqual(got[3], ["Not listed: it has no date", "Not listed: it has no date", "Not listed: it's withdrawn", "Not listed: it's decided"])
+        self.assertEqual(got[4:], ["Not listed: its next level has its own date", ""])
+        # the page's rule is the server's: what feed_events lists, aplNotInFeed says is listed ("")
+        for a, listed_ in ((sent, True), (up, True), *((r, False) for r in rows)):
+            self.assertEqual(apl_js(f"aplNotInFeed({json.dumps(a)}, [])") == "", listed_, a)
+
+    def test_the_chip(self):
+        got = apl_js('[[{status: "drafting"}, {status: "sent"}, {status: "withdrawn"}, {status: "decided", outcome: "approved"},'
+                     ' {status: "decided", outcome: "partly"}, {status: "decided", outcome: "upheld"}].map(aplChip),'
+                     ' [...aplClaims([{id: 1, claim: 9, status: "decided"}, {id: 2, claim: 9, status: "sent"}, {id: 3, claim: null, status: "sent"},'
+                     ' {id: 4, claim: 8, status: "drafting"}])].map(([c, a]) => [c, a.id]),'
+                     ' [aplOpen({status: "drafting"}), aplOpen({status: "sent"}), aplOpen({status: "decided"}), aplOpen({status: "withdrawn"})]]')
+        self.assertEqual(got[0], ["Appeal: drafting", "Appeal: sent", "Appeal: withdrawn", "Appeal: approved", "Appeal: partly approved", "Appeal: upheld"])
+        self.assertEqual(got[1], [[9, 2], [8, 4]], "each claim's latest appeal")
+        self.assertEqual(got[2], [True, True, False, False])
+
+    def test_the_card_and_summary_lines(self):
+        sent = {**b(status="sent", filed="2026-04-02", care="after"), "id": 1}
+        sent["due"] = appeals.due(sent)
+        up = {**b(status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld", care="after"), "id": 2}
+        up["due"] = appeals.due(up)
+        ext = {"rule": "aca", "level": "external", "status": "drafting", "due": appeals.due(b(level="external", denied="2026-06-20", care="after"))}
+        gone = {**b(status="withdrawn", care="after"), "due": None}
+        cl = '{prov: "Lakeside Clinic (fictional)", ts: dayTs("2026-03-01")}'
+        got = apl_js(f"(([sent, up, ext, gone]) => [aplCardLine(sent, {cl}, '2026-04-03'), aplCardLine(sent, {cl}, '2026-06-02'), aplCardLine(up, {cl}, '2026-06-21'),"
+                     f" aplCardLine(ext, null, '2026-06-21'), aplCardLine(gone, {{prov: '', ts: dayTs('2026-03-01')}}, '2026-06-21'), APL_PAST])"
+                     f"({json.dumps([sent, up, ext, gone])})")
+        self.assertEqual(got[0], {"text": "Lakeside Clinic (fictional), Mar 1, 2026 · Sent · decision due by Jun 1, 2026", "past": ""})
+        self.assertEqual(got[1], {"text": got[0]["text"], "past": got[5]})
+        self.assertEqual(got[2]["text"], "Lakeside Clinic (fictional), Mar 1, 2026 · Decided · Upheld (the denial stands) · ask for external review by Oct 20, 2026")
+        self.assertEqual(got[3]["text"], "A claim not in the records now · External review · Drafting · file by Oct 20, 2026")
+        self.assertEqual(got[4]["text"], "A claim, Mar 1, 2026 · Withdrawn")
+        appeals_ = [{"status": "sent", "claim": 1, "amount": 260}, {"status": "drafting", "claim": 2, "amount": 52}, {"status": "decided", "claim": 1, "amount": 99},
+                    {"status": "sent", "claim": 3, "amount": None}, {"status": "sent", "claim": None, "amount": 10}, {"status": "sent", "claim": 4, "amount": 5}]
+        costs = [{"id": 1, "d": "2026-03-01"}, {"id": 2, "d": "2026-04-10"}, {"id": 3, "d": "2026-05-01"}, {"id": 4, "d": "2025-12-31"}]
+        y26, y25 = {"start": "2026-01-01", "end": "2026-12-31"}, {"start": "2025-01-01", "end": "2025-12-31"}
+        got = apl_js(f"(([a, c, y26, y25]) => [aplSumLine(a, c, y26), aplSumLine(a, c, y25), aplSumLine([{{status: 'sent', claim: 3, amount: null}}], c, y26),"
+                     f" aplSumLine([], c, y26)])({json.dumps([appeals_, costs, y26, y25])})")
+        self.assertEqual(got, ["Open appeals: 3 · $312 in question", "Open appeals: 1 · $5 in question", "Open appeals: 1", ""])
+
+    def test_the_letter(self):
+        got = apl_js('[aplLetter({name: "Ana Example (fictional)", member: "FX-123", day: "2026-04-03", insurer: "Fictional Health Plan", claimId: "CL-1",'
+                     ' service: "2026-03-01", provider: "Lakeside Clinic (fictional)", denied: "2026-03-03", titles: ["Appeal letter (fictional)", "Scan 0 (fictional)"]}),'
+                     ' aplLetter({name: "Ana Example (fictional)", day: "2026-04-03"})]')
+        self.assertEqual(got[0], "Ana Example (fictional), member ID FX-123\nApr 3, 2026\nTo: Fictional Health Plan\n"
+                                 "Re: Appeal of claim CL-1 for services on Mar 1, 2026 by Lakeside Clinic (fictional)\n\n"
+                                 "I am asking for a review of your decision on the claim above, dated Mar 3, 2026.\n[Your reasons]\n"
+                                 "Enclosed: Appeal letter (fictional); Scan 0 (fictional)\n")
+        self.assertEqual(got[1], "Ana Example (fictional)\nApr 3, 2026\nTo: ________\nRe: Appeal of claim ________ for services on ________ by ________\n\n"
+                                 "I am asking for a review of your decision on the claim above, dated ________.\n[Your reasons]\n")
+        senior = {"name": "Fictional Senior Plan", "kind": "medical", "payers": ["Fictional Senior Health"], "appeals": "medicare"}
+        other = {"name": "Fictional Other Plan", "kind": "medical", "payers": ["Someone Else"], "appeals": ""}
+        ma = {"name": "Fictional Advantage Plan", "kind": "medical", "payers": [], "appeals": "ma"}
+        dental = {"name": "Fictional Dental", "kind": "dental", "payers": [], "appeals": "aca"}
+        cases = [([senior, other], "fictional senior health", "Fictional Senior Plan"), ([ma, dental], "Nobody", "Fictional Advantage Plan"),
+                 ([ma, other], "Nobody", None), ([], "x", None), (None, None, None)]
+        got = apl_js(f"{json.dumps([[p, i] for p, i, _ in cases])}.map(([p, i]) => aplCardOf(p, i)?.name ?? null)")
+        self.assertEqual(got, [want for _, _, want in cases])
+        self.assertNotRegex(apl_js("JSON.stringify([aplLetter({name: 'x'}), APL_LETTER_HINT, APL_CARD_HINT, APL_SHOW_SAID, APL_NOT_IN_FEED])"), JUDGING,
+                            "no word judges")
 
 
 def login(name):
