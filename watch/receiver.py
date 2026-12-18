@@ -379,7 +379,9 @@ def sequence(v):
     return int(v) if 0 <= v <= SEQ_MAX else None
 
 
-# (#1701) A signed upload as the Life Dashboard Protocol reads JSON (R29, R39, R42), before anything of it is kept
+# (#1701) A signed upload as the Life Dashboard Protocol reads JSON (R29, R39, R42), before anything of it is kept; and
+# any upload's nesting, before anything parses it: python:alpine gives a thread 1 MiB of stack, and the parser recursing
+# into about 8,000 levels ran out of it, which ended the receiver (and the all-in-one image's app with it)
 MAX_DEPTH = 64   # arrays and objects inside each other, the upload's own object the first
 NOT_A_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*+"?|[^][{}"]+', re.DOTALL)   # a string (its brackets aren't levels), or no bracket
 
@@ -421,6 +423,18 @@ def strict_json(body):
     p = json.loads(text, parse_constant=refuse, parse_float=finite, parse_int=whole, object_pairs_hook=once)
     json.dumps(p, ensure_ascii=False).encode("utf-8")   # half a surrogate pair, in a name or a value: UnicodeEncodeError
     return p if isinstance(p, dict) else refuse()
+
+
+AN_OBJECT = re.compile(r"[ \t\n\r]*\{")   # what a JSON object starts with: JSON's white space, then its brace
+
+
+def bearer_json(body):
+    """(#1701) A bearer upload (Health Auto Export's), read as before but for this, checked before anything parses it:
+    ValueError when it nests past MAX_DEPTH or isn't a JSON object, else None (cycle.keep then parses it, and answers
+    400 to what isn't JSON, as before). Decoded as json.loads decodes bytes."""
+    text = body.decode(json.detect_encoding(body), "surrogatepass")
+    if depth(text) > MAX_DEPTH or not AN_OBJECT.match(text):
+        raise ValueError("nested past MAX_DEPTH, or not a JSON object")
 
 
 def protocol_1(p):
@@ -2212,16 +2226,15 @@ class H(BaseHTTPRequestHandler):
             if body is None:   # it went before its body was all here
                 self.close_connection = True
                 return
-        if signed:
-            try:
-                p = strict_json(body)   # (#1701) nothing kept of a body that isn't JSON as the protocol reads it (R29, R39, R42)
-            except ValueError:
-                return self._send(400)
-            if not protocol_1(p):   # (#1701) another major version of the protocol (R11, R16)
-                return self._send(400)
+        try:   # (#1701) nothing kept of a body nested past 64 levels or not an object, checked before it's parsed (R39)
+            p = strict_json(body) if signed else bearer_json(body)   # a signed one read as the protocol reads it (R29, R42)
+        except ValueError:
+            return self._send(400)
+        if signed and not protocol_1(p):   # (#1701) another major version of the protocol (R11, R16)
+            return self._send(400)
         try:   # cycle records left out unless this profile turned tracking on, before anything is kept (#183)
             body = cycle.keep(body, cycle_on(slot))
-        except (ValueError, RecursionError):   # (#1701) not JSON, or nested past what the parser follows: answered (R39)
+        except ValueError:
             return self._send(400)
         digest = hashlib.sha256(body).hexdigest()
         if not first_time(slot, digest):   # (#1481) sent before: kept already, or queued to be
