@@ -146,7 +146,8 @@ OFFSITE_PHRASE_THEN = ("The recovery phrase for off-site copies wasn't brought b
                        "Off-site copies once Sanguity is running.")   # (#156) disaster recovery (backup._ready)
 # (#1005) every install setting: General's, the sync defaults, the backup schedule and how many it keeps
 SETTINGS_KEPT = ("The server's own settings were kept as they are today, not the backup's: those on Settings → Install → General, "
-                 "the sync defaults, and the backup schedule and how many backups it keeps; and those that need a restart "
+                 "the sync defaults, and the backup schedule and how many backups it keeps, and Off-site copies (where they "
+                 "go, the storage's sign-in and the recovery phrase); and those that need a restart "
                  "(server-settings.json) and built-in HTTPS's certificate and key.")
 
 

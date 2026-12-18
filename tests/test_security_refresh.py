@@ -284,6 +284,12 @@ ROUTES = {
     ("POST", "/api/connect/sources/{cid}/test"): (ADMIN, None),
     ("GET", "/api/backups"): (ADMIN, None), ("POST", "/api/backups"): (ADMIN, None), ("POST", "/api/backups/check"): (ADMIN, None),
     ("PUT", "/api/backups/schedule"): (ADMIN, None), ("DELETE", "/api/backups/replaced/{name}"): (ADMIN, None),   # (#595)
+    # off-site copies (#156, off-site 4)  # owner OK 2026-12-18
+    ("GET", "/api/offsite"): (ADMIN, None), ("POST", "/api/offsite/test"): (ADMIN, None), ("PUT", "/api/offsite"): (ADMIN, None),
+    ("PUT", "/api/offsite/policy"): (ADMIN, None), ("POST", "/api/offsite/phrase"): (ADMIN, None),
+    ("POST", "/api/offsite/phrase/confirm"): (ADMIN, None), ("POST", "/api/offsite/send"): (ADMIN, None),
+    ("POST", "/api/offsite/check"): (ADMIN, None), ("POST", "/api/offsite/fetch"): (ADMIN, None),
+    ("DELETE", "/api/offsite/copies/{name}"): (ADMIN, None), ("POST", "/api/offsite/off"): (ADMIN, None),
     # the provider directory's lists, read by the server when an admin asks (#992): not under /api/directory, anyone's
     ("GET", "/api/provider-directory"): (ADMIN, None), ("POST", "/api/provider-directory/update"): (ADMIN, None),
 }
@@ -409,7 +415,7 @@ class Reach(unittest.TestCase):
                 p + "/look", p + "/look/count"]),
             (O, [p + "/activity", p + "/links"]),
             (A, ["/api/users", "/api/activity", "/api/ownerless", "/api/security/notice", "/api/settings", "/api/settings/install",
-                "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/provider-directory",
+                "/api/labmaps", "/api/connect/sources", "/api/backups", "/api/offsite", "/api/provider-directory",
                 "/api/diagnostic?errors=1", "/api/settings/install/updates/oneclick", "/api/settings/install/updates/run"]),
             (U, ["/api/me", "/api/outside", "/api/directory", "/api/lab-names", "/api/lab-test-pages", "/api/uploads/limits", "/api/import/templates/lab-results.csv", "/api/settings/user",
                 "/api/diagnostic", "/api/explanations", "/api/household"]),

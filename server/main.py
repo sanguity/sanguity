@@ -1329,11 +1329,29 @@ def me(s=Depends(any_user), db=Depends(get_db)):
            "calendar_feeds": calendar.count_for(db, s["id"]),   # what changing the password or removing a passkey ends (#597)
            # the install's HTTPS address (PUBLIC_ORIGINS), for "install from this address" on a plain-HTTP page (#56)
            "https_address": next((o for o in sorted(config.setting("PUBLIC_ORIGINS")) if o.startswith("https://")), None),
-           # backups late or failing (#200): the Admin menu item says so, for admins who may use it
-           "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa) and backup_jobs.late(db)}
+           # backups late or failing (#200), or off-site copies late, failing or missing (#156): the Admin menu item
+           # says so, for admins who may use it
+           "backups_late": accounts.is_admin(db, s) and not (must_change(db, s) or needs_2fa)
+                           and (backup_jobs.late(db) or offsite_jobs.late(db)),
+           "offsite_kept": _offsite_kept(db, s) if mine else None}   # (#156) deleting a profile says how long copies keep it
     if config.DEMO:
         out["demo"] = True   # (#1176) the pages' banner and the You page read it (slice 6)
     return out
+
+
+def _offsite_kept(db, s):
+    """(#156, off-site 4, Q8 a) For anyone deleting a profile: how long off-site copies keep its records, the longest
+    kept ({"months"}, else {"weeks"}, else {"days"}), or {"storage": True} when the storage's own rule deletes them;
+    None while off-site copies are off. Never where the storage is."""
+    have = settings.install_values(db, "offsite.")
+    if have["offsite.kind"] == "off":
+        return None
+    if have["offsite.deletes"] == "storage":
+        return {"storage": True}
+    for unit, key in (("months", "offsite.keepMonthly"), ("weeks", "offsite.keepWeekly"), ("days", "offsite.keepDaily")):
+        if have[key]:
+            return {unit: have[key]}
+    return {"days": 1}   # (none kept by day, week or month: the newest copy alone)
 
 
 def _update_for(db, s):

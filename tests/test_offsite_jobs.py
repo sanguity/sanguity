@@ -1632,7 +1632,8 @@ class Status(Base):
         self.assertEqual((st["newest"]["check_ok"], st["next_check"]), (0, self.last("check")["finished"] + DAY))
 
     def test_the_actions_are_account_actions(self):
-        acts = ("offsite.upload", "offsite.check", "offsite.fetch", "offsite.prune", "offsite.fail", "offsite.missing")
+        acts = ("offsite.upload", "offsite.check", "offsite.fetch", "offsite.prune", "offsite.fail", "offsite.missing",
+                "offsite.test", "offsite.configure", "offsite.phrase", "offsite.policy", "offsite.delete", "offsite.off")   # (slice 4's six)
         self.assertLessEqual(set(acts), set(activity.ACCOUNT_ACTIONS))
         for a in acts:
             self.assertIn(a, activity.__doc__)

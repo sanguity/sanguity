@@ -696,9 +696,13 @@ class View(unittest.TestCase):
         self.addCleanup(db.close)
         self.addCleanup(put)
         self.assertNotIn("127.0.0.1:9000", self.view(self.robin)["may_contact"])
+        self.assertNotIn("offsite", self.view(self.robin))
         put(kind="s3", endpoint="http://127.0.0.1:9000", bucket="my-sanguity")
         self.assertIn("127.0.0.1:9000", self.view(self.robin)["may_contact"])
         self.assertNotIn("127.0.0.1:9000", self.view(self.kim)["may_contact"])
+        self.assertEqual(self.view(self.robin)["offsite"], {"hosts": ["127.0.0.1:9000"], "contacts": []},
+                         "(off-site 4) its own block under Outside connections, an admin's")
+        self.assertNotIn("offsite", self.view(self.kim))
         self.assertEqual(outside.schemes(db).get("127.0.0.1:9000"), "http")
         self.assertTrue(offsite_jobs.permit(db).allows("127.0.0.1:9000"))
         put(kind="s3", endpoint="https://s3.example.test", bucket="my-sanguity", addressing="virtual")
@@ -706,6 +710,7 @@ class View(unittest.TestCase):
         self.assertEqual(outside.schemes(db).get("my-sanguity.s3.example.test"), "https")
         put(kind="off", endpoint="https://s3.example.test", bucket="my-sanguity")
         self.assertNotIn("s3.example.test", self.view(self.robin)["may_contact"])
+        self.assertNotIn("offsite", self.view(self.robin), "off, and never contacted")
         self.assertEqual(offsite_jobs.permit(db).hosts(), set())
 
     def test_update_check_off_by_default_github_only_once_on(self):   # #1159

@@ -547,5 +547,137 @@ class Runs(Base):
         self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 1, "locked": 0})])
 
 
+NAME = "sanguity-backup-20261211-030000.tar.gz"
+ROUTES = [("GET", "/api/offsite", None), ("POST", "/api/offsite/test", {}), ("PUT", "/api/offsite", {}),
+          ("PUT", "/api/offsite/policy", {}), ("POST", "/api/offsite/phrase", None),
+          ("POST", "/api/offsite/phrase/confirm", {"w1": "a", "w2": "b", "saved": True}), ("POST", "/api/offsite/send", None),
+          ("POST", "/api/offsite/check", {"name": NAME}), ("POST", "/api/offsite/fetch", {"name": NAME}),
+          ("DELETE", f"/api/offsite/copies/{NAME}", None), ("POST", "/api/offsite/off", {"delete_copies": True})]
+
+
+def ask(c, method, path, body):
+    return c.request(method, path, headers=H, **({"json": body} if body is not None else {}))
+
+
+def marking(mark):
+    """main.app behind a listener that marks each request with mark (tests/test_sharing_port.py's way)."""
+    async def app(scope, receive, send):
+        if scope["type"] == "http":
+            scope = {**scope, route_policy.LISTENER: mark}
+        await main.app(scope, receive, send)
+    return app
+
+
+class Actors(Base):
+    """The plan's actors table, row by row: one read, one write without the fresh check (Test connection) and one
+    with it (Set up), then every route for those refused."""
+
+    def setUp(self):
+        super().setUp()
+        self.read = ("GET", "/api/offsite", None)
+        self.plain = ("POST", "/api/offsite/test", self.place())
+        self.strong = ("PUT", "/api/offsite", {**self.place(), "escrow": False, "key_file_kept": True})
+
+    def answers(self, c):
+        return [ask(c, *x) for x in (self.read, self.plain, self.strong)]
+
+    def test_an_admin_fresh(self):
+        r = self.answers(self.ada)
+        self.assertEqual([x.status_code for x in r], [200, 200, 200], [x.text for x in r])
+
+    def test_the_same_admin_not_fresh(self):
+        self.stale()
+        r = self.answers(self.ada)
+        self.assertEqual([x.status_code for x in r[:2]], [200, 200])
+        self.assertEqual((r[2].status_code, r[2].json()["detail"]), (403, "reauth_required"))
+        self.assertEqual(settings.stored(self.db, "install").keys() & set(OFFSITE_KEYS), set())
+
+    def test_an_admin_without_a_second_factor(self):
+        for method, path, body in ROUTES:
+            r = ask(C["ben"], method, path, body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, "admin_two_factor_required"), path)
+
+    def test_an_owner_editor_viewer_and_another_account(self):
+        for who in ("robin", "eddie", "vera", "kim"):
+            for method, path, body in ROUTES:
+                r = ask(C[who], method, path, body)
+                self.assertEqual((r.status_code, r.json()["detail"]), (403, "Only an admin can do that."), (who, path))
+        self.assertEqual(self.fake.requests, [])
+
+    def test_no_session_nor_a_share_link(self):
+        anyone = client()
+        for method, path, body in ROUTES:
+            r = ask(anyone, method, path, body)
+            self.assertEqual(r.status_code, 401, path)
+
+    def test_the_sharing_port(self):
+        sharing = TestClient(marking("sharing"), base_url="http://testserver")
+        sharing.cookies.update(self.ada.cookies)
+        for method, path, body in ROUTES:
+            r = ask(sharing, method, path, body)
+            self.assertEqual((r.status_code, r.content), (404, b"Not found.\n"), path)
+
+    def test_the_demo(self):
+        with mock.patch.object(config, "DEMO", True):   # weakened: demo mode's set-up is test_demo_mode's
+            for method, path, body in ROUTES:
+                self.assertIs(route_policy.DEMO[(method, path.replace(NAME, "{name}"))], route_policy.HIDDEN, path)
+                r = ask(self.ada, method, path, body)
+                self.assertEqual(r.status_code, 404, path)
+        self.assertEqual(self.fake.requests, [])
+
+
+class Freeze(Base):
+    """While an update's freeze is on: the read says paused; every write waits (503, Retry-After 60)."""
+
+    def test_paused(self):
+        self.addCleanup(updater.thaw, self.db)
+        updater.freeze(self.db, "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b", "9.0.1")
+        r = self.ada.get("/api/offsite")
+        self.assertEqual((r.status_code, r.json()["paused"]), (200, True))
+        self.assertEqual(r.json()["paused_said"], "Paused while Sanguity updates: what's waiting is sent after the update.")
+        for method, path, body in ROUTES[1:]:
+            r = ask(self.ada, method, path, body)
+            self.assertEqual((r.status_code, r.json()["code"], r.headers["Retry-After"]), (503, "updating", "60"), path)
+        self.assertEqual(self.fake.requests, [])
+
+
+class Me(Base):
+    """/api/me: the Backups menu's late mark counts off-site copies for an admin; how long off-site copies keep a
+    profile's records, for anyone deleting one (Q8 a), never where they are."""
+
+    def me(self, who="ada"):
+        r = C[who].get("/api/me")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_late(self):
+        self.assertIs(self.me()["backups_late"], False)
+        settings.put(self.db, "offsite.kind", "s3")   # on, escrow on, no phrase kept: nothing can be sent
+        settings.put(self.db, "offsite.endpoint", self.fake.url)
+        settings.put(self.db, "offsite.bucket", fakes3.BUCKET)
+        settings.forget_saved()
+        self.assertEqual(offsite_jobs.status(self.db)["state"], "failed")
+        self.assertIs(self.me()["backups_late"], True)
+        for who in ("robin", "eddie", "vera"):
+            self.assertIs(self.me(who)["backups_late"], False, who)
+
+    def test_offsite_kept(self):
+        self.assertIsNone(self.me()["offsite_kept"])
+        self.assertIsNone(self.me("robin")["offsite_kept"])
+        settings.put(self.db, "offsite.kind", "s3")
+        settings.put(self.db, "offsite.endpoint", self.fake.url)
+        settings.put(self.db, "offsite.bucket", fakes3.BUCKET)
+        settings.forget_saved()
+        self.assertEqual(self.me("robin")["offsite_kept"], {"months": 12})
+        settings.put(self.db, "offsite.keepMonthly", 0)
+        self.assertEqual(self.me("robin")["offsite_kept"], {"weeks": 4})
+        settings.put(self.db, "offsite.keepWeekly", 0)
+        self.assertEqual(self.me("eddie")["offsite_kept"], {"days": 7})
+        settings.put(self.db, "offsite.deletes", "storage")
+        self.assertEqual(self.me("vera")["offsite_kept"], {"storage": True})
+        self.assertNotIn(fakes3.BUCKET, json.dumps(self.me("robin")))
+        self.assertNotIn(self.fake.host, json.dumps(self.me("robin")))
+
+
 if __name__ == "__main__":
     unittest.main()

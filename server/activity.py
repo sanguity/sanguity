@@ -149,6 +149,12 @@ Account events (no profile), readable by admins:
                 retention, sending failing (once per spell of failures), or copies gone from the storage; by actor
                 SCHEDULED_BACKUP, COMMAND_LINE (server.manage offsite) or an admin (offsite_jobs.py, #156). Never a key,
                 a phrase, a path at the storage or what the storage said
+  offsite.test {"host", "ok"} / offsite.configure {"kind", "host", "changed": [names], "first"} / offsite.phrase
+                {"first"} / offsite.policy {"changed": [names]} / offsite.delete {"name"} / offsite.off {"deleted",
+                ("locked")}: an admin's Test connection, off-site copies set up or changed, a recovery phrase taking
+                effect (confirmed, or its rekey run done), how often and how long changed, one copy deleted, off-site
+                copies turned off (deleting n copies there); by the admin (routes_offsite.py, offsite_jobs.py, #156).
+                The host is the storage address's alone: never the bucket, a sign-in or a word of the phrase
   directory.update {"origin", "read": {list: entries}, "failed": {list: why}}: the provider directory's lists read
                 by an admin's Add the lists / Update now, or by actor WEEKLY_DIRECTORY (directory/update.py, #992)
   notify.test {"ok", "why"?} / notify.token {"change": "set" | "remove"} / notify.topic: a test notification to one's
@@ -180,6 +186,7 @@ ACCOUNT_ACTIONS = ("setup", "password", "account.create", "account.disable", "ac
                    "labmap.remove", "labmap.undo", "settings.user", "settings.install", "connect.source", "outside",
                    "backup.create", "backup.check", "backup.fail", "backup.schedule", "backup.restore", "backup.replaced",
                    "offsite.upload", "offsite.check", "offsite.fetch", "offsite.prune", "offsite.fail", "offsite.missing",
+                   "offsite.test", "offsite.configure", "offsite.phrase", "offsite.policy", "offsite.delete", "offsite.off",
                    "directory.update",
                    "records.rekey", "records.copies", "server.restart", "notify.test", "notify.fail", "notify.token", "notify.topic",
                    "ocr.language", "outside.cleared", "diagnostic",

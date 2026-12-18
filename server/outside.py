@@ -230,6 +230,8 @@ def view(db, s):
             **({"languages": {"hosts": languages, "contacts": pick(ocr.PURPOSE)}} if admin and (languages or pick(ocr.PURPOSE)) else {}),
             **({"updates": {"hosts": newer, "contacts": pick(updates.PURPOSE, ONE_CLICK)}}   # (#1598) one-click update's pull too
                if admin and (newer or pick(updates.PURPOSE, ONE_CLICK)) else {}),
+            **({"offsite": {"hosts": stored, "contacts": pick(offsite_jobs.PURPOSE)}}   # (#156, off-site 4) the storage
+               if admin and (stored or pick(offsite_jobs.PURPOSE)) else {}),
             "earlier": [c for c in contacts if c["purpose"].startswith(SOURCE) and c["host"] not in allowed]}
 
 

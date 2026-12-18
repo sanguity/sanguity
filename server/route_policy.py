@@ -308,6 +308,12 @@ DEMO: dict[Route, Verdict] = {
     ("POST", "/api/connect/sources/{cid}/test"): HIDDEN,
     ("GET", "/api/backups"): HIDDEN, ("POST", "/api/backups"): HIDDEN, ("POST", "/api/backups/check"): HIDDEN,
     ("PUT", "/api/backups/schedule"): HIDDEN, ("DELETE", "/api/backups/replaced/{name}"): HIDDEN,
+    # off-site copies (#156): an admin's, as backups are, and nothing leaves the demo
+    ("GET", "/api/offsite"): HIDDEN, ("POST", "/api/offsite/test"): HIDDEN, ("PUT", "/api/offsite"): HIDDEN,
+    ("PUT", "/api/offsite/policy"): HIDDEN, ("POST", "/api/offsite/phrase"): HIDDEN,
+    ("POST", "/api/offsite/phrase/confirm"): HIDDEN, ("POST", "/api/offsite/send"): HIDDEN,
+    ("POST", "/api/offsite/check"): HIDDEN, ("POST", "/api/offsite/fetch"): HIDDEN,
+    ("DELETE", "/api/offsite/copies/{name}"): HIDDEN, ("POST", "/api/offsite/off"): HIDDEN,
     # outside contact and the directory: the provider directory's lists, fetched when an admin asks (#992): HIDDEN
     ("GET", "/api/provider-directory"): HIDDEN, ("POST", "/api/provider-directory/update"): HIDDEN,
 }
