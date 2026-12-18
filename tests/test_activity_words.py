@@ -184,6 +184,15 @@ class Words(unittest.TestCase):
                          ["added an appeal of a claim", "changed an appeal of a claim", "removed an appeal of a claim"])
         self.assertEqual(words([c("bill", "add"), c("plan", "remove")]), ["added a bill on Costs", "removed a plan year on Costs"])
 
+    def test_not_the_same_visit(self):   # needs-a-look 3 (#1671): the older record's title, as an edit's
+        e = lambda **x: {"action": "edit", "detail": x}   # noqa: E731
+        self.assertEqual(words([e(action="not_same_visit", title="Oncology follow-up (fictional)"),
+                                e(action="not_same_visit", title="Oncology follow-up (fictional)", undone=True),
+                                e(action="not_same_visit")]),
+                         ["said two records titled “Oncology follow-up (fictional)” from different sources aren't the same",
+                          "undid saying two records titled “Oncology follow-up (fictional)” from different sources aren't the same",
+                          "said two records titled “a visit” from different sources aren't the same"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]
