@@ -685,17 +685,20 @@ CODE_SHOWN = 20   # (#1954) a source's code in a series' name, at most (series_n
 
 def series_name(name, loinc=None):
     """(#1954) The name an importer gives a lab's series from the name and LOINC code its source gives it: the list's
-    (canonical_lab) when it knows the lab; else the name as reported, told apart by its code when it's a name the list
-    gives a lab of another code ("Creatinine (LOINC 2161-8)"). As reported, such a name would read as the list's lab:
-    charted with it (the page joins series by name) and found as it by its name (a condition's labs, a panel), while
-    its code says it may be another test (a urine creatinine beside the blood one). A name read as reported
-    (as_reported, #1337) stays as it is."""
+    (canonical_lab) when it knows the lab; else the name as reported, but for a name the list gives a lab of another
+    code: that lab's name (its display, else its canonical name) told apart by the code, "Creatinine (LOINC 2161-8)",
+    "Glucose (LOINC 5792-7)". As reported, such a name would read as the list's lab: charted with it (the page joins
+    series by name) and found as it by its name (a condition's labs, a panel), while its code says it may be another
+    test (a urine creatinine beside the blood one). It is one name for every spelling and letter case of the lab
+    ("HGB" and "Hemoglobin" under 20509-6 are one series), as an import keys a series by its code: two names of one
+    code would be two series of one key. A name read as reported (as_reported, #1337) stays as it is."""
     canon = canonical_lab(name, loinc)
     if canon or not isinstance(name, str) or _unlisted(name):
         return canon or name
     code = _code_of(loinc)
-    if code and name.strip().lower() in lab_alias():   # (a lab the list gives a code: canonical_lab named any other)
-        return f"{name.strip()} (LOINC {' '.join(code.split())[:CODE_SHOWN]})"
+    listed = lab_alias().get(name.strip().lower())
+    if code and listed:   # (a lab the list gives a code: canonical_lab named any other)
+        return f"{_displays().get(listed) or listed} (LOINC {' '.join(code.split())[:CODE_SHOWN]})"
     return name
 
 

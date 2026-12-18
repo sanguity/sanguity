@@ -490,6 +490,12 @@ UNLISTED = [("Potassium", "2829-0", 60, "mmol/d"), ("Glucose", "2350-7", 100, "m
 UNLISTED_SERIES = {"Potassium (LOINC 2829-0)": ([60], [], "2829-0"), "Glucose (LOINC 2350-7)": ([100], ["Negative"], "2350-7"),
                    "Creatinine (LOINC 2161-8)": ([120], [], "2161-8"), "Creatinine": ([0.9], [], "2160-0"),
                    "Glucose, Blood": ([92, 95], [], "2345-7"), "Potassium, Blood": ([4.1], [], None), "Microalbumin": ([12], [], "14957-5")}
+# two spellings or letter cases of a lab the list knows, under one code it doesn't: one series, the lab's own name and
+# the code. "Glucose, Blood" is shown "Glucose", so its name is "Glucose (LOINC 5792-7)"
+SPELLINGS = [("Creatinine", "2161-8", 120, "mg/dL"), ("CREATININE", "2161-8", 118, "mg/dL"), ("HGB", "20509-6", 13.1, "g/dL"),
+             ("Hemoglobin", "20509-6", 13.4, "g/dL"), ("Glucose", "5792-7", 100, "mg/dL"), ("GLUCOSE", "5792-7", 250, "mg/dL")]
+SPELLINGS_SERIES = {"Creatinine (LOINC 2161-8)": ([118, 120], [], "2161-8"), "Hemoglobin (LOINC 20509-6)": ([13.1, 13.4], [], "20509-6"),
+                    "Glucose (LOINC 5792-7)": ([100, 250], [], "5792-7")}
 
 
 class UnlistedCodes(unittest.TestCase):
@@ -521,6 +527,14 @@ class UnlistedCodes(unittest.TestCase):
         self.assertEqual(importers.check(out), [])
         got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s.get("loinc")) for s in out["data"]["labs"]}
         self.assertEqual(got, UNLISTED_SERIES)
+
+    def test_spellings_of_a_listed_lab_under_one_code_are_one_series(self):
+        """Two spellings were two series of one key, and the whole upload was refused."""
+        out = self.parse(SPELLINGS)
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        got = {s["name"]: (sorted(p[1] for p in s["pts"]), [t[1] for t in s["txt"]], s.get("loinc")) for s in out["data"]["labs"]}
+        self.assertEqual(got, SPELLINGS_SERIES)
 
     def test_a_name_read_as_reported_stays_as_it_is(self):   # (#1337)
         from server.importers import common

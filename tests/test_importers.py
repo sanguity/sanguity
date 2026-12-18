@@ -450,13 +450,16 @@ class Common(unittest.TestCase):
     def test_a_code_the_list_doesnt_list_never_finds_a_lab_by_a_name_it_codes_otherwise(self):
         """#1954: a lab whose LOINC code lab-aliases.json doesn't list is never found by a name the list gives another
         code, as that code may be another test of the name (a 24-hour urine potassium, 2829-0, named "Potassium"):
-        canonical_lab has no answer for it, and series_name tells the name apart by the code. A code the list knows
-        names its lab whatever the name; a lab with no code, or a blank one, is found by its name, and so is one the list
-        gives no code (its name is all the list has); a name read as reported (#1337) stays as it is."""
+        canonical_lab has no answer for it, and series_name names it the list's lab (its display, else its name) told
+        apart by the code: one name for every spelling and letter case. A code the list knows names its lab whatever the
+        name; a lab with no code, or a blank one, is found by its name, and so is one the list gives no code (its name is
+        all the list has); a name read as reported (#1337) stays as it is."""
         c, n = common.canonical_lab, common.series_name
         self.assertEqual([c("Potassium", "2829-0"), c("Glucose", "2350-7"), c("Creatinine", "2161-8"), c("creatinine", " 2161-8 ")], [None] * 4)
         self.assertEqual([n("Potassium", "2829-0"), n("Glucose", "2350-7"), n("Creatinine", " 2161-8 "), n("CREATININE", "2161-8")],
-                         ["Potassium (LOINC 2829-0)", "Glucose (LOINC 2350-7)", "Creatinine (LOINC 2161-8)", "CREATININE (LOINC 2161-8)"])
+                         ["Potassium (LOINC 2829-0)", "Glucose (LOINC 2350-7)", "Creatinine (LOINC 2161-8)", "Creatinine (LOINC 2161-8)"])
+        self.assertEqual([n("HGB", "20509-6"), n(" hemoglobin ", "20509-6"), n("GLUCOSE", "5792-7"), n("Glucose, Blood", "5792-7")],
+                         ["Hemoglobin (LOINC 20509-6)"] * 2 + ["Glucose (LOINC 5792-7)"] * 2)
         self.assertEqual([n("Urine Creatinine", "2161-8"), n("Microalbumin", "14957-5")], ["Urine Creatinine", "Microalbumin"])
         self.assertEqual([c("Glucose", "2345-7"), n("Glucose", "2345-7"), n("Gluc Ser/Pl", " 2345-7")], ["Glucose, Blood"] * 3)
         self.assertEqual([c("Potassium"), c("Potassium", ""), n("Potassium"), n("Potassium", "  ")], ["Potassium, Blood"] * 4)

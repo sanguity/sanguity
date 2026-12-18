@@ -2,9 +2,9 @@
 lab lands in the same series on Trends.
 
 Importers name a lab series with common.series_name: lab-aliases.json's name for its LOINC code or spelling, else
-the name as reported (with its code after it where the list gives a lab of that name another code, #1954). For each
-series of an import whose name is neither canonical nor already one of the profile's series, the preview suggests a
-series to put it in:
+the name as reported (the list's lab with the code after it where the list gives a lab of that name another code,
+#1954). For each series of an import whose name is neither canonical nor already one of the profile's series, the
+preview suggests a series to put it in:
 
   1. the profile's own series, then lab-aliases.json's names, with the same LOINC code      "same LOINC code"
   2. then the same name once case, punctuation and common abbreviations are evened out      "same name written another way, same unit"

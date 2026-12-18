@@ -602,8 +602,8 @@ def dedupe(results):
 
 def _base_name(r):
     """The series a test belongs to: its canonical name when lab-aliases.json knows it (by its LOINC code when it has
-    one, else by name or alias), else the name as reported, told apart by its code where the list knows the name
-    (common.series_name, #1954). Names nobody knows are mapped later (#23)."""
+    one, else by name or alias), else the name as reported; a name the list gives a lab of another code is that lab's,
+    told apart by the code (common.series_name, #1954). Names nobody knows are mapped later (#23)."""
     return series_name(r["test"], r["loinc"])
 
 

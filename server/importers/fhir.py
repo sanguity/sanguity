@@ -48,7 +48,7 @@ What becomes what:
 
 Lab series take their canonical names from lab-aliases.json (by LOINC code, then name or alias: common.series_name),
 so the same test from different sources lines up; names it doesn't know stay as reported, for the mapping step (#23),
-and so does a name it gives a lab of another code than the result's, told apart by that code (#1954).
+and a name it gives a lab of another code than the result's is that lab's, told apart by the result's code (#1954).
 Inline (base64) attachments are skipped with a warning for now: the upload has no place to write them yet.
 """
 import hashlib, json, math, posixpath, re, urllib.parse

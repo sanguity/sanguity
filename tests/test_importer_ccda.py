@@ -193,8 +193,8 @@ class UnlistedCodes(unittest.TestCase):
     "Creatinine" isn't in the blood creatinine's series. The results go in the fixture's basic metabolic panel, beside
     its glucose (104 mg/dL, 2345-7)."""
 
-    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
-        from tests.test_importer_fhir import UNLISTED, UNLISTED_SERIES
+    def parse(self, results):
+        """The fixture with its urine color replaced by results: (name, LOINC code, value, unit)."""
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
@@ -203,7 +203,7 @@ class UnlistedCodes(unittest.TestCase):
                '                  <statusCode code="completed"/>\n                  <value xsi:type="ST">Yellow</value>')
         self.assertIn(old, s)
         obs = []
-        for i, (name, code, value, unit) in enumerate(UNLISTED):
+        for i, (name, code, value, unit) in enumerate(results):
             c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
             v = f'<value xsi:type="ST">{value}</value>' if isinstance(value, str) else f'<value xsi:type="PQ" value="{value}" unit="{unit}"/>'
             obs.append(f'<code {c}displayName="{name}"/><effectiveTime value="2026030{1 + i % 3}080000-0500"/>{v}')
@@ -213,9 +213,18 @@ class UnlistedCodes(unittest.TestCase):
         out = ccda.parse({"x.xml": p})
         from server import importers
         self.assertEqual(importers.check(out), [])
-        got = {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in out["data"]["labs"]}
+        return {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in out["data"]["labs"]}
+
+    def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
+        from tests.test_importer_fhir import UNLISTED, UNLISTED_SERIES
+        got = self.parse(UNLISTED)
         want = {**UNLISTED_SERIES, "Glucose, Blood": ([92, 95, 104], [], "2345-7")}
         self.assertEqual({n: got.get(n) for n in want}, want)
+
+    def test_spellings_of_a_listed_lab_under_one_code_are_one_series(self):
+        from tests.test_importer_fhir import SPELLINGS, SPELLINGS_SERIES
+        got = self.parse(SPELLINGS)
+        self.assertEqual({n: got[n] for n in got if "(LOINC " in n}, SPELLINGS_SERIES)
 
 
 class Keys(unittest.TestCase):
