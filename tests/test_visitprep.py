@@ -1466,7 +1466,7 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         r = self.fu("kim", "general", g)
         self.assertEqual(r.status_code, 201, r.text)
         self.assertNotIn("about", followups.get(DB, self.pid, r.json()["followup"]))
-        r = self.fu("kim", p0, i["s1"], text="")
+        r = self.fu("kim", p0, item(p0, "Asked, no follow-up yet (fictional)", pid=self.pid, position=6, state="asked"), text="")
         self.assertEqual((r.status_code, r.json()["detail"]), (400, "Say what the follow-up is."))
         self.assertIn({"change": "followup", "kind": "question", "private": False}, self.log())
         fus = [e["detail"] for e in activity._rows(DB, "profile_id=? AND action='followup'", (self.pid,), None, 500)]
@@ -1477,8 +1477,17 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         self.assertEqual(self.fu("lee", p0, i["l1"]).status_code, 403, "a follow-up is an editor's")
         r = self.fu("kim", p0, i["l1"])
         self.assertEqual((r.status_code, r.json()["detail"]), (404, visitprep.NO_ITEM), "another's own isn't there")
-        self.assertEqual(self.fu("kim", p0, i["k1"]).status_code, 201, "kim's own")
-        self.assertEqual(self.log(), [{"change": "followup", "kind": "question", "private": True}])
+        r = self.fu("kim", p0, i["k1"])
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.FU_ASKED), "an open question (review M4)")
+        note = item(p0, "A note (fictional)", pid=self.pid, position=4, kind="note", state="asked")
+        r = self.fu("kim", p0, note)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.FU_ASKED), "a note, whatever its state")
+        r = self.fu("kim", p0, i["s1"])
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, visitprep.FU_ASKED), "not asked")
+        self.assertEqual(self.at("kim", "PUT", f"/{p0}/items/{i['k1']}", json={"state": "asked"}).status_code, 200)
+        self.assertEqual(self.fu("kim", p0, i["k1"]).status_code, 201, "kim's own, asked")
+        self.assertEqual(self.log()[-1], {"change": "followup", "kind": "question", "private": True})
+        self.assertEqual(followups.listing(DB, self.pid).__len__(), 1, "nothing made by the refusals")
         self.assertEqual(self.fu("zed", p0, i["s2"]).status_code, 404)
         self.assertEqual(self.fu(None, p0, i["s2"]).status_code, 401)
 
@@ -1502,6 +1511,19 @@ class AfterTheVisit(RouteCase):   # visit-prep 7 (#1668): after the visit: the v
         self.assertEqual(r.status_code, 201, r.text)
         self.assertIsNone(self.item_of("kim", p1, r.json()["id"])["followup"], "another profile's follow-up: dropped")
         self.assertEqual(self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": "x", "followup": 0}).status_code, 422)
+
+    def test_an_undos_carried_from_is_an_item_the_poster_sees_or_one_gone(self):   # (review M3)
+        p0, p1, i = self.after_items()
+        theirs = item(None, "Another profile's (fictional)", by="zed", pid=PID2)
+        gone = item(p0, "Removed since (fictional)", pid=self.pid, position=5)
+        DB.execute("DELETE FROM visit_prep_items WHERE id=?", (gone,))
+        got = {}
+        for name, cf in (("own", i["k1"]), ("shared", i["s1"]), ("lee's private", i["l1"]), ("another profile's", theirs), ("gone", gone)):
+            r = self.at("kim", "POST", f"/{p1}/items", json={"kind": "question", "text": name, "private": False, "carried_from": cf})
+            self.assertEqual(r.status_code, 201, r.text)
+            got[name] = self.item_of("kim", p1, r.json()["id"])["carried_from"]
+        self.assertEqual(got, {"own": i["k1"], "shared": i["s1"], "lee's private": None, "another profile's": None, "gone": gone})
+        self.assertEqual(self.carry("lee", p0, [i["l1"]], p1).json()["carried"], 1, "lee's carry is never taken as done already")
 
     def test_anothers_private_item_is_in_no_after_reply_nor_log(self):   # §6: an owner's role neither
         p0, p1, i = self.after_items()
