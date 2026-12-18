@@ -32,7 +32,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, connections, crossmatch, crypto, csvmap, db as dbm, edits, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings   # noqa: E402
+from server import accounts, atrest, config, connections, crossmatch, crypto, csvmap, db as dbm, edits, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings, unitchoices   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -1122,6 +1122,120 @@ class ColumnMaps(Profiles):
             self.assertEqual(r.status_code, 200, r.text)
             self.assertEqual(csvmap.find(db, self.pid, HEADERS) is not None, use, "kept only once used since")
         self.assertEqual(look.forget(db, 10 ** 9), 0)
+
+
+# ---------------------------------------------------------------- unit choices (needs-a-look 4, #1648)
+
+class UnitChoices(Profiles):
+    """A person's choice for a test's results in a unit Sanguity can't convert (unitchoices.py): found by a keyed hash
+    of the test (its code, else its name) and the unit's comparable form, sealed, changed in place, forgotten with its
+    import's Undo unless used since, and carried by Export everything."""
+    db = ColumnMaps.db
+
+    def test_the_lookup_is_the_test_and_the_units_form(self):
+        same = unitchoices.lookup("Vitamin D, 25-OH", "1989-3", "nmol/L")
+        self.assertEqual(unitchoices.lookup("Another name (fictional)", "1989-3", "NMOL/l"), same, "the code wins; the unit's form")
+        self.assertNotEqual(unitchoices.lookup("Vitamin D, 25-OH", "1989-3", "ng/mL"), same)
+        named = unitchoices.lookup("Vitamin D, 25-OH", None, "nmol/L")
+        self.assertNotEqual(named, same)
+        self.assertEqual(unitchoices.lookup("vitamin d 25 oh", "  ", "nmol/L"), named, "no code: the name as labmap.norm has it")
+        self.assertNotEqual(unitchoices.lookup("Vitamin D", None, "nmol/L"), named)
+        self.assertEqual(unitchoices.ident("X", ""), "name:x")
+        self.assertEqual(unitchoices.ident("X", " 1989-3 "), "loinc:1989-3")
+        self.assertRegex(same, r"^[0-9a-f]{32}$")
+        db = self.db()
+        with dbm.transaction(db):
+            other = profiles.create_profile(db, "Units other (fictional)", owner_id=self.uid)
+            ids = [unitchoices.write(db, pid, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "apart", "ng/mL") for pid in (self.pid, other)]
+        self.assertEqual(len(set(ids)), 2, "the unique index carries the profile")
+        self.assertEqual({r[0] for r in db.execute("SELECT lookup FROM unit_choices WHERE id IN (?, ?)", ids)}, {same})
+
+    def test_kept_sealed_and_changed_in_place(self):
+        db = self.db()
+        with dbm.transaction(db):
+            cid = unitchoices.write(db, self.pid, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "apart", "ng/mL")
+        look_up = unitchoices.lookup("Vitamin D, 25-OH", "1989-3", "nmol/L")
+        self.assertEqual(unitchoices.chosen(db, self.pid), {look_up: {"id": cid, "choice": "apart", "to_unit": "ng/mL"}})
+        row = db.execute("SELECT * FROM unit_choices WHERE id=?", (cid,)).fetchone()
+        for words in ("Vitamin", "nmol", "robin", "1989"):
+            self.assertNotIn(words, row["value"])
+            self.assertNotIn(words, row["lookup"])
+        self.assertEqual((row["created_by"], row["changed"], row["changed_by"], row["used"], row["import_id"]), (self.uid, None, None, 0, None))
+        kim = {"id": self.uids["kim"], "username": "kim"}
+        with dbm.transaction(db):
+            again = unitchoices.write(db, self.pid, kim, "Vitamin D, 25-OH", "1989-3", "nmol/l", "alias", "ng/mL")
+        self.assertEqual(again, cid, "changed in place")
+        row = db.execute("SELECT * FROM unit_choices WHERE id=?", (cid,)).fetchone()
+        self.assertEqual((row["created_by"], row["changed_by"]), (self.uid, self.uids["kim"]))
+        self.assertIsInstance(row["changed"], int)
+        self.assertEqual(unitchoices.listing(db, self.pid),
+                         [{"id": cid, "kind": "unit", "test": "Vitamin D, 25-OH", "unit": "nmol/l", "choice": "alias",
+                           "to_unit": "ng/mL", "by": "kim", "at": row["changed"]}])
+        with self.assertRaises(ValueError), dbm.transaction(db):
+            unitchoices.write(db, self.pid, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "other", "ng/mL")
+        with dbm.transaction(db):
+            theirs = profiles.create_profile(db, "Units theirs (fictional)", owner_id=self.uid)
+            self.assertIsNone(unitchoices.remove(db, theirs, cid), "another profile's id")
+        before = db.execute("SELECT value FROM unit_choices WHERE id=?", (cid,)).fetchone()[0]
+        crypto.add_key(config.KEY_FILE); crypto.keyring.reset(); crypto.keyring.load()
+        atrest.seal_everything(db)
+        self.assertNotEqual(db.execute("SELECT value FROM unit_choices WHERE id=?", (cid,)).fetchone()[0], before, "sealed again under the new key")
+        self.assertEqual(unitchoices.chosen(db, self.pid)[look_up]["choice"], "alias")
+        with dbm.transaction(db):
+            self.assertEqual(unitchoices.remove(db, self.pid, cid), {"test": "Vitamin D, 25-OH", "unit": "nmol/l", "choice": "alias", "to_unit": "ng/mL"})
+            self.assertIsNone(unitchoices.remove(db, self.pid, cid))
+        self.assertEqual((unitchoices.chosen(db, self.pid), unitchoices.listing(db, self.pid)), ({}, []))
+
+    def test_an_imports_undo_forgets_a_choice_unless_used_since(self):
+        db = self.db()
+        for use in (False, True):
+            iid = self.store({"events": [event(1, "2026-12-01", "Fictional visit")], "labs": [], "costs": []}, "Units file")
+            with dbm.transaction(db):
+                cid = unitchoices.write(db, self.pid, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "apart", "ng/mL", import_id=iid)
+            self.assertEqual(db.execute("SELECT import_id FROM unit_choices WHERE id=?", (cid,)).fetchone()[0], iid)
+            if use:   # (needs-a-look 5 marks it so: another import read with it since)
+                db.execute("UPDATE unit_choices SET used=1 WHERE id=?", (cid,))
+            r = self.robin.post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(bool(unitchoices.chosen(db, self.pid)), use, "kept only once used since")
+        self.assertEqual(look.forget(db, 10 ** 9), 0)
+
+    def test_check_export_is_pure_and_says_why(self):
+        good = {"test": "Vitamin D, 25-OH", "unit": "nmol/L", "loinc": "1989-3", "choice": "apart", "to_unit": "ng/mL", "at": 5, "by": "robin"}
+        # weakened: no pepper, as in the importer's sandboxed child (export.check_parts): proves it reads none
+        with mock.patch.object(security, "_pepper", None):
+            got = unitchoices.check_export({"corrections": {"units": [good]}})
+        self.assertEqual([c for _, c in got], [("Vitamin D, 25-OH", "nmol/L", "1989-3", "apart", "ng/mL")])
+        self.assertEqual(unitchoices.check_export({}), [])
+        self.assertEqual(unitchoices.check_export({"corrections": {}}), [])
+        (no_code,) = unitchoices.check_export({"corrections": {"units": [{**good, "loinc": None}]}})
+        self.assertIsNone(no_code[1][2])
+        for bad, why in (({"test": None}, "it has no test name"), ({"test": "  "}, "it has no test name"),
+                         ({"test": "t" * 4097}, "it has no test name"),
+                         ({"unit": 7}, "it has no unit"), ({"unit": ""}, "it has no unit"), ({"unit": "ratio"}, "it has no unit"),
+                         ({"loinc": "1" * 41}, "its code isn't text of at most 40 characters"),
+                         ({"loinc": 1989}, "its code isn't text of at most 40 characters"),
+                         ({"choice": "other"}, "its choice isn't one Sanguity keeps"), ({"choice": None}, "its choice isn't one Sanguity keeps"),
+                         ({"to_unit": None}, "it has no unit it was made against"), ({"to_unit": ""}, "it has no unit it was made against")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as e:
+                unitchoices.check_export({"corrections": {"units": [good, {**good, **bad}]}})
+            self.assertEqual(str(e.exception), f"The export's unit choice 2 can't be loaded: {why}.")
+        with self.assertRaisesRegex(ValueError, "^The export's unit choice 1 can't be loaded: it has no test name.$"):
+            unitchoices.check_export({"corrections": {"units": ["not an object"]}})
+        with self.assertRaisesRegex(ValueError, "^The export's corrections.units isn't a list, so it can't be loaded.$"):
+            unitchoices.check_export({"corrections": {"units": {"test": "x"}}})
+        db = self.db()
+        for want in ((1, 0), (0, 1)):
+            with dbm.transaction(db):
+                self.assertEqual(unitchoices.restore(db, self.pid, got), want)
+        (x,) = unitchoices.listing(db, self.pid)
+        self.assertEqual({k: x[k] for k in ("test", "unit", "choice", "to_unit", "by", "at")},
+                         {"test": "Vitamin D, 25-OH", "unit": "nmol/L", "choice": "apart", "to_unit": "ng/mL", "by": "robin", "at": 5})
+        self.assertEqual([tuple(r) for r in db.execute("SELECT import_id, used, created_by FROM unit_choices WHERE profile_id=?", (self.pid,))],
+                         [(None, 0, None)], "no import's: no Undo takes it")
+        self.assertIn(unitchoices.lookup("Vitamin D, 25-OH", "1989-3", "nmol/L"), unitchoices.chosen(db, self.pid))
+        self.assertEqual(unitchoices.for_export(db, self.pid), [{k: good[k] for k in ("test", "unit", "loinc", "choice", "to_unit", "at", "by")}])
+        self.assertEqual(unitchoices.BY_MAX, export.BY_MAX)
 
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)

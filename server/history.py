@@ -15,8 +15,8 @@ Undo removes everything the import added, and only that, in one transaction:
   - the lab-name matches its review made (labmap.forget, #500), unless another import has been saved with them since
     or an admin has changed them: the next import of those names asks again. The history entry counts them
     ("lab_matches"), for the question asked first
-  - the spreadsheet columns its review matched by hand (look.forget, csvmap.py, #1671), unless another import has been
-    read with them since
+  - the spreadsheet columns its review matched by hand and the unit choices it made (look.forget: csvmap.py,
+    unitchoices.py, #1671, #1648), unless another import has been read with them since
 It never touches anything else stored apart from the import's rows: settings, other imports, corrections (#33); but what a
 medication it renamed took along (#960: its reminders, doses and side effects, medications.follow) goes back with it.
 
@@ -275,7 +275,7 @@ def undo(db, pid, iid, who, ip=None, at=None, logged=None, check=None):
             sync.unapply(db, iid)
             forgot = labmap.forget(db, iid)   # before its row goes (labmaps.import_id is set null with it)
             from . import look
-            look.forget(db, iid)   # (#1671) the spreadsheet columns its review matched, unless used since
+            look.forget(db, iid)   # (#1671, #1648) the spreadsheet columns and unit choices its review made, unless used since
             records.drop(db, pid, [iid])   # events, series, results, documents: by cascade
             if meds is not None:   # (#960) what hangs on a medication its rename made, set since, follows it back
                 medications.follow(db, pid, meds, gone_only=True)
