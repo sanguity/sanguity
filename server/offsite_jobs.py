@@ -27,9 +27,9 @@ backup_jobs.recover runs.
 What the storage says is never kept: a run fails with one of offsite_s3.S3Error's sentences or one of this module's own
 (Refused), never a key, a phrase or the storage's words.
 """
-import collections, hashlib, logging, threading, time
+import collections, contextlib, hashlib, json, logging, math, os, shutil, tempfile, threading, time
 
-from . import activity, backup, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
+from . import activity, backup, config as appconfig, crypto, db as dbm, net, offsite, offsite_s3, outside, settings
 
 log = logging.getLogger("sanguity.offsite")
 
@@ -244,16 +244,78 @@ def _config_due(db):
     return None if cfg is None or _busy(db) else cfg
 
 
+def _no_phrase(db):
+    """Whether no recovery phrase is kept, so nothing is sent while escrow is on. One kept that can't be read isn't
+    none: the upload is tried, and fails saying so (offsite.Refused.PHRASE_UNREADABLE)."""
+    return dbm.meta_get(db, offsite.RECOVERY_META) is None
+
+
+def _local():
+    """The backups in the backups folder, oldest first, by name (the time each was made)."""
+    return [os.path.basename(p) for p in backup.list_backups()]
+
+
+def _retry_at(db):
+    """When the next scheduled upload may be tried: RETRY[min(n, 4) - 1] after the last of n scheduled uploads that
+    failed in a row (any upload done ends the spell); 0 when none failed."""
+    n, last = 0, None
+    for r in db.execute("""SELECT state, origin, created, finished FROM offsite_runs WHERE kind='upload'
+                           AND state IN ('done', 'failed') ORDER BY id DESC"""):
+        if r["state"] == "done":
+            break
+        if r["origin"] == "schedule":
+            n += 1
+            last = last or r["finished"] or r["created"]
+    return last + RETRY[min(n, len(RETRY)) - 1] if n else 0
+
+
+def _to_send(db, cfg, tid, now):
+    """The backups due to be sent now, oldest first: the newest alone to a target that has none; then with "every"
+    each one newer than the newest copy there; with "daily" or "weekly" the newest, when it's newer than the newest
+    copy there and that was sent SEND_EVERY ago or more."""
+    local = _local()
+    newest = db.execute("SELECT MAX(name), MAX(uploaded) FROM offsite_copies WHERE target=?", (tid,)).fetchone()
+    if not local:
+        return []
+    if newest[0] is None:
+        return [local[-1]]
+    if cfg.send == "every":
+        return [n for n in local if n > newest[0]]
+    return [local[-1]] if local[-1] > newest[0] and now - newest[1] >= SEND_EVERY[cfg.send] else []
+
+
+def _due(db, kind, name=None, now=None):
+    """Queue and run one of the schedule's runs; its row, or None when another got in first."""
+    try:
+        rid = submit(db, kind, name=name, origin="schedule", now=now)
+    except Busy:
+        return None
+    run(rid, now)
+    return dict(db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone())
+
+
 def run_due(now=None):
-    """Make the runs due now, in the module's order. Returns their ids."""
+    """Make the runs due now, in the module's order, each run before the next is made. Returns their ids."""
+    made = []
     db = dbm.connect()
     try:
         cfg = _config_due(db)
+        if cfg is None or (cfg.escrow and _no_phrase(db)):
+            return made
+        t, tid = now or dbm.now(), target_id(cfg)
+        if t >= _retry_at(db):
+            for name in _to_send(db, cfg, tid, t):
+                r = _due(db, "upload", name, now)
+                if r is None:
+                    return made
+                made.append(r["id"])
+                if _stop.is_set():
+                    return made
+                if r["state"] != "done" and r["message"] not in (Refused.NOT_HERE, Refused.NOT_VERIFIED):
+                    break   # (a backup that can't be sent is passed over; anything else waits for the next try)
     finally:
         db.close()
-    if cfg is None:
-        return []
-    return []
+    return made
 
 
 class _Run:
@@ -325,8 +387,94 @@ def run(rid, now=None):
         db.close()
 
 
+def _done(db, ctx, message=None, ok=None, result=None):
+    db.execute("UPDATE offsite_runs SET state='done', stage=NULL, ok=?, message=?, result=?, finished=? WHERE id=?",
+               (None if ok is None else int(ok), message, None if result is None else json.dumps(result), ctx.now(),
+                ctx.rid))
+
+
+def _mb(n):
+    return f"{max(1, math.ceil(n / (1 << 20)))} MB"
+
+
+def _room(need, sentence):
+    """Refused(sentence) with the shortfall, when the backups folder hasn't need bytes free."""
+    free = shutil.disk_usage(appconfig.BACKUP_DIR).free
+    if free < need:
+        raise Refused(sentence.format(size=_mb(need - free)))
+
+
+def _work():
+    """A run's own working folder in the backups folder (mode 700): removed when the run ends, and at start-up."""
+    return tempfile.mkdtemp(prefix=TEMP, dir=appconfig.BACKUP_DIR)
+
+
+def _hold(name, work):
+    """The backup name, linked into the run's folder so pruning it meanwhile doesn't take it from the run (the backup
+    itself where the folder can't link). NOT_HERE when it's gone."""
+    src = os.path.join(appconfig.BACKUP_DIR, name)
+    if not (backup.NAME.match(name) and os.path.isfile(src)):
+        raise Refused(Refused.NOT_HERE)
+    held, gone = os.path.join(work, name), False
+    try:
+        os.link(src, held)
+    except FileNotFoundError:
+        gone = True
+    except OSError:   # (a folder that can't hold links: the backup is read where it is)
+        held = src
+    if gone:
+        raise Refused(Refused.NOT_HERE)
+    return held
+
+
+def _verified(path, ctx):
+    """The backup's manifest, once backup.verify passes (NOT_VERIFIED otherwise)."""
+    manifest = None
+    try:
+        manifest = backup.verify(path, lambda d, t: ctx.say("checking", d, t))
+    except backup.BackupError:
+        manifest = None
+    if manifest is None:
+        raise Refused(Refused.NOT_VERIFIED)
+    return manifest
+
+
 def _upload(db, r, ctx):
-    raise NotImplementedError
+    """Send a backup (the row's, else the newest): verified, sealed again under K_out in the run's folder, sent with
+    its hash (offsite_s3.Target.put), and recorded; then the listing and the key envelope (_after_send)."""
+    cfg = ctx.cfg
+    if cfg.escrow and offsite.recovery_entropy(db) is None:
+        raise Refused(Refused.NO_PHRASE)
+    local = _local()
+    name = r["file"] or (local[-1] if local else None)
+    if name is None:
+        raise Refused(Refused.NOTHING_YET)
+    db.execute("UPDATE offsite_runs SET file=? WHERE id=?", (name, ctx.rid))
+    work = _work()
+    try:
+        held = _hold(name, work)
+        ctx.stage("checking")
+        offsite.check_name(name, _verified(held, ctx))
+        _room(ROOM_SEAL * os.path.getsize(held), Refused.NO_ROOM_SEAL)
+        ctx.stage("sealing")
+        obj = offsite.object_name(name)
+        sealed_path = os.path.join(work, obj)
+        sealed = offsite.seal_file(held, sealed_path)
+        ctx.stage("sending")
+        with contextlib.suppress(offsite_s3.S3Error, net.Refused):   # (uploads a stop left: tidied when it can be)
+            ctx.target.abort_stale()
+        now = ctx.now()
+        ctx.target.put(obj, sealed_path, sealed.sha256, lambda d, t: ctx.say("sending", d, t),
+                       now + cfg.lock_days * 86400 if cfg.lock_days else None)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state)
+                  VALUES(?, ?, ?, ?, ?, ?, 'present')
+                  ON CONFLICT(target, name) DO UPDATE SET size=excluded.size, sha256=excluded.sha256,
+                      key_id=excluded.key_id, uploaded=excluded.uploaded, state='present', gone=NULL, checked=NULL,
+                      check_ok=NULL""", (ctx.tid, name, sealed.size, sealed.sha256, sealed.key_id, now))
+    ctx.note("offsite.upload", {"name": name, "size": sealed.size})
+    _done(db, ctx, result={"name": name, "size": sealed.size})
 
 
 def _list(db, r, ctx):

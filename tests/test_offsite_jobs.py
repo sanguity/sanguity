@@ -75,8 +75,36 @@ def configure(db, fake=None, phrase=P1, **over):
         offsite.set_recovery_entropy(db, phrase)
 
 
-def runs(db):
-    return [dict(r) for r in db.execute("SELECT * FROM offsite_runs ORDER BY id")]
+def runs(db, kind=None):
+    return [dict(r) for r in db.execute("SELECT * FROM offsite_runs WHERE ? IS NULL OR kind=? ORDER BY id", (kind, kind))]
+
+
+def copies(db):
+    return [dict(r) for r in db.execute("SELECT * FROM offsite_copies ORDER BY name")]
+
+
+def noted(db, action):
+    """(actor, detail) of each activity entry of action, oldest first."""
+    return [(r["actor"], json.loads(crypto.dec(r["detail"])) if r["detail"] else None)
+            for r in db.execute("SELECT actor, detail FROM activity WHERE action=? ORDER BY id", (action,))]
+
+
+def sha256_of(p):
+    return hashlib.sha256(read(p)).hexdigest()
+
+
+def flip(path, at=None):
+    data = bytearray(read(path))
+    at = len(data) // 2 if at is None else at
+    data[at] ^= 0x01
+    write(path, bytes(data))
+
+
+def leftovers():
+    return glob.glob(os.path.join(FOLDER, ".sanguity-*"))
+
+
+DAY = 86400
 
 
 class Base(unittest.TestCase):
@@ -101,6 +129,22 @@ class Base(unittest.TestCase):
         for p in glob.glob(os.path.join(FOLDER, "*")) + glob.glob(os.path.join(FOLDER, ".*")):
             shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)
         offsite_jobs._stop.clear()
+
+    def backups(self, *stamps):
+        """Local backups named for each stamp (YYYYMMDD-HHMMSS), made now; their names."""
+        out = []
+        for stamp in stamps:
+            name = f"sanguity-backup-{stamp}.tar.gz"
+            backup.create(FOLDER, name=name)
+            out.append(name)
+        return out
+
+    def stored(self, name, bucket=fakes3.BUCKET):
+        """The fake's object for the backup name, in the folder "sanguity"."""
+        return self.fake.objects[bucket].get(f"sanguity/{name}.sge")
+
+    def last(self, kind=None):
+        return runs(self.db, kind)[-1]
 
 
 class Config(Base):
@@ -304,6 +348,258 @@ class Runs(Base):
         self.assertFalse(t.is_alive())
         self.assertTrue(offsite_jobs._should_stop())
         self.assertIsNone(offsite_jobs._thread)
+
+
+class Sending(Base):
+    """Each backup sealed again and sent (R6): the first send the newest alone, then each newer one ("every"), or the
+    newest once a day or a week; verified first; backoff after failures; a lock; the backups folder left clean."""
+
+    def test_the_first_send_is_the_newest_only(self):
+        names = self.backups("20261201-030000", "20261202-030000", "20261203-030000")
+        configure(self.db, self.fake)
+        made = offsite_jobs.run_due()
+        ups = runs(self.db, "upload")
+        self.assertEqual([(r["file"], r["state"], r["origin"], r["message"]) for r in ups],
+                         [(names[-1], "done", "schedule", None)])
+        self.assertIn(ups[0]["id"], made)
+        obj = self.stored(names[-1])
+        self.assertIsNotNone(obj)
+        self.assertEqual([k for k in self.fake.keys() if k.endswith(".tar.gz.sge")], [f"sanguity/{names[-1]}.sge"])
+        current = crypto.keyring.load()[0]
+        (row,) = copies(self.db)
+        self.assertEqual({k: row[k] for k in ("target", "name", "size", "sha256", "key_id", "state", "gone", "checked")},
+                         {"target": offsite_jobs.target_id(offsite_jobs.config(self.db)), "name": names[-1],
+                          "size": len(obj["data"]), "sha256": hashlib.sha256(obj["data"]).hexdigest(),
+                          "key_id": offsite.outer_key_id(current), "state": "present", "gone": None, "checked": None})
+        self.assertEqual(noted(self.db, "offsite.upload"),
+                         [("scheduled backup", {"name": names[-1], "size": len(obj["data"])})])
+        contacts = [(r["purpose"], crypto.dec(r["host"])) for r in self.db.execute("SELECT * FROM outside_contacts")]
+        self.assertEqual(contacts, [("Off-site backups", self.fake.host)])
+        # it opens to the very backup
+        sealed, opened = os.path.join(TMP, "copy.sge"), os.path.join(TMP, names[-1])
+        write(sealed, obj["data"])
+        self.addCleanup(lambda: [os.remove(p) for p in (sealed, opened) if os.path.exists(p)])
+        offsite.unseal_file(sealed, opened)
+        self.assertEqual(read(opened), read(os.path.join(FOLDER, names[-1])))
+        self.assertEqual(leftovers(), [])
+
+    def test_every_sends_each_newer_one_oldest_first(self):
+        self.backups("20261201-030000")
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        newer = self.backups("20261202-030000", "20261203-030000")
+        offsite_jobs.run_due()
+        ups = runs(self.db, "upload")
+        self.assertEqual([(r["file"], r["state"]) for r in ups],
+                         [("sanguity-backup-20261201-030000.tar.gz", "done"), (newer[0], "done"), (newer[1], "done")])
+        self.assertEqual([r["name"] for r in copies(self.db)], ["sanguity-backup-20261201-030000.tar.gz"] + newer)
+        offsite_jobs.run_due()
+        self.assertEqual(len(runs(self.db, "upload")), 3, "nothing newer: nothing sent")
+
+    def test_daily_and_weekly_send_the_newest_once_due(self):
+        for send, wait in (("daily", DAY), ("weekly", 7 * DAY)):
+            with self.subTest(send):
+                reset_install(self.db)
+                for p in glob.glob(os.path.join(FOLDER, "sanguity-backup-*")):
+                    os.remove(p)
+                self.backups("20261201-030000")
+                configure(self.db, self.fake, send=send)
+                t0 = int(time.time())
+                offsite_jobs.run_due(t0)
+                self.assertEqual(len(runs(self.db, "upload")), 1)
+                offsite_jobs.run_due(t0 + wait)
+                self.assertEqual(len(runs(self.db, "upload")), 1, "no newer backup: nothing to send")
+                self.backups("20261202-030000", "20261203-030000")
+                offsite_jobs.run_due(t0 + wait - 3600)
+                self.assertEqual(len(runs(self.db, "upload")), 1, "not due yet")
+                offsite_jobs.run_due(t0 + wait)
+                self.assertEqual([r["file"] for r in runs(self.db, "upload")],
+                                 ["sanguity-backup-20261201-030000.tar.gz", "sanguity-backup-20261203-030000.tar.gz"])
+                self.assertEqual(self.last("upload")["state"], "done")
+                offsite_jobs.run_due(t0 + 2 * wait - 1)
+                self.assertEqual(len(runs(self.db, "upload")), 2)
+
+    def test_backoff(self):
+        self.backups("20261201-030000")
+        configure(self.db, self.fake)
+        self.fake.fail("PUT", "object", 403, "AccessDenied", times=9)
+        t, said = int(time.time()), offsite_s3.S3Error.ACCESS_DENIED
+        for gap in (0, 3600, 7200, 14400, 21600, 21600):
+            with self.subTest(gap=gap):
+                n = len(runs(self.db, "upload"))
+                if gap:
+                    offsite_jobs.run_due(t + gap - 1)
+                    self.assertEqual(len(runs(self.db, "upload")), n, "not yet")
+                t += gap
+                offsite_jobs.run_due(t)
+                self.assertEqual(len(runs(self.db, "upload")), n + 1)
+                r = self.last("upload")
+                self.assertEqual((r["state"], r["message"], r["finished"]), ("failed", said, t))
+        self.assertEqual(noted(self.db, "offsite.fail"), [("scheduled backup", {"error": said})])
+        self.assertEqual(copies(self.db), [])
+        self.fake.faults.clear()
+        offsite_jobs.run_due(t + 21600)
+        self.assertEqual(self.last("upload")["state"], "done")
+        self.fake.fail("PUT", "object", 403, "AccessDenied", times=1)
+        self.backups("20261202-030000")
+        offsite_jobs.run_due(t + 21601)
+        self.assertEqual(self.last("upload")["state"], "failed")
+        self.assertEqual(len(noted(self.db, "offsite.fail")), 2, "a new spell of failures, said again")
+
+    def test_an_unverified_backup_isn_t_sent(self):
+        (name,) = self.backups("20261201-030000")
+        flip(os.path.join(FOLDER, name))
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        r = self.last("upload")
+        self.assertEqual((r["state"], r["message"]),
+                         ("failed", "That backup didn't pass its own check, so it wasn't sent. Check it under Backups."))
+        self.assertEqual(self.fake.seen("PUT"), [])
+        self.assertEqual(copies(self.db), [])
+        self.assertEqual(leftovers(), [])
+
+    def test_a_backup_gone_isn_t_sent(self):
+        configure(self.db, self.fake)
+        rid = offsite_jobs.submit(self.db, "upload")
+        offsite_jobs.run(rid)
+        self.assertEqual(self.last()["message"], "There's no backup to send yet.")
+        rid = offsite_jobs.submit(self.db, "upload", name="sanguity-backup-20261201-030000.tar.gz", origin="schedule")
+        offsite_jobs.run(rid)
+        self.assertEqual(self.last()["message"], "That backup isn't in the backups folder any more.")
+        self.assertEqual(self.fake.seen("PUT"), [])
+
+    def test_no_room_to_seal(self):
+        (name,) = self.backups("20261201-030000")
+        size = os.path.getsize(os.path.join(FOLDER, name))
+        configure(self.db, self.fake)
+        with mock.patch.object(offsite_jobs.shutil, "disk_usage", return_value=shutil._ntuple_diskusage(10 << 30, 10 << 30, 0)):   # weakened: a full disk can't be made in a test
+            offsite_jobs.run_due()
+        r = self.last("upload")
+        need = -(-int(size * 1.1) // (1 << 20))
+        self.assertEqual((r["state"], r["message"]), ("failed", "There isn't room in the backups folder to seal a copy: "
+                                                                f"about {need} MB more is needed."))
+        self.assertEqual(self.fake.seen("PUT"), [])
+        self.assertEqual(leftovers(), [])
+
+    def test_escrow_on_without_a_phrase_sends_nothing(self):
+        self.backups("20261201-030000")
+        configure(self.db, self.fake, phrase=None)
+        self.assertEqual(offsite_jobs.run_due(), [])
+        self.assertEqual(runs(self.db), [])
+        rid = offsite_jobs.submit(self.db, "upload", actor=activity.COMMAND_LINE)
+        offsite_jobs.run(rid)
+        self.assertEqual(self.last()["message"], "Nothing is sent until a recovery phrase is made and confirmed, or the "
+                                                 "key file is kept by hand instead.")
+        self.assertEqual(self.fake.seen("PUT"), [])
+        dbm.meta_set(self.db, offsite.RECOVERY_META, "zq7 not sealed")   # a phrase that can't be read: tried, and said
+        offsite_jobs.run_due()
+        self.assertEqual(self.last("upload")["message"], offsite.Refused.PHRASE_UNREADABLE)
+        self.assertEqual(self.fake.seen("PUT"), [])
+
+    def test_escrow_off_sends_without_an_envelope(self):
+        self.backups("20261201-030000")
+        configure(self.db, self.fake, escrow=False)
+        offsite_jobs.run_due()
+        self.assertEqual(self.last("upload")["state"], "done")
+        self.assertEqual([k for k in self.fake.keys() if "sanguity-keys" in k], [])
+
+    def test_a_local_backup_pruned_while_sent_still_arrives(self):
+        (name,) = self.backups("20261201-030000")
+        local = os.path.join(FOLDER, name)
+        want = read(local)
+
+        def prune(fake, bucket, key, query):
+            if os.path.exists(local):
+                os.remove(local)
+        self.fake.on_put = prune
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        self.assertFalse(os.path.exists(local))
+        self.assertEqual(self.last("upload")["state"], "done")
+        sealed, opened = os.path.join(TMP, "pruned.sge"), os.path.join(TMP, name)
+        write(sealed, self.stored(name)["data"])
+        self.addCleanup(lambda: [os.remove(p) for p in (sealed, opened) if os.path.exists(p)])
+        self.assertEqual(copies(self.db)[0]["sha256"], sha256_of(sealed))
+        offsite.unseal_file(sealed, opened)
+        self.assertEqual(read(opened), want)
+
+    def test_a_backup_pruned_before_it_s_sealed_still_arrives(self):
+        (name,) = self.backups("20261201-030000")
+        local = os.path.join(FOLDER, name)
+        want = read(local)
+        verify = backup.verify
+
+        def verify_then_prune(path, progress=None):
+            got = verify(path, progress)
+            os.remove(local)   # as backup.prune would, while the copy is checked
+            return got
+        configure(self.db, self.fake)
+        with mock.patch.object(offsite_jobs.backup, "verify", side_effect=verify_then_prune):   # weakened: prune's timing can't be made otherwise; verify itself runs
+            offsite_jobs.run_due()
+        self.assertEqual(self.last("upload")["state"], "done")
+        sealed, opened = os.path.join(TMP, "pruned2.sge"), os.path.join(TMP, name)
+        write(sealed, self.stored(name)["data"])
+        self.addCleanup(lambda: [os.remove(p) for p in (sealed, opened) if os.path.exists(p)])
+        offsite.unseal_file(sealed, opened)
+        self.assertEqual(read(opened), want)
+
+    def test_nothing_left_in_the_backups_folder(self):
+        self.backups("20261201-030000")
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        self.assertEqual(self.last("upload")["state"], "done")
+        self.assertEqual(leftovers(), [])
+        self.backups("20261202-030000")
+        self.fake.fail("PUT", "object", 500, "InternalError", times=3)
+        with mock.patch.object(offsite_s3, "WAITS", (0, 0)):   # weakened: the 2 and 8 seconds between tries aren't waited here
+            offsite_jobs.run_due()
+        self.assertEqual((self.last("upload")["state"], self.last("upload")["message"]),
+                         ("failed", "The storage isn't answering just now (HTTP 500). Sanguity tries again later."))
+        self.assertEqual(leftovers(), [])
+
+    def test_a_lock_is_sent(self):
+        self.fake.lock = True
+        (name,) = self.backups("20261201-030000")
+        configure(self.db, self.fake, lockDays=30)
+        t = int(time.time())
+        offsite_jobs.run_due(t)
+        obj = self.stored(name)
+        self.assertEqual((obj["mode"], obj["lock_until"]), ("COMPLIANCE", t + 30 * DAY))
+        self.assertEqual(copies(self.db)[0]["uploaded"], t)
+
+    def test_a_backup_wakes_the_thread(self):
+        from server import backup_jobs
+        with mock.patch.object(offsite_jobs, "wake") as woken:   # weakened: only that it's called
+            rid = backup_jobs.submit(self.db, "backup")
+            woken.assert_not_called()
+            backup_jobs.run(rid)
+        woken.assert_called_once_with()
+        self.assertEqual(self.db.execute("SELECT state FROM backup_runs WHERE id=?", (rid,)).fetchone()[0], "done")
+
+    def test_manual_send_is_the_newest(self):
+        names = self.backups("20261201-030000", "20261202-030000")
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        newest = self.backups("20261203-030000", "20261204-030000")[-1]
+        rid = offsite_jobs.submit(self.db, "upload", actor=activity.COMMAND_LINE)
+        offsite_jobs.run(rid)
+        r = self.last("upload")
+        self.assertEqual((r["id"], r["file"], r["state"], r["origin"]), (rid, newest, "done", "manual"))
+        self.assertEqual(noted(self.db, "offsite.upload")[-1][0], "command line")
+        self.assertIsNone(self.stored("sanguity-backup-20261203-030000.tar.gz"))
+        self.assertEqual(names[-1], copies(self.db)[0]["name"])
+
+    def test_another_target_starts_afresh(self):
+        self.backups("20261201-030000", "20261202-030000")
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        newer = self.backups("20261203-030000", "20261204-030000")
+        self.fake.objects["other-sanguity"] = {}
+        settings.put(self.db, "offsite.bucket", "other-sanguity")
+        offsite_jobs.run_due()
+        self.assertEqual([r["file"] for r in runs(self.db, "upload")], ["sanguity-backup-20261202-030000.tar.gz", newer[-1]])
+        self.assertEqual(sorted(self.fake.objects["other-sanguity"]), [f"sanguity/{newer[-1]}.sge"])
+        self.assertEqual(len({r["target"] for r in copies(self.db)}), 2)
 
 
 if __name__ == "__main__":

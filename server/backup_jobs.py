@@ -336,6 +336,8 @@ def _backup(db, r, note):
                (size, json.dumps({"removed": removed}), dbm.now(), rid))
     note("backup.create", {"name": name, "size": size, **({"removed": len(removed)} if removed else {}),
                            **({"origin": "update"} if r["origin"] == "update" else {})})
+    from . import offsite_jobs   # (#156) sent on off-site, if that's set up
+    offsite_jobs.wake()
 
 
 def _check(db, r, note):
