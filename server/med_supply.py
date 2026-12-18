@@ -8,9 +8,9 @@ Remind me, off: not counted}. Who set it and when are plain, as the journal's ar
 
 The records list them as "supply" (records._assemble); a rename takes a row with its medication's key and undoing it
 puts it back (medications._move, back); Export everything carries them, and loading an export puts them back by key
-(export.restore). Every sentence a refusal gives is in SAYS: none says what to do with a medication. It logs nothing;
-the routes that change a row are refill 4's. Its name and units are kept without direction controls, as a
-medication's own fields are (bidi.py).
+(export.restore). Every sentence a refusal gives is in SAYS, NO_MED and NO_COUNT: none says what to do with a
+medication. It logs nothing: the routes that change a row (routes_meds.py, refill 4) log the part changed, from
+changes(). Its name and units are kept without direction controls, as a medication's own fields are (bidi.py).
 """
 import json, math, re
 from datetime import date
@@ -163,3 +163,49 @@ def put(db, pid, who, body):
                          (pid, _enc(body), who["id"], who["username"], dbm.now())).lastrowid
     records._bump(db, pid)
     return rid
+
+
+# ---------------------------------------------------------------- refill 4's routes (routes_meds.py)
+
+NO_MED = "That isn't one of this profile's current medications."
+NO_COUNT = "That count isn't one of this medication's."
+SETTINGS = ("usual_days", "usual_qty", "lead", "remind", "off")   # what the PUT sets; counts are the POST's and DELETE's
+
+
+def with_settings(have, med, name, x):
+    """The body to keep when a medication's numbers are set (refill 4's PUT): x's SETTINGS, each one not given none (a
+    field left empty clears it), with the counts already kept (have: the row's body, or None for no row), or
+    SupplyError."""
+    return clean({**{k: x.get(k) for k in SETTINGS}, "med": med, "name": name, "counts": (have or {}).get("counts") or []})
+
+
+def with_count(have, med, name, count, today):
+    """The body to keep with one count more (refill 4's POST): count ({day, amount, unit}) checked against today, added
+    to the row's own (have: its body, or None for no row; the latest COUNTS_MOST kept), or SupplyError."""
+    new = clean({"med": med, "counts": [count]}, today)["counts"][0]
+    return clean({**(have or {}), "med": med, "name": name, "counts": [*((have or {}).get("counts") or []), new]})
+
+
+def without_count(have, i):
+    """(the body without its count i, that count), or None when have (the row's body, or None) has no count i."""
+    counts = (have or {}).get("counts") or []
+    if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(counts):
+        return None
+    return {**have, "counts": counts[:i] + counts[i + 1:]}, counts[i]
+
+
+def changes(was, now):
+    """What a PUT changed, for the activity log, in this order: "usual" (the usual days' supply or quantity), "lead",
+    "remind.on" or "remind.off", "uncounted" or "counted"; [] when nothing did. was: the row's body before (None: no
+    row yet, nothing set), now: the body to keep."""
+    w = was or {}
+    out = []
+    if (w.get("usual_days"), w.get("usual_qty")) != (now["usual_days"], now["usual_qty"]):
+        out.append("usual")
+    if w.get("lead") != now["lead"]:
+        out.append("lead")
+    if bool(w.get("remind")) != now["remind"]:
+        out.append("remind.on" if now["remind"] else "remind.off")
+    if bool(w.get("off")) != now["off"]:
+        out.append("uncounted" if now["off"] else "counted")
+    return out

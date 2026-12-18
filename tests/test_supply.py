@@ -647,6 +647,68 @@ class Setting(unittest.TestCase):
                 d.clean(bad)
 
 
+# ---------------------------------------------------------------- refill 4: the routes' helpers (med_supply)
+
+class Changes(unittest.TestCase):
+    """med_supply's helpers for refill 4's routes: a PUT's settings with the counts kept, a count added or removed by
+    its place, what changed for the activity log."""
+    HAVE = {"med": "fictorin", "name": "Fictorin 10 mg tablet", "usual_days": 30, "usual_qty": None, "lead": None,
+            "remind": True, "off": False, "counts": [{"day": "2026-12-01", "amount": 20.0, "unit": "tablets"}]}
+
+    def test_settings_keep_the_counts_and_clear_what_isnt_given(self):
+        got = med_supply.with_settings(self.HAVE, "fictorin", "Fictorin 10 mg tablet",
+                                       {"lead": 10, "counts": [], "med": "otherin", "name": "Otherin"})
+        self.assertEqual(got, {"med": "fictorin", "name": "Fictorin 10 mg tablet", "usual_days": None, "usual_qty": None,
+                               "counts": [{"day": "2026-12-01", "amount": 20.0, "unit": "tablets"}], "lead": 10,
+                               "remind": False, "off": False})
+        self.assertEqual(med_supply.with_settings(None, "fictorin", "Fictorin", {"usual_days": 28})["counts"], [], "no row yet")
+        with self.assertRaises(med_supply.SupplyError) as r:
+            med_supply.with_settings(None, "fictorin", "Fictorin", {"lead": 0})
+        self.assertEqual(str(r.exception), med_supply.SAYS["lead"])
+
+    def test_a_count_added_after_the_rows_own(self):
+        got = med_supply.with_count(self.HAVE, "fictorin", "Fictorin 10 mg tablet", {"day": "2026-12-10", "amount": 12, "unit": " tablets "}, T)
+        self.assertEqual(got["counts"], [{"day": "2026-12-01", "amount": 20.0, "unit": "tablets"},
+                                         {"day": "2026-12-10", "amount": 12.0, "unit": "tablets"}])
+        self.assertEqual((got["usual_days"], got["remind"]), (30, True), "its settings kept")
+        self.assertEqual(med_supply.with_count(None, "fictorin", "Fictorin", {"day": "2026-12-10", "amount": 0, "unit": "ml"}, T)["counts"],
+                         [{"day": "2026-12-10", "amount": 0.0, "unit": "ml"}], "no row yet: one made")
+        full = {**self.HAVE, "counts": [{"day": f"2026-11-{d:02d}", "amount": d, "unit": "tablets"} for d in range(1, 21)]}
+        got = med_supply.with_count(full, "fictorin", "Fictorin", {"day": "2026-12-10", "amount": 5, "unit": "tablets"}, T)["counts"]
+        self.assertEqual((len(got), got[0]["day"], got[-1]["day"]), (20, "2026-11-02", "2026-12-10"), "the latest 20 kept")
+        for count, say in (({"day": "2026-12-11", "amount": 1, "unit": "tablets"}, "day_later"),
+                           ({"day": "2026-12-10", "amount": -1, "unit": "tablets"}, "amount"),
+                           ({"day": "2026-12-10", "amount": 1, "unit": ""}, "unit"), ("12 left", "count")):
+            with self.assertRaises(med_supply.SupplyError, msg=count) as r:
+                med_supply.with_count(self.HAVE, "fictorin", "Fictorin", count, T)
+            self.assertEqual(str(r.exception), med_supply.SAYS[say], count)
+
+    def test_a_count_removed_by_its_place(self):
+        have = {**self.HAVE, "counts": [{"day": "2026-12-01", "amount": 20.0, "unit": "tablets"},
+                                        {"day": "2026-12-05", "amount": 12.0, "unit": "tablets"}]}
+        body, gone = med_supply.without_count(have, 0)
+        self.assertEqual((body["counts"], gone), ([{"day": "2026-12-05", "amount": 12.0, "unit": "tablets"}],
+                                                  {"day": "2026-12-01", "amount": 20.0, "unit": "tablets"}))
+        self.assertEqual((body["usual_days"], len(have["counts"])), (30, 2), "its settings kept; the row's own body left as it was")
+        for i in (2, -1, True, "0", None):
+            self.assertIsNone(med_supply.without_count(have, i), i)
+        self.assertIsNone(med_supply.without_count(None, 0), "no row")
+
+    def test_what_changed_for_the_log(self):
+        c = med_supply.changes
+        now = lambda **x: med_supply.with_settings(self.HAVE, "fictorin", "Fictorin", {"usual_days": 30, "remind": True, **x})   # noqa: E731
+        self.assertEqual(c(self.HAVE, now()), [], "nothing changed")
+        self.assertEqual(c(self.HAVE, now(usual_qty={"amount": 60, "unit": "tablets"}, lead=10, remind=False, off=True)),
+                         ["usual", "lead", "remind.off", "uncounted"])
+        self.assertEqual(c({**self.HAVE, "remind": False, "off": True}, now()), ["remind.on", "counted"])
+        self.assertEqual(c(None, now(usual_days=None, remind=False)), [], "no row and nothing set")
+        self.assertEqual(c(None, now()), ["usual", "remind.on"])
+
+    def test_no_words_of_advice_in_the_routes_refusals(self):
+        bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+        self.assertEqual([w for w in (med_supply.NO_MED, med_supply.NO_COUNT) if bad.search(w)], [])
+
+
 if __name__ == "__main__":
     try:
         unittest.main(verbosity=1)
