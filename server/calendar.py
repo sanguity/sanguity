@@ -19,9 +19,10 @@ What a feed holds:
                  and nothing more unless they chose to show that one's words and the feed's detail is full
   records requests (#1133, rec_requests.py)  waiting or extended, on the response date of the rule picked, all day:
                  "Sanguity records request" unless the person chose to show that one's words, in a full feed
-  appeals of claims (#1673, appeals.py)  each one drafting or sent, or decided with a next level not here yet, on its
-                 next date (File by, Decision due by, the next level's), all day: "Sanguity appeal" unless the
-                 person chose to show its words (what the date is, who the claim was from), in a full feed
+  appeals of claims and disputes of bills (#1673, appeals.py)  each one drafting or sent, or decided with a next
+                 level not here yet, on its next date (File by, Decision due by, the next level's), all day:
+                 "Sanguity appeal" unless the person chose to show its words (what the date is, who the claim or the
+                 bill was from), in a full feed
                  Show is each person's own choice for their own feed (#1194, words_for): theirs alone shows the
                  words, and only while it's full (#1570); every other member's, and a minimal one, says only the
                  generic words

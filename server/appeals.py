@@ -86,7 +86,7 @@ PLAN_SENDS = "Your plan sends this on to independent review"
 # chose its words (#1194, show_for), and only in a full feed (#1570)
 GENERIC = "Sanguity appeal"
 FEED_SAID = {"file": "Appeal file-by date", "decide": "Appeal decision due", "next": "Appeal next-level date"}
-FEED_DESC = "A date from the rule picked for an appeal of a claim. Details are in Sanguity."
+FEED_DESC = "A date from the rule picked for an appeal of a claim or a dispute of a bill. Details are in Sanguity."
 NO_CLAIM = "There's no such claim in this profile's records."
 NO_APPEAL = "There's no such appeal in this profile."
 NO_PREV = "The appeal before this one isn't one Sanguity keeps."
@@ -407,7 +407,8 @@ def feed_events(db, pid, uid):
             provs = records.appeal_providers(db, pid)
         prov = (provs or {}).get(r["id"]) if words else None
         out.append({"ident": f"appeal|{r['id']}", "day": date.fromisoformat(d["day"]), "words": words,
-                    "summary": (FEED_SAID[d["what"]] + (f": {prov}" if prov else "")) if words else GENERIC})
+                    "summary": ((FEED_SAID_BILL if b.get("of") == "bill" else FEED_SAID)[d["what"]] + (f": {prov}" if prov else ""))
+                    if words else GENERIC})   # (claim appeals 3) a dispute's own words
     return out
 
 
@@ -448,8 +449,8 @@ def move_keys(db, pid, moves, left=None):
 
 
 def check_prev(db, pid, b, aid=None):
-    """b's prev (the appeal of the level before): this profile's, of the same claim, not itself (aid: the appeal b is
-    of, for a change)."""
+    """b's prev (the appeal of the level before): this profile's, of the same claim (a dispute: of the same bill), not
+    itself (aid: the appeal b is of, for a change)."""
     p = b.get("prev")
     if p is None:
         return
@@ -458,8 +459,8 @@ def check_prev(db, pid, b, aid=None):
     was = get(db, pid, p) if p < 2 ** 63 else None
     if was is None:
         raise NotHere(NO_PREV)
-    if was["claim"] != b["claim"]:
-        raise AppealError("The appeal before this one is of another claim.")
+    if subject(was) != subject(b):
+        raise AppealError(NO_PREV_BILL if b.get("of") == "bill" else "The appeal before this one is of another claim.")
 
 
 def claim_key(db, pid, eid):
@@ -469,6 +470,18 @@ def claim_key(db, pid, eid):
             "SELECT 1 FROM events WHERE id=? AND profile_id=? AND cost IS NOT NULL", (eid, pid)).fetchone() is None:
         raise NotHere(NO_CLAIM)
     return edits.event_key(db, pid, eid)
+
+
+def subject(b):
+    """(claim appeals 3) What an appeal is of: ("claim", its key) or ("bill", its id; None when an export didn't bring it)."""
+    return ("bill", b.get("bill")) if b.get("of") == "bill" else ("claim", b.get("claim"))
+
+
+def bill_here(db, pid, bid):
+    """(claim appeals 3) NotHere unless bid is one of the profile's bills (cost_bills)."""
+    if isinstance(bid, bool) or not isinstance(bid, int) or not 1 <= bid < 2 ** 63 or db.execute(
+            "SELECT 1 FROM cost_bills WHERE id=? AND profile_id=?", (bid, pid)).fetchone() is None:
+        raise NotHere(NO_BILL)
 
 
 def _shown(r, b, eid, flags, listed):
@@ -482,7 +495,9 @@ def annotate(db, pid, data):
     """(records._assemble, before IDENT goes) The profile's appeals as data["appeals"], each with claim, the event id of
     the claim found by the key kept (edits.marked_keys: as imported, whatever changed it since), or None while no claim
     in the records has it (an undo, say); a claim the import marks Replaced followed to the claim that replaced it
-    (followed) when that one is here, else said (replaced). No appeals: nothing more is read."""
+    (followed) when that one is here, else said (replaced). (claim appeals 3) A dispute of a bill with bill, the id it
+    names while that bill is here (data["oop"]["bills"], oop.annotate ran first), else None and billGone (a removed
+    bill: its id kept, never another's). No appeals: nothing more is read."""
     rows = _rows(db, pid)
     if not rows:
         return
@@ -502,7 +517,12 @@ def annotate(db, pid, data):
         if isinstance(d.get("claimId"), str) and d["claimId"] and d.get("status") != "Replaced":
             live.setdefault(d["claimId"], eid)
     listed, out = {r["id"] for r, _ in rows}, []
+    bills = {x.get("id") for x in ((data.get("oop") or {}).get("bills") or []) if isinstance(x, dict)}   # (claim appeals 3) the bills here (oop.annotate ran first)
     for r, b in rows:
+        if b.get("of") == "bill":   # (claim appeals 3) a dispute: its bill by its id, or none now (removed: the id kept, never reused)
+            here = b.get("bill") in bills
+            out.append({**_shown(r, b, None, {} if here else {"billGone": True}, listed), "bill": b.get("bill") if here else None})
+            continue
         eid, flags = by_key.get(b.get("claim")), {}
         d = details.get(str(eid)) if eid is not None else None
         if isinstance(d, dict) and d.get("status") == "Replaced":
@@ -515,10 +535,16 @@ def annotate(db, pid, data):
 def claim_providers(data):
     """(claim appeals 2, records._entry) {appeal id: who its claim was from}, as the page says it (appeals.js
     aplProvider): the claim's Costs row's provider, else its details'; none for an appeal whose claim isn't in the
-    records now. Of annotate's data["appeals"]."""
+    records now. (claim appeals 3) Or a dispute's bill's provider (appeals.js aplWho), none once its bill is removed.
+    Of annotate's data["appeals"]."""
     costs = {c.get("id"): c for c in data.get("costs") or [] if isinstance(c, dict)}
+    bills = {x.get("id"): x for x in ((data.get("oop") or {}).get("bills") or []) if isinstance(x, dict)}
     details, out = data.get("details") or {}, {}
     for a in data.get("appeals") or []:
+        if a.get("of") == "bill":
+            p = str((bills.get(a.get("bill")) or {}).get("provider") or "").strip() if a.get("bill") is not None else ""
+            out.update({a["id"]: p} if p else {})
+            continue
         eid = a.get("claim")
         if eid is None:
             continue

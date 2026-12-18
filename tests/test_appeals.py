@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, appeals, atrest, calendar, crypto, db as dbm, diagnostic, doccat, documents, edits, export,   # noqa: E402
+from server import (accounts, activity, appeals, atrest, calendar, costplan, crypto, db as dbm, diagnostic, doccat, documents, edits, export,   # noqa: E402
                     followups, insurance, main, profiles as prof, records, share_links, stale)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -642,6 +642,48 @@ class Kept(KeptCase):
             appeals.add(DB, self.pid, WHO["kim"], appeals.check({"claim": "fict:nothing", "care": "after"}))
         self.assertEqual(appeals.claim_providers(records.assemble(DB, self.pid)), {a: LAKESIDE})
         self.assertEqual(records.appeal_providers(DB, self.pid), {a: LAKESIDE})
+
+    def test_a_dispute_finds_its_bill(self):   # (claim appeals 3) by the bill's id; a removed bill's dispute stays listed
+        made = []
+        try:
+            with dbm.transaction(DB):
+                b1 = costplan.save_bill(DB, self.pid, WHO["kim"], costplan.check_bill({"service": "2026-03-01", "provider": LAKESIDE, "amount": 85}))
+            made.append(b1)
+            with dbm.transaction(DB):
+                d = appeals.add(DB, self.pid, WHO["kim"], appeals.check({"of": "bill", "bill": b1, "rule": "other", "days": {"decide": 45},
+                                                                         "status": "sent", "filed": "2026-04-02", "note": NOTE}))
+            x = next(a for a in listed(self.pid) if a["id"] == d)
+            self.assertEqual((x["of"], x["bill"], x["claim"], "billGone" in x, x["due"]["day"]), ("bill", b1, None, False, "2026-05-17"))
+            self.assertEqual(appeals.claim_providers(records.assemble(DB, self.pid))[d], LAKESIDE)
+            raw = DB.execute("SELECT body FROM claim_appeals WHERE id=?", (d,)).fetchone()[0]
+            for w in (NOTE, "Lakeside"):
+                self.assertNotIn(w.encode(), raw if isinstance(raw, bytes) else raw.encode(), w)
+            with dbm.transaction(DB):
+                costplan.drop_bill(DB, self.pid, b1)
+            x = next(a for a in listed(self.pid) if a["id"] == d)
+            self.assertEqual((x["bill"], x.get("billGone"), x["due"]["day"]), (None, True, "2026-05-17"))
+            self.assertNotIn(d, appeals.claim_providers(records.assemble(DB, self.pid)))
+            with dbm.transaction(DB):
+                b2 = costplan.save_bill(DB, self.pid, WHO["kim"], costplan.check_bill({"service": "2026-03-01", "provider": LAKESIDE, "amount": 85}))
+            made.append(b2)
+            self.assertNotEqual(b2, b1, "a removed bill's id is never another's (AUTOINCREMENT)")
+            self.assertTrue(next(a for a in listed(self.pid) if a["id"] == d).get("billGone"))
+            kept = appeals.get(DB, self.pid, d)
+            appeals.check_prev(DB, self.pid, {**kept, "prev": d}, None)
+            with self.assertRaises(appeals.AppealError) as got:
+                appeals.check_prev(DB, self.pid, {**kept, "bill": b1 + 1, "prev": d}, None)
+            self.assertEqual(str(got.exception), appeals.NO_PREV_BILL)
+            with self.assertRaises(appeals.AppealError) as got:
+                appeals.check_prev(DB, self.pid, {**appeals.check({"claim": "fict:CL-1", "care": "after"}), "prev": d}, None)
+            self.assertEqual(str(got.exception), "The appeal before this one is of another claim.")
+            for bid in (b1, True, 0, 2 ** 63):
+                with self.assertRaises(appeals.NotHere) as got:
+                    appeals.bill_here(DB, self.pid, bid)
+                self.assertEqual(str(got.exception), appeals.NO_BILL, bid)
+        finally:
+            with dbm.transaction(DB):
+                for bid in made:
+                    costplan.drop_bill(DB, self.pid, bid)
 
 
 # ---------------------------------------------------------------- the routes
