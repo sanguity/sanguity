@@ -2473,6 +2473,47 @@ def activity_words_check(browser, base, cookies, check):
     return errs
 
 
+def update_activity_check(browser, base, cookies, check):
+    """(#1598, updater 2) Install activity says what an update did: asked for by an admin ("asked to update Sanguity from
+    9.0.0 to 9.0.1"), the backup made before it ("made a backup before updating"), the way back when the new version
+    didn't start, with the updater's why, and the backup restored by restore --rollback (", going back from an update");
+    axe finds nothing serious there. Returns script errors."""
+    from server import activity as act1598, db as dbm1598
+    db = dbm1598.connect()
+    u = db.execute("SELECT id, username FROM users WHERE username=?", (USER,)).fetchone()
+    first = db.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0]
+    name = "sanguity-backup-20261218-031500.tar.gz"
+    act1598.log(db, "update.request", {"id": u["id"], "username": u["username"]}, None, {"from": "9.0.0", "to": "9.0.1"})
+    act1598.log(db, "backup.create", None, None, {"name": name, "size": 1, "origin": "update"}, actor=act1598.UPDATER)
+    act1598.log(db, "update.rollback", None, None, {"from": "9.0.0", "to": "9.0.1", "why": "The app didn't answer its health "
+                "check within 20 minutes. (fictional 1598)"}, actor=act1598.UPDATER)
+    act1598.log(db, "backup.restore", None, None, {"name": name, "kept": False, "rollback": "fictional"}, actor=act1598.COMMAND_LINE)
+    made = db.execute("SELECT MAX(id) FROM activity").fetchone()[0]   # (the four, deleted after)
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    pg, errs = ctx.new_page(), []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    try:
+        pg.goto(base + "/settings.html?profile=1#installLog")
+        pg.wait_for_selector("#acctLog tbody tr", timeout=20000)
+        pg.wait_for_function("document.querySelector('#acctLog tbody').textContent.includes('fictional 1598')", timeout=10000)
+        rows = pg.evaluate("[...document.querySelectorAll('#acctLog tbody tr')].map(r => r.textContent)")
+        text = " | ".join(rows)
+        check("Install activity (#1598): an update's entries say what happened (asked for, the backup before it, the way "
+              "back with the updater's why, the backup restored going back)",
+              all(w in text for w in ("asked to update Sanguity from 9.0.0 to 9.0.1", f"made a backup before updating, {name}",
+                                      "went back to 9.0.0 because the update to 9.0.1 didn't start properly: The app didn't "
+                                      "answer its health check within 20 minutes. (fictional 1598)",
+                                      f"restored the backup {name}, going back from an update")), rows[:6])
+        serious, _ = axe_check(pg, "Install activity with an update's entries (#1598)")
+        check("…axe finds nothing serious there", not serious, serious)
+    finally:
+        ctx.close()
+        db.execute("DELETE FROM activity WHERE id > ? AND id <= ?", (first, made))
+        db.close()
+    return errs
+
+
 def prep_activity_check(browser, base, cookies, check):
     """(#1668, visit-prep 3) Visit prep in a profile's activity log: a question of one's own added and removed through
     the routes reads as what was done to what kind of item ("added a question to a visit prep (only they can see it)"),
@@ -16614,6 +16655,8 @@ def main():
             check("…nor in a profile's activity log, its words and grouped kinds (#1687)", not errs1687, errs1687)
             errs1668 = prep_activity_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1668)
             check("…nor in visit prep's activity entries (#1668)", not errs1668, errs1668)
+            errs1598 = update_activity_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1598)
+            check("…nor in Install activity's update entries (#1598)", not errs1598, errs1598)
             errs1153 = install_moved_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1153) Install in order
             check("…nor in Install's moved parts (#1153)", not errs1153, errs1153)
             errs1166 = profile_page_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)   # (#1166) the profile's own page
