@@ -1830,8 +1830,8 @@ class Pauses(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT state FROM offsite_runs WHERE id=?", (rid,)).fetchone()[0], "queued",
                          "kept for the first look after the freeze")
         updater.thaw(self.db)
-        with mock.patch.object(offsite_jobs, "run") as ran, \
-                mock.patch.object(offsite_jobs, "run_due", return_value=[]):   # weakened: only whether the queued run starts
+        with (mock.patch.object(offsite_jobs, "run") as ran,   # weakened: a spy: only whether the queued run starts
+              mock.patch.object(offsite_jobs, "run_due", return_value=[])):   # weakened: nothing due, only what was queued
             offsite_jobs._turn()
         ran.assert_called_once_with(rid)
 
