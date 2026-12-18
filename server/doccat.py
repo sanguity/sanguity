@@ -47,7 +47,7 @@ from . import crypto, db as dbm, documents, edits, keydocs
 
 MAX_TAGS, TAGS_MOST, FROM_MOST, NOTE_MOST, KEPT_MOST, NAME_MOST, COLOURS = 200, 50, 200, 2000, keydocs.KEPT_MOST, 60, 12
 MOVE = "keydocs_moved"   # meta: the keyDocs settings' marks aren't moved into the catalogue yet (step DOC-2 sets it)
-FIELDS = ("kind", "keyKind", "from", "tags", "note", "kept", "filed")   # what a change can say; `ruled` is a later slice's
+FIELDS = ("kind", "keyKind", "from", "tags", "note", "kept", "filed")   # what a change can say; `ruled` and `suggest` are the server's own (docrules.py), never a change's
 
 KEY_KIND_WORDS = ("A key document is an advance directive, a power of attorney, a POLST, a DNR order, organ donation, "
                   "or another key document.")
@@ -88,7 +88,9 @@ def _note(v):
 def clean(change, tag_ids, was=None):
     """The body was (a row's, or none) with change's keys (FIELDS) made, checked: a key given as None or "" (or an
     empty list of tags) removes it. A Kind other than "key" drops keyKind; Kind "key" needs one, given or kept. tag_ids:
-    the ids of the profile's tags. Raises CatalogError, in the words a person reads."""
+    the ids of the profile's tags. (documents 4, #1402) "suggest" takes only false (the suggestions from the document's
+    text put away); what was's "ruled" and "suggest" hold is kept by any other change. Raises CatalogError, in the
+    words a person reads."""
     out = dict(was or {})
     if not isinstance(change, dict):
         raise CatalogError("There's nothing to change.")
@@ -129,6 +131,10 @@ def clean(change, tag_ids, was=None):
             out.pop(k, None)
         else:
             out[k] = v
+    if "suggest" in change:   # (documents 4) Not these, or Use these: the suggestions put away, never sent back in
+        if change["suggest"] is not False:
+            raise CatalogError("There's nothing to change.")
+        out["suggest"] = False
     if out.get("kind") != "key":
         out.pop("keyKind", None)
     elif out.get("keyKind") not in keydocs.KINDS:
@@ -196,9 +202,10 @@ def rows(db, pid):
             for r in db.execute("SELECT key_hash, body FROM doc_catalog WHERE profile_id=?", (pid,))}
 
 
-def put(db, pid, key, body, by):
+def put(db, pid, key, body, by, bump=True):
     """Keep body (clean()'s) as the row of the record key: inserted (created_by, created) or replaced (changed_by,
-    changed); an empty body deletes the row. Moves the records' revision. Call inside a transaction."""
+    changed); an empty body deletes the row. Moves the records' revision (bump: not when the caller moves it once for
+    several rows, docrules). Call inside a transaction."""
     from . import db as dbm, records
     h = key_hash(db, key)
     if not body:
@@ -209,7 +216,8 @@ def put(db, pid, key, body, by):
                       ON CONFLICT(profile_id, key_hash) DO UPDATE SET key=excluded.key, body=excluded.body,
                       changed_by=excluded.created_by, changed=excluded.created""",
                    (pid, h, crypto.enc(key), records._enc(body), by, now))
-    records._bump(db, pid)
+    if bump:
+        records._bump(db, pid)
 
 
 def move_keys(db, pid, moves, left=None):
@@ -496,7 +504,11 @@ def annotate(db, pid, data):
     its title is gives it (documents.title_record, documents.default_kind with its "docType"); every record holding
     the file gets the same. A record holding a file whose document is of Kind "key" gets "keyDoc": {"kind": keyKind,
     "kept"}, all of them the same (from the first record's row, never a later record's own); a record with no file that
-    can hold a document (keydocs.DOC_KINDS) gets it from its own row. data["docTags"]: the profile's tags, when it has any. Called with the events as imported, edits made
+    can hold a document (keydocs.DOC_KINDS) gets it from its own row. data["docTags"]: the profile's tags, when it has any.
+    (documents 4, #1402) A document's "doc" also has "ruled", what a rule set and still holds ({kind?, from?, tags?: {"<tag
+    id>": rule id}}, docrules.served_ruled: only the profile's rules, only values still the rule's), and, in the Inbox
+    only, "suggest" (its date, From and title suggested from its text); data["docRules"]: [{"id", "label", "on"}] of the
+    profile's rules, when it has any (docrules.brief, one query). Called with the events as imported, edits made
     (records._assemble): found by the keys they were imported with (edits.marked_keys, #1190). No keyed hash is
     worked out when the profile has no row. (documents 3b) Then each document's links, as data[LINKS] (_links), which
     records._entry and assemble take out (settle_links) before anything is served."""
@@ -515,6 +527,9 @@ def annotate(db, pid, data):
     by_id = {e.get("id"): e for e in events}
     have = rows(db, pid)
     tag_list = tags(db, pid)
+    from . import docrules
+    brief = docrules.brief(db, pid)   # (documents 4) the rules, by their labels
+    live = {r["id"] for r in brief}
     own = {}   # event id: its own body
     held = [e for e in events if e.get("k") in keydocs.DOC_KINDS or e.get("id") in files]
     if (seen := _SEEN.get()) is not None:   # (move_profile) the keys each record is found by, and the one it's kept under:
@@ -548,12 +563,20 @@ def annotate(db, pid, data):
                 t = documents.title_record(data, by_id, holding[doc], order)
                 kind = documents.default_kind(by_id[t], bills, documents.doc_type(data, t))
             made[doc] = {**body, "kind": kind, "tags": [t for t in body.get("tags") or [] if t in known]}
+            made[doc].pop("ruled", None)   # (documents 4) the server's own record, served only as served_ruled says
+            sg = made[doc].pop("suggest", None)
+            if (ruled := docrules.served_ruled(body, live, known)) is not None:
+                made[doc]["ruled"] = ruled
+            if isinstance(sg, dict) and sg and body.get("filed") is False:   # (only in the Inbox)
+                made[doc]["suggest"] = sg
         for eid, doc in files.items():
             by_id[eid]["doc"] = {**made[doc], "tags": list(made[doc]["tags"])}
             if made[doc]["kind"] == "key" and made[doc].get("keyKind") in keydocs.KINDS:
                 by_id[eid]["keyDoc"] = {"kind": made[doc]["keyKind"], "kept": made[doc].get("kept") or ""}
     if tag_list:
         data["docTags"] = tag_list
+    if brief:
+        data["docRules"] = brief
     _links(db, pid, data, events, details, files, first, by_id)
 
 
