@@ -605,3 +605,115 @@ def held(db=None):
                 db.close()
     except sqlite3.Error:
         return set()
+
+
+# ---------------------------------------------------------------- the run, step by step
+
+DRAIN_MOST = 600   # seconds the freeze waits for writes in flight before its backup, then gives up
+ENDINGS = ("done", "rolled_back", "failed", "cancelled", "stuck")   # the updater's last word on a run
+WAITING = "Waiting for changes being saved to finish"
+BACKING_UP = "Backing up"
+CHECKING = "Checking the backup"
+HANDED = "Backed up and checked: {name}"
+BACKUP_FAILED = "The backup before updating couldn't be made: {message}"
+CHECK_FAILED = "The backup before updating didn't check out: {problems}"   # (design)
+BUSY_SAID = "Sanguity was busy for 10 minutes ({what}), so it didn't update. Nothing was changed. Try again later."
+BACKUP_NOT_HANDED = "Couldn't hand the backup to the updater: its folder can't be written. Nothing was changed."
+
+
+def _row(db, r):
+    return db.execute("SELECT * FROM update_runs WHERE id=?", (r["id"],)).fetchone()
+
+
+def _stage(db, r, words):
+    db.execute("UPDATE update_runs SET stage=? WHERE id=? AND state='backing_up'", (words, r["id"]))
+
+
+def _status_of(r):
+    """status.json when it names the run r, else None (another run's, or none this version reads)."""
+    st = _read(STATUS)
+    return st if st is not None and st["id"] == r["run"] else None
+
+
+def step(db, now=None, starting=False):
+    """Move the open run on, from what the mailbox says: the updater preparing, ready for the backup (the freeze, the
+    backup, its check, backup.json), the runner applying, and how it ended. starting: at the app's start (at_start).
+    Returns whether a run is still open. One at a time (_steps): the thread, a page's poll, and the start."""
+    with _steps:
+        now = now or dbm.now()
+        r = _open(db)
+        if r is None:
+            if frozen() is not None:   # a freeze no open run owns (a restore, a row ended elsewhere)
+                thaw(db)
+            return False
+        st = _status_of(r)
+        if st and st["state"] in ("applying", "rolling_back"):
+            _forward(db, r, st["state"], clean(st.get("stage"), 200))
+            return True
+        if r["state"] in ("applying", "rolling_back"):   # the runner owns the outcome now
+            return True
+        if _names(TAKEN, r["run"]):   # the runner took the backup: it applies
+            _forward(db, r, "applying", None)
+            return True
+        if st and st["state"] == "preparing":
+            r = _forward(db, r, "preparing", clean(st.get("stage"), 200))
+        if st and st["state"] == "ready_for_backup" and r["state"] in ("requested", "preparing"):
+            _begin_backup(db, r, now)
+        r = _row(db, r)
+        if r["state"] == "backing_up":
+            _backup_step(db, r, now)
+        return _row(db, r)["state"] in OPEN
+
+
+def _begin_backup(db, r, now):
+    """The updater is ready for the backup: the freeze goes on, and the backup waits for writes in flight."""
+    _forward(db, r, "backing_up", WAITING)
+    freeze(db, r["run"], r["to_version"], now)
+    _work[r["run"]] = {"since": now}
+
+
+def _drained(db, r, w, now, what):
+    """Writes still in flight (what): waited for, at most DRAIN_MOST from the freeze, then the run fails."""
+    if now - w["since"] > DRAIN_MOST:
+        _fail(db, r, BUSY_SAID.format(what=what), now)
+
+
+def _backup_step(db, r, now):
+    """The backup before updating, a turn at a time: once nothing is being written, a backup (origin update), then a
+    check of it, then backup.json for the runner. Never blocks: each step comes back on the next poll."""
+    from . import backup_jobs
+    w = _work.setdefault(r["run"], {"since": now})
+    if "backup" not in w:
+        if (b := busy()):
+            _stage(db, r, WAITING)
+            return _drained(db, r, w, now, ", ".join(b))
+        try:
+            w["backup"] = backup_jobs.submit(db, "backup", origin="update")
+        except backup_jobs.Busy:   # Back up now or a check already running: waited for too
+            return _drained(db, r, w, now, "a backup")
+        _stage(db, r, BACKING_UP)
+        return
+    b = db.execute("SELECT * FROM backup_runs WHERE id=?", (w["backup"],)).fetchone()
+    if b is None or b["state"] == "failed":
+        return _fail(db, r, BACKUP_FAILED.format(message=(b and b["message"]) or "it stopped"), now)
+    if b["state"] != "done":
+        return
+    if "check" not in w:
+        try:
+            w["check"] = backup_jobs.submit(db, "check", name=b["file"], origin="update")
+        except backup_jobs.Busy:
+            return
+        _stage(db, r, CHECKING)
+        return
+    c = db.execute("SELECT * FROM backup_runs WHERE id=?", (w["check"],)).fetchone()
+    if c is None or c["state"] == "failed" or (c["state"] == "done" and not c["ok"]):
+        return _fail(db, r, CHECK_FAILED.format(problems=(c and c["message"]) or "it couldn't be read"), now)
+    if c["state"] != "done" or _names(BACKUP, r["run"]):
+        return
+    try:
+        _write(BACKUP, {"protocol": PROTOCOL, "id": r["run"], "name": b["file"], "schema": len(dbm.SCHEMA), "ok": True,
+                        "at": now})
+    except OSError:
+        return _fail(db, r, BACKUP_NOT_HANDED, now)
+    _stage(db, r, HANDED.format(name=b["file"]))
+    w["handed"] = now
