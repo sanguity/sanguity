@@ -2209,6 +2209,7 @@ class Recovery(Applies):
         self.assertEqual(self.ran("restore"), [])
         self.assertEqual(len([a for a in self.ran("up") if "--wait" in a]), 1)
         self.assertEqual(self.site.files(), self.before_files)
+        self.assertEqual([a for a in self.site.fake.calls() if "health=healthy" in a], [], "the files differ: no wait for health")
 
     def test_up_started_old_healthy_still_restores(self):   # (owner question 3)
         u = self.u

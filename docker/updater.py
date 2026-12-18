@@ -1630,7 +1630,7 @@ class Runner:
             if self.healthy() and self.checks(self.to, self.new_app) is None:
                 return self.finish()
             return self.go_back(R_INTERRUPTED)
-        if self.healthy() and self.as_before():
+        if self.as_before() and self.healthy():   # (the files first: no wait for health when they aren't)
             # (rolling_back: the app writes started.json for from only then)
             self.stage("rolling_back", S_RB_VERIFY.format(**{"from": self.old}))
             if self.checks(self.old, self.old_app, back=True) is None:
