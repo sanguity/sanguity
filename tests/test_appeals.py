@@ -22,8 +22,8 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, appeals, atrest, calendar, crypto, db as dbm, doccat, documents, edits, export, followups,   # noqa: E402
-                    insurance, main, profiles as prof, records, share_links, stale)
+from server import (accounts, activity, appeals, atrest, calendar, crypto, db as dbm, diagnostic, doccat, documents, edits, export,   # noqa: E402
+                    followups, insurance, main, profiles as prof, records, share_links, stale)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -799,6 +799,20 @@ class Cards(RouteCase):
         new = new_profile("Lou Example (fictional)")
         export.import_archive(DB, new, io.BytesIO(blob))
         self.assertEqual([(p["name"], p["appeals"]) for p in insurance.listing(DB, new)], [("Fictional Senior Plan", "partd")])
+
+
+# ---------------------------------------------------------------- counts
+
+class Counts(RouteCase):
+    def test_the_diagnostic_counts_them(self):
+        self.made(status="sent", filed="2026-04-02")
+        self.made(claim_id="CL-2")
+        s = {**dict(DB.execute("SELECT * FROM users WHERE username='robin'").fetchone()), "sid": None, "idp_mfa": 0}
+        report = diagnostic.build(DB, s)
+        self.assertEqual(sum(1 for x in report["profiles"] if x.get("appeals") == 2), 1, "this profile's two, counted")
+        text = json.dumps(report)
+        for w in (NOTE, "AP-1", "Lakeside"):
+            self.assertNotIn(w, text, w)
 
 
 # ---------------------------------------------------------------- Export everything and back

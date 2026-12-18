@@ -52,7 +52,7 @@ FIELDS = {
                 **{f"events.{k}": INT for k in EVENT_KINDS + ("other",)},
                 **{k: INT for k in ("lab_series", "lab_results", "medications_own", "medication_supply",
                                     "medication_supply_remind", "payments", "bills", "plan_years",
-                                    "journal", "followups", "records_requests", "visit_preps", "visit_prep_items",
+                                    "journal", "followups", "records_requests", "appeals", "visit_preps", "visit_prep_items",
                                     "documents", "document_rules", "insurance_cards", "imports_undone")},
                 **{f"imports.origin.{o}": INT for o in IMPORT_ORIGINS + ("other",)},
                 **{f"imports.format.{f}": INT for f in IMPORT_FORMATS + ("other",)},
@@ -422,7 +422,8 @@ _ROWS = {"lab_series": "series", "lab_results": "results", "medications_own": "m
          "plan_years": "cost_plans", "journal": "journal", "followups": "followups", "records_requests": "records_requests",
          "documents": "documents", "document_rules": "doc_rules", "insurance_cards": "insurance_plans", "imports_undone": "import_undos",
          "visit_preps": "visit_preps",   # (#1668) every member sees every prep; its items are counted as the person sees them
-         "medication_supply": "med_supply"}   # (refill 3, #1667)
+         "medication_supply": "med_supply",   # (refill 3, #1667)
+         "appeals": "claim_appeals"}   # (#1673) appeals of claims
 
 
 def _keyed(values, fixed):
