@@ -561,7 +561,12 @@ const out = {};
                 setup = f.read().split("\n  setup:\n", 1)[1].split("\n\n", 1)[0]
             self.assertIn("    healthcheck:\n      disable: true\n", setup + "\n", path)
         with open(os.path.join(ROOT, "deploy", "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8") as f:
-            self.assertIn("{% do setup.healthcheck.disable() %}", f.read())
+            template = f.read()
+        # owner OK 2026-12-18 (#1758): was assertIn("{% do setup.healthcheck.disable() %}"); setup is the app library's
+        # one-shot helper now, which turns the health check off itself (library 2.3.23 container.py:318-320), and nothing
+        # after it touches setup's health check (use_built_in() would bring the image's own back)
+        self.assertIn('{% do setup.setup_as_helper(profile="") %}', template)
+        self.assertNotRegex(template, r"\bsetup\.healthcheck\.")
 
     def test_7b_a_folder_is_mounted_when_the_mount_table_lists_it(self):   # #1539
         """A bind mount on the same device as its parent (the host folder of /run/secrets mounted too, or Docker's vfs
