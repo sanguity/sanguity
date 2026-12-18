@@ -248,7 +248,8 @@ with the labs it's about. To add a page or a lab to one:
 - List the labs by LOINC code (`"718-7"`), which brings in the names and spellings `lab-aliases.json` and
   `condition-presets.json`'s `labs` give it; a lab `lab-aliases.json` names without a code goes in by that name
   (`"D-Dimer"`). For a test neither file names, add the spellings labs print in the page's `aka`. A lab or spelling
-  goes on one page only; a lab with no page simply has no link.
+  goes on one page only; a lab with no page simply has no link. A series with a code finds a page by that code alone
+  (#1951): one coded otherwise than the page lists (the glucose page lists 2345-7 and 2339-0) gets no link.
 - The address is the page's alone: https, no query string or fragment, nothing else added to it.
 - Run `python tests/test_lab_test_pages.py`: addresses and hosts, codes and check digits, each lab once, and that the
   demo's and the starter conditions' labs each have a page.
