@@ -352,9 +352,9 @@ const paidState = {q: "", open: null, limit: COST_FIRST};   // limit: the amount
 /* where a payment came from, one label each wherever it's said (#1163): its row, its editor, the hint (taxreport.py
    says the same in its CSV); oopSrc, a payment's source by its key when the server's isn't there (oop.source), and
    OOP_FILES, the sources that are a file uploaded (#1164); each one line, as test_costs.py reads them */
-const OOP_SRC = {typed: "Typed in by you", file: "From a payments file you uploaded", firefly: "From a Firefly III file you uploaded", records: "Imported with your records"};
-const oopSrc = key => new Map([["manual", "typed"], ["payments-csv", "file"], ["payments-firefly", "firefly"]]).get(String(key || "").split(":")[0]) || "records";
-const OOP_FILES = new Set(["file", "firefly"]);
+const OOP_SRC = {typed: "Typed in by you", file: "From a payments file you uploaded", firefly: "From a Firefly III file you uploaded", ofx: "From an OFX or QFX file you uploaded", records: "Imported with your records"};
+const oopSrc = key => new Map([["manual", "typed"], ["payments-csv", "file"], ["payments-firefly", "firefly"], ["payments-ofx", "ofx"]]).get(String(key || "").split(":")[0]) || "records";
+const OOP_FILES = new Set(["file", "firefly", "ofx"]);
 const usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});   // with its cents, as usd (#543)
 function oopRows() {
   const pays = (DATA.outOfPocket || {}).payments || [], o = DATA.oop || {};
