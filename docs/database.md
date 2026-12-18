@@ -1080,7 +1080,8 @@ erDiagram
 
 The backups themselves are files in `BACKUP_DIR` (`server/backup.py`); `backup_runs` (schema version 28, #200) is
 what Settings → **Backups** asked for and how it went: **Back up now**, the schedule's backups (origin
-`schedule`, made by "scheduled backup") and **Check a backup**, one row each. `server/backup_jobs.py` runs them in
+`schedule`, made by "scheduled backup"), the backup a one-click update makes before it updates (origin `update`, made
+by "updater", #1598: see [Updates](#updates-install-wide)) and **Check a backup**, one row each. `server/backup_jobs.py` runs them in
 turn in the background (`queued` → `running` → `done` or `failed`), and the page polls the one running. A check
 that ran and found the backup damaged is `done` with `ok` 0 and what it found in `message`. A backup's file is named
 before the database is copied, so a database restored from that backup knows its own row; at start-up, rows left
@@ -1142,7 +1143,7 @@ erDiagram
     backup_runs {
         int id PK
         text kind "backup or check"
-        text origin "manual or schedule"
+        text origin "manual, schedule or update"
         text state "queued, running, done or failed"
         text file "the backup's name in BACKUP_DIR"
         int size "bytes, once made"
@@ -1151,7 +1152,7 @@ erDiagram
         text message "why it failed, or what a check found"
         text result "JSON: a check's counts, or the backups a backup removed"
         int created_by FK "NULL: the schedule, or the account is gone"
-        text created_name "the username then, or scheduled backup"
+        text created_name "the username then, scheduled backup or updater"
         int created
         int started
         int finished
@@ -1214,6 +1215,43 @@ erDiagram
         text created_name "the username then, or scheduled backup"
         int created
         int started
+        int finished
+    }
+```
+
+## Updates (install-wide)
+
+`update_runs` (step UPD, #1598) is the install's one-click updates: one row each time an admin chose **Update now**,
+with the versions from and to (`from_version`, `to_version`), its `run` (the id the updater's mailbox files name, a
+new UUID each time), how far it has got (`state`, with the updater's `stage` words), the backup made before it
+(`backup`, its file name, written before that backup's copy is made, so the backup's own database names it for
+`restore --rollback`), why it ended as it did (`message`), who asked (`created_by`, NULL once the account is gone, and
+`created_name`, the username then) and when it was asked for and ended (`created`, `finished`). Its states are
+`requested` → `preparing` → `backing_up` → `applying` (or `rolling_back`), then one of `done`, `rolled_back`,
+`failed`, `cancelled` or `stuck`; at most one is open (any of the first five) at a time. The newest 50 that have ended
+are kept. Nothing here is health information (versions, states, a backup's name, the updater's cleaned words), so
+it's plain, on purpose. While a run holds the freeze (from the backup until it ends, every write waiting), the `meta`
+row `update.freeze` names it and when it started, so a restart keeps the freeze; one whose run has ended is taken away
+at start. A restore that keeps today's access keeps today's update history whole too, and today's freeze or none
+(`backup._keep_access`): the backup's rows would say a run is under way that ended since. Disaster recovery and
+`restore --rollback` keep the backup's.
+
+```mermaid
+erDiagram
+    users ||--o{ update_runs : "asked for"
+
+    update_runs {
+        int id PK
+        text run UK "the run's id in the updater's mailbox (a UUID)"
+        text from_version
+        text to_version
+        text state "requested, preparing, backing_up, applying, rolling_back, done, rolled_back, failed, cancelled or stuck"
+        text stage "the updater's words for how far it has got"
+        text backup "the backup made before it, its name in BACKUP_DIR"
+        text message "why it ended as it did"
+        int created_by FK "NULL once the account is gone"
+        text created_name "the username then"
+        int created
         int finished
     }
 ```
