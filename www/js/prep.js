@@ -139,8 +139,10 @@ const PREP_DRAWER = {
 let PREP_AT = PREP_DRAWER;
 
 /* ---- read */
-async function prepRead() {
-  const pid = PREP_AT.pid(), n = ++prepAsked, r = await api(`profiles/${pid}/prep`), j = await r.json().catch(() => ({}));
+/* light (visit-prep 7 review, I2): its results' references left unread, so the server never reads the records (Up next's
+   counts and a visit's line; every section that draws items reads it whole as it opens) */
+async function prepRead(light = false) {
+  const pid = PREP_AT.pid(), n = ++prepAsked, r = await api(`profiles/${pid}/prep${light ? "?results=0" : ""}`), j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : `Couldn't load the visit prep (${r.status}).`);
   return prepKeep(n, j, pid);
 }
@@ -155,7 +157,7 @@ function prepKeep(n, view, pid = PREP_AT.pid()) {
 /* Up next's counts: read once for the profile shown (each change's reply keeps it since); offline, none */
 function prepLoad() {
   if (!PROFILE || (typeof OFFLINE !== "undefined" && OFFLINE.on) || PREP?.pid === PROFILE.id || prepAsking) return;
-  prepAsking = prepRead().catch(() => null).finally(() => { prepAsking = null; });
+  prepAsking = prepRead(true).catch(() => null).finally(() => { prepAsking = null; });   // (counts only: light)
 }
 const prepAskTag = u => { const n = PREP?.pid === PROFILE?.id ? prepToAsk(prepOf(PREP.view, prepIdent(u))) : 0;
   return n ? el("span", {class: "up-prep", text: `${n} to ask`}) : null; };
@@ -637,11 +639,13 @@ function prepMatchPart(sect, p, editor, msg, o = {}) {
   return box;
 }
 /* (§5.5) in a visit's drawer (drawer.js openEvent): the visit prep matched to it, a line that opens its after view;
-   read as the drawer opens (GET …/prep, never the records), drawn if the drawer still shows it; offline, none */
+   from the prep kept for the profile shown (Up next's read, each change's reply), else read light as the drawer opens
+   (GET …/prep?results=0: the records never read, review I2), drawn if the drawer still shows it; offline, none */
 function prepVisitPart(e) {
-  const box = el("div", {class: "btns prep-visit"}), at = drawerNow();
+  const box = el("div", {class: "btns prep-visit"}), at = drawerNow(), pid = PREP_AT.pid();
+  const draw = view => box.replaceChildren(...prepVisitOf(view, {id: e.id, title: e.title, day: isoDay(e.ts)}).map(p => goBtn(prepVisitLine(p), () => prepAfterOpen(p.id))));
+  if (PREP?.pid === pid && pid != null) { draw(PREP.view); return box; }
   if (typeof OFFLINE !== "undefined" && OFFLINE.on) return box;
-  prepRead().then(view => { if (at !== drawerNow() || !box.isConnected) return;
-    box.replaceChildren(...prepVisitOf(view, {id: e.id, title: e.title, day: isoDay(e.ts)}).map(p => goBtn(prepVisitLine(p), () => prepAfterOpen(p.id)))); }, () => {});
+  prepRead(true).then(view => { if (at === drawerNow() && box.isConnected) draw(view); }, () => {});
   return box;
 }

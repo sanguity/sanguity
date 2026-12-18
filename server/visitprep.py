@@ -194,13 +194,15 @@ def _resolve(db, pid, uid, data, items):   # data: the records, or a function gi
             i["gone"] = GONE_JOURNAL if i["kind"] == "journal" else GONE
 
 
-def preps(db, pid, uid, today, data=None):
+def preps(db, pid, uid, today, data=None, results=True):
     """The profile's visit prep as one person (uid) sees it: {"general": {"items"}, "preps": [{id, appt, status, visit,
     done, done_at, by, at, changed, changed_by, rev, items}]}, by the appointment's shown time, then id. Every member sees
     every prep (an appointment's container); items are shared ones and this person's own private ones (_visible).
     today: a date, the caller's. Each item's `mine`: whether this person wrote it (the page offers Make it only mine on
     those, visit-prep 4). data: the records when the caller has them already put together (the visit summary's build),
-    else a result's reference reads the kept ones (_records)."""
+    else a result's reference reads the kept ones (_records). results False (visit-prep 7 review, I2: the Overview's and a
+    visit drawer's first read, which draw counts only): a result's reference left unread (no "target", no "gone"), so the
+    records aren't read at all."""
     live = _live(db, pid, today) if db.execute("SELECT 1 FROM visit_preps WHERE profile_id=? LIMIT 1", (pid,)).fetchone() else {}
     out, general = [], []
     by_prep = {}
@@ -214,7 +216,7 @@ def preps(db, pid, uid, today, data=None):
         for n, i in enumerate(its):          # the stored one would leave a gap where another's private item is
             i["position"] = n
     _resolve(db, pid, uid, data if data is not None else (lambda: _records(db, pid)),
-             general + [i for its in by_prep.values() for i in its])
+             [i for i in general + [i for its in by_prep.values() for i in its] if results or i["kind"] != "result"])
     for r in db.execute(f"SELECT {_PREP_COLS} FROM visit_preps WHERE profile_id=?", (pid,)).fetchall():
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])
@@ -580,10 +582,12 @@ def log_detail(change, kind, private=None):
     return {"change": change, "kind": kind, **({"private": bool(private)} if private is not None else {})}
 
 
-def view(db, pid, uid, role, today, data=None):
+def view(db, pid, uid, role, today, data=None, results=True):
     """What every route replies: the caller's role, their default visibility and the visit prep as they see it. data:
-    the records when the route read them already (kept_records: a prep's write changes none of them)."""
-    return {"role": role, "only_me": only_me(db, pid, uid, role), **preps(db, pid, uid, today, data=data)}
+    the records when the route read them already (kept_records: a prep's write changes none of them). results False:
+    "light" (preps': its results' references unread, for counts only)."""
+    return {"role": role, "only_me": only_me(db, pid, uid, role), **preps(db, pid, uid, today, data=data, results=results),
+            **({} if results else {"light": True})}
 
 
 def _text(kind, v):

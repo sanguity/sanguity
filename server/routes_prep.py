@@ -7,6 +7,7 @@ replies with the profile's visit prep as the caller sees it (visitprep.view) and
 (what was done to what kind of item, never its words).
 
   GET    /api/profiles/{pid}/prep                          -> {role, only_me, general, preps}
+         ?results=0: "light", a result's reference unread, the records not read (counts only: Up next, a visit's drawer)
   GET    /api/profiles/{pid}/prep/{prep_id}/candidates     -> {since, journal, journal_more, results, followups}: what may be pulled in (visit-prep 6)
   POST   /api/profiles/{pid}/prep                          {appt_ident}: that upcoming appointment's prep, made once -> {id, made, ...}
   GET    /api/profiles/{pid}/prep/{prep_id}/match          -> {offers}: the visits it may have been (visit-prep 7)
@@ -72,9 +73,9 @@ def _view(db, s, pid, role, data=None, **more):
 
 
 @router.get("/api/profiles/{pid}/prep")
-def read(pid: int, s=Depends(user), db=Depends(get_db)):
+def read(pid: int, results: bool = True, s=Depends(user), db=Depends(get_db)):
     role = need(db, s, pid, "viewer")
-    return _view(db, s, pid, role)
+    return visitprep.view(db, pid, s["id"], role, summary.today(db, s["id"]), results=results)
 
 
 @router.get("/api/profiles/{pid}/prep/{prep_id}/candidates")
