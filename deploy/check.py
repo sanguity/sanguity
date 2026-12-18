@@ -28,8 +28,10 @@ its root supervisor needs.
 
 The CasaOS AppStore's own validator (.github/actions/validate-compose in github.com/IceWhaleTech/CasaOS-AppStore)
 checks the top-level name, x-casaos.id and `docker compose config -q`; the first two are checked here too, and
-check.yml runs the third. (#1757) The Unraid template's Overview and Requires are plain text, no < or > (CA's policy);
-deploy/stores.py writes them from deploy/store.yaml.
+check.yml runs the third. (#1757) Each CasaOS service's own x-casaos describes every variable, port and folder it has,
+in en_US, and no command has a $ (ZimaOS reads the file twice, so it would arrive empty); the Unraid template's
+Overview and Requires are plain text, no < or > (CA's policy). deploy/stores.py writes those words from
+deploy/store.yaml.
 
 (#1598) docker/update.json, the release's one-click policy, is checked too: exactly {release, one_click_from,
 manual_steps}, and `release` is the version being released (the release part of --version, or CHANGELOG.md's newest),
@@ -720,6 +722,30 @@ def unraid(want):
 CASAOS_CATEGORIES = {"Media", "Productivity", "Home", "Networking", "AI", "Finance", "Social", "Developer", "Others"}
 
 
+def casaos_described(name, svc):
+    """(#1757) A service's own x-casaos describes every variable, port and folder it has, once each, in en_US
+    (deploy/stores.py writes them from deploy/store.yaml): the AppStore's docs call these legacy and its v2 build
+    drops them, but most of its apps carry them and its v1 zip still shows them (app stores design §2)."""
+    x = svc.get("x-casaos")
+    has = {"envs": sorted(env_of(svc)), "ports": sorted(str(p) for p in container_ports(svc)),
+           "volumes": sorted(target(v) for v in svc.get("volumes", []))}
+    ok = isinstance(x, dict) and set(x) <= set(has) and all(isinstance(x.get(k) or [], list) for k in has)
+    said = {k: sorted(str(e.get("container")) if isinstance(e, dict) else "" for e in (x.get(k) or [])) for k in has} if ok else x
+    check(f"casaos: {name}'s x-casaos describes each variable, port and folder it has, once (#1757)", ok and said == has, said)
+    check(f"casaos: {name}'s x-casaos has en_US words for each (#1757)",
+          ok and all(isinstance(e, dict) and isinstance(e.get("description"), dict) and str(e["description"].get("en_US") or "").strip()
+                     for k in has for e in (x.get(k) or [])))
+
+
+def casaos_service(name, svc):
+    image_ok(f"casaos: {name}", svc.get("image"))
+    casaos_described(name, svc)
+    check(f"casaos: {name}'s command has no $ (ZimaOS reads the file twice, so it would arrive empty; #1757)",
+          "$" not in json.dumps(svc.get("command")), svc.get("command"))
+    check(f"casaos: {name} runs as PUID:PGID", svc.get("user") in ("$PUID:$PGID", "0:0"), svc.get("user"))
+    check(f"casaos: {name} has a fixed container name", bool(svc.get("container_name")))
+
+
 def casaos(want):
     app_dir = os.path.join(HERE, "casaos", "Sanguity")
     path = os.path.join(app_dir, "docker-compose.yml")
@@ -743,10 +769,7 @@ def casaos(want):
     check("casaos: a store category", x.get("category") in CASAOS_CATEGORIES, x.get("category"))
     check("casaos: the image's architectures", set(x.get("architectures", [])) == {"amd64", "arm64", "arm"})
     for name, svc in compose["services"].items():
-        image_ok(f"casaos: {name}", svc.get("image"))
-        check(f"casaos: {name} has no legacy per-service x-casaos", "x-casaos" not in svc)
-        check(f"casaos: {name} runs as PUID:PGID", svc.get("user") in ("$PUID:$PGID", "0:0"), svc.get("user"))
-        check(f"casaos: {name} has a fixed container name", bool(svc.get("container_name")))
+        casaos_service(name, svc)
     compare("casaos", want, shape(compose))
     ports = {str(p["published"]) if isinstance(p, dict) else str(p).split(":")[0]
              for s in compose["services"].values() for p in s.get("ports", [])}

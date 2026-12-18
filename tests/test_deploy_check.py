@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, "deploy", "check.py")
 
 try:
-    import yaml  # noqa: F401
+    import yaml
     HAVE_YAML = True
 except ImportError:
     HAVE_YAML = False
@@ -116,6 +116,60 @@ class UnraidPlainText(unittest.TestCase):
         self.assertTrue(self.fails(Overview="a <b>"))
         self.assertTrue(self.fails(Requires="x > y"))
         self.assertEqual(len(self.fails(Overview="a <b>", Requires="x > y")), 2)
+
+
+class CasaOSServices(unittest.TestCase):
+    """(#1757) Each CasaOS service's own x-casaos describes every variable, port and folder it has, once each, with
+    en_US words; and no command has a $, which ZimaOS, reading the file twice, would empty."""
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+        with open(os.path.join(ROOT, "deploy", "casaos", "Sanguity", "docker-compose.yml"), encoding="utf-8") as f:
+            self.services = yaml.safe_load(f)["services"]
+
+    def fails(self, name, svc):
+        del self.check.failed[:], self.check.passed[:]
+        self.check.casaos_service(name, svc)
+        self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+        return list(self.check.failed)
+
+    def test_the_repos_own(self):
+        self.assertEqual(set(self.services), {"setup", "app", "web", "receiver"})
+        for name, svc in self.services.items():
+            self.assertEqual(self.fails(name, svc), [], name)
+
+    def test_each_gap_fails(self):
+        def drop(x):
+            del x["envs"][0]
+
+        def twice(x):
+            x["envs"].append(copy.deepcopy(x["envs"][0]))
+
+        for what, change in (("no x-casaos", None),
+                             ("an env entry dropped", drop),
+                             ("an entry for NOPE", lambda x: x["envs"].append({"container": "NOPE", "description": {"en_US": "x"}})),
+                             ("an entry twice", twice),
+                             ("empty words", lambda x: x["envs"][0]["description"].update(en_US="")),
+                             ("words not by language", lambda x: x["envs"][0].update(description="x")),
+                             ("envs not a list", lambda x: x.update(envs="TZ")),
+                             ("an unknown key", lambda x: x.update(labels=[]))):
+            with self.subTest(what):
+                svc = copy.deepcopy(self.services["app"])
+                if change is None:
+                    del svc["x-casaos"]
+                else:
+                    change(svc["x-casaos"])
+                self.assertTrue(self.fails("app", svc), what)
+
+    def test_a_dollar_in_a_command_fails(self):
+        svc = copy.deepcopy(self.services["app"])
+        svc["command"] = ["sh", "-c", "echo $HOME"]
+        got = self.fails("app", svc)
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("has no $", got[0])
 
 
 class UpdatePolicy(unittest.TestCase):
