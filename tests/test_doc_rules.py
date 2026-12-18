@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import config, db as dbm, doccat, docrules, main, ocr, profiles as prof  # noqa: E402
+from server import accounts, config, crypto, db as dbm, doccat, docrules, main, ocr, profiles as prof, records  # noqa: E402
 
 db = None
 
@@ -214,6 +214,184 @@ class Checking(unittest.TestCase):
         self.assertLessEqual(len(docrules.label({"words": words})), 60)
         self.assertEqual(docrules.label({"words": "x" * 60}), "x" * 60)
         self.assertEqual(docrules.label({"words": "Example Health Plan"}), "Example Health Plan")
+
+
+
+PW = "harbour lantern pebble crow"   # fictional
+H = {"X-Sanguity": "1"}
+ROLES = {"robin": None, "eddie": "editor", "vera": "viewer", "stan": None}   # robin owns each profile; stan's isn't shared
+UID, CLIENT = {}, {}
+INSURER = "Example Health Plan"   # fictional
+RULE = {"match": "phrase", "words": INSURER, "kind": "insurance", "from": INSURER}   # its tags: the profile's Insurance
+
+
+def signed_in():
+    """The four accounts, each signed in once for the module."""
+    if not UID:
+        for n in ROLES:
+            UID[n] = accounts.create(db, n, password=PW)[0]
+        for n in ROLES:
+            c = TestClient(main.app)
+            r = c.post("/api/login", json={"username": n, "password": PW}, headers=H)
+            assert r.status_code == 200, r.text
+            CLIENT[n] = c
+    return CLIENT
+
+
+class RouteCase(unittest.TestCase):
+    """A profile of robin's of its own, shared with eddie (editor) and vera (viewer), with the tags Insurance and
+    Dental."""
+    name = "Robin (fictional)"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = signed_in()
+        cls.pid = prof.create_profile(db, cls.name, owner_id=UID["robin"])
+        for n, role in ROLES.items():
+            if role:
+                db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)", (UID[n], cls.pid, role))
+        with dbm.transaction(db):
+            cls.ins = doccat.make_tag(db, cls.pid, "Insurance (fictional)", 2)["id"]
+            cls.den = doccat.make_tag(db, cls.pid, "Dental (fictional)", 0)["id"]
+        cls.base = f"/api/profiles/{cls.pid}/doc-rules"
+
+    def call(self, who, method, url, body=None):
+        c = self.c[who] if who else TestClient(main.app)
+        return c.request(method, url, json=body, headers=H) if body is not None else c.request(method, url, headers=H)
+
+    def logged(self, pid=None):
+        return [(r["action"], json.loads(crypto.dec(r["detail"])) if r["detail"] else None)
+                for r in db.execute("SELECT action, detail FROM activity WHERE profile_id=? ORDER BY id", (pid or self.pid,))]
+
+    def clear_rules(self):
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_rules WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+
+    def make_rule(self, **more):
+        r = self.call("eddie", "POST", self.base, {**RULE, "tags": [self.ins], **more})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["rules"][-1]["id"]
+
+
+class Routes(RouteCase):
+    """GET (viewers), POST, PUT (a change, or a move) and DELETE (editors) of …/doc-rules: each write logged as a count,
+    the records' revision moved (the drawer names a rule by its label), refusals in words."""
+    name = "Robin, rules (fictional)"
+
+    def setUp(self):
+        self.clear_rules()
+
+    def test_make_list_change_move_delete(self):
+        r = self.call("eddie", "POST", self.base, {"match": "phrase", "words": INSURER, "tags": [self.ins], "kind": "insurance"})
+        self.assertEqual(r.status_code, 201, r.text)
+        a = r.json()["rules"][0]["id"]
+        self.assertEqual(r.json(), {"rules": [{"id": a, "label": INSURER, "match": "phrase", "field": "either", "words": INSURER,
+                                               "tags": [self.ins], "kind": "insurance", "on": True}]})
+        r = self.call("eddie", "POST", self.base, {"match": "any", "words": "dentist dental", "tags": [self.den]})
+        self.assertEqual(r.status_code, 201, r.text)
+        b = r.json()["rules"][1]["id"]
+        r = self.call("eddie", "PUT", f"{self.base}/{b}", {"move": "up"})
+        self.assertEqual((r.status_code, [x["id"] for x in r.json()["rules"]]), (200, [b, a]), r.text)
+        r = self.call("eddie", "PUT", f"{self.base}/{b}", {"move": "up"})   # first already: nothing changes
+        self.assertEqual((r.status_code, [x["id"] for x in r.json()["rules"]]), (200, [b, a]), r.text)
+        r = self.call("eddie", "PUT", f"{self.base}/{b}", {"move": "down"})
+        self.assertEqual([x["id"] for x in r.json()["rules"]], [a, b])
+        r = self.call("eddie", "PUT", f"{self.base}/{b}", {"move": "up"})
+        r = self.call("eddie", "PUT", f"{self.base}/{a}", {"on": False, "from": INSURER})
+        self.assertEqual(r.status_code, 200, r.text)
+        got = {x["id"]: x for x in r.json()["rules"]}
+        self.assertEqual((got[a]["on"], got[a]["from"], got[a]["kind"]), (False, INSURER, "insurance"))
+        mine = r.json()["rules"]
+        r = self.call("vera", "GET", self.base)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["rules"], mine)
+        self.assertEqual(r.json()["tags"], [{"id": self.den, "name": "Dental (fictional)", "colour": 0},
+                                            {"id": self.ins, "name": "Insurance (fictional)", "colour": 2}])
+        kinds = r.json()["kinds"]
+        self.assertEqual(kinds[0], {"id": "letter", "name": "Letter"})
+        self.assertNotIn("key", [k["id"] for k in kinds])
+        self.assertEqual(len(kinds), 10)
+        r = self.call("eddie", "DELETE", f"{self.base}/{b}")
+        self.assertEqual((r.status_code, [x["id"] for x in r.json()["rules"]]), (200, [a]), r.text)
+        r = self.call("eddie", "PUT", f"{self.base}/{a}", {})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "There's nothing to change."))
+        r = self.call("eddie", "PUT", f"{self.base}/{a}", {"tags": [], "kind": None, "from": ""})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "A rule adds a tag, or sets a Kind or From."))
+
+    def test_roles(self):
+        a = self.make_rule()
+        for who, want in (("vera", 403), ("stan", 404), (None, 401)):
+            self.assertEqual(self.call(who, "POST", self.base, {**RULE, "tags": [self.ins]}).status_code, want, who)
+            self.assertEqual(self.call(who, "PUT", f"{self.base}/{a}", {"on": False}).status_code, want, who)
+            self.assertEqual(self.call(who, "DELETE", f"{self.base}/{a}").status_code, want, who)
+        self.assertEqual(self.call("stan", "GET", self.base).status_code, 404)
+        self.assertEqual(self.call(None, "GET", self.base).status_code, 401)
+        other = prof.create_profile(db, "Stan's (fictional)", owner_id=UID["stan"])
+        with dbm.transaction(db):
+            theirs = docrules.make(db, other, {"words": "fictional", "kind": "letter"}, UID["stan"])
+        for method, body in (("PUT", {"on": False}), ("DELETE", None)):
+            r = self.call("eddie", method, f"{self.base}/{theirs}", body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "That rule isn't one of this profile's."), method)
+        r = self.call("eddie", "PUT", f"{self.base}/{2 ** 70}", {"on": False})
+        self.assertEqual((r.status_code, r.json().get("detail")), (404, "That rule isn't one of this profile's."))
+        self.assertEqual(self.call("eddie", "PUT", f"{self.base}/abc", {"on": False}).status_code, 422)
+        self.assertEqual(self.call("eddie", "PUT", f"{self.base}/{a}", {"move": "sideways"}).status_code, 422)
+        self.assertEqual(self.call("eddie", "POST", self.base, {**RULE, "tags": [True]}).status_code, 422)
+        self.assertEqual(self.call("eddie", "POST", self.base, {**RULE, "tags": [self.ins], "on": "yes"}).status_code, 422)
+        self.assertEqual(docrules.listing(db, other)[0]["on"], True, "another profile's rule left as it was")
+        r = self.call("eddie", "POST", self.base, {**RULE, "tags": [self.ins], "kind": "key"})
+        self.assertEqual((r.status_code, r.json()["detail"]),
+                         (400, "A rule can't make a document a key document: that's set one document at a time, with its legal kind."))
+        r = self.call("eddie", "POST", self.base, {**RULE, "tags": [999_999]})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "That tag isn't one of this profile's."))
+
+    def test_the_caps(self):
+        r = self.call("eddie", "POST", self.base, {**RULE, "words": "x" * 201})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "A rule's words are at most 200 characters."))
+        self.assertEqual(self.call("eddie", "POST", self.base, {**RULE, "words": "x" * 401}).status_code, 422,
+                         "twice the cap is the request's own limit")
+        with dbm.transaction(db):
+            for i in range(docrules.MOST):
+                docrules.make(db, self.pid, {"words": f"fictional{i}", "kind": "letter"}, UID["robin"])
+        r = self.call("eddie", "POST", self.base, {**RULE, "tags": [self.ins]})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "A profile has at most 100 document rules."))
+        self.assertEqual(len(docrules.listing(db, self.pid)), docrules.MOST)
+
+    def test_logged_as_counts(self):
+        before = len(self.logged())
+        a = self.make_rule()
+        self.call("eddie", "PUT", f"{self.base}/{a}", {"on": False})
+        self.call("eddie", "PUT", f"{self.base}/{a}", {"move": "up"})
+        self.call("eddie", "DELETE", f"{self.base}/{a}")
+        got = self.logged()[before:]
+        self.assertEqual(got, [("documents", {"change": "rule", "count": 1})] * 4)
+        self.assertNotIn("Example", json.dumps(got))
+        self.call("eddie", "PUT", f"{self.base}/{a}", {"on": True})   # (gone: refused, nothing logged)
+        self.assertEqual(len(self.logged()), before + 4)
+
+    def test_reading_the_rules_never_puts_the_records_together(self):
+        self.make_rule()
+        with mock.patch.object(records, "_assemble", side_effect=AssertionError("the records were put together")):  # weakened: any assemble fails the read
+            r = self.call("vera", "GET", self.base)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(len(r.json()["rules"]), 1)
+
+    def test_a_rule_write_moves_the_records_revision(self):
+        rev = lambda: db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]   # noqa: E731
+        before = rev()
+        a = self.make_rule()
+        self.assertGreater(rev(), before)
+        for method, body in (("PUT", {"on": False}), ("DELETE", None)):
+            before = rev()
+            self.assertEqual(self.call("eddie", method, f"{self.base}/{a}", body).status_code, 200)
+            self.assertGreater(rev(), before, method)
+
+    def test_sealed_at_rest(self):
+        self.make_rule()
+        body = db.execute("SELECT body FROM doc_rules WHERE profile_id=?", (self.pid,)).fetchone()[0]
+        self.assertTrue(body.startswith(crypto.FIELD))
+        self.assertNotIn("Example", body)
 
 
 if __name__ == "__main__":
