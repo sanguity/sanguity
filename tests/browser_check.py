@@ -4437,11 +4437,12 @@ def presets_problem_list_check(browser, base, cookies, check):
     thrombocytopenia's ITP or the leukemia in remission's "during treatment"; ticked in their own groups too, the chips
     and the preview drawn as it opens; one press of Fill these in fills them in, nothing before it, and Discard puts it
     back; a copy unticked by the keyboard unticks the other, focus kept; the search counts each condition once; axe at
-    1400, 412 and 375 px, light and dark, fitting the phones, each row 44 px there. The import undone in finally.
-    Returns script errors."""
+    1400, 412 and 375 px, light and dark, fitting the phones, each row 44 px there; a problem named by a long unbroken
+    word wraps inside the list. The imports undone in finally. Returns script errors."""
     P = ["Vitamin D deficiency, unspecified 1831 (fictional)", "Anemia, unspecified 1831 (fictional)",
          "Thrombocytopenia, unspecified 1831 (fictional)", "Acute lymphoblastic leukemia, in remission 1831 (fictional)"]
-    errs, made = [], {"imp": None}
+    LONG = "Gout 1831 (fictional) " + "Tophaceous" * 12   # (a long unbroken word, as an imported file may name a problem)
+    errs, made = [], {"imp": None, "long": None}
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     pg = ctx.new_page()
@@ -4538,10 +4539,22 @@ def presets_problem_list_check(browser, base, cookies, check):
         check("…at 1400, 412 and 375 px, light and dark, axe finds nothing serious", not axes, axes[:6])
         check("…it fits 412 and 375 px", not fits, fits[:6])
         check("…and each row of the picker is 44 px tall on a phone", not short, short[:10])
+        # an imported file's problem named by a long unbroken word: its row wraps inside the list at 375 px
+        made["long"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [{"kind": "problem", "name": LONG}]}]).get("import_id")
+        pg.set_viewport_size({"width": 375, "height": 800})
+        pg.reload()
+        pg.wait_for_selector("#preOffer", timeout=10000)
+        pg.click("#preOpen")
+        wide = js("""(() => { const l = document.getElementById('preList'), r = document.querySelector('#preProblems label[data-id=gout]');
+          return [!!r, l.scrollWidth - l.clientWidth, r ? Math.round(r.getBoundingClientRect().right - l.getBoundingClientRect().right) : null]; })()""")
+        fits = phone_fits(pg, "presets 1831 a long name")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…a problem named by a long unbroken word wraps inside the list at 375 px", wide[0] and wide[1] <= 0 and wide[2] <= 0 and not fits, [wide, fits[:4]])
     finally:
         try:
-            if made["imp"]:
-                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            for k in ("long", "imp"):
+                if made.get(k):
+                    js(f"fetch('api/profiles/1/imports/{made[k]}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
         except Exception:
             pass
         ctx.close()
