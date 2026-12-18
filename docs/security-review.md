@@ -140,9 +140,20 @@ server's is refused once public addresses are set (`main._foreign_host`), and a 
 body model, FastAPI reads the request's body and decodes its JSON before the session dependency answers 401 (the
 model's own checks come after it): so anyone can make the server decode up to 64 KB of JSON (nginx's cap for `/api/`,
 and built-in HTTPS's) at any such route, signed in or not; nothing is written. The sizes are nginx's, and built-in HTTPS's own (`https_guard.Limits`,
-the same table). Built-in HTTPS closes a connection whose request head hasn't arrived within 60 seconds (#1519) or
-whose request body stops arriving for 60 seconds, and closes a connection past its 1,024 as it's made, without an
-answer (#1640) (`server/__main__.py` `HeadInTime`, `https_server`).
+the same table). Built-in HTTPS (`server/__main__.py:150` `https_server`, its protocol `HeadInTime` at `:159`):
+- closes a connection whose request head hasn't arrived within 60 seconds (#1519) (`:21`, `:103`);
+- closes one whose request body stops arriving for 60 seconds (#1640) (`:22`, `:108`);
+- closes one whose whole request body hasn't arrived in its time, however its parts arrive: 60 seconds and a second
+  for each 25,000 bytes its Content-Length says, at most its route's cap, or the cap's time without a length (`:28-29`,
+  `:82` `body_seconds`, `:117`). That is about a minute for 64 KB or less, every route's but the photos', a text
+  recognition language's and an upload's, and about 48 hours for a 4 GB upload;
+- once a request is answered, waits for the rest of its body 30 seconds at most, then closes it (`:30`, `:91`);
+- sends its own 413 with `Connection: close`, so the connection closes once it's sent (`server/https_guard.py:48`);
+- closes a connection past its 1,024 as it's made, without an answer (#1640) (`server/__main__.py:31`, `:49`).
+
+Tests: `tests/test_server_settings.py` `test_b8_built_in_https_closes_an_unfinished_request_head_and_caps_connections`,
+`test_b9_built_in_https_closes_a_body_that_stops_arriving_and_aborts_a_connection_past_the_cap`,
+`test_b9b_built_in_https_gives_a_whole_body_its_time_and_closes_once_its_past`.
 
 In public demo mode (#1176) the visitor needs no account: every request is the built-in viewer, so what this table ranks is reached only as `route_policy.DEMO` lets it (below), and the sign-in and setup routes are HIDDEN there.
 

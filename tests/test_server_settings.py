@@ -1490,6 +1490,131 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                              "uvicorn's own 503 only past the cap, for requests still running after their connections closed")
         self.assertEqual(entry.BODY_SECONDS, 60, "nginx's client_body_timeout")
 
+    def test_b9b_built_in_https_gives_a_whole_body_its_time_and_closes_once_its_past(self):
+        """(request body limits) Built-in HTTPS gives a request body a time in all, however its parts arrive: a minute
+        (a second here) and a second for each BODY_RATE bytes its Content-Length says, at most its route's cap
+        (https_guard.rule), the cap's without a length. Past it the connection is closed without an answer; a body
+        within it is answered. Once a request is answered, the rest of its body is waited for LINGER_SECONDS at most
+        (nginx's lingering_time; a second here), and https_guard's 413 says Connection: close and closes it at once, as
+        nginx's does. The wait between two parts (BODY_SECONDS) is left at its minute here, so only these close it."""
+        import socket, ssl, threading, time
+        from server import __main__ as entry, https_guard
+
+        async def app(scope, receive, send):
+            if scope["type"] != "http":
+                return
+            got, status = b"", 200
+            if "/uploads/" in scope["path"]:   # answered before its body is read, as a refusal is
+                status = 401
+            else:
+                while True:
+                    message = await receive()
+                    got += message.get("body", b"")
+                    if not message.get("more_body"):
+                        break
+            body = b"%d" % len(got)
+            await send({"type": "http.response.start", "status": status, "headers": [(b"content-length", b"%d" % len(body))]})
+            await send({"type": "http.response.body", "body": body})
+        cert, key = make_certificate("whole")
+        port = free_port()
+        with (mock.patch.object(entry, "BODY_LEAST_SECONDS", 1, create=True),   # weakened: 1 s instead of 60 so the test reaches it quickly; server code unmocked
+              mock.patch.object(entry, "BODY_RATE", 1000, create=True),   # weakened: 1,000 bytes a second, so a small body's time is seconds
+              mock.patch.object(entry, "LINGER_SECONDS", 1, create=True)):   # weakened: 1 s instead of 30
+            https = entry.https_server(https_guard.Limits(app), (os.path.join(TMP, cert), os.path.join(TMP, key)), port)
+            t = threading.Thread(target=https.run, daemon=True)
+            t.start()
+            self.addCleanup(t.join, 10)
+            self.addCleanup(setattr, https, "should_exit", True)
+            until = time.monotonic() + 20
+            while not https.started:
+                self.assertTrue(t.is_alive(), "the listener stopped")
+                self.assertLess(time.monotonic(), until)
+                time.sleep(0.05)
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def connect():
+                s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", port), timeout=10))
+                self.addCleanup(s.close)
+                return s
+
+            def response(s):   # one answer: its head and its body, as long as its Content-Length says
+                got = b""
+                while b"\r\n\r\n" not in got:
+                    chunk = s.recv(4096)
+                    self.assertTrue(chunk, got)
+                    got += chunk
+                head, _, body = got.partition(b"\r\n\r\n")
+                n = int(re.search(rb"(?i)\r\ncontent-length: *(\d+)", head).group(1))
+                while len(body) < n:
+                    chunk = s.recv(4096)
+                    self.assertTrue(chunk, got)
+                    body += chunk
+                return head, body
+
+            def until_closed(s, part, every, times):
+                """part sent every `every` seconds, at most `times` times, while the connection is open: the seconds
+                until the server closed it, or None if it never did. Nothing may come back but its close."""
+                began = time.monotonic()
+                for _ in range(times):
+                    s.settimeout(every)   # (not select: TLS's own records, a session ticket, wake it with nothing to read)
+                    try:
+                        left = s.recv(1024)
+                    except TimeoutError:   # still open: the next part
+                        left = None
+                    except (ConnectionError, ssl.SSLError):
+                        left = b""
+                    finally:
+                        s.settimeout(10)
+                    if left is not None:
+                        self.assertEqual(left, b"", "nothing but its close")
+                        return time.monotonic() - began
+                    try:
+                        s.sendall(part)
+                    except (ConnectionError, ssl.SSLError):
+                        return time.monotonic() - began
+                return None
+
+            def post(path, length):
+                return b"POST %s HTTP/1.1\r\nHost: health.example.test\r\nContent-Length: %d\r\n\r\n" % (path, length)
+            s = connect()
+            s.sendall(post(b"/api/x", 1000) + b"x" * 100)   # its time: 1 s and 1,000 bytes at 1,000 a second
+            took = until_closed(s, b"x" * 50, 0.25, 24)   # each part in time, all of it in 4.5 s
+            self.assertTrue(took is not None and 1.6 <= took < 3.5, f"closed once its whole time was past ({took})")
+            s = connect()
+            s.sendall(post(b"/api/x", 1000))
+            for _ in range(10):
+                time.sleep(0.1)
+                s.sendall(b"x" * 100)
+            self.assertEqual(response(s)[1], b"1000", "a body within its time is answered")
+            s = connect()
+            s.sendall(post(b"/api/x", 3000))   # a longer body, a longer time: 4 s
+            for _ in range(10):
+                time.sleep(0.25)
+                s.sendall(b"x" * 300)
+            self.assertEqual(response(s)[1], b"3000", "a body its length gives more time is answered")
+            s = connect()   # without a length: its route's cap's time, 1 s and 1 KB at 1,000 bytes a second
+            s.sendall(b"POST /api/share/view HTTP/1.1\r\nHost: health.example.test\r\nTransfer-Encoding: chunked\r\n\r\n")
+            took = until_closed(s, b"1\r\nx\r\n", 0.25, 16)
+            self.assertTrue(took is not None and 1.6 <= took < 3.5, f"a body without its length: its cap's time ({took})")
+            s = connect()   # answered before its body: the rest is waited for a second at most, not the hours its length gives
+            s.sendall(b"PUT /api/profiles/1/uploads/2/files HTTP/1.1\r\nHost: health.example.test\r\n"
+                      b"Content-Length: 10000000\r\n\r\n" + b"x" * 100)
+            self.assertTrue(response(s)[0].startswith(b"HTTP/1.1 401"))
+            took = until_closed(s, b"x" * 100, 0.2, 20)
+            self.assertTrue(took is not None and 0.7 <= took < 2.5, f"closed a second after its answer ({took})")
+            s = connect()
+            s.sendall(post(b"/api/share/view", 5000) + b"x" * 100)   # past the route's 1 KB, said by its length
+            head, _ = response(s)
+            self.assertTrue(head.startswith(b"HTTP/1.1 413") and b"\r\nconnection: close" in head.lower(), head)
+            took = until_closed(s, b"x" * 100, 0.2, 10)
+            self.assertTrue(took is not None and took < 0.6, f"closed with its 413, the rest not waited for ({took})")
+        self.assertEqual((entry.BODY_LEAST_SECONDS, entry.BODY_RATE, entry.LINGER_SECONDS), (60, 25_000, 30),
+                         "a minute, 200 kbit/s, and nginx's lingering_time")
+        largest = https_guard.rule("/api/profiles/3/uploads/4/files")[1]
+        self.assertGreater(entry.BODY_LEAST_SECONDS + largest / entry.BODY_RATE, largest * 8 / 256_000,
+                           "the largest body, a 4 GB upload, sent at 256 kbit/s, arrives in its time")
+
     def test_c_the_log_level_help_says_the_security_lines_name_accounts(self):   # #1594
         from server import server_settings as ss
         h = ss.DEFS["LOG_LEVEL"].help

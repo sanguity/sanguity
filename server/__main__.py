@@ -16,10 +16,18 @@ import h11
 import uvicorn
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
-from . import server_settings
+from . import https_guard, server_settings
 
 HEAD_SECONDS = 60   # (#1519) nginx's client_header_timeout (its default, as nginx.conf leaves it)
 BODY_SECONDS = 60   # (#1640) nginx's client_body_timeout (its default): the most between two parts of a request body
+# (request body limits) the most a whole request body may take: BODY_LEAST_SECONDS, and a second more for each BODY_RATE
+# bytes of it (its Content-Length, at most its route's cap, https_guard.rule; without a length, the cap). At 200 kbit/s,
+# slower than a slow phone's upload, the largest body, a 4 GB upload (nginx.conf's 4g, UPLOAD_MAX_FILE_MB's 4,096 at
+# most), has about 48 hours, a 25 MB photo about 18 minutes, and a body of 64 KB or less (every other API route's)
+# about a minute
+BODY_LEAST_SECONDS = 60
+BODY_RATE = 25_000   # bytes a second: 200 kbit/s
+LINGER_SECONDS = 30   # nginx's lingering_time: once a request is answered, the most the rest of its body is waited for
 MOST_CONNECTIONS = 1024   # a documented cap: docker/nginx-main.conf's worker_connections, which nginx allows per worker
 
 
@@ -29,10 +37,14 @@ class HeadInTime(H11Protocol):
     Timed while h11 waits for a head (IDLE), stopped once one has arrived; the TLS handshake before it is asyncio's
     (60 s). (#1640) Then its body: closed when nothing of it arrives for BODY_SECONDS while h11 waits for it
     (SEND_BODY), each part restarting the wait, as nginx's client_body_timeout, but not while the wait is ours (reading
-    paused for the app to catch up, or a 100 Continue it hasn't asked for yet). And a connection past MOST_CONNECTIONS
-    is closed as it's made, without an answer, as nginx past its worker_connections."""
+    paused for the app to catch up, or a 100 Continue it hasn't asked for yet). (request body limits) And the whole
+    body in its time (body_seconds), however its parts arrive: past it the connection is closed without an answer.
+    Once the request is answered, the rest of its body is waited for LINGER_SECONDS at most, as nginx's lingering
+    close. And a connection past MOST_CONNECTIONS is closed as it's made, without an answer, as nginx past its
+    worker_connections."""
     head_timer = None
     body_timer = None
+    body_deadline = None
 
     def connection_made(self, transport):
         super().connection_made(transport)
@@ -61,6 +73,27 @@ class HeadInTime(H11Protocol):
                 self.body_timer = self.loop.call_later(BODY_SECONDS, self.body_too_slow)
         else:
             self.stop("body_timer")
+        if state is h11.SEND_BODY:   # from its head on, never restarted by a part (a closing connection's too)
+            if self.body_deadline is None:
+                self.body_deadline = self.loop.call_later(self.body_seconds(), self.body_past_deadline)
+        else:
+            self.stop("body_deadline")
+
+    def body_seconds(self):
+        """The most this request's whole body may take: BODY_LEAST_SECONDS and a second for each BODY_RATE bytes its
+        Content-Length says, at most its route's cap (https_guard.rule), or the cap's without a length."""
+        most = https_guard.rule(self.scope["path"])[1]
+        length = dict(self.headers).get(b"content-length", b"")
+        if length.isdigit():
+            most = min(most, int(length))
+        return BODY_LEAST_SECONDS + most / BODY_RATE
+
+    def on_response_complete(self):
+        super().on_response_complete()
+        if self.conn.their_state is h11.SEND_BODY and self.body_deadline is not None:   # answered before its body came
+            when = min(self.body_deadline.when(), self.loop.time() + LINGER_SECONDS)
+            self.body_deadline.cancel()
+            self.body_deadline = self.loop.call_at(when, self.body_past_deadline)
 
     def stop(self, name):
         if (timer := getattr(self, name)) is not None:
@@ -81,9 +114,15 @@ class HeadInTime(H11Protocol):
         else:
             self.transport.abort()
 
+    def body_past_deadline(self):
+        self.body_deadline = None
+        if self.conn.their_state is h11.SEND_BODY:   # still arriving: closed at once, whoever is waiting on whom
+            self.transport.abort()
+
     def connection_lost(self, exc):
         self.stop("head_timer")
         self.stop("body_timer")
+        self.stop("body_deadline")
         super().connection_lost(exc)
 
 
@@ -110,10 +149,11 @@ def refuse_newer_database():
 
 def https_server(app, files, port):
     """(#1159's review) The built-in HTTPS listener: reached by clients directly, so no forwarded header believed, and
-    nginx's limits: nginx.conf's (https_guard), (#1519) a request head in time and (#1640) its body, and a cap on
-    connections, past which one is closed as it's made (HeadInTime). uvicorn's limit_concurrency is one more, so its own
-    plain 503 (which doesn't pass through the app or https_guard, so it carries none of their headers) is left only for
-    requests still running after their connections closed."""
+    nginx's limits: nginx.conf's (https_guard), (#1519) a request head in time, (#1640) each part of its body and
+    (request body limits) the whole of it, and a cap on connections, past which one is closed as it's made
+    (HeadInTime). uvicorn's limit_concurrency is one more, so its own plain 503 (which doesn't pass through the app or
+    https_guard, so it carries none of their headers) is left only for requests still running after their connections
+    closed."""
     return uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, ssl_certfile=files[0], ssl_keyfile=files[1],
                                          proxy_headers=False, server_header=False, access_log=False, lifespan="off",
                                          http=HeadInTime, limit_concurrency=MOST_CONNECTIONS + 1))
@@ -146,7 +186,6 @@ if __name__ == "__main__":
                                            server_header=False, access_log=False))
     https = None
     if (files := server_settings.https_files()):
-        from . import https_guard
         https = https_server(https_guard.https_app(main.app), files, server_settings.value("HTTPS_PORT"))
         serve_once_started(server, https)
     proxy_seen = []   # the outbound proxy answered once, as these settings are tried (net.proxy_answers)
