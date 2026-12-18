@@ -522,8 +522,6 @@ def apply(db, version, who, ip, confirm, now=None):
             raise Refused(409, BACKUP_BUSY)
         if db.execute("SELECT 1 FROM jobs WHERE state IN ('queued', 'running') LIMIT 1").fetchone():
             raise Refused(409, IMPORTING)
-        if _open(db) is not None:
-            raise Refused(409, UNDER_WAY)
         confirm()
         d, cur = updates.digests(db), _running()
         import uuid
