@@ -93,7 +93,6 @@ KNOWN_MISSING = {
     "1504-0",
     "1518-0",
     "1558-6",
-    "16128-1",
     "17849-1",
     "1834-1",
     "1884-6",
@@ -163,7 +162,6 @@ KNOWN_MISSING = {
     "48378-4",
     "48495-6",
     "5130-0",
-    "5196-1",
     "5385-0",
     "56888-1",
     "62292-8",
@@ -179,9 +177,6 @@ KNOWN_MISSING = {
     "8123-2",
     "9318-7",
     "Antithrombin Activity",
-    "CMV PCR",
-    "CMV PCR (log)",
-    "Squamous Epithelial Cells, UA",
 }
 KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
@@ -584,6 +579,15 @@ class File(unittest.TestCase):
                 # address), NCBI Bookshelf and PMC, the NCI Thesaurus (EVS Explore and the older NCIt browser)
                 self.assertFalse("/ency/" in p.path or p.hostname.endswith("ncbi.nlm.nih.gov")
                                  or p.hostname.startswith(("evsexplore.", "ncit.")), p.geturl())
+
+    def test_the_cdc_entries_give_the_cdcs_credit(self):   # (#1520 slice 4) the first lab text adapted from the CDC
+        ix = explanations.index()
+        for code in ("5196-1", "16128-1"):
+            self.assertEqual(ix["labs"][explained("", code)]["credit"], "Adapted from the U.S. Centers for Disease Control and Prevention")
+
+    def test_the_cmv_load_and_its_log_share_an_entry(self):   # (#1520 slice 4) the same test, its result written as a log
+        self.assertIsNotNone(explained("CMV PCR"))
+        self.assertEqual(explained("CMV PCR (log)"), explained("CMV PCR"))
 
 
 class Coverage(unittest.TestCase):
