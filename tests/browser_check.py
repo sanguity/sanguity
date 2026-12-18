@@ -19621,15 +19621,20 @@ def main():
                 nav659[per] = js(NAV659_JS)
             fat659 = js("(() => { const f = H.fat.filter(p => p[0] >= state.from && p[0] <= state.to); return [f.length, fmtD(f[0][0]), fmtD(f.at(-1)[0])]; })()")
             js("document.querySelector('#h-body .ov-cols svg.ck').scrollIntoView({block: 'center'})")
+            # (the charts are drawn in a frame, and drawn again by what lands late on a loaded runner: focus and the keys wait till
+            # this chart has its keys and is the same for 5 frames running, not for a fixed 300 ms, a redraw between a key and the
+            # read hiding the tip, innerText then unsplit)
+            js("""async () => { const sig = () => { const s = document.querySelector('#h-body .ov-cols svg.ck'); return s ? `${s.getAttribute('aria-label')}|${s.childNodes.length}|${!!s.onkeydown}` : ''; };
+                let same = 0, last = sig(); for (let i = 0; i < 600 && same < 5; i++) { await new Promise(r => requestAnimationFrame(r)); const n = sig(); same = n === last && n.endsWith('|true') ? same + 1 : 0; last = n; } }""")
             page.focus("#h-body .ov-cols svg.ck")
             keys659 = [js("document.activeElement.getAttribute('aria-label').split('. ')[0]")]
             for k, day659 in (("Home", fat659[1]), ("End", fat659[2])):
                 page.keyboard.press(k)
-                try:   # (#1352) until its tip shows that reading (on a loaded runner later than a fixed wait)
-                    page.wait_for_function("d => tip.style.display === 'block' && tip.innerText.split('\\n')[1] === d", arg=day659, timeout=5000)
-                except Exception:
-                    pass   # (the check below says what it shows)
-                keys659.append(js("tip.innerText.split('\\n').slice(0, 2)"))
+                try:   # (#1352) until its tip shows that reading (on a loaded runner later than a fixed wait), read in the same step that finds it
+                    keys659.append(page.wait_for_function("d => { const t = tip.innerText.split('\\n'); return tip.style.display === 'block' && t[1] === d ? t.slice(0, 2) : null; }",
+                                                          arg=day659, timeout=5000).json_value())
+                except Exception:   # (the check below says what it shows)
+                    keys659.append(js("tip.innerText.split('\\n').slice(0, 2)"))
             page.keyboard.press("Escape")
             js("w => { [state.preset, state.from, state.to] = w; renderAll(); }", was659)
             settle(300)
