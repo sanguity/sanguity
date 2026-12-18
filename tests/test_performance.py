@@ -844,6 +844,9 @@ class ColdLoad(unittest.TestCase):
         try:
             uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
             cls.pid = demo.add(db, uid)
+            # taken away after the class, and also when the sign-in below fails (tearDownClass doesn't run then), so the
+            # next class never finds a profile more
+            cls.addClassCleanup(cls.forget_demo, cls.pid)
         finally:
             db.close()
         with sync_playwright() as p:   # signed in once, unthrottled, through the sign-in page, as records_page is
@@ -857,14 +860,14 @@ class ColdLoad(unittest.TestCase):
             cls.cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
             browser.close()
 
-    @classmethod
-    def tearDownClass(cls):
+    @staticmethod
+    def forget_demo(pid):
         db = dbm.connect()
         try:
             demo.remove(db)
         finally:
             db.close()
-        records.forget(cls.pid)
+        records.forget(pid)
 
     def test_a_cold_load_of_each_page(self):
         """each page loaded cold (cold_load): its first paint and first contentful paint, the Overview's ready mark,
