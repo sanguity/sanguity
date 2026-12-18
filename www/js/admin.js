@@ -524,7 +524,7 @@ async function adminStart(first) {
   SgOutside.load();     // outside.js
   if (ME.user.admin_needs_two_factor) { adminGate(); SET_NAV.again(); return; }
   loadInstallLog();
-  await Promise.all([loadUsers(), loadNotice(), loadGenSecurity(), loadRequireTf(), cs && loadSetup(), cs && loadSync(), loadBackups(),
+  await Promise.all([loadUsers(), loadNotice(), loadGenSecurity(), loadRequireTf(), cs && loadSetup(), cs && loadSync(), loadBackups(), loadOffsite(),
                      loadHost(), loadSignin(), loadGenBackups(), loadPhone(), loadNotifyServer(), loadRestart(), loadGenInstance(), loadGenExperimental(), loadGenOcr(), loadGenDemo(), loadGenAbout(),
                      cs && loadDirectory()]);   // General's parts (#998); #992: the directory's lists, an admin's alone
   SET_NAV.again();

@@ -679,5 +679,60 @@ class Me(Base):
         self.assertNotIn(self.fake.host, json.dumps(self.me("robin")))
 
 
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+OFS_FILES = ["dates.js", "admin-offsite.js"]
+
+
+def ofs_js(expr, pre=""):
+    from tests.pagejs import page_js
+    return page_js(expr, OFS_FILES, pre)
+
+
+@NEEDS_NODE
+class PageJs(unittest.TestCase):
+    """admin-offsite.js's words and sums, in node (nothing of the page's is touched at load)."""
+
+    def test_the_estimate(self):
+        self.assertEqual(ofs_js("ofsEstimate({daily: 7, weekly: 4, monthly: 12}, 1.2 * 2 ** 30)"), {"n": 23, "size": "27.6 GB"})
+        self.assertEqual(ofs_js("ofsEstimate({daily: 7, weekly: 0, monthly: 0}, null)"), {"n": 7, "size": None})
+        self.assertEqual(ofs_js("[ofsEstimateSaid({daily: 7, weekly: 4, monthly: 12}, 1.2 * 2 ** 30), ofsEstimateSaid({daily: 1, weekly: 0, monthly: 0}, null)]"),
+                         ["At most 23 copies; about 27.6 GB at today's backup size.", "At most 1 copy."])
+
+    def test_a_copy_s_time_from_its_name(self):
+        self.assertEqual(ofs_js('[ofsWhen("sanguity-backup-20261211-030000.tar.gz"), ofsWhen("not-a-backup")].map(s => s.replace(/\\s/g, " "))'),   # (node's ICU spaces the time's AM as it likes)
+                         ["Dec 11, 2026, 3:00 AM", "not-a-backup"])
+
+    def test_the_stages(self):
+        table = {"checking": "Checking the backup", "sealing": "Encrypting it again", "sending": "Sending",
+                 "listing": "Listing the copies there", "envelope": "Updating the key envelope", "deleting": "Deleting",
+                 "downloading": "Downloading", "opening": "Opening it", "restoring": "Restoring into a temporary folder"}
+        got = ofs_js(f"{json.dumps(list(table))}.map(ofsStage).concat([ofsStage('zq7'), ofsStage(null)])")
+        self.assertEqual(got, [*table.values(), "Working", "Working"])
+
+    def test_the_recovery_sheet(self):
+        words = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse"]
+        place = {"server": "Zq7 Home (fictional)", "endpoint": "https://s3.zq7.example:9000", "bucket": "zq7-bucket",
+                 "prefix": "sanguity/home", "access_key_id": "ZQ7FICTIONALKEYID000", "secret": "zq7-fictional-secret-0000"}
+        got = ofs_js(f"ofsSheetText({json.dumps(place)}, {json.dumps(words)}, Date.UTC(2026, 11, 18, 12))")
+        self.assertEqual(got, "\n".join([
+            "Sanguity recovery sheet",
+            "Server: Zq7 Home (fictional)",
+            "Made: Dec 18, 2026",
+            "Storage: S3-compatible at s3.zq7.example:9000",
+            "Bucket: zq7-bucket",
+            "Folder: sanguity/home",
+            "Recovery phrase:",
+            *[f"{i:2d} {w}" for i, w in enumerate(words, 1)],
+            "Keep this somewhere other than the server. With this phrase and the storage's own sign-in (not written here), every "
+            "copy can be opened on a new machine: README → Off-site copies → Recovering on a new machine.",
+            ""]))
+        self.assertNotIn("ZQ7FICTIONALKEYID000", got)
+        self.assertNotIn("zq7-fictional-secret", got)
+
+    def test_nothing_at_load(self):
+        """Its names alone, each ofs/OFS (test_pwa's rule): nothing drawn, asked or listened for as it loads."""
+        self.assertEqual(ofs_js("[typeof OFS, typeof loadOffsite, typeof drawOffsite, OFS]"), ["object", "function", "function", None])
+
+
 if __name__ == "__main__":
     unittest.main()

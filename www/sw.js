@@ -35,6 +35,7 @@ const FILES = [
   "js/util.js", "js/util-app.js", "js/share.js", "js/share-links.js", "js/sharing.js", "js/calendar-feed.js", "js/moved.js",
   "sources.html", "js/moved.js", "js/sources-overview.js", "js/sources-waiting.js", "js/sources-page.js", "js/sources-watch.js",
   "js/admin-backups.js",
+  "js/admin-offsite.js",
   "js/admin-host.js",
   "js/gen-security.js",
   "js/gen-signin.js",

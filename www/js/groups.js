@@ -194,9 +194,15 @@ const SG_PAGES = {
     // Backups and logging's before); Logs and activity: how long activity is kept and where the logs are read (the
     // same's), then Install activity; one Connected sources group, its switch first (General → Experimental's), the
     // rest of it (csHas) only while they're on, the group itself only if they're on at load (cs, #1442); About last. Each found by its words as before
-    {id: "backups", title: "Backups", icon: "archive", part: "Install", admin: true, has: ["backups", "bk-files"], place: "admin", words: "backup restore back up now make check show all fewer " +
+    {id: "backups", title: "Backups", icon: "archive", part: "Install", admin: true, has: ["backups", "offsite", "bk-files"], place: "admin", words: "backup restore back up now make check show all fewer " +
       "schedule how often daily weekly off keep newest many oldest replaced delete now before-restore what a restore replaced kept days",   // #200 (#595: Restore's; #532: its schedule's; and each field's and segmented control's label finds its place)
-     finds: [["Folder and key", "bk-files", "backups and logging folder encryption key file keys where kept mounted"]]},
+     finds: [["Off-site copies", "offsite", "off-site offsite copies copy s3 s3-compatible storage backblaze b2 cloudflare r2 amazon wasabi minio " +   // (#156) each label's words
+       "not set up set up off-site copies send the newest now change where how often and how long new recovery phrase turn off check bring back " +
+       "delete show all fewer size sent checked good not good next attention paused address region bucket folder within it addressing path " +
+       "virtual host access key id secret key test connection permissions make the recovery phrase print recovery sheet download as text word " +
+       "confirm key file keep every backup once a day once a week daily weekly monthly who deletes old copies my storage does sanguity lock " +
+       "each copy for days object lock check a copy by downloading and test-restoring it never upload speed limit kb/s start sending save"],
+     ["Folder and key", "bk-files", "backups and logging folder encryption key file keys where kept mounted"]]},
     {id: "logs", title: "Logs and activity", icon: "logs", part: "Install", admin: true, has: ["logging", "installLog"], place: "admin",
      words: "install activity log sign-ins failed audit",   // (Install activity's, the group's own title before; its card's now)
      finds: [["Logging", "logging", "backups and logs log output docker security activity kept days how long delete older log level debug trace"]]},

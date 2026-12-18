@@ -35,7 +35,7 @@ ARROW = re.compile(r"\b(Settings|Profile)((?: → [^→\n]+?)+?)(?=$| → $|[.;:
 COMMA = re.compile(r"\bSettings((?:, [A-Z][\w -]*)+)")   # the TrueNAS and Unraid fields' own way: "Settings, Install, General, Host"
 # places a slice names before the slice that builds them has landed: each must not exist yet (so its entry goes once
 # it does), and is taken as existing meanwhile (owner OK 2026-12-18)
-TO_COME = {"Settings → Install → Backups → Off-site copies": "#156: the off-site copies' page, slice 4"}
+TO_COME = {}
 
 
 def places():

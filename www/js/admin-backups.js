@@ -18,10 +18,10 @@ const bkAgo = s => s < 3600 ? "less than an hour ago" : s < 2 * 86400 ? plural(M
 const bkRemoves = (n, sched, keep) => sched === "off" ? 0 : Math.max(0, n + 1 - keep);   // as backup_jobs.removes
 let BK = null, bkPolling = null, bkShowAll = false, bkSent = null;
 
-/* "late" beside Backups in the sidebar while they are, put back each time the sidebar's links are drawn again (another
+/* "late" beside Backups in the sidebar while they are (or off-site copies are, #156), put back each time the sidebar's links are drawn again (another
    profile's groups: settings-nav.js) */
 function bkMark() {
-  const link = document.querySelector("#setNav a[data-group=backups]"), late = !!BK?.late;
+  const link = document.querySelector("#setNav a[data-group=backups]"), late = !!BK?.late || (typeof OFS !== "undefined" && !!OFS?.late);   // (off-site copies', admin-offsite.js: #156)
   if (link && !!link.querySelector(".bk-late") !== late) late ? link.append(el("span", {class: "tag bk-late", text: "late"})) : link.querySelector(".bk-late").remove();
 }
 /* Backups' sentence under its title (#1311, sidebar.js o.found): how long ago the newest was made, a warning while

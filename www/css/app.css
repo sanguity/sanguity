@@ -3155,6 +3155,16 @@ path.pt.abn{stroke-width:1.5}
 .acct .tag.bk-late{color:var(--ink);background:color-mix(in srgb,var(--warn) 30%,transparent)}
 .menu-item .badge.bk-late{color:var(--ink);border-color:var(--warn);background:color-mix(in srgb,var(--warn) 20%,transparent)}
 main[data-group=backups] #backupNotice{display:none}   /* the Backups group says it itself */
+/* ---- Off-site copies (#156, admin-offsite.js): the card under Backups */
+.ofs .ofs-warn{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-left:3px solid var(--warn);border-radius:0 var(--r-md) var(--r-md) 0;max-width:75ch}
+.ofs .ofs-warn p{margin:var(--sp-1) 0;font-size:var(--fs-3)}
+.ofs .ofs-warn-h{display:flex;align-items:center;gap:var(--sp-1)}
+.ofs .ofs-where code{overflow-wrap:anywhere}
+.ofs .ofs-name{font-size:var(--fs-1);overflow-wrap:anywhere}
+.ofs .ofs-list td.acts{display:flex;flex-wrap:wrap;gap:var(--sp-1)}
+.ofs .ofs-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.ofs .ofs-progress{display:grid;gap:var(--sp-1);margin:var(--sp-2) 0;font-size:var(--fs-3);color:var(--ink2);max-width:480px}
+.ofs .ofs-progress progress{width:100%;height:8px}
 @media (max-width:640px){   /* the counts stay a table with its headings on a phone */
   .acct .tbl.bk-counts thead{display:table-header-group}
   .acct .tbl.bk-counts tr{display:table-row}

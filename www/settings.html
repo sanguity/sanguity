@@ -302,6 +302,10 @@
     <span class="msg" id="bkReplacedMsg" role="status"></span>
   </section>
 
+  <!-- Backups → Off-site copies (#156, admin-offsite.js): a copy of every backup at S3-compatible storage, encrypted
+       again; set up, the copies there, and runs that go in the background -->
+  <section class="card conn adm ofs" id="offsite" hidden><h2>Off-site copies</h2><div id="ofsBody"></div><div id="ofsProgress" class="ofs-progress" role="status" hidden></div><span class="msg" id="ofsMsg" role="status" tabindex="-1"></span><div id="ofsReauth" class="reauth" hidden></div></section>
+
   <!-- Backups → Folder and key (#1002, gen-backups.js; General → Backups and logging's before, the owner's decision on
        #1153): where the backups are kept and the encryption key, each with what mounts it -->
   <section class="card conn adm" id="bk-files" hidden>
@@ -439,6 +443,7 @@
 <script src="js/admin.js" defer></script>
 <script src="js/admin-sources.js" defer></script>
 <script src="js/admin-backups.js" defer></script>
+<script src="js/admin-offsite.js" defer></script>
 <script src="js/outside.js" defer></script>
 <script src="js/admin-host.js" defer></script>
 <script src="js/gen-security.js" defer></script>
