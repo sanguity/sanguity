@@ -3,6 +3,8 @@
 A spreadsheet with one result per row and columns for date, test, value, unit and reference range (or low and
 high limits), plus an optional flag, panel, time and lab column. Headers are matched by common spellings; a
 caller can pass `mapping` to `parse` for files whose headers differ (the column-mapping step of issue #27).
+An upload of spreadsheets alone that no importer recognises is refused in their words (refusal, #1383): which of
+the date, test and value columns each lacks, the columns it has, and what a lab spreadsheet needs (NEEDS).
 
 Comma, semicolon and tab delimiters, a UTF-8 or UTF-16 byte order mark, quoted fields, decimal commas, ISO and
 common US/European dates and "<5" and ">200" style values are read, and ranges like "13.5 - 17.5", "13,5 - 17,5",
@@ -74,7 +76,8 @@ FIELDS = {
 REQUIRED = ("date", "test", "value")
 DESCRIBE = {"date": "the date", "test": "the test name", "value": "the result value"}
 
-# a downloadable starting point for hand-made spreadsheets (served by the import UI once it exists)
+# a downloadable starting point for hand-made spreadsheets: GET /api/import/templates/lab-results.csv, offered when a
+# spreadsheet is refused (#1383)
 TEMPLATE = ("Date,Test,Value,Unit,Reference range,Flag,Panel\r\n"
             "2025-03-14,Hemoglobin,14.2,g/dL,13.5 - 17.5,,CBC\r\n"
             "2025-03-14,LDL Cholesterol,131,mg/dL,<100,H,Lipid panel\r\n")
@@ -197,6 +200,69 @@ def detect(files):
             score += 0.05 * ("flag" in cols)
         best = max(best, score)
     return round(best, 2)
+
+
+
+# ------------------------------------------------------------------ refused (#1383)
+# An upload of spreadsheets alone that no importer recognises is refused as a lab spreadsheet, saying what it lacks,
+# not as unknown (importers.read asks an importer's refusal when nothing matches). It reads what detect reads (the first
+# 16 KB of each), in the child; what it names is bounded, as it's the job's message.
+NEEDS = ("A lab spreadsheet needs a column for the date, the test name and the result value (headers such as “Date”, "
+         "“Test” and “Value”), and can have the unit and the reference range too.")
+SAID_FILES, SAID_COLUMNS, SAID_CHARS = 3, 12, 40   # at most: spreadsheets named, columns found in one, characters of a name
+_LEFT_BESIDE = ("thumbs.db", "desktop.ini")   # (and a name starting with a dot) what a computer leaves beside files
+
+
+def _kept(rel):
+    name = rel.rsplit("/", 1)[-1]
+    return not name.startswith(".") and name.lower() not in _LEFT_BESIDE
+
+
+def only_spreadsheets(files):
+    """Whether an upload is spreadsheets alone (EXTENSIONS), what a computer leaves beside files aside (_kept)."""
+    kept = [rel for rel in files if _kept(rel)]
+    return bool(kept) and all(rel.lower().endswith(EXTENSIONS) for rel in kept)
+
+
+def _either(said):
+    return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " or " + said[-1]
+
+
+def _named(cells):
+    """The columns found, for a person: each name trimmed, at most SAID_CHARS long ("…" where cut), empty ones left out,
+    the first SAID_COLUMNS, then how many more."""
+    names = [c.strip() for c in cells if c.strip()]
+    said = [n if len(n) <= SAID_CHARS else n[:SAID_CHARS - 1] + "…" for n in names[:SAID_COLUMNS]]
+    more = len(names) - len(said)
+    return ", ".join(said) + (f", and {more} more" if more else "")
+
+
+def refusal(files):
+    """(#1383, importers.read) Why an upload of spreadsheets alone that no importer recognises can't be read as lab
+    results, in words a person reads; None when it isn't spreadsheets alone (only_spreadsheets). For each of the first
+    SAID_FILES spreadsheets (by path), the columns it lacks (REQUIRED, as DESCRIBE says them) and those it has
+    (_named), or that it has none; how many more there are; then NEEDS, once. Reads only what detect reads."""
+    if not only_spreadsheets(files):
+        return None
+    said, more = [], 0
+    for rel, path in _candidates({r: p for r, p in files.items() if _kept(r)}):
+        try:
+            h = _header(_read_text(path, limit=16384).split("\n"))
+        except (OSError, UnicodeError):   # unreadable, or a UTF-16 mark before what isn't UTF-16: no column names
+            h = None
+        lacks = [DESCRIBE[f] for f in REQUIRED if not h or f not in h[3]]
+        if not lacks:   # (never: detect would have matched it)
+            continue
+        if len(said) == SAID_FILES:
+            more += 1
+        elif not h or not any(c.strip() for c in h[2]):
+            said.append(f"{rel} has nothing Sanguity could read as column names.")
+        else:
+            said.append(f"{rel} has no column for {_either(lacks)}, so it can't be read as a lab spreadsheet. "
+                        f"Columns found: {_named(h[2])}.")
+    if more:
+        said.append(f"{more} more spreadsheet{'s' if more != 1 else ''} can't be read either.")
+    return " ".join(said + [NEEDS])
 
 
 # ------------------------------------------------------------------ numbers, values and ranges

@@ -519,7 +519,73 @@ class Errors(Written):
             csv_labs.parse(self.write("e.csv", "Date,Test,Value\n2025-01-01,A,\n"))
 
 
-class Contract(unittest.TestCase):
+class Refusal(Written):
+    """(#1383) An upload of spreadsheets alone that no importer recognises: what each lacks and has, what one needs."""
+
+    NEAR = "Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n"
+
+    def test_the_columns_it_lacks_and_has(self):
+        NEEDS = csv_labs.NEEDS
+        for head, lacks in (("Date,Lab test,Number,Unit", "the result value"),                         # two of the three: a near miss
+                            ("Drawn on,Lab test,Number,Unit", "the date or the result value"),           # the issue's own
+                            ("When,What,How much", "the date, the test name or the result value")):      # the app test's (2026-12-11)
+            f = self.write("lab 1383.csv", head + "\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n")
+            self.assertEqual(csv_labs.refusal(f), f"lab 1383.csv has no column for {lacks}, so it can't be read as a lab "
+                             f"spreadsheet. Columns found: {', '.join(head.split(','))}. {NEEDS}", head)
+        self.assertEqual(csv_labs.detect(self.write("x.csv", "Date,Lab test,Number,Unit\n2025-03-14,A,1,g/dL\n")), 0.1)   # still below THRESHOLD
+
+    def test_the_columns_found_are_cut(self):
+        head = "A" * 60 + "," + ",".join(f"Col {i}" for i in range(2, 15)) + ","   # 14 names and an empty cell
+        f = self.write("wide.csv", head + "\n" + ",".join(["1"] * 15) + "\n")
+        self.assertEqual(csv_labs.refusal(f),
+                         "wide.csv has no column for the date, the test name or the result value, so it can't be read as a "
+                         "lab spreadsheet. Columns found: " + ", ".join(["A" * 39 + "…"] + [f"Col {i}" for i in range(2, 13)])
+                         + ", and 2 more. " + csv_labs.NEEDS)
+
+    def test_a_spreadsheet_with_no_column_names(self):
+        self.assertEqual(csv_labs.refusal(self.write("blank.csv", "\n\n,,,\n")),
+                         "blank.csv has nothing Sanguity could read as column names. " + csv_labs.NEEDS)
+
+    def test_a_spreadsheet_that_cant_be_decoded(self):   # a UTF-16 mark, then half a character: as if it had no column names
+        path = os.path.join(self.dir, "odd.csv")
+        with open(path, "wb") as f:
+            f.write(b"\xff\xfe\x00\xd8A\x00,\x00")
+        self.assertEqual(csv_labs.refusal({"odd.csv": path}),
+                         "odd.csv has nothing Sanguity could read as column names. " + csv_labs.NEEDS)
+
+    def test_several_spreadsheets_said_once(self):
+        def said(rel):
+            return (f"{rel} has no column for the date, the test name or the result value, so it can't be read as a lab "
+                    "spreadsheet. Columns found: When, What.")
+        files = {}
+        for c in "edcba":   # written out of order: said by path
+            files.update(self.write(f"{c}.csv", "When,What\n1,2\n"))
+        out = csv_labs.refusal(files)
+        self.assertEqual(out, " ".join([said("a.csv"), said("b.csv"), said("c.csv"),
+                                        "2 more spreadsheets can't be read either.", csv_labs.NEEDS]))
+        self.assertEqual(out.count(csv_labs.NEEDS), 1)
+        del files["e.csv"]
+        self.assertEqual(csv_labs.refusal(files), " ".join([said("a.csv"), said("b.csv"), said("c.csv"),
+                                                            "1 more spreadsheet can't be read either.", csv_labs.NEEDS]))
+
+    def test_only_spreadsheets(self):
+        only = csv_labs.only_spreadsheets
+        self.assertTrue(only({"A.CSV": "x", "b.Tsv": "x", "sub/c.txt": "x"}))
+        self.assertTrue(only({"a.csv": "x", ".DS_Store": "x", "Thumbs.db": "x", "sub/desktop.ini": "x", "._a.csv": "x"}))
+        self.assertFalse(only({"a.csv": "x", "b.pdf": "x"}))
+        self.assertFalse(only({}))
+        self.assertFalse(only({".DS_Store": "x"}))
+        near = self.write("a.csv", self.NEAR)
+        self.assertIsNone(csv_labs.refusal({**near, **self.write("b.pdf", "%PDF-1.4 not records")}))
+        junk = os.path.join(self.dir, "._a.csv")
+        with open(junk, "wb") as f:
+            f.write(b"\x00\x05\x16\x07Mac OS X        \x00\x02\x00\x00")   # what a Mac leaves beside a file
+        self.assertEqual(csv_labs.refusal({**near, "._a.csv": junk}),
+                         "a.csv has no column for the result value, so it can't be read as a lab spreadsheet. "
+                         "Columns found: Date, Lab test, Number, Unit. " + csv_labs.NEEDS)
+
+
+class RegistryCheck(unittest.TestCase):
     def test_output_passes_the_registry_check(self):   # the shape the app stores (server/importers/__init__.py)
         from server import importers as registry
         for name in ['ambiguous_dates.csv', 'european_semicolon.csv', 'excel_utf16.txt', 'tab_iso.tsv', 'us_comma.csv']:
