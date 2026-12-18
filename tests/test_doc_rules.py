@@ -1394,7 +1394,7 @@ class Exported(RouteCase):
         self.assertIn("document_rules", diagnostic.FIELDS["profile"])
 
 
-@unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # (in CI a missing node fails)
+@unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 class PageSuggestion(unittest.TestCase):
     """(documents 4b) what the Inbox row says of a document's suggestions (documents.js docSuggested): only while it's in
     the Inbox, each part a string, the date a real day; else nothing is said for it."""

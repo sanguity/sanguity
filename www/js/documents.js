@@ -329,11 +329,12 @@ function docRow(r, tagOf) {
   const file = edit && r.inbox ? el("button", {class: "btn small doc-file", type: "button", "data-doc": r.doc, "aria-describedby": tid, text: "Mark filed"}) : null;
   if (file) file.onclick = () => docFile(r.doc, file);
   // (documents 4, #1402) what its text suggests, said to everyone who sees the row; Use these and Not these for owners
-  // and editors, each read with its title (Owner question 18)
+  // and editors, each read with what's suggested and the row's title (Owner question 18)
   const sg = r.suggest && [r.suggest.date && fmtD(dayTs(r.suggest.date)), r.suggest.from, r.suggest.title && `“${r.suggest.title}”`].filter(Boolean);
-  const offer = sg?.length ? el("p", {class: "doc-suggest"}, el("span", {text: "Suggested: " + sg.join(" · ")}),
-    edit ? el("button", {class: "btn small", type: "button", "aria-describedby": tid, text: "Use these", onclick: ev => docSuggest(r, true, ev.currentTarget)}) : null,
-    edit ? el("button", {class: "btn small", type: "button", "aria-describedby": tid, text: "Not these", onclick: ev => docSuggest(r, false, ev.currentTarget)}) : null) : null;
+  const sid = `docS-${r.doc}`, about = `${sid} ${tid}`;
+  const offer = sg?.length ? el("p", {class: "doc-suggest"}, el("span", {id: sid, text: "Suggested: " + sg.join(" · ")}),
+    edit ? el("button", {class: "btn small", type: "button", "aria-describedby": about, text: "Use these", onclick: ev => docSuggest(r, true, ev.currentTarget)}) : null,
+    edit ? el("button", {class: "btn small", type: "button", "aria-describedby": about, text: "Not these", onclick: ev => docSuggest(r, false, ev.currentTarget)}) : null) : null;
   return el("li", {}, pick, el("button", {class: "doc-row", type: "button", "data-doc": r.doc, onclick: () => openEvent(byId.get(e.id))},
     kindIcon(e.k, "doc-ico"),
     el("span", {class: "doc-txt"},
