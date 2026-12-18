@@ -196,7 +196,7 @@ class Definitions(unittest.TestCase):
                                                                      "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"], "no generic words (#1831)")
         codes = [k for c in DOC["conditions"] for k in c.get("icd10", [])]
         for wide in ("C73", "C90.0", "D57", "D56", "I48", "E66", "C18", "Z79.01", "C83.0", "E04", "E27.4", "E24", "K51", "I73.9", "G40",
-                     "G40.8"):
+                     "G40.8", "G40.9", "G40.4", "G40.5", "K51.5", "I70.2"):
             self.assertNotIn(wide, codes, f"{wide} covers more than one preset's condition, or another condition: its words decide")
         self.assertFalse([c["id"] for c in DOC["conditions"] if (c.get("icd10") or c.get("snomed")) and (c["system"] == "medicines" or c["id"] == "cancer-treatment")])
         self.assertEqual({c["id"]: c["after"] for c in DOC["conditions"] if "after" in c},
@@ -290,7 +290,18 @@ class ProblemList(unittest.TestCase):
                         (I("Peripheral vascular disease, unspecified", "I73.9"), ["peripheral-artery-disease"]),
                         (I("Leg artery problem (fictional words)", "I70.213"), ["peripheral-artery-disease"]), (I("Other seizures", "G40.89"), []),
                         (I("Brain problem (fictional words)", "G40.909"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.A09"), ["epilepsy-drug-levels"]),
-                        (I("Brain problem (fictional words)", "G40.822"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.C0"), ["epilepsy-drug-levels"])):
+                        (I("Brain problem (fictional words)", "G40.822"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.C0"), ["epilepsy-drug-levels"]),
+                        # (#1831 re-review) G40.901 also takes a febrile seizure or any status epilepticus; G40.4 a grand mal
+                        # seizure NOS; G40.5 seizures from alcohol or drugs, epilepsy or not; K51.5 a left-sided colitis of
+                        # any cause; I70.2 Mönckeberg's medial sclerosis. Their children kept only where all they cover is the
+                        # preset's: G40.909, G40.91, G40.42 (CDKL5), I70.21-I70.26 (claudication, rest pain, ulcers, gangrene)
+                        (I("Febrile seizure with status epilepticus", "G40.901"), []), (I("Status epilepticus", "G40.901"), []),
+                        (I("Epilepsy, unspecified, not intractable, with status epilepticus", "G40.901"), ["epilepsy-drug-levels"]),
+                        (I("Grand mal seizure", "G40.409"), []), (I("Seizure related to sleep deprivation", "G40.509"), []),
+                        (I("Acute left-sided colitis", "K51.50"), []), (I("Mönckeberg's sclerosis", "I70.209"), []),
+                        (I("Brain problem (fictional words)", "G40.919"), ["epilepsy-drug-levels"]), (I("Brain problem (fictional words)", "G40.42"), ["epilepsy-drug-levels"]),
+                        (I("Leg artery problem (fictional words)", "I70.262"), ["peripheral-artery-disease"]),
+                        (I("Leg artery problem (fictional words)", "I70.25"), ["peripheral-artery-disease"])):
             self.assertEqual(self.ids(p), want, f"{p}: a code is listed only where every condition it covers (its inclusion terms, the index) is the preset's")
         self.assertEqual(self.ids(I("Thrombocytopenic disorder", "302215000", "SNOMED CT")), [])
         self.assertEqual(self.ids(I("Acute lymphoblastic leukemia", "C91.01")), [], "in remission by its code")
