@@ -17,13 +17,17 @@ folder and served by the real backend. On it this measures, and fails when a bud
   - in a headless browser: the records page ready on each tab (from the page's request to the app's
     "sanguity:ready" mark, app.js), each tab's first draw with the period "All", and how many elements each tab has
   - the app's static files (#253): its stylesheets, fonts and SVG icons, in bytes
+  - (#328, #1321; ColdLoad) each page's cold load on a slow connection, on the demo profile: Chromium throttled to
+    1.6 Mbps down, 750 kbps up and 150 ms, nothing cached, no service worker, the app compressed as nginx sends it;
+    each page's first contentful paint, the Overview's ready mark, what a page is sent before its first paint, and how
+    much of each stylesheet and script it uses (python3 tests/test_performance.py ColdLoad runs these alone)
 
 Times are the median of several runs and their budgets leave room for CI's slower machines; sizes and element counts
 are exact, so those budgets are tight. docs/performance.md says what each budget is for and what was measured.
 
   python3 tests/test_performance.py            (PERF_REPORT=path.json also writes the measurements there)
 """
-import base64, gzip, json, os, random, shutil, socket, statistics, subprocess, sys, tempfile, threading, time, unittest
+import base64, gzip, json, os, random, re, shutil, socket, statistics, subprocess, sys, tempfile, threading, time, unittest
 from datetime import date, datetime, timedelta
 from unittest import mock
 
@@ -75,7 +79,7 @@ BUDGETS = {
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
 
-from server import atrest, config, db as dbm, main, profiles as prof, records, security, sync   # noqa: E402
+from server import atrest, config, db as dbm, demo, main, profiles as prof, records, security, sync   # noqa: E402
 from tests.fakefhir import FakeFHIR   # noqa: E402
 import logging   # noqa: E402
 
@@ -98,6 +102,46 @@ def median_time(f, runs=RUNS):
         f()
         times.append(time.perf_counter() - t)
     return statistics.median(times)
+
+
+class NginxGzip:
+    """main.app as nginx.conf sends it (#1321), for a cold load's requests only (the sg-cold cookie), so every other
+    budget measures the app as before: the types gzip_types names, and the page itself (text/html, which nginx
+    always compresses), 1 KB and more (gzip_min_length), at level 1 (nginx's default). The app names a script
+    text/javascript, nginx by its mime.types (application/javascript in nginx's own): either in gzip_types counts for
+    both, as #328's and #1319's measurements sent the scripts compressed."""
+    JS = {"text/javascript", "application/javascript"}
+
+    def __init__(self, app):
+        with open(os.path.join(ROOT, "nginx.conf"), encoding="utf-8") as f:
+            conf = f.read()
+        types = set(re.search(r"^\s*gzip_types\s+([^;]+);", conf, re.M).group(1).split()) | {"text/html"}
+        self.app, self.types = app, types | (self.JS if types & self.JS else set())
+        self.least = int(re.search(r"^\s*gzip_min_length\s+(\d+);", conf, re.M).group(1))
+
+    async def __call__(self, scope, receive, send):
+        h = {k.lower(): v for k, v in scope.get("headers") or []} if scope["type"] == "http" else {}
+        if b"gzip" not in h.get(b"accept-encoding", b"") or b"sg-cold=1" not in h.get(b"cookie", b""):
+            return await self.app(scope, receive, send)   # (lifespan passes through too)
+        start, body = None, []
+
+        async def held(msg):
+            nonlocal start
+            if msg["type"] == "http.response.start":
+                start = msg
+                return
+            body.append(msg.get("body", b""))
+            if msg.get("more_body"):
+                return
+            data, hs = b"".join(body), {k.lower(): v for k, v in start["headers"]}
+            headers = [(k, v) for k, v in start["headers"] if k.lower() != b"content-length"]
+            kind = hs.get(b"content-type", b"").split(b";")[0].decode().strip()
+            if kind in self.types and len(data) >= self.least and b"content-encoding" not in hs:
+                data = gzip.compress(data, 1)
+                headers += [(b"content-encoding", b"gzip"), (b"vary", b"Accept-Encoding")]
+            await send({**start, "headers": headers + [(b"content-length", str(len(data)).encode())]})
+            await send({"type": "http.response.body", "body": data})
+        await self.app(scope, receive, held)
 
 
 # ---------------------------------------------------------------- the server, on the big fixture
@@ -127,7 +171,7 @@ def setUpModule():
     SYNC_PATCH = mock.patch.object(sync, "start", lambda: None)   # the pull is started by the test, and timed
     SYNC_PATCH.start()
     import uvicorn
-    SERVER = uvicorn.Server(uvicorn.Config(main.app, host="127.0.0.1", port=port, log_level="warning"))
+    SERVER = uvicorn.Server(uvicorn.Config(NginxGzip(main.app), host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=SERVER.run, daemon=True).start()
     while not SERVER.started:
         time.sleep(0.05)
@@ -569,6 +613,114 @@ def records_page(browser, errors, tab):
 FRAMES_JS = "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
 
 
+# ---------------------------------------------------------------- a cold load on a slow connection (#328, #1321)
+# Each page loaded as a first visit over a slow connection: nothing cached, no service worker, Chromium's throttling at
+# #328's values (literal CDP numbers, not a DevTools preset), the app compressed as nginx sends it (NginxGzip, through
+# the sg-cold cookie), a fresh context at 1400 px each time; one load not counted, then the median of the runs.
+COLD_NET = {"offline": False, "latency": 150, "downloadThroughput": 1_600_000 / 8, "uploadThroughput": 750_000 / 8}   # #328's: 1.6 Mbps, 750 kbps, 150 ms
+COLD_RUNS, COLD_SOME = 5, 3   # #328's pages and setup five times; the others three
+SETUP_NEEDED = '{"needed": true, "records": false, "password_min": 12}'   # setup.html as a new install has it (setup.js :11-13), else it goes to sign-in
+# (name, address, signed in, runs, waits for sanguity:ready); {pid}: the demo profile; a page whose file isn't there is left out (an older commit)
+COLD_PAGES = (("sign-in", "login.html", False, COLD_RUNS, False), ("setup", "setup.html", False, COLD_RUNS, False),
+              ("overview", "index.html?profile={pid}#overview", True, COLD_RUNS, True), ("settings", "settings.html?profile={pid}", True, COLD_RUNS, False),
+              ("sources", "sources.html?profile={pid}", True, COLD_SOME, False), ("sharing", "sharing.html?profile={pid}", True, COLD_SOME, False),
+              ("guide", "guide.html?profile={pid}", True, COLD_SOME, False), ("household", "household.html", True, COLD_SOME, False),
+              ("help", "help.html", True, COLD_SOME, False))
+COLD_KINDS = ("html", "css", "js", "font", "api", "other")
+COLD_JS = r"""() => { const paint = Object.fromEntries(performance.getEntriesByType('paint').map(p => [p.name, p.startTime]));
+  const fcp = paint['first-contentful-paint'] ?? null, mark = performance.getEntriesByName('sanguity:ready')[0], nav = performance.getEntriesByType('navigation')[0];
+  const kind = r => /\/api\//.test(r.name) ? 'api' : /\.css(\?|$)/.test(r.name) ? 'css' : /\.js(\?|$)/.test(r.name) ? 'js' : /\.woff2(\?|$)/.test(r.name) ? 'font' : 'other';
+  const sent = {html: nav ? nav.encodedBodySize : 0}, first = {html: sent.html};
+  for (const r of performance.getEntriesByType('resource')) { const k = kind(r); sent[k] = (sent[k] || 0) + r.encodedBodySize;
+    if (fcp != null && r.responseEnd <= fcp) first[k] = (first[k] || 0) + r.encodedBodySize; }
+  return {fp: paint['first-paint'] ?? null, fcp, ready: mark ? mark.startTime : null, load: nav ? nav.loadEventStart || null : null, sent, first}; }"""
+
+
+def cold_pages(pid):
+    """COLD_PAGES' rows whose page is in www/ (an older commit has fewer), the demo profile's id in each address"""
+    return [(name, path.format(pid=pid), *rest) for name, path, *rest in COLD_PAGES
+            if os.path.isfile(os.path.join(ROOT, "www", re.split(r"[?#]", path)[0]))]
+
+
+def cold_context(browser, path, cookies, errors):
+    """a page at 1400 px in a context of its own: nothing kept from another, no service worker; setup.html as a new
+    install has it; its script errors into errors"""
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, service_workers="block")
+    if cookies:
+        ctx.add_cookies(cookies)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
+    if path.startswith("setup.html"):
+        page.route("**/api/setup", lambda r: r.fulfill(content_type="application/json", body=SETUP_NEEDED))
+    return ctx, page
+
+
+def cold_load(browser, path, cookies, ready, errors):
+    """one load of path at 1400 px in a context of its own: nothing cached, no service worker, #328's connection, the
+    app compressed as nginx sends it (the sg-cold cookie); COLD_JS's answer once it has painted (and is ready)"""
+    ctx, page = cold_context(browser, path, [{"name": "sg-cold", "value": "1", "url": BASE}, *cookies], errors)
+    try:
+        cdp = ctx.new_cdp_session(page)
+        cdp.send("Network.enable")
+        cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
+        cdp.send("Network.emulateNetworkConditions", COLD_NET)
+        page.goto(f"{BASE}/{path}", wait_until="load", timeout=120000)
+        got = None
+        for _ in range(1200):   # (the real CSP: no wait_for_function)
+            got = page.evaluate(COLD_JS)
+            if got["fcp"] is not None and (got["ready"] is not None or not ready):
+                return got
+            time.sleep(0.05)
+        raise AssertionError(f"{path}: no first paint{' or ready mark' if ready else ''} a minute after load: {got}")
+    finally:
+        ctx.close()
+
+
+def page_use(browser, path, cookies, ready, errors):
+    """what one load of path uses of its stylesheets and scripts, unthrottled, in a context of its own, tracked from
+    before it starts to its ready mark (ready) or its load: {sheet: [bytes of the rules used, bytes]} (CSS rule usage)
+    and {script: [characters run, characters]} (V8's precise coverage, each function's ranges applied in their order,
+    the outer first, so a block not run inside a function run counts as not run)"""
+    ctx, page = cold_context(browser, path, cookies, errors)
+    try:
+        cdp, sheets = ctx.new_cdp_session(page), {}
+        cdp.on("CSS.styleSheetAdded", lambda e: sheets.__setitem__(e["header"]["styleSheetId"], e["header"]))
+        for method, params in (("DOM.enable", {}), ("CSS.enable", {}), ("CSS.startRuleUsageTracking", {}), ("Profiler.enable", {}),
+                               ("Profiler.startPreciseCoverage", {"callCount": False, "detailed": True})):
+            cdp.send(method, params)
+        page.goto(f"{BASE}/{path}", wait_until="load", timeout=120000)
+        for _ in range(1200 if ready else 0):
+            if page.evaluate(READY_JS) is not None:
+                break
+            time.sleep(0.05)
+        rules = cdp.send("CSS.stopRuleUsageTracking")["ruleUsage"]
+        scripts = cdp.send("Profiler.takePreciseCoverage")["result"]
+    finally:
+        ctx.close()
+    css = {}
+    for sid, h in sheets.items():
+        if "/css/" not in h.get("sourceURL", ""):
+            continue
+        used = sorted((r["startOffset"], r["endOffset"]) for r in rules if r["styleSheetId"] == sid and r["used"])
+        # (an @layer or @media block a used rule is in is reported as used whole: only the rules with none inside count)
+        inner = [(a, b) for a, b in used if not any(a <= c and d <= b and (c, d) != (a, b) for c, d in used)]
+        css[h["sourceURL"].split("?")[0].rsplit("/", 1)[-1]] = [sum(b - a for a, b in inner), h["length"]]
+    js = {}
+    for s in scripts:
+        url = s["url"].split("?")[0]
+        if "/js/" not in url:
+            continue
+        name = url.rsplit("/", 1)[-1]
+        with open(os.path.join(ROOT, "www", "js", name), encoding="utf-8") as f:
+            n = len(f.read().encode("utf-16-le")) // 2   # (V8's offsets count UTF-16 units)
+        counts = bytearray(n)
+        for fn in s["functions"]:
+            for r in fn["ranges"]:
+                counts[r["startOffset"]:r["endOffset"]] = (b"\1" if r["count"] else b"\0") * (min(r["endOffset"], n) - r["startOffset"])
+        js[name] = [sum(counts), n]
+    return css, js
+
+
 def page_times(viewport, throttle=1):
     """{tab: median ms to the page ready, loaded on that tab}, {tab: median ms of its first draw with the period
     "All"}, {tab: its elements}, {tab: the best of PAN_RUNS drags' median frame (PAN_JS, #292, #1601)}, any script or console errors, what Costs' out-of-pocket list shows before and
@@ -647,6 +799,95 @@ def page_times(viewport, throttle=1):
             pan_ms[tab] = min(page.evaluate(PAN_JS, tab) for _ in range(PAN_RUNS))
         browser.close()
     return ready_ms, draw_ms, elements, errors, paged, sections, tl_all, tables, pan_ms
+
+
+class ColdLoad(unittest.TestCase):
+    """each page's cold load on a slow connection (#328, #1321), on the demo profile: the records a new install first
+    shows (server/demo.py add, the normal encrypted import), as the dev server #328 measured had. It's added here and
+    removed after, before ServerBudgets counts the profiles (unittest runs the classes in their names' order)"""
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+        db = dbm.connect()
+        try:
+            uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()[0]
+            cls.pid = demo.add(db, uid)
+        finally:
+            db.close()
+        with sync_playwright() as p:   # signed in once, unthrottled, through the sign-in page, as records_page is
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto(BASE + "/login.html")
+            page.fill("#u", USER)
+            page.fill("#p", PW)
+            page.click("#b")
+            page.wait_for_url(lambda u: "login" not in u)
+            cls.cookies = [c for c in page.context.cookies() if c["name"] == "sg_session"]
+            browser.close()
+
+    @classmethod
+    def tearDownClass(cls):
+        db = dbm.connect()
+        try:
+            demo.remove(db)
+        finally:
+            db.close()
+        records.forget(cls.pid)
+
+    def test_a_cold_load_of_each_page(self):
+        """each page loaded cold (cold_load): its first paint and first contentful paint, the Overview's ready mark,
+        its load event, and what it was sent by kind, all of it and what had arrived by its first contentful paint
+        (the run of the median first contentful paint's). Every page paints, the Overview is ready, no script fails"""
+        from playwright.sync_api import sync_playwright
+        got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first")}, []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for name, path, signed, runs, ready in cold_pages(self.pid):
+                cookies = self.cookies if signed else []
+                cold_load(browser, path, cookies, ready, errors)   # not counted: then the server has the records kept, as a running install has
+                loads = sorted((cold_load(browser, path, cookies, ready, errors) for _ in range(runs)), key=lambda g: g["fcp"])
+                for k in ("fcp", "fp", "load") + (("ready",) if ready else ()):
+                    got[k][name] = round(statistics.median(g[k] for g in loads))
+                mid = loads[len(loads) // 2]
+                got["sent"][name] = {k: mid["sent"].get(k, 0) for k in COLD_KINDS}
+                got["first"][name] = {k: mid["first"].get(k, 0) for k in COLD_KINDS}
+            browser.close()
+        for k, v in got.items():
+            measure({"fcp": "cold_fcp_ms", "fp": "cold_fp_ms", "ready": "cold_ready_ms", "load": "cold_load_ms",
+                     "sent": "cold_sent", "first": "cold_before_paint"}[k] + "_by_page", v)
+        self.assertEqual(errors, [])
+        self.assertIn("overview", got["ready"])
+
+    def test_what_each_page_uses(self):
+        """(report only: what's left to cut, for a later slice of #1321) how much of each stylesheet and script a page
+        uses as it loads (page_use): the rules it matched, the code it ran"""
+        from playwright.sync_api import sync_playwright
+        css, js, errors = {}, {}, []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for name, path, signed, _, ready in cold_pages(self.pid):
+                sheets, scripts = page_use(browser, path, self.cookies if signed else [], ready, errors)
+                css[name] = {k: f"{u / 1000:.1f} / {t / 1000:.1f} KB" for k, (u, t) in sheets.items()}
+                used, total = sum(u for u, _ in scripts.values()), sum(t for _, t in scripts.values())
+                js[name] = f"{used / 1000:.1f} / {total / 1000:.1f} KB, raw ({len(scripts)} scripts)"
+            browser.close()
+        measure("cold_css_used_by_page", css)
+        measure("cold_js_used_by_page", js)
+        self.assertEqual(errors, [])
+        self.assertTrue(all(css.values()) and all(js) and "overview" in css, [css, js])
+
+    def test_the_proxy_sends_as_nginx_does(self):
+        """(#1321) a cold load's requests (the sg-cold cookie) come compressed as nginx.conf sends them: stylesheets,
+        scripts and the page gzipped, a font and a file under 1 KB as they are; without the cookie, as before"""
+        import httpx
+
+        def enc(path, cold=True):
+            h = {"Accept-Encoding": "gzip", **({"Cookie": "sg-cold=1"} if cold else {})}
+            r = httpx.get(BASE + path, headers=h)
+            self.assertEqual(r.status_code, 200, path)
+            return r.headers.get("content-encoding")
+        self.assertEqual([enc("/css/app.css"), enc("/js/util.js"), enc("/login.html"), enc("/fonts/inter-v4.001-latin.woff2"),
+                          enc("/icons/icon.svg"), enc("/css/app.css", cold=False)], ["gzip", "gzip", "gzip", None, None, None])
 
 
 class PageBudgets(unittest.TestCase):
