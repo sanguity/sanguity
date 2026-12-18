@@ -590,9 +590,9 @@ def _sharing_check(values):
 
 
 def _risky_guard(values, typed):
-    """(#1159) A change to the URL base, built-in HTTPS or the outbound proxy can cut people off: asked first, as
-    trusting everyone is (_confirmed's 409). Tried at the next start and kept once healthy; manage.py config reset puts
-    one back from the command line."""
+    """(#1159) A change to the URL base, built-in HTTPS or the outbound proxy can cut people off, and the sharing port
+    (#1339) opens a port anyone can reach: asked first, as trusting everyone is (_confirmed's 409). Tried at the next
+    start and kept once healthy; manage.py config reset puts one back from the command line."""
     nxt, before = _next_with(values), server_settings.next_values()
     changed = {k for k, d in server_settings.DEFS.items()
                if before.get(k, d.default) != nxt.get(k, d.default) and nxt.get(k, d.default) != d.default}

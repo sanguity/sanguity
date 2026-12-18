@@ -764,6 +764,26 @@ class SharingPort(unittest.TestCase):
         self.refused({"SHARING_ADDRESS": "http://share.example.test"}, "unencrypted over the internet")
         self.refused({"SHARING_ADDRESS": "https://ann:pw@share.example.test"}, "without a username or password")
 
+    def test_c3_an_address_that_isnt_one_is_refused_never_a_500(self):
+        """(sharing-port 2's actors review) The host is a name or an address a browser reads the same way, never with a
+        backslash, a NUL, a percent sign, an empty label or a zone; one urllib can't split (an unclosed [) is refused in
+        words on the page and the command line, not a 500 or a traceback; it's given back as the origin it is."""
+        for v, want in {"https://share.example.test:08443": "https://share.example.test:8443",
+                        "https://Share.Example.Test:": "https://share.example.test", "http://[FD00:0::5]:8444": "http://[fd00::5]:8444",
+                        "https://203.0.113.9": "https://203.0.113.9", "http://share_app:8444": "http://share_app:8444"}.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        for v in ("https://[::1", "https://[zz]", "https://share.example.test\\x", "https://share.example.test\x00",
+                  "https://%41.example", "https://a..b", "https://share.example.test.", "https://shäre.example",
+                  "http://[fe80::1%25eth0]:8444", "https://share.example.test:0", "https://-"):
+            with self.assertRaises(ss.Refused, msg=repr(v)):
+                ss.sharing_address(v)
+        for v in ("https://[::1", "https://share.example.test\\x"):
+            self.refused({"SHARING_ADDRESS": v}, "The sharing address is an address like https://share.example.org")
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "SHARING_ADDRESS", "https://[::1"])
+        self.assertIn("Not saved: The sharing address is an address like", str(stop.exception.code))
+        self.assertEqual(ss.next_values(), {})
+
     def test_e_trusted_proxies_never_every_address(self):
         for v in ("*", "0.0.0.0/0", "::/0", "0.0.0.0/1, 128.0.0.0/1", "10.0.0.1, *"):
             self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies can't be every address")
