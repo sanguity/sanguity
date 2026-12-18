@@ -16,7 +16,8 @@ Two readers, one collector (_Collector), which keeps only the fields a statement
   read by ElementTree's XMLParser into a target (_Target) that builds no tree: aggregates' starts and ends go to the
   collector, every other element's end is a leaf with its text.
 
-Limits, each before anything is read: MAX_BYTES a file, MAX_TAGS "<" in it, MAX_DEPTH aggregates (and, in XML,
+Limits, each before anything is read: MAX_BYTES a file, in XML MAX_ATTRIBUTES "=" in it (both of expat's passes build
+one element's attributes whole: 3 M of them took 1 GB), MAX_TAGS "<" in it, MAX_DEPTH aggregates (and, in XML,
 elements) open at once, MAX_LEAF characters of a leaf's text, and the rows the upload has room for (TooMany past it).
 
 What's kept of a file: each bank statement (STMTRS) or card statement (CCSTMTRS) with rows, its BANKID, ACCTID and
@@ -32,6 +33,7 @@ from . import common
 
 MAX_BYTES = 25 * 1024 ** 2   # far past any statement a bank offers: a year of a busy card is a few hundred KB
 MAX_TAGS = 3_000_000          # as C-CDA's (#1186): counted as "<" in the file
+MAX_ATTRIBUTES = 100_000      # OFX 2's, counted as "=" in the file (each has one); it has a few, in its declarations
 MAX_DEPTH = 64
 MAX_LEAF = 4096               # characters of a leaf's text kept; a payee's name or a memo is never near it
 HEAD = 64 * 1024              # what detection reads of a file named .ofx, .qfx or .qbo
@@ -47,6 +49,8 @@ TOO_LARGE = "{rel} is larger than {mb} MB, too large for a bank or card statemen
 DECLARED = ("{rel} contains a DOCTYPE or ENTITY declaration. Bank and card statements never need one, and it can be "
             "used to attack the server, so the file was not read.")
 TOO_MANY_TAGS = "{rel} holds more than {n:,} tags, far more than a bank or card statement does, so it was not read."
+TOO_MANY_ATTRIBUTES = ("{rel} holds more than {n:,} attributes, far more than a bank or card statement does, so it was "
+                       "not read.")
 TOO_DEEP = "{rel} nests its parts more than {n} deep, far more than a bank or card statement does, so it was not read."
 NOT_WELL_FORMED = "{rel} isn't well-formed XML ({e}). It may be cut short or damaged; try downloading it again."
 ERROR_MOST = 200   # characters of the XML parser's own words kept in NOT_WELL_FORMED (an entity's name is the file's)
@@ -243,10 +247,13 @@ def read_xml(rel, raw, room):
 def statements(rel, raw, how, room):
     """The statements with rows in one OFX file's bytes, read as `how` ("sgml" or "xml", kind's word): [{"bank",
     "acct", "type", "cur", "rows": [{field: text}]}]. Refused in words, in this order, before it's read: larger than
-    MAX_BYTES; for XML, a DOCTYPE or an entity declared; more than MAX_TAGS tags. TooMany past `room` rows."""
+    MAX_BYTES; for XML, more than MAX_ATTRIBUTES "=", then a DOCTYPE or an entity declared; more than MAX_TAGS tags.
+    TooMany past `room` rows."""
     if len(raw) > MAX_BYTES:
         raise ValueError(TOO_LARGE.format(rel=rel, mb=MAX_BYTES // 1024 ** 2))
     if how == "xml":
+        if raw.count(b"=") > MAX_ATTRIBUTES:   # "=" is byte 0x3D in every encoding expat reads, UTF-16's too
+            raise ValueError(TOO_MANY_ATTRIBUTES.format(rel=rel, n=MAX_ATTRIBUTES))
         common.refuse_xml_decls(raw, DECLARED.format(rel=rel))
     if raw.count(b"<") > MAX_TAGS:
         raise ValueError(TOO_MANY_TAGS.format(rel=rel, n=MAX_TAGS))
