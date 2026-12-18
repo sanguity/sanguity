@@ -74,8 +74,11 @@ CPT, ICD-10, RxNorm), test, medication and diagnosis names, units, values (unles
 flags, claim amounts and time-zone offsets. Formats it knows in detail: C-CDA (any portal), FHIR (bundles, single
 resources, NDJSON, Apple Health's clinical records), Apple Health's `export.xml` and its ECG files (`electrocardiograms/`:
 the name and birth date at the top of each replaced, the recording kept), Epic MyChart and CareSpace exports,
-lab and claims CSV, insurers' claims JSON, and Sanguity's own export. Other JSON, XML, CSV and text it cleans by the
-same general rules, and says so in the report.
+lab and claims CSV, insurers' claims JSON, Sanguity's own export, and bank and card statements in OFX or QFX (both
+the older kind, whose tags aren't closed, and XML): payees and the bank's name as organisations, account, routing,
+transaction and check numbers as identifiers (digits stay digits, and a card's `XXXX` mask stays), memos as notes,
+and every date moved, its time and zone kept. Other JSON, XML, CSV and text it cleans by the same general rules,
+and says so in the report.
 
 ### People and organisations: how it finds them
 

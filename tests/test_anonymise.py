@@ -8,7 +8,7 @@ inputs it must refuse, and the pieces (dates, free text, identifiers) on their o
 
   python tests/test_anonymise.py
 """
-import ast, base64, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest, zipfile
+import ast, base64, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time, unittest, zipfile
 from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import anonymise as A                  # noqa: E402
 from server import importers as reg    # noqa: E402
+from server.importers import payments_ofx as P   # noqa: E402
 
 FIX = os.path.join(ROOT, "tests", "fixtures", "importers")
 TOOL = os.path.join(ROOT, "tools", "anonymise.py")
@@ -35,6 +36,12 @@ IDS = ["TEST-CCD-0001", "TEST-VISIT-0002", "ENC-1001", "LAB-2001", "MED-3001", "
        "BC2026041100071", "BC2026051900188", "UH26030100117", "UH26100700504", "PX-26-0001", "PX-26-0004",
        "EXAMPLE-0042", "FICTIONAL-MBI-0001", "FICT-1001", "7741203", "AUTH-55120", "bb-fict-1", "cs-fixture",
        "1.2.840.114350.1.13.999.2.7.3.698084.8", "doc-0003", "5f1c0a9e2b7d4c61"]
+# The OFX and QFX statements (#1164): their leaves that say who and which account, and the payees' own words.
+OFX_CASES = ("sgml-102", "xml-211", "qfx", "no-fitid")
+OFX_LEAF = re.compile(r"<(NAME|ORG|ACCTID|BANKID|FITID|CHECKNUM|FID|INTU\.BID|INTU\.USERID|ADDR1|CITY|PHONE)>([^<\r\n]+)")
+OFX_DATE = re.compile(r"<(DT[A-Z]+)>([0-9]{8})")
+OFX_PAYEES = ["Maple Court", "Lakeside", "Harbor", "Northfield", "Example Employer", "Corner", "Café Rosé", "Sunrise",
+              "Westside", "Streamflix", "Example Bank", "Example Card", "Lake Road", "Springfield", "fictional-user"]
 ISO = re.compile(r"(?<!\d)((?:19|20)\d\d)-(\d\d)-(\d\d)(?!\d)")
 HL7 = re.compile(r"(?<![\d.])((?:19|20)\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?=\d{0,6}(?:[+-]\d{4})?\")")
 US = re.compile(r"(?<![\d/])(\d\d)/(\d\d)/((?:19|20)\d\d)(?!\d)")
@@ -199,6 +206,56 @@ class Fixtures(unittest.TestCase):
         self.assertIn("free text were kept", text)   # the narrative tables are free text it kept
         self.assertIn("Open the copy and look through it before you share it", text)
         self.assertNotIn(str(abs(rep["offset_days"])), text, "the report doesn't give the offset away")
+
+    def test_ofx_statements_read_the_same_without_accounts_ids_or_payees(self):
+        """(#1164) A bank or card statement in OFX or QFX, SGML (unclosed leaves, Windows-1252) or XML: the copy reads
+        the same (its rows, its days moved by the run's weeks, every account's payments when each is ticked as all
+        care, what is left out), and holds none of the original's account, bank, transaction or check numbers, its
+        payees, the bank's name or a payee's address; it is a format the tool knows."""
+        key = "ab" * 32
+        for case in OFX_CASES:
+            src = os.path.join(FIX, "payments-ofx", case)
+            dst, rep = self.out[("payments-ofx", src)]
+            with self.subTest(case=case):
+                off = timedelta(days=rep["offset_days"])
+                first = [P.parse(reg.files_in(d), account_key=key)["choices"] for d in (src, dst)]
+                self.assertEqual(first[1]["total"], first[0]["total"])
+                for end in ("from", "to"):
+                    self.assertEqual(first[1][end], (date.fromisoformat(first[0][end]) + off).isoformat())
+                items = [[i for l in c["lists"] for i in l["items"]] for c in first]
+                self.assertEqual([i["n"] for i in items[1]], [i["n"] for i in items[0]])
+                for a, b in zip(*items):   # "Checking …4471": the copy's account is shown with other digits
+                    self.assertEqual(b["label"].split("…")[0], a["label"].split("…")[0])
+                    self.assertNotEqual(b["label"], a["label"])
+                    self.assertRegex(b["label"], r"…[0-9]{4}$", "an account number's digits stay digits")
+                read = [P.parse(reg.files_in(d), choose={"whole": [i["name"] for i in its]}, account_key=key)
+                        for d, its in zip((src, dst), items)]
+                pays = [r["data"]["outOfPocket"]["payments"] for r in read]
+                self.assertEqual(sorted((date.fromisoformat(p["d"]) + off, p["amount"]) for p in pays[0]),
+                                 sorted((date.fromisoformat(p["d"]), p["amount"]) for p in pays[1]))
+                self.assertEqual([read[1]["choice"][k] for k in ("read", "kept", "left_out")],
+                                 [read[0]["choice"][k] for k in ("read", "kept", "left_out")])
+                self.assertEqual(len(read[1]["warnings"]), len(read[0]["warnings"]))
+                self.assertEqual(rep["unknown_format"], [])
+
+                orig = "".join(t for _, t in texts(src))
+                copy = "".join(t for _, t in texts(dst))
+                leaves = OFX_LEAF.findall(orig)
+                self.assertTrue(leaves)
+                for tag, value in leaves:
+                    value = value.strip()
+                    self.assertIsNone(re.search(rf"(?i)(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])", copy),
+                                      f"<{tag}>{value} is still in the copy")
+                for word in OFX_PAYEES:
+                    self.assertIsNone(re.search(rf"(?i)(?<![A-Za-z]){re.escape(word)}(?![A-Za-z])", copy),
+                                      f"{word!r} is still in the copy")
+                masked = re.findall(r"<ACCTID>(X+)[0-9]", orig)   # a card the bank masks stays masked
+                self.assertEqual(re.findall(r"<ACCTID>(X+)[0-9]", copy), masked)
+                was, now = OFX_DATE.findall(orig), OFX_DATE.findall(copy)
+                self.assertEqual([t for t, _ in now], [t for t, _ in was])
+                for (_, a), (_, b) in zip(was, now):
+                    self.assertEqual(date(int(b[:4]), int(b[4:6]), int(b[6:])),
+                                     date(int(a[:4]), int(a[4:6]), int(a[6:])) + off)
 
 
 class Options(unittest.TestCase):
@@ -1464,6 +1521,61 @@ class Pieces(unittest.TestCase):
         self.assertTrue(an.looks_like_org("MAPLE GROVE MEDICAL CENTER"))
         self.assertFalse(an.looks_like_org("Dr. Rowan Ellis"))
         self.assertTrue(an.org("Valley Reference Laboratory").endswith(" Reference Laboratory"))
+
+    def test_ofx_sgml_what_the_fixtures_dont_hold(self):
+        """(#1164) An OFX 1 file with no header (named .txt), and one whose header has a file id and a line about its
+        owner, a comment, a payee in lower case and one with an entity: each is cleaned and still reads."""
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        body = ("<BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD<BANKACCTFROM><BANKID>121000358<ACCTID>98765432101"
+                "<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST>"
+                "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260302<TRNAMT>-25.00<FITID>A1B2C3D4<NAME>venmo jane quillfeather"
+                "<MEMO>for robin</STMTTRN>"
+                "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260303<TRNAMT>-30.00<FITID>A1B2C3D5<NAME>Rowan &amp; Ellis Dental"
+                "</STMTTRN></BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n")
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "download.ofx"), "w", encoding="utf-8", newline="") as f:
+            f.write("OFXHEADER:100\r\nDATA:OFXSGML\r\nNEWFILEUID:4F2A9C3D11\r\nPrepared for Robin Fairweather\r\n\r\n"
+                    "<OFX><!-- for robin.fairweather@example.com, shared with my sister tamsin -->" + body)
+        with open(os.path.join(src, "statement.txt"), "w", encoding="utf-8") as f:
+            f.write("<OFX>" + body)
+        self.assertEqual([A.file_kind(n, os.path.join(src, n)) for n in ("download.ofx", "statement.txt")], ["ofx", "ofx"])
+        dst = os.path.join(work, "out")
+        rep = run(src, dst)
+        self.assertEqual(rep["left_out"], [])
+        copy = dict(texts(dst))
+        for rel in ("download.ofx", "statement.txt"):
+            with self.subTest(rel=rel):
+                text = copy[rel]
+                for s in ("4F2A9C3D11", "Robin", "Fairweather", "example.com", "tamsin", "venmo", "jane", "quillfeather",
+                          "Rowan", "Ellis", "121000358", "98765432101", "A1B2C3D4", "20260302"):
+                    self.assertNotIn(s.lower(), text.lower())
+                self.assertIn("&amp; ", text)
+                rows = P.parse({rel: os.path.join(dst, rel)}, choose={"words": ["dental"]})
+                pays = rows["data"]["outOfPocket"]["payments"]
+                self.assertEqual(rows["choice"]["read"], 2)
+                self.assertEqual([p["amount"] for p in pays], [30.0])
+                self.assertRegex(pays[0]["payee"], r"^[A-Z][a-z]+ & [A-Z][a-z]+ Dental$")
+                self.assertEqual(pays[0]["d"], self.moved(2026, 3, 3).isoformat())
+        self.assertTrue(copy["download.ofx"].startswith("OFXHEADER:100\r\nDATA:OFXSGML\r\nNEWFILEUID:"))
+        self.assertIn("\r\nText removed.\r\n", copy["download.ofx"])
+
+    def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
+        """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
+        quadratic (11.8 s at 40,000), and is read in one pass."""
+        n = 100_000
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        for crafted in ("<OFX>" + "<!--" * n + "<NAME>x</OFX>", "<OFX><MEMO>a" + " " * n + "b</OFX>",
+                        "<OFX><NAME>a" + " " * n + "b</OFX>"):
+            for collecting in (True, False):
+                an = A.Anonymiser(seed=SEED)
+                if not collecting:
+                    an.finish_collecting()
+                started = time.process_time()
+                A.ofx_file(an, os.path.join(work, "out.ofx"), "OFXHEADER:100\n\n" + crafted, "utf-8", b"")
+                self.assertLess(time.process_time() - started, 5.0, crafted[:20])
 
     def test_placeholders(self):
         self.assertTrue(A._pdf().startswith(b"%PDF-1.4") and A._pdf().rstrip().endswith(b"%%EOF"))
