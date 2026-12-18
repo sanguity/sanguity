@@ -124,6 +124,8 @@
    "name": "Type 2 diabetes",
    "system": "endocrine",
    "synonyms": ["type 2 diabetes mellitus", "diabetes mellitus type 2", "type II diabetes", "T2D", "T2DM", "adult-onset diabetes", "NIDDM"],
+   "icd10": ["E11"],
+   "snomed": ["44054006"],
    "sources": [
     {"publisher": "American Diabetes Association", "title": "Standards of Care in Diabetes—2026", "year": 2026,
      "url": "https://diabetesjournals.org/care/issue/49/Supplement_1"}
@@ -137,6 +139,8 @@
    "name": "Type 1 diabetes",
    "system": "endocrine",
    "synonyms": ["type 1 diabetes mellitus", "diabetes mellitus type 1", "type I diabetes", "T1D", "T1DM", "juvenile diabetes", "insulin-dependent diabetes", "IDDM", "LADA", "latent autoimmune diabetes in adults"],
+   "icd10": ["E10"],
+   "snomed": ["46635009"],
    "sources": [
     {"publisher": "American Diabetes Association", "title": "Standards of Care in Diabetes—2026", "year": 2026,
      "url": "https://diabetesjournals.org/care/issue/49/Supplement_1"}
@@ -150,6 +154,8 @@
    "name": "Prediabetes",
    "system": "endocrine",
    "synonyms": ["pre-diabetes", "impaired fasting glucose", "impaired glucose tolerance", "IFG", "IGT", "borderline diabetes"],
+   "icd10": ["R73.01", "R73.02", "R73.03"],
+   "snomed": ["714628002"],
    "sources": [
     {"publisher": "American Diabetes Association", "title": "3. Prevention or Delay of Diabetes and Associated Comorbidities: Standards of Care in Diabetes—2026", "year": 2026,
      "url": "https://doi.org/10.2337/dc26-S003"}
@@ -163,6 +169,8 @@
    "name": "Obesity",
    "system": "endocrine",
    "synonyms": ["obese", "severe obesity", "morbid obesity", "class 3 obesity", "childhood obesity"],
+   "icd10": ["E66.0", "E66.1", "E66.2", "E66.8", "E66.9"],
+   "snomed": ["414916001"],
    "sources": [
     {"publisher": "Obesity Canada and the Canadian Association of Bariatric Physicians and Surgeons", "title": "Obesity in adults: a clinical practice guideline", "year": 2020,
      "url": "https://doi.org/10.1503/cmaj.191707"},
@@ -192,6 +200,7 @@
    "system": "endocrine",
    "synonyms": ["thyroid disease", "thyroid disorder", "thyroid dysfunction", "thyroiditis", "goiter", "goitre"],
    "except": ["Hashimoto", "autoimmune thyroiditis", "lymphocytic thyroiditis", "toxic"],
+   "icd10": ["E04", "E06", "E07.9"],
    "sources": [
     {"publisher": "American Thyroid Association", "title": "Guidelines for the Treatment of Hypothyroidism", "year": 2014,
      "url": "https://doi.org/10.1089/thy.2014.0028"},
@@ -207,6 +216,8 @@
    "name": "Hypothyroidism (underactive thyroid)",
    "system": "endocrine",
    "synonyms": ["hypothyroidism", "underactive thyroid", "hypothyroid", "Hashimoto's thyroiditis", "Hashimoto", "autoimmune thyroiditis", "chronic lymphocytic thyroiditis"],
+   "icd10": ["E02", "E03", "E06.3", "E89.0"],
+   "snomed": ["40930008"],
    "sources": [
     {"publisher": "American Thyroid Association", "title": "Guidelines for the Treatment of Hypothyroidism", "year": 2014,
      "url": "https://doi.org/10.1089/thy.2014.0028"}
@@ -220,6 +231,8 @@
    "name": "Hyperthyroidism (overactive thyroid)",
    "system": "endocrine",
    "synonyms": ["hyperthyroidism", "overactive thyroid", "thyrotoxicosis", "Graves' disease", "Graves disease", "Graves", "toxic multinodular goiter", "toxic nodular goiter", "toxic adenoma"],
+   "icd10": ["E05"],
+   "snomed": ["34486009"],
    "sources": [
     {"publisher": "American Thyroid Association", "title": "2016 American Thyroid Association Guidelines for Diagnosis and Management of Hyperthyroidism and Other Causes of Thyrotoxicosis", "year": 2016,
      "url": "https://doi.org/10.1089/thy.2016.0229"}
@@ -233,6 +246,7 @@
    "name": "Adrenal insufficiency (Addison's disease)",
    "system": "endocrine",
    "synonyms": ["adrenal insufficiency", "Addison's disease", "Addison disease", "Addison's", "primary adrenal insufficiency", "adrenal failure", "hypoadrenalism", "adrenocortical insufficiency"],
+   "icd10": ["E27.1", "E27.2", "E27.4"],
    "sources": [
     {"publisher": "Endocrine Society", "title": "Diagnosis and Treatment of Primary Adrenal Insufficiency: An Endocrine Society Clinical Practice Guideline", "year": 2016,
      "url": "https://doi.org/10.1210/jc.2015-1710"}
@@ -246,6 +260,7 @@
    "name": "Cushing's syndrome",
    "system": "endocrine",
    "synonyms": ["Cushing syndrome", "Cushing's disease", "Cushing disease", "Cushing", "hypercortisolism"],
+   "icd10": ["E24"],
    "sources": [
     {"publisher": "Endocrine Society", "title": "Treatment of Cushing's Syndrome: An Endocrine Society Clinical Practice Guideline", "year": 2015,
      "url": "https://doi.org/10.1210/jc.2015-1818"},
@@ -261,6 +276,7 @@
    "name": "Polycystic ovary syndrome (PCOS)",
    "system": "endocrine",
    "synonyms": ["PCOS", "polycystic ovary syndrome", "polycystic ovarian syndrome", "polycystic ovary disease", "PCOD", "Stein-Leventhal syndrome"],
+   "icd10": ["E28.2"],
    "sources": [
     {"publisher": "Monash University, for the International PCOS Network", "title": "Recommendations From the 2023 International Evidence-based Guideline for the Assessment and Management of Polycystic Ovary Syndrome", "year": 2023,
      "url": "https://doi.org/10.1210/clinem/dgad463"}
@@ -274,6 +290,8 @@
    "name": "Vitamin D deficiency",
    "system": "endocrine",
    "synonyms": ["vitamin D insufficiency", "low vitamin D", "hypovitaminosis D", "vitamin D deficient"],
+   "icd10": ["E55.9"],
+   "snomed": ["34713006"],
    "sources": [
     {"publisher": "Endocrine Society", "title": "Evaluation, Treatment, and Prevention of Vitamin D Deficiency: an Endocrine Society Clinical Practice Guideline", "year": 2011,
      "url": "https://doi.org/10.1210/jc.2011-0385"}
@@ -287,6 +305,8 @@
    "name": "Gout",
    "system": "endocrine",
    "synonyms": ["gouty arthritis", "tophaceous gout", "podagra", "hyperuricemia", "hyperuricaemia"],
+   "icd10": ["M10", "M1A"],
+   "snomed": ["90560007"],
    "sources": [
     {"publisher": "American College of Rheumatology", "title": "2020 American College of Rheumatology Guideline for the Management of Gout", "year": 2020,
      "url": "https://doi.org/10.1002/acr.24180"}
@@ -301,6 +321,8 @@
    "system": "heart",
    "synonyms": ["hypertension", "HTN", "essential hypertension", "primary hypertension"],
    "except": ["pulmonary hypertension", "portal hypertension", "intracranial hypertension", "ocular hypertension", "gestational hypertension", "pregnancy-induced hypertension"],
+   "icd10": ["I10", "I11", "I12", "I13", "I15", "I16", "I1A"],
+   "snomed": ["38341003", "59621000"],
    "sources": [
     {"publisher": "American Heart Association and American College of Cardiology, with other societies", "title": "2025 AHA/ACC Guideline for the Prevention, Detection, Evaluation and Management of High Blood Pressure in Adults", "year": 2025,
      "url": "https://doi.org/10.1161/HYP.0000000000000249"}
@@ -314,6 +336,8 @@
    "name": "Heart failure",
    "system": "heart",
    "synonyms": ["congestive heart failure", "CHF", "HFrEF", "HFpEF", "HFmrEF", "heart failure with reduced ejection fraction", "heart failure with preserved ejection fraction", "cardiac failure"],
+   "icd10": ["I50"],
+   "snomed": ["84114007"],
    "sources": [
     {"publisher": "American Heart Association, American College of Cardiology and Heart Failure Society of America", "title": "2022 AHA/ACC/HFSA Guideline for the Management of Heart Failure", "year": 2022,
      "url": "https://doi.org/10.1161/CIR.0000000000001063"}
@@ -328,6 +352,8 @@
    "system": "heart",
    "synonyms": ["hypercholesterolemia", "hypercholesterolaemia", "hyperlipidemia", "hyperlipidaemia", "dyslipidemia", "dyslipidaemia", "mixed hyperlipidemia", "high LDL"],
    "except": ["familial hypercholesterolemia", "familial hypercholesterolaemia"],
+   "icd10": ["E78.0", "E78.2", "E78.4", "E78.5"],
+   "snomed": ["55822004", "13644009"],
    "sources": [
     {"publisher": "American College of Cardiology and American Heart Association, with other societies", "title": "2026 ACC/AHA/AACVPR/ABC/ACPM/ADA/AGS/APhA/ASPC/NLA/PCNA Guideline on the Management of Dyslipidemia", "year": 2026,
      "url": "https://doi.org/10.1016/j.jacc.2025.11.016"}
@@ -341,6 +367,8 @@
    "name": "Coronary artery disease",
    "system": "heart",
    "synonyms": ["CAD", "coronary heart disease", "chronic coronary disease", "ischemic heart disease", "ischaemic heart disease", "IHD", "angina pectoris", "stable angina", "myocardial infarction", "heart attack", "coronary atherosclerosis"],
+   "icd10": ["I20", "I25.1", "I25.2", "I25.7", "I25.8", "I25.9"],
+   "snomed": ["53741008"],
    "sources": [
     {"publisher": "American Heart Association and American College of Cardiology, with other societies", "title": "2023 AHA/ACC/ACCP/ASPC/NLA/PCNA Guideline for the Management of Patients With Chronic Coronary Disease", "year": 2023,
      "url": "https://doi.org/10.1161/CIR.0000000000001168"}
@@ -354,6 +382,8 @@
    "name": "Atrial fibrillation",
    "system": "heart",
    "synonyms": ["AF", "AFib", "A-fib", "auricular fibrillation"],
+   "icd10": ["I48.0", "I48.1", "I48.2", "I48.91"],
+   "snomed": ["49436004"],
    "sources": [
     {"publisher": "American College of Cardiology, American Heart Association, American College of Clinical Pharmacy and Heart Rhythm Society", "title": "2023 ACC/AHA/ACCP/HRS Guideline for the Diagnosis and Management of Atrial Fibrillation", "year": 2024,
      "url": "https://doi.org/10.1161/CIR.0000000000001193"},
@@ -369,6 +399,7 @@
    "name": "Peripheral artery disease",
    "system": "heart",
    "synonyms": ["PAD", "peripheral arterial disease", "peripheral vascular disease", "intermittent claudication", "claudication", "lower extremity arterial disease"],
+   "icd10": ["I70.2", "I73.9"],
    "sources": [
     {"publisher": "American College of Cardiology and American Heart Association, with other societies", "title": "2024 ACC/AHA/AACVPR/APMA/ABC/SCAI/SVM/SVN/SVS/SIR/VESS Guideline for the Management of Lower Extremity Peripheral Artery Disease", "year": 2024,
      "url": "https://doi.org/10.1161/CIR.0000000000001251"}
@@ -382,6 +413,7 @@
    "name": "Familial hypercholesterolemia (FH)",
    "system": "heart",
    "synonyms": ["familial hypercholesterolemia", "familial hypercholesterolaemia", "heterozygous familial hypercholesterolemia", "homozygous familial hypercholesterolemia", "HeFH", "HoFH"],
+   "icd10": ["E78.01"],
    "sources": [
     {"publisher": "National Institute for Health and Care Excellence (NICE)", "title": "Familial hypercholesterolaemia: identification and management (CG71)", "year": 2019,
      "url": "https://www.nice.org.uk/guidance/cg71"},
@@ -399,6 +431,7 @@
    "name": "High triglycerides",
    "system": "heart",
    "synonyms": ["hypertriglyceridemia", "hypertriglyceridaemia", "elevated triglycerides", "raised triglycerides"],
+   "icd10": ["E78.1"],
    "sources": [
     {"publisher": "Endocrine Society", "title": "Evaluation and Treatment of Hypertriglyceridemia: An Endocrine Society Clinical Practice Guideline", "year": 2012,
      "url": "https://doi.org/10.1210/jc.2011-3213"},
@@ -414,6 +447,7 @@
    "name": "Pulmonary hypertension",
    "system": "heart",
    "synonyms": ["pulmonary arterial hypertension", "PAH", "chronic thromboembolic pulmonary hypertension", "CTEPH"],
+   "icd10": ["I27.0", "I27.2"],
    "sources": [
     {"publisher": "European Society of Cardiology and European Respiratory Society", "title": "2022 ESC/ERS Guidelines for the diagnosis and treatment of pulmonary hypertension", "year": 2022,
      "url": "https://doi.org/10.1093/eurheartj/ehac237"}
@@ -427,6 +461,8 @@
    "name": "Chronic kidney disease",
    "system": "kidney",
    "synonyms": ["CKD", "chronic renal disease", "chronic renal failure", "chronic renal insufficiency", "chronic kidney failure"],
+   "icd10": ["N18.1", "N18.2", "N18.3", "N18.4", "N18.5", "N18.9"],
+   "snomed": ["709044004"],
    "sources": [
     {"publisher": "KDIGO (Kidney Disease: Improving Global Outcomes)", "title": "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease", "year": 2024,
      "url": "https://doi.org/10.1016/j.kint.2023.10.018"}
@@ -440,6 +476,7 @@
    "name": "Kidney failure on dialysis",
    "system": "kidney",
    "synonyms": ["dialysis", "renal dialysis", "hemodialysis", "haemodialysis", "peritoneal dialysis", "end-stage kidney disease", "end-stage renal disease", "ESKD", "ESRD"],
+   "icd10": ["N18.6", "Z99.2"],
    "sources": [
     {"publisher": "KDIGO (Kidney Disease: Improving Global Outcomes)", "title": "KDIGO 2017 Clinical Practice Guideline Update for the Diagnosis, Evaluation, Prevention, and Treatment of Chronic Kidney Disease–Mineral and Bone Disorder (CKD-MBD)", "year": 2017,
      "url": "https://doi.org/10.1016/j.kisu.2017.04.001"},
@@ -455,6 +492,8 @@
    "name": "Kidney transplant",
    "system": "kidney",
    "synonyms": ["renal transplant", "kidney transplant recipient", "renal transplant recipient", "kidney transplantation", "renal transplantation"],
+   "icd10": ["Z94.0"],
+   "after": "kidney-transplant",
    "sources": [
     {"publisher": "KDIGO (Kidney Disease: Improving Global Outcomes)", "title": "KDIGO Clinical Practice Guideline for the Care of Kidney Transplant Recipients", "year": 2009,
      "url": "https://doi.org/10.1111/j.1600-6143.2009.02834.x"}
@@ -468,6 +507,7 @@
    "name": "Kidney stones",
    "system": "kidney",
    "synonyms": ["kidney stone", "nephrolithiasis", "urolithiasis", "renal calculi", "renal calculus", "renal stones", "calculus of kidney"],
+   "icd10": ["N20"],
    "sources": [
     {"publisher": "American Urological Association", "title": "Medical Management of Kidney Stones: AUA Guideline", "year": 2014,
      "url": "https://doi.org/10.1016/j.juro.2014.05.006"}
@@ -481,6 +521,7 @@
    "name": "Nephrotic syndrome",
    "system": "kidney",
    "synonyms": ["nephrotic", "nephrosis", "minimal change disease", "membranous nephropathy", "focal segmental glomerulosclerosis", "FSGS"],
+   "icd10": ["N04"],
    "sources": [
     {"publisher": "KDIGO (Kidney Disease: Improving Global Outcomes)", "title": "KDIGO 2021 Clinical Practice Guideline for the Management of Glomerular Diseases", "year": 2021,
      "url": "https://doi.org/10.1016/j.kint.2021.05.021"}
@@ -494,6 +535,7 @@
    "name": "Fatty liver disease (MASLD)",
    "system": "liver",
    "synonyms": ["chronic liver disease", "fatty liver", "fatty liver disease", "steatotic liver disease", "metabolic dysfunction-associated steatotic liver disease", "MASLD", "MASH", "NAFLD", "NASH", "steatohepatitis", "hepatic steatosis", "liver fibrosis"],
+   "icd10": ["K75.81", "K76.0"],
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases (AASLD)", "title": "AASLD Practice Guidance on the clinical assessment and management of nonalcoholic fatty liver disease", "year": 2023,
      "url": "https://doi.org/10.1097/HEP.0000000000000323"}
@@ -508,6 +550,8 @@
    "system": "liver",
    "synonyms": ["cirrhosis", "liver cirrhosis", "hepatic cirrhosis", "decompensated cirrhosis", "end-stage liver disease", "ESLD"],
    "except": ["primary biliary cirrhosis"],
+   "icd10": ["K70.3", "K74.6"],
+   "snomed": ["19943007"],
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases (AASLD)", "title": "Diagnosis, Evaluation, and Management of Ascites, Spontaneous Bacterial Peritonitis and Hepatorenal Syndrome: 2021 Practice Guidance by the American Association for the Study of Liver Diseases", "year": 2021,
      "url": "https://doi.org/10.1002/hep.31884"},
@@ -526,6 +570,8 @@
    "system": "liver",
    "synonyms": ["chronic hepatitis B", "hepatitis B infection", "HBV infection", "HBV", "hep B"],
    "except": ["hepatitis B vaccine", "hepatitis B vaccination", "hepatitis B immunization", "hepatitis B immunisation", "immune to hepatitis B", "hepatitis B screening", "HBV vaccine"],
+   "icd10": ["B18.0", "B18.1"],
+   "snomed": ["61977001"],
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases (AASLD)", "title": "Update on prevention, diagnosis, and treatment of chronic hepatitis B: AASLD 2018 hepatitis B guidance", "year": 2018,
      "url": "https://doi.org/10.1002/hep.29800"},
@@ -542,6 +588,8 @@
    "system": "liver",
    "synonyms": ["chronic hepatitis C", "hepatitis C infection", "HCV infection", "HCV", "hep C"],
    "except": ["hepatitis C screening", "HCV screening"],
+   "icd10": ["B18.2"],
+   "snomed": ["128302006"],
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases and Infectious Diseases Society of America", "title": "Hepatitis C Guidance 2023 Update: American Association for the Study of Liver Diseases–Infectious Diseases Society of America Recommendations for Testing, Managing, and Treating Hepatitis C Virus Infection", "year": 2023,
      "url": "https://doi.org/10.1093/cid/ciad319"}
@@ -555,6 +603,7 @@
    "name": "Autoimmune hepatitis",
    "system": "liver",
    "synonyms": ["AIH", "lupoid hepatitis", "autoimmune chronic hepatitis"],
+   "icd10": ["K75.4"],
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases (AASLD)", "title": "Diagnosis and Management of Autoimmune Hepatitis in Adults and Children: 2019 Practice Guidance and Guidelines From the American Association for the Study of Liver Diseases", "year": 2020,
      "url": "https://doi.org/10.1002/hep.31065"}
@@ -568,6 +617,7 @@
    "name": "Primary biliary cholangitis (PBC)",
    "system": "liver",
    "synonyms": ["primary biliary cholangitis", "primary biliary cirrhosis", "PBC"],
+   "icd10": ["K74.3"],
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases (AASLD)", "title": "Primary Biliary Cholangitis: 2018 Practice Guidance from the American Association for the Study of Liver Diseases", "year": 2019,
      "url": "https://doi.org/10.1002/hep.30145"}
@@ -581,6 +631,8 @@
    "name": "Celiac disease",
    "system": "liver",
    "synonyms": ["coeliac disease", "coeliac", "celiac", "celiac sprue", "coeliac sprue", "gluten-sensitive enteropathy", "gluten enteropathy"],
+   "icd10": ["K90.0"],
+   "snomed": ["396331005"],
    "sources": [
     {"publisher": "American College of Gastroenterology", "title": "American College of Gastroenterology Guidelines Update: Diagnosis and Management of Celiac Disease", "year": 2023,
      "url": "https://doi.org/10.14309/ajg.0000000000002075"}
@@ -594,6 +646,8 @@
    "name": "Crohn's disease",
    "system": "liver",
    "synonyms": ["Crohn disease", "Crohns disease", "Crohn's", "Crohns", "Crohn's colitis", "Crohn's ileitis", "regional enteritis"],
+   "icd10": ["K50"],
+   "snomed": ["34000006"],
    "sources": [
     {"publisher": "American Gastroenterological Association", "title": "AGA Clinical Practice Guideline on the Role of Biomarkers for the Management of Crohn's Disease", "year": 2023,
      "url": "https://doi.org/10.1053/j.gastro.2023.09.029"},
@@ -609,6 +663,8 @@
    "name": "Ulcerative colitis",
    "system": "liver",
    "synonyms": ["UC", "ulcerative proctitis", "ulcerative pancolitis", "colitis ulcerosa"],
+   "icd10": ["K51"],
+   "snomed": ["64766004"],
    "sources": [
     {"publisher": "American Gastroenterological Association", "title": "AGA Clinical Practice Guideline on the Role of Biomarkers for the Management of Ulcerative Colitis", "year": 2023,
      "url": "https://doi.org/10.1053/j.gastro.2022.12.007"},
@@ -625,6 +681,8 @@
    "system": "blood",
    "synonyms": ["anaemia", "iron deficiency", "iron deficiency anemia", "iron deficiency anaemia", "low hemoglobin", "low haemoglobin"],
    "except": ["pernicious", "megaloblastic", "sickle cell", "aplastic", "thalassemia", "thalassaemia", "Cooley's"],
+   "icd10": ["D50", "D64.9"],
+   "snomed": ["271737000", "87522002"],
    "sources": [
     {"publisher": "World Health Organization", "title": "Guideline on haemoglobin cutoffs to define anaemia in individuals and populations", "year": 2024,
      "url": "https://www.who.int/publications/i/item/9789240088542"},
@@ -642,6 +700,7 @@
    "name": "Vitamin B12 or folate deficiency",
    "system": "blood",
    "synonyms": ["vitamin B12 deficiency", "B12 deficiency", "cobalamin deficiency", "folate deficiency", "folic acid deficiency", "pernicious anemia", "pernicious anaemia", "megaloblastic anemia", "megaloblastic anaemia"],
+   "icd10": ["D51", "D52"],
    "sources": [
     {"publisher": "British Society for Haematology", "title": "Guidelines for the diagnosis and treatment of cobalamin and folate disorders", "year": 2014,
      "url": "https://doi.org/10.1111/bjh.12959"},
@@ -658,6 +717,8 @@
    "system": "blood",
    "synonyms": ["sickle cell anemia", "sickle cell anaemia", "sickle-cell disease", "sickle cell disorder", "SCD", "HbSS", "HbSC disease", "sickle beta thalassemia", "sickle beta thalassaemia"],
    "except": ["sickle cell trait"],
+   "icd10": ["D57.0", "D57.1", "D57.2", "D57.4", "D57.8"],
+   "snomed": ["127040003"],
    "sources": [
     {"publisher": "National Heart, Lung, and Blood Institute (NIH)", "title": "Evidence-Based Management of Sickle Cell Disease: Expert Panel Report, 2014", "year": 2014,
      "url": "https://www.nhlbi.nih.gov/health-topics/evidence-based-management-sickle-cell-disease"}
@@ -672,6 +733,7 @@
    "system": "blood",
    "synonyms": ["thalassaemia", "beta thalassemia", "beta thalassaemia", "thalassemia major", "thalassaemia major", "transfusion-dependent thalassemia", "transfusion-dependent thalassaemia", "TDT", "Cooley's anemia"],
    "except": ["thalassemia trait", "thalassaemia trait", "thalassemia minor", "thalassaemia minor", "sickle"],
+   "icd10": ["D56.0", "D56.1", "D56.2", "D56.5", "D56.8", "D56.9"],
    "sources": [
     {"publisher": "Thalassaemia International Federation", "title": "TIF Guidelines for the Management of Transfusion-Dependent β-Thalassemia", "year": 2025,
      "url": "https://doi.org/10.1002/hem3.70095"}
@@ -685,6 +747,7 @@
    "name": "Hemochromatosis",
    "system": "blood",
    "synonyms": ["haemochromatosis", "hereditary hemochromatosis", "hereditary haemochromatosis", "HFE hemochromatosis", "HFE haemochromatosis"],
+   "icd10": ["E83.11"],
    "sources": [
     {"publisher": "American College of Gastroenterology", "title": "ACG Clinical Guideline: Hereditary Hemochromatosis", "year": 2019,
      "url": "https://doi.org/10.14309/ajg.0000000000000315"},
@@ -699,7 +762,9 @@
    "id": "immune-thrombocytopenia",
    "name": "Immune thrombocytopenia (ITP)",
    "system": "blood",
-   "synonyms": ["ITP", "immune thrombocytopenic purpura", "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia", "thrombocytopenia", "low platelets", "low platelet count"],
+   "synonyms": ["ITP", "immune thrombocytopenia", "immune thrombocytopenic purpura", "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"],
+   "icd10": ["D69.3"],
+   "snomed": ["32273002"],
    "sources": [
     {"publisher": "American Society of Hematology", "title": "American Society of Hematology 2019 guidelines for immune thrombocytopenia", "year": 2019,
      "url": "https://doi.org/10.1182/bloodadvances.2019000966"}
@@ -713,6 +778,7 @@
    "name": "Polycythemia vera",
    "system": "blood",
    "synonyms": ["polycythaemia vera", "polycythemia rubra vera", "polycythaemia rubra vera", "primary polycythemia"],
+   "icd10": ["D45"],
    "sources": [
     {"publisher": "European LeukemiaNet", "title": "Philadelphia chromosome-negative classical myeloproliferative neoplasms: revised management recommendations from European LeukemiaNet", "year": 2018,
      "url": "https://doi.org/10.1038/s41375-018-0077-1"}
@@ -726,6 +792,7 @@
    "name": "Monoclonal gammopathy (MGUS)",
    "system": "blood",
    "synonyms": ["MGUS", "monoclonal gammopathy of undetermined significance", "smoldering myeloma", "smouldering myeloma", "smoldering multiple myeloma", "paraproteinemia", "paraproteinaemia"],
+   "icd10": ["D47.2"],
    "sources": [
     {"publisher": "International Myeloma Working Group", "title": "Monoclonal gammopathy of undetermined significance (MGUS) and smoldering (asymptomatic) multiple myeloma: IMWG consensus perspectives risk factors for progression and guidelines for monitoring and management", "year": 2010,
      "url": "https://doi.org/10.1038/leu.2010.60"}
@@ -755,6 +822,8 @@
    "system": "cancer",
    "synonyms": ["myeloma", "plasma cell myeloma", "myelomatosis"],
    "except": ["smoldering", "smouldering"],
+   "snomed": ["109989006"],
+   "after": "multiple-myeloma",
    "sources": [
     {"publisher": "International Myeloma Working Group", "title": "International Myeloma Working Group consensus criteria for response and minimal residual disease assessment in multiple myeloma", "year": 2016,
      "url": "https://doi.org/10.1016/S1470-2045(16)30206-6"},
@@ -770,6 +839,8 @@
    "name": "Chronic lymphocytic leukemia (CLL)",
    "system": "cancer",
    "synonyms": ["CLL", "chronic lymphocytic leukemia", "chronic lymphocytic leukaemia", "small lymphocytic lymphoma", "SLL"],
+   "icd10": ["C83.0", "C91.1"],
+   "snomed": ["92814006"],
    "sources": [
     {"publisher": "International Workshop on Chronic Lymphocytic Leukemia (iwCLL)", "title": "iwCLL guidelines for diagnosis, indications for treatment, response assessment, and supportive management of CLL", "year": 2018,
      "url": "https://doi.org/10.1182/blood-2017-09-806398"}
@@ -783,6 +854,8 @@
    "name": "Chronic myeloid leukemia (CML)",
    "system": "cancer",
    "synonyms": ["CML", "chronic myeloid leukemia", "chronic myeloid leukaemia", "chronic myelogenous leukemia", "chronic myelogenous leukaemia"],
+   "icd10": ["C92.1"],
+   "snomed": ["92818009"],
    "sources": [
     {"publisher": "European LeukemiaNet", "title": "European LeukemiaNet 2020 recommendations for treating chronic myeloid leukemia", "year": 2020,
      "url": "https://doi.org/10.1038/s41375-020-0776-2"}
@@ -796,6 +869,9 @@
    "name": "Prostate cancer",
    "system": "cancer",
    "synonyms": ["prostate carcinoma", "prostatic adenocarcinoma", "adenocarcinoma of prostate", "carcinoma of prostate", "malignant neoplasm of prostate", "cancer of the prostate", "prostatic cancer"],
+   "icd10": ["C61"],
+   "snomed": ["399068003"],
+   "after": "prostate-cancer",
    "sources": [
     {"publisher": "American Society of Clinical Oncology", "title": "Prostate Cancer Survivorship Care Guideline: American Society of Clinical Oncology Clinical Practice Guideline Endorsement", "year": 2015,
      "url": "https://doi.org/10.1200/JCO.2014.60.2557"},
@@ -811,6 +887,8 @@
    "name": "Colorectal cancer",
    "system": "cancer",
    "synonyms": ["colon cancer", "rectal cancer", "bowel cancer", "CRC", "colorectal carcinoma", "colon carcinoma", "rectal carcinoma", "colorectal adenocarcinoma", "malignant neoplasm of colon", "malignant neoplasm of rectum"],
+   "icd10": ["C18.0", "C18.2", "C18.3", "C18.4", "C18.5", "C18.6", "C18.7", "C18.8", "C18.9", "C19", "C20"],
+   "after": "colorectal-cancer",
    "sources": [
     {"publisher": "American Society of Clinical Oncology", "title": "Follow-Up Care, Surveillance Protocol, and Secondary Prevention Measures for Survivors of Colorectal Cancer: American Society of Clinical Oncology Clinical Practice Guideline Endorsement", "year": 2013,
      "url": "https://doi.org/10.1200/JCO.2013.50.7442"},
@@ -826,6 +904,8 @@
    "name": "Ovarian cancer",
    "system": "cancer",
    "synonyms": ["ovarian carcinoma", "epithelial ovarian cancer", "fallopian tube cancer", "primary peritoneal cancer", "cancer of the ovary", "malignant neoplasm of ovary"],
+   "icd10": ["C56", "C57.0"],
+   "after": "ovarian-cancer",
    "sources": [
     {"publisher": "Society of Gynecologic Oncology", "title": "An update on post-treatment surveillance and diagnosis of recurrence in women with gynecologic malignancies: Society of Gynecologic Oncology (SGO) recommendations", "year": 2017,
      "url": "https://doi.org/10.1016/j.ygyno.2017.03.022"}
@@ -839,6 +919,8 @@
    "name": "Liver cancer (hepatocellular carcinoma)",
    "system": "cancer",
    "synonyms": ["hepatocellular carcinoma", "HCC", "hepatoma", "primary liver cancer", "liver cell carcinoma"],
+   "icd10": ["C22.0"],
+   "after": "liver-cancer",
    "sources": [
     {"publisher": "American Association for the Study of Liver Diseases (AASLD)", "title": "AASLD Practice Guidance on prevention, diagnosis, and treatment of hepatocellular carcinoma", "year": 2023,
      "url": "https://doi.org/10.1097/HEP.0000000000000466"}
@@ -852,6 +934,8 @@
    "name": "Testicular cancer",
    "system": "cancer",
    "synonyms": ["testicular germ cell tumor", "testicular germ cell tumour", "germ cell tumor of testis", "seminoma", "nonseminoma", "non-seminomatous germ cell tumor", "NSGCT", "testis cancer", "malignant neoplasm of testis"],
+   "icd10": ["C62"],
+   "after": "testicular-cancer",
    "sources": [
     {"publisher": "American Urological Association", "title": "Diagnosis and Treatment of Early Stage Testicular Cancer: AUA Guideline", "year": 2019,
      "url": "https://doi.org/10.1097/JU.0000000000000318"}
@@ -866,6 +950,7 @@
    "system": "cancer",
    "synonyms": ["thyroid cancer", "differentiated thyroid cancer", "papillary thyroid cancer", "papillary thyroid carcinoma", "follicular thyroid cancer", "follicular thyroid carcinoma", "thyroid carcinoma"],
    "except": ["medullary", "anaplastic"],
+   "after": "thyroid-cancer",
    "sources": [
     {"publisher": "American Thyroid Association", "title": "2025 American Thyroid Association Management Guidelines for Adult Patients with Differentiated Thyroid Cancer", "year": 2025,
      "url": "https://doi.org/10.1177/10507256251363120"}
@@ -879,6 +964,8 @@
    "name": "Rheumatoid arthritis",
    "system": "immune",
    "synonyms": ["RA", "rheumatoid disease", "seropositive arthritis"],
+   "icd10": ["M05", "M06.0", "M06.2", "M06.3", "M06.8", "M06.9"],
+   "snomed": ["69896004"],
    "sources": [
     {"publisher": "British Society for Rheumatology and British Health Professionals in Rheumatology", "title": "BSR and BHPR guideline for the prescription and monitoring of non-biologic disease-modifying anti-rheumatic drugs", "year": 2017,
      "url": "https://doi.org/10.1093/rheumatology/kew479"},
@@ -895,6 +982,8 @@
    "system": "immune",
    "synonyms": ["lupus", "SLE", "systemic lupus erythematosus", "systemic lupus", "lupus nephritis"],
    "except": ["discoid lupus", "cutaneous lupus", "lupus anticoagulant", "lupus pernio", "drug-induced lupus"],
+   "icd10": ["M32.1", "M32.8", "M32.9"],
+   "snomed": ["55464009"],
    "sources": [
     {"publisher": "European League Against Rheumatism (EULAR)", "title": "European League Against Rheumatism recommendations for monitoring patients with systemic lupus erythematosus in clinical practice and in observational studies", "year": 2010,
      "url": "https://doi.org/10.1136/ard.2009.117200"},
@@ -910,6 +999,7 @@
    "name": "ANCA vasculitis (GPA, MPA, EGPA)",
    "system": "immune",
    "synonyms": ["ANCA-associated vasculitis", "AAV", "granulomatosis with polyangiitis", "Wegener's granulomatosis", "Wegener granulomatosis", "microscopic polyangiitis", "eosinophilic granulomatosis with polyangiitis", "Churg-Strauss syndrome"],
+   "icd10": ["M30.1", "M31.3", "M31.7"],
    "sources": [
     {"publisher": "American College of Rheumatology and Vasculitis Foundation", "title": "2021 American College of Rheumatology/Vasculitis Foundation Guideline for the Management of Antineutrophil Cytoplasmic Antibody–Associated Vasculitis", "year": 2021,
      "url": "https://doi.org/10.1002/acr.24634"},
@@ -925,6 +1015,7 @@
    "name": "Giant cell arteritis",
    "system": "immune",
    "synonyms": ["GCA", "temporal arteritis", "cranial arteritis"],
+   "icd10": ["M31.5", "M31.6"],
    "sources": [
     {"publisher": "American College of Rheumatology and Vasculitis Foundation", "title": "2021 American College of Rheumatology/Vasculitis Foundation Guideline for the Management of Giant Cell Arteritis and Takayasu Arteritis", "year": 2021,
      "url": "https://doi.org/10.1002/acr.24632"},
@@ -940,6 +1031,7 @@
    "name": "Polymyalgia rheumatica",
    "system": "immune",
    "synonyms": ["PMR", "polymyalgia"],
+   "icd10": ["M35.3"],
    "sources": [
     {"publisher": "European League Against Rheumatism (EULAR) and American College of Rheumatology", "title": "2015 Recommendations for the management of polymyalgia rheumatica: a European League Against Rheumatism/American College of Rheumatology collaborative initiative", "year": 2015,
      "url": "https://doi.org/10.1136/annrheumdis-2015-207492"}
@@ -954,6 +1046,8 @@
    "system": "infection",
    "synonyms": ["HIV", "HIV disease", "HIV-1 infection", "human immunodeficiency virus", "acquired immunodeficiency syndrome"],
    "except": ["HIV screening", "HIV test", "HIV testing", "HIV negative", "HIV exposure", "exposure to HIV", "risk of HIV", "high risk for HIV", "pre-exposure prophylaxis", "preexposure prophylaxis", "post-exposure prophylaxis", "PrEP"],
+   "icd10": ["B20", "Z21"],
+   "snomed": ["86406008"],
    "sources": [
     {"publisher": "International Antiviral Society–USA (IAS–USA)", "title": "Antiretroviral Drugs for Treatment and Prevention of HIV in Adults: 2024 Recommendations of the International Antiviral Society–USA Panel", "year": 2025,
      "url": "https://doi.org/10.1001/jama.2024.24543"}
@@ -968,6 +1062,7 @@
    "system": "infection",
    "synonyms": ["tuberculosis", "TB", "active tuberculosis", "pulmonary tuberculosis", "tuberculosis treatment", "TB treatment"],
    "except": ["latent tuberculosis", "latent TB", "LTBI", "TB screening", "tuberculosis screening", "TB exposure", "exposure to tuberculosis", "history of tuberculosis"],
+   "icd10": ["A15", "A17", "A18", "A19"],
    "sources": [
     {"publisher": "American Thoracic Society, Centers for Disease Control and Prevention and Infectious Diseases Society of America", "title": "Official American Thoracic Society/Centers for Disease Control and Prevention/Infectious Diseases Society of America Clinical Practice Guidelines: Treatment of Drug-Susceptible Tuberculosis", "year": 2016,
      "url": "https://doi.org/10.1093/cid/ciw376"}
@@ -981,6 +1076,8 @@
    "name": "Epilepsy, with medicine levels checked",
    "system": "mind",
    "synonyms": ["epilepsy", "seizure disorder", "epileptic seizures", "anti-seizure medicine levels", "antiepileptic drug levels"],
+   "icd10": ["G40"],
+   "snomed": ["84757009"],
    "sources": [
     {"publisher": "International League Against Epilepsy (ILAE)", "title": "Antiepileptic drugs—best practice guidelines for therapeutic drug monitoring: A position paper by the subcommission on therapeutic drug monitoring, ILAE Commission on Therapeutic Strategies", "year": 2008,
      "url": "https://doi.org/10.1111/j.1528-1167.2008.01561.x"}
@@ -994,6 +1091,7 @@
    "name": "Eating disorders (anorexia, bulimia, ARFID)",
    "system": "mind",
    "synonyms": ["eating disorder", "anorexia nervosa", "bulimia nervosa", "ARFID", "avoidant/restrictive food intake disorder", "restrictive eating disorder"],
+   "icd10": ["F50.0", "F50.2", "F50.82", "F50.9"],
    "sources": [
     {"publisher": "American Psychiatric Association", "title": "The American Psychiatric Association Practice Guideline for the Treatment of Patients With Eating Disorders", "year": 2023,
      "url": "https://doi.org/10.1176/appi.ajp.23180001"},
@@ -1009,6 +1107,7 @@
    "name": "Alcohol use disorder",
    "system": "mind",
    "synonyms": ["AUD", "alcohol dependence", "alcoholism", "alcohol abuse", "harmful drinking"],
+   "icd10": ["F10.1", "F10.2"],
    "sources": [
     {"publisher": "American Psychiatric Association", "title": "The American Psychiatric Association Practice Guideline for the Pharmacological Treatment of Patients With Alcohol Use Disorder", "year": 2018,
      "url": "https://doi.org/10.1176/appi.ajp.2017.1750101"}
@@ -1023,6 +1122,8 @@
    "system": "pregnancy",
    "synonyms": ["pregnant", "prenatal care", "antenatal care", "supervision of normal pregnancy", "intrauterine pregnancy"],
    "except": ["ectopic pregnancy", "pregnancy test", "not pregnant"],
+   "icd10": ["O09", "Z33.1", "Z34"],
+   "snomed": ["77386006"],
    "sources": [
     {"publisher": "National Institute for Health and Care Excellence (NICE)", "title": "Antenatal care (NG201)", "year": 2021,
      "url": "https://www.nice.org.uk/guidance/ng201"},
@@ -1038,6 +1139,8 @@
    "name": "Gestational diabetes",
    "system": "pregnancy",
    "synonyms": ["gestational diabetes mellitus", "GDM"],
+   "icd10": ["O24.4"],
+   "snomed": ["11687002"],
    "sources": [
     {"publisher": "American Diabetes Association", "title": "15. Management of Diabetes in Pregnancy: Standards of Care in Diabetes—2026", "year": 2026,
      "url": "https://doi.org/10.2337/dc26-S015"},
@@ -1053,6 +1156,8 @@
    "name": "High blood pressure in pregnancy (preeclampsia)",
    "system": "pregnancy",
    "synonyms": ["preeclampsia", "pre-eclampsia", "gestational hypertension", "pregnancy-induced hypertension", "PIH", "HELLP syndrome", "toxemia of pregnancy"],
+   "icd10": ["O11", "O13", "O14"],
+   "snomed": ["398254007"],
    "sources": [
     {"publisher": "American College of Obstetricians and Gynecologists", "title": "Gestational Hypertension and Preeclampsia", "year": 2020,
      "url": "https://doi.org/10.1097/AOG.0000000000003891"}

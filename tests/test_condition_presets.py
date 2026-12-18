@@ -169,6 +169,32 @@ class Definitions(unittest.TestCase):
         self.assertIn("both", bad(lambda d: d["labs"]["2093-3"]["aka"].append("HbA1c")), "one spelling, two codes")
         self.assertIn("both Total Cholesterol", bad(lambda d: (d["labs"].update({"14647-2": {"name": "Total Cholesterol"}}),
                                                                 c0(d)["labs"].append("14647-2"))), "two codes, one name, in one condition")
+        self.assertIn("icd10", bad(lambda d: c0(d).update(icd10=["E1"])), "an ICD-10 code's form")
+        self.assertIn("icd10", bad(lambda d: c0(d).update(icd10="E11")))
+        self.assertIn("SNOMED CT", bad(lambda d: c0(d).update(snomed=["44054007"])), "a SNOMED CT id's check digit")
+        self.assertIn("listed twice", bad(lambda d: c0(d)["icd10"].append("E11")))
+        self.assertIn("is also type-2-diabetes's", bad(lambda d: d["conditions"][1].update(icd10=["E11"])), "a code names one condition")
+        self.assertIn("after must name", bad(lambda d: c0(d).update(after="no-such-condition")))
+        self.assertIn("after must name", bad(lambda d: c0(d).update(after=True)))
+        self.assertTrue(presets.sctid_ok("44054006") and presets.sctid_ok("709044004"))
+        self.assertFalse(presets.sctid_ok("44054007") or presets.sctid_ok("12345") or presets.sctid_ok(44054006) or presets.sctid_ok("44054016"), "check digit, length, a string, a concept's partition")
+
+    def test_codes_and_after(self):
+        """(#1831) a condition's ICD-10-CM and SNOMED CT codes, listed only where a code means exactly that condition, and
+        the preset a problem in remission, a history of one, resolved or status post gets (its "after")."""
+        by = {c["id"]: c for c in DOC["conditions"]}
+        self.assertEqual((by["type-2-diabetes"]["icd10"], by["type-2-diabetes"]["snomed"]), (["E11"], ["44054006"]))
+        self.assertEqual((by["high-cholesterol"]["icd10"][0], by["familial-hypercholesterolemia"]["icd10"]), ("E78.0", ["E78.01"]), "the longer code is FH's")
+        self.assertEqual(by["immune-thrombocytopenia"]["icd10"], ["D69.3"])
+        self.assertEqual(by["immune-thrombocytopenia"]["synonyms"], ["ITP", "immune thrombocytopenia", "immune thrombocytopenic purpura",
+                                                                     "idiopathic thrombocytopenic purpura", "autoimmune thrombocytopenia"], "no generic words (#1831)")
+        codes = [k for c in DOC["conditions"] for k in c.get("icd10", [])]
+        for wide in ("C73", "C90.0", "D57", "D56", "I48", "E66", "C18", "Z79.01"):
+            self.assertNotIn(wide, codes, f"{wide} covers more than one preset's condition: its words decide")
+        self.assertFalse([c["id"] for c in DOC["conditions"] if (c.get("icd10") or c.get("snomed")) and (c["system"] == "medicines" or c["id"] == "cancer-treatment")])
+        self.assertEqual({c["id"]: c["after"] for c in DOC["conditions"] if "after" in c},
+                         {i: i for i in ("kidney-transplant", "multiple-myeloma", "prostate-cancer", "colorectal-cancer", "ovarian-cancer",
+                                         "liver-cancer", "testicular-cancer", "thyroid-cancer")})   # (Owner question 3a)
 
 
 class Offer(unittest.TestCase):

@@ -32,8 +32,14 @@ ADULT_AGE = 18
 ENDED = {"resolved", "inactive", "entered-in-error", "refuted", "ended", "completed"}   # a problem no longer current
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _LOINC = re.compile(r"^(\d{1,7})-(\d)$")
-_KEYS = {"id", "name", "system", "synonyms", "except", "sources", "labs", "home", "reviewed"}
+_KEYS = {"id", "name", "system", "synonyms", "except", "sources", "labs", "home", "reviewed", "icd10", "snomed", "after"}
+_ICD10 = re.compile(r"^[A-TV-Z][0-9][0-9A-Z](\.[0-9A-Z]{1,4})?$")   # (#1831) an ICD-10-CM code or category as published
 _SOURCE_KEYS = {"publisher", "title", "year", "url"}
+# Verhoeff's tables: a SNOMED CT id's check digit (#1831)
+_VD = ((0,1,2,3,4,5,6,7,8,9),(1,2,3,4,0,6,7,8,9,5),(2,3,4,0,1,7,8,9,5,6),(3,4,0,1,2,8,9,5,6,7),(4,0,1,2,3,9,5,6,7,8),
+       (5,9,8,7,6,0,4,3,2,1),(6,5,9,8,7,1,0,4,3,2),(7,6,5,9,8,2,1,0,4,3),(8,7,6,5,9,3,2,1,0,4),(9,8,7,6,5,4,3,2,1,0))
+_VP = ((0,1,2,3,4,5,6,7,8,9),(1,5,7,6,2,8,3,0,9,4),(5,8,0,3,7,9,6,1,4,2),(8,9,1,6,0,4,3,5,2,7),(9,4,5,3,1,2,6,8,7,0),
+       (4,2,8,6,5,7,3,9,0,1),(2,7,9,3,8,0,6,4,1,5),(7,0,4,6,9,1,3,2,5,8))
 
 
 class PresetError(ValueError):
@@ -50,6 +56,16 @@ def loinc_ok(code):
         n = int(ch) * (2 if i % 2 == 0 else 1)
         total += n - 9 if n > 9 else n
     return (10 - total % 10) % 10 == int(m.group(2))
+
+
+def sctid_ok(code):
+    """(#1831) A SNOMED CT concept id's form (6 to 18 digits, a concept's partition 00 or 10) and its Verhoeff check digit."""
+    if not isinstance(code, str) or not re.fullmatch(r"[1-9][0-9]{5,17}", code) or code[-3:-1] not in ("00", "10"):
+        return False
+    c = 0
+    for i, ch in enumerate(reversed(code)):
+        c = _VD[c][_VP[i % 8][int(ch)]]
+    return c == 0
 
 
 def _text(v):
@@ -105,7 +121,7 @@ def check(doc):
         if "adult" in d and d["adult"] is not True:
             bad.append(f"labs: {code}'s adult is true or left out.")
     spelled = {}   # every spelling of every code in the file: one code each
-    seen_ids, seen_words = set(), {}
+    seen_ids, seen_words, seen_codes = set(), {}, {}
     for i, c in enumerate(doc["conditions"]):
         where = f"condition {i + 1}"
         if not isinstance(c, dict):
@@ -133,6 +149,18 @@ def check(doc):
                 seen_words[w.lower()] = where
         if "except" in c and (not isinstance(c["except"], list) or not all(_text(w) for w in c["except"])):
             bad.append(f"{where}: except must be a list of names.")
+        for key, ok, said in (("icd10", lambda k: isinstance(k, str) and _ICD10.match(k),
+                               "icd10 must be a list of ICD-10-CM codes or categories, a dot after the third character (E11, E78.01)."),
+                              ("snomed", sctid_ok, "snomed must be a list of SNOMED CT concept ids, each with its check digit.")):
+            got = c.get(key, [])
+            if not isinstance(got, list) or not all(ok(k) for k in got):
+                bad.append(f"{where}: {said}")
+                continue
+            if len(set(got)) != len(got):
+                bad.append(f"{where}: a code is listed twice.")
+            for k in got:
+                if seen_codes.setdefault(k, where) != where:
+                    bad.append(f"{where}: the code {k} is also {seen_codes[k]}'s.")
         src = c.get("sources")
         if not isinstance(src, list) or not src:
             bad.append(f"{where}: needs a source (a published guideline) at least.")
@@ -166,6 +194,9 @@ def check(doc):
             bad.append(f"{where}: home must list some of {sorted(HOME)}, each once.")
         if not isinstance(c.get("reviewed"), bool):
             bad.append(f"{where}: reviewed must be true (a clinician checked it) or false.")
+    for c in doc["conditions"]:   # (#1831) the preset a problem in remission, a history of one, resolved or status post gets
+        if isinstance(c, dict) and "after" in c and (not isinstance(c["after"], str) or c["after"] not in seen_ids):
+            bad.append(f"{c.get('id') or 'a condition'}: after must name a condition in the file.")
     return bad
 
 
