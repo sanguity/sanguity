@@ -218,6 +218,10 @@ DEMO: dict[Route, Verdict] = {
     ("DELETE", "/api/profiles/{pid}/followups/{fid}"): HIDDEN, ("PATCH", "/api/profiles/{pid}/followups/{fid}"): HIDDEN,
     ("PUT", "/api/profiles/{pid}/prep/{prep_id}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/prep/{prep_id}"): HIDDEN,   # visit prep moved or removed: an editor's (#1668)
     ("POST", "/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup"): HIDDEN,   # a follow-up from a visit prep item: an editor's (visit-prep 7)
+    # what's new since the last import (#1670, whats-new 1): what others' imports brought, read ALLOW; the person's own
+    # marker (Done) READ_ONLY: the demo keeps it in the browser (whats-new 2)
+    ("GET", "/api/profiles/{pid}/news"): ALLOW, ("GET", "/api/profiles/{pid}/news/import/{iid}"): ALLOW,
+    ("PUT", "/api/profiles/{pid}/news/seen"): READ_ONLY,
     # what's new on Latest (#1259): each person's own marker, read ALLOW and set READ_ONLY; requests read ALLOW;
     # the rest an editor's (HIDDEN): requests, medications, family, the person, the watch receiver, cycle tracking
     ("GET", "/api/profiles/{pid}/latest/seen"): ALLOW, ("PUT", "/api/profiles/{pid}/latest/seen"): READ_ONLY,
