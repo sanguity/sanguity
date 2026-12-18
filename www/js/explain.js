@@ -46,8 +46,9 @@ const explainSpecimen = q => {
 /* which of an index's entries is a lab's, or null: by its series' LOINC code alone when it has one (a code with no
    entry may be another test's, as urine glucose's 2350-7 is, #1951; a test coded otherwise than its entry lists finds
    nothing, never the wrong text), else by its name in the records, then that name without its last "(…)" ("Glucose,
-   Blood (mmol/L)") unless the "(…)" names a specimen. A watch's measures have none. The index's own keys alone, so a
-   lab named "constructor" finds nothing */
+   Blood (mmol/L)") unless the "(…)" names a specimen and the name without it doesn't ("Urine Protein (24 hr)" is
+   still urine protein). A watch's measures have none. The index's own keys alone, so a lab named "constructor" finds
+   nothing */
 function explainFind(ix, name) {
   if (!ix || !name) return null;
   const s = SERIES.find(x => x.name === name);
@@ -56,9 +57,9 @@ function explainFind(ix, name) {
   const code = s ? String(s.loinc || (/^loinc:([\w-]+)/.exec(s.key || "") || [])[1] || "").trim() : "";
   if (/^\d{1,7}-\d$/.test(code)) return own(ix.codes, code);
   const low = String(name).trim().toLowerCase(), cut = low.endsWith(")") ? low.lastIndexOf("(") : -1;
-  const q = cut < 0 ? null : low.slice(cut + 1, -1);
-  const bare = q == null || q.includes(")") || explainSpecimen(q) ? null : low.slice(0, cut).trimEnd();
-  return own(ix.names, low) ?? (bare == null ? null : own(ix.names, bare));
+  const q = cut < 0 ? null : low.slice(cut + 1, -1), bare = cut < 0 ? "" : low.slice(0, cut).trimEnd();
+  const read = q != null && !q.includes(")") && (!explainSpecimen(q) || explainSpecimen(bare));
+  return own(ix.names, low) ?? (read ? own(ix.names, bare) : null);
 }
 /* the page for a lab, or null */
 function testPage(name) {

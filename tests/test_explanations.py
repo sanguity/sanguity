@@ -786,7 +786,9 @@ class PageFinds(unittest.TestCase):
                   {"name": "Glucose (fasting)"},                              # no code, and fasting is no specimen: glucose
                   {"name": "ALT (U/L)"}, {"name": "Sodium (external)"},       # no code, a unit or a source in the brackets
                   {"name": "Hemoglobin", "loinc": "HGB"},                     # a code that isn't LOINC's: the name
-                  {"name": "Potassium (watch)", "watch": True}]               # a watch's measure: none (as before)
+                  {"name": "Potassium (watch)", "watch": True},               # a watch's measure: none (as before)
+                  {"name": "Urine Protein (24 hr)"}, {"name": "Urine Color (UA)"},   # a specimen's name without its
+                  {"name": "Glucose, Blood (urine)"}]                        # "(…)" is its own; a blood one never
         got = self.found(series, [s["name"] for s in series] + ["Creatinine"])   # (in no series: the name)
         self.assertEqual(got, {
             "Potassium (urine)": [fix["2828-2"], real.get("2828-2"), page("2828-2")],
@@ -797,6 +799,9 @@ class PageFinds(unittest.TestCase):
             "Sodium (external)": [None, real["2951-2"], page("2951-2")],
             "Hemoglobin": [None, real["718-7"], page("718-7")],
             "Potassium (watch)": [None, None, None],
+            "Urine Protein (24 hr)": [None, self.real["names"].get("urine protein"), "https://medlineplus.gov/lab-tests/protein-in-urine/"],
+            "Urine Color (UA)": [None, self.real["names"].get("urine color"), "https://medlineplus.gov/ency/article/003579.htm"],
+            "Glucose, Blood (urine)": [None, None, None],
             "Creatinine": [None, real["2160-0"], page("2160-0")]})
 
     def test_a_code_with_no_entry_never_belongs_to_an_entrys_lab(self):
