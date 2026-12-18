@@ -129,10 +129,14 @@ def listing(db, pid):
 
 def for_export(db, pid):
     """Profile pid's answers for Export everything's "corrections" (export.corrections), each row by its key:
-    [{kind, of, key, other?, value: {batch, title, t, why, label, n}, at, by}]."""
+    [{kind, of, key, other?, value: {batch, title, t, why, label, n}, at, by}]. One whose key is longer than an export
+    carries (KEY_MAX: a text result's point key holds its text; an imported record's key can be any length) is left
+    out, so the export still loads: it stays answered here, and is asked about again where the export is loaded."""
     out = []
     for kind, value, created in db.execute("SELECT kind, value, created FROM look_marks WHERE profile_id=? ORDER BY id", (pid,)):
         v = _dec(value)
+        if any(isinstance(v.get(k), str) and len(v[k]) > KEY_MAX for k in ("key", "other")):
+            continue
         out.append({"kind": kind, "of": v.get("of"), "key": v.get("key"), **({"other": v["other"]} if v.get("other") is not None else {}),
                     "value": {k: v.get(k) for k in ("batch", "title", "t", "why", "label", "n")}, "at": created, "by": v.get("by")})
     return out

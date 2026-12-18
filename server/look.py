@@ -221,7 +221,7 @@ def say(db, pid, who, kind, ref):
     the first LISTED): "date_ok", the date is right. A record is answered by its key (edits.key_of, checked to hash back
     to ref), a day of lab results result by result (points(), less those answered), one batch (lookmarks.write). Call
     inside the transaction that writes it: the list and the records page are read as kept (never assembled again).
-    Returns (the answer's first row id, how many rows, the item's title); raises Gone or TooMany."""
+    Returns (the answer's first row id, how many rows, the item's title as kept); raises Gone or TooMany."""
     x = next((x for x in records_part(db, pid, who["id"])["dates"] if x["ref"] == ref), None) if kind == "date_ok" else None
     got = records.page(db, pid) if x else None
     if got is None:
@@ -242,7 +242,7 @@ def say(db, pid, who, kind, ref):
     mid, n = lookmarks.write(db, pid, who, kind, keys, {"title": x["title"], "t": x["t"], "why": x["why"], "label": x["imp"]["label"]})
     if not n:
         raise Gone()
-    return mid, n, x["title"]
+    return mid, n, lookmarks._cut(x["title"], lookmarks.TITLE_MAX)   # (as kept: the activity log's title)
 
 
 def forget(db, import_id):
