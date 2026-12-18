@@ -217,7 +217,7 @@ async function ecOwnRename(id) {
   ecChanged(true, `ecOwnRename-${id}`);
 }
 async function ecOwnRemove(id) {
-  const at = EC, s = at.card.sections[id], n = s.lines.length;
+  const at = EC, s = at.card.sections[id], n = s.lines.length + (at.typed[id]?.trim() ? 1 : 0);   // (a line typed in its box, not added, goes too)
   if (!await ask({title: `Remove “${s.heading}”${n ? ` and its ${n === 1 ? "line" : `${n} lines`}` : ""}?`,
     message: "Its heading and lines come off the card when you save it.", action: "Remove section", danger: true})) return;
   if (EC !== at || at.card.sections[id] !== s) return;
