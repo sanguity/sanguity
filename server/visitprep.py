@@ -661,17 +661,18 @@ def check_item(db, pid, uid, f, data=None):
     fu = _id({"id": f.get("followup")})   # (visit-prep 7) an Undo's links: its follow-up, kept while it's this profile's
     if fu is not None and 0 < fu < 2 ** 63 and followups.get(db, pid, fu):
         out["followup"] = fu
-    cf = _id({"id": f.get("carried_from")})   # and the item it was carried from: one this person sees, or one gone since
-    if cf is not None and 0 < cf < 2 ** 63 and _may_carry_from(db, pid, uid, cf):   # (review M3: never another's private item,
-        out["carried_from"] = cf                                                    # nor another profile's)
+    cf = _id({"id": f.get("carried_from")})   # and the item it was carried from, only while this person sees it (review M3, N1)
+    if cf is not None and 0 < cf < 2 ** 63 and _may_carry_from(db, pid, uid, cf):
+        out["carried_from"] = cf
     return out
 
 
 def _may_carry_from(db, pid, uid, iid):
-    """(review M3) Whether an Undo's carried_from may name item iid: an item of this profile this person sees, or no item
-    at all any more (its original removed since). Another person's private item, or another profile's, it may not."""
-    r = db.execute("SELECT profile_id, private_to FROM visit_prep_items WHERE id=?", (iid,)).fetchone()
-    return r is None or (r[0] == pid and (r[1] is None or r[1] == uid))
+    """(review M3, N1) Whether an Undo's carried_from may name item iid: only an item of this profile this person sees
+    (_visible). Anything else is dropped alike, one removed since included, so the reply never tells an id that's gone
+    from one that's another person's Only me item, or another profile's (an Undo whose original went loses the link)."""
+    where, args = _visible(uid)
+    return db.execute(f"SELECT 1 FROM visit_prep_items WHERE id=? AND profile_id=? AND {where}", (iid, pid, *args)).fetchone() is not None
 
 
 def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
