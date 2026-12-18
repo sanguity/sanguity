@@ -19,7 +19,7 @@ Fictional data only.
 
   python3 tests/test_sharing_port.py
 """
-import html.parser, logging, os, re, sqlite3, sys, tempfile, time, unittest
+import contextlib, html.parser, logging, os, re, sqlite3, sys, tempfile, time, unittest
 from datetime import date, timedelta
 from unittest import mock
 
@@ -38,7 +38,7 @@ import starlette.requests   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, config, crypto, db as dbm, main, profiles as prof, records, route_policy, routes_share_links,   # noqa: E402
-                    server_settings, twofactor)
+                    server_settings, settings, twofactor)
 
 CLIENT = None
 H = {"X-Sanguity": "1"}
@@ -238,6 +238,81 @@ def signed_in(username, secret):
     return c
 
 
+def link_and_feed(username, name):
+    """A member's profile (fictional), signed in on the main port, with a share link of its visits and a calendar
+    feed: (the member's client, the profile's id, the link's token, the feed's token)."""
+    db = dbm.connect()
+    uid = accounts.create(db, username, password=PW)[0]
+    pid = prof.create_profile(db, name, owner_id=uid)
+    with dbm.transaction(db):
+        records.store(db, pid, DATA, "dataset")
+    db.close()
+    c = TestClient(main.app)
+    r = c.post("/api/login", json={"username": username, "password": PW}, headers=H)
+    assert r.status_code == 200, r.text
+    r = c.post(f"/api/profiles/{pid}/links", json={"sections": ["visits"]}, headers=H)
+    assert r.status_code == 200, r.text
+    link = r.json()["path"].split("#", 1)[1]
+    r = c.post(f"/api/profiles/{pid}/calendar", json={}, headers=H)
+    assert r.status_code == 200, r.text
+    return c, pid, link, r.json()["path"].split("token=", 1)[1]
+
+
+def in_force(values):
+    """values saved as python -m server.manage config set saves them, then in force after a restart (in-process, as
+    Configured's) that ran healthy."""
+    server_settings.change(values, by="the command line")
+    server_settings.start(say=lambda *a: None)
+    server_settings.promote(say=lambda *a: None)
+
+
+class Address(unittest.TestCase):
+    """(sharing-port 3) On the sharing listener its own address stands in for the public addresses (design 5.4): the
+    host check (#1064) passes its name, an IP address, a name without a dot and the network-only names, and refuses
+    any other, the public addresses' included; the cross-site check takes an Origin equal to it."""
+    @classmethod
+    def setUpClass(cls):
+        cls.owner, cls.pid, cls.link, cls.feed = link_and_feed("pia", "Pia Example (fictional)")
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "host.publicOrigins", ["https://health.example.test"])
+        settings.forget_saved()
+        in_force(SETTINGS)
+
+    @classmethod
+    def tearDownClass(cls):
+        server_settings.reset()
+        with contextlib.closing(dbm.connect()) as db:
+            settings.clear(db, ["host.publicOrigins"], "install")
+        settings.forget_saved()
+
+    def test_the_host_check_takes_the_sharing_address(self):
+        for host in ("share.example.test", "SHARE.example.test.", "share.example.test:8444", "203.0.113.5",
+                     "[2001:db8::5]:8444", "sanguity", "localhost", "box.lan"):
+            r = sharing.get("/api/me", headers={"Host": host})
+            self.assertEqual((r.status_code, r.content), BARE, host)   # past the host check, to the policy's 404
+        for host in ("health.example.test", "rebind.example.net", "share.example.test.rebind.example.net"):
+            with self.subTest(host=host), self.assertLogs("sanguity.security", logging.WARNING) as said:
+                r = sharing.get("/api/me", headers={"Host": host})
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": main.HOST_REFUSED}), host)
+            self.assertIn('"event":"host.refused"', said.output[0])
+        r = sharing.get("/api/me", headers={"Host": "share.example.test", "X-Forwarded-Host": "rebind.example.net"})
+        self.assertEqual(r.status_code, 400, "a forwarded name too, where one reaches the app")
+
+    def test_the_main_port_keeps_the_public_addresses(self):
+        self.assertEqual(plain.get("/api/healthz", headers={"Host": "health.example.test"}).status_code, 204)
+        self.assertEqual(plain.get("/api/healthz", headers={"Host": "share.example.test"}).status_code, 400)
+
+    def test_the_cross_site_check_takes_the_sharing_address(self):
+        def view(host, origin):
+            return sharing.post("/api/share/view", json={"token": self.link}, headers={**H, "Host": host, "Origin": origin})
+        self.assertEqual(view("share.example.test", "https://share.example.test").status_code, 200)
+        self.assertEqual(view("sanguity:8444", "https://share.example.test").status_code, 200, "the address alone")
+        for origin in ("https://health.example.test", "https://elsewhere.example", "https://share.example.test:8444"):
+            with self.subTest(origin=origin):
+                r = view("sanguity:8444", origin)
+                self.assertEqual((r.status_code, r.json()), (403, {"detail": "Request refused (cross-site check)."}))
+
+
 class Configured(unittest.TestCase):
     """(sharing-port 2) With the sharing port's settings saved and in force, and an admin with a second factor signed
     in, the listener's mark still serves only the three SHARING routes: every other route, Settings' own among them,
@@ -373,6 +448,14 @@ class Marked(unittest.TestCase):
                     r = c.request(m, path, headers=H, json={"token": self.link} if m == "POST" else None)
                     self.assertEqual(r.status_code, 404)   # refused (demo's JSON 404, tests/test_demo_mode.py)
                     self.assertNotIn(b"Olive", r.content)
+
+    def test_without_a_sharing_address_a_name_is_refused(self):   # (sharing-port 3) none set: no name is the port's
+        self.assertEqual(server_settings.value("SHARING_ADDRESS"), "")
+        with self.assertLogs("sanguity.security", logging.WARNING):
+            r = sharing.get("/api/me", headers={"Host": "share.example.test"})
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": main.HOST_REFUSED}))
+        for host in ("203.0.113.5", "sanguity", "localhost"):
+            self.same(sharing.get("/api/me", headers={"Host": host}))
 
     def test_unmarked_requests_unchanged(self):
         self.assertEqual(plain.get("/api/healthz").status_code, 204)

@@ -314,6 +314,28 @@ def _foreign_host(request, origins=None):
     return None
 
 
+HOST_REFUSED = "This address isn't one of this server's."
+
+
+def host_refused(request, origins=None, audit=True):
+    """(#1064) The answer to a request sent to a name that is none of this server's (_foreign_host; origins: another
+    list than the one in force), or None to let it through; with audit, the name and path in the security log.
+    (#1339) The sharing listener's Only asks without audit: from the internet any Host comes, and there's no session
+    there to gain."""
+    if not (name := _foreign_host(request, origins)):
+        return None
+    if audit:
+        _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
+    # (#1592) its public address not named: the refused name may be anyone's page
+    return JSONResponse({"detail": HOST_REFUSED}, status_code=400)
+
+
+def sharing_origins():
+    """(#1339) What stands in for the public addresses on the sharing listener: its own address, [""] while none is set
+    (still a list, so every name with a dot but a local one is refused; an empty one would let any name through)."""
+    return [restart_settings.value("SHARING_ADDRESS")]
+
+
 def _audit(event, request=None, user=None, warn=True, **fields):
     """Log a security event. user: an account row (or {"id", "username"}), or None."""
     line = {"at": dbm.now(), "event": event}
@@ -399,17 +421,19 @@ async def guard(request: Request, call_next):
     """CSRF: state-changing API calls must carry X-Sanguity (a custom header, so a cross-site page can't send it
     without a CORS preflight, which this app never grants) and, when the browser says where they came from, come
     from this site. Session cookies are SameSite=Strict too. Before that, every request: sent to one of this server's
-    names (_foreign_host, #1064); the security log gets the name and path, nothing else the request carried. On the
-    sharing listener (#1339) only route_policy.SHARING answers, everything else is the share link's bare 404, logged
-    nowhere. In demo mode (#1176) every /api/ request is counted per address and a render waits for one of two slots
-    (demo_limits); past the count the answer is busy."""
-    if (name := _foreign_host(request)):
-        _audit("host.refused", request, path=request.url.path[:200], host=name[:200])
-        # (#1592) its public address not named: the refused name may be anyone's page
-        return JSONResponse({"detail": "This address isn't one of this server's."}, status_code=400)
+    names (_foreign_host, #1064; on the sharing listener (#1339) its own address in place of the public ones, for the
+    cross-site check too: sharing_origins); the security log gets the name and path, nothing else the request
+    carried. On the sharing listener (#1339) only route_policy.SHARING answers, everything else is the share link's
+    bare 404, logged nowhere. In demo mode (#1176) every /api/ request is counted per address and a render waits for
+    one of two slots (demo_limits); past the count the answer is busy."""
+    mode = route_policy.mode_of(request.scope)
+    # (#1339) on the sharing listener its own address stands in for the public ones, here and in the cross-site check
+    own = sharing_origins() if mode == route_policy.SHARING_MODE else None
+    if (refused := host_refused(request, own)) is not None:
+        return refused
     # (#1176) a mode other than the normal app's (the public demo): what its table doesn't allow is refused here, before
     # the cross-site check, and the refusal gets the API's headers below
-    refused = _policy(request, mode) if (mode := route_policy.mode_of(request.scope)) is not None else None
+    refused = _policy(request, mode) if mode is not None else None
     preview = False
     if mode == "demo" and request.url.path.startswith("/api/"):   # (#1176) the per-address limit, read from demo_limits at each request
         preview = request.scope.get("sanguity.verdict") is route_policy.PREVIEW
@@ -417,7 +441,7 @@ async def guard(request: Request, call_next):
             refused = demo_limits.busy(wait)   # replaces a policy refusal: the address is over its count either way
     if refused is None and request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS"):
         origin = request.headers.get("origin")
-        if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request)):
+        if request.headers.get("x-sanguity") != "1" or (origin and not _same_site(origin, request, own)):
             _audit("csrf.refused", request, path=request.url.path, origin=(origin or "")[:200])
             return JSONResponse({"detail": "Request refused (cross-site check)."}, status_code=403)
     # (#1598) a write to the API is counted while it runs, so an update's freeze waits for it to end (updater.busy); one
@@ -457,16 +481,20 @@ async def guard(request: Request, call_next):
         fields = sorted(request.query_params.keys())[:20] if log.isEnabledFor(TRACE) else None
         log.debug("request %s %s %d %dms%s", request.method, route, resp.status_code, (time.monotonic() - began) * 1000,
                   f" fields={','.join(f[:40].encode('unicode_escape').decode('ascii') for f in fields)}" if fields else "")
-    if request.url.path.startswith("/api/"):
-        # a calendar feed (routes_calendar.py) may be kept by the calendar app itself, never by a shared cache
-        if not resp.headers.get("Cache-Control", "").startswith("private"):
-            resp.headers["Cache-Control"] = "no-store"
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-        resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
-        # an API answer opened directly is downloaded, never rendered (documents say inline themselves)
-        resp.headers.setdefault("Content-Disposition", 'attachment; filename="api.json"')
+    return api_headers(resp) if request.url.path.startswith("/api/") else resp
+
+
+def api_headers(resp):
+    """Every /api/ answer's headers (guard's, and the sharing listener's own refusals, #1339), set on resp: returns it."""
+    # a calendar feed (routes_calendar.py) may be kept by the calendar app itself, never by a shared cache
+    if not resp.headers.get("Cache-Control", "").startswith("private"):
+        resp.headers["Cache-Control"] = "no-store"
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    # an API answer opened directly is downloaded, never rendered (documents say inline themselves)
+    resp.headers.setdefault("Content-Disposition", 'attachment; filename="api.json"')
     return resp
 
 
