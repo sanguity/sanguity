@@ -128,6 +128,9 @@ CYCLE_KEPT = ("Each profile's cycle tracking was kept as it is today, on or off,
               "its cycle records were deleted after the backup was made, the cycle records the backup holds weren't "
               "brought back, and the watch receiver deletes its copy of them when it starts.")
 CYCLE_THEN = "Each profile's cycle tracking is the backup's too, on or off as it was then."
+OFFSITE_PHRASE_THEN = ("The recovery phrase for off-site copies wasn't brought back with the backup: it may be older than "
+                       "the one the copies' key envelope is under now. Make a new one under Settings → Install → Backups → "
+                       "Off-site copies once Sanguity is running.")   # (#156) disaster recovery (backup._ready)
 # (#1005) every install setting: General's, the sync defaults, the backup schedule and how many it keeps
 SETTINGS_KEPT = ("The server's own settings were kept as they are today, not the backup's: those on Settings → Install → General, "
                  "the sync defaults, and the backup schedule and how many backups it keeps; and those that need a restart "
@@ -235,6 +238,8 @@ def _say_access(a, created, aside):
         named = a.get("settings") or []
         print("The server's own settings are the backup's too, as they were then: " + (
             ", ".join(named) + "." if named else "it had none saved, so each is its default (or the environment's)."))
+        if a.get("offsite_phrase"):
+            print(OFFSITE_PHRASE_THEN)
     for pid, name in a.get("back") or ():
         print(f"Profile {pid} ({name}) was deleted after the backup was made and is back, with nobody given access to it: "
               "an admin gives it an owner under Settings → Install → Accounts and sign-in (Profiles without an owner), or with "

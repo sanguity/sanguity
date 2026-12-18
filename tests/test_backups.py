@@ -2462,6 +2462,7 @@ class Backups(unittest.TestCase):
             self.assertEqual(con.execute("SELECT created_by FROM offsite_runs WHERE kind='prune'").fetchone()[0], self.uids["ada"])
             self.assertEqual(meta(con), {**{k: f"today's {k}" for k in sealed}, "offsite.uid": "today's uid"})
             self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+            self.assertNotIn(manage.OFFSITE_PHRASE_THEN, said)
 
             said, con = self.restore_into(os.path.join(TMP, "restored-156-none"), path)   # disaster recovery
             self.assertEqual(copies(con), [("a" * 64, first, "present")])
@@ -2473,6 +2474,25 @@ class Backups(unittest.TestCase):
                 self.assertIn(name, said)
             for value in ["backup's uid", "uid"] + [f"backup's {k}" for k in sealed]:
                 self.assertNotIn(value, said)
+            # (#156, owner Q4 b) but not the backup's id or recovery phrase: this install is another writer to the key
+            # envelope (the writer lease tells it from the old server), and never puts it under an older phrase; the
+            # restore asks for a new one
+            self.assertNotIn("offsite.uid", got)
+            self.assertNotIn("offsite.recovery", got)
+            self.assertIn(manage.OFFSITE_PHRASE_THEN, said)
+            self.assertEqual(manage.OFFSITE_PHRASE_THEN,
+                             "The recovery phrase for off-site copies wasn't brought back with the backup: it may be older "
+                             "than the one the copies' key envelope is under now. Make a new one under Settings → Install → "
+                             "Backups → Off-site copies once Sanguity is running.")
+            db = dbm.connect()   # a backup with no phrase (escrow off): nothing to ask for
+            try:
+                dbm.meta_set(db, "offsite.recovery", None)
+            finally:
+                db.close()
+            path = backup.create(os.path.join(TMP, "backups-156-no-phrase"))
+            said, con = self.restore_into(os.path.join(TMP, "restored-156-no-phrase"), path)
+            self.assertNotIn(manage.OFFSITE_PHRASE_THEN, said)
+            self.assertEqual(set(meta(con)), {"offsite.secret", "offsite.keys", "offsite.hostkey"})
         finally:
             db = dbm.connect()
             try:

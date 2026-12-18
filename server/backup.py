@@ -1142,9 +1142,10 @@ def _ready(path, now_path):
     records aside, its access given to nobody), "stores" ([[profile, connection]]: disconnected sources whose
     store of what they read the restore removes once it has put the files back), "cycle" ([profile]: those whose cycle
     records the backup holds and today's tracking doesn't keep, #964, deleted once the files are back), "settings"
-    ([names]: the install settings taken from the backup, where today's weren't kept, #1005)}."""
+    ([names]: the install settings taken from the backup, where today's weren't kept, #1005), "offsite_phrase" (True:
+    the backup had an off-site recovery phrase, which wasn't brought back, #156)}."""
     out = {"kept": False, "why": "none", "sessions": 0, "back": [], "gone": [], "other": [], "stores": [], "cycle": [],
-           "settings": []}
+           "settings": [], "offsite_phrase": False}
     con = sqlite3.connect(path, isolation_level=None)
     try:
         con.execute("PRAGMA foreign_keys=ON")
@@ -1184,6 +1185,11 @@ def _ready(path, now_path):
                 con.execute(f"DROP TABLE IF EXISTS {KEPT}")
             else:   # (#1005) the install's settings are the backup's: named
                 out["settings"] = _install_settings(con)
+                # (#156) but not its off-site id or recovery phrase: this install is another writer to the key envelope
+                # (the writer lease tells a recovered install from the old server), and never puts it under a phrase
+                # older than the one it's under
+                con.execute("DELETE FROM main.meta WHERE k='offsite.uid'")
+                out["offsite_phrase"] = con.execute("DELETE FROM main.meta WHERE k='offsite.recovery'").rowcount > 0
             out["sessions"] = con.execute("DELETE FROM main.sessions").rowcount   # everyone signs in again
             broken = sorted(set(map(tuple, con.execute("PRAGMA main.foreign_key_check"))) - before)
             if broken:
