@@ -818,6 +818,17 @@ class SharingPort(unittest.TestCase):
             self.assertEqual(ss.sharing_address(v), want, v)
         self.refused({"SHARING_ADDRESS": "http://134744072"}, "The sharing address is an address like https://share.example.org")
 
+    def test_c5_the_schemes_own_port_isnt_kept(self):
+        """(sharing-port 2's review, M2) https's 443 and http's 80 are left out, as a browser's origin and Host header
+        leave them out; any other port is kept, the other scheme's default among them."""
+        for v, want in {"https://share.example.test:443": "https://share.example.test", "http://share.lan:80": "http://share.lan",
+                        "https://share.example.test:0443": "https://share.example.test", "http://[fd00::5]:80": "http://[fd00::5]",
+                        "https://share.example.test:80": "https://share.example.test:80", "http://share.lan:443": "http://share.lan:443",
+                        "https://share.example.test:8443": "https://share.example.test:8443"}.items():
+            self.assertEqual(ss.sharing_address(v), want, v)
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": "HTTPS://Share.Example.Test:443/"}).status_code, 200)
+        self.assertEqual(ss.next_values()["SHARING_ADDRESS"], "https://share.example.test")
+
     def test_e_trusted_proxies_never_every_address(self):
         for v in ("*", "0.0.0.0/0", "::/0", "0.0.0.0/1, 128.0.0.0/1", "10.0.0.1, *"):
             self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies can't be every address")
