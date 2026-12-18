@@ -86,7 +86,7 @@ function supplyDrawerSays(e, row, words) {
 /* (a viewer's) what owners and editors set for it */
 function supplyOwnSays(row) {
   if (!row) return [];
-  return [row.usual_days ? `Usual days' supply: ${row.usual_days} days.` : "", row.usual_qty ? `Usual quantity: ${row.usual_qty.amount} ${row.usual_qty.unit}.` : "",
+  return [row.usual_days ? `Usual days' supply: ${supplyN(row.usual_days, "day", "days")}.` : "", row.usual_qty ? `Usual quantity: ${row.usual_qty.amount} ${row.usual_qty.unit}.` : "",
     row.lead ? `Said to be running low from ${supplyN(row.lead, "day", "days")} before it ends.` : ""].filter(Boolean);
 }
 /* a form's fields as typed, checked for their kind as the server checks it (its bounds stay its own, refused in its
@@ -173,7 +173,7 @@ function supplyPut(pid, key, j) {
 function supplyShown(inDrawer = true) {
   keepFocus(() => {
     document.getElementById("medSupply")?.replaceWith(supplyCard());
-    for (const s of document.querySelectorAll("#medCurrent li.med-row[data-med-key] .sup-cur")) s.textContent = supplyCurrentSays(supplyEst(s.closest("li").dataset.medKey));
+    for (const s of document.querySelectorAll("#medCurrent li.med-row[data-med-key] .sup-cur")) s.replaceChildren(...keepDates(supplyCurrentSays(supplyEst(s.closest("li").dataset.medKey))));
     supplyMark();
   });
   const m = inDrawer && medShown(), sect = m && document.querySelector("#dbody section.sup");
@@ -226,9 +226,9 @@ function supplyCard() {
   if (rows.length) card.append(el("ul", {class: "sup-rows", "aria-label": "Supply"}, rows.map(([m, e]) => {
     const from = supplyFrom(e, supplyRow(m));
     return el("li", {class: "ov-row still sup-row", "data-sup-key": m.key}, el("button", {class: "cell-btn n", ...named(m)}),
-      el("span", {class: "r"}, ...keepDates(supplyRowSays(e)), e.low ? el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"}) : null),
+      el("span", {class: "r"}, ...keepDates(supplyRowSays(e)), ...(e.low ? [" ", el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"})] : [])),
       from ? el("span", {class: "s"}, ...keepDates(from)) : null,
-      e.basis === "none" && write ? el("button", {class: "btn small needs-server", type: "button", text: "Set a usual supply",
+      e.basis === "none" && e.why_none === have.words.no_amount && write ? el("button", {class: "btn small needs-server", type: "button", text: "Set a usual supply",
         "aria-label": `Set a usual supply: ${m.name}`, onclick: () => supplyOpen(m, "usual")}) : null);
   })));
   else if (ended.length) card.append(el("p", {class: "sup-none", text: SUPPLY_NONE}));
@@ -238,8 +238,8 @@ function supplyCard() {
 }
 /* its drawer opened at Supply: the section's heading focused, or (what: "usual") its usual days' field, once drawn */
 function supplyOpen(m, what = null) {
-  supplyWant = {key: m.key, what};
-  openMedication(m);   // (asks first where words are typed in the drawer: drawer.js drawerHeld)
+  const go = () => { supplyWant = {key: m.key, what}; openMedication(m); };
+  if (!drawerHeld(go, [])) go();   // asked first where words are typed in the drawer: wanted only once it opens (review M1)
 }
 function supplyFocusIn(sect, what) {
   const x = what === "usual" ? sect.querySelector("input[name=usual_days]") : sect.querySelector(".sect");
@@ -265,17 +265,20 @@ function supplyPart(m) {
     return [sect];
   }
   const row = supplyRow(m), write = canEdit(), msg = el("p", {class: "hint edit-msg", role: "status"});
+  const held = {row, off: !!e.off};   // what this section sends from: as drawn, moved on by its own saves (drawerKeep leaves a section alone while another form holds words)
   sect.append(...supplyDrawerSays(e, row, have.words).map((t, i) => el("p", {class: i ? "hint" : "sup-now"}, ...keepDates(t),
-    !i && e.low ? el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"}) : null)));
+    ...(!i && e.low ? [" ", el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"})] : []))));
   if (!write) sect.append(...supplyOwnSays(row).map(t => el("p", {class: "hint", text: t})));
   const counts = (row?.counts || []).map((c, i) => [c, i]).reverse();   // (i: its place, oldest first, as the DELETE names it)
   if (counts.length) sect.append(el("ul", {class: "sup-counts", "aria-label": "Counts noted"}, counts.map(([c, i]) => el("li", {"data-count": i},
     el("span", {}, ...keepDates(supplyCountSays(c))),
     write ? el("button", {class: "btn small needs-server", type: "button", text: "Remove", "aria-label": `Remove the count of ${supplyCountSays(c)}`,
       onclick: () => supplyRemove(m, row, c, i, msg)}) : null))));
-  if (write) sect.append(supplyUsualForm(m, row, have.lead), supplyCountForm(m, e, row),
+  if (write) sect.append(supplyUsualForm(m, held, have.lead), supplyCountForm(m, e, held),
     el("div", {class: "btns"}, el("button", {class: "toggle needs-server", type: "button", text: "Don't count this medication", "aria-pressed": !!e.off,
-      onclick: () => supplySend(m, {method: "PUT"}, {...supplyOwn(row), off: !e.off, was: row ? row.rev : ""}, msg, e.off ? "Counted again." : "Not counted now.")})));
+      onclick: ev => { const b = ev.currentTarget;
+        supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), off: !held.off, was: held.row ? held.row.rev : ""}, msg, held.off ? "Counted again." : "Not counted now.", held)
+          .then(j => { if (j) b.setAttribute("aria-pressed", String(held.off)); }); }})));
   sect.append(el("p", {class: "hint", text: SUPPLY_FOOT}), msg);
   if (supplyWant?.key === m.key) { const what = supplyWant.what; supplyWant = null; requestAnimationFrame(() => supplyFocusIn(sect, what)); }
   return [sect];
@@ -297,8 +300,8 @@ function supplySubmit(form, kind, fields, msg, send) {
   };
   return form;
 }
-function supplyUsualForm(m, row, lead) {
-  const msg = el("p", {class: "hint edit-msg", role: "status", id: "sup-usual-msg-" + uidNext()}), f = {};
+function supplyUsualForm(m, held, lead) {
+  const row = held.row, msg = el("p", {class: "hint edit-msg", role: "status", id: "sup-usual-msg-" + uidNext()}), f = {};
   const [days, d] = supplyField("usual_days", "Usual days' supply, when a fill doesn't say", row?.usual_days, msg, {inputmode: "numeric"});
   const [amt, a] = supplyField("qty_amount", "Or a usual quantity", row?.usual_qty?.amount, msg);
   const [unit, u] = supplyField("qty_unit", "Unit", row?.usual_qty?.unit, msg, {inputmode: "text", size: 9, maxlength: 40});
@@ -307,17 +310,17 @@ function supplyUsualForm(m, row, lead) {
   return supplySubmit(el("form", {class: "jform sup-usual", novalidate: true}, days, el("div", {class: "sup-qty"}, amt, unit), own,
     el("p", {class: "hint", text: `Empty: the profile's ${supplyN(lead, "day", "days")} (Profile → Dashboard → Medications).`}),
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: "Save"})), msg), "usual", f, msg,
-    body => supplySend(m, {method: "PUT"}, {...supplyOwn(row), ...body, was: row ? row.rev : ""}, msg, "Supply settings saved."));
+    body => supplySend(m, {method: "PUT"}, {...supplyOwn(held.row), ...body, was: held.row ? held.row.rev : ""}, msg, "Supply settings saved.", held));
 }
-function supplyCountForm(m, e, row) {
-  const msg = el("p", {class: "hint edit-msg", role: "status", id: "sup-count-msg-" + uidNext()});
+function supplyCountForm(m, e, held) {
+  const row = held.row, msg = el("p", {class: "hint edit-msg", role: "status", id: "sup-count-msg-" + uidNext()});
   const [amt, a] = supplyField("amount", "Left today, as counted", null, msg);
   // its unit as the last count said it, else the count's own (the schedule's and the fills'), else the usual quantity's
   const [unit, u] = supplyField("unit", "Unit", row?.counts?.at(-1)?.unit || (e.unit ? SUPPLY_UNITS[e.unit]?.[1] || e.unit : row?.usual_qty?.unit), msg,
     {inputmode: "text", size: 9, maxlength: 40});
   return supplySubmit(el("form", {class: "jform sup-count", novalidate: true}, el("div", {class: "sup-qty"}, amt, unit),
     el("div", {class: "btns"}, el("button", {class: "btn needs-server", type: "submit", text: "Save count"})), msg), "count", {amount: a, unit: u}, msg,
-    body => supplySend(m, {method: "POST", path: "/counts"}, {...body, day: zToday()}, msg, "Count saved."));
+    body => supplySend(m, {method: "POST", path: "/counts"}, {...body, day: zToday()}, msg, "Count saved.", held));
 }
 /* one change at a time from where it's sent: a form (drawer.js drawerBusy), or the section's own line (the toggle, a
    Remove) marked the same way. -> a function that frees it, or null with one on its way */
@@ -331,8 +334,9 @@ function supplyBusy(msg) {
    (supplyPut), what was done said in msg, and the drawer drawn again in place if it still shows this medication
    (drawerSaved: that form forgotten, no other; drawerKeep leaves it be while another form holds words); refused, the
    server's words in msg and nothing typed lost (the form isn't drawn again); a 409 offers Load it again (followups.js
-   staleSaid) */
-async function supplySend(m, how, body, msg, said) {
+   staleSaid). held: the section's own {row, off}, moved on by the reply, so the next save from a form still holding
+   words sends the row's revision as it is now (review I1) */
+async function supplySend(m, how, body, msg, said, held = null) {
   const free = supplyBusy(msg), at = drawerNow(), pid = PROFILE.id;
   if (!free) return null;
   sayIn(msg, "Saving…");
@@ -343,10 +347,17 @@ async function supplySend(m, how, body, msg, said) {
   if (!r.ok) {
     const s = typeof j?.detail === "string" ? j.detail : `Couldn't save the supply (${r.status}).`;
     if (r.status === 409) staleSaid(msg, s, () => { const now = MEDS.find(x => x.key === m.key); if (now) openMedication(now); else closeDrawer(); });
-    else sayIn(msg, s, true);
+    else {
+      sayIn(msg, s, true);
+      // (review M4) the server's words for one field: that field marked and focused, as the page's own check does
+      const k = Object.keys(SUPPLY_SAYS).find(x => SUPPLY_SAYS[x] === s), f = msg.closest("form");
+      const i = f && k && f.querySelector(k === "usual_qty" ? "[name=qty_amount]" : k === "unit" ? "[name=unit], [name=qty_unit]" : `[name=${k}]`);
+      if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); }
+    }
     return null;
   }
   supplyPut(pid, m.key, j);
+  if (held) { held.row = (Array.isArray(j.supply) ? j.supply : []).find(r => r.med === m.key) || held.row; held.off = !!j.estimate?.off; }
   sayIn(msg, said || "");
   if (drawerSaved(msg, at)) medAgain(MEDS.find(x => x.key === m.key));
   return j;

@@ -12503,7 +12503,7 @@ def supply_check(browser, base, cookies, check):
           h2: c.querySelector('h2')?.textContent, after: c.previousElementSibling?.id, side: c.parentElement?.classList.contains('med-side-top'),
           hints: [...c.querySelectorAll(':scope > p.hint')].map(p => p.textContent), none: c.querySelector(':scope > p.sup-none')?.textContent || null,
           rows: [...c.querySelectorAll('li.sup-row')].map(li => ({key: li.dataset.supKey, name: li.querySelector('.n').textContent,
-            r: [...li.querySelector('.r').childNodes].filter(n => !n.classList?.contains('badge')).map(n => n.textContent).join(''),
+            r: [...li.querySelector('.r').childNodes].filter(n => !n.classList?.contains('badge')).map(n => n.textContent).join('').trim(), rtext: li.querySelector('.r').textContent,
             pill: li.querySelector('.r .badge')?.textContent || null, s: li.querySelector('.s')?.textContent || null,
             set: li.querySelector('button.btn')?.textContent || null})),
           badges: c.querySelectorAll('.badge').length, off: c.querySelector('details.sup-off > summary')?.textContent || null,
@@ -12583,15 +12583,24 @@ def supply_check(browser, base, cookies, check):
         name = js("k => MEDS.find(m => m.key === k).name", MED)
         c = card()
         mine = next((r for r in c["rows"] if r["key"] == MED), None)
-        check("Supply (#1667, refill 5): a medication of its own with no fill is listed “not counted: no fill in the records”, with Set a "
-              "usual supply for its owner",
-              mine == {"key": MED, "name": name, "r": "not counted: no fill in the records", "pill": None, "s": None, "set": "Set a usual supply"}
+        check("Supply (#1667, refill 5): a medication of its own with no fill is listed “not counted: no fill in the records”, with no Set a "
+              "usual supply (with no fill, a usual supply counts nothing, supply.py)",
+              mine == {"key": MED, "name": name, "r": "not counted: no fill in the records", "rtext": "not counted: no fill in the records", "pill": None, "s": None, "set": None}
+              and f"Set a usual supply: {name}" not in c["buttons"], c)
+        # (review I2) Set a usual supply where the fills give no days' supply or quantity: that reason put in on the page (the demo
+        # has no such fill), put back after
+        js("k => { SUPPLY.est[k] = {...SUPPLY.est[k], why_none: SUPPLY.words.no_amount}; supplyShown(false); }", MED)
+        c = card()
+        mine = next((r for r in c["rows"] if r["key"] == MED), None)
+        check("Supply (#1667, refill 5): where the fills give no days' supply or quantity, its row offers Set a usual supply to its owner",
+              mine and mine["r"] == "not counted: the fills don't give a days' supply or quantity" and mine["set"] == "Set a usual supply"
               and f"Set a usual supply: {name}" in c["buttons"], c)
         pg.focus(f"#medSupply li.sup-row[data-sup-key='{MED}'] button.btn")
         pg.keyboard.press("Enter")
         pg.wait_for_selector(f"{SECT}[data-med='{MED}'][data-state=ready]", timeout=10000)
         pg.wait_for_function("document.activeElement?.name === 'usual_days'", timeout=5000)
         check("Supply (#1667, refill 5): Set a usual supply opens its drawer with focus on the usual days' supply field", True)
+        js("k => { SUPPLY.est[k] = {...SUPPLY.est[k], why_none: SUPPLY.words.no_fill}; closeDrawer({force: true}); supplyShown(false); }", MED)
         # 3. a count, refused then saved, from the drawer by the keyboard
         drawer()
         pg.focus(f"{SECT} input[name=lead]")
@@ -12629,7 +12638,7 @@ def supply_check(browser, base, cookies, check):
         check("Supply (#1667, refill 5): 9 tablets noted with Save count, by the keyboard: one POST of today's count, the section saying "
               "how long it runs, with the Running low pill in words, focus on Save count still",
               btn == "Save count" and unit == "" and writes() == [["POST", "/api/profiles/1/medications/supply/counts", {"med": MED, "amount": 9, "unit": "tablets", "day": today}]]
-              and isinstance(n, int) and n >= 3 and sec["now"] == f"Counted to {END}, about {n} days from today.Running low" and sec["pill"] == "Running low"
+              and isinstance(n, int) and n >= 3 and sec["now"] == f"Counted to {END}, about {n} days from today. Running low" and sec["pill"] == "Running low"
               and js("document.activeElement.textContent") == "Save count" and f"9 tablets left on {D}" in sec["counts"],
               [btn, writes(), e, sec, js("document.activeElement.outerHTML.slice(0, 120)")])
         # 4. the card and the Current row
@@ -12638,8 +12647,18 @@ def supply_check(browser, base, cookies, check):
         check("Supply (#1667, refill 5): the card lists it first, running low, its days and end in words, the pill in words, its count "
               "noted under it; its Current row says its days left",
               c["rows"] and c["rows"][0]["key"] == MED and c["rows"][0]["r"] == f"about {n} days left · to {END}" and c["rows"][0]["pill"] == "Running low"
+              and c["rows"][0]["rtext"] == f"about {n} days left · to {END} Running low"
               and c["rows"][0]["s"] == f"from the count of 9 tablets noted on {D}, by the schedule and the doses logged" and cw.get(MED) == f" · about {n} days left",
               [c, cw])
+        # (review M2, Ruling 7) a Current row's date kept whole: a count that ran out 2 days ago, put in on the page, drawn by the tab
+        # and again as the count comes (supplyShown); put back after
+        cur_dates = js("""k => { const was = SUPPLY.est[k], at = () => { const s = document.querySelector(`#medCurrent li.med-row[data-med-key="${k}"] .sup-cur`);
+            return [s?.textContent, s?.querySelectorAll('span.nw').length]; };
+          SUPPLY.est[k] = {...was, days_left: -2, end: isoDay(dayTs(zToday()) - 2 * DAY)};
+          renderAll(); const drawn = at(); supplyShown(false); const again = at();
+          SUPPLY.est[k] = was; renderAll(); return [drawn, again]; }""", MED)
+        check("Supply (#1667, refill 5): a Current row's “counted to” date is kept whole on one line (keepDates), as drawn and as the count comes",
+              cur_dates[0] == cur_dates[1] and (cur_dates[0][0] or "").startswith(" · counted to ") and cur_dates[0][1] == 1, cur_dates)
         # axe on the card with its pill and on the drawer's section: 1400 and 375 px, light and dark
         for w, h in ((1400, 900), (375, 800)):
             pg.set_viewport_size({"width": w, "height": h})
@@ -12720,7 +12739,17 @@ def supply_check(browser, base, cookies, check):
           return [i.value, i.getAttribute('aria-invalid'), document.activeElement === i, i.form.querySelector('.edit-msg').textContent]; }}""")
         check("Supply (#1667, refill 5): a usual days' supply in words, refused on the page in the server's words, kept, marked and focused",
               bad == ["abc", "true", True, "Give the usual days' supply as a whole number from 1 to 400."] and writes() == [], [bad, writes()])
+        # (review M4) a number the page takes and the server refuses (days before: 1 to 60): its words by that field, marked and focused
         pg.fill(f"{SECT} input[name=usual_days]", "45")
+        pg.fill(f"{SECT} input[name=lead]", "61")
+        with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000) as rsp:
+            pg.click(f"{SECT} form.sup-usual button[type=submit]")
+        pg.wait_for_timeout(200)
+        far = js(f"""() => {{ const i = document.querySelector('{SECT} input[name=lead]');
+          return [i.value, i.getAttribute('aria-invalid'), document.activeElement === i, i.form.querySelector('.edit-msg').textContent]; }}""")
+        check("Supply (#1667, refill 5): days before of 61, refused by the server in its words: the field kept, marked and focused",
+              rsp.value.status == 400 and far == ["61", "true", True, rsp.value.json().get("detail")], [rsp.value.status, far])
+        reqs.clear()
         pg.fill(f"{SECT} input[name=lead]", "2")
         with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000):
             pg.click(f"{SECT} form.sup-usual button[type=submit]")
@@ -12767,6 +12796,31 @@ def supply_check(browser, base, cookies, check):
               "footer “1 not counted (turned off)”; again, counted again",
               [w[2]["off"] for w in writes()] == [True, False] and foot == "1 not counted (turned off)" and js(f"document.querySelector('{SECT} .toggle').getAttribute('aria-pressed')") == "false",
               [writes(), foot])
+        # 9b. (review I1) one form's words held while the other saves: days before typed, a count saved, then Save: the row's
+        # revision as the count left it, so no “Someone changed this”; the count it made taken away after
+        reqs.clear()
+        pg.fill(f"{SECT} input[name=lead]", "3")
+        pg.fill(f"{SECT} input[name=amount]", "30")
+        with pg.expect_response(lambda r: "/medications/supply/counts" in r.url and r.request.method == "POST", timeout=10000) as rsp1:
+            pg.click(f"{SECT} form.sup-count button[type=submit]")
+        pg.wait_for_function(f"document.querySelector('{SECT} form.sup-count .edit-msg').textContent.includes('Count saved.')", timeout=10000)
+        with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000) as rsp2:
+            pg.click(f"{SECT} form.sup-usual button[type=submit]")
+        pg.wait_for_timeout(300)
+        both = [rsp1.value.status, rsp2.value.status, [w[0] for w in writes()], js(f"document.querySelector('{SECT}').textContent.includes('Someone changed')")]
+        check("Supply (#1667, refill 5): days before typed and held while a count is saved, then Save: one PUT, taken (200), "
+              "nothing said of someone else's change",
+              both == [201, 200, ["POST", "PUT"], False] and writes()[1][2]["was"] == rsp1.value.json()["supply"][0]["rev"], [both, writes()])
+        row = js(ROW, MED)
+        js(send, ["", "PUT", {**{k: row[k] for k in ("usual_days", "usual_qty", "remind", "off")}, "med": MED, "lead": 2, "was": row["rev"]}])
+        row = js(ROW, MED)
+        i30 = next(k for k, x in enumerate(row["counts"]) if x["amount"] == 30)
+        js(send, [f"/counts/{i30}", "DELETE", {"med": MED, "was": js(f"() => fetch('api/profiles/1/data').then(r => r.json()).then(d => d.supply.find(r => r.med === '{MED}').rev)")}])
+        js("closeDrawer({force: true})")
+        pg.goto("about:blank")
+        pg.goto(base + "/?profile=1#medications")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && typeof SUPPLY !== 'undefined' && SUPPLY", timeout=20000)
+        drawer()
         # 10. the guard: words typed in the drawer aren't lost unasked
         pg.fill(f"{SECT} input[name=amount]", "9")
         pg.focus(f"{SECT} input[name=amount]")
@@ -12775,6 +12829,12 @@ def supply_check(browser, base, cookies, check):
         asked = answer_ask(pg, yes=False)
         kept = js(f"""() => {{ const i = document.querySelector('{SECT} input[name=amount]');
           return [document.getElementById('drawer').dataset.med, i?.value, document.activeElement.closest('li.med-row')?.dataset.medKey]; }}""")
+        # (review M1) its card row pressed while the words are held, Keep editing: nothing left wanting focus for later
+        pg.click(f"#medSupply li.sup-row[data-sup-key='{MED}'] .cell-btn")
+        asked2 = answer_ask(pg, yes=False)
+        check("Supply (#1667, refill 5): the card's row pressed while a count is typed, Keep editing: asked, the words kept, nothing waiting "
+              "to take focus when the drawer is drawn next", asked2[0] == "Discard your changes?" and js("supplyWant") is None
+              and js(f"document.querySelector('{SECT} input[name=amount]')?.value") == "9", [asked2, js("supplyWant")])
         pg.keyboard.press("Escape")
         gone = answer_ask(pg, yes=True)
         check("Supply (#1667, refill 5): a count typed and not saved, another medication opened: “Discard your changes?”; Keep editing "
@@ -12875,7 +12935,7 @@ def supply_check(browser, base, cookies, check):
         # 14. no words of advice
         check("Supply (#1667, refill 5): no words of advice on the card, the drawer's section or the Overview's line (the deny list)",
               len(words) >= 4 and not [w for w in words if BAD.search(w or "")], [w for w in words if BAD.search(w or "")])
-    except Exception as ex:
+    except Exception as ex:   # weakened: a failure anywhere is one failed check, with its reason
         check("Supply (#1667, refill 5): the check ran to its end", False, repr(ex)[:600])
     finally:
         rid = None
@@ -12886,7 +12946,7 @@ def supply_check(browser, base, cookies, check):
                 js(msend, [f"reminders/{made['rem']}", "DELETE", None])
             if made["own"]:
                 js(msend, [f"own/{made['own']}", "DELETE", None])
-        except Exception as ex:
+        except Exception as ex:   # weakened: tidy-up only; the check's verdict is already given
             print(f"  supply_check: couldn't tidy up: {ex}")
         for c in (vctx, ctx):
             if c:

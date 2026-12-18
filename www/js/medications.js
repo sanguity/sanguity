@@ -209,7 +209,7 @@ function renderMedications() {
         r: [`${medStarts(m)} · `, ...(f ? ["last fill", el("span", {class: "vh", text: " " + fmtD(f.ts)}), f.supply ? ` for ${f.supply} days` : ""]
           : [m.own ? "no fill" : "no fill in the records"]),   // (your own: no records)
           // (refill 5, #1667) " · about 5 days left", from the same count as the Supply card (supply.js supplyShown puts it in when the count comes)
-          el("span", {class: "sup-cur", text: supplyCurrentSays(supplyEst(m.key))})],
+          el("span", {class: "sup-cur"}, ...keepDates(supplyCurrentSays(supplyEst(m.key))))],
         costs: f && costs && medClaims(m).length ? el("a", {href: "#costs-claims", class: "med-costs", onclick: ev => medOnCosts(m, ev),
           onauxclick: ev => ev.button === 1 && medOnCosts(m, ev)}, "Its claims on Costs") : null,
         sched: sched === "None" ? "" : sched};

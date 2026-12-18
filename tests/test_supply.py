@@ -1015,9 +1015,9 @@ class PageWords(unittest.TestCase):
             ["Not counted: no fill in the records."],
             ["Not counted: you chose not to count this one."]])
         self.assertEqual(self.js("[supplyOwnSays({usual_days: 30, usual_qty: {amount: 60, unit: 'tablets'}, lead: 10}), supplyOwnSays(null),"
-                                 " supplyCountSays({day: '2026-12-10', amount: 12.5, unit: 'ml'})]"),
+                                 " supplyCountSays({day: '2026-12-10', amount: 12.5, unit: 'ml'}), supplyOwnSays({usual_days: 1, lead: 1})]"),
                          [["Usual days' supply: 30 days.", "Usual quantity: 60 tablets.", "Said to be running low from 10 days before it ends."], [],
-                          "12.5 ml left on D2026-12-10"])
+                          "12.5 ml left on D2026-12-10", ["Usual days' supply: 1 day.", "Said to be running low from 1 day before it ends."]])   # (review M3: "1 days")
 
     def test_a_forms_numbers_checked_in_the_servers_words(self):
         S = med_supply.SAYS
