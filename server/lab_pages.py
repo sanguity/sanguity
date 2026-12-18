@@ -5,7 +5,7 @@ labs it's about: LOINC codes, whose names and spellings come from lab-aliases.js
 table, or lab-aliases.json's names for labs it has no code for, and "aka" spellings for a test neither file names.
 index() turns it into what the records page reads (GET /api/lab-test-pages, routes_manual.py): {"pages": [{url,
 title, site}], "codes": {LOINC code: page}, "names": {lower-case name: page}}; the page links a series by its code
-first, then by its name (www/js/explain.js). A lab with no page has no link.
+alone when it has one, else by its name (www/js/explain.js, #1951). A lab with no page has no link.
 
 Nothing is looked up at run time: the server contacts nothing (no outside connection, #59). A link is the page's own
 address and nothing else, so no value, date or anything about the person can leave with it: check() refuses an

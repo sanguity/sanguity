@@ -722,5 +722,86 @@ class PageWords(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(ROOT, "www", "js", "test-pages.js")))
 
 
+# (#1951) a fictional file with three entries keyed as the shipped ones are: blood glucose, blood potassium and a random
+# urine potassium, each by its LOINC code, so the page's matcher meets a blood lab's text where it could pick it up wrongly
+FIND = {**GOOD, "labs": [
+    {"labs": [code], "measures": f"{what} is in the body. This test measures it in {where}.", "why": "It's part of a panel.",
+     "source": "medlineplus", "checked": ["https://medlineplus.gov/lab-tests/"], "reviewed": False}
+    for code, what, where in (("2345-7", "Glucose", "blood"), ("2823-3", "Potassium", "blood"),
+                              ("2828-2", "Potassium", "urine"))]}
+
+
+class PageFinds(unittest.TestCase):
+    """(#1951) The page's matcher (www/js/explain.js explainFind, run in node with the series it would have): a series
+    with a LOINC code is found by that code alone, and a name whose last "(…)" names a specimen (urine, UA, CSF) is
+    never read as the lab without it, so a urine test never shows a blood test's text or page."""
+    maxDiff = None
+
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as t:
+            path = os.path.join(t, "explanations.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(FIND, f)
+            was = explanations.EXPLANATIONS_FILE
+            try:
+                explanations.EXPLANATIONS_FILE = path
+                explanations.load.cache_clear(), explanations.index.cache_clear()
+                cls.fix = explanations.index()
+            finally:
+                explanations.EXPLANATIONS_FILE = was
+                explanations.load.cache_clear(), explanations.index.cache_clear()
+        cls.real, cls.pages = explanations.index(), lab_pages.index()
+
+    def found(self, series, names):
+        """{name: [the fictional file's entry, the shipped file's entry, the page's address]} as the page finds them,
+        with SERIES holding these series"""
+        from pagejs import page_js
+        pre = (f"var SERIES = {json.dumps(series)}, FIX = {json.dumps(self.fix)}, REAL = {json.dumps(self.real)},"
+               f" PAGES = {json.dumps(self.pages)};")
+        return page_js(f"(TEST_PAGES = PAGES, Object.fromEntries({json.dumps(names)}.map(n => [n,"
+                       " [explainFind(FIX, n), explainFind(REAL, n), testPage(n)?.url ?? null]])))", ["explain.js"], pre)
+
+    def test_a_urine_lab_finds_no_blood_labs_text_or_page(self):
+        series = [{"name": "Glucose (UA)", "loinc": "2350-7"}, {"name": "GLUCOSE (UA)", "key": "loinc:2350-7|mg/dL"},
+                  {"name": "Glucose", "loinc": "2350-7"}, {"name": "Potassium (urine)", "unit": "mmol/L"},
+                  {"name": "Sodium (Urine, random)"}, {"name": "Creatinine (24 hr urine)"}, {"name": "Glucose (CSF)"},
+                  {"name": "Potassium (stool)"}, {"name": "Glucose (pleural fluid)"}, {"name": "Creatinine (24 hr)"},
+                  {"name": "Sodium (U)"}, {"name": "Potassium (Ur)"}, {"name": "Glucose ( UA )"}]
+        got = self.found(series, [s["name"] for s in series] + ["Glucose (Urine)"])   # (the last in no series: a drawer's row)
+        self.assertEqual({n: v for n, v in got.items() if v != [None, None, None]}, {})
+
+    def test_a_lab_is_found_by_its_own_code_or_its_name(self):
+        fix, real, pages = self.fix["codes"], self.real["codes"], self.pages
+        page = lambda c: pages["pages"][pages["codes"][c]]["url"]   # noqa: E731
+        series = [{"name": "Potassium (urine)", "loinc": "2828-2"},          # its own entry (urine), and no page has it
+                  {"name": "Glucose, Blood (mmol/L)", "loinc": "2345-7"},    # its own entry and page, by its code
+                  {"name": "A lab", "key": "loinc:2823-3|mmol/L"},           # the code alone, from the key
+                  {"name": "Glucose (fasting)"},                              # no code, and fasting is no specimen: glucose
+                  {"name": "ALT (U/L)"}, {"name": "Sodium (external)"},       # no code, a unit or a source in the brackets
+                  {"name": "Hemoglobin", "loinc": "HGB"},                     # a code that isn't LOINC's: the name
+                  {"name": "Potassium (watch)", "watch": True}]               # a watch's measure: none (as before)
+        got = self.found(series, [s["name"] for s in series] + ["Creatinine"])   # (in no series: the name)
+        self.assertEqual(got, {
+            "Potassium (urine)": [fix["2828-2"], None, None],
+            "Glucose, Blood (mmol/L)": [fix["2345-7"], None, page("2345-7")],
+            "A lab": [fix["2823-3"], None, page("2823-3")],
+            "Glucose (fasting)": [fix["2345-7"], None, page("2345-7")],
+            "ALT (U/L)": [None, real["1742-6"], page("1742-6")],
+            "Sodium (external)": [None, real["2951-2"], page("2951-2")],
+            "Hemoglobin": [None, real["718-7"], page("718-7")],
+            "Potassium (watch)": [None, None, None],
+            "Creatinine": [None, real["2160-0"], page("2160-0")]})
+
+    def test_a_code_with_no_entry_never_belongs_to_an_entrys_lab(self):
+        # the page decides by a series' code alone because a code lab_keys knows, with no entry of its own, is never
+        # another code of an entry's lab (lab-aliases.json and the presets' labs give each lab one code): none of its
+        # spellings finds an entry. Were one to, that series would lose its entry to the code rule
+        codes = set(common._by_loinc()) | {c for c in presets.load().get("labs") or {} if c != "_about"}
+        for ix in (self.real, self.pages, self.fix):
+            self.assertEqual([(c, s) for c in sorted(codes - set(ix["codes"])) for s in lab_keys.spellings(c)[1]
+                              if s in ix["names"]], [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

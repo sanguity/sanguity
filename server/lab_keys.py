@@ -1,7 +1,8 @@
 """One place where a lab is keyed (#1520, from lab_pages.py, #163): a LOINC code with a correct check digit, else a
 name in lab-aliases.json. "What is this test?" links (lab_pages.py, lab-test-pages.json) and explanations
 (explanations.py, explanations.json) both key their entries here, so a series finds its link and its explanation the
-same way: by its code first, then by any of its spellings.
+same way: by its code alone when it has one, else by any of its spellings. A lab has one code, so a code with no
+entry is another test's, and its series' name, a blood test's perhaps, is never read (www/js/explain.js, #1951).
 
 spellings(lab) gives a lab's name and lower-case spellings from lab-aliases.json or condition-presets.json's labs
 table. Keys is the one duplicate check a file's entries go through: each lab on one entry only, a known name listed by

@@ -4,8 +4,8 @@
    measures, why it's commonly done, the entry's credit, whether a clinician has reviewed it, and Read more, the lab's
    page from lab-test-pages.json (GET lab-test-pages, server/lab_pages.py) where it has one. A lab with a page and no
    entry keeps the link to its page; a lab with neither has nothing. Both are read once; a lab is matched by its
-   series' LOINC code, else its name in the records (never by a name the person gave it), and a watch's measures have
-   none.
+   series' LOINC code alone when it has one, else its name in the records (never by a name the person gave it, nor a
+   urine test's name read as the blood test's, #1951), and a watch's measures have none.
 
    The popover is the same for everyone and never holds a result: it is built from the explanations index, the pages'
    table and the lab's shown name alone, no value, flag, range, date, unit or count from the records. One popover for
@@ -29,16 +29,33 @@ function explainLoad() {
   const get = path => api(path).then(r => r.ok ? r.json() : null).catch(() => null);
   return EXPLAIN_P = EXPLAIN_P || Promise.all([get("explanations").then(d => { EXPLAIN = d; }), get("lab-test-pages").then(d => { TEST_PAGES = d; })]).then(() => {});
 }
-/* which of an index's entries is a lab's, by its name in the records (and its series' code), or null: a watch's
-   measures have none. The index's own keys alone, so a lab named "constructor" finds nothing */
+/* (#1951) the words that make a name's last "(…)" name a specimen that isn't blood ("Glucose (UA)", "Potassium
+   (urine)"): the name without them would be the blood test's. Urine (and urinalysis's UA, Ur), spinal fluid, stool,
+   the other body fluids, and a 24-hour or timed collection; "U" too, as the whole of it ("Sodium (U)") */
+const EXPLAIN_SPECIMENS = new Set(["urine", "urinary", "urinalysis", "ua", "ur", "csf", "cerebrospinal", "spinal",
+  "stool", "stools", "feces", "faeces", "fecal", "faecal", "fluid", "fluids", "pleural", "peritoneal", "ascitic", "ascites",
+  "synovial", "pericardial", "amniotic", "dialysate", "drain", "lavage", "bal", "vitreous", "gastric", "bile", "saliva",
+  "salivary", "sweat", "sputum", "semen", "seminal", "breath", "tissue", "swab", "timed", "24h", "24hr", "24hrs", "24hour",
+  "24hours"]);
+const explainSpecimen = q => {
+  const w = q.split(/[^a-z0-9]+/).filter(Boolean);
+  return w.join(" ") === "u" || w.some((x, i) => EXPLAIN_SPECIMENS.has(x) || x === "24" && EXPLAIN_SPECIMENS.has("24" + w[i + 1]));
+};
+/* which of an index's entries is a lab's, or null: by its series' LOINC code alone when it has one (a code with no
+   entry is another test's, as urine glucose's 2350-7 is, #1951), else by its name in the records, then that name
+   without its last "(…)" ("Glucose, Blood (mmol/L)") unless the "(…)" names a specimen. A watch's measures have none.
+   The index's own keys alone, so a lab named "constructor" finds nothing */
 function explainFind(ix, name) {
   if (!ix || !name) return null;
   const s = SERIES.find(x => x.name === name);
   if (s && s.watch) return null;
-  const code = s ? String(s.loinc || (/^loinc:([\w-]+)/.exec(s.key || "") || [])[1] || "") : "";
-  const low = String(name).trim().toLowerCase(), bare = low.replace(/\s*\([^()]*\)$/, "");   // "Glucose, Blood (mmol/L)"
   const own = (o, k) => o && Object.hasOwn(o, k) ? o[k] : null;
-  return [own(ix.codes, code), own(ix.names, low), own(ix.names, bare)].find(i => i != null) ?? null;
+  const code = s ? String(s.loinc || (/^loinc:([\w-]+)/.exec(s.key || "") || [])[1] || "").trim() : "";
+  if (/^\d{1,7}-\d$/.test(code)) return own(ix.codes, code);
+  const low = String(name).trim().toLowerCase(), cut = low.endsWith(")") ? low.lastIndexOf("(") : -1;
+  const q = cut < 0 ? null : low.slice(cut + 1, -1);
+  const bare = q == null || q.includes(")") || explainSpecimen(q) ? null : low.slice(0, cut).trimEnd();
+  return own(ix.names, low) ?? (bare == null ? null : own(ix.names, bare));
 }
 /* the page for a lab, or null */
 function testPage(name) {
