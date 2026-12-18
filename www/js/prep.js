@@ -11,8 +11,9 @@
    appointment"); and what may be pulled in since the last visit, ticked from a list (visit-prep 6: GET …/candidates,
    read only as it opens); and after the visit (visit-prep 7): Up next's after row, and the after view with each
    question ticked asked or not, its answer, a follow-up made from it, the visit matched, what wasn't asked carried,
-   and done. Plain script, loaded by index.html after requests.js and by sharing.html before summary.js;
-   all files share one global scope. */
+   and done; and an appointment no longer in the records (visit-prep 7b): Up next's row while its day hasn't come, and
+   its view with Move to another appointment, Keep as it is and Remove. Plain script, loaded by index.html after
+   requests.js and by sharing.html before summary.js; all files share one global scope. */
 "use strict";
 const PREP_KIND = {question: "Question", note: "Note", journal: "Journal entry", result: "Lab result", followup: "Follow-up"};
 const PREP_REF = {journal: "Journal", result: "Result", followup: "Follow-up"};
@@ -481,22 +482,24 @@ async function prepPullSend(sect, u, p, form, msg, picks, only) {
    as the view opens, for an owner or editor with none matched) and matched only when they say, and the prep marked
    done. Shown for a viewer with what they may tick: their own questions */
 const prepOffers = new Map();   // prep id: its offers' read (a promise), kept until the after view opens again
-/* Up next's after rows (prepAfterDue), after the appointments, before Prepare a visit summary; the empty card's
-   (#ovUpEmpty) too. Drawn again as the prep kept changes (prepMarks), focus kept on the same row */
+/* Up next's own rows of the visit prep: a missing prep's (prepMissingDue, visit-prep 7b), then the after rows
+   (prepAfterDue), after the appointments, before Prepare a visit summary; the empty card's (#ovUpEmpty) too. Drawn
+   again as the prep kept changes (prepMarks), focus kept on the same row */
 function prepAfterRows() {
   const card = document.querySelectorAll("#ovUpcoming, #ovUpEmpty")[0];   // (one of them: Up next with appointments to come, or its empty card)
   if (!card) return;
-  const had = document.activeElement?.closest?.(".up-after")?.dataset.after;
-  card.querySelectorAll(":scope > .up-after").forEach(r => r.remove());
+  const had = document.activeElement?.closest?.(".up-after, .up-missing");
+  const key = had ? (had.dataset.after ? `.up-after[data-after="${had.dataset.after}"]` : `.up-missing[data-missing="${had.dataset.missing}"]`) : null;
+  card.querySelectorAll(":scope > .up-after, :scope > .up-missing").forEach(r => r.remove());
   if (!PROFILE || PREP?.pid !== PROFILE.id) return;
-  const before = card.querySelector(":scope > a.btn");
-  for (const {p, d, n} of prepAfterDue(PREP.view, zToday())) {
-    const z = zdate(dayTs(d));
-    card.insertBefore(el("div", {class: "ov-row up-row up-after", "data-after": p.id, ...pressable(ev => openFrom(ev.currentTarget, () => prepAfterOpen(p.id)))},
+  const before = card.querySelector(":scope > a.btn"), today = zToday();
+  const row = (cls, data, d, text, open) => { const z = zdate(dayTs(d));
+    card.insertBefore(el("div", {class: `ov-row up-row ${cls}`, ...data, ...pressable(ev => openFrom(ev.currentTarget, open))},
       el("span", {class: "up-date", "aria-hidden": "true"}, el("small", {text: z.toLocaleDateString(undefined, {month: "short"})}), el("b", {text: z.getDate()})),
-      el("span", {class: "n", text: prepAfterLine(p, n)})), before);
-  }
-  if (had) card.querySelector(`:scope > .up-after[data-after="${had}"]`)?.focus();
+      el("span", {class: "n", text})), before); };
+  for (const p of prepMissingDue(PREP.view, today)) row("up-missing", {"data-missing": p.id}, prepApptDay(p.appt), prepMissingLine(p), () => prepMissingOpen(p.id));
+  for (const {p, d, n} of prepAfterDue(PREP.view, today)) row("up-after", {"data-after": p.id}, d, prepAfterLine(p, n), () => prepAfterOpen(p.id));
+  if (key) card.querySelector(`:scope > ${key}`)?.focus();
 }
 /* the after view of prep id, in the drawer: read anew as it opens, drawn once read if the drawer still shows it.
    o: prepAfterDraw's focus and words */
