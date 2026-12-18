@@ -734,9 +734,9 @@ class Anonymiser:
         return f.upper() if c.isupper() else f.lower()
 
     # -------------------------------------------------------------- people and organisations
-    def _name_words(self, s, role=None, field=False, keep=()):
+    def _name_words(self, s, role=None, field=False):
         """[(start, end, word, role)] for the words of a person's name that are to be replaced. In a field known to
-        hold a name (field) lowercase words are names too. keep: words (normalised) that are no one's name."""
+        hold a name (field) lowercase words are names too."""
         words = list(re.finditer(r"[^\W\d_][^\W\d_'’]*", s))   # any script: "José" whole (#1240.3)
         comma = s.find(",")
         if comma > 0:
@@ -745,8 +745,7 @@ class Anonymiser:
                 comma = -1
         named = [m for m in words if m.group().casefold() not in PREFIXES and m.group().casefold() not in CREDENTIALS
                  and _norm(m.group()) not in STOP and (not m.group().islower() if not field else
-                                                       _norm(m.group()) not in NAME_GLUE)
-                 and _norm(m.group()) not in keep]
+                                                       _norm(m.group()) not in NAME_GLUE)]
         out = []
         for i, m in enumerate(named):
             if role:
@@ -758,15 +757,15 @@ class Anonymiser:
             out.append((m.start(), m.end(), m.group(), r))
         return out
 
-    def person(self, s, count=True, role=None, field=False, keep=()):
+    def person(self, s, count=True, role=None, field=False):
         """A person's name with its words replaced. field: s is a whole field known to hold a name (every word in it
-        is one, lowercase ones too); otherwise only its capitalised words. keep: words (normalised) kept as they are."""
+        is one, lowercase ones too); otherwise only its capitalised words."""
         if not isinstance(s, str) or not s.strip():
             return s
         core = s.strip()
         if field and not self.collecting and len(core) >= 4 and core in self.ids:   # an account's name ("tpomfrey")
             return s.replace(core, self.ident(core))
-        parts = self._name_words(s, role, field, keep)
+        parts = self._name_words(s, role, field)
         if self.collecting:
             for _, _, w, r in parts:
                 if len(w) > 1:
@@ -785,16 +784,15 @@ class Anonymiser:
             self.count("people's names")
         return "".join(out)
 
-    def org(self, s, count=True, every=False, keep=()):
+    def org(self, s, count=True, every=False):
         """An organisation's name with its own words replaced and words such as "Clinic" kept. every: a bank statement's
         payee, with every word of its own replaced, lowercase, short ("WU", "J") or in any script ("Åsa" whole, not "Å"
-        and "sa"); a title ("Dr") is kept, and the words in keep (normalised)."""
+        and "sa"); a title ("Dr") is kept."""
         if not isinstance(s, str) or not s.strip():
             return s
         if self.keep_orgs:
             return self.text(s, flag=False)
-        own = (lambda w: _norm(w) not in PREFIXES and _norm(w) not in keep) if every else \
-            (lambda w: len(w) > 2 and not w.islower() and _norm(w) not in keep)
+        own = (lambda w: _norm(w) not in PREFIXES) if every else (lambda w: len(w) > 2 and not w.islower())
         words = [m for m in re.finditer(r"[^\W\d_][^\W\d_'’]*" if every else r"[A-Za-z][A-Za-z'’]*", s)
                  if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and own(m.group())]
         if self.collecting:
@@ -2515,16 +2513,28 @@ def text_file(an, dst, text, enc, bom):
 
 OFX_EXT = {".ofx", ".qfx", ".qbo"}
 OFX_PAYEES = {"NAME", "PAYEE", "EXTDNAME"}   # a business or a person
-# What says a payee is a business: a care or business word, not a word a bank's line uses for how the money moved
-# ("POS DEBIT JANE DOE", "BANK TRANSFER TO KIM PARK", "MONEY ORDER"), nor a digit, "#", "&" or the number of words,
-# which a check, transfer or Zelle line has whoever is paid (#1164 review I1).
-OFX_BUSINESS = ORG_WORDS - ORG_GLUE - {"pos", "bank", "branch", "order", "express"}
-# Those words, kept in a payee, cleaned as a person's or a business's, and not sought in every text as a name: "POS
-# DEBIT", "ONLINE TRANSFER TO", "CHECK 1042 TO" say how the money moved, not who was paid. (A service's name, Zelle or
-# Venmo, is replaced as the payee's other words are.)
+# What says a payee is a business: a care or business word that is no one's name, not a word a bank's line uses for how
+# the money moved ("POS DEBIT JANE DOE", "BANK TRANSFER TO KIM PARK", "MONEY ORDER"), nor a digit, "#", "&" or the
+# number of words, which a check, transfer or Zelle line has whoever is paid (#1164 review I1). Not a word that is also
+# a given name or a surname ("RITA CROSS", "AMY WING", "JO SENIOR", "THE NGUYEN FAMILY", "MARY ST JOHN", "FLOOR
+# JANSEN", "ANA PLAZA") or a person's initials ("PC", "CT"), which would keep that person whole with
+# --keep-organisations (review round 2); "FAMILY DENTAL" and "FAMILY PRACTICE" still have a care word.
+OFX_BUSINESS = ORG_WORDS - ORG_GLUE - {"pos", "bank", "branch", "order", "express"} - {
+    "ward", "wing", "cross", "blue", "senior", "st", "saint", "mount", "tower", "city", "new", "old", "first", "life",
+    "choice", "family", "home", "floor", "plaza", "pc", "ct"}
+# The words a bank's line starts with to say how the money moved, kept only there: in the payee's leading run of these
+# words, digits, "TO" and "*" ("POS DEBIT", "ONLINE TRANSFER TO", "CHECK 1042 TO"). After it each is a word of the
+# payee's name like any other ("ZELLE TO MICHELLE BRANCH", "EDDIE MONEY", "JOHN BANK"), replaced and sought in every
+# text (review round 2). A service's name, Zelle or Venmo, is replaced as the payee's other words are.
 OFX_LINE = {"pos", "debit", "credit", "check", "cheque", "transfer", "xfer", "online", "payment", "pmt", "bank",
             "branch", "ach", "atm", "withdrawal", "deposit", "purchase", "recurring", "mobile", "web", "conf", "ref",
             "money", "order", "express"}
+OFX_RUN = OFX_LINE | {"to"}
+OFX_WORD = re.compile(r"[^\W\d_][^\W\d_'’]*")
+# Where a business's line names the person paid: "ZELLE TO", "PAYMENT TO", "VENMO *" (and "SQ *": a person, to be safe)
+OFX_TO = re.compile(r"\*|(?<![^\W\d_])(?i:to)(?![^\W\d_])")
+OFX_DIGITS = re.compile(r"\d{4,}")   # in any script
+OFX_TOKEN = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
 OFX_NOTES = {"MEMO", "MESSAGE", "DESC", "MKTGINFO"}
 OFX_IDS = {"ACCTID", "BANKID", "BRANCHID", "FITID", "CORRECTFITID", "SRVRTID", "CHECKNUM", "REFNUM", "PAYEEID",
            "PAYEELSTID", "FID", "TRNUID", "USERID", "ACCTKEY", "CLTCOOKIE", "SESSCOOKIE", "INTU.BID", "INTU.USERID"}
@@ -2547,19 +2557,49 @@ def _ofx_entity(m):
     return chr(n) if 0 < n <= 0x10FFFF and not 0xD800 <= n <= 0xDFFF else ""
 
 
+def _ofx_person(an, s):
+    return an.text(an.person(s, field=True), flag=False, names=False) if s.strip() else s
+
+
+def ofx_payee(an, s):
+    """A payee (NAME, PAYEE, EXTDNAME), its name cleaned as a person's (every word, however short, in any script, with
+    --keep-organisations too), unless it has a care or business word (OFX_BUSINESS) after its leading run, when it is
+    cleaned as a business's: its own words replaced, however short, and with --keep-organisations it's kept, but its
+    words after "TO" or "*" still cleaned as a person's ("PAYMENT TO IRIS CLINIC"). Its leading run of words that say how
+    the money moved ("CHECK 1042 TO") is kept. Every run of four digits or more in it is replaced as an identifier, the
+    same as anywhere: a check number as its CHECKNUM, a store number, a ZIP code (the importer reads none of them); a
+    shorter one is kept ("#42")."""
+    for d in OFX_DIGITS.findall(s):   # each made up first as a bank's number, digits for digits, whatever reads it
+        if an.collecting or an.ids.get(d) is None:   # below (a long one in free text could come out as hex)
+            an.ident(d, kind="account")
+    at = next((m.start() for m in OFX_WORD.finditer(s) if _norm(m.group()) not in OFX_RUN), len(s))
+    head, rest = s[:at], s[at:]
+    if any(_norm(w) in OFX_BUSINESS for w in OFX_WORD.findall(rest)):
+        to = OFX_TO.search(s)
+        cut = len(s) if to is None else max(to.start(), at)
+        rest = an.org(s[at:cut], every=True) + _ofx_person(an, s[cut:])
+    else:
+        rest = _ofx_person(an, rest)
+    if an.collecting:   # pass 1 has kept each original number (above), so no made-up one is the same as one of them
+        return s
+
+    def number(m):   # one the cleaning above made up already (a known identifier, a long number) is kept
+        if m.group() in an.used_ids:
+            return m.group()
+        return OFX_DIGITS.sub(lambda d: d.group() if d.group() in an.used_ids else an.ident(d.group(), kind="account"),
+                              m.group())
+    return OFX_TOKEN.sub(number, head + rest)
+
+
 def ofx_leaf(an, tag, s, where=None):
-    """One OFX leaf's text cleaned by its tag: a payee's name as a person's (every word, however short, in any script,
-    with --keep-organisations too), its numbers too, unless it has a care or business word (OFX_BUSINESS), when its own
-    words are replaced, however short, and with --keep-organisations it's kept; the bank's own name (ORG) as an
+    """One OFX leaf's text cleaned by its tag: a payee's name as ofx_payee says; the bank's own name (ORG) as an
     organisation's; a memo or message as a note; account, bank, transaction, check and user numbers as
     identifiers (the same original, the same made-up one, so a transaction listed twice still is); a payee's address
     and phone; each date (DT...: 20260302, 20260302120000.000[-5:EST]) moved by the run's weeks, its time and zone
     kept; types, codes, currencies and amounts kept; anything else as free text."""
     tag = tag.upper()
     if tag in OFX_PAYEES:
-        if any(_norm(w) in OFX_BUSINESS for w in re.findall(r"[^\W\d_][^\W\d_'’]*", s)):
-            return an.org(s, every=True, keep=OFX_LINE)
-        return an.text(an.person(s, field=True, keep=OFX_LINE), flag=False, names=False)
+        return ofx_payee(an, s)
     if tag == "ORG":
         return an.org(s)
     if tag in OFX_NOTES:

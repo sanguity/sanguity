@@ -42,6 +42,24 @@ OFX_LEAF = re.compile(r"<(NAME|ORG|ACCTID|BANKID|FITID|CHECKNUM|FID|INTU\.BID|IN
 OFX_DATE = re.compile(r"<(DT[A-Z]+)>([0-9]{8})")
 OFX_PAYEES = ["Maple Court", "Lakeside", "Harbor", "Northfield", "Example Employer", "Corner", "Café Rosé", "Sunrise",
               "Westside", "Streamflix", "Example Bank", "Example Card", "Lake Road", "Springfield", "fictional-user"]
+
+
+def ofx_payee_doc(rows, closed, bank="Example Savings"):
+    """A statement for the payee tests: OFX 2 (closed) or 1, one row a payee, with its check number or None."""
+    def leaf(t, v):
+        v = v.replace("&", "&amp;")
+        return f"<{t}>{v}</{t}>" if closed else f"<{t}>{v}"
+    trns = "".join("<STMTTRN>" + leaf("TRNTYPE", "CHECK" if c else "DEBIT") + leaf("DTPOSTED", f"202603{i + 10}")
+                   + leaf("TRNAMT", f"-{i + 10}.00") + leaf("FITID", f"F{i}0000") + (leaf("CHECKNUM", c) if c else "")
+                   + leaf("NAME", p) + "</STMTTRN>" for i, (p, c) in enumerate(rows))
+    return (('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="211"?>\n' if closed
+             else "OFXHEADER:100\nDATA:OFXSGML\nENCODING:UTF-8\n\n")
+            + "<OFX><SIGNONMSGSRSV1><SONRS><FI>" + leaf("ORG", bank) + "</FI></SONRS></SIGNONMSGSRSV1>"
+            + "<BANKMSGSRSV1><STMTTRNRS><STMTRS>" + leaf("CURDEF", "USD") + "<BANKACCTFROM>" + leaf("BANKID", "121000358")
+            + leaf("ACCTID", "98765432101") + leaf("ACCTTYPE", "CHECKING") + "</BANKACCTFROM><BANKTRANLIST>" + trns
+            + "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n")
+
+
 ISO = re.compile(r"(?<!\d)((?:19|20)\d\d)-(\d\d)-(\d\d)(?!\d)")
 HL7 = re.compile(r"(?<![\d.])((?:19|20)\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?=\d{0,6}(?:[+-]\d{4})?\")")
 US = re.compile(r"(?<![\d/])(\d\d)/(\d\d)/((?:19|20)\d\d)(?!\d)")
@@ -1625,12 +1643,70 @@ class Pieces(unittest.TestCase):
                     with self.subTest(keep_orgs=keep, rel=rel, payee=p):
                         if keep and p in businesses:
                             self.assertEqual(name, p.replace("&", "&amp;"))
-                        for said in ("ONLINE TRANSFER TO ", "POS DEBIT ", "BANK TRANSFER TO ", "CHECK 1042 TO "):
+                        for said in ("ONLINE TRANSFER TO ", "POS DEBIT ", "BANK TRANSFER TO "):
                             if p.startswith(said):   # how the money moved: no one's name, kept (and not sought in every text)
                                 self.assertTrue(name.startswith(said), name)
+                        if p.startswith("CHECK 1042 TO "):   # (round 3) its words kept, its number replaced as an identifier
+                            self.assertRegex(name, r"^CHECK [0-9]{4} TO ")
+                            self.assertNotIn("1042", name)
                         for word in parts:
                             self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", name),
                                               f"{word!r} is still in {name!r}")
+
+    def test_ofx_payees_named_by_a_kept_word_are_replaced(self):
+        """(#1164, review round 2: R2-I1, R2-M1) A person whose name is itself a business or bank word ("RITA CROSS",
+        "JO SENIOR", "MICHELLE BRANCH", "EDDIE MONEY") is replaced, with --keep-organisations too, in OFX 1 and 2: a
+        bank word is kept only in the line's leading run ("CHECK 1042 TO"), a name-like word doesn't make a business,
+        and in a line with a care word the words after "TO" or "*" are a person's. Every run of four digits or more is
+        replaced as an identifier, the same one as elsewhere: a check number as its CHECKNUM, a ZIP code. A payee named
+        with a care word alone ("ROSE CLINIC") is kept whole with --keep-organisations, as the guide says."""
+        people = {"ZELLE TO RITA CROSS": ["RITA", "CROSS"], "VENMO *AMY WING": ["AMY", "WING"],
+                  "ZELLE TO LUCY BLUE": ["LUCY", "BLUE"], "PAYMENT TO JO SENIOR": ["JO", "SENIOR"],
+                  "ZELLE TO THE NGUYEN FAMILY": ["NGUYEN"], "CHECK 1042 TO MARY ST JOHN": ["MARY", "ST", "JOHN", "1042"],
+                  "ZELLE TO MICHELLE BRANCH": ["MICHELLE", "BRANCH"], "EDDIE MONEY": ["EDDIE", "MONEY"],
+                  "JOHN BANK": ["JOHN", "BANK"], "TOM ORDER": ["TOM", "ORDER"], "KIT DEPOSIT": ["KIT", "DEPOSIT"],
+                  "PAYMENT TO IRIS CLINIC": ["IRIS"], "ZELLE 4111111111111111 IDA": ["ZELLE", "IDA", "4111111111111111"],
+                  "CHECK ١٢٣٤٥ TO ANA LI": ["ANA", "LI", "١٢٣٤٥"],   # digits of any script
+                  "WALGREENS #12345 SPRINGFIELD IL 62704": ["WALGREENS", "SPRINGFIELD", "IL", "12345", "62704"]}
+        businesses = {"ROSE CLINIC": ["ROSE"], "LAKESIDE CLINIC MAPLETON UT 84664": ["LAKESIDE", "MAPLETON", "UT", "84664"]}
+        payees = list(people) + list(businesses)
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        rows = [(p, "1042" if p.startswith("CHECK 1042") else None) for p in payees]
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(ofx_payee_doc(rows, closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    text = f.read()
+                names = re.findall(r"<NAME>([^<\r\n]*)", text)
+                check = re.findall(r"<CHECKNUM>([0-9]+)", text)
+                with self.subTest(keep_orgs=keep, rel=rel):
+                    self.assertEqual(P.parse({rel: os.path.join(dst, rel)})["choices"]["total"], len(payees))
+                    self.assertEqual((len(names), len(check)), (len(payees), 1))
+                    self.assertNotEqual(check[0], "1042")
+                for p, name in zip(payees, names):
+                    with self.subTest(keep_orgs=keep, rel=rel, payee=p):
+                        if keep and p == "ROSE CLINIC":
+                            self.assertEqual(name, p)
+                        if keep and p.startswith("LAKESIDE"):
+                            self.assertRegex(name, r"^LAKESIDE CLINIC MAPLETON UT [0-9]{5}$")
+                        if p.startswith("CHECK 1042 TO "):
+                            self.assertEqual(name[:len("CHECK 1042 TO ")], f"CHECK {check[0]} TO ")
+                        if p.startswith("PAYMENT TO "):
+                            self.assertTrue(name.startswith("PAYMENT TO "), name)
+                        if "4111111111111111" in p:   # made up as a bank's number: digits for digits
+                            self.assertRegex(name, r"(?<![0-9A-Za-z])[0-9]{16}(?![0-9A-Za-z])")
+                        for word in people[p] if p in people else [] if keep else businesses[p]:
+                            self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", name),
+                                              f"{word!r} is still in {name!r}")
+                            if word.isdigit():
+                                self.assertNotIn(word, name)
 
     def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
         """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
