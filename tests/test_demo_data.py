@@ -227,7 +227,7 @@ class DemoProfile(unittest.TestCase):
     def test_documents_are_linked(self):   # (documents 3b, #1766) a summary to its follow-up visit, an EOB to its bill; (#1673) the appeal letter to its appeal
         listed = {d["doc"]: d for d in documents.listing(DB, PID)["docs"]}
         persons = [(x["type"]) for d in listed.values() for x in d["links"] if not x.get("from")]
-        self.assertEqual(sorted(persons), ["appeal", "bill", "event"])   # (#1673: the appeal letter to its appeal, Owner question 6 OK'd)
+        self.assertEqual(sorted(persons), ["appeal", "bill", "event"])   # (#1673: the appeal letter to its appeal; owner OK 2026-12-18)
         self.assertFalse(any(x.get("gone") for d in listed.values() for x in d["links"]))
         served = json.loads(records.served(DB, PID))
         ev = {e["id"]: e for e in served["events"]}

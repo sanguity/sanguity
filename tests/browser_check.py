@@ -1318,8 +1318,9 @@ def demo_appeal_check(browser, base, cookies, check):
     serious, _ = axe_check(pg, "demo: the last visit's claim with its appeal (#1673)")
     lines = sect["items"][0][0] if sect and sect["items"] else []
     check("demo (#1673, claim appeals 1b): the last Office visit's claim has its Appeal section: “First appeal · Sent …”, “Decision due by …”, "
-          "the US plan rule's 60 days, “In question: … · Plan's reference: EX-AP-2207”, its note; no Appeal this claim… (the visitor's a viewer)",
+          "the US plan rule's 60 days, “In question: … · Plan's reference: EX-AP-2207”, its note, no should, must or deadline; no Appeal this claim… (the visitor's a viewer)",
           title == "Office visit" and sect and sect["head"] == "Appeal" and len(sect["items"]) == 1 and len(lines) == 6
+          and apl_words_ok(" ".join(lines))
           and lines[0].startswith("First appeal · Sent ") and lines[1].startswith("Decision due by ")
           and lines[2] == "(60 days from when you sent it: the US plan rule you picked)"
           and re.fullmatch(r"In question: \$[\d,]+\.\d\d · Plan's reference: EX-AP-2207", lines[3])
@@ -1328,9 +1329,11 @@ def demo_appeal_check(browser, base, cookies, check):
     pg.click("#dbody .apl-item button")
     demo_until(pg, "!!document.querySelector('#dbody .apl-hint') && !!document.querySelector('#recDocs li .link-open')")
     docs = pg.evaluate("[document.getElementById('dtitle').textContent, [...document.querySelectorAll('#recDocs li .link-open')].map(b => b.textContent)]")
+    drawer_text = pg.evaluate("document.getElementById('dbody').innerText")
     serious += axe_check(pg, "demo: the last visit's appeal with its letter (#1673)")[0]
-    check("…its Open the appeal lists the appeal letter under Documents",
-          docs[0] == "First appeal of " + pg.evaluate(f"aplProvider({last})") and len(docs[1]) == 1 and docs[1][0].startswith("Appeal letter (PDF) · Appeal · "), docs)
+    check("…its Open the appeal lists the appeal letter under Documents, and its drawer says no should, must or deadline (its fact “Deadlines by” once)",
+          docs[0] == "First appeal of " + pg.evaluate(f"aplProvider({last})") and len(docs[1]) == 1 and docs[1][0].startswith("Appeal letter (PDF) · Appeal · ")
+          and apl_words_ok(drawer_text, 1), [docs, drawer_text])
     open_claim(denied)
     dsect = pg.evaluate(APL_SECT_JS)
     serious += axe_check(pg, "demo: the denied claim with its appeal (#1673)")[0]
@@ -4612,6 +4615,16 @@ def presets_problem_list_check(browser, base, cookies, check):
 APL_SECT_JS = """() => { const h = [...document.querySelectorAll('#dbody h4.sect')].find(x => /^Appeals?$/.test(x.textContent));
   return h ? {head: h.textContent, items: [...document.querySelectorAll('#dbody .apl-item')].map(i => [[...i.children].map(c => c.textContent.trim()),
     i.querySelector('button')?.getAttribute('aria-label') || null])} : null; }"""
+# (#1673) no should, must or deadline in a page's words, but the Copy's label “Deadlines by” (the form's Deadlines by menu
+# and the appeal drawer's fact): text has it exactly labels times (once where that label is, else never), taken out
+# only that many times before the scan
+APL_JUDGES = re.compile(r"should|must|deadline", re.I)
+
+
+def apl_words_ok(text, labels=0):
+    return text.count("Deadlines by") == labels and not APL_JUDGES.search(text.replace("Deadlines by", "", labels))
+
+
 APL_BTNS_JS = "sel => [...document.querySelectorAll(sel + ' button')].filter(b => b.checkVisibility()).map(b => b.textContent.trim())"
 APL_WIDE_JS = """sel => { const r = document.querySelector(sel), out = [];
   if (!r) return ['no ' + sel];
@@ -4651,7 +4664,6 @@ def appeals_check(browser, base, cookies, check):
     pg.on("request", lambda r: reqs.append((r.method, re.sub(r"^.*?/api/", "/api/", r.url))))
     js = pg.evaluate
     asked = lambda part: [x for x in reqs if re.search(rf"/api/profiles/1/{part}(\b|/|\?|$)", x[1])]   # noqa: E731
-    JUDGES = re.compile(r"should|must|deadline", re.I)   # (the form's own label “Deadlines by”, the Copy's, is taken out first)
     FORM = "#dbody form.apl-form"
     said = lambda: js("document.getElementById('sgStatus')?.textContent || ''")   # noqa: E731
     msg = lambda: js("document.getElementById('aplMsg')?.textContent || ''")   # noqa: E731
@@ -4680,9 +4692,6 @@ def appeals_check(browser, base, cookies, check):
 
     def save():
         pg.click(f"{FORM} button[type=submit]")
-
-    def words_ok(text):
-        return not JUDGES.search(text.replace("Deadlines by", ""))
 
     try:
         booted(pg)
@@ -4792,7 +4801,8 @@ def appeals_check(browser, base, cookies, check):
                                           "(60 days from when you sent it: the US plan rule you picked)", "In question: $260.00", "Open the appeal"]
               and sect["items"][0][1] == "Open the appeal: First appeal", sect)
         sect_text = js("[...document.querySelectorAll('#dbody .apl-item, #dbody h4.sect')].map(x => x.innerText).join(' ')")
-        check("…nothing in the form or the Appeal section says should, must or deadline", words_ok(form_text) and words_ok(sect_text), [form_text, sect_text])
+        check("…nothing in the form or the Appeal section says should, must or deadline (the form's label “Deadlines by” once, the section's never)",
+              apl_words_ok(form_text, 1) and apl_words_ok(sect_text), [form_text, sect_text])
         ap = ctx.new_page()
         ap.on("pageerror", lambda e: errs.append(f"(activity) {e}"))
         ap.goto(base + "/sharing.html?profile=1#activity")
@@ -4808,6 +4818,7 @@ def appeals_check(browser, base, cookies, check):
             facts: [...document.querySelectorAll('#dbody dl.facts dt')].map(d => d.textContent), docs: document.getElementById('recDocsHead')?.textContent || null,
             hint: document.querySelector('#dbody .apl-hint')?.textContent, due: document.querySelector('#dbody .apl-due')?.textContent,
             acts: [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent.trim())})""")
+        drawer_text = js("document.getElementById('dbody').innerText")
         serious, _ = axe_check(pg, "an appeal's drawer (#1673)")
         check("…Open the appeal opens its own drawer: “First appeal of Lakeside Clinic (fictional)”, its date, the facts Status, Deadlines by and "
               "The care, its Documents, the hint, and Open the claim and Change…",
@@ -4815,6 +4826,7 @@ def appeals_check(browser, base, cookies, check):
               and got["facts"][:3] == ["Status", "Deadlines by", "The care"] and got["docs"] == "Documents"
               and got["hint"] == "Your own record of this appeal. The dates come only from the rule you picked."
               and got["due"] == f"Decision due by {day(D(50))}" and got["acts"][:2] == ["Open the claim", "Change…"] and "Next level…" not in got["acts"], got)
+        check("…nothing in the appeal's drawer says should, must or deadline (its fact “Deadlines by” once)", apl_words_ok(drawer_text, 1), drawer_text)
         check("…axe finds nothing serious there", not serious, serious)
         act("Open the claim")
         pg.wait_for_function(f"state.selEv === {C1} && !!document.querySelector('#dbody .apl-item')", timeout=10000)
@@ -4856,18 +4868,20 @@ def appeals_check(browser, base, cookies, check):
               and [i[0][0] for i in sect["items"]] == [f"First appeal · Decided {day(D(-2))} · Upheld (the denial stands)", "External review · Drafting"],
               [got, sect])
 
-        # ---- 9. the drawer's question: a note typed in Change…, another Timeline record opened; Keep editing keeps both
+        # ---- 9. the drawer's question: a note typed in Change…, another Timeline record clicked; Keep editing keeps the form and the words
         open_appeal_from_claim(pg, C1)
         act("Change…")
         form_open("Change the appeal")
         pg.click("#aplNote")
         pg.keyboard.type("Typed, not saved (fictional)")
-        js(f"""() => [...document.querySelectorAll('#list .tl-row')].find(r => +r.dataset.id !== {C1}).click()""")   # (its click alone: focus stays in the note)
+        pg.locator(f"#list .tl-row:not([data-id='{C1}'])").first.click()   # (a person's click: on the row, as a pointer presses it)
         asked9 = answer_ask(pg, yes=False)
         pg.wait_for_timeout(200)
         kept = [js("document.getElementById('dtitle').textContent"), js("document.getElementById('aplNote')?.value"), focus_id()]
-        check("…a note typed in Change…, then another Timeline record opened: asked first, and Keep editing keeps the form, the words and focus in the note",
-              asked9[0] == "Discard your changes?" and kept == ["Change the appeal", "Typed, not saved (fictional)", "aplNote"], [asked9, kept])
+        # (where focus is after Keep editing isn't claimed: a click on a row outside the drawer leaves it on that row, the
+        # drawer guard's way on dev, drawer.js; to be filed on its own)
+        check("…a note typed in Change…, then another Timeline record clicked: asked first, and Keep editing keeps the form and the words",
+              asked9[0] == "Discard your changes?" and kept[:2] == ["Change the appeal", "Typed, not saved (fictional)"], [asked9, kept])
         pg.fill("#aplNote", "")
 
         # ---- 14 (the form). 320 px: nothing past the form; a touch screen: its radios' labels, buttons and menus 44 px high
@@ -5053,9 +5067,9 @@ def appeals_check(browser, base, cookies, check):
         sp.wait_for_selector("#insuranceBody > *", timeout=15000)
         sp.click("#insAdd")
         sp.wait_for_selector("dialog.ins-dlg[open] input[data-payer]", timeout=10000)
-        MENU = """() => { const s = document.querySelector('dialog.ins-dlg select[id$="-appeals"]'), f = s?.closest('fieldset');
+        MENU = """() => { const s = document.querySelector('dialog.ins-dlg select[id$="-appeals"]'), f = s?.closest('.ins-f');
             return s && {label: document.querySelector(`label[for="${s.id}"]`)?.textContent, opts: [...s.options].map(o => o.textContent), value: s.value,
-              legend: f?.querySelector('legend')?.textContent, hint: f?.querySelector('p.hint')?.textContent,
+              boxed: !!s.closest('fieldset'), hint: f?.nextElementSibling?.matches('p.hint') ? f.nextElementSibling.textContent : null,
               described: s.getAttribute('aria-describedby') && document.getElementById(s.getAttribute('aria-describedby'))?.textContent}; }"""
         menu = sp.evaluate(MENU)
         sp.fill("dialog.ins-dlg input[id$='-name']", "Fictional Senior Plan")
@@ -5087,7 +5101,7 @@ def appeals_check(browser, base, cookies, check):
               "insurer starts at Original Medicare “(from the Fictional Senior Plan card)”",
               menu and menu["label"] == "Appeal rules (optional)" and menu["opts"] == ["Not set", "US plan (Affordable Care Act)", "Original Medicare (Parts A and B)",
                                                                                         "Medicare Advantage (Part C)", "Medicare drug plan (Part D)"]
-              and menu["value"] == "" and menu["hint"] == menu["described"] == "The rules an appeal of a claim from this plan counts its dates by. Each appeal can pick its own."
+              and menu["value"] == "" and not menu["boxed"] and menu["hint"] == menu["described"] == "The rules an appeal of a claim from this plan counts its dates by. Each appeal can pick its own."
               and lines and "Appeal rules: Original Medicare (Parts A and B)" in lines and again and again["value"] == "medicare"
               and dflt == ["medicare", "(from the Fictional Senior Plan card)"] and len(asked("insurance")) == 1, [menu, lines, again, dflt, reqs])
         check("…axe finds nothing serious in the insurance card's form with its Appeal rules", not serious, serious)

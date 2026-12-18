@@ -203,7 +203,7 @@ async function insForm(p, plan, ctx) {
   // (#1673) the rules an appeal of a claim from this plan counts its dates by (appeals.js aplRuleFrom: a new appeal's first)
   const rules = Object.fromEntries(Object.entries(INS_APPEALS).filter(([k]) => k)), appealHint = el("p", {class: "hint", id: id + "-appeals-hint",
     text: "The rules an appeal of a claim from this plan counts its dates by. Each appeal can pick its own."});
-  const appealSet = box("Appeal rules", choose("appeals", "Appeal rules (optional)", plan?.appeals, rules, INS_APPEALS[""]), appealHint);
+  const appealPick = choose("appeals", "Appeal rules (optional)", plan?.appeals, rules, INS_APPEALS[""]);
   F.appeals.setAttribute("aria-describedby", appealHint.id);
   const cardSet = box("On the emergency card",
     el("p", {class: "hint", text: "It has the plan's name, member ID and group number, while the plan hasn't ended. It can say these too:"}),
@@ -226,7 +226,7 @@ async function insForm(p, plan, ctx) {
       choose("relation", "Relationship to the policyholder (optional)", plan?.relation, INS_REL)),
     box("Dates", field("start", "Starts (optional)", plan?.start, {type: "date"}), field("end", "Ends (optional)", plan?.end, {type: "date"}),
       el("p", {class: "hint", text: "Once its end date has passed, the plan is listed under Past."})),
-    appealSet,
+    appealPick, appealHint,
     box("Pharmacy and payer", ...INS_RX.map(([k, t]) => field(k, `${t} (optional)`, plan?.[k], {maxlength: 60})),
       field("website", "Plan's website (optional)", plan?.website, {maxlength: 200, inputmode: "url", placeholder: "www.example.com"})),
     box("Phone numbers", phoneList, el("div", {class: "row"}, more)),
