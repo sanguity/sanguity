@@ -1121,6 +1121,23 @@ class Qif(unittest.TestCase):
         self.assertEqual((out["choice"]["kept"], out["choice"]["left_out"]), (1, [{"n": 1, "what": "transfers"}, {"n": 1, "what": "with no category"}]))
         self.assertEqual(out["warnings"], ["Skipped 1 row with an amount that couldn't be read: s.qif transaction 5."])
 
+    def test_a_long_number_in_a_payee_or_memo_keeps_only_its_last_four(self):
+        """A run of 9 or more digits in a payee or a memo (a card's, an account's or another number, single spaces or
+        hyphens between) is "…" and its last four, a split part's memo too; shorter numbers, a check's among them, are
+        kept as written."""
+        body = "!Type:Bank\n" + "".join((
+            qrec("3/20'26", "-40.00", "CLINIC ACCT 4111111111111111", "MTransfer to 000099990921 ref 123-45-6789\nLMedical\n"),
+            "D3/21'26\nT-10.00\nPLAKESIDE LAB\nSMedical\nECard 4111 1111 1111 1111\n$-10.00\n^\n",
+            qrec("3/22'26", "-5.00", "RX 12345678", "N1042\nLMedical\n"),
+            "D3/23'26\nT-6.00\nM5555-4444-3333-2222 refund\nLMedical\n^\n"))
+        out = self.q.parse({"s.qif": qif_file(self.tmp, body)}, choose={"categories": ["Medical"]})
+        self.assertEqual([(p["payee"], p["memo"]) for p in out["data"]["outOfPocket"]["payments"]], [
+            ("CLINIC ACCT …1111", "Transfer to …0921 ref …6789"), ("LAKESIDE LAB", "Card …1111"), ("RX 12345678", "Check 1042"),
+            ("…2222 refund", "…2222 refund")])
+        said = json.dumps(out, ensure_ascii=False)
+        for number in ("4111111111111111", "000099990921", "123-45-6789", "4111 1111 1111 1111", "5555-4444-3333-2222"):
+            self.assertNotIn(number, said)
+
     def test_plain_path_files_accounts_and_words(self):
         def read(choose, path=QB):
             return self.q.parse({os.path.basename(path): path}, choose=choose)
