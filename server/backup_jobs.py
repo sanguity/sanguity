@@ -31,7 +31,7 @@ Every backup, check, failure and change of schedule is in the install's activity
 """
 import json, logging, os, shutil, threading, time
 
-from . import activity, backup, config, db as dbm
+from . import activity, backup, config, db as dbm, updater
 
 log = logging.getLogger("sanguity.backups")
 
@@ -79,12 +79,19 @@ def _loop():
     while not _stop.is_set():
         try:
             run_queued()
-            run_due()
-            sweep_replaced()
+            _scheduled()
         except Exception:
             log.exception("backups")
         _wake.wait(TICK)
         _wake.clear()
+
+
+@updater.pauses("a scheduled backup")
+def _scheduled():
+    """(F7, #1598) The schedule's backup and the hourly sweeps: paused while an update's freeze is on. Back up now,
+    checks and the update's own backup (run_queued) never are."""
+    run_due()
+    sweep_replaced()
 
 
 # ---------------------------------------------------------------- the schedule, and what's in the folder
@@ -215,14 +222,16 @@ def status(db, now=None):
 
 def submit(db, kind, who=None, ip=None, name=None, origin="manual"):
     """Queue a backup (kind "backup") or a check of the backup called name; returns the run's id. Raises Busy while
-    another is queued or running. who: the admin who asked (a session row), or None for the schedule."""
+    another is queued or running. who: the admin who asked (a session row), or None for the schedule, or (origin
+    "update", #1598) for the backup one-click update makes first, the updater's."""
     with dbm.transaction(db):
         if _busy(db):
             raise Busy("A backup or a check is running already. Wait for it to finish, then try again.")
         rid = db.execute("""INSERT INTO backup_runs(kind, origin, state, file, created_by, created_name, created)
                             VALUES(?, ?, 'queued', ?, ?, ?, ?)""",
                          (kind, origin, name, who["id"] if who else None,
-                          who["username"] if who else activity.SCHEDULED_BACKUP, dbm.now())).lastrowid
+                          who["username"] if who else (activity.UPDATER if origin == "update" else activity.SCHEDULED_BACKUP),
+                          dbm.now())).lastrowid
         db.execute("DELETE FROM backup_runs WHERE id <= ?", (rid - RUNS_KEPT,))
     _ips[rid] = ip
     wake()
@@ -308,11 +317,13 @@ def _backup(db, r, note):
         name = backup.new_name()
         # named before the database is copied, so a database restored from this backup knows its row's file (recover)
         db.execute("UPDATE backup_runs SET file=?, stage='archiving' WHERE id=?", (name, rid))
+        if r["origin"] == "update":   # (#1598) before the copy too: the backup's own database names it (restore --rollback)
+            updater.named(db, name)
         say = _progress(db, rid)
         path = backup.create(name=name, progress=lambda d, t: say("archiving", d, t))
         size = os.path.getsize(path)
         sched, keep = schedule(db)
-        removed = backup.prune(keep) if sched != "off" else []
+        removed = backup.prune(keep, spare=updater.held(db)) if sched != "off" else []   # (#1598) never an open update's
     except Exception as e:
         msg = _plain(e)
         if not isinstance(e, (backup.BackupError, OSError)):
@@ -323,7 +334,8 @@ def _backup(db, r, note):
         return
     db.execute("UPDATE backup_runs SET state='done', size=?, result=?, stage=NULL, finished=? WHERE id=?",
                (size, json.dumps({"removed": removed}), dbm.now(), rid))
-    note("backup.create", {"name": name, "size": size, **({"removed": len(removed)} if removed else {})})
+    note("backup.create", {"name": name, "size": size, **({"removed": len(removed)} if removed else {}),
+                           **({"origin": "update"} if r["origin"] == "update" else {})})
 
 
 def _check(db, r, note):
