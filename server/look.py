@@ -19,12 +19,18 @@ by a route that already exists, and is gone from the list once it is.
             slack for a time zone ahead, as importers.ahead_of_today), before the person's birth date (a day's slack,
             only with a birth date), or on or before 1900-01-01 (a placeholder like 0001-01-01 or 1900-01-01).
             1970-01-01 is never one: it's the day a missing time reads as, and a real day too. One item per record and
-            per (import, day) of lab results, never per result; corrected with an edit (edits.py) or the import undone.
+            per (import, day) of lab results, never per result; corrected with an edit (edits.py) or the import undone,
+            or answered "The date is right" (needs-a-look 2, #1671: say(), kept in lookmarks.py): a record by its key
+            (edits.key_of), a day of results result by result (each by its point key, crossmatch.point_key), so an
+            answer stays through a re-import, an import's Undo and Export everything, and a result added to that day
+            later is asked about on its own. Your answers ("said") lists them, each to take back (Ask again).
 
 Imports and portals are read each time: jobs and connections change without the records' revision. The other three
 are read from the records the page loads (records.page, cached per records revision), and what they find
-is kept per profile for (the records' revision, the birth date, today): the birth date is a setting, which doesn't
-move the revision, and "ahead of today" moves with the day.
+is kept per profile for (the records' revision, the answers' revision, the birth date, today): the birth date is a
+setting, which doesn't move the revision, nor does an answer (nothing in the records changes: lookmarks.rev), and
+"ahead of today" moves with the day. A list kept is read again from the records page kept (records.page), never by
+putting the records together again (records.assemble).
 
 Each section lists at most LISTED items (results and payments LISTED each, so neither pushes the other off); its
 count is of them all (crossmatch lists its own pairs up to its LISTED).
@@ -34,7 +40,7 @@ without saying what it is (lookmarks.ref: an answer to a record's date is found 
 import collections, json, re, threading
 from datetime import date, timedelta
 
-from . import connections, edits, jobs, lookmarks, oop, person, records, settings
+from . import connections, crossmatch, edits, jobs, lookmarks, oop, person, records, settings
 
 LISTED = 500         # items listed per section, at most; the counts are of every one
 TOO_EARLY = "1900-01-01"
@@ -96,9 +102,15 @@ def _day(t):
     return d if _DAY.match(d) else None
 
 
-def dates(data, birth, today):
+def _results(s):
+    """A series' results and text results, each a list with its time first."""
+    return (p for k in ("pts", "txt") if isinstance(s.get(k), list) for p in s[k] if isinstance(p, list) and p)
+
+
+def dates(data, birth, today, said=frozenset()):
     """Each record, and each import's day of lab results, dated where none can be (the module's docstring), oldest
-    first. birth: the birth date ("" for none); today: a date."""
+    first. birth: the birth date ("" for none); today: a date; said: the answers "the date is right" (lookmarks.said's
+    targets), whose records and results are left out (a day whose results all are, with them)."""
     after = (today + timedelta(days=1)).isoformat()
     before = None
     if _day(birth):
@@ -127,15 +139,15 @@ def dates(data, birth, today):
             if e.get("k") == "lab":
                 lab_days.setdefault((e.get("imp"), d), e.get("id"))
             continue
-        if (w := why(d)):
-            out.append({"ref": ref("date", edits.key_of(e)), "kind": e.get("k"), "title": e.get("title"), "t": d, "n": 1,
+        if (w := why(d)) and (r := ref("date", edits.key_of(e))) not in said:
+            out.append({"ref": r, "kind": e.get("k"), "title": e.get("title"), "t": d, "n": 1,
                         "why": w, "event": e.get("id"), "imp": imp_of(e.get("imp"))})
     results = collections.Counter()
     for s in data.get("labs") or []:
         if not isinstance(s, dict):
             continue
-        for p in (p for k in ("pts", "txt") if isinstance(s.get(k), list) for p in s[k]):
-            if isinstance(p, list) and p and (d := _day(p[0])) and why(d):
+        for p in _results(s):
+            if (d := _day(p[0])) and why(d) and not (said and lookmarks.target("result", crossmatch.point_key(s, p)) in said):
                 results[(s.get("imp"), d)] += 1
     for (imp, d), n in results.items():
         out.append({"ref": ref("date-lab", imp, d), "kind": "lab", "title": "Lab results", "t": d, "n": n, "why": why(d),
@@ -144,20 +156,34 @@ def dates(data, birth, today):
     return out
 
 
+def points(data, imp, day, said=frozenset()):
+    """The point keys (crossmatch.point_key) of import imp's lab results on day, those not answered (said: as dates'),
+    in order, once each: what "the date is right" of that day answers."""
+    out = {}
+    for s in data.get("labs") or []:
+        if isinstance(s, dict) and s.get("imp") == imp:
+            for p in _results(s):
+                if _day(p[0]) == day and (k := crossmatch.point_key(s, p)) not in out and lookmarks.target("result", k) not in said:
+                    out[k] = None
+    return list(out)
+
+
 # ---------------------------------------------------------------- read from the records, kept
 
 _cache, _cache_lock = {}, threading.Lock()   # pid -> {"key", "part"}, at most records.CACHED_PROFILES, as records' own
 
 
 def records_part(db, pid, uid):
-    """{"rev", "same" (results, then payments), "dates", "counts": {"same", "dates"}} of profile pid, read from its
-    records; kept per (the records' revision, the birth date, today)."""
+    """{"rev", "same" (results, then payments), "dates", "counts": {"same", "dates"}, "said" (Your answers:
+    lookmarks.listing)} of profile pid, read from its records; kept per (the records' revision, the answers' revision,
+    the birth date, today). With no records, the answers alone, read each time (Ask again still works once every import
+    is undone)."""
     got = records.page(db, pid)
     if got is None:
-        return {"rev": "", "same": [], "dates": [], "counts": {"same": 0, "dates": 0}}
+        return {"rev": "", "same": [], "dates": [], "counts": {"same": 0, "dates": 0}, "said": lookmarks.listing(db, pid)}
     birth = person.of(settings.merged(db, pid, uid))["birthDate"]
     today = date.today()
-    key = (got[1], birth, today.isoformat())
+    key = (got[1], lookmarks.rev(db, pid), birth, today.isoformat())
     with _cache_lock:
         hit = _cache.get(pid)
         if hit and hit["key"] == key:
@@ -165,15 +191,58 @@ def records_part(db, pid, uid):
             return hit["part"]
     data = json.loads(got[0])
     results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
-    found = dates(data, birth, today)
+    found = dates(data, birth, today, lookmarks.said(db, pid).get("date_ok", frozenset()))
     part = {"rev": got[1], "same": results[:LISTED] + pays[:LISTED], "dates": found[:LISTED],   # payments never pushed off by results
-            "counts": {"same": len(results) + len(pays), "dates": len(found)}}
+            "counts": {"same": len(results) + len(pays), "dates": len(found)}, "said": lookmarks.listing(db, pid)}
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = {"key": key, "part": part}
         while len(_cache) > records.CACHED_PROFILES:
             _cache.pop(next(iter(_cache)))
     return part
+
+
+# ---------------------------------------------------------------- answers
+
+GONE = "That isn't waiting for you any more. Reload the page."
+TOO_MANY = f"That day has more than {lookmarks.MOST:,} results, too many to answer at once."
+
+
+class Gone(Exception):
+    """What was answered isn't listed now (answered meanwhile, corrected, its import undone): 409, GONE."""
+
+
+class TooMany(Exception):
+    """A day of more results than lookmarks.MOST: 400, TOO_MANY."""
+
+
+def say(db, pid, who, kind, ref):
+    """An answer of who's ({"id", "username"}) to the item ref that Waiting for you lists now (records_part's "dates",
+    the first LISTED): "date_ok", the date is right. A record is answered by its key (edits.key_of, checked to hash back
+    to ref), a day of lab results result by result (points(), less those answered), one batch (lookmarks.write). Call
+    inside the transaction that writes it: the list and the records page are read as kept (never assembled again).
+    Returns (the answer's first row id, how many rows, the item's title); raises Gone or TooMany."""
+    x = next((x for x in records_part(db, pid, who["id"])["dates"] if x["ref"] == ref), None) if kind == "date_ok" else None
+    got = records.page(db, pid) if x else None
+    if got is None:
+        raise Gone()
+    data = json.loads(got[0])
+    if x["kind"] == "lab":   # a day of an import's lab results
+        found = points(data, x["imp"]["id"], x["t"], lookmarks.said(db, pid).get(kind, frozenset()))
+        if len(found) > lookmarks.MOST:
+            raise TooMany()
+        keys = [("result", k, None) for k in found]
+    else:
+        e = next((e for e in data.get("events") or [] if isinstance(e, dict) and e.get("id") == x["event"]), None)
+        keys = [("event", edits.key_of(e), None)] if e is not None else []
+        if keys and lookmarks.target("event", keys[0][1]) != ref:
+            keys = []
+    if not keys:
+        raise Gone()
+    mid, n = lookmarks.write(db, pid, who, kind, keys, {"title": x["title"], "t": x["t"], "why": x["why"], "label": x["imp"]["label"]})
+    if not n:
+        raise Gone()
+    return mid, n, x["title"]
 
 
 # ---------------------------------------------------------------- imports and portals, read each time
@@ -226,13 +295,15 @@ SECTIONS = ("imports", "portals", "same", "dates")
 
 def listing(db, pid, uid):
     """What's waiting for you on profile pid: {"rev", "imports", "portals", "same", "dates", "counts": {each section,
-    "total"}} (GET /api/profiles/{pid}/look). The connections are read once, and only while connected sources are on."""
+    "total"}, "said": {"items": Your answers (the first LISTED), "n"}} (GET /api/profiles/{pid}/look). The connections
+    are read once, and only while connected sources are on."""
     part = records_part(db, pid, uid)
     conns = _connections(db, pid)
     got = {"imports": imports(db, pid, conns), "portals": portals(db, pid, conns)}
     counts = {"imports": len(got["imports"]), "portals": len(got["portals"]), **part["counts"]}
     counts["total"] = sum(counts[k] for k in SECTIONS)
-    return {"rev": part["rev"], **got, "same": part["same"], "dates": part["dates"], "counts": counts}
+    return {"rev": part["rev"], **got, "same": part["same"], "dates": part["dates"], "counts": counts,
+            "said": {"items": part["said"][:LISTED], "n": len(part["said"])}}
 
 
 def count(db, pid, uid):
