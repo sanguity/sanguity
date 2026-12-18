@@ -507,7 +507,9 @@ function prepAfterDraw(sect, id, o = {}) {
     return msg;
   }
   const qs = p.items.filter(i => i.kind === "question"), rest = p.items.filter(i => i.kind !== "question");
-  const btns = el("div", {class: "btns prep-adds"}, ...prepAfterButtons(sect, p, msg, paint));
+  const carry = prepCarryable(view, p), next = upFrom(zToday())[0] || null;   // (the soonest appointment to come: the one carried to)
+  const btns = el("div", {class: "btns prep-adds"}, ...present(carry.length && next ? el("button", {class: "btn needs-server", type: "button", "data-prep-carry": "",
+    text: prepCarryLine(carry.length, next), onclick: () => PREP_AT.guard(() => prepCarry(sect, p, carry, next, msg))}) : null), ...prepAfterButtons(sect, p, msg, paint));
   sect.replaceChildren(drawerSect(prepAfterHead(p), prepTally(p.items) || null),
     ...present(prepMatchPart(sect, p, editor, msg, o)),
     qs.length ? el("ul", {class: "prep-list"}, ...qs.map((i, k) => prepAfterItem(sect, p, i, k + 1, msg))) : el("p", {class: "hint", text: "No questions in this visit prep."}),
@@ -516,7 +518,7 @@ function prepAfterDraw(sect, id, o = {}) {
         ...present(PREP_REF[i.kind] && i.text ? el("span", {class: "prep-own", text: i.text}) : null),
         el("span", {class: "prep-who", text: i.private ? "Only me" : `Shared · ${i.by}`}))))] : []),
     ...PREP_AT.under(rest),
-    ...present(prepAfterNoNext(p), btns.children.length ? btns : null,
+    ...present(carry.length && !next ? el("p", {class: "hint", text: PREP_NO_NEXT}) : null, btns.children.length ? btns : null,
       p.done && p.done_at ? el("p", {class: "hint prep-done", text: prepDoneLine(p)}) : null,
       editor ? null : el("p", {class: "hint", text: PREP_AFTER_VIEWER})),
     msg);
@@ -525,14 +527,13 @@ function prepAfterDraw(sect, id, o = {}) {
   if (o.say) sayIn(msg, o.say, !!o.bad);
   return msg;
 }
-/* the buttons under it: Carry (prepCarry) and, for an owner or editor, Done with this prep / Not done yet */
+/* for an owner or editor, Done with this prep / Not done yet */
 function prepAfterButtons(sect, p, msg, paint) {
   if (PREP.view.role === "viewer") return [];
   return [el("button", {class: "btn needs-server", type: "button", "data-prep-done": "", text: p.done ? "Not done yet" : "Done with this prep",
     onclick: () => PREP_AT.guard(() => prepChange(sect, null, msg, "PUT", `/${p.id}`, {done: !p.done},
       {paint, focus: "[data-prep-done]", say: p.done ? "Marked not done." : "Marked done."}))})];
 }
-const prepAfterNoNext = () => null;
 /* a question: its words and who sees it; Asked / Not asked where this person may tick it (else its state), and once
    asked its answer, a form of its own (else, read only, "Answer: …") */
 function prepAfterItem(sect, p, i, n, msg) {
@@ -566,7 +567,40 @@ function prepAfterItem(sect, p, i, n, msg) {
     };
     li.append(form);
   } else if (i.state === "asked" && i.answer) li.append(el("span", {class: "prep-own", text: `Answer: ${i.answer}`}));
+  if (i.state === "asked" && view.role !== "viewer") {   // (an owner's or editor's: a follow-up is seen by everyone on the profile)
+    const f = i.followup != null ? fuById(i.followup) : null;
+    li.append(f ? el("p", {class: "prep-fu", tabindex: -1, text: `Follow-up: ${f.text}${f.due ? ` by ${fmtD(dayTs(f.due))}` : ""}${f.done ? " · done" : ""}`})
+      : el("div", {class: "btns"}, el("button", {class: "btn needs-server", type: "button", "data-prep-fu": "", "aria-label": `Make a follow-up from question ${n}`,
+        text: "Make a follow-up", onclick: () => PREP_AT.guard(() => prepFollowup(p, i))})));
+  }
   return li;
+}
+/* (§5.5) Make a follow-up: followups.js's form, its words the question's (yours to change), about the visit matched,
+   else the appointment; sent to the item's own route (POST …/items/{iid}/followup), which keeps its id on the item;
+   back to the after view, its line in place of the button */
+function prepFollowup(p, i) {
+  fuForm(null, null, {text: i.text, hint: i.private ? PREP_FU_PRIVATE : null,
+    about: p.visit ? {id: p.visit.id, title: p.visit.title, t: p.visit.t} : {title: p.appt?.title || "Appointment", t: prepApptDay(p.appt)},
+    path: `prep/${p.id}/items/${i.id}/followup`, back: () => prepAfterOpen(p.id, {focus: `[data-item="${i.id}"] [data-prep-fu]`}),
+    done: j => { const {records, ...view} = j; prepKeep(++prepAsked, view, PROFILE.id);   // (its records put in place already: ownSend)
+      prepAfterOpen(p.id, {focus: `[data-item="${i.id}"] .prep-fu`, say: "Follow-up made."}); }});
+}
+/* (§5.3) Carry: the not-asked questions this person may change copied to the next appointment's prep (made first where
+   it has none, POST …/prep, as Add a question's form does); once, a second press while it's on its way none */
+async function prepCarry(sect, p, carry, next, msg) {
+  if (sect.dataset.carrying) return;
+  const pid = PREP_AT.pid(), at = PREP_AT.now(), paint = x => prepAfterDraw(sect, p.id, x);
+  sect.dataset.carrying = "1";
+  try {
+    let to = prepOf(PREP.view, prepIdent(next));
+    if (!to) {
+      const made = await prepChange(sect, null, msg, "POST", "", {appt_ident: prepIdent(next)}, {draw: false, paint, pid});
+      if (!made) return;
+      to = {id: made.id};
+    }
+    const j = await prepChange(sect, null, msg, "POST", `/${p.id}/carry`, {items: carry.map(i => i.id), to: String(to.id)}, {draw: false, paint, pid});
+    if (j && PREP_AT.pid() === pid && at === PREP_AT.now() && sect.isConnected) prepAfterDraw(sect, p.id, {focus: "head", say: prepCarried(j.carried, next)});
+  } finally { delete sect.dataset.carrying; }
 }
 const prepTick = (sect, p, i, v, msg) => prepChange(sect, null, msg, "PUT", `/${p.id}/items/${i.id}`, {state: v},
   {paint: x => prepAfterDraw(sect, p.id, x), focus: `[data-item="${i.id}"] [data-prep-state=${v}]`, say: v === "asked" ? "Marked asked." : "Marked not asked."});

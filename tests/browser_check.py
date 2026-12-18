@@ -3553,6 +3553,61 @@ def prep_after_check(browser, base, cookies, check):
               "an answer typed and Done pressed asks Discard your changes? first, Keep editing keeps the words, Cancel puts back the saved ones",
               stale == [["That item isn't in this visit prep any more.", True], True, True] and asked[0] == "Discard your changes?"
               and kept == ANS + " more" and back == ANS, [stale, asked, kept, back])
+        # Make a follow-up from question 1 (asked): Cancel first, back to the after view; then made
+        fus = js(f"[!!({ITEM})({json7.dumps(Q[0])}).querySelector('[data-prep-fu]'), ({ITEM})({json7.dumps(Q[0])}).querySelector('[data-prep-fu]')?.getAttribute('aria-label'), !!({ITEM})({json7.dumps(Q[1])}).querySelector('[data-prep-fu]')]")
+        pg.click("#dbody [data-prep-fu]")
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Add a follow-up'", timeout=10000)
+        pg.click("#dbody form button:text-is('Cancel')")
+        pg.wait_for_selector("#dbody section.prep-after[data-state=ready]", timeout=10000)
+        cancel = js("document.activeElement.matches('#dbody [data-prep-fu]')")
+        pg.click("#dbody [data-prep-fu]")
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Add a follow-up'", timeout=10000)
+        form = js("""() => [document.getElementById('dsub').textContent, document.querySelector('#dbody form input[type=text]').value,
+          [...document.querySelectorAll('#dbody form p.hint')].map(p => p.textContent)]""")
+        serious, _ = axe_check(pg, "Visit prep, a follow-up made from a question")
+        FU, due = "Photo the rash if it spreads 1668a (fictional)", today + dt1751.timedelta(days=30)
+        pg.fill("#dbody form input[type=text]", FU)
+        pg.select_option("#dbody form select[id^=fu-when]", "on")
+        pg.fill("#dbody form input[type=date]", due.isoformat())
+        pg.click("#dbody form button[type=submit]")
+        pg.wait_for_selector("#dbody section.prep-after[data-state=ready] .prep-fu", timeout=10000)
+        said(pg, "Follow-up made.")
+        DUE = js("d => fmtD(dayTs(d))", due.isoformat())
+        fu = js(f"""[document.activeElement.matches('#dbody .prep-fu') && document.activeElement.textContent, (({ITEM})({json7.dumps(Q[0])}).querySelector('.prep-fu') || {{}}).textContent,
+          DATA.followups.filter(f => f.text === {json7.dumps(FU)}).map(f => f.about?.id === EV.find(e => e.k === 'visit' && e.title === {json7.dumps(VISIT)})?.id),
+          [...document.querySelectorAll('#ovFollowups [data-fu] .n')].some(n => n.textContent === {json7.dumps(FU)})]""")
+        check("…Make a follow-up on an asked question only (“Make a follow-up from question 1”); Cancel back to the after view on it; its "
+              "form “About Office visit …”, the question's words in it, no Only me hint (shared); added: back in the after view, focus on its "
+              "line “Follow-up: … by <day>”, “Follow-up made.”, the follow-up about the visit, in the Overview's Follow-ups",
+              fus == [True, "Make a follow-up from question 1", False] and cancel and form[:2] == [f"About {VISIT} · {D}", Q[0]] and not any("only yours" in h for h in form[2])
+              and fu == [f"Follow-up: {FU} by {DUE}", f"Follow-up: {FU} by {DUE}", [True], True], [fus, cancel, form, fu])
+        check("…axe finds nothing serious in the follow-up's form", not serious, serious)
+        # Carry question 2 (not asked) to the next appointment
+        nx = js(f"""() => {{ const r = [...document.querySelectorAll('#ovUpcoming .up-row[data-up]')].find(r => r.querySelector('.n').textContent === {json7.dumps(nxt['title'])});
+          return r?.querySelector('.up-prep')?.textContent ?? null; }}""")
+        carry = js("document.querySelector('#dbody [data-prep-carry]')?.textContent")
+        reqs.clear()
+        pg.click("#dbody [data-prep-carry]")
+        said(pg, f"Carried 1 to {nxt['day']}.")
+        sent = [(m, re.sub(r"^.*?/api/", "/api/", u)) for m, u in reqs if "/api/profiles/1/prep" in u and m == "POST"]
+        after = js("[document.activeElement.matches('#dbody .prep-after h4'), !!document.querySelector('#dbody [data-prep-carry]')]")
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
+        nrow = pg.locator("#ovUpcoming .up-row[data-up]", has=pg.locator(".n", has_text=nxt["title"]))
+        tag = nrow.evaluate("r => r.querySelector('.up-prep')?.textContent ?? null")
+        nrow.focus()
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
+        nitems = js("[...document.querySelectorAll('#dbody .prep-item')].map(li => [li.querySelector('.prep-what').textContent.replace(/^\\d+\\. /, ''), li.querySelector('.prep-who').textContent])")
+        n0 = int(nx.split()[0]) if nx else 0
+        check("…Carry 1 not asked to the next appointment (its day and who): “Carried 1 to <day>.”, focus on the heading, nothing left to "
+              "carry; sent as POST …/prep/<id>/carry (the next appointment's prep made first where it had none); its drawer lists the question, "
+              "shared, and its row counts one more to ask",
+              carry == f"Carry 1 not asked to the next appointment ({nxt['day']}{', ' + nxt['name'] if nxt['name'] else ''})" and after == [True, False]
+              and sent[-1] == ("POST", f"/api/profiles/1/prep/{A}/carry") and all(x == ("POST", "/api/profiles/1/prep") for x in sent[:-1]) and len(sent) <= 2
+              and [Q[1], f"Shared · {USER}"] in nitems and tag == f"{n0 + 1} to ask", [carry, after, sent, nitems, nx, tag])
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
     finally:
         try:
             if made["imp"]:
