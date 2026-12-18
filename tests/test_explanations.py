@@ -773,8 +773,9 @@ class PageFinds(unittest.TestCase):
 
     def test_a_lab_is_found_by_its_own_code_or_its_name(self):
         fix, real, pages = self.fix["codes"], self.real["codes"], self.pages
-        page = lambda c: pages["pages"][pages["codes"][c]]["url"]   # noqa: E731
-        series = [{"name": "Potassium (urine)", "loinc": "2828-2"},          # its own entry (urine), and no page has it
+        # (the shipped files' entries by the code alone, none where a file has none: explanations 4 adds some)
+        page = lambda c: pages["pages"][pages["codes"][c]]["url"] if c in pages["codes"] else None   # noqa: E731
+        series = [{"name": "Potassium (urine)", "loinc": "2828-2"},          # its own entry (urine), never the blood one
                   {"name": "Glucose, Blood (mmol/L)", "loinc": "2345-7"},    # its own entry and page, by its code
                   {"name": "A lab", "key": "loinc:2823-3|mmol/L"},           # the code alone, from the key
                   {"name": "Glucose (fasting)"},                              # no code, and fasting is no specimen: glucose
@@ -783,10 +784,10 @@ class PageFinds(unittest.TestCase):
                   {"name": "Potassium (watch)", "watch": True}]               # a watch's measure: none (as before)
         got = self.found(series, [s["name"] for s in series] + ["Creatinine"])   # (in no series: the name)
         self.assertEqual(got, {
-            "Potassium (urine)": [fix["2828-2"], None, None],
-            "Glucose, Blood (mmol/L)": [fix["2345-7"], None, page("2345-7")],
-            "A lab": [fix["2823-3"], None, page("2823-3")],
-            "Glucose (fasting)": [fix["2345-7"], None, page("2345-7")],
+            "Potassium (urine)": [fix["2828-2"], real.get("2828-2"), page("2828-2")],
+            "Glucose, Blood (mmol/L)": [fix["2345-7"], real.get("2345-7"), page("2345-7")],
+            "A lab": [fix["2823-3"], real.get("2823-3"), page("2823-3")],
+            "Glucose (fasting)": [fix["2345-7"], real.get("2345-7"), page("2345-7")],
             "ALT (U/L)": [None, real["1742-6"], page("1742-6")],
             "Sodium (external)": [None, real["2951-2"], page("2951-2")],
             "Hemoglobin": [None, real["718-7"], page("718-7")],
