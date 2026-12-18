@@ -813,7 +813,7 @@ class PageFinds(unittest.TestCase):
                  ("Platelet Count", "26515-7", "777-3"), ("WBC", "26464-8", "6690-2"), ("RBC", "26453-1", "789-8"),
                  ("Neutrophils Absolute", "26499-4", "751-8"), ("Sodium", "2947-0", "2951-2"),
                  ("ALT", "1743-4", "1742-6"), ("Hemoglobin A1c", "17856-6", "4548-4"), ("TSH", "11580-8", "3016-3"),
-                 ("INR", "34714-6", "6301-6"), ("D-Dimer", "48065-7", "d-dimer"), ("D-Dimer", "48066-5", "d-dimer")]
+                 ("INR", "34714-6", "6301-6"), ("Magnesium", "2601-3", "19123-9"), ("hs-CRP", "30522-7", "1988-5"), ("D-Dimer", "48065-7", "d-dimer"), ("D-Dimer", "48066-5", "d-dimer")]
         explained_own = {"2160-0", "718-7", "4544-3", "777-3", "6690-2", "789-8", "751-8", "2951-2", "1742-6"}
         real, pages = self.real, self.pages
         for name, code, own in cases:
