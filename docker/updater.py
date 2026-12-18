@@ -813,6 +813,161 @@ class Watcher:
         return why is None, why
 
 
+# ---------------------------------------------------------------- the runner (design §5.3 steps 1-6)
+
+POLICY_PATH, RELEASE_PATH = "/app/docker/update.json", "/app/compose.release.yaml"   # in the app image
+FILE_MOST = {POLICY_PATH: MOST, RELEASE_PATH: 256 * 1024}   # bytes read of each (a tar of one regular file)
+FILE_WHAT = {POLICY_PATH: POLICY_WHAT, RELEASE_PATH: COMPOSE_WHAT}
+POLICY_KEYS = {"release", "one_click_from", "manual_steps"}
+
+
+class Stop(Exception):
+    """The run ends here, with words: F_* before the stop, A_* after it. None: the run isn't this runner's (no claim),
+    so nothing is written."""
+    def __init__(self, words=None):
+        super().__init__(words)
+        self.words = words
+
+
+class Status:
+    """status.json for one run: written whole at each change."""
+
+    def __init__(self, run):
+        self.run, self.doc, self.writes = run, None, 0
+
+    def set(self, state, stage=None, message=None):
+        self.doc = {"protocol": PROTOCOL, "id": self.run, "state": state, "stage": stage, "message": message}
+        write(STATUS, {**self.doc, "at": int(time.time())})
+        self.writes += 1
+
+    def end(self, state, stage=None, message=None):
+        self.set(state, stage, message)
+
+
+def _member(data, name, most):
+    """The text of a tar (`docker cp SRC -`) holding exactly one regular file, named name, at most most bytes of UTF-8;
+    else None."""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as t:
+            found = t.getmembers()
+            if len(found) != 1 or not found[0].isreg() or found[0].name != name or found[0].size > most:
+                return None
+            body = t.extractfile(found[0]).read(most + 1)
+    except (tarfile.TarError, EOFError, OSError, ValueError):
+        return None
+    try:
+        return body.decode("utf-8") if len(body) <= most else None
+    except UnicodeDecodeError:
+        return None
+
+
+class Runner:
+    """One run (design §5.3), in a container of its own (R4): the claim, the images and files checked, the commit
+    point, then the stop, the copies, the edit, the start and the checks, and the updater updated last."""
+
+    def __init__(self, run, updater_cid):
+        self.run, self.updater_cid, self.status = run, updater_cid, Status(run)
+        self.inst = self.old = self.to = self.digest = self.updater_digest = None
+        self.new_app = self.new_updater = self.new_compose = self.old_compose = self.decision = self.services = None
+        self.backup = self.schema = None
+        self.stopped = self.copied = self.edited = self.up_started = False
+
+    def stage(self, state, words):
+        self.status.set(state, words)
+        say(words)
+
+    def claim(self):
+        """(R2) status.json names this run in preparing (the updater's claim), and request.json names it: else Stop(None),
+        nothing written."""
+        st, req = read(STATUS), read(REQUEST)
+        if not (st and st["id"] == self.run and st["state"] == "preparing" and req and req["id"] == self.run):
+            raise Stop(None)
+        self.to, self.digest, self.updater_digest = req["to"], req["digest"], req["updater_digest"]
+        self.status.set("preparing", S_START)
+
+    def prepare(self):
+        """(Design §5.3 steps 1-2) The claim; the install and the app's version, as the updater read them; to newer; the
+        files; both images pulled by digest and checked; the new image's update.json and compose file, and the running
+        one's compose file, read without running them; update.json's rules. Raises Stop before anything changes."""
+        self.claim()
+        try:
+            self.inst = labels(self.updater_cid)
+            if repository() is None:
+                raise NotReady(W_IMAGE)
+            self.old, app_cid, app_image = self.inst.app = app_version(self.inst)
+        except NotReady as e:
+            raise Stop(F_NOT_READY.format(why=e.words)) from None
+        if parts(self.to) <= parts(self.old):
+            raise Stop(F_NOT_NEWER.format(to=self.to, **{"from": self.old}))
+        ok, why = check_files(self.inst.dir, self.inst.files, self.inst.env)
+        if not ok:
+            raise Stop(F_FILES.format(why=why))
+        self.stage("preparing", S_DOWNLOAD.format(to=self.to))
+        repo = repository()
+        self.new_app = self.pull("app", repo, self.digest)
+        self.new_updater = self.pull("updater", repo + "-updater", self.updater_digest)
+        self.stage("preparing", S_CHECK.format(to=self.to))
+        new = self.files_of(self.new_app, (POLICY_PATH, RELEASE_PATH), new=True)
+        self.new_compose = new[RELEASE_PATH]
+        if not X_IMAGE.search(self.new_compose) or BUILD.search(self.new_compose):
+            raise Stop(F_READ.format(what=COMPOSE_WHAT, to=self.to, code=0))
+        self.old_compose = self.files_of(app_image, (RELEASE_PATH,), new=False)[RELEASE_PATH]
+        try:
+            doc = json.loads(new[POLICY_PATH])
+        except (ValueError, RecursionError):
+            doc = None
+        self.policy(doc)
+
+    def pull(self, which, repo, digest):
+        """One image pulled by the digest the request names, tagged :to, then checked: its RepoDigests hold repo@digest
+        and its version label is to. Returns its ID."""
+        ref, tag = f"{repo}@{digest}", f"{repo}:{self.to}"
+        code, _ = docker(["pull", ref], TIMEOUT["pull"])
+        if code == 0:
+            code, _ = docker(["tag", ref, tag], TIMEOUT["inspect"])
+        if code != 0:
+            raise Stop(F_PULL.format(to=self.to, which=which, code=code))
+        doc = image_of(tag)
+        if doc is None or ref not in doc["digests"]:
+            raise Stop(F_DIGEST.format(to=self.to, which=which))
+        if doc["labels"].get("org.opencontainers.image.version") != self.to:
+            raise Stop(F_LABEL.format(to=self.to, which=which))
+        return doc["id"]
+
+    def files_of(self, image, paths, new):
+        """{path: its text} from an image, never run: a container created (no network, labelled with the run), each
+        path copied out as a tar, the container removed. new: a file that can't be read is Stop F_READ; else None."""
+        code, out = docker(["create", "--network", "none", "--label", f"{RUN_LABEL}={self.run}", image], TIMEOUT["inspect"])
+        made = lines(out) if code == 0 else []
+        if len(made) != 1 or not re.fullmatch(r"[0-9a-f]{64}", made[0]):
+            if new:
+                raise Stop(F_READ.format(what=FILE_WHAT[paths[0]], to=self.to, code=code))
+            return dict.fromkeys(paths)
+        got = {}
+        try:
+            for path in paths:
+                code, data = docker(["cp", f"{made[0]}:{path}", "-"], TIMEOUT["inspect"])
+                got[path] = _member(data, os.path.basename(path), FILE_MOST[path]) if code == 0 else None
+                if got[path] is None and new:
+                    raise Stop(F_READ.format(what=FILE_WHAT[path], to=self.to, code=code))
+        finally:
+            docker(["rm", "-f", "-v", made[0]], TIMEOUT["inspect"])
+        return got
+
+    def policy(self, doc):
+        """The new image's update.json (design §5.2): exactly its three keys; release is to; one_click_from not above the
+        version running; no steps by hand."""
+        if not (isinstance(doc, dict) and set(doc) == POLICY_KEYS and _ver(doc["release"])
+                and _ver(doc["one_click_from"]) and _bool(doc["manual_steps"])):
+            raise Stop(F_POLICY_ODD.format(to=self.to))
+        if doc["release"] != self.to:
+            raise Stop(F_RELEASE.format(to=self.to, release=doc["release"]))
+        if parts(doc["one_click_from"]) > parts(self.old):
+            raise Stop(F_FROM.format(to=self.to, one_click_from=doc["one_click_from"], **{"from": self.old}))
+        if doc["manual_steps"]:
+            raise Stop(F_MANUAL.format(to=self.to))
+
+
 def alive():
     """The compose healthcheck: 0 while the heartbeat is this version's and under FRESH old, else 1."""
     hb = read(HEARTBEAT)

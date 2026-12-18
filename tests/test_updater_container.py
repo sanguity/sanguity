@@ -305,6 +305,7 @@ def w(*words):
 
 _u = load()   # (its formats, for the list)
 HEX, CIDX, SHA = "[0-9a-f]{64}", "(?:[0-9a-f]{12}|[0-9a-f]{64})", "sha256:[0-9a-f]{64}"
+REPO, VER = "[a-z0-9][a-z0-9./:_-]*", "[0-9]+\\.[0-9]+\\.[0-9]+"
 ABS = "/[^\x1f:,]*"
 ALLOWED = [re.compile(r) for r in (
     w("--version"), w("compose", "version"),
@@ -325,6 +326,12 @@ ALLOWED = [re.compile(r) for r in (
         w("-e"), "PUID=[0-9]+", w("-e"), "PGID=[0-9]+", w("-e"), "SANGUITY_IMAGE=[a-z0-9][a-z0-9./:_-]*",
         w("-v"), ABS + re.escape(":/var/run/docker.sock"), w("-v"), ABS + re.escape(":/mailbox"), w("-v"), ABS + ":" + ABS,
         SHA, w("python3", "-I", "/app/updater.py", "run"), "(?P=run)", w("--updater"), HEX),
+    seq(w("pull"), REPO + "@" + SHA),
+    seq(w("tag"), REPO + "@" + SHA, REPO + ":" + VER),
+    seq(w("image", "inspect", "--format", _u.IMAGE_FORMAT), REPO + ":" + VER),
+    seq(w("create", "--network", "none", "--label"), "org\\.sanguity\\.updater\\.run=[0-9a-f-]{36}", SHA),
+    seq(w("cp"), HEX + ":/app/(?:docker/update\\.json|compose\\.release\\.yaml)", w("-")),
+    seq(w("rm", "-f", "-v"), HEX),
 )]
 
 
@@ -443,6 +450,18 @@ class Site:
         f.on("run --rm * check *", out='{"ready": true, "why_not": null}\n')
         f.on("ps -q --no-trunc --filter label=org.sanguity.updater.run* --filter status=running", out="")
         f.on("run -d --rm *", out=RUNNER_CID + "\n")
+        # a run to 9.0.1: both images pulled by digest, the new image's files and the old one's compose file
+        f.on(f"image inspect --format {u.IMAGE_FORMAT} {IMAGE}:9.0.1", out=image_doc(IMG_APP_NEW, [IMAGE + "@" + A], "9.0.1"))
+        f.on(f"image inspect --format {u.IMAGE_FORMAT} {IMAGE}-updater:9.0.1",
+             out=image_doc(IMG_UPD_NEW, [IMAGE + "-updater@" + U], "9.0.1"))
+        f.on(f"create --network none --label org.sanguity.updater.run={RUN} {IMG_APP_NEW}", out=NEW_CID + "\n")
+        f.on(f"create --network none --label org.sanguity.updater.run={RUN} {IMG_APP}", out=OLD_CID + "\n")
+        self.policy({"release": "9.0.1", "one_click_from": "0.4.0", "manual_steps": False})
+        f.on(f"cp {NEW_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": release("9.0.1") + "# 9.0.1\n"})
+        f.on(f"cp {OLD_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": release("9.0.0")})
+
+    def policy(self, doc):
+        self.fake.on(f"cp {NEW_CID}:/app/docker/update.json -", tar={"update.json": json.dumps(doc)})
 
     def request(self, **over):
         put(os.path.join(self.mbox, "request.json"), json.dumps(request(**over)))
@@ -734,6 +753,151 @@ class Heartbeat(unittest.TestCase):
         site.heartbeat()
         os.chmod(site.mbox, 0o770)
         self.assertEqual(said(u.main, ["alive"])[0], 1, "a folder not as setup makes it")
+
+
+class Runs(unittest.TestCase):
+    """A runner for RUN, claimed (status.json preparing, request.json naming it), on a healthy install; each status it
+    writes recorded."""
+
+    def setUp(self):
+        self.u = u = load()
+        self.site = Site(self, u)
+        self.site.status("preparing", stage="Starting the update")
+        self.site.request()
+        self.statuses = []
+        real = u.write
+        # weakened: each status.json written, recorded as it goes (the file holds only the last)
+        patch = mock.patch.object(u, "write", side_effect=lambda n, d: (self.statuses.append(d) if n == "status.json" else None) or real(n, d))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.r = u.Runner(RUN, CID)
+
+    def stages(self):
+        return [(d["state"], d["stage"]) for d in self.statuses]
+
+    def stops(self, fn, words):
+        got, out = said(fn)
+        self.assertIsInstance(got, self.u.Stop)
+        self.assertEqual(got.words, words)
+        return got
+
+    def calls(self, *firsts):
+        return [a for a in self.site.fake.calls() if not firsts or a[0] in firsts]
+
+
+class Prepare(Runs):
+    """(Design §5.3 step 2) Both images by digest and their labels, update.json (release must be to), the new image's
+    files read without running it; any refusal before anything changes."""
+
+    def test_the_runner_requires_its_claim(self):
+        other = "1f0e0d0c-0b0a-4908-8706-050403020100"
+        for what, change in (("another run's status", lambda site: site.status("preparing", id=other)),
+                             ("not preparing", lambda site: site.status("ready_for_backup")),
+                             ("no status", lambda site: os.remove(os.path.join(site.mbox, "status.json"))),
+                             ("a request it can't read", lambda site: put(os.path.join(site.mbox, "request.json"), "{")),
+                             ("another run's request", lambda site: site.request(id=other))):
+            with self.subTest(what):
+                self.setUp()
+                change(self.site)
+                before = self.site.read("status.json")
+                self.stops(self.r.prepare, None)
+                self.assertEqual(self.site.read("status.json"), before, "nothing written")
+                self.assertEqual((self.statuses, self.calls()), ([], []))
+
+    def test_pulls_by_digest_and_checks_each_image(self):
+        self.assertIsNone(said(self.r.prepare)[0])
+        fmt = self.u.IMAGE_FORMAT
+        got = [a for a in self.calls("pull", "tag", "image") if a[0] != "image" or a[3] == fmt and a[-1] != IMG_APP]
+        self.assertEqual(got, [
+            ["pull", IMAGE + "@" + A], ["tag", IMAGE + "@" + A, IMAGE + ":9.0.1"], ["image", "inspect", "--format", fmt, IMAGE + ":9.0.1"],
+            ["pull", IMAGE + "-updater@" + U], ["tag", IMAGE + "-updater@" + U, IMAGE + "-updater:9.0.1"],
+            ["image", "inspect", "--format", fmt, IMAGE + "-updater:9.0.1"]])
+        self.assertEqual((self.r.new_app, self.r.new_updater, self.r.old), (IMG_APP_NEW, IMG_UPD_NEW, "9.0.0"))
+        stages = self.stages()
+        self.assertLess(stages.index(("preparing", "Downloading Sanguity 9.0.1")), stages.index(("preparing", "Checking Sanguity 9.0.1's images")))
+
+    def test_a_digest_mismatch_stops_before_anything_changes(self):
+        u = self.u
+        other = "sha256:" + "5" * 64
+        for which, repo, own, digest in (("app", IMAGE, IMG_APP_NEW, A), ("updater", IMAGE + "-updater", IMG_UPD_NEW, U)):
+            with self.subTest(which):
+                self.setUp()
+                before = self.site.tree()
+                self.site.fake.on(f"image inspect --format {u.IMAGE_FORMAT} {repo}:9.0.1", out=image_doc(own, [repo + "@" + other], "9.0.1"))
+                self.stops(self.r.prepare, u.F_DIGEST.format(to="9.0.1", which=which))
+                self.assertFalse([a for a in self.calls() if a[0] in ("stop", "create", "compose", "rm", "up")])
+                self.assertEqual(self.site.tree(), before)
+        self.setUp()
+        self.site.fake.on(f"pull {IMAGE}@{A}", code=1)
+        self.stops(self.r.prepare, u.F_PULL.format(to="9.0.1", which="app", code=1))
+        self.assertEqual(self.calls("tag"), [], "nothing tagged")
+
+    def test_label_mismatch(self):
+        u = self.u
+        self.site.fake.on(f"image inspect --format {u.IMAGE_FORMAT} {IMAGE}:9.0.1", out=image_doc(IMG_APP_NEW, [IMAGE + "@" + A], "9.0.0"))
+        self.stops(self.r.prepare, u.F_LABEL.format(to="9.0.1", which="app"))
+
+    def test_update_json_release_must_be_to(self):
+        u = self.u
+        self.site.policy({"release": "9.0.0", "one_click_from": "0.4.0", "manual_steps": False})
+        self.stops(self.r.prepare, u.F_RELEASE.format(to="9.0.1", release="9.0.0"))
+        self.assertEqual(self.calls("compose"), [], "before any compose call")
+        self.setUp()
+        self.site.policy({"release": "latest", "one_click_from": "0.4.0", "manual_steps": False})
+        self.stops(self.r.prepare, u.F_POLICY_ODD.format(to="9.0.1"))
+
+    def test_update_json_refusals(self):
+        u = self.u
+        good = {"release": "9.0.1", "one_click_from": "0.4.0", "manual_steps": False}
+        for doc, words in (({**good, "one_click_from": "9.0.1"}, u.F_FROM.format(to="9.0.1", one_click_from="9.0.1", **{"from": "9.0.0"})),
+                           ({**good, "manual_steps": True}, u.F_MANUAL.format(to="9.0.1")),
+                           ({**good, "extra": 1}, u.F_POLICY_ODD.format(to="9.0.1")),
+                           ({**good, "manual_steps": "no"}, u.F_POLICY_ODD.format(to="9.0.1")),
+                           ({"release": "9.0.1", "one_click_from": "0.4.0"}, u.F_POLICY_ODD.format(to="9.0.1")),
+                           ([], u.F_POLICY_ODD.format(to="9.0.1"))):
+            with self.subTest(doc=doc):
+                self.setUp()
+                self.site.policy(doc)
+                self.stops(self.r.prepare, words)
+                self.assertEqual(self.calls("compose"), [])
+        self.setUp()
+        self.site.fake.on(f"cp {NEW_CID}:/app/docker/update.json -", code=1)
+        self.stops(self.r.prepare, u.F_READ.format(what="its update rules (docker/update.json)", to="9.0.1", code=1))
+
+    def test_the_new_image_never_runs_before_up(self):
+        said(self.r.prepare)
+        new = [a for a in self.calls() if IMG_APP_NEW in a or IMAGE + ":9.0.1" in a]
+        self.assertTrue(new)
+        for a in new:
+            self.assertIn(a[0] if a[0] != "image" else "image inspect",
+                          ("pull", "tag", "image inspect", "create"), a)
+        self.assertIn(["create", "--network", "none", "--label", "org.sanguity.updater.run=" + RUN, IMG_APP_NEW], new)
+        calls = self.calls()
+        made = calls.index(["create", "--network", "none", "--label", "org.sanguity.updater.run=" + RUN, IMG_APP_NEW])
+        self.assertEqual(calls[made + 1:made + 4], [["cp", NEW_CID + ":/app/docker/update.json", "-"],
+                                                    ["cp", NEW_CID + ":/app/compose.release.yaml", "-"], ["rm", "-f", "-v", NEW_CID]])
+        self.assertFalse([a for a in calls if a[0] in ("run", "start")])
+        self.setUp()
+        self.site.fake.on(f"cp {NEW_CID}:/app/compose.release.yaml -", code=1)
+        self.stops(self.r.prepare, self.u.F_READ.format(what="its compose file", to="9.0.1", code=1))
+        self.assertIn(["rm", "-f", "-v", NEW_CID], self.calls(), "removed, the cp failing")
+
+    def test_odd_files_from_the_image_are_refused(self):
+        u = self.u
+        words = u.F_READ.format(what="its compose file", to="9.0.1", code=0)
+        for what, tar in (("two members", {"compose.release.yaml": release("9.0.1"), "more": "x"}),
+                          ("a link", {"compose.release.yaml": {"link": "/etc/passwd"}}),
+                          ("another name", {"other.yaml": release("9.0.1")}),
+                          ("300 KB", {"compose.release.yaml": release("9.0.1") + "#" * 300_000}),
+                          ("no x-image", {"compose.release.yaml": re.sub(r"(?m)^x-image:.*\n", "", release("9.0.1"))}),
+                          ("built", {"compose.release.yaml": release("9.0.1").replace("  setup:\n", "  setup:\n    build: .\n")})):
+            with self.subTest(what):
+                self.setUp()
+                self.site.fake.on(f"cp {NEW_CID}:/app/compose.release.yaml -", tar=tar)
+                self.stops(self.r.prepare, words)
+        self.setUp()
+        self.site.fake.on(f"cp {NEW_CID}:/app/docker/update.json -", tar={"update.json": "{}" + " " * 17000})
+        self.stops(self.r.prepare, u.F_READ.format(what="its update rules (docker/update.json)", to="9.0.1", code=0))
 
 
 class Request(unittest.TestCase):
