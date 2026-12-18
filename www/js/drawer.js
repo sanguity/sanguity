@@ -921,6 +921,7 @@ function openEvent(e) {
   go.push(journalAddAction(e));   // "Add a journal note" for this day (journal.js)
   const acts = drawerActs(...go);   // its follow-ups' Add a follow-up on the same row (#1296)
   body.append(...present(fixes, cat?.part, links?.part, ...main, docs?.part, acts, pdf?.part, read?.part, del?.part, ...fuDrawerPart(e, acts),   // its follow-ups (followups.js, #1138)
+    ...present(e.k === "visit" && typeof prepVisitPart === "function" ? prepVisitPart(e) : null),   // its visit prep, once matched (prep.js, #1668)
     eventSource(e, !fixes?.querySelector(".edited"))));   // where it came from (sources.js), "Edited" once
   showDrawer();
   renderTimeline(); document.querySelectorAll(".tl-row").forEach(r => r.classList.remove("sel"));

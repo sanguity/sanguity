@@ -636,3 +636,12 @@ function prepMatchPart(sect, p, editor, msg, o = {}) {
   }, err => { if (box.isConnected) sayIn(line, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true); });
   return box;
 }
+/* (§5.5) in a visit's drawer (drawer.js openEvent): the visit prep matched to it, a line that opens its after view;
+   read as the drawer opens (GET …/prep, never the records), drawn if the drawer still shows it; offline, none */
+function prepVisitPart(e) {
+  const box = el("div", {class: "btns prep-visit"}), at = drawerNow();
+  if (typeof OFFLINE !== "undefined" && OFFLINE.on) return box;
+  prepRead().then(view => { if (at !== drawerNow() || !box.isConnected) return;
+    box.replaceChildren(...prepVisitOf(view, {id: e.id, title: e.title, day: isoDay(e.ts)}).map(p => goBtn(prepVisitLine(p), () => prepAfterOpen(p.id)))); }, () => {});
+  return box;
+}
