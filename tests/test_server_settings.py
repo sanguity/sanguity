@@ -839,6 +839,43 @@ class SharingPort(unittest.TestCase):
         with self.assertRaisesRegex(ss.Refused, "The receiver's trusted proxies can't be every address"):
             ss.receiver_proxies("*")   # (the receiver's words, as before the refactor)
 
+    def test_e2_trusted_proxies_never_a_network_wider_than_a_proxys(self):
+        """(request body limits) The sharing port's and the receiver's trusted proxies, in front of ports anyone can
+        reach, take no network wider than an IPv4 /8 or an IPv6 /29 (the widest of Cloudflare's published ranges), nor
+        networks that together are one; an IPv4-mapped IPv6 network counts as its IPv4 one, and one holding them all as
+        every IPv4 address. The app's own trusted proxies, behind nginx, keep their rule. A value saved before that
+        they don't take now doesn't stop a start: it's left at its default (none), said in the log at each start with
+        where to set it again, and the receiver's copy is written without it."""
+        for v, words in (("0.0.0.0/7", "can't include 0.0.0.0/7"), ("10.0.0.1, 128.0.0.0/2", "can't include 128.0.0.0/2"),
+                         ("2000::/16", "can't include 2000::/16"), ("2a00::/28", "can't include 2a00::/28"),
+                         ("::ffff:0.0.0.0/103", "can't include ::ffff:0.0.0.0/103"), ("::/80", "can't include ::/80"),
+                         ("1.0.0.0/8, 0.0.0.0/8", "can't include networks that together make 0.0.0.0/7")):
+            self.refused({"SHARING_TRUSTED_PROXIES": v}, "The sharing port's trusted proxies " + words)
+            self.refused({"RECEIVER_TRUSTED_PROXIES": v}, "The receiver's trusted proxies " + words)
+            self.refused({"SHARING_TRUSTED_PROXIES": v}, "no wider than /8 for IPv4 or /29 for IPv6")
+        for v in ("10.0.0.0/8", "172.16.0.0/12, 192.168.0.0/16", "2a06:98c0::/29", "fd12:3456:789a::/48",
+                  "::ffff:10.0.0.0/104", "104.16.0.0/13, 2400:cb00::/32, 10.0.0.2"):
+            self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": v, "RECEIVER_TRUSTED_PROXIES": v}).status_code, 200, v)
+            self.assertEqual((ss.next_values()["SHARING_TRUSTED_PROXIES"], ss.next_values()["RECEIVER_TRUSTED_PROXIES"]), (v, v))
+        self.assertEqual(ss.proxies("0.0.0.0/7, 10.0.0.1"), "0.0.0.0/7, 10.0.0.1", "the app's own keep their rule")
+        doc = json.load(open(ss.path()))   # saved before this rule, as the good values
+        doc.pop("pending", None)
+        doc["good"] = {"SHL_TIMEOUT": 30, "SHARING_TRUSTED_PROXIES": "0.0.0.0/1", "RECEIVER_TRUSTED_PROXIES": "10.0.0.2, 128.0.0.0/2"}
+        ss.write_doc(doc)
+        ss.write_receiver({"RECEIVER_TRUSTED_PROXIES": "10.0.0.2, 128.0.0.0/2"}, say=QUIET)   # its copy, as written then
+        for _ in range(2):   # said at each start, until it's set again
+            said = []
+            ss.forget()
+            self.assertEqual(ss.start(say=said.append), {"SHL_TIMEOUT": 30}, "it starts, each left at its default")
+            self.assertEqual((ss.lookup("SHARING_TRUSTED_PROXIES"), ss.lookup("RECEIVER_TRUSTED_PROXIES")),
+                             (("default", ""), ("default", "")))
+            for name, words in (("SHARING_TRUSTED_PROXIES", "can't include 0.0.0.0/1"),
+                                ("RECEIVER_TRUSTED_PROXIES", "can't include 128.0.0.0/2")):
+                self.assertTrue(any(s.startswith(f"[settings] {name}'s saved value isn't taken any more") and words in s
+                                    and ss.where(name) in s for s in said), said)
+            with open(ss.receiver_path()) as f:
+                self.assertEqual(json.load(f), {}, "the receiver's copy written again without it")
+
     def test_h_the_local_network_is_notifys_rule_and_never_needs_security(self):
         from server import settings
         self.assertIs(settings.local_host, ss.local_host)
