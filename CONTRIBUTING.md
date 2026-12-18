@@ -95,7 +95,7 @@ python tests/test_lab_mapping.py       # matching unknown lab names
 python tests/test_lab_aliases_change.py # a new spelling or code in lab-aliases.json: choices kept, re-uploads found (#1337)
 python tests/test_summary.py           # the visit summary PDF: its sections, the prep section, the old id, another's private items never printed
 python tests/test_lab_day_pdf.py       # a PDF of one day's lab results (#1258)
-python tests/test_emergency.py         # the emergency card (#1126, #1162)
+python tests/test_emergency.py         # the emergency card (#1126, #1162, #1697)
 python tests/test_keydocs.py           # key documents (#1135)
 python tests/test_documents.py      # the Documents page: what's listed, named, found (#1399)
 python tests/test_documents_add.py  # adding documents, already here, delete (#1400)
