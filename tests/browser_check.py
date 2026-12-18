@@ -12981,17 +12981,17 @@ def dose_rows_check(check, browser, base, cookies):
         check("…Undo: the dose gone, the row's buttons back, focus on its medication",
               not js("k => DATA.doses.some(d => d.med === k)", a))
         page.click(f"#medToday [data-dose-row='{kn}'] button:text-is('Log a dose')")
-        page.wait_for_selector("#dbody form.jform", timeout=5000)
+        page.wait_for_selector("#dbody form.jform:has([id^=dose-amt-])", timeout=5000)
         form = js("""({amt: document.querySelector('#dbody [id^=dose-amt-]').value, unit: document.querySelector('#dbody [id^=dose-unit-]').value,
             on: document.activeElement.dataset.st, date: document.querySelector('#dbody [id^=dose-date-]').value === zToday()})""")
-        page.click("#dbody form.jform button:text-is('Cancel')")
-        page.wait_for_function("() => drawer.classList.contains('open') && !document.querySelector('#dbody form.jform')", timeout=5000)
+        page.click("#dbody form.jform:has([id^=dose-amt-]) button:text-is('Cancel')")
+        page.wait_for_function("() => drawer.classList.contains('open') && !document.querySelector('#dbody form.jform:has([id^=dose-amt-])')", timeout=5000)
         check("…As needed's Log a dose: the form with its usual amount, today, Taken chosen and focused; Cancel back to the medication",
               form == {"amt": "4", "unit": "mg", "on": "taken", "date": True}, form)
         page.click(f"#medToday [data-dose-row='{kn}'] button:text-is('Log a dose')")
-        page.click("#dbody form.jform button[type=submit]")
+        page.click("#dbody form.jform:has([id^=dose-amt-]) button[type=submit]")
         page.wait_for_function("k => DATA.doses.some(d => d.med === k && d.asneeded && d.amount === 4 && d.unit === 'mg')", arg=o, timeout=10000)
-        check("…Log dose: logged as needed with 4 mg, the form gone", not js("document.querySelector('#dbody form.jform')"))
+        check("…Log dose: logged as needed with 4 mg, the form gone", not js("document.querySelector('#dbody form.jform:has([id^=dose-amt-])')"))
     finally:
         def tidy(what, f, *a):   # each step its own: one that fails is said and the rest still run
             try:
