@@ -37488,6 +37488,28 @@ def main():
             check("…closed untouched: no Discard question, nothing merged", esc_v == [False, False, 0], esc_v)
             if esc_v[1]:
                 answer_ask(page, yes=False)
+            # (review M1) a crowded minute: sixty other records at the open one's minute listed before the other one, so
+            # it's past the 50 nearest: still found, chosen, and first of the 50 offered (the page's own records, sixty
+            # made up beside them for this and taken out again; Array sort keeps ties in their order)
+            crowd_v = js(f"""(async () => {{
+                const a = byId.get({aV}), many = Array.from({{length: 60}}, (_, i) => ({{...a, id: 9e8 + i, title: `Crowded minute ${{i}} (fictional)`, crowd1671: true}}));
+                DATA.events.unshift(...many);
+                try {{
+                  await openMergeWith(a, {bV});
+                  const s = document.querySelector('#dbody .edit-form select');
+                  return [s?.value, s?.options[0]?.value, s?.options.length, document.activeElement === s, document.querySelector('#dbody .edit-msg')?.textContent || ''];
+                }} finally {{ for (let i = DATA.events.length; i--;) if (DATA.events[i].crowd1671) DATA.events.splice(i, 1); }}
+              }})()""")
+            page.keyboard.press("Escape")
+            try:
+                page.wait_for_function("!drawer.classList.contains('open') || !!document.querySelector('dialog.sg-ask[open]')", timeout=5000)
+            except PlaywrightTimeout:   # (said by the check below)
+                pass
+            crowd_esc_v = js("[drawer.classList.contains('open'), !!document.querySelector('dialog.sg-ask[open]'), (DATA.edits || []).length, DATA.events.some(x => x.crowd1671)]")
+            check("…a crowded minute (60 records nearer than the other one, or as near): the other still chosen, first of the 50 offered; closed untouched",
+                  crowd_v == [str(bV), str(bV), 50, True, ""] and crowd_esc_v == [False, False, 0, False], [crowd_v, crowd_esc_v])
+            if crowd_esc_v[1]:
+                answer_ask(page, yes=False)
             js(f"SgPalette.openMerge({aV}, {bV})")
             page.wait_for_function(f"drawer.classList.contains('open') && state.selEv === {aV} && !!document.querySelector('#dbody .edit-form select')", timeout=10000)
             page.click("#dbody .edit-form button:text-is('Save')")

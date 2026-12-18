@@ -1102,15 +1102,18 @@ function editPanel(e) {
         el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => { forms.replaceChildren(); $("#dmoreBtn").focus(); }})));
     $("#dbody").scrollTop = 0; input.focus();
   };
-  // only a kind it can be one with (#1023, server/edits.py mergeable): a lab draw's or a lab result's own kind alone.
-  // pre (needs-a-look 3): the record Waiting for you asked about, chosen; not among them now (merged, hidden or its
-  // import undone since), no form at all, so Save can't fold in a record nobody asked about. Chosen before the form is
-  // drawn: as drawn, not a change (the drawer's guard asks only once it's changed)
+  // only a kind it can be one with (#1023, server/edits.py mergeable): a lab draw's or a lab result's own kind alone,
+  // the 50 nearest. pre (needs-a-look 3): the record Waiting for you asked about, chosen, first, then the 49 nearest
+  // (review M1: found among them all, not only the 50 nearest, which a crowded minute fills); not among them now
+  // (merged, hidden or its import undone since), no form at all, so Save can't fold in a record nobody asked about.
+  // Chosen before the form is drawn: as drawn, not a change (the drawer's guard asks only once it's changed)
   const mergeWith = pre => {
     const lab = k => k === "lab" || k === "labitem", fits = x => lab(x.k) || lab(e.k) ? x.k === e.k : true;
-    const near = DATA.events.filter(x => x.id !== e.id && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
-      .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts)).slice(0, 50);
-    if (pre != null && !near.some(x => x.id === pre)) { sayIn(msg, "The other record isn't in these records now, so nothing is chosen to merge."); return; }
+    const all = DATA.events.filter(x => x.id !== e.id && !WATCH_KINDS.has(x.k) && fits(x) && Math.abs(x.ts - e.ts) <= 7 * DAY)
+      .sort((a, b) => Math.abs(a.ts - e.ts) - Math.abs(b.ts - e.ts));
+    const asked = pre != null ? all.find(x => x.id === pre) : null;
+    if (pre != null && !asked) { sayIn(msg, "The other record isn't in these records now, so nothing is chosen to merge."); return; }
+    const near = asked ? [asked, ...all.filter(x => x !== asked).slice(0, 49)] : all.slice(0, 50);
     if (!near.length) { sayIn(msg, `No other ${lab(e.k) ? KIND_LABEL[e.k].toLowerCase() : "event"} within a week of this one to merge with.`); return; }
     const sel = el("select", {"aria-label": "Event to merge into this one"},
       ...near.map(x => el("option", {value: x.id, text: `${fmtDT(x.ts)} · ${KIND_LABEL[x.k] || x.k} · ${x.title}`})));
