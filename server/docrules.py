@@ -9,7 +9,7 @@ document says is read for anything else, and none of it is ever logged.
 """
 import json, logging, re
 
-from . import doccat, documents
+from . import crypto, db as dbm, doccat, documents, records
 
 log = logging.getLogger("sanguity.docrules")
 
@@ -131,3 +131,106 @@ def label(body):
     characters with "…"."""
     w = (body or {}).get("words") or ""
     return w if len(w) <= LABEL_MOST else w[:LABEL_MOST - 1].rstrip() + "…"
+
+
+# ---------------------------------------------------------------- a profile's rules, kept (Task 3)
+
+def _body(text):
+    """A rule's body as kept (decrypted once), {} for one that isn't an object."""
+    b = json.loads(crypto.dec(text))
+    return b if isinstance(b, dict) else {}
+
+
+def _rows(db, pid):
+    """[(id, position, body)] of the profile's rules, in the order they run."""
+    return [(r["id"], r["position"], _body(r["body"]))
+            for r in db.execute("SELECT id, position, body FROM doc_rules WHERE profile_id=? ORDER BY position, id", (pid,))]
+
+
+def load(db, pid):
+    """The profile's rules as run (compiled's), in order."""
+    return [compiled(b, i, p) for i, p, b in _rows(db, pid)]
+
+
+def _known(db, pid):
+    """The ids of the profile's tags (no name decrypted)."""
+    return {r[0] for r in db.execute("SELECT id FROM doc_tags WHERE profile_id=?", (pid,))}
+
+
+def _on(body):
+    return body.get("on", True) is not False
+
+
+def _shown(rid, body, known):
+    out = {"id": rid, "label": label(body), "match": body.get("match", "any"), "field": body.get("field", "either"),
+           "words": body.get("words") or "", "tags": [t for t in body.get("tags") or [] if t in known]}
+    out.update({k: body[k] for k in ("kind", "from") if body.get(k)})
+    out["on"] = _on(body)
+    return out
+
+
+def listing(db, pid, known=None):
+    """The profile's rules as GET …/doc-rules lists them, in order: each {"id", "label", "match", "field", "words",
+    "tags" (those the profile still has, in the rule's order), "kind"?, "from"?, "on"}. known: the profile's tag ids."""
+    known = _known(db, pid) if known is None else known
+    return [_shown(i, b, known) for i, _, b in _rows(db, pid)]
+
+
+def brief(db, pid):
+    """[{"id", "label", "on"}] of the profile's rules, in order: what the records serve as docRules (doccat.annotate)."""
+    return [{"id": i, "label": label(b), "on": _on(b)} for i, _, b in _rows(db, pid)]
+
+
+def _one(db, pid, rid):
+    """The profile's rule rid (its row); NotFound(NO_RULE) for any other, an id SQLite can't hold among them."""
+    r = db.execute("SELECT id, position, body FROM doc_rules WHERE id=? AND profile_id=?", (rid, pid)).fetchone() \
+        if doccat._an_id(rid) else None
+    if r is None:
+        raise doccat.NotFound(NO_RULE)
+    return r
+
+
+def make(db, pid, change, by):
+    """A new rule of the profile, last in order: change checked (check), at most MOST a profile. Moves the records'
+    revision (its label is served). Returns its id. Call inside a transaction; raises RuleError, writing nothing."""
+    if db.execute("SELECT COUNT(*) FROM doc_rules WHERE profile_id=?", (pid,)).fetchone()[0] >= MOST:
+        raise RuleError(f"A profile has at most {MOST} document rules.")
+    body = check(change, _known(db, pid))
+    pos = db.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM doc_rules WHERE profile_id=?", (pid,)).fetchone()[0]
+    cur = db.execute("INSERT INTO doc_rules(profile_id, position, body, created_by, created) VALUES(?, ?, ?, ?, ?)",
+                     (pid, pos, records._enc(body), by, dbm.now()))
+    records._bump(db, pid)
+    return cur.lastrowid
+
+
+def change(db, pid, rid, change, by):
+    """The profile's rule rid changed in what change says (check, over the rule as kept), and/or, with "move": "up" or
+    "down", swapped in order with the one before or after it (the first moved up, or the last down, stays). Moves the
+    records' revision. NotFound(NO_RULE) for a rule not the profile's. Call inside a transaction."""
+    r = _one(db, pid, rid)
+    if not isinstance(change, dict):
+        raise RuleError(NOTHING)
+    move = change.get("move")
+    rest = {k: v for k, v in change.items() if k != "move"}
+    if move not in (None, "up", "down") or (not rest and move is None):
+        raise RuleError(NOTHING)
+    if rest:
+        body = check(rest, _known(db, pid), _body(r["body"]))
+        db.execute("UPDATE doc_rules SET body=?, changed_by=?, changed=? WHERE id=?", (records._enc(body), by, dbm.now(), rid))
+    if move:
+        order = [x[0] for x in db.execute("SELECT id FROM doc_rules WHERE profile_id=? ORDER BY position, id", (pid,))]
+        i = order.index(rid)
+        j = i - 1 if move == "up" else i + 1
+        if 0 <= j < len(order):
+            order[i], order[j] = order[j], order[i]
+            db.executemany("UPDATE doc_rules SET position=? WHERE id=?", [(n, x) for n, x in enumerate(order, 1)])
+            db.execute("UPDATE doc_rules SET changed_by=?, changed=? WHERE id=?", (by, dbm.now(), rid))
+    records._bump(db, pid)
+
+
+def delete(db, pid, rid):
+    """The profile's rule rid deleted: what it set on documents stays, with nothing named on it (its id is no live
+    rule's). Moves the records' revision. NotFound(NO_RULE) for a rule not the profile's. Call inside a transaction."""
+    _one(db, pid, rid)
+    db.execute("DELETE FROM doc_rules WHERE id=? AND profile_id=?", (rid, pid))
+    records._bump(db, pid)
