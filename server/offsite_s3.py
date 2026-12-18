@@ -33,8 +33,10 @@ most XML_MOST bytes. An error becomes the sentence for its code, from an allow-l
 number alone. Its <Message>, a header's text, a body: never in an error, a log line or the database. No exception
 raised here carries another in its __context__, so nothing caught rides along.
 
-Each request is tried TRIES times in all when it fails to connect or is answered 500 or 503, SlowDown, RequestTimeout
-or InternalError, waiting WAITS between; a refusal is said at once.
+Each request is tried TRIES times in all when it fails to connect or is answered 500, 502, 503 or 504, SlowDown,
+RequestTimeout or InternalError, waiting WAITS between; a refusal is said at once. Over https each small request (every
+one but a copy's bytes going or coming: a single PUT of a copy, a part, a download) has SMALL_DEADLINE in all, so an
+answer that trickles never holds a run up.
 """
 import base64, datetime, hashlib, hmac, ipaddress, os, re, secrets, time, urllib.parse
 from xml.parsers import expat
@@ -118,7 +120,8 @@ PIECE, READ_PIECE = 64 << 10, 1 << 20   # bytes sent at a time; read at a time
 _BUCKET = re.compile(r"(?=.{3,63}$)[a-z0-9][a-z0-9.-]*[a-z0-9]")
 _DOTTED = re.compile(r"[0-9]+(?:\.[0-9]+){3}")   # an IPv4-shaped name: not a bucket's
 _COUNT = re.compile(r"[0-9]{1,18}")
-RETRY_CODES, RETRY_STATUS = frozenset({"SlowDown", "RequestTimeout", "InternalError"}), frozenset({500, 503})
+RETRY_CODES, RETRY_STATUS = frozenset({"SlowDown", "RequestTimeout", "InternalError"}), frozenset({500, 502, 503, 504})
+SMALL_DEADLINE = 120   # seconds a small request over https may take in all (net.connection's deadline); not a copy's
 LOCK_MODE = "COMPLIANCE"
 PART, SINGLE_MOST, MOST_PARTS = 16 << 20, 64 << 20, 10000   # a part; the largest copy sent in one PUT; parts at most
 STALE = 7 * 86400   # an unfinished multipart upload of a copy this old is aborted (abort_stale)
@@ -431,26 +434,28 @@ class Target:
     # ---- one request
 
     def _request(self, method, name=None, query=None, headers=None, body=None, want=(200,), stream=False, progress=None,
-                 stoppable=True, error_body=False):
+                 stoppable=True, error_body=False, small=True):
         """Make a request, tried again as the module says. body: bytes or a _File. Returns (status, headers, the body up to
         XML_MOST), or with stream (resp, conn) for the caller to read and close. stoppable False: made even once stop()
-        says yes (an abort). error_body: a 200 whose answer is an <Error> is that error (CompleteMultipartUpload)."""
+        says yes (an abort). error_body: a 200 whose answer is an <Error> is that error (CompleteMultipartUpload).
+        small False: a copy's bytes (a part, a download), with no deadline over https; a _File never has one."""
         for attempt in range(TRIES):
             if attempt:
                 self._sleep(WAITS[attempt - 1])
             try:
                 return self._once(method, name, query or {}, dict(headers or {}), body, want, stream, progress, stoppable,
-                                  error_body)
+                                  error_body, small and not isinstance(body, _File))
             except S3Error as e:
                 if not e.retry or attempt == TRIES - 1:
                     raise
 
-    def _once(self, method, name, query, headers, body, want, stream, progress, stoppable, error_body):
+    def _once(self, method, name, query, headers, body, want, stream, progress, stoppable, error_body, small):
         if stoppable:
             self._check_stop()
         path, _ = self.address(name)
         ip = self._ip()
-        conn = net.connection(self.permit, self.url, ip=ip, timeout=TIMEOUT)
+        deadline = time.monotonic() + SMALL_DEADLINE if small and self.scheme == "https" else None
+        conn = net.connection(self.permit, self.url, ip=ip, timeout=TIMEOUT, deadline=deadline)
         if isinstance(body, _File):
             md5, sha, size = body.md5, body.sha256, body.size
         else:
@@ -572,7 +577,8 @@ class Target:
                         raise S3Error(S3Error.CHANGED)
                     whole.update(data)
                     _, headers, _ = self._request("PUT", name, {"partNumber": str(n), "uploadId": upload}, body=data,
-                                                  progress=(lambda d, _n, at=done: progress(at + d, size)) if progress else None)
+                                                  progress=(lambda d, _n, at=done: progress(at + d, size)) if progress else None,
+                                                  small=False)
                     tag = headers.get("ETag") or ""
                     if not _ETAG.fullmatch(tag):
                         raise S3Error(S3Error.NOT_S3)
@@ -597,7 +603,7 @@ class Target:
     def get(self, name, into, progress=None, most=None):
         """Download name into the file into, made new (mode 600); its size. WRONG_SIZE for one larger than most, before
         its body is read; SHORT, and into removed, for a download cut short (or STOPPED)."""
-        resp, conn = self._request("GET", name, stream=True)
+        resp, conn = self._request("GET", name, stream=True, small=False)
         try:
             n = self._length(resp, most)
             fd = os.open(into, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

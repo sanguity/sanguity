@@ -524,8 +524,25 @@ class Errors(WithFake):
                 make(self.fake).write("a.sge", b"zq7")
             self.assertEqual(len(self.fake.requests), 3, code)
 
+    def test_502_and_504_are_tried_again(self):
+        """(off-site 4) A gateway's 502 and 504 are a storage not answering just now, as 503 is."""
+        self.fake.fail("GET", "list", 502, None, times=1)
+        self.fake.fail("GET", "list", 504, None, times=1)
+        t = make(self.fake)
+        self.assertEqual(t.list(), [])
+        self.assertEqual(t.waits, [2, 8])
+        self.assertEqual([r[3] for r in self.fake.requests], [502, 504, 200])
+        for status in (502, 504):
+            self.fake.requests.clear()
+            self.fake.fail("PUT", "object", status, None, times=3)
+            t = make(self.fake)
+            with self.assertRaises(E) as cm:
+                t.write("a.sge", b"zq7")
+            self.assertEqual((str(cm.exception), cm.exception.retry), (E.UNAVAILABLE.format(status=status), True))
+            self.assertEqual((len(self.fake.requests), t.waits), (3, [2, 8]))
+
     def test_a_refusal_isn_t_retried(self):
-        for code, status in (("AccessDenied", 403), ("Zq7Weird", 400), ("Zq7Weird", 502)):
+        for code, status in (("AccessDenied", 403), ("Zq7Weird", 400), ("Zq7Weird", 501)):   # (502: tried again, off-site 4)
             self.fake.requests.clear()
             self.fake.fail("PUT", "object", status, code)
             t = make(self.fake)
@@ -550,6 +567,78 @@ class Errors(WithFake):
         self.assertEqual(str(cm.exception), E.UNREACHABLE.format(why="it refused the connection"))
         self.assertEqual(t.waits, [2, 8])
         self.assertIsNone(cm.exception.__context__)
+
+
+class Deadline(WithFake):
+    """(off-site 4) Over https each small request has SMALL_DEADLINE in all (net.connection's deadline); a copy's bytes
+    going or coming (a single PUT of a copy, a part, a download) have none, nor does anything over http."""
+    lock = True
+
+    def connections(self, endpoint):
+        """net.connection recording (method of the request made on it, its deadline), and connecting to the fake over
+        http whatever the scheme."""
+        seen, real = [], net.connection
+
+        def connect(permit, url, *a, deadline=None, **kw):
+            conn = real(permit, url.replace("https://", "http://", 1), *a, **kw)
+            put = conn.putrequest
+            conn.putrequest = lambda method, line, **k: (seen.append((method, line.split("?")[1] if "?" in line else "",
+                                                                      deadline)), put(method, line, **k))[1]
+            return conn
+        return seen, mock.patch.object(net, "connection", side_effect=connect)   # weakened: only its arguments; the deadline is net.py's, tested there
+
+    def every_kind(self, t):
+        big = fictional(300 << 10)
+        small = fictional(1000)
+        t.write("a.sge", b"zq7")                  # write
+        t.read("a.sge")                           # read
+        t.list()                                  # list
+        t.lock_on()                               # lock_on
+        t.delete("a.sge")                         # delete
+        t.put(NAME, self.file(NAME, small), hashlib.sha256(small).hexdigest())   # a copy in one PUT
+        t.get(NAME, os.path.join(self.dir, "got"))                                # a download
+        os.remove(os.path.join(self.dir, NAME))
+        with small_parts():
+            t.put(NAME, self.file(NAME, big), hashlib.sha256(big).hexdigest())   # create, parts, complete
+        self.fake.fail("PUT", "part", 403, "AccessDenied")
+        os.remove(os.path.join(self.dir, NAME))
+        with small_parts(), self.assertRaises(E):
+            t.put(NAME, self.file(NAME, big), hashlib.sha256(big).hexdigest())   # create, a part refused, abort
+
+    def test_small_https_requests_have_a_deadline(self):
+        seen, patch = self.connections("https")
+        t = make(self.fake, endpoint=f"https://{self.fake.host}")
+        before = time.monotonic()
+        with patch:
+            self.every_kind(t)
+        self.assertTrue(all(isinstance(d, float) and before + offsite_s3.SMALL_DEADLINE <= d
+                            <= time.monotonic() + offsite_s3.SMALL_DEADLINE for _, _, d in seen if d is not None))
+        with_one = {self.what(m, q) for m, q, d in seen if d is not None}
+        without = [self.what(m, q) for m, q, d in seen if d is None]
+        self.assertEqual(with_one, {"write", "read", "delete", "list", "lock", "create", "complete", "abort"})
+        self.assertEqual(sorted(without), ["part"] * 6 + ["read", "write"], "every part, the copy's download and its one PUT")
+
+    @staticmethod
+    def what(method, query):
+        names = {q.split("=")[0] for q in query.split("&") if q}
+        if "partNumber" in names:
+            return "part"
+        if "uploadId" in names:
+            return {"POST": "complete", "DELETE": "abort"}[method]
+        if "uploads" in names:
+            return "create"
+        if "list-type" in names:
+            return "list"
+        if "object-lock" in names:
+            return "lock"
+        return {"PUT": "write", "GET": "read", "DELETE": "delete"}[method]
+
+    def test_http_has_none(self):
+        seen, patch = self.connections("http")
+        with patch:
+            self.every_kind(make(self.fake))
+        self.assertGreater(len(seen), 10)
+        self.assertEqual({d for _, _, d in seen}, {None})
 
 
 class Gateway(WithFake):
