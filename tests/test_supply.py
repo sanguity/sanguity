@@ -1093,13 +1093,16 @@ class PageWords(unittest.TestCase):
 
     def test_remind_mes_words(self):   # refill 6
         e = self.e
-        got = self.js(f"{json.dumps([e(), e(lead=1), e(end=None, days_left=None, basis='units', left=3, unit='tablet')])}.map(supplyRemindSays)")
+        got = self.js(f"{json.dumps([e(), e(lead=1), e(end=None, days_left=None, basis='units', left=3, unit='tablet'), e(days_left=-3, end='2026-12-07')])}.map(supplyRemindSays)")
         self.assertEqual(got, ["An all-day event 7 days before the count ends, in each calendar feed of this profile that shows medication "
                                "reminders: “Sanguity refill”, or the medication's name in a feed set to Full.",
                                "An all-day event 1 day before the count ends, in each calendar feed of this profile that shows medication "
                                "reminders: “Sanguity refill”, or the medication's name in a feed set to Full.",
-                               "There's no end day counted, so nothing is in the feed."])
+                               "There's no end day counted, so nothing is in the feed.",
+                               "The count has ended, so nothing is in the feed."])   # (an end before today: none listed, remind_day)
         self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true})"), ["Usual days' supply: 30 days.", "Remind me on: in the calendar feed."])
+        self.assertEqual(self.js("supplyOwnSays({usual_days: 30, remind: true, off: true})"), ["Usual days' supply: 30 days."],
+                         "not counted: nothing in the feed, so no Remind me on")
         self.assertEqual(self.js("[SUPPLY_REMIND, ...SUPPLY_REMIND_SAID]"), ["Remind me in my calendar", "Remind me on: in the calendar feed.",
                                                                             "Remind me off: not in the calendar feed."])
 

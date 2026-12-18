@@ -13937,7 +13937,8 @@ def supply_check(browser, base, cookies, check):
         with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000):
             pg.keyboard.press("Space")
         pg.wait_for_function(f"document.querySelector('{SECT} .toggle.sup-remind')?.getAttribute('aria-pressed') === 'true'", timeout=10000)
-        pg.wait_for_timeout(200)
+        pg.wait_for_function(f"document.activeElement === document.querySelector('{SECT} .toggle.sup-remind')"
+                             " && document.getElementById('sgStatus').textContent.includes('Remind me on')", timeout=10000)
         on = [writes(), js(f"document.activeElement === document.querySelector('{SECT} .toggle.sup-remind')"), said()]
         check("Supply (#1667, refill 6): Space on Remind me sends one PUT with remind and the row's other numbers as they are and its "
               "revision; pressed; focus kept on it; said “Remind me on: in the calendar feed.”",
@@ -13968,7 +13969,8 @@ def supply_check(browser, base, cookies, check):
         with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000):
             pg.keyboard.press("Space")
         pg.wait_for_function(f"document.querySelector('{SECT} .toggle.sup-remind')?.getAttribute('aria-pressed') === 'false'", timeout=10000)
-        pg.wait_for_timeout(200)
+        pg.wait_for_function(f"document.activeElement === document.querySelector('{SECT} .toggle.sup-remind')"
+                             " && document.getElementById('sgStatus').textContent.includes('Remind me off')", timeout=10000)
         off = [[w[2]["remind"] for w in writes()], js(f"document.activeElement === document.querySelector('{SECT} .toggle.sup-remind')"), said(), ics("full")[0]]
         check("Supply (#1667, refill 6): Space again turns it off: its PUT, not pressed, focus kept, said “Remind me off: not in the calendar "
               "feed.”, and the feed has no event for it", off[:2] == [[False], True] and "Remind me off: not in the calendar feed." in off[2] and off[3] == [], off)

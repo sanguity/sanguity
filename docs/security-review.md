@@ -1101,7 +1101,7 @@ plain on purpose (`AtRest`).
   and the count's words (`supply.WORDS`, `server/supply.py:31`) pass the deny list ("take", "should", "must",
   "need to", "overdue", "missed", "refill now", "due").
 - **Compute:** the count is worked out on each read (`routes_meds.list_supply`, `server/routes_meds.py:452`, through
-  `supply.estimate`, `server/supply.py:377`), from the kept records (`records.served`, `server/records.py:1214`,
+  `supply.estimate`, `server/supply.py:380`), from the kept records (`records.served`, `server/records.py:1214`,
   outside a transaction: `server/supply.py:388-392`). The read never calls `records.assemble`; `records.served` builds
   the records again only when they changed since they were last kept, as for every reader (`records._entry`,
   `server/records.py:1124-1137`). One profile's arithmetic runs over at most 400 days (`supply.WINDOW`,
