@@ -6,7 +6,9 @@ records requests, rec_requests.py).
 
 A body (check()): of "claim"; claim, the claim event's key (edits.event_key: found again by it after an undo and a
 re-import, annotate); rule, level, status, care, days (rule "other"), outcome (decided), denied / filed / decided
-(YYYY-MM-DD), prev (the appeal of the level before, made with Next level...), amount, ref, note.
+(YYYY-MM-DD), prev (the appeal of the level before, made with Next level...), amount, ref, note. (claim appeals 3) Or of
+"bill": a dispute of a provider's bill, by its id (bill; null when an export didn't bring it), its rules BILL_RULES (no
+dates, or the person's own days).
 
 One row each in claim_appeals (schema version 75, db.py): the body encrypted; who added or changed it and when, plain.
 The records list them as "appeals" (annotate, at assembly); Export everything carries them with each claim as its key.
@@ -20,7 +22,7 @@ from . import calendar, costplan, crypto, db as dbm, stale
 
 STATUS = ("drafting", "sent", "decided", "withdrawn")
 OUTCOMES = ("approved", "partly", "upheld")
-FIELDS = ("of", "claim", "rule", "level", "status", "care", "days", "outcome", "denied", "filed", "decided", "prev",
+FIELDS = ("of", "claim", "bill", "rule", "level", "status", "care", "days", "outcome", "denied", "filed", "decided", "prev",
           "amount", "ref", "note")
 MOST, KEY_MAX, REF_MAX, NOTE_MAX, DAYS_MAX = 500, 4000, 100, 2000, 365
 H72, OWN = "72h", "own"   # 72 hours (counted as 3 days on the calendar); the person's own days (rule "other")
@@ -28,6 +30,13 @@ RECEIPT = {"medicare": 5, "ma": 5, "partd": 5}   # Medicare's limits count from 
 CARE = {"aca": ("before", "after", "urgent"), "medicare": (), "ma": ("before", "after", "drug", "urgent"),
         "partd": ("before", "after", "urgent"), "other": ()}
 FIRST = {"aca": "internal", "other": "internal", "medicare": "redetermination", "ma": "plan", "partd": "redetermination"}
+# (claim appeals 3) a dispute of a provider's bill (of "bill", design 5.1-5.2): no general rule to name, so no dates
+# ("none") or the person's own days ("other"); with the billing office, then an independent dispute process. Apart
+# from RULES (its sources' pin), as _rules() picks them
+OF = ("claim", "bill")
+BILL_RULES = {"none": {"provider": (None, None, "independent"), "independent": (None, None, None)},
+              "other": {"provider": (OWN, OWN, "independent"), "independent": (OWN, OWN, None)}}
+BILL_FIRST = "provider"
 _ACA = {"before": 30, "after": 60, "urgent": H72}
 _MA = {"before": 30, "after": 60, "drug": 7, "urgent": H72}
 _PD = {"before": 7, "after": 14, "urgent": H72}
@@ -69,7 +78,8 @@ RULE_SAID = {"aca": "the US plan rule you picked", "medicare": "the Original Med
              "other": "your own days"}
 NEXT_LEAD = {"external": "Ask for external review by", "reconsideration": "Ask for a reconsideration by",
              "ire": "Ask for independent review by", "alj": "Ask for a hearing by",
-             "council": "Ask the Appeals Council to review it by", "court": "Ask a federal court to review it by"}
+             "council": "Ask the Appeals Council to review it by", "court": "Ask a federal court to review it by",
+             "independent": "Ask for an independent dispute review by"}   # (claim appeals 3) a bill's dispute
 FILE_BY, DUE_BY = "File by", "Decision due by"
 PLAN_SENDS = "Your plan sends this on to independent review"
 # (claim appeals 2) the calendar feed: each open appeal on its next date, "Sanguity appeal" unless the feed's own person
@@ -86,6 +96,15 @@ MOST_SAID = f"A profile keeps at most {MOST} appeals."
 LOAD_PAST = (f"A profile keeps at most {MOST} appeals, and this export would bring it past that. Remove some appeals here or "
              "in the profile it came from, then load it again.")   # (export.restore, as costplan's plan years and bills)
 OWN_DAYS = f"Give your own days as whole numbers from 1 to {DAYS_MAX}."
+# (claim appeals 3) a dispute of a provider's bill
+OF_WORDS = "An appeal is of a claim or a bill."
+BILL_NO_CLAIM = "A dispute of a bill names no claim."
+CLAIM_NO_BILL = "An appeal of a claim names no bill."
+SAY_BILL = "Say which bill this dispute is of."
+NO_BILL = "There's no such bill in this profile."
+BILL_RULE_WORDS = "Pick the dates for a dispute of a bill: none, or your own days."
+NO_PREV_BILL = "The dispute before this one is of another bill."
+FEED_SAID_BILL = {"file": "Bill dispute file-by date", "decide": "Bill dispute decision due", "next": "Bill dispute next-level date"}
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -144,34 +163,56 @@ def check(f):
     for k in f:
         if k not in FIELDS:
             raise AppealError(f"An appeal keeps no “{k}”.")
-    if (f.get("of") or "claim") != "claim":
-        raise AppealError("An appeal is of a claim.")
-    claim = f.get("claim")
-    if not isinstance(claim, str) or not claim.strip() or len(claim) > KEY_MAX:
-        raise AppealError(SAY_CLAIM)
-    rule = f.get("rule") or "aca"
-    if not isinstance(rule, str) or rule not in RULES:
-        raise AppealError(RULE_WORDS)
-    level = f.get("level") or FIRST[rule]
-    if not isinstance(level, str) or level not in RULES[rule]:
-        raise AppealError("Pick a level the rule you picked has.")
+    of = f.get("of") or "claim"
+    if not isinstance(of, str) or of not in OF:
+        raise AppealError(OF_WORDS)
+    claim = bill = None
+    if of == "bill":   # (claim appeals 3) a dispute of a provider's bill: its id (the route holds it to the profile's), no claim, no care
+        if f.get("claim") is not None:
+            raise AppealError(BILL_NO_CLAIM)
+        bill = f.get("bill")
+        if bill is not None and (isinstance(bill, bool) or not isinstance(bill, int) or not 1 <= bill < 2 ** 63):
+            raise AppealError(SAY_BILL)
+        rule = f.get("rule") or "none"
+        if not isinstance(rule, str) or rule not in BILL_RULES:
+            raise AppealError(BILL_RULE_WORDS)
+        level = f.get("level") or BILL_FIRST
+        if not isinstance(level, str) or level not in BILL_RULES[rule]:
+            raise AppealError("Pick a level the rule you picked has.")
+        if f.get("care") is not None:
+            raise AppealError("The rule you picked has no choice of care.")
+        care, notice = None, "bill's date"
+    else:
+        if f.get("bill") is not None:
+            raise AppealError(CLAIM_NO_BILL)
+        claim = f.get("claim")
+        if not isinstance(claim, str) or not claim.strip() or len(claim) > KEY_MAX:
+            raise AppealError(SAY_CLAIM)
+        rule = f.get("rule") or "aca"
+        if not isinstance(rule, str) or rule not in RULES:
+            raise AppealError(RULE_WORDS)
+        level = f.get("level") or FIRST[rule]
+        if not isinstance(level, str) or level not in RULES[rule]:
+            raise AppealError("Pick a level the rule you picked has.")
     status = f.get("status") or "drafting"
     if not isinstance(status, str) or status not in STATUS:
         raise AppealError("The status is drafting, sent, decided or withdrawn.")
-    care = f.get("care") or None
-    if CARE[rule] and care is None:
-        raise AppealError("Pick what the care is.")
-    if care is not None and not CARE[rule]:
-        raise AppealError("The rule you picked has no choice of care.")
-    if care is not None and (not isinstance(care, str) or care not in CARE[rule]):
-        raise AppealError("Pick a choice of care the rule you picked has.")
-    denied = _day(f.get("denied"), "denial notice's date")
+    if of == "claim":
+        care = f.get("care") or None
+        if CARE[rule] and care is None:
+            raise AppealError("Pick what the care is.")
+        if care is not None and not CARE[rule]:
+            raise AppealError("The rule you picked has no choice of care.")
+        if care is not None and (not isinstance(care, str) or care not in CARE[rule]):
+            raise AppealError("Pick a choice of care the rule you picked has.")
+        notice = "denial notice's date"
+    denied = _day(f.get("denied"), notice)
     filed = _day(f.get("filed"), "day it was sent")
     decided = _day(f.get("decided"), "decision's date")
     if status in ("sent", "decided") and filed is None:
         raise AppealError("Give the day it was sent.")
     if filed and denied and filed < denied:
-        raise AppealError("The day it was sent is before the denial notice's date.")
+        raise AppealError(f"The day it was sent is before the {notice}.")
     if status == "decided" and decided is None:
         raise AppealError("Give the decision's date.")
     if decided and filed and decided < filed:
@@ -193,21 +234,30 @@ def check(f):
     ref, note = _text(f.get("ref"), REF_MAX, "plan's reference"), _text(f.get("note"), NOTE_MAX, "note")
     days = _days(f.get("days")) if rule == "other" else None
     iso = lambda d: d.isoformat() if d else None   # noqa: E731
-    return {"of": "claim", "claim": claim, "rule": rule, "level": level, "status": status, "care": care, "days": days,
+    head = {"of": "bill", "bill": bill} if of == "bill" else {"of": "claim", "claim": claim}
+    return {**head, "rule": rule, "level": level, "status": status, "care": care, "days": days,
             "outcome": outcome, "denied": iso(denied), "filed": iso(filed), "decided": iso(decided), "prev": prev,
             "amount": amount, "ref": ref, "note": note}
+
+
+def _rules(b):
+    return BILL_RULES if b.get("of") == "bill" else RULES
+
+
+def _first(b):
+    return BILL_FIRST if b.get("of") == "bill" else FIRST[b["rule"]]
 
 
 def next_level(b):
     """The level after a decided appeal whose outcome is upheld or partly, where its rule has one, else None."""
     if b["status"] != "decided" or b.get("outcome") not in ("upheld", "partly"):
         return None
-    return RULES[b["rule"]][b["level"]][2]
+    return _rules(b)[b["rule"]][b["level"]][2]
 
 
 def _file_by(b, level, frm, src):
     rule = b["rule"]
-    spec = RULES[rule][level][0]
+    spec = _rules(b)[rule][level][0]
     if spec == OWN:
         n = (b.get("days") or {}).get("file")
         spec = (n, "days") if n else None
@@ -222,7 +272,7 @@ def _file_by(b, level, frm, src):
 
 def _decide_by(b):
     rule, level = b["rule"], b["level"]
-    spec = RULES[rule][level][1]
+    spec = _rules(b)[rule][level][1]
     if spec == OWN:
         spec = (b.get("days") or {}).get("decide")
     if isinstance(spec, dict):
@@ -248,7 +298,7 @@ def due(b):
         if (rule, level) == ("ma", "ire"):
             return {"what": "file", "day": None, "lead": PLAN_SENDS, "why": ""}
         got = b.get("denied") and _file_by(b, level, date.fromisoformat(b["denied"]),
-                                            "denial" if level == FIRST[rule] else "decision")
+                                            ("bill" if b.get("of") == "bill" else "denial") if level == _first(b) else "decision")
         what, lead = "file", FILE_BY
     elif status == "sent":
         got, what, lead = b.get("filed") and _decide_by(b), "decide", DUE_BY

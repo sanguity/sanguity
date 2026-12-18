@@ -170,7 +170,7 @@ class Rules(unittest.TestCase):
         cases = [
             ([], "There's nothing to save."),
             ({**B, "docs": []}, "An appeal keeps no “docs”."),
-            ({**B, "of": "bill"}, "An appeal is of a claim."),
+            ({**B, "of": "bill"}, appeals.BILL_NO_CLAIM), ({**B, "of": "plan"}, appeals.OF_WORDS),   # claim appeals 3 (#1673): a bill's dispute is kept now; it names no claim  # owner OK 2026-12-18
             ({"care": "after"}, appeals.SAY_CLAIM), ({**B, "claim": ""}, appeals.SAY_CLAIM),
             ({**B, "claim": "x" * 4001}, appeals.SAY_CLAIM), ({**B, "claim": 5}, appeals.SAY_CLAIM),
             ({**B, "rule": "hipaa"}, appeals.RULE_WORDS),
@@ -344,6 +344,61 @@ class Dates(unittest.TestCase):
         with calendar.any_day():   # (an export's row, typed before dates were held to the calendar's)
             late = appeals.check({"claim": "k", "rule": "medicare", "denied": "9999-12-01"})
         self.assertEqual(appeals.due(late)["day"], "9999-12-31", "past the calendar's end: its last day, never an error")
+
+
+class BillRules(unittest.TestCase):   # (claim appeals 3) a dispute of a provider's bill: its levels, the person's own days or none
+    def test_what_a_dispute_refuses(self):
+        D = {"of": "bill", "bill": 3}
+        cases = [
+            ({"of": "bill", "bill": 0}, appeals.SAY_BILL), ({"of": "bill", "bill": True}, appeals.SAY_BILL),
+            ({"of": "bill", "bill": "3"}, appeals.SAY_BILL),
+            ({**D, "claim": "k"}, appeals.BILL_NO_CLAIM), ({"claim": "k", "care": "after", "bill": 3}, appeals.CLAIM_NO_BILL),
+            ({"of": ["bill"]}, appeals.OF_WORDS),
+            ({**D, "rule": "aca"}, appeals.BILL_RULE_WORDS), ({**D, "rule": ["none"]}, appeals.BILL_RULE_WORDS),
+            ({**D, "level": "internal"}, "Pick a level the rule you picked has."),
+            ({**D, "care": "after"}, "The rule you picked has no choice of care."),
+            ({**D, "denied": "3/3/2026"}, "Give the bill's date as a date (YYYY-MM-DD)."),
+            ({**D, "denied": "2026-03-03", "filed": "2026-03-02"}, "The day it was sent is before the bill's date."),
+            ({**D, "rule": "other", "days": {"file": 0}}, appeals.OWN_DAYS),
+        ]
+        for fields, said_ in cases:
+            with self.subTest(fields=fields):
+                with self.assertRaises(appeals.AppealError) as got:
+                    appeals.check(fields)
+                self.assertEqual(str(got.exception), said_)
+                self.assertNotIsInstance(got.exception, appeals.NotHere)
+
+    def test_what_a_dispute_keeps(self):
+        self.assertEqual(appeals.check({"of": "bill", "bill": 3}),
+                         {"of": "bill", "bill": 3, "rule": "none", "level": "provider", "status": "drafting", "care": None, "days": None,
+                          "outcome": None, "denied": None, "filed": None, "decided": None, "prev": None, "amount": None, "ref": None,
+                          "note": None})
+        self.assertIsNone(appeals.check({"of": "bill"})["bill"], "an export's bill not brought")
+        self.assertEqual(appeals.check({"of": "bill", "bill": 3, "rule": "other", "days": {"decide": 45}})["days"], {"file": None, "decide": 45})
+        self.assertEqual(set(appeals.BILL_RULES), {"none", "other"})
+        self.assertEqual(appeals.BILL_RULES["other"], {"provider": (appeals.OWN, appeals.OWN, "independent"),
+                                                       "independent": (appeals.OWN, appeals.OWN, None)})
+        self.assertEqual(appeals.RULES, RULES, "the claims' rules untouched")
+
+    def test_a_disputes_dates(self):
+        d = lambda **kw: appeals.check({"of": "bill", "bill": 3, "rule": "other", "days": {"file": 30, "decide": 45}, **kw})   # noqa: E731
+        due = appeals.due
+        self.assertEqual(due(d(denied="2026-03-03")), day("file", "2026-04-02", "File by", "30 days from the bill: your own days"))
+        self.assertEqual(due(d(status="sent", filed="2026-04-02")),
+                         day("decide", "2026-05-17", "Decision due by", "45 days from when you sent it: your own days"))
+        self.assertEqual(due(d(status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")),
+                         day("next", "2026-07-20", "Ask for an independent dispute review by", "30 days from the decision: your own days"))
+        top = d(level="independent", status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
+        self.assertEqual((due(top), appeals.next_level(top)), (None, None))
+        self.assertEqual(due(d(level="independent", denied="2026-06-20"))["why"], "30 days from the decision: your own days")
+        n = lambda **kw: appeals.check({"of": "bill", "bill": 3, "rule": "none", **kw})   # noqa: E731
+        up = n(status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
+        for x in (n(denied="2026-03-03"), n(status="sent", filed="2026-04-02"), up):
+            self.assertIsNone(due(x), x)
+        self.assertEqual(appeals.next_level(up), "independent")
+        for w in (appeals.NEXT_LEAD["independent"], "30 days from the bill: your own days", "45 days from when you sent it: your own days",
+                  "30 days from the decision: your own days"):
+            self.assertNotRegex(w, JUDGING, "no word judges")
 
 
 # ---------------------------------------------------------------- kept, found by key, in the records
