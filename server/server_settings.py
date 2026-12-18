@@ -795,24 +795,46 @@ def write_doc(doc):
     _write(path(), doc)
 
 
+# (request body limits) a saved list of these that their check refuses keeps the entries that pass (passing)
+IN_PART = ("RECEIVER_TRUSTED_PROXIES", "SHARING_TRUSTED_PROXIES")
+
+
+def passing(d, v):
+    """(request body limits) (kept, left) of a list v of IN_PART's that d's check refuses: the entries that pass, one
+    by one in its order, each with those kept before it (so never more than v held), and those left out."""
+    kept, left = [], []
+    for item in v if isinstance(v, list) else str(v).split(",") if isinstance(v, str) else ():
+        if not (item := str(item).strip()):
+            continue
+        try:
+            d.check(kept + [item])
+        except (Refused, TypeError, ValueError):
+            left.append(item)
+        else:
+            kept.append(item)
+    return kept, left
+
+
 def left_out(values):
-    """(request body limits) [(name, why)] of values ({name: value}, as saved) that their checks refuse: a rule made
-    stricter since one was saved. clean leaves each at its default; start says so in the log."""
+    """(request body limits) [(name, why, used, left)] of values ({name: value}, as saved) that their checks refuse: a
+    rule made stricter since one was saved. clean leaves each at its default, or one of IN_PART at the entries that
+    pass (used, as clean has it; left, the entries left out); start says so in the log."""
     out = []
     for name, v in (values.items() if isinstance(values, dict) else ()):
         if (d := DEFS.get(name)) is None:
             continue
         try:
             d.check(v)
-        except Refused as e:
-            out.append((name, str(e)))
-        except (TypeError, ValueError):
-            out.append((name, "It isn't a value it takes."))
+        except (Refused, TypeError, ValueError) as e:
+            why = str(e) if isinstance(e, Refused) else "It isn't a value it takes."
+            kept, left = passing(d, v) if name in IN_PART else ([], [])
+            out.append((name, why, d.check(kept) if kept else d.default, left if kept else []))
     return out
 
 
 def clean(values):
-    """{name: value} of those that pass their check; the rest are left out (their default), never an error."""
+    """{name: value} of those that pass their check; the rest are left out (their default), never an error. (request
+    body limits) Of one of IN_PART, the entries that pass are kept (passing): never more than it held."""
     out = {}
     for name, v in (values.items() if isinstance(values, dict) else ()):
         d = DEFS.get(name)
@@ -821,7 +843,10 @@ def clean(values):
         try:
             v = d.check(v)
         except (Refused, TypeError, ValueError):
-            continue
+            kept = passing(d, v)[0] if name in IN_PART else []
+            if not kept:
+                continue
+            v = d.check(kept)
         if v != d.default:
             out[name] = v
     return out
@@ -890,11 +915,13 @@ def start(now=None, say=_say):
                 _started = pending
         else:
             _started = good
-        # (request body limits) a saved value its check refuses now never stops a start: at its default, and said
-        for name, why in left_out(doc.get("pending") if _state["tried"] else doc.get("good")):
-            shown = DEFS[name].default if DEFS[name].default != "" else "empty (its default)"
-            say(f"[settings] {name}'s saved value isn't taken any more, so it's {shown} until it's set again on "
-                f"{where(name)}. {why}")
+        # (request body limits) a saved value its check refuses now never stops a start: at its default, or with the
+        # entries that pass kept, and said
+        for name, why, used, left in left_out(doc.get("pending") if _state["tried"] else doc.get("good")):
+            shown = used if used != "" else "empty (its default)"
+            taken = f"isn't all taken any more: {', '.join(left)} {'is' if len(left) == 1 else 'are'} left out" if left \
+                else "isn't taken any more"
+            say(f"[settings] {name}'s saved value {taken}, so it's {shown} until it's set again on {where(name)}. {why}")
         if not _state["fell_back"]:   # (#1158) the receiver reads only its copy: the values this start uses
             write_receiver(_started, say)
         write_web(_started, say)

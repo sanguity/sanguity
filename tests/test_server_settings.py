@@ -844,9 +844,10 @@ class SharingPort(unittest.TestCase):
         reach, take no network wider than an IPv4 /8 or an IPv6 /29 (the widest of Cloudflare's published ranges), nor
         networks that together are one, but a private IPv6 network (inside fc00::/7) at any width, as IPv4's 10.0.0.0/8;
         an IPv4-mapped or NAT64 IPv6 network counts as its IPv4 one, and one holding them all as every IPv4 address. The
-        app's own trusted proxies, behind nginx, keep their rule. A value saved before that
-        they don't take now doesn't stop a start: it's left at its default (none), said in the log at each start with
-        where to set it again, and the receiver's copy is written without it."""
+        app's own trusted proxies, behind nginx, keep their rule. A value saved before that they don't take now doesn't
+        stop a start: it keeps the entries that pass, one by one in its order (none when none does), never more than
+        it held; the log says at each start what's left out and where to set it again, and the receiver's copy is
+        written with what's kept."""
         for v, words in (("0.0.0.0/7", "can't include 0.0.0.0/7"), ("10.0.0.1, 128.0.0.0/2", "can't include 128.0.0.0/2"),
                          ("2000::/16", "can't include 2000::/16"), ("2a00::/28", "can't include 2a00::/28"),
                          ("::ffff:0.0.0.0/103", "can't include ::ffff:0.0.0.0/103"), ("::/80", "can't include ::/80"),
@@ -864,23 +865,37 @@ class SharingPort(unittest.TestCase):
             self.assertEqual(self.put({"SHARING_TRUSTED_PROXIES": v, "RECEIVER_TRUSTED_PROXIES": v}).status_code, 200, v)
             self.assertEqual((ss.next_values()["SHARING_TRUSTED_PROXIES"], ss.next_values()["RECEIVER_TRUSTED_PROXIES"]), (v, v))
         self.assertEqual(ss.proxies("0.0.0.0/7, 10.0.0.1"), "0.0.0.0/7, 10.0.0.1", "the app's own keep their rule")
-        doc = json.load(open(ss.path()))   # saved before this rule, as the good values
+        with open(ss.path()) as f:   # saved before this rule, as the good values
+            doc = json.load(f)
         doc.pop("pending", None)
-        doc["good"] = {"SHL_TIMEOUT": 30, "SHARING_TRUSTED_PROXIES": "0.0.0.0/1", "RECEIVER_TRUSTED_PROXIES": "10.0.0.2, 128.0.0.0/2"}
+        saved = "10.0.0.2, 128.0.0.0/2, fd00::/8"
+        doc["good"] = {"SHL_TIMEOUT": 30, "SHARING_TRUSTED_PROXIES": "0.0.0.0/1", "RECEIVER_TRUSTED_PROXIES": saved}
         ss.write_doc(doc)
-        ss.write_receiver({"RECEIVER_TRUSTED_PROXIES": "10.0.0.2, 128.0.0.0/2"}, say=QUIET)   # its copy, as written then
+        ss.write_receiver({"RECEIVER_TRUSTED_PROXIES": saved}, say=QUIET)   # its copy, as written then
         for _ in range(2):   # said at each start, until it's set again
             said = []
             ss.forget()
-            self.assertEqual(ss.start(say=said.append), {"SHL_TIMEOUT": 30}, "it starts, each left at its default")
+            self.assertEqual(ss.start(say=said.append), {"SHL_TIMEOUT": 30, "RECEIVER_TRUSTED_PROXIES": "10.0.0.2, fd00::/8"},
+                             "it starts, with what passes of each")
             self.assertEqual((ss.lookup("SHARING_TRUSTED_PROXIES"), ss.lookup("RECEIVER_TRUSTED_PROXIES")),
-                             (("default", ""), ("default", "")))
-            for name, words in (("SHARING_TRUSTED_PROXIES", "can't include 0.0.0.0/1"),
-                                ("RECEIVER_TRUSTED_PROXIES", "can't include 128.0.0.0/2")):
-                self.assertTrue(any(s.startswith(f"[settings] {name}'s saved value isn't taken any more") and words in s
-                                    and ss.where(name) in s for s in said), said)
+                             (("default", ""), ("file", "10.0.0.2, fd00::/8")))
+            for name, first, words in (
+                    ("SHARING_TRUSTED_PROXIES", "isn't taken any more, so it's empty (its default) until",
+                     "can't include 0.0.0.0/1"),
+                    ("RECEIVER_TRUSTED_PROXIES", "isn't all taken any more: 128.0.0.0/2 is left out, so it's "
+                                                 "10.0.0.2, fd00::/8 until", "can't include 128.0.0.0/2")):
+                self.assertTrue(any(s.startswith(f"[settings] {name}'s saved value {first} it's set again on {ss.where(name)}.")
+                                    and words in s for s in said), said)
             with open(ss.receiver_path()) as f:
-                self.assertEqual(json.load(f), {}, "the receiver's copy written again without it")
+                self.assertEqual(json.load(f), {"RECEIVER_TRUSTED_PROXIES": "10.0.0.2, fd00::/8"},
+                                 "the receiver's copy written again with what's kept")
+        for v, kept in (("1.0.0.0/8, 0.0.0.0/8, 10.0.0.2", "1.0.0.0/8, 10.0.0.2"), ("*, 10.0.0.2", "10.0.0.2"),
+                        ("10.0.0.2, 0.0.0.0/1, 128.0.0.0/1", "10.0.0.2"), ("0.0.0.0/1, 64:ff9b::/96", None),
+                        (["10.0.0.2", "0.0.0.0/7"], "10.0.0.2"), (7, None)):
+            for name in ("SHARING_TRUSTED_PROXIES", "RECEIVER_TRUSTED_PROXIES"):
+                self.assertEqual(ss.clean({name: v}), {name: kept} if kept else {}, (name, v))
+        self.assertEqual(ss.clean({"FORWARDED_ALLOW_IPS": "10.0.0.5/8, 10.0.0.2"}), {}, "every other setting as before: "
+                         "a value its check refuses is left at its default")
 
     def test_h_the_local_network_is_notifys_rule_and_never_needs_security(self):
         from server import settings
