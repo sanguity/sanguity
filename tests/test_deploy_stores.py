@@ -367,6 +367,26 @@ class CasaOS(Base):
         self.assertEqual(len(app["volumes"]), 6)
         self.assertIn(said("/watch/keys", folders["/watch/keys"]), app["volumes"])
 
+    def test_a_port_or_variable_given_twice_is_described_once(self):
+        """(review M1) A container port published twice (IPv4 and IPv6, or tcp and udp) and a variable a list names
+        twice are each described once, in their first place, as deploy/check.py counts them."""
+        self.assertEqual(self.s._container_ports({"ports": ["0.0.0.0:8730:8080", "[::]:8730:8080", "8731:8081/udp",
+                                                            {"target": 8080, "published": 8730}, "8731:8081/tcp"]}), ["8080", "8081"])
+        self.assertEqual(self.s._env_names({"environment": ["TZ=UTC", "A", "TZ=Europe/London"]}), ["TZ", "A"])
+        tmp = self.tree()
+        self.edit(tmp, CASAOS, lambda t: self.s.yaml_put(t, ["services", "web", "ports"], ["8730:8080", "[::]:8730:8080"]))
+        self.assertEqual(self.s.write(tmp), ([], []), "the block already describes 8080, once")
+        with open(os.path.join(tmp, *CASAOS.split("/")), encoding="utf-8") as f:
+            web = yaml.safe_load(f)["services"]["web"]
+        self.assertEqual(len(web["ports"]), 2)
+        self.assertEqual(web["x-casaos"]["ports"], [{"container": "8080", "description": {"en_US": "The web app."}}])
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        del check.failed[:], check.passed[:]
+        check.casaos_described("web", web)
+        self.assertEqual(check.failed, [])
+
     def test_a_variable_without_words_is_named(self):
         tmp = self.tree()
         self.edit(tmp, CASAOS, lambda t: self.s.yaml_put(t, ["services", "app", "environment", "NEW_VAR"], "1"))
