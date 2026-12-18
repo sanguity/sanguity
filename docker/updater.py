@@ -846,6 +846,88 @@ def decide(host, old, new):
     return "replace" if h == o else None
 
 
+VERSION_SETTING = re.compile(rb"^([ \t]*(?:export[ \t]+)?)SANGUITY_VERSION[ \t]*=")
+VERSION_NOTE = b"# the version this install runs, written by the one-click update (#1598)"
+
+
+def env_edit(data, to):
+    """(R14) .env's bytes with to written in: each SANGUITY_VERSION line replaced (what precedes the name, and its line
+    ending, kept); with none, one added at the end, after a note (a line ending first when the file has none at its
+    end; CRLF when the file has any). Every other byte as it was."""
+    rows, found = data.split(b"\n"), False
+    for i, row in enumerate(rows):
+        body, cr = (row[:-1], b"\r") if row.endswith(b"\r") else (row, b"")
+        m = VERSION_SETTING.match(body)
+        if m:
+            rows[i], found = m.group(1) + b"SANGUITY_VERSION=" + to.encode() + cr, True
+    out = b"\n".join(rows)
+    if not found:
+        eol = b"\r\n" if b"\r\n" in data else b"\n"
+        if out and not out.endswith(b"\n"):
+            out += eol
+        out += VERSION_NOTE + eol + b"SANGUITY_VERSION=" + to.encode() + eol
+    return out
+
+
+def read_plain(path):
+    """(R15) A project file's bytes and its stat: opened without following a link, a regular file, at most TEXT_MOST
+    bytes. Raises Stop with the words why not (W_*)."""
+    name = os.path.basename(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except FileNotFoundError:
+        raise Stop(W_NO_ENV.format(name=name)) from None
+    except OSError as e:
+        raise Stop(W_NOT_PLAIN.format(name=name) if e.errno == errno.ELOOP else W_CANT_READ.format(name=name)) from None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise Stop(W_NOT_PLAIN.format(name=name))
+        data = b""
+        while len(data) <= TEXT_MOST and (chunk := os.read(fd, TEXT_MOST + 1 - len(data))):
+            data += chunk
+    except OSError:
+        raise Stop(W_CANT_READ.format(name=name)) from None
+    finally:
+        os.close(fd)
+    if len(data) > TEXT_MOST:
+        raise Stop(W_CANT_READ.format(name=name))
+    return data, st
+
+
+def write_like(path, data, st):
+    """(R15) A project file written in place as the one it replaces (st): a temp file of its own beside it, written,
+    given its mode and then its owner, fsynced, put in place (a link at the name is replaced, never followed), then the
+    folder fsynced. Raises OSError, leaving nothing of it."""
+    folder, name = os.path.split(path)
+    tmp = os.path.join(folder, f".{name}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            os.fchmod(fd, stat.S_IMODE(st.st_mode))   # (while it's the runner's own: root without FOWNER)
+            os.fchown(fd, st.st_uid, st.st_gid)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+    _fsync_folder(folder)
+
+
+def copy_before(path, old):
+    """The copy kept before the update: <name>.before-update-<old>, the same bytes, mode and owner (an older copy, or a
+    link, at that name replaced). Returns the file's (bytes, stat), as read for it."""
+    data, st = read_plain(path)
+    write_like(f"{path}.before-update-{old}", data, st)
+    return data, st
+
+
 def repo_of(ref):
     """An image reference's repository: without its @digest, and without its :tag (a : after the last /)."""
     name = ref.split("@", 1)[0]
@@ -932,7 +1014,7 @@ class Runner:
         self.run, self.updater_cid, self.status = run, updater_cid, Status(run)
         self.inst = self.old = self.to = self.digest = self.updater_digest = None
         self.new_app = self.new_updater = self.new_compose = self.old_compose = self.decision = self.services = None
-        self.backup = self.schema = None
+        self.backup = self.schema = self.host = None
         self.stopped = self.copied = self.edited = self.up_started = False
 
     def stage(self, state, words):
@@ -986,6 +1068,7 @@ class Runner:
             raise Stop(F_FILES.format(why=W_CANT_READ.format(name=os.path.basename(self.inst.files[0])))) from None
         if host is None:
             raise Stop(F_FILES.format(why=W_NOT_RELEASE))
+        self.host = host
         self.decision = decide(host, self.old_compose, self.new_compose)
         if self.decision is None:
             raise Stop(F_EDITED.format(to=self.to) if self.old_compose is not None
@@ -1064,6 +1147,67 @@ class Runner:
             if time.monotonic() >= end:
                 raise Stop(F_BACKUP_WAIT)
             time.sleep(POLL)
+
+    def apply(self):
+        """(Design §5.3 step 4) .env and the compose file checked again (still plain files; the compose file as it was
+        decided on, so one edited during the wait is never overwritten); then Sanguity stopped, the copies kept, and the
+        version written in: .env, and the compose file when it is replaced. True when applied; False when it ended
+        stuck (after_stop_failed). Raises Stop before the stop."""
+        inst, old, to = self.inst, self.old, self.to
+        env_name, compose_name = os.path.basename(inst.env), os.path.basename(inst.files[0])
+        try:
+            read_plain(inst.env)
+            host, _ = read_plain(inst.files[0])
+        except Stop as e:
+            raise Stop(F_FILES.format(why=e.words)) from None
+        try:
+            same = normalize(host.decode("utf-8")) == normalize(self.host)
+        except UnicodeDecodeError:
+            same = False
+        if not same:
+            raise Stop(F_EDITED.format(to=to))
+        self.stage("applying", S_STOP.format(**{"from": old}))   # (a write that fails here stops it: nothing changed)
+        self.status.after_stop = self.stopped = True
+        try:
+            code, _ = docker([*compose_args(inst), "stop", "app", "web", "receiver"], TIMEOUT["stop"])
+            if code != 0:
+                raise Stop(A_STOP.format(code=code, **{"from": old}))
+            self.stage("applying", S_COPY.format(env=env_name, compose=compose_name))
+            env_data, env_st = self.keep(inst.env)
+            _, compose_st = self.keep(inst.files[0])
+            self.copied = True
+            replace = self.decision == "replace"
+            self.stage("applying", S_WRITE.format(to=to, files=f"{env_name} and {compose_name}" if replace else env_name))
+            self.edited = True
+            self.put(inst.env, env_edit(env_data, to), env_st)
+            if replace:
+                self.put(inst.files[0], self.new_compose.encode("utf-8"), compose_st)
+        except Stop as e:
+            return self.after_stop_failed(e.words)
+        return True
+
+    def keep(self, path):
+        try:
+            return copy_before(path, self.old)
+        except OSError as e:
+            raise Stop(A_COPY.format(name=os.path.basename(path), error=e.strerror or type(e).__name__)) from None
+
+    def put(self, path, data, st):
+        try:
+            write_like(path, data, st)
+        except OSError as e:
+            raise Stop(A_WRITE.format(name=os.path.basename(path), error=e.strerror or type(e).__name__)) from None
+
+    def after_stop_failed(self, why):
+        """(The stand-in, owner question 5, until slice 4's rollback) stuck, with the way back by hand for how far it got:
+        stopped only, the files edited, or the new version started. The words are logged too. Returns False."""
+        stage = (self.status.doc or {}).get("stage") or ""
+        names = {"to": self.to, "stage": stage, "why": why, "from": self.old, "env": os.path.basename(self.inst.env),
+                 "compose": os.path.basename(self.inst.files[0]), "backup": self.backup}
+        words = (STUCK_STARTED if self.up_started else STUCK_EDITED if self.edited else STUCK_STOPPED).format(**names)
+        self.status.end("stuck", stage, words)
+        say(L_ENDED_WHY.format(state="stuck", message=words))
+        return False
 
     def pull(self, which, repo, digest):
         """One image pulled by the digest the request names, tagged :to, then checked: its RepoDigests hold repo@digest

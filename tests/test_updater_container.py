@@ -333,7 +333,7 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("cp"), HEX + ":/app/(?:docker/update\\.json|compose\\.release\\.yaml)", w("-")),
     seq(w("rm", "-f", "-v"), HEX),
     seq(w("compose", "-p"), "[a-z0-9][a-z0-9_-]*", w("--project-directory"), ABS, "-f\x1f" + ABS + "(?:\x1f-f\x1f" + ABS + ")*",
-        w("--env-file"), ABS, "config\x1f--(?:images|services)"),
+        w("--env-file"), ABS, "(?:config\x1f--(?:images|services)|stop\x1fapp\x1fweb\x1freceiver)"),
     seq(w("image", "inspect", "--format", "{{.Id}}"), "[a-zA-Z0-9][a-zA-Z0-9._/:@-]*"),
 )]
 
@@ -1180,6 +1180,204 @@ class Commit(Runs):
         with mock.patch.object(self.u.os, "rename", side_effect=PermissionError(13, "Permission denied")):
             self.stops(self.r.wait_for_backup, self.u.F_RENAME)
         self.assertTrue(self.there("backup.json"))
+
+
+
+NOTE = b"# the version this install runs, written by the one-click update (#1598)"
+
+
+class Env(unittest.TestCase):
+    """(R14, R15) .env's SANGUITY_VERSION lines, every other byte kept; a project file written in place with its mode
+    and owner, fsynced; the copies before; a link never followed."""
+
+    def setUp(self):
+        self.u = load()
+        self.d = temp(self, 0o755)
+        self.env = os.path.join(self.d, ".env")
+
+    def test_the_version_lines(self):
+        edit = self.u.env_edit
+        for data, want in ((b"PUID=1\nSANGUITY_VERSION=9.0.0\nX=1\n", b"PUID=1\nSANGUITY_VERSION=9.0.1\nX=1\n"),
+                           (b"  export SANGUITY_VERSION = 9.0.0\r\n", b"  export SANGUITY_VERSION=9.0.1\r\n"),
+                           (b"SANGUITY_VERSION=1\nA=2\n\tSANGUITY_VERSION=2", b"SANGUITY_VERSION=9.0.1\nA=2\n\tSANGUITY_VERSION=9.0.1"),
+                           (b"# SANGUITY_VERSION=1.0.0\nSANGUITY_VERSION_X=1\nSANGUITY_VERSION=9.0.0\n",
+                            b"# SANGUITY_VERSION=1.0.0\nSANGUITY_VERSION_X=1\nSANGUITY_VERSION=9.0.1\n"),
+                           (b"PUID=1\n", b"PUID=1\n" + NOTE + b"\nSANGUITY_VERSION=9.0.1\n"),
+                           (b"A=1\r\nB=2", b"A=1\r\nB=2\r\n" + NOTE + b"\r\nSANGUITY_VERSION=9.0.1\r\n"),
+                           (b"", NOTE + b"\nSANGUITY_VERSION=9.0.1\n"),
+                           (b"A=1\rSANGUITY_VERSION=9.0.0\n", b"A=1\rSANGUITY_VERSION=9.0.0\n" + NOTE + b"\nSANGUITY_VERSION=9.0.1\n")):
+            with self.subTest(data=data):
+                self.assertEqual(edit(data, "9.0.1"), want)
+        mine = f"{SECRET}\n# café\n\n\tTAB=1 \nSANGUITY_VERSION=9.0.0\nLAST=x".encode()
+        self.assertEqual(edit(mine, "9.0.1"), mine.replace(b"SANGUITY_VERSION=9.0.0", b"SANGUITY_VERSION=9.0.1"))
+
+    def test_write_like_keeps_mode_and_owner_and_fsyncs(self):
+        u = self.u
+        put(self.env, "A=1\n", 0o640)
+        data, st = u.read_plain(self.env)
+        order, synced = [], []
+        real_fsync, real_fchmod, real_fchown = os.fsync, os.fchmod, os.fchown
+
+        def fsync(fd):
+            synced.append(os.fstat(fd).st_ino)
+            return real_fsync(fd)
+
+        # weakened: spies, each calling the real one: what is fsynced, and fchmod before fchown
+        with mock.patch.object(u.os, "fsync", side_effect=fsync), \
+                mock.patch.object(u.os, "fchmod", side_effect=lambda fd, m: order.append("fchmod") or real_fchmod(fd, m)), \
+                mock.patch.object(u.os, "fchown", side_effect=lambda fd, a, b: order.append("fchown") or real_fchown(fd, a, b)):
+            u.write_like(self.env, b"A=2\n", st)
+        after = os.stat(self.env)
+        self.assertEqual((stat.S_IMODE(after.st_mode), after.st_uid, after.st_gid), (0o640, st.st_uid, st.st_gid))
+        with open(self.env, "rb") as f:
+            self.assertEqual(f.read(), b"A=2\n")
+        self.assertEqual(order, ["fchmod", "fchown"])
+        self.assertEqual(synced, [after.st_ino, os.stat(self.d).st_ino], "the file (its temp, renamed), then the folder")
+        self.assertEqual(sorted(os.listdir(self.d)), [".env"])
+        # weakened: the rename failing
+        with mock.patch.object(u.os, "replace", side_effect=OSError(28, "No space left on device")):
+            self.assertIsInstance(said(u.write_like, self.env, b"A=3\n", st)[0], OSError)
+        with open(self.env, "rb") as f:
+            self.assertEqual(f.read(), b"A=2\n")
+        self.assertEqual(sorted(os.listdir(self.d)), [".env"])
+
+    def test_copies(self):
+        u = self.u
+        put(self.env, f"A=1\n{SECRET}\n", 0o640)
+        copy = self.env + ".before-update-9.0.0"
+        put(copy, "an older copy\n", 0o600)
+        u.copy_before(self.env, "9.0.0")
+        with open(copy, "rb") as f, open(self.env, "rb") as g:
+            self.assertEqual(f.read(), g.read())
+        a, b = os.stat(copy), os.stat(self.env)
+        self.assertEqual((stat.S_IMODE(a.st_mode), a.st_uid, a.st_gid), (stat.S_IMODE(b.st_mode), b.st_uid, b.st_gid))
+        os.remove(copy)
+        target = os.path.join(temp(self), "elsewhere")
+        put(target, "not this\n")
+        os.symlink(target, copy)
+        data, st = u.copy_before(self.env, "9.0.0")
+        self.assertFalse(os.path.islink(copy))
+        with open(target, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "not this\n")
+        with open(self.env, "rb") as f:
+            self.assertEqual(data, f.read())
+
+    def test_links_are_refused(self):
+        u = self.u
+        target = os.path.join(temp(self), "elsewhere")
+        put(target, "A=1\n")
+        os.symlink(target, self.env)
+        got, _ = said(u.read_plain, self.env)
+        self.assertIsInstance(got, u.Stop)
+        self.assertEqual(got.words, u.W_NOT_PLAIN.format(name=".env"))
+        os.remove(self.env)
+        os.mkfifo(self.env)
+        self.assertEqual(said(u.read_plain, self.env)[0].words, u.W_NOT_PLAIN.format(name=".env"))
+
+
+class Applies(Runs):
+    """A run past the commit point: prepared, the backup taken."""
+
+    def setUp(self):
+        super().setUp()
+        self.marker = os.path.join(temp(self), "stopped")
+        self.site.fake.on("compose * stop app web receiver", side={self.marker: "stopped"})
+
+    def committed(self):
+        self.assertIsNone(said(self.r.prepare)[0])
+        put(os.path.join(self.site.mbox, "backup.json"), json.dumps(handed()))
+        self.assertIs(said(self.r.wait_for_backup)[0], True)
+        self.before = len(self.site.fake.calls())
+        self.files = {n: self.text(n) for n in (".env", "compose.yaml")}
+
+    def after(self):
+        return self.site.fake.calls()[self.before:]
+
+    def text(self, name):
+        with open(os.path.join(self.site.d, name), "rb") as f:
+            return f.read()
+
+
+class Apply(Applies):
+    """(Design §5.3 step 4) Sanguity stopped; copies of .env and the compose file; then the version written in."""
+
+    def test_stop_then_copies_then_edits(self):
+        self.committed()
+        self.assertIs(said(self.r.apply)[0], True)
+        d = self.site.d
+        self.assertEqual(self.after()[0], ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml",
+                                           "--env-file", d + "/.env", "stop", "app", "web", "receiver"])
+        self.assertEqual([x for x in self.stages() if x[0] == "applying"],
+                         [("applying", "Stopping Sanguity 9.0.0"), ("applying", "Keeping copies of .env and compose.yaml"),
+                          ("applying", "Writing Sanguity 9.0.1 into .env and compose.yaml")])
+        for n in (".env", "compose.yaml"):
+            self.assertEqual(self.text(n + ".before-update-9.0.0"), self.files[n])
+        self.assertEqual(self.text(".env"), self.files[".env"].replace(b"SANGUITY_VERSION=9.0.0", b"SANGUITY_VERSION=9.0.1"))
+        self.assertEqual(self.text("compose.yaml"), R1X.encode())
+        stopped = os.stat(self.marker).st_mtime_ns
+        for n in (".env", "compose.yaml", ".env.before-update-9.0.0", "compose.yaml.before-update-9.0.0"):
+            self.assertGreaterEqual(os.stat(os.path.join(d, n)).st_mtime_ns, stopped, n)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(d, ".env")).st_mode), 0o640)
+
+    def test_left_compose_is_untouched(self):
+        self.site.fake.on(f"cp {NEW_CID}:/app/compose.release.yaml -", tar={"compose.release.yaml": R1})
+        self.committed()
+        before = os.stat(self.site.compose).st_mtime_ns
+        self.assertIs(said(self.r.apply)[0], True)
+        self.assertEqual(self.r.decision, "leave")
+        self.assertEqual((self.text("compose.yaml"), os.stat(self.site.compose).st_mtime_ns), (self.files["compose.yaml"], before))
+        self.assertEqual(self.text("compose.yaml.before-update-9.0.0"), self.files["compose.yaml"])
+        self.assertEqual(self.stages()[-1], ("applying", "Writing Sanguity 9.0.1 into .env"))
+
+    def test_a_failed_stop_is_the_stand_in(self):
+        u = self.u
+        self.site.fake.on("compose * stop app web receiver", code=1)
+        self.committed()
+        before = self.site.tree()
+        self.assertIs(said(self.r.apply)[0], False)
+        st = self.site.read("status.json")
+        why = u.A_STOP.format(code=1, **{"from": "9.0.0"})
+        self.assertEqual((st["state"], st["stage"]), ("stuck", "Stopping Sanguity 9.0.0"))
+        self.assertEqual(st["message"], u.STUCK_STOPPED.format(to="9.0.1", stage="Stopping Sanguity 9.0.0", why=why, **{"from": "9.0.0"}))
+        self.assertEqual(self.site.tree(), before, "no file in D written")
+
+    def test_files_that_changed_kind_are_refused_before_the_stop(self):
+        u = self.u
+        self.committed()
+        os.remove(self.site.env)
+        os.symlink(os.path.join(temp(self), "elsewhere"), self.site.env)
+        got = said(self.r.apply)[0]
+        self.assertIsInstance(got, u.Stop)
+        self.assertEqual(got.words, u.F_FILES.format(why=u.W_NOT_PLAIN.format(name=".env")))
+        self.assertEqual(self.after(), [], "not stopped")
+
+    def test_a_compose_file_edited_while_waiting_is_never_overwritten(self):
+        u = self.u
+        self.committed()
+        put(self.site.compose, EDITED, 0o644)
+        got = said(self.r.apply)[0]
+        self.assertIsInstance(got, u.Stop)
+        self.assertEqual(got.words, u.F_EDITED.format(to="9.0.1"))
+        self.assertEqual(self.after(), [], "not stopped")
+        self.assertEqual(self.text("compose.yaml"), EDITED.encode())
+
+    def test_a_write_that_fails_after_the_stop_is_the_stand_in(self):
+        u = self.u
+        self.committed()
+        real = u.write_like
+
+        def write_like(path, data, st):
+            if path == self.site.compose:
+                raise OSError(28, "No space left on device")
+            return real(path, data, st)
+
+        # weakened: the compose file's write failing (a full disk)
+        with mock.patch.object(u, "write_like", side_effect=write_like):
+            self.assertIs(said(self.r.apply)[0], False)
+        st = self.site.read("status.json")
+        why = u.A_WRITE.format(name="compose.yaml", error="No space left on device")
+        self.assertEqual(st["message"], u.STUCK_EDITED.format(to="9.0.1", stage="Writing Sanguity 9.0.1 into .env and compose.yaml",
+                                                              why=why, env=".env", compose="compose.yaml", **{"from": "9.0.0"}))
 
 
 class Request(unittest.TestCase):
