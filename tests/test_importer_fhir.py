@@ -419,7 +419,7 @@ class PortalEverything(Shape, unittest.TestCase):
 
 class ConditionCodes(unittest.TestCase):
     """(#1831) A Condition keeps one code, as C-CDA's problems keep theirs, for the condition presets to read first:
-    ICD-10-CM's, else WHO ICD-10's, else SNOMED CT's; another system's, or none, keeps none."""
+    ICD-10-CM's, else WHO ICD-10's, else SNOMED CT's, by URL or OID; another system's, or none, keeps none."""
 
     def test_icd_10_cm_first_then_icd_10_then_snomed_ct(self):
         imo = {"system": "http://www.imohealth.com/codes", "code": "123"}
@@ -432,7 +432,12 @@ class ConditionCodes(unittest.TestCase):
                  "c6": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "  "}, {"system": "http://snomed.info/sct", "code": "84114007"}],
                         "text": "Heart failure (fictional)"},
                  "c7": {"coding": [{"system": "http://hl7.org/fhir/sid/icd-10-cm", "code": ["E11"]}, {"system": ["x"], "code": "1"}, "E11", None],
-                        "text": "Odd codings (fictional)"}}
+                        "text": "Odd codings (fictional)"},
+                 # the systems' OIDs, as older servers write them
+                 "c8": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.96", "code": "40930008"},
+                                   {"system": "urn:oid:2.16.840.1.113883.6.90", "code": "E03.9"}], "text": "Hypothyroidism (fictional)"},
+                 "c9": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.3", "code": "E66.9"}], "text": "Obesity (fictional)"},
+                 "c10": {"coding": [{"system": "urn:oid:2.16.840.1.113883.6.96", "code": "396275006"}], "text": "Osteoarthritis (fictional)"}}
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         with open(os.path.join(tmp, "b.json"), "w", encoding="utf-8") as f:
@@ -443,7 +448,8 @@ class ConditionCodes(unittest.TestCase):
         self.assertEqual(got, {"Type 2 diabetes (fictional)": ("E11.9", "ICD-10-CM"), "Hypertension (fictional)": ("38341003", "SNOMED CT"),
                                "Asthma (fictional)": ("J45", "ICD-10"), "Something coded elsewhere (fictional)": (None, None),
                                "Typed in (fictional)": (None, None), "Heart failure (fictional)": ("84114007", "SNOMED CT"),
-                               "Odd codings (fictional)": (None, None)})
+                               "Odd codings (fictional)": (None, None), "Hypothyroidism (fictional)": ("E03.9", "ICD-10-CM"),
+                               "Obesity (fictional)": ("E66.9", "ICD-10"), "Osteoarthritis (fictional)": ("396275006", "SNOMED CT")})
 
 
 class HealthCard(unittest.TestCase):
