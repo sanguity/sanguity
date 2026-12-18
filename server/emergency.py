@@ -22,7 +22,9 @@ neither file, left out), its QR codes' texts (qr_text) when it has them: the pri
 out qr.left) from the printed sections alone, and with "On the lock-screen image too" the image's (qr.lockText,
 qr.lockLeft) from the lock-screen sections alone, so neither file's code holds a section kept off it; pdfChanged: the
 characters of the printed card the PDF's fonts show otherwise ([{char, prints}], pdfdoc.changed: ≠ as "!=", #1192), and pdfLines: each printed
-line holding one ([{part, text, prints}], the name's part "Name", #1220), which the editor says.
+line holding one ([{part, text, prints}], the name's part "Name", #1220), which the editor says. (#1697) A section of
+one's own is a part like any, its heading the person's, its nouns line and lines; last into the QR code; its printed
+heading said in pdfLines (part "Section heading", in capitals as it prints).
 
 render_pdf(view, paper, form, qr) lays it out on Letter or A4, black and grey only, so it reads the same in greyscale:
 form "page" (everything on the printed card, in type that reads at arm's length, onto more pages only if it must) or
@@ -241,8 +243,8 @@ def view(card, profile, date_format=""):
     for i in card["order"]:
         s, lines = card["sections"][i], _lines(card, i)
         if lines and (s["print"] or s["lock"]):
-            parts.append({"id": i, "heading": ecard.HEADING[i], "lines": lines, "print": s["print"], "lock": s["lock"],
-                          "nouns": list(NOUNS[i])})
+            parts.append({"id": i, "heading": ecard.heading(card, i), "lines": lines, "print": s["print"], "lock": s["lock"],
+                          "nouns": list(NOUNS.get(i, ecard.OWN_NOUNS))})
     name = card["name"] or profile
     updated = f"Card last updated {_date(fmt, card['saved'])}" if card["saved"] else "Card not saved yet"
     out = {"name": name, "profile": profile, "saved": card["saved"], "updated": updated, "parts": parts,
@@ -255,7 +257,12 @@ def view(card, profile, date_format=""):
     # (#1192) characters the PDF's fonts show otherwise (≠ as "!="), for the editor to say before it's printed; (#1220)
     # and each line they're in, with its part and as it prints ("Łukasz" as "?ukasz"). Only where they print otherwise
     # (pdfdoc.changed), not every line plain() spells another way: ⅓ as "1/3" and μg as "µg" say the same
-    lines = [("Name", name)] + [(p["heading"], t) for p in parts if p["print"] for t in p["lines"]]
+    lines = [("Name", name)]
+    for p in parts:
+        if p["print"]:
+            if p["id"] in ecard.CUSTOM:   # (#1697) a heading of one's own, as it prints (in capitals)
+                lines.append(("Section heading", p["heading"].upper()))
+            lines += [(p["heading"], t) for t in p["lines"]]
     out["pdfChanged"] = [{"char": c, "prints": p} for c, p in pdfdoc.changed("\n".join(t for _, t in lines))]
     out["pdfLines"] = [{"part": h, "text": t, "prints": pdfdoc.plain(t)} for h, t in lines if pdfdoc.changed(t)]
     return out
@@ -264,12 +271,13 @@ def view(card, profile, date_format=""):
 def qr_text(name, parts, updated):
     """The QR code's text: the card's own words (never a link), its parts in order, at most QR_MOST bytes of UTF-8.
     When they don't all fit, critical alerts, allergies, blood type, contacts and medications are kept first, then the
-    rest in the card's order, each part's lines from its first until one doesn't fit. -> (text, what was left out:
-    [{id, heading, left, of}] in the card's order)"""
+    rest in the card's order, the sections of one's own last (#1697), each part's lines from its first until one
+    doesn't fit. -> (text, what was left out: [{id, heading, left, of}] in the card's order)"""
     head, foot = f"EMERGENCY CARD\n{name}", f"\n{updated}"
     room = QR_MOST - len((head + foot).encode())
     by, taken, left = {p["id"]: p for p in parts}, {}, []
-    for i in [i for i in QR_FIRST if i in by] + [p["id"] for p in parts if p["id"] not in QR_FIRST]:
+    rest = [p["id"] for p in parts if p["id"] not in QR_FIRST]
+    for i in [i for i in QR_FIRST if i in by] + [i for i in rest if i not in ecard.CUSTOM] + [i for i in rest if i in ecard.CUSTOM]:   # (#1697) one's own last: left out first
         p, n = by[i], 0
         for line in p["lines"]:
             cost = len(f"\n- {line}".encode()) + (0 if n else len(f"\n{p['heading'].upper()}".encode()))
@@ -381,10 +389,18 @@ def _qr(page, modules, x, y, side):
             page.rect(x + (run.start() + 4) * m, y - (r + 5) * m, len(run.group()) * m, m * 1.02, fill=0)
 
 
+def _left_said(x):
+    """(#1697) What's left out of a part, said: a built-in section by its heading in lower case ("devices and
+    implants", "3 of 12 current medications"), one of the person's own by theirs as typed ("Pets at home", "2 of 5
+    lines of Pets at home")."""
+    if x["id"] in ecard.CUSTOM:
+        return x["heading"] if x["left"] == x["of"] else f"{x['left']} of {x['of']} lines of {x['heading']}"
+    return x["heading"].lower() if x["left"] == x["of"] else f"{x['left']} of {x['of']} {x['heading'].lower()}"
+
+
 def _qr_note(v):
     left = v["qr"]["left"]
-    return "" if not left else "Not in the QR code (too long for one): " + ", ".join(
-        f"{x['heading'].lower()}" if x["left"] == x["of"] else f"{x['left']} of {x['of']} {x['heading'].lower()}" for x in left) + "."
+    return "" if not left else "Not in the QR code (too long for one): " + ", ".join(map(_left_said, left)) + "."
 
 
 QR_SAYS = "Scan with a phone's camera: the card's text, read offline. It isn't a link."

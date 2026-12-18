@@ -529,6 +529,49 @@ class OwnSections(unittest.TestCase):
         self.assertEqual((ecard.version(ecard.empty()), ecard.version(old)), ("8532d2350e581ccf10fb", "5f0786d5faf82fb73317"),
                          "dev's versions (1083ff0b): a card saved before is the version it was")
 
+    def test_view_says_a_section_of_ones_own_as_any(self):
+        card = ecard.check({"order": ["alerts", "custom-1"], "sections": {"alerts": {"lines": ["DNR"]}, "custom-1": OWN,
+                            "custom-2": {"heading": "Nothing under it"}, "custom-3": {**OWN, "heading": "On neither", "print": False},
+                            "custom-4": {**OWN, "heading": "Lock screen too", "lock": True}}})
+        v = emergency.view(card, "Robin")
+        self.assertEqual(v["parts"][1], {"id": "custom-1", "heading": "Pets at home", "lines": ["Two cats, indoors only", "A neighbour has a key"],
+                                         "print": True, "lock": False, "nouns": ["line", "lines"]})
+        self.assertEqual([p["id"] for p in v["parts"]], ["alerts", "custom-1", "custom-4"], "none under it, or on neither file: left out")
+        self.assertEqual([p["id"] for p in emergency.lock_parts(v)], ["alerts", "custom-4"])
+
+    def test_qr_code_leaves_sections_of_ones_own_out_first(self):
+        card = ecard.empty()
+        card["sections"]["alerts"]["lines"] = [{"text": "Irradiated blood products only", "from": ""}]
+        card["sections"]["devices"]["lines"] = [{"text": f"Fictional device {i} " + "x" * 40, "from": ""} for i in range(8)]
+        card["sections"]["medications"]["lines"] = [{"text": f"Fictional medication {i}: 10 mg daily " + "y" * 30, "from": ""} for i in range(12)]
+        card["sections"]["allergies"]["lines"] = [{"text": "Penicillin (hives), severe", "from": ""}]
+        card["sections"]["custom-1"] = {"heading": "Pets at home", "lines": [f"Own line {i} " + "z" * 52 for i in range(2)]}
+        card["order"] = ["alerts", "custom-1", "devices", "medications", "allergies"] + [i for i in ecard.IDS if i not in ("alerts", "devices", "medications", "allergies")]
+        card["qr"]["on"], card["saved"] = True, "2026-11-28"
+        v = emergency.view(ecard.check(card), "Robin (fictional)")
+        text, left = v["qr"]["text"], v["qr"]["left"]
+        self.assertLessEqual(len(text.encode()), emergency.QR_MOST)
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in left][0], ("custom-1", 2, 2), "right after the alerts, yet left out first")
+        self.assertEqual([x["id"] for x in left], ["custom-1", "devices", "medications"], "in the card's order")
+        self.assertNotIn("PETS AT HOME", text)
+        self.assertIn("- Penicillin (hives), severe", text)
+        self.assertEqual(emergency._qr_note(v), f"Not in the QR code (too long for one): Pets at home, devices and implants, {left[2]['left']} of 12 current medications.")
+        short = ecard.check({"order": ["alerts", "custom-1", "allergies"], "qr": {"on": True},
+                             "sections": {"alerts": {"lines": ["DNR"]}, "custom-1": OWN, "allergies": {"lines": ["Latex"]}}})
+        self.assertIn("CRITICAL ALERTS\n- DNR\nPETS AT HOME\n- Two cats, indoors only\n- A neighbour has a key\nALLERGIES",
+                      emergency.view(short, "Robin")["qr"]["text"], "when it fits: in the card's order")
+        self.assertEqual(emergency._left_said({"id": "custom-1", "heading": "Pets at home", "left": 2, "of": 5}), "2 of 5 lines of Pets at home")
+        self.assertEqual(emergency._left_said({"id": "devices", "heading": "Devices and implants", "left": 8, "of": 8}), "devices and implants")
+
+    def test_pdf_lines_cover_a_headings_characters(self):
+        v = emergency.view(ecard.check({"sections": {"custom-1": {"heading": "Łódź contacts", "lines": ["Ana: 555 0100"]},
+                                                     "custom-2": {"heading": "Žiga lock only", "print": False, "lock": True, "lines": ["x"]}}}), "Robin")
+        self.assertIn({"part": "Section heading", "text": "ŁÓDŹ CONTACTS", "prints": pdfdoc.plain("ŁÓDŹ CONTACTS")}, v["pdfLines"],
+                      "a heading of one's own, as it prints (in capitals)")
+        self.assertIn("Ł", [x["char"] for x in v["pdfChanged"]])
+        self.assertFalse([x for x in v["pdfLines"] if "ŽIGA" in x["text"]], "not printed: not said")
+        self.assertEqual(emergency.view(ecard.check({"sections": {"custom-1": OWN}}), "Robin")["pdfLines"], [])
+
 
 class Problems(unittest.TestCase):
     def test_allergies(self):
@@ -892,6 +935,55 @@ class Api(unittest.TestCase):
         self.pdf(qr=mods, qrText=now["view"]["qr"]["text"], was=now["version"])
         r = put("lee", self.get()["card"], was=now["version"])
         self.assertEqual(r.status_code, 200, "read again, saved")
+
+    def test_9z_sections_of_ones_own_saved_read_back_and_exported(self):   # #1697
+        from server import settings
+        card = self.get()["card"]
+        for i in ecard.IDS:   # (a short card: the earlier tests' long one would put them past the first page and the wallet's room)
+            card["sections"][i]["lines"] = []
+        card["sections"]["alerts"]["lines"] = [{"text": "Irradiated blood products only"}]
+        card["sections"]["custom-1"] = OWN
+        card["sections"]["custom-2"] = {"heading": "Religious wishes", "print": False, "lock": True, "lines": [{"text": "Ask for a chaplain"}]}
+        card["order"] = ["alerts", "custom-2"] + [i for i in card["order"] if i != "alerts"]   # (custom-1 left out of it)
+        self.assertEqual(self.c["kim"].put(self.url("/emergency"), json={"card": card}, headers=H).status_code, 403, "a viewer can't change it")
+        r = self.c["lee"].put(self.url("/emergency"), json={"card": card}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        got = r.json()
+        self.assertEqual(got["card"]["sections"]["custom-1"], {"heading": "Pets at home", "print": True, "lock": False,
+                         "lines": [{"text": "Two cats, indoors only", "from": ""}, {"text": "A neighbour has a key", "from": ""}]})
+        self.assertEqual(got["card"]["order"], card["order"] + ["custom-1"], "one missing from the order: at the end")
+        self.assertEqual(next(p for p in got["view"]["parts"] if p["id"] == "custom-1")["nouns"], ["line", "lines"])
+        self.assertEqual(self.get("kim")["card"], got["card"], "a viewer reads it")
+        pv = self.c["kim"].post(self.url("/emergency/preview"), json={"card": got["card"]}, headers=H)
+        self.assertEqual(pv.status_code, 200, pv.text)
+        self.assertIn("custom-1", [p["id"] for p in pv.json()["parts"]])
+        for form in ("page", "wallet"):
+            ops = zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", self.pdf(form=form).content, re.S).group(1))
+            self.assertIn(b"(PETS AT HOME) Tj", ops, form)
+            self.assertIn(b"Two cats, indoors only", ops, form)
+            self.assertNotIn(b"Ask for a chaplain", ops, (form, "on the lock screen alone: not printed"))
+        img = self.c["kim"].post(self.url("/emergency/image"), json={}, headers=H)
+        self.assertEqual(img.status_code, 200, img.text)
+        ids = [p["id"] for p in emergency.lock_parts(img.json())]
+        self.assertIn("custom-2", ids)
+        self.assertNotIn("custom-1", ids)
+        db = dbm.connect()
+        row = db.execute("SELECT value, sealed FROM settings WHERE key='emergency.card' AND profile_id=?", (self.pid,)).fetchone()
+        db.close()
+        self.assertIsNone(row["value"], "sealed")
+        self.assertNotIn("Pets at home", row["sealed"])
+        exported = self.c["robin"].get(self.url("/export"))
+        self.assertEqual(exported.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(exported.content)) as z:
+            values = json.loads(z.read(next(n for n in z.namelist() if n.endswith("settings.json"))))
+        self.assertEqual(values["emergency"]["card"]["sections"]["custom-1"]["heading"], "Pets at home", "in the export")
+        self.assertEqual(settings.from_file(values)["emergency.card"], got["card"], "and loaded back as it was")
+        acts = self.c["robin"].get(self.url("/activity?action=emergency")).json()
+        acts = acts.get("entries", acts) if isinstance(acts, dict) else acts
+        self.assertFalse(any("Pets" in json.dumps(e) for e in acts), "never what's on it")
+        card["sections"]["custom-1"] = {**OWN, "heading": "x" * 41}
+        r = self.c["lee"].put(self.url("/emergency"), json={"card": card}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "The card's section heading is at most 40 characters."))
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
