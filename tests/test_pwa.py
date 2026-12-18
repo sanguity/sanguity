@@ -31,6 +31,11 @@ dbm.init(); db = dbm.connect(); atrest.check_key(db); atrest.load_pepper(db)
 from server import settings_import; settings_import.take(db, say=lambda *a: None)   # PUBLIC_ORIGINS, taken in (#1158)
 db.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES('pwa', ?, 1, 0)", (security.hash_password("a long test passphrase"),))
 db.close()
+import logging
+class Keep(logging.Handler):
+    def __init__(self): super().__init__(1); self.lines = []
+    def emit(self, rec): self.lines.append(rec.getMessage() + " " + str(rec.args) + " " + (rec.exc_text or ""))
+keep = Keep(); logging.getLogger().addHandler(keep); logging.getLogger().setLevel(1)
 c = TestClient(main.app)
 out = {}
 for path in ("/manifest.webmanifest", "/sw.js", "/js/pwa.js", "/js/offline.js", "/icons/icon-192.png", "/fonts/inter-v4.001-latin.woff2", "/index.html",
@@ -38,6 +43,17 @@ for path in ("/manifest.webmanifest", "/sw.js", "/js/pwa.js", "/js/offline.js", 
     r = c.get(path)
     out[path] = {"status": r.status_code, "type": r.headers.get("content-type", ""), "cache": r.headers.get("cache-control"),
                  "csp": r.headers.get("content-security-policy")}
+# (#1321) a sign-in form sent before login.js arrived: a POST to the page itself, with the words in its body
+for page in ("/login.html", "/setup.html"):
+    r = c.post(page, data={"username": "leakyname", "password": "leakyword", "code": "leakycode"})
+    out["post" + page] = r.status_code
+    out["post-allow" + page] = r.headers.get("allow")
+seen = "\n".join(keep.lines)
+for root, _, files in os.walk(os.environ["SANGUITY_DATA"]):
+    for f in files:
+        with open(os.path.join(root, f), "rb") as fh:
+            seen += fh.read().decode("latin-1")
+out["leaked"] = [w for w in ("leakyname", "leakyword", "leakycode") if w in seen]
 out["login"] = c.post("/api/login", json={"username": "pwa", "password": "a long test passphrase"}, headers={"X-Sanguity": "1"}).status_code
 r = c.get("/api/me")
 out["me"] = {"status": r.status_code, "cache": r.headers.get("cache-control"), "body": r.json()}
@@ -192,6 +208,16 @@ class Pwa(unittest.TestCase):
         csp = re.search(r'add_header Content-Security-Policy "([^"]+)" always;', self.nginx).group(1)
         self.assertIn("default-src 'self'", csp)
         self.assertNotRegex(csp, r"(worker|manifest)-src [^;]*(\*|https?:|blob:)")
+
+    def test_the_sign_in_and_setup_forms_post_and_a_too_early_post_is_refused_unlogged(self):
+        for page in ("login", "setup"):
+            with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
+                self.assertRegex(f.read(), r'<form class="card" id="f" method="post"', page)
+            self.assertEqual(self.served["post/%s.html" % page], 405, page)   # the app's pages answer GET only
+            self.assertEqual(self.served["post-allow/%s.html" % page], "GET")
+        self.assertEqual(self.served["leaked"], [], "nothing of the body is in a log or a file the app writes")
+        # nginx: access_log off, and a static page answers a POST 405 without reading the body into a file
+        self.assertRegex(self.nginx, r"(?m)^\s*access_log off;")
 
     def test_manifest_is_installable(self):
         with open(os.path.join(WWW, "manifest.webmanifest"), encoding="utf-8") as f:
