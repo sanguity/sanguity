@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 73**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 74**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -266,7 +266,7 @@ record or a document's Delete takes its rows, an import undone keeps them. Expor
 (`docLinks`), and loading it puts them back, an own record's onto the row written for it (one whose record the export
 doesn't bring is dropped and counted). The step also sets the `meta` marker `keydocs_moved`: the Key
 documents' move from the `keyDocs` setting into the catalogue is still to run at start-up (see `meta` above).
-**doc_rules** (schema version 69, DOC-3, #1402, `server/docrules.py`) are a profile's document rules, in the order they
+**doc_rules** (schema version 74, DOC-3, #1402, `server/docrules.py`) are a profile's document rules, in the order they
 run (`position`, the lowest first), each one's `body` encrypted JSON: what it looks for (`match`: any of its words, all
 of them or a phrase; `field`: the text, the file name or either; `words`) and what it does (`tags`, the ids of the
 profile's document tags; `kind`; `from`), and whether it's `on`. What a rule set on a document is recorded in that

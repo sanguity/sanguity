@@ -1697,7 +1697,7 @@ SCHEMA = [
     ALTER TABLE share_links ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;     -- 1: may be opened through the sharing port
     ALTER TABLE calendar_feeds ADD COLUMN internet INTEGER NOT NULL DEFAULT 0;  -- 1: may be fetched through the sharing port
     """,
-    # version 69 (DOC-3, documents 4, #1402): document rules (docrules.py). doc_rules: a profile's rules in the order they
+    # version 74 (DOC-3, documents 4, #1402): document rules (docrules.py). doc_rules: a profile's rules in the order they
     # run (position, the lowest first), each's body encrypted: {match, field, words, tags [tag ids], kind, from, on}.
     # documents.rules_run: whether the rules (and, for one added on Documents, the suggestions from its text) have run on
     # a document: 0 not yet, 1 on its name (its text still to be read), 2 done; the OCR thread's docrules.step runs them.
