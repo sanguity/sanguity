@@ -1260,8 +1260,8 @@ jobs:
           test -z "$(docker ps -aq --filter label=org.sanguity.updater.check)"
           docker compose logs --no-color updater > "$RUNNER_TEMP/updater-after.log"
           grep -q 'updater run [0-9a-f]\{8\}: done' "$RUNNER_TEMP/updater-before.log"   # the runner's lines were relayed
-          ! grep -q Traceback "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log"
-          ! grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log"
+          ! grep -q Traceback "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "a traceback in the updater's log"; exit 1; }
+          ! grep -rq fictional-1598 data/updater "$RUNNER_TEMP/updater-before.log" "$RUNNER_TEMP/updater-after.log" || { echo "the fictional secret reached the mailbox or the updater's log"; exit 1; }
           docker compose exec -T app python3 -c "
           from server import db as dbm
           r = dbm.connect().execute('SELECT * FROM update_runs ORDER BY id DESC LIMIT 1').fetchone()

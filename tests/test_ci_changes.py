@@ -709,6 +709,11 @@ class UpdaterJob(unittest.TestCase):
         runs = [str(st.get("run", "")) for st in job["steps"]]
         self.assertTrue([r for r in runs if re.search(r"docker run -d --name registry .*registry:2@sha256:[0-9a-f]{64}", r)])
         self.assertTrue([r for r in runs if 'python3 "$GITHUB_WORKSPACE/tests/updater_path.py" --to 9.0.1' in r])
+        # bash -e lets a command inverted with ! fail without ending the step: each such check ends it itself
+        inverted = [line.strip() for r in runs for line in r.splitlines() if line.strip().startswith("! ")]
+        self.assertTrue(inverted)
+        for line in inverted:
+            self.assertRegex(line, r"\|\| \{ echo .+; exit 1; \}$")
         dump = [st for st in job["steps"] if st.get("if") == "failure()"]
         self.assertTrue(dump and "docker compose logs" in dump[0]["run"])
         last = job["steps"][-1]
