@@ -294,7 +294,26 @@ def allowed(argv):
     return any(r.fullmatch("\x1f".join(argv)) for r in ALLOWED)
 
 
-ALLOWED = []   # (Task 11 fills in the list)
+def seq(*parts):
+    """A regex for an argv, each part a regex for one of its words (or for several, joined by seq itself)."""
+    return "\x1f".join(parts)
+
+
+def w(*words):
+    return seq(*map(re.escape, words))
+
+
+_u = load()   # (its formats, for the list)
+HEX, CIDX, SHA = "[0-9a-f]{64}", "(?:[0-9a-f]{12}|[0-9a-f]{64})", "sha256:[0-9a-f]{64}"
+ABS = "/[^\x1f:,]*"
+ALLOWED = [re.compile(r) for r in (
+    w("--version"), w("compose", "version"),
+    seq(w("inspect", "--type", "container", "--format", _u.SELF_FORMAT), CIDX),
+    seq(w("ps", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*",
+        w("--filter", "label=com.docker.compose.service=app", "--filter", "status=running", "--format", "{{.ID}}")),
+    seq(w("inspect", "--type", "container", "--format", _u.APP_FORMAT), HEX),
+    seq(w("image", "inspect", "--format", _u.IMAGE_FORMAT), SHA),
+)]
 
 
 class Commands(unittest.TestCase):
@@ -355,6 +374,161 @@ class Commands(unittest.TestCase):
                                                 "/srv/s/compose.yaml", "-f", "/srv/s/compose.override.yaml", "--env-file",
                                                 "/srv/s/.env"])
         self.assertEqual(u.compose_args(inst, ["/tmp/c.yaml"])[5:8], ["-f", "/tmp/c.yaml", "--env-file"])
+
+
+CID, HOST = "c" * 64, "c" * 12   # the updater's container
+APP_CID, RUNNER_CID, NEW_CID, OLD_CID = "a" * 64, "e" * 64, "f" * 64, "d" * 64
+IMG_UPD, IMG_APP, IMG_APP_NEW, IMG_UPD_NEW = ("sha256:" + c * 64 for c in "1234")
+IMAGE = "ghcr.io/sanguity/sanguity"
+COMPOSE_LABEL = "com.docker.compose."
+BACKUP_FILE = "sanguity-backup-20261218-120000.tar.gz"
+
+
+def release(v):
+    """compose.release.yaml as the image holds it: its version written in by the release's sed."""
+    with open(os.path.join(ROOT, "compose.release.yaml"), encoding="utf-8") as f:
+        return f.read().replace("${SANGUITY_VERSION:-latest}", "${SANGUITY_VERSION:-" + v + "}")
+
+
+def image_doc(image_id, digests, version):
+    labels = {"org.opencontainers.image.version": version} if version is not None else None
+    return json.dumps({"id": image_id, "digests": digests, "labels": labels})
+
+
+class Site:
+    """A healthy install of 9.0.0 with the updater: its folder D (compose.yaml, the release's; .env, with a fictional
+    secret, 0640), the mailbox, the updater's environment as compose gives it, and a fake docker answering as Docker
+    would for it. Its rules are added first, so a test's own win."""
+
+    def __init__(self, test, u):
+        self.u, self.test = u, test
+        self.d = temp(test, 0o755)
+        self.compose, self.env = os.path.join(self.d, "compose.yaml"), os.path.join(self.d, ".env")
+        put(self.compose, release("9.0.0"), 0o644)
+        put(self.env, f"PUID={os.getuid()}\nPGID={os.getgid()}\nSANGUITY_VERSION=9.0.0\nCOMPOSE_PROFILES=updater\n{SECRET}\n", 0o640)
+        self.mbox = box(test, u, {"SANGUITY_IMAGE": IMAGE, "HOSTNAME": HOST, "SANGUITY_IMAGE_VERSION": "9.0.0"})
+        self.fake = Fake(test)
+        self.labels = {COMPOSE_LABEL + "project": "sanguity", COMPOSE_LABEL + "project.working_dir": self.d,
+                       COMPOSE_LABEL + "project.config_files": self.compose,
+                       COMPOSE_LABEL + "project.environment_file": self.env, COMPOSE_LABEL + "service": "updater"}
+        self.mounts = [{"Type": "bind", "Source": "/var/run/docker.sock", "Destination": "/var/run/docker.sock"},
+                       {"Type": "bind", "Source": "/srv/data/updater", "Destination": "/mailbox"}]
+        self.rules()
+
+    def me(self):
+        """(Re)answers the updater's own inspect with self.labels and self.mounts."""
+        for who in (HOST, CID):
+            self.fake.on(f"inspect --type container --format {self.u.SELF_FORMAT} {who}",
+                         out=json.dumps({"id": CID, "image": IMG_UPD, "labels": self.labels, "mounts": self.mounts}))
+
+    def rules(self):
+        f, u = self.fake, self.u
+        self.me()
+        f.on("ps --no-trunc --filter label=com.docker.compose.project=sanguity --filter label=com.docker.compose.service=app "
+             "--filter status=running --format {{.ID}}", out=APP_CID + "\n")
+        f.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0"}))
+        f.on(f"image inspect --format {u.IMAGE_FORMAT} {IMG_APP}", out=image_doc(IMG_APP, [IMAGE + "@sha256:" + "9" * 64], "9.0.0"))
+
+
+class Labels(unittest.TestCase):
+    """(R10, R11) The install, from the compose labels on the updater's own container; the app's version from its
+    image's label."""
+
+    def site(self):
+        self.u = load()
+        return Site(self, self.u)
+
+    def test_a_healthy_install(self):
+        site = self.site()
+        u, d = self.u, site.d
+        inst = u.labels(HOST)
+        self.assertEqual((inst.project, inst.dir, inst.files, inst.env), ("sanguity", d, [d + "/compose.yaml"], d + "/.env"))
+        self.assertEqual((inst.socket, inst.mailbox, inst.image, inst.cid), ("/var/run/docker.sock", "/srv/data/updater", IMG_UPD, CID))
+        self.assertEqual(u.app_version(inst), ("9.0.0", APP_CID, IMG_APP))
+        inst, why = u.ready_socket()
+        self.assertIsNone(why)
+        self.assertEqual((inst.cid, inst.app), (CID, ("9.0.0", APP_CID, IMG_APP)))
+
+    def test_each_label_problem_says_why(self):
+        def env(**kw):
+            # weakened: the updater's environment as a mistaken .env or compose file would give it
+            return lambda site: site.test.enterContext(mock.patch.dict(os.environ, kw))
+
+        def drop(key):
+            return lambda site: (site.labels.pop(COMPOSE_LABEL + key), site.me())
+
+        def label(key, v):
+            return lambda site: (site.labels.update({COMPOSE_LABEL + key: v}), site.me())
+
+        def no_mailbox(site):
+            site.mounts.pop(1)
+            site.me()
+
+        def app_inspect(**kw):
+            return lambda site: site.fake.on(f"inspect --type container --format {site.u.APP_FORMAT} {APP_CID}",
+                                             out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0", **kw}))
+
+        def version_label(v):
+            return lambda site: site.fake.on(f"image inspect --format {site.u.IMAGE_FORMAT} {IMG_APP}", out=image_doc(IMG_APP, [], v))
+
+        u0 = load()
+        cases = [(env(HOSTNAME="web-1"), u0.W_SELF, False),
+                 (lambda site: site.fake.on(f"inspect --type container --format * {HOST}", code=1), u0.W_SELF, False),
+                 (drop("project"), u0.W_LABELS, False), (label("service", "app"), u0.W_LABELS, False),
+                 (no_mailbox, u0.W_MOUNTS, False),
+                 (env(SANGUITY_IMAGE="ghcr.io/sanguity/sanguity:1.0"), u0.W_IMAGE, True),
+                 (env(SANGUITY_IMAGE="Ghcr.io/x"), u0.W_IMAGE, True), (env(SANGUITY_IMAGE="sanguity"), u0.W_IMAGE, True),
+                 (lambda site: site.fake.on("ps --no-trunc *", out=""), u0.W_NO_APP, True),
+                 (lambda site: site.fake.on("ps --no-trunc *", out=APP_CID + "\n" + "b" * 64 + "\n"), u0.W_NO_APP, True),
+                 (app_inspect(name="other/repo:9.0.0"), u0.W_OTHER_IMAGE, True),
+                 (version_label("latest"), u0.W_NO_VERSION, True), (version_label(None), u0.W_NO_VERSION, True),
+                 (lambda site: site.fake.on("compose version", code=1), "docker compose version failed.", True)]
+        for change, words, found in cases:
+            with self.subTest(words):
+                site = self.site()
+                change(site)
+                inst, why = self.u.ready_socket()
+                self.assertEqual(why, words)
+                self.assertEqual(inst is not None, found)
+
+    def test_paths_outside_the_folder_are_refused(self):
+        def label(key, v):
+            return lambda site: (site.labels.update({COMPOSE_LABEL + key: v(site.d)}), site.me())
+
+        for what, change in (("/ as the folder", label("project.working_dir", lambda d: "/")),
+                             ("a relative folder", label("project.working_dir", lambda d: "rel/dir")),
+                             ("a folder with ..", label("project.working_dir", lambda d: d + "/../x")),
+                             ("a folder with //", label("project.working_dir", lambda d: "/" + d)),
+                             ("a compose file elsewhere", label("project.config_files", lambda d: "/srv/other/compose.yaml")),
+                             ("a folder with :", label("project.working_dir", lambda d: d + ":x")),
+                             ("a folder with ,", label("project.working_dir", lambda d: d + ",x")),
+                             ("a compose file with a line break", label("project.config_files", lambda d: d + "/a\nb.yaml")),
+                             ("two environment files", label("project.environment_file", lambda d: f"{d}/.env,{d}/.env.more")),
+                             ("an environment file elsewhere", label("project.environment_file", lambda d: "/srv/other/.env")),
+                             ("a name too long to say", label("project.config_files", lambda d: d + "/" + "c" * 101))):
+            with self.subTest(what):
+                site = self.site()
+                change(site)
+                self.assertEqual(self.u.ready_socket(), (None, self.u.W_PATHS))
+        site = self.site()
+        site.labels.pop(COMPOSE_LABEL + "project.environment_file")
+        site.labels[COMPOSE_LABEL + "project.config_files"] = f"{site.d}/compose.yaml,{site.d}/compose.override.yaml"
+        site.me()
+        inst = self.u.labels(HOST)
+        self.assertEqual((inst.env, inst.files), (site.d + "/.env", [site.d + "/compose.yaml", site.d + "/compose.override.yaml"]))
+
+    def test_the_repository_rules(self):
+        u = load()
+        for good in ("ghcr.io/sanguity/sanguity", "localhost:5000/sanguity", "registry.example.org/team/sanguity"):
+            self.assertTrue(u.IMAGE_NAME.fullmatch(good), good)
+        for bad in ("ghcr.io/sanguity/sanguity:latest", "ghcr.io/sanguity/sanguity@" + A, "GHCR.io/x/y", "/x", "x//y", "sanguity"):
+            self.assertFalse(u.IMAGE_NAME.fullmatch(bad), bad)
+        long = "ghcr.io/" + "s" * 193
+        self.assertEqual((len(long), bool(u.IMAGE_NAME.fullmatch(long))), (201, True))
+        for name, ok in ((long, False), (long[:-1], True), (IMAGE, True)):
+            # weakened: SANGUITY_IMAGE as .env would set it
+            with mock.patch.dict(os.environ, {"SANGUITY_IMAGE": name}):
+                self.assertEqual(u.repository(), name if ok else None, len(name))
 
 
 class Mailbox(unittest.TestCase):

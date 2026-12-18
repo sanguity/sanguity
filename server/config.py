@@ -118,7 +118,12 @@ CONTAINER = {
     "RECEIVER_PORT": "the receiver's published port (compose's ports:), which the app can't see, given in the phone's "
                      "upload address: the port mapping is the container's",
     "PATH": "the program search path, passed on to the text-recognition program",
-    "DATA_DIR": "server/directory/build.py, a tool run by hand: the folder it writes the provider directory to",
+    # owner OK 2026-12-18 (updater 3): the optional updater's two, read by docker/updater.py (#1598)
+    "SANGUITY_IMAGE": "the image repository compose runs (from .env): the only one the optional updater updates to "
+                      "(docker/updater.py, #1598)",
+    "HOSTNAME": "the container's own ID, as Docker sets it: the optional updater finds its compose labels by it "
+                "(docker/updater.py, #1598)",
+    "DATA_DIR":"server/directory/build.py, a tool run by hand: the folder it writes the provider directory to",
     "DATA": "the receiver's folder inside its container: " + _MOUNT,
     "SECRET_FILE": "the receiver's first secret (from before #46): " + _MOUNT,
     "KEYS_FILE": "the receiver's secrets, written by the app: " + _MOUNT,

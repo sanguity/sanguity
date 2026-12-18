@@ -465,6 +465,136 @@ def compose_args(inst, files=None):
             *[x for f in (files or inst.files) for x in ("-f", f)], "--env-file", inst.env]
 
 
+# ---------------------------------------------------------------- the install (R10, R11)
+
+MAILBOX_MOUNT = "/mailbox"   # where compose.release.yaml mounts DATA_DIR/updater in the updater (and the runner)
+PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,299}")   # (compose's project names; the heartbeat holds at most 300)
+# a path's characters that never reach -v SRC:DST, compose's labels (comma-separated) or a status's one line
+PATH_ODD = re.compile("[:,\x00-\x1f\x7f-\x9f؜‎‏  ‪-‮⁦-⁩]")
+NAME_MOST = 100   # a compose file's or the env file's name, said in a stage (at most 200 characters)
+
+
+class NotReady(Exception):
+    """Why the updater can't update this install: words from W_* (a heartbeat's why_not)."""
+    def __init__(self, words):
+        super().__init__(words)
+        self.words = words
+
+
+def path_ok(p, folder=None):
+    """(R10) An absolute path, normalized (no .., no //, no trailing /), at most 4096 characters, with no : or , or
+    control character; with folder, a file directly in it whose name says in a stage (NAME_MOST)."""
+    return (type(p) is str and 0 < len(p) <= 4096 and p.startswith("/") and not p.startswith("//")
+            and os.path.normpath(p) == p and PATH_ODD.search(p) is None
+            and (folder is None or os.path.dirname(p) == folder and 0 < len(os.path.basename(p)) <= NAME_MOST))
+
+
+def _json(out):
+    try:
+        return json.loads(out)
+    except (ValueError, RecursionError):
+        return None
+
+
+def labels(cid):
+    """(R10) The install, from the updater's own container (cid): its compose labels name the project P, its folder D,
+    its compose files F (F[0] the one the runner may replace) and its env file E (D/.env when they name none); its
+    mounts, the sources of the socket and the mailbox. Raises NotReady."""
+    code, out = docker(["inspect", "--type", "container", "--format", SELF_FORMAT, cid], TIMEOUT["inspect"])
+    doc = _json(out) if code == 0 else None
+    if not (isinstance(doc, dict) and type(doc.get("id")) is str and re.fullmatch(r"[0-9a-f]{64}", doc["id"])
+            and _digest(doc.get("image"))):
+        raise NotReady(W_SELF)
+    lab = doc.get("labels")
+    lab = lab if isinstance(lab, dict) else {}
+    project, folder, files, env_file = (lab.get(COMPOSE + k) for k in ("project", "project.working_dir",
+                                                                        "project.config_files", "project.environment_file"))
+    if (lab.get(COMPOSE + "service") != "updater" or not (type(project) is str and PROJECT.fullmatch(project))
+            or type(folder) is not str or type(files) is not str or env_file is not None and type(env_file) is not str):
+        raise NotReady(W_LABELS)
+    files = files.split(",")
+    env_file = env_file or os.path.join(folder, ".env")
+    if not path_ok(folder) or folder == "/" or not all(path_ok(f, folder) for f in [*files, env_file]):
+        raise NotReady(W_PATHS)
+    mounts = doc.get("mounts")
+    src = {m.get("Destination"): m.get("Source") for m in mounts if isinstance(m, dict)} if isinstance(mounts, list) else {}
+    if not (path_ok(src.get(SOCKET)) and path_ok(src.get(MAILBOX_MOUNT))):
+        raise NotReady(W_MOUNTS)
+    return Install(doc["id"], doc["image"], project, folder, files, env_file, src[SOCKET], src[MAILBOX_MOUNT])
+
+
+def repository():
+    """(R11) SANGUITY_IMAGE, the only repository the updater updates to (from .env, through compose), or None when it
+    isn't an image name without a tag or digest (IMAGE_NAME, at most 200 characters)."""
+    image = os.environ.get("SANGUITY_IMAGE", "")
+    return image if len(image) <= 200 and IMAGE_NAME.fullmatch(image) else None
+
+
+def image_of(ref):
+    """(R9) An image's {"id", "digests", "labels"} (IMAGE_FORMAT, each of its kind), or None."""
+    code, out = docker(["image", "inspect", "--format", IMAGE_FORMAT, ref], TIMEOUT["inspect"])
+    doc = _json(out) if code == 0 else None
+    if not (isinstance(doc, dict) and _digest(doc.get("id"))):
+        return None
+    digests, lab = doc.get("digests"), doc.get("labels")
+    return {"id": doc["id"], "digests": [d for d in digests if type(d) is str] if isinstance(digests, list) else [],
+            "labels": lab if isinstance(lab, dict) else {}}
+
+
+def app_container(inst):
+    """The project's one running app container: (its ID, its image's ID, the image it was asked for), or None."""
+    code, out = docker(["ps", "--no-trunc", "--filter", f"label={COMPOSE}project={inst.project}", "--filter",
+                        f"label={COMPOSE}service=app", "--filter", "status=running", "--format", "{{.ID}}"],
+                       TIMEOUT["inspect"])
+    found = lines(out) if code == 0 else []
+    if len(found) != 1 or not re.fullmatch(r"[0-9a-f]{64}", found[0]):
+        return None
+    code, out = docker(["inspect", "--type", "container", "--format", APP_FORMAT, found[0]], TIMEOUT["inspect"])
+    doc = _json(out) if code == 0 else None
+    if not (isinstance(doc, dict) and _digest(doc.get("image")) and type(doc.get("name")) is str):
+        return None
+    return found[0], doc["image"], doc["name"]
+
+
+def app_version(inst):
+    """(R11) (the version the app runs, its container, its image): the running app runs an image of SANGUITY_IMAGE,
+    whose label org.opencontainers.image.version is X.Y.Z. Raises NotReady."""
+    app = app_container(inst)
+    if app is None:
+        raise NotReady(W_NO_APP)
+    cid, image, name = app
+    repo = repository()
+    if repo is None or not name.startswith((repo + ":", repo + "@")):
+        raise NotReady(W_OTHER_IMAGE)
+    doc = image_of(image)
+    v = (doc or {}).get("labels", {}).get("org.opencontainers.image.version")
+    if not _ver(v):
+        raise NotReady(W_NO_VERSION)
+    return v, cid, image
+
+
+def ready_socket():
+    """The ready check's side the socket can see: (the install or None, None when ready or W_* words). In order: the
+    updater's own container (HOSTNAME), its labels, SANGUITY_IMAGE, Docker's tools, then the app and its version."""
+    host = os.environ.get("HOSTNAME", "")
+    if not CONTAINER_ID.fullmatch(host):
+        return None, W_SELF
+    try:
+        inst = labels(host)
+    except NotReady as e:
+        return None, e.words
+    if repository() is None:
+        return inst, W_IMAGE
+    problems = tools()
+    if problems:
+        return inst, problems[0]
+    try:
+        inst.app = app_version(inst)
+    except NotReady as e:
+        return inst, e.words
+    return inst, None
+
+
 # ---------------------------------------------------------------- the stub's: version and tools
 
 def version() -> str:
