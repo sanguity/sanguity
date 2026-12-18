@@ -1,0 +1,62 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": []
+  }
+ },
+ "warnings": [],
+ "choices": {
+  "total": 8,
+  "from": null,
+  "to": null,
+  "lists": [
+   {
+    "key": "dates",
+    "label": "Dates such as 4/1/2026 mean",
+    "more": 0,
+    "items": [
+     {
+      "name": "month first",
+      "n": 7,
+      "label": "1 April 2026, month first"
+     },
+     {
+      "name": "day first",
+      "n": 7,
+      "label": "4 January 2026, day first"
+     }
+    ]
+   },
+   {
+    "key": "whole",
+    "label": "Accounts or files where every payment is care",
+    "items": [
+     {
+      "name": "card.qif",
+      "n": 6
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [],
+  "words": {
+   "label": "Payees with these words",
+   "of": 8,
+   "suggested": [
+    {
+     "word": "clinic",
+     "n": 2
+    },
+    {
+     "word": "lab",
+     "n": 2
+    }
+   ]
+  }
+ }
+}

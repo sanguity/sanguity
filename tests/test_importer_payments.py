@@ -941,6 +941,11 @@ class QifReading(unittest.TestCase):
         self.assertEqual(d(["\u0663/\u0662/\u0662\u0660\u0662\u0666", "3/2/2026 12:00", "", "tomorrow", "3/2'206"]), [(None, "bad")] * 5)
         self.assertEqual(d(["0000-03-02"]), [(None, "bad")], "a year 0000 is no date, and is warned as one")
 
+    def test_a_zero_day_or_month_is_no_day_in_either_order(self):
+        """0/5/2026 is on no calendar whichever number is the day: it is noted as such (says_impossible_dates), never
+        asked about, so the question's sample is always a date either way."""
+        self.assertEqual(self.q._dates(["0/5/2026", "2/3/2026", "7/0/2026"]), [(None, "gone"), (None, "either"), (None, "gone")])
+
     def test_large_files_in_bounded_time_and_memory(self):
         import bounded
         q = self.q
@@ -962,6 +967,91 @@ class QifReading(unittest.TestCase):
                 r = bounded.run(go(build, field), cpu_seconds=120, seconds=300, memory_mb=300)
                 self.assertTrue(r.ok, r.why)
                 self.assertEqual(r.value, want)
+
+
+class Qif(unittest.TestCase):
+    """(#1164, finance 5) payments_qif: the first read offers categories by level, or files, accounts and words, and
+    asks how dates read when the file can't say; the chosen read keeps only the chosen rows."""
+
+    def setUp(self):
+        from server.importers import payments_qif as q
+        self.q, self.tmp = q, tempfile.mkdtemp(prefix="sanguity-qif-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_each_fixture_is_picked_above_the_others(self):
+        for path in (QK, QB, QC, QE):
+            files = {os.path.basename(path): path}
+            self.assertEqual(reg.match(files)["importer"].NAME, "payments-qif", path)
+            self.assertEqual([reg.get(n).detect(files) for n in ("payments-qif", "payments-csv", "payments-ofx", "payments-firefly")],
+                             [0.98, 0.0, 0.0, 0.0])
+        plain = os.path.join(FIXI, "payments-csv", "budget-app")
+        self.assertEqual(reg.match(reg.files_in(plain))["importer"].NAME, "payments-csv")
+
+    def test_first_reads(self):
+        read = lambda p: self.q.parse({os.path.basename(p): p})   # noqa: E731
+        k = read(QK)
+        self.assertEqual((k["data"]["outOfPocket"]["payments"], k.get("choice"), k["warnings"]), ([], None, []))
+        ch = k["choices"]
+        self.assertEqual((ch["total"], ch["from"], ch["to"], ch["flags"], ch["words"]), (13, "2026-01-01", "2026-01-28", [], None))
+        self.assertEqual(ch["lists"], [{"key": "categories", "label": "Categories", "more": 0, "items": [
+            {"name": "Medical", "n": 6, "label": "Medical and its subcategories"}, {"name": "Medical:Doctor", "n": 2},
+            {"name": "Medical:Pharmacy", "n": 2}, {"name": "Dining", "n": 1}, {"name": "Groceries", "n": 1},
+            {"name": "Housing", "n": 1, "label": "Housing and its subcategories"}, {"name": "Housing:Rent", "n": 1},
+            {"name": "Medical:Dental", "n": 1}, {"name": "Medical:Vision", "n": 1}, {"name": "Salary", "n": 1}]}])
+        b = read(QB)["choices"]
+        self.assertEqual((b["total"], b["from"], b["to"], b["flags"]), (8, "2026-03-02", "2026-03-31", []))
+        self.assertEqual(b["lists"], [{"key": "whole", "label": "Accounts or files where every payment is care", "more": 0,
+                                       "items": [{"name": "checking.qif", "n": 6}]}])
+        self.assertEqual(b["words"], {"label": "Payees with these words", "of": 8,
+                                      "suggested": [{"word": "clinic", "n": 2}, {"word": "pharmacy", "n": 1}]})
+        c = read(QC)
+        self.assertEqual((c["warnings"], c["choices"]["total"], c["choices"]["from"], c["choices"]["to"]), ([], 8, None, None))
+        self.assertEqual(c["choices"]["lists"], [
+            {"key": "dates", "label": "Dates such as 4/1/2026 mean", "more": 0, "items": [
+                {"name": "month first", "n": 7, "label": "1 April 2026, month first"},
+                {"name": "day first", "n": 7, "label": "4 January 2026, day first"}]},
+            {"key": "whole", "label": "Accounts or files where every payment is care", "more": 0, "items": [{"name": "card.qif", "n": 6}]}])
+        self.assertEqual((c["choices"]["words"]["of"], c["choices"]["words"]["suggested"]), (8, [{"word": "clinic", "n": 2}, {"word": "lab", "n": 2}]))
+        e = read(QE)["choices"]
+        self.assertEqual((e["total"], e["from"], e["to"]), (5, "2026-03-02", "2026-03-25"))
+        self.assertEqual([(i["name"], i["n"], i.get("label")) for i in e["lists"][0]["items"]], [
+            ("Health", 2, "Health and its subcategories"), ("Health:Doctor", 1, None), ("Health:Pharmacy", 1, None),
+            ("Housing", 1, "Housing and its subcategories"), ("Housing:Rent", 1, None),
+            ("Income", 1, "Income and its subcategories"), ("Income:Salary", 1, None)])
+
+    def test_row_warnings(self):
+        body = "!Type:Bank\n" + "".join((
+            qrec("2/30'26", "-1.00", "A"), qrec("someday", "-1.00", "B"), qrec("3/20'26", "1e5", "C"), qrec("3/20'26", "-12,50", "D"),
+            qrec("3/20'26", "", "E"), qrec("3/20'26", "-0.004", "F"), qrec("3/20'26", "-1000000000000.01", "G"),
+            qrec("3/20'26", "-40.00", "LAKESIDE CLINIC", "LMedical:Doctor\n"),
+            "D3/21'26\nT-2.51\nPH\n" + "SMedical\n$-0.01\n" * 251 + "^\n"))
+        out = self.q.parse({"s.qif": qif_file(self.tmp, body), "notes.csv": FF62})
+        ch = out["choices"]
+        self.assertEqual((ch["total"], [(i["name"], i["n"]) for i in ch["lists"][0]["items"]]), (9, [("Medical", 1), ("Medical:Doctor", 1)]))
+        self.assertEqual(out["warnings"][:6], [
+            "Not read: notes.csv isn't a QIF file.",
+            "Skipped 1 row with a date that couldn't be read: s.qif transaction 2.",
+            "Skipped 2 rows with an amount that couldn't be read: s.qif transaction 3, s.qif transaction 4.",
+            "Skipped 2 rows with no amount: s.qif transaction 5, s.qif transaction 6.",
+            "Skipped 1 row with an amount too large to be one (at most $1,000,000,000,000): s.qif transaction 7.",
+            "Skipped 1 row with more than 250 split lines: s.qif transaction 9."])
+        said = " ".join(out["warnings"])
+        self.assertIn("1 date in the upload doesn't exist on the calendar (like 2026-02-30)", said)
+        self.assertNotIn("LAKESIDE", said)
+
+    def test_accounts_told_apart_by_name_and_labelled_once(self):
+        """Two accounts whose names mask alike are told apart by " (2)", in order of first appearance across the
+        upload's files (sorted); one name in two files keeps one label, and a section with no account is its file."""
+        a = qif_file(self.tmp, "!Account\nNChecking 000123454471\n^\n!Type:Bank\n" + qrec("3/20'26", "-1.00", "X")
+                     + "!Account\nNChecking 999900004471\n^\n!Type:Bank\n" + qrec("3/20'26", "-2.00", "X"), "a.qif")
+        b = qif_file(self.tmp, "!Account\nNChecking 999900004471\n^\n!Type:Bank\n" + qrec("3/21'26", "-3.00", "X")
+                     + "!Type:CCard\n" + qrec("3/21'26", "-4.00", "X"), "b.qif")
+        items = self.q.parse({"a.qif": a, "b.qif": b})["choices"]["lists"][0]["items"]
+        self.assertEqual(sorted((i["name"], i["n"]) for i in items), [("Checking …4471", 1), ("Checking …4471 (2)", 3)],
+                         "a section after an account's own (!Type:CCard after its !Type:Bank) keeps that account")
+        c = qif_file(self.tmp, "!Type:Bank\n" + qrec("3/20'26", "-1.00", "X"), "c.qif")
+        items = self.q.parse({"a.qif": a, "b.qif": b, "c.qif": c})["choices"]["lists"][0]["items"]
+        self.assertEqual(sorted(i["name"] for i in items), ["Checking …4471", "Checking …4471 (2)", "c.qif"])
 
 
 class NonAsciiDigits(unittest.TestCase):

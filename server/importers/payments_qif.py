@@ -46,13 +46,14 @@ Source keys: "payments-qif:h:" + a hash of the date, payee, amount, account and 
 memo, so a key is the same whatever is chosen and a later export overlapping an earlier one adds only what's new;
 ":2" for a repeat within a file. A key an earlier file of the upload made is that row listed twice, left out.
 """
+import collections
 import os
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import _payments as pay
 from . import csv_labs as _csv
-from .common import ymd
+from .common import MAX_MONEY, says_impossible_dates, too_much_money, ymd
 
 NAME = "payments-qif"
 LABEL = "QIF"
@@ -73,12 +74,19 @@ TOO_MANY = "{rel} has more than {n:,} transactions. Export or download a shorter
 TOO_MANY_PARTS = "{rel} holds more than {n:,} split lines, far more than a QIF file of payments does, so it was not read."
 TOO_BIG = "{rel} is larger than 50 MB, too large for a QIF file of payments, so it was not read."
 NOT_TEXT = "{rel} couldn't be read as text, so it was not read."
+UNSETTLED = ("Dates such as {sample} could be month first or day first, and nothing in their file settles it. Choose "
+             "which under Change to read those rows.")
+EITHER = "with a date that could be month first or day first"
+CATEGORIES = ("categories", "Categories")
+WHOLE = ("whole", "Accounts or files where every payment is care")
+LEFT_OUT = ("transfers", "listed twice in the upload", "with no category")
 
 # an amount with a decimal point (commas between groups of three) or a decimal comma (dots between them); the lookahead
 # wants a digit first, or the mark and a digit, so neither matches empty text (an empty match at every place of a long
 # text is what tests/test_importer_redos.py times as backtracking)
 _POINT = re.compile(r"([-+]?)(?=[0-9]|\.[0-9])([0-9]{1,3}(?:,[0-9]{3}){1,4}|[0-9]{0,15})(?:\.([0-9]{0,12}))?")
 _COMMA = re.compile(r"([-+]?)(?=[0-9]|,[0-9])([0-9]{1,3}(?:\.[0-9]{3}){1,4}|[0-9]{0,15})(?:,([0-9]{0,12}))?")
+_CHECK = re.compile(r"[0-9]{1,10}")   # a check's number, as N gives it
 MONTH_FIRST, DAY_FIRST = "month first", "day first"
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
           "December")
@@ -246,7 +254,7 @@ def _dates(values, answer=None):
             a, b, y, sep = p[1]
             if a > 12 or a == b:
                 d, mo = a, b
-            elif b > 12:
+            elif b > 12 or not a or not b:   # (a 0 is on no calendar either way: noted, never asked)
                 d, mo = b, a
             elif sep in guessed or order.get(sep) is None:
                 how = "either"
@@ -303,10 +311,144 @@ def _files(files):
     return found, warn
 
 
+def _cats(rec):
+    """A record's categories, and whether it is a transfer. With split parts, each part's that isn't a transfer (L is
+    then ignored: Quicken writes the first part's there), and it is a transfer when every part is one; without, its L."""
+    if rec["parts"]:
+        read = [_category(p["S"]) for p in rec["parts"]]
+        return [c for c, t in read if c and not t], all(t for _, t in read)
+    cat, transfer = _category(rec["L"])
+    return [cat] if cat else [], transfer
+
+
+def _levels(name):
+    """A category and every level above it: "Medical:Doctor" is "Medical" and "Medical:Doctor"."""
+    parts = name.split(":")
+    return [":".join(parts[:i + 1]) for i in range(len(parts))]
+
+
+def _read(found, warn, answer):
+    """Every transaction record of the upload, read: [{"rel", "n" (its place in its file), "day" (None for none, or for
+    one that could be read either way with no answer), "either", "sample" (such a date's (a, b, year, separator)), "ok"
+    (no transfer, not warned), "transfer", "twice" (its key made by an earlier file of the upload), "key", "payee",
+    "memo", "account" (its label as shown and kept, " (2)" for a second account of one label), "whole" (that label, or
+    the file's name for a section with no account), "amount" (the record's own total, a Decimal, negative for money
+    out), "cats", "cat" (its L's, without parts), "parts" ([{"cat", "transfer", "amount", "memo"}])}], and the days
+    read. A warned row is said by its file and its place, never by what it holds; a transfer is never warned."""
+    out, days, earlier, labels, used = [], [], set(), {}, collections.Counter()
+    for rel, records in found:
+        comma = _comma(v for r in records for v in (r["T"], r["U"], *(p["$"] for p in r["parts"])))
+        keys, made = pay.Keys(NAME), set()
+        for n, (rec, (day, how)) in enumerate(zip(records, _dates([r["D"] for r in records], answer)), 1):
+            where = f"{rel} transaction {n}"
+            name = pay.clean(rec["account"], MAX_FIELD)
+            if name not in labels:   # (files sorted, records in file order) one label an account
+                base = _account(name)
+                used[base] += 1
+                k = f" ({used[base]})" if base and used[base] > 1 else ""
+                labels[name] = (base, base[:pay.ACCOUNT_MAX - len(k)] + k)
+            base, shown = labels[name]
+            if day:
+                days.append(day)
+            cats, transfer = _cats(rec)
+            parts = []
+            for p in rec["parts"]:
+                cat, moved = _category(p["S"])
+                parts.append({"cat": cat, "transfer": moved, "amount": _amount(p["$"], comma), "memo": p["E"]})
+            cell = rec["T"] or rec["U"]
+            own = _amount(cell, comma)
+            total = own if own is not None or not parts else sum(p["amount"] or 0 for p in parts if not p["transfer"])
+            payee = rec["P"] or rec["M"]
+            memo = rec["M"] or (f"Check {rec['N']}" if _CHECK.fullmatch(rec["N"]) else "")
+            ok = False
+            if transfer:   # counted as one, nothing else of it read
+                pass
+            elif rec["over"]:
+                warn.row(f"with more than {MAX_SPLITS} split lines", where)
+            elif how == "bad":
+                warn.row("with a date that couldn't be read", where)
+            elif how == "gone":   # said once for the upload, by says_impossible_dates
+                pass
+            elif not parts:
+                if not cell or (own is not None and not own):
+                    warn.row("with no amount", where)
+                elif own is None:
+                    warn.row("with an amount that couldn't be read", where)
+                elif too_much_money(own):   # _payments.payment() would drop it: the first read doesn't offer it either
+                    warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", where)
+                else:
+                    ok = True
+            else:
+                spent = [p["amount"] for p in parts if not p["transfer"]]
+                if any(a is None for a in spent):
+                    warn.row("with an amount that couldn't be read", where)
+                elif any(too_much_money(a) for a in spent):
+                    warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", where)
+                else:
+                    ok = True
+            key = None
+            if ok and day:
+                key = keys(day, pay.clean(payee, pay.PAYEE_MAX), f"{-total:.2f}", pay.clean(base, pay.ACCOUNT_MAX),
+                           pay.clean(memo, pay.MEMO_MAX))
+                made.add(key)
+            out.append({"rel": rel, "n": n, "day": day, "either": how == "either",
+                        "sample": _csv._date_parts(_date(rec["D"]))[1] if how == "either" else None, "ok": ok,
+                        "transfer": transfer, "twice": key in earlier, "key": key, "payee": payee, "memo": memo,
+                        "account": shown, "whole": pay.clean(shown or rel, pay.NAME_MAX), "amount": total, "cats": cats,
+                        "cat": cats[0] if cats and not parts else "", "parts": parts})
+        earlier |= made
+    return out, days
+
+
+def _text(r):
+    return f"{r['payee']} {r['memo']}"
+
+
+def _question(unsure):
+    """The question asked when some rows' dates could be month first or day first: a sample, the first such row's, read
+    both ways, with how many rows each answer reads. Built here, not by _payments.offer, so month first stays first."""
+    a, b, y, sep = unsure[0]["sample"]
+    k = len(unsure)
+    return {"key": "dates", "label": f"Dates such as {a}{sep}{b}{sep}{y} mean", "more": 0, "items": [
+        {"name": MONTH_FIRST, "n": k, "label": f"{b} {MONTHS[a - 1]} {y}, month first"},
+        {"name": DAY_FIRST, "n": k, "label": f"{a} {MONTHS[b - 1]} {y}, day first"}]}
+
+
+def _answer(v):
+    """How the dates question was answered: "month first" or "day first" when exactly one of them was chosen, else
+    None (neither, both, or something else)."""
+    picked = {x for x in v if x in (MONTH_FIRST, DAY_FIRST)} if isinstance(v, list) else set()
+    return picked.pop() if len(picked) == 1 else None
+
+
+@says_impossible_dates
 def parse(files, choose=None, hints=()):
-    """The upload's QIF files, read: {"data": data.json shape, "warnings": [...], "choices": what to choose from}. A
-    first read (choose None) holds no payments. Raises ValueError when no file is QIF, for a file too large or that
-    can't be read, past the upload's caps, or when no QIF file holds a bank, card or cash transaction."""
+    """The upload's QIF files, read: {"data": data.json shape, "warnings": [...], "choices": what to choose from}, and
+    with a choice, "choice" and the chosen payments. A first read (choose None, or a choice holding none of its kind's
+    keys: categories, or whole and words) holds no payments. Raises ValueError when no file is QIF, for a file too large
+    or that can't be read, past the upload's caps, or when no QIF file holds a bank, card or cash transaction."""
     found, warn = _files(files)
+    with_cats = any(_cats(rec)[0] for _, records in found for rec in records)
+    mine = (CATEGORIES[0],) if with_cats else ("whole", "words")
+    chosen = isinstance(choose, dict) and any(k in choose for k in mine)
+    read, days = _read(found, warn, _answer(choose.get("dates")) if chosen else None)
+
+    payable = [r for r in read if r["ok"] and not r["twice"]]
+    unsure = [r for r in read if r["ok"] and r["either"]]
+    unread = [r for r in unsure if not r["day"]]
+    lists = [_question(unsure)] if unsure else []
+    if with_cats:
+        counts = collections.Counter()
+        for r in payable:
+            counts.update({x for c in r["cats"] for x in _levels(c)})
+        parents = {x.rsplit(":", 1)[0] for x in counts if ":" in x}
+        lists.append(pay.offer(*CATEGORIES, counts, labels={x: f"{x} and its subcategories" for x in parents}))
+        words = None
+    else:
+        whole = collections.Counter(r["whole"] for r in payable if r["amount"] < 0)
+        if whole:
+            lists.append(pay.offer(*WHOLE, whole))
+        words = pay.suggest([_text(r) for r in payable], hints)
+    choices = pay.choices(len(read), [] if unread else days, lists, flags=[], words=words)
     data = {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": []}}
-    return {"data": data, "warnings": warn.list(), "choices": pay.choices(sum(len(r) for _, r in found), [], [])}
+    return {"data": data, "warnings": warn.list(), "choices": choices}

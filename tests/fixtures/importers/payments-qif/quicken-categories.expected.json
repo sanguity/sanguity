@@ -1,0 +1,70 @@
+{
+ "data": {
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "outOfPocket": {
+   "payments": []
+  }
+ },
+ "warnings": [],
+ "choices": {
+  "total": 13,
+  "from": "2026-01-01",
+  "to": "2026-01-28",
+  "lists": [
+   {
+    "key": "categories",
+    "label": "Categories",
+    "items": [
+     {
+      "name": "Medical",
+      "n": 6,
+      "label": "Medical and its subcategories"
+     },
+     {
+      "name": "Medical:Doctor",
+      "n": 2
+     },
+     {
+      "name": "Medical:Pharmacy",
+      "n": 2
+     },
+     {
+      "name": "Dining",
+      "n": 1
+     },
+     {
+      "name": "Groceries",
+      "n": 1
+     },
+     {
+      "name": "Housing",
+      "n": 1,
+      "label": "Housing and its subcategories"
+     },
+     {
+      "name": "Housing:Rent",
+      "n": 1
+     },
+     {
+      "name": "Medical:Dental",
+      "n": 1
+     },
+     {
+      "name": "Medical:Vision",
+      "n": 1
+     },
+     {
+      "name": "Salary",
+      "n": 1
+     }
+    ],
+    "more": 0
+   }
+  ],
+  "flags": [],
+  "words": null
+ }
+}

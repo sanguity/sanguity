@@ -56,6 +56,10 @@ what it skipped; those notes are listed below so you know they're expected.
 | 31-ofx-2-xml-statement | The same checking account as an OFX 2.1.1 (XML) download, 2 Oct to 3 Dec: 6 transactions | With the same choice, 4 payments. Uploaded after 30, only the 3 Dec visit is new, since the keys are the same | 1 fees and interest left out |
 | 32-qfx-card-statement | A Quicken (QFX) card download with merchant codes: 7 transactions | The review offers the card, the words clinic and lab, and "Merchants whose code says health care (2)". With the codes and those words, 3 payments | — |
 | 33-ofx-without-transaction-ids | An OFX download whose transactions carry no ids: 3 transactions, two of them alike | With the savings account ticked as all care, 3 payments (both alike kept) | — |
+| 34-qif-quicken-export-with-categories | A Quicken export (QIF) of a checking account and a card, with categories, subcategories, a split and transfers: 13 transactions | The review offers 10 categories, "Medical and its subcategories (6)" first. With Medical ticked, 6 payments (5 paid, 1 refund) land in **Costs → Payments and bills**, one of them the pharmacy part of a split; the other 7 aren't kept | 3 transfers and 1 with no category left out |
+| 35-qif-bank-download | A bank's QIF download with no categories, its dates written 3/ 2'26: 8 transactions | The review offers the file as all care and the words clinic and pharmacy. With those words, 3 payments (2 paid, 1 refund) | — |
+| 36-qif-card-dates-either-way | A card's QIF download whose dates (04/01/2026 to 04/11/2026) could be month first or day first: 8 transactions | The review asks how dates such as 4/1/2026 read. With "1 April 2026, month first" and the words clinic and lab, 2 payments | — |
+| 37-qif-decimal-commas | A QIF with day-first dates (02.03.2026) and decimal commas (-1.234,56), with categories: 5 transactions | With Health ticked, 2 payments | 1 transfer left out |
 
 "Records" are the Timeline's entries (visits, results, procedures and so on). "Lab series" are the tests in **Labs**.
 
