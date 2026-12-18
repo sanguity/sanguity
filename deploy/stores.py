@@ -14,7 +14,7 @@ commands) stay written by hand in each template, and deploy/check.py compares th
 
 Reads and writes files in this repository only: nothing is sent anywhere, no store is contacted. Needs PyYAML.
 """
-import argparse, collections, os, re, string, sys, textwrap
+import argparse, collections, os, re, shutil, string, sys, tarfile, textwrap
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
@@ -831,6 +831,99 @@ def unraid_profile(store):
     if support.startswith(UNRAID_FORUM):
         lines.append(f"  <Forum>{escape(support)}</Forum>")
     return "\n".join(lines + ["</CommunityApplications>"]) + "\n"
+
+
+def named(root, version):
+    """Where the templates don't name the release, version, each a line naming the file and the field: the TrueNAS
+    app's image tag and app_version, the CasaOS app's version and its services' images (deploy/check.py --version
+    checks the same at the tag)."""
+    why = _unreadable(root, TRUENAS_DIR + "ix_values.yaml")
+    if why:
+        return [why]
+    ixv = yaml.safe_load(_read(root, TRUENAS_DIR + "ix_values.yaml"))
+    app = yaml.safe_load(_read(root, TRUENAS_DIR + "app.yaml"))
+    casa = yaml.safe_load(_read(root, CASAOS))
+    said = [(TRUENAS_DIR + "ix_values.yaml", "images.image.tag", yaml_get(ixv, TRUENAS_TAG), version),
+            (TRUENAS_DIR + "app.yaml", "app_version", app.get("app_version"), version),
+            (CASAOS, "x-casaos.version", yaml_get(casa, ["x-casaos", "version"]), version),
+            *((CASAOS, f"services.{n}.image", s.get("image"), f"{IMAGE}:{version}") for n, s in casa["services"].items())]
+    return [f"{file}: {field} is {got}, not {want} (the templates name the release first: release.yml's header)"
+            for file, field, got, want in said if str(got) != want]
+
+
+def _tar(folder, path):
+    """folder as a .tar.gz at path, under its own name: sorted (tarfile.add's order), owned by root, files 0644 and
+    folders 0755."""
+    def norm(t):
+        t.uid = t.gid = 0
+        t.uname = t.gname = "root"
+        t.mode = 0o755 if t.isdir() else 0o644
+        return t
+    with tarfile.open(path, "w:gz") as tar:
+        tar.add(folder, arcname=os.path.basename(folder), filter=norm)
+
+
+def _put_file(path, text):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+def bundle(version, digest, out, root=ROOT):
+    """(#1757) The stores' files for release version, ready to copy, in out/store-files-<version>/ (truenas/sanguity/,
+    unraid/, casaos/Sanguity/, image-digest.txt), that folder as out/store-files-<version>.tar.gz, and
+    out/image-digest.txt beside it: (the two files to attach, what's wrong). Writes nothing, not even out, while
+    anything is wrong: a version or digest that isn't a release's, a tree stores.py --check doesn't pass, templates
+    naming another version, those files there already, or no LICENSE. Nothing is sent anywhere: release.yml's stores
+    job attaches the two files to the release."""
+    bad = []
+    release = bool(RELEASE.fullmatch(str(version)))
+    if not release:
+        bad.append(f"{version} isn't a release's version, X.Y.Z (stores take releases only, no prerelease)")
+    if not DIGEST.fullmatch(str(digest)):
+        bad.append(f"{digest} isn't an image digest (sha256: and 64 lowercase hex digits)")
+    wrong = check(root)
+    bad += wrong
+    if release and not wrong:
+        bad += named(root, version)
+    name = f"store-files-{version}"
+    folder, tgz, said = (os.path.join(out, n) for n in (name, name + ".tar.gz", "image-digest.txt"))
+    bad += [f"{p} is there already (remove it, or give another --out)" for p in (folder, tgz, said) if os.path.lexists(p)]
+    if not os.path.isfile(os.path.join(root, "LICENSE")):
+        bad.append("LICENSE isn't there (the Unraid templates' repository needs it)")
+    if bad:
+        return [], bad
+    store = load(root)
+    # TrueNAS: the app as it is here, its image pinned by digest as the catalog's apps pin theirs
+    t = os.path.join(folder, "truenas", "sanguity")
+    shutil.copytree(_path(root, TRUENAS_DIR), t, ignore=shutil.ignore_patterns("__pycache__"))
+    ixv = os.path.join(t, "ix_values.yaml")
+    with open(ixv, encoding="utf-8", newline="") as f:
+        _put_file(ixv, yaml_quote(f.read(), TRUENAS_TAG, f"{version}@{digest}"))
+    # Unraid: a templates repository's layout, which Community Applications reads (the template stays on latest:
+    # Unraid compares the digest itself)
+    u = os.path.join(folder, "unraid")
+    os.makedirs(os.path.join(u, "templates"))
+    shutil.copyfile(_path(root, UNRAID), os.path.join(u, "templates", "sanguity.xml"))
+    shutil.copyfile(os.path.join(root, "LICENSE"), os.path.join(u, "LICENSE"))
+    _put_file(os.path.join(u, "ca_profile.xml"), unraid_profile(store))
+    # CasaOS: the app with its pictures beside it, linked where the AppStore serves them; its images stay on the
+    # version's tag, as its build pins each architecture's digest itself
+    c = os.path.join(folder, "casaos", "Sanguity")
+    os.makedirs(c)
+    pics = casaos_pictures(store)
+    text = _read(root, CASAOS)
+    for key in (["x-casaos", "icon"], ["x-casaos", "thumbnail"]):
+        text = put(text, ("yaml", key, None), next(CASAOS_CDN + n for k, _, n in pics if k == key))
+    text = put(text, ("yaml", ["x-casaos", "screenshot_link"], None),
+               [CASAOS_CDN + n for k, _, n in pics if k == ["x-casaos", "screenshot_link"]])
+    _put_file(os.path.join(c, "docker-compose.yml"), text)
+    for _, path, n in pics:
+        shutil.copyfile(_path(root, path), os.path.join(c, n))
+    line = f"{IMAGE}:{version}@{digest}\n"
+    _put_file(os.path.join(folder, "image-digest.txt"), line)
+    _put_file(said, line)
+    _tar(folder, tgz)
+    return [tgz, said], []
 
 
 def main():

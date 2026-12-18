@@ -46,11 +46,12 @@ class Base(unittest.TestCase):
         self.s = stores()
 
     def tree(self):
-        """A copy of what stores.py reads and writes (deploy/ and README.md; docs/, only read, linked), removed after."""
+        """A copy of what stores.py reads and writes (deploy/, README.md and LICENSE; docs/, only read, linked), removed after."""
         d = tempfile.mkdtemp(prefix="sanguity-stores-")
         self.addCleanup(shutil.rmtree, d)
         shutil.copytree(os.path.join(ROOT, "deploy"), os.path.join(d, "deploy"), ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(os.path.join(ROOT, "README.md"), d)
+        shutil.copy(os.path.join(ROOT, "LICENSE"), d)
         os.symlink(os.path.join(ROOT, "docs"), os.path.join(d, "docs"))
         return d
 
@@ -681,7 +682,8 @@ class Whole(Base):
                 imported |= {a.name for a in node.names}
             elif isinstance(node, ast.ImportFrom):
                 imported.add(node.module)
-        self.assertLessEqual(imported, {"argparse", "collections", "os", "re", "string", "sys", "textwrap",
+        # owner OK 2026-12-18 (#1757 Q3): + shutil and tarfile, the store files' copies and their .tar.gz
+        self.assertLessEqual(imported, {"argparse", "collections", "os", "re", "shutil", "string", "sys", "tarfile", "textwrap",
                                         "xml.etree.ElementTree", "xml.sax.saxutils", "yaml"})
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in ("__import__", "importlib", "eval", "exec")])
 
@@ -689,6 +691,15 @@ class Whole(Base):
 class Bundle(Base):
     """(#1757) stores.py bundle, with a made-up digest: the stores' files for a release, ready to copy. Only the TrueNAS
     app's image tag and the CasaOS app's picture links differ from this repository's files; nothing is sent anywhere."""
+    def setUp(self):
+        super().setUp()
+        self.v = yaml.safe_load(read(ROOT, TRUENAS + "app.yaml"))["app_version"]   # the version the templates name
+        self.out = os.path.join(tempfile.mkdtemp(prefix="sanguity-bundle-"), "dist")
+        self.addCleanup(shutil.rmtree, os.path.dirname(self.out))
+        self.written, self.bad = self.s.bundle(self.v, FAKE, self.out, ROOT)
+        self.top = os.path.join(self.out, f"store-files-{self.v}")
+        self.store = self.s.load(ROOT)
+
     def test_the_casaos_pictures_names(self):
         """(#1757) The AppStore's names: icon, thumbnail, screenshot-1..., each file's own extension, in store.yaml's order."""
         store = self.s.load(ROOT)
@@ -709,6 +720,100 @@ class Bundle(Base):
         got = self.s.unraid_profile(store)
         self.assertIn(f"Support: {thread}</Profile>", got)
         self.assertTrue(got.endswith(f"  <WebPage>https://github.com/sanguity/sanguity</WebPage>\n  <Forum>{thread}</Forum>\n</CommunityApplications>\n"))
+
+    def test_what_it_writes(self):
+        self.assertEqual((self.written, self.bad), ([os.path.join(self.out, f"store-files-{self.v}.tar.gz"),
+                                                     os.path.join(self.out, "image-digest.txt")], []))
+        pictures = ["casaos/Sanguity/" + n for _, _, n in self.s.casaos_pictures(self.store)]
+        self.assertEqual(files_under(self.top), sorted([
+            "image-digest.txt", "unraid/LICENSE", "unraid/ca_profile.xml", "unraid/templates/sanguity.xml",
+            "casaos/Sanguity/docker-compose.yml", *pictures,
+            *("truenas/sanguity/" + f for f in files_under(os.path.join(ROOT, "deploy", "truenas", "sanguity")))]))
+        self.assertEqual(sorted(os.listdir(self.out)), ["image-digest.txt", f"store-files-{self.v}", f"store-files-{self.v}.tar.gz"])
+        line = f"ghcr.io/sanguity/sanguity:{self.v}@{FAKE}\n"
+        self.assertEqual((read(self.out, "image-digest.txt"), read(self.top, "image-digest.txt")), (line, line))
+
+    def test_the_truenas_app_is_pinned_by_digest_and_nothing_else_differs(self):
+        here = os.path.join(ROOT, "deploy", "truenas", "sanguity")
+        old, new = f'    tag: "{self.v}"\n', f'    tag: "{self.v}@{FAKE}"\n'
+        self.assertEqual(read(here, "ix_values.yaml").count(old), 1)
+        for f in files_under(here):
+            want = read(here, f)
+            self.assertEqual(read(self.top, "truenas/sanguity/" + f), want.replace(old, new) if f == "ix_values.yaml" else want, f)
+        images = yaml.safe_load(read(self.top, "truenas/sanguity/ix_values.yaml"))["images"]
+        self.assertEqual(images["image"], {"repository": "ghcr.io/sanguity/sanguity", "tag": f"{self.v}@{FAKE}"})
+        for name, image in images.items():   # every image the app runs, pinned as the catalog's apps pin theirs
+            self.assertRegex(image["tag"], r"^[^@\s]+@sha256:[0-9a-f]{64}$", name)
+
+    def test_the_casaos_app_links_its_pictures_through_jsdelivr(self):
+        pics = self.s.casaos_pictures(self.store)
+        for _, path, name in pics:
+            self.assertEqual(read_bytes(self.top, "casaos", "Sanguity", name), read_bytes(ROOT, *path.split("/")), name)
+        want = read(ROOT, CASAOS)
+        for (key, path, name), lead in zip(pics, ["\n  icon: ", "\n  thumbnail: "] + ["\n    - "] * (len(pics) - 2)):
+            self.assertEqual(want.count(lead + FILES + path + "\n"), 1, (key, path))
+            want = want.replace(lead + FILES + path + "\n", lead + CDN + name + "\n")
+        got = read(self.top, "casaos/Sanguity/docker-compose.yml")
+        self.assertEqual(got, want)
+        x = yaml.safe_load(got)
+        self.assertEqual([x["x-casaos"]["icon"], x["x-casaos"]["thumbnail"], *x["x-casaos"]["screenshot_link"]],
+                         [CDN + n for _, _, n in pics])
+        for name, svc in x["services"].items():   # (Q1) the AppStore's build pins each architecture's digest itself
+            self.assertEqual(svc["image"], f"ghcr.io/sanguity/sanguity:{self.v}", name)
+
+    def test_the_unraid_files(self):
+        self.assertEqual(read(self.top, "unraid/templates/sanguity.xml"), read(ROOT, UNRAID))
+        self.assertIn("<Repository>ghcr.io/sanguity/sanguity:latest</Repository>", read(self.top, "unraid/templates/sanguity.xml"))
+        self.assertEqual(read_bytes(self.top, "unraid", "LICENSE"), read_bytes(ROOT, "LICENSE"))
+        self.assertTrue(read(self.top, "unraid/LICENSE").lstrip().startswith("GNU AFFERO GENERAL PUBLIC LICENSE"))
+        self.assertEqual(read(self.top, "unraid/ca_profile.xml"), PROFILE)
+
+    def test_the_tarball_is_the_folder(self):
+        top = f"store-files-{self.v}"
+        with tarfile.open(os.path.join(self.out, top + ".tar.gz"), "r:gz") as t:
+            members = t.getmembers()
+            files = {m.name[len(top) + 1:]: t.extractfile(m).read() for m in members if m.isfile()}
+        self.assertTrue(all(m.name == top or m.name.startswith(top + "/") for m in members))
+        self.assertTrue(all(m.isfile() or m.isdir() for m in members))
+        self.assertEqual(sorted(files), files_under(self.top))
+        for f, data in files.items():
+            self.assertEqual(data, read_bytes(self.top, *f.split("/")), f)
+        self.assertEqual({(m.uid, m.gid, m.uname, m.gname) for m in members}, {(0, 0, "root", "root")})
+        self.assertEqual(({m.mode for m in members if m.isfile()}, {m.mode for m in members if m.isdir()}), ({0o644}, {0o755}))
+
+    def test_what_is_refused_writes_nothing(self):
+        def refused(version, digest, root=ROOT):
+            out = os.path.join(tempfile.mkdtemp(prefix="sanguity-bundle-"), "dist")
+            self.addCleanup(shutil.rmtree, os.path.dirname(out))
+            written, bad = self.s.bundle(version, digest, out, root)
+            self.assertEqual(written, [])
+            self.assertFalse(os.path.exists(out))
+            return bad
+        for version, digest, said in (
+                (self.v + "-rc.1", FAKE, "isn't a release's version, X.Y.Z (stores take releases only"),
+                ("v" + self.v, FAKE, "isn't a release's version"),
+                (self.v, "sha256:" + "A" * 64, "isn't an image digest"),
+                (self.v, FAKE[:-1], "isn't an image digest"),
+                (self.v, "sha512:" + "0" * 64, "isn't an image digest")):
+            with self.subTest(version=version, digest=digest):
+                bad = refused(version, digest)
+                self.assertEqual(len(bad), 1, bad)
+                self.assertIn(said, bad[0])
+        bad = refused("9.9.9", FAKE)   # the TrueNAS tag and app_version, CasaOS's version and its four images
+        self.assertEqual(len(bad), 7, bad)
+        self.assertEqual(bad[0], f"deploy/truenas/sanguity/ix_values.yaml: images.image.tag is {self.v}, not 9.9.9 "
+                                 "(the templates name the release first: release.yml's header)")
+        tmp = self.tree()
+        self.edit(tmp, TRUENAS + "item.yaml", lambda t: self.s.put(t, ("dump", "tags"), ["x"]))
+        bad = refused(self.v, FAKE, tmp)
+        self.assertEqual(len(bad), 1, bad)
+        self.assertTrue(bad[0].startswith("deploy/truenas/sanguity/item.yaml: tags isn't store.yaml's"), bad)
+        tmp = self.tree()
+        os.remove(os.path.join(tmp, "LICENSE"))
+        self.assertEqual(refused(self.v, FAKE, tmp), ["LICENSE isn't there (the Unraid templates' repository needs it)"])
+        written, bad = self.s.bundle(self.v, FAKE, self.out, ROOT)   # again, into the folder setUp filled
+        self.assertEqual((written, len(bad)), ([], 3), bad)
+        self.assertTrue(all(b.endswith(" is there already (remove it, or give another --out)") for b in bad), bad)
 
 
 class CommandLine(Base):
