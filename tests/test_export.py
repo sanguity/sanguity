@@ -1262,6 +1262,162 @@ class PrepExport(unittest.TestCase):
             db.close()
         self.assertNotIn("prep", records._dec(meta) or {})
 
+    # ---- the import page (visit-prep 8): the uploader's own items, for them alone
+
+    def upload(self, pid, blob, by="robin"):
+        db = dbm.connect()
+        try:
+            up = uploads.create(db, pid, self.uid[by])
+            uploads.add_file(db, pid, up, "sanguity-export.zip", io.BytesIO(blob))
+            uploads.finish(db, pid, up)
+            return up
+        finally:
+            db.close()
+
+    def wait(self, pid, jid, who, states):
+        end = time.time() + 30
+        while time.time() < end:
+            j = self.c[who].get(f"/api/profiles/{pid}/jobs/{jid}").json()
+            if j["state"] in states:
+                return j
+            time.sleep(0.05)
+        self.fail(j)
+
+    def start(self, pid, up, who="lee"):
+        r = self.c[who].post(f"/api/profiles/{pid}/uploads/{up}/import", headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        return r.json()["id"], self.wait(pid, r.json()["id"], who, ("preview", "done", "failed", "discarded"))
+
+    def confirm(self, pid, jid, who="lee"):
+        self.assertEqual(self.c[who].post(f"/api/profiles/{pid}/jobs/{jid}/confirm", headers=H).status_code, 202)
+        return self.wait(pid, jid, who, ("done", "failed", "discarded"))
+
+    def loaded_by_upload(self, name, before=None):
+        """robin's export of the class profile uploaded by robin to a new profile (robin owner, lee editor), started by
+        lee; before(pid, upload id, job id), with it in review; confirmed by lee. -> (pid, upload id, job id, lee's read)"""
+        pid = self.new_profile(name)
+        up = self.upload(pid, self.export("robin"))
+        jid, j = self.start(pid, up)
+        self.assertEqual(j["state"], "preview", j)
+        if before:
+            before(pid, up, jid)
+        return pid, up, jid, self.confirm(pid, jid)
+
+    def shown_to(self, pid, who):
+        v = self.c[who].get(f"/api/profiles/{pid}/prep").json()
+        return sorted((i["text"], i["private"]) for x in [v["general"], *v["preps"]] for i in x["items"])
+
+    def test_round_trip_with_two_accounts_private_items(self):
+        pid, up, jid, j = self.loaded_by_upload("Prep, uploaded (fictional)")
+        self.assertEqual(j["state"], "done", j)
+        self.assertEqual(self.shown_to(pid, "robin"), [("Robin only 1668x (fictional)", True), ("Shared 1668x (fictional)?", False)])
+        self.assertEqual(self.shown_to(pid, "lee"), [("Shared 1668x (fictional)?", False)])
+        self.assertFalse([t for t, _ in self.items(pid) if "Lee only" in t], "another account's never")
+        self.assertEqual(dict(self.items(pid))["Robin only 1668x (fictional)"], self.uid["robin"])
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/jobs/{jid}").json()["restored"], {"prep": 1, "prepOwn": 1})
+        self.assertEqual(j["restored"], {"prep": 1}, "lee confirmed it: robin's count is robin's alone")
+        for who in ("robin", "lee"):   # the list of jobs tells no one
+            listed = self.c[who].get(f"/api/profiles/{pid}/jobs").json()
+            self.assertNotIn("prepOwn", json.dumps(listed), who)
+        db = dbm.connect()
+        try:
+            for (d,) in db.execute("SELECT detail FROM activity WHERE profile_id=? AND action='import'", (pid,)):
+                detail = json.loads(crypto.dec(d))
+                self.assertEqual(detail.get("restored"), {"prep": 1})
+                self.assertNotIn("prepOwn", json.dumps(detail))
+        finally:
+            db.close()
+
+    def test_the_only_me_file_leaves_the_upload_once_saved(self):
+        pid, up, _, j = self.loaded_by_upload("Prep, taken out (fictional)")
+        db = dbm.connect()
+        try:
+            names = uploads.manifest(db, pid, up) if db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0] == "ready" else []
+        finally:
+            db.close()
+        self.assertFalse([n for n in names if n.endswith("prep/only-me.json")], names)
+        self.assertTrue(names, "the rest of the upload kept (the import's)")
+        z = self.entries(self.export("robin", pid))
+        self.assertFalse([n for n, b in z.items() if b"Robin only 1668x" in b and n != "prep/only-me.json"])
+
+    def test_before_the_save_no_other_editor_exports_it(self):
+        def before(pid, up, jid):
+            z = self.entries(self.export("lee", pid))
+            self.assertTrue([n for n in z if n.startswith(f"uploads/{up}/")], "the upload is in it")
+            self.assertFalse([n for n in z if n.endswith("prep/only-me.json")], sorted(z))
+            self.assertFalse([n for n, b in z.items() if b"Robin only 1668x" in b])
+            z = self.entries(self.export("robin", pid))   # nor the uploader's: theirs comes back as it's saved
+            self.assertFalse([n for n in z if n.endswith("prep/only-me.json")])
+            for who in ("robin", "lee"):
+                self.assertNotIn("Robin only 1668x", self.c[who].get(f"/api/profiles/{pid}/jobs/{jid}").text)
+            from server import jobs
+            self.assertNotIn(b"Robin only 1668x", crypto.read_file(jobs.preview_path(pid, jid)))
+        _, _, _, j = self.loaded_by_upload("Prep, in review (fictional)", before)
+        self.assertEqual(j["state"], "done")
+
+    def test_an_uploader_no_longer_a_member_gets_none(self):
+        def before(pid, up, jid):
+            db = dbm.connect()
+            try:
+                db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (self.uid["robin"], pid))
+            finally:
+                db.close()
+        pid, up, jid, j = self.loaded_by_upload("Prep, uploader gone (fictional)", before)
+        self.assertEqual((j["state"], j["restored"]), ("done", {"prep": 1}))
+        self.assertEqual(self.items(pid), [("Shared 1668x (fictional)?", None)])
+        db = dbm.connect()
+        try:
+            names = uploads.manifest(db, pid, up)
+        finally:
+            db.close()
+        self.assertFalse([n for n in names if n.endswith("prep/only-me.json")], "taken out all the same")
+
+    def test_a_second_upload_adds_nothing(self):
+        pid, _, _, j = self.loaded_by_upload("Prep, twice (fictional)")
+        before = self.items(pid)
+        up = self.upload(pid, self.export("robin"))
+        jid, j = self.start(pid, up)
+        self.assertEqual(j.get("restores"), {"prep": 1}, j)
+        j = self.confirm(pid, jid)
+        self.assertEqual((j["state"], j.get("restored")), ("discarded", None), j)
+        from server import jobs
+        self.assertEqual(j["message"], jobs.NOTHING_NEW)
+        self.assertEqual(self.items(pid), before)
+
+    def test_an_export_of_only_own_items_is_saved(self):
+        archive = os.path.join(TMP, "prep-own-1668.zip")
+        blob = self.export("robin")
+        with open(archive, "wb") as f:
+            f.write(blob)
+        pid = self.new_profile("Prep, own only (fictional)")
+        db = dbm.connect()
+        try:
+            export.import_archive(db, pid, archive)   # everything shared is here already: only robin's own is new
+        finally:
+            db.close()
+        up = self.upload(pid, blob)
+        jid, j = self.start(pid, up)
+        j = self.confirm(pid, jid)
+        self.assertEqual(j["state"], "done", j)
+        self.assertEqual(self.c["robin"].get(f"/api/profiles/{pid}/jobs/{jid}").json().get("restored"), {"prepOwn": 1})
+        self.assertIsNone(j.get("restored"))
+        self.assertEqual(self.items(pid), [("Robin only 1668x (fictional)", self.uid["robin"]), ("Shared 1668x (fictional)?", None)])
+
+    def test_a_hand_made_only_me_file_is_refused_whole(self):   # its items checked as any export's: nothing kept
+        blob = self.export("robin")
+        src = zipfile.ZipFile(io.BytesIO(blob))
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for n in src.namelist():
+                z.writestr(n, json.dumps([{"appt_ident": None, "items": [{"kind": "photo", "text": "x"}]}]) if n == "prep/only-me.json" else src.read(n))
+        pid = self.new_profile("Prep, hand made (fictional)")
+        up = self.upload(pid, out.getvalue())
+        jid, j = self.start(pid, up)
+        j = self.confirm(pid, jid)
+        self.assertEqual(j["state"], "failed", j)
+        self.assertIn("question or note of your own for a visit 1", j["message"])
+        self.assertEqual(self.items(pid), [])
+
 
 class HtmlParts(unittest.TestCase):
     """(#1881) An HTML record's pictures and styles in Export everything: one file linked two ways is one zip entry."""

@@ -678,18 +678,23 @@ def _save(db, j):
                 summary["skipped"]["watch"] = here
             summary["range"] = _with_days(summary["range"], new_watch)   # what it brought, the wearable's new days too (#500)
             watch = watch if any(fresh.values()) else None
-            # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already
-            back = export.restore(db, pid, data, photo, written) if export.brings(data) else None
-            restored = {k: v for k, v in (back or {}).items() if v and k not in ("here", "photos_missing", "docLinks_dropped")}
+            # an export's corrections, journal, medication log and reminders (#589), what the profile hasn't already;
+            # (visit-prep 8) its uploader's own Only me visit prep items, read here, under the write lock, for them alone
+            own, own_rels, owner = _prep_own(db, pid, upload_id, name)
+            back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
+                if export.brings(data) or (owner and own) else None
+            restored = {k: v for k, v in (back or {}).items() if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn")}
             if restored:
                 summary["restored"] = restored
+            if (back or {}).get("prepOwn"):   # (visit-prep 8) the count of someone's own items: shown to them alone (describe)
+                summary["prepOwn"] = {"n": back["prepOwn"], "for": owner["id"]}
             if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
                 summary["links_dropped"] = back["docLinks_dropped"]
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
             amended = preview.updates(dups) + preview.changes(dups)
-            if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
+            if not (preview.adds_anything(new) or watch or restored or amended or summary.get("prepOwn")) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW,
                                        links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
@@ -697,6 +702,9 @@ def _save(db, j):
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
                     _remember_choice(db, pid, mod.CHOOSES, held["choice"]["applied"], who["id"] if who else None)
         if not cancelled:
+            if own_rels and not _used_elsewhere(db, upload_id, jid):   # (visit-prep 8) read: out of the upload as it's saved,
+                with contextlib.suppress(uploads.UploadError):          # never read again nor in anyone's Export everything
+                    uploads.take_out(db, pid, upload_id, own_rels)
             iid = None
             if getattr(mod, "CHOOSES", None):   # (#1164) what was chosen is remembered for the next file of its kind; the file's
                 if held.get("choice"):   # names and the counts stay for the history, nothing of a row
@@ -758,6 +766,39 @@ def _remember_choice(db, pid, fmt, applied, uid):
     """(#1164) The choice just saved, as what the next file of this kind is read with. In the save's transaction."""
     from . import settings
     settings.put(db, "costs.paymentChoices", {**_remembered(db, pid), fmt: applied}, pid=pid, by=uid)
+
+
+def _prep_own(db, pid, upload_id, importer):
+    """(visit-prep 8) An uploaded export's own Only me visit prep items, for _save (under the write lock): (items, the
+    file's path in the upload, the account they go to). Only the prep/only-me.json beside the data.json Sanguity's importer
+    read, in an export found by its README.txt (export.exports_in); items [] when it's unreadable or not a list (export.restore
+    checks each). The account is the upload's (uploads.created_by: the file is theirs), only while it's a member of the
+    profile, else None: nobody's (the command line's uploads have none). Never read into a review (preview)."""
+    if importer != "sanguity" or upload_id is None:
+        return [], [], None
+    from .importers import sanguity
+    files = {rel: path for up, rel, path in uploads.stored_files(db, pid) if up == upload_id}
+    read = sanguity._data_file(files)
+    base = posixpath.dirname(read) if read else None
+    rel = posixpath.join(base, *export.ONLY_ME.split("/")) if base is not None else None
+    if rel not in files:
+        return [], [], None
+
+    def head(x):
+        try:
+            return next(crypto.iter_file(files[x]), b"")[:15]
+        except (OSError, ValueError, crypto.KeyError_):
+            return b""
+    if base not in export.exports_in(files, head):
+        return [], [], None
+    try:
+        items = json.loads(crypto.read_file(files[rel]))
+    except (OSError, ValueError, crypto.KeyError_):
+        items = []
+    r = db.execute("""SELECT u.id, u.username FROM uploads up JOIN users u ON u.id = up.created_by
+                      JOIN memberships m ON m.user_id = u.id AND m.profile_id = up.profile_id
+                      WHERE up.id=? AND up.profile_id=?""", (upload_id, pid)).fetchone()
+    return items if isinstance(items, list) else [], [rel], {"id": r[0], "username": r[1]} if r else None
 
 
 def _drop_read(db, pid, upload_id, jid, names):
@@ -1673,6 +1714,9 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
+    own = summary.get("prepOwn")   # (visit-prep 8) someone's own Only me visit prep items put back: told to them alone
+    if isinstance(own, dict) and uid is not None and uid == own.get("for") and own.get("n"):
+        out["restored"] = {**(out.get("restored") or {}), "prepOwn": own["n"]}
     return out
 
 
