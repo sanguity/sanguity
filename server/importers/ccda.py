@@ -485,6 +485,21 @@ def _flag(obs, x, lo, hi, raw="", edge=""):
     return report_flag([ic.get("code") for ic in _all(obs, "h:interpretationCode")], x, lo, hi, comparator(raw), edge)
 
 
+def _told_apart(name, code):
+    """(#1954) The LOINC code in a <translation> of a result's own code (not LOINC) that tells its name apart: a name
+    lab-aliases.json knows, which that code names otherwise (a urine creatinine, 2161-8, named "Creatinine"), as a
+    LOINC code of its own would (common.series_name). Else None, and the result is read by its name and keyed by its
+    own code as before: a key that changed would add a document's results again when it's read again, and a match
+    remembered for a name is found by the code it was imported with (labmap.lookup). Of several, one the list knows,
+    else the first."""
+    if code is None or not common.lab_alias().get(name.strip().lower()):
+        return None
+    codes = [t.get("code").strip() for t in _all(code, "h:translation")
+             if t.get("codeSystem") == "2.16.840.1.113883.6.1" and (t.get("code") or "").strip()]
+    tr = next((c for c in codes if common.canonical_lab(loinc=c)), codes[0] if codes else None)
+    return tr if tr and series_name(name, tr) != series_name(name) else None
+
+
 def _results(doc, out):
     days = collections.defaultdict(lambda: {"ids": [], "abn": 0, "orders": set(), "n": 0})
     for sec in doc.sections("results"):
@@ -497,6 +512,7 @@ def _results(doc, out):
                 code = _f(obs, "h:code")
                 name = doc.name(code) or "?"
                 loinc = code.get("code") if code is not None and code.get("codeSystem") == "2.16.840.1.113883.6.1" else None
+                loinc = loinc or _told_apart(name, code)
                 other = (code.get("codeSystem"), code.get("code")) if code is not None and not loinc \
                     and code.get("codeSystem") and code.get("code") else None
                 t = _own_time(obs, t_org)

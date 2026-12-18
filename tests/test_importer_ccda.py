@@ -195,6 +195,15 @@ class UnlistedCodes(unittest.TestCase):
 
     def parse(self, results):
         """The fixture with its urine color replaced by results: (name, LOINC code, value, unit)."""
+        obs = []
+        for i, (name, code, value, unit) in enumerate(results):
+            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
+            v = f'<value xsi:type="ST">{value}</value>' if isinstance(value, str) else f'<value xsi:type="PQ" value="{value}" unit="{unit}"/>'
+            obs.append(f'<code {c}displayName="{name}"/><effectiveTime value="2026030{1 + i % 3}080000-0500"/>{v}')
+        return {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in self.read(obs)}
+
+    def read(self, obs):
+        """The fixture's lab series, with its urine color replaced by observations (each one's code, time and value)."""
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         with open(os.path.join(FIX, "maple-grove-ccd.xml"), encoding="utf-8") as f:
@@ -202,18 +211,13 @@ class UnlistedCodes(unittest.TestCase):
         old = ('<code code="5778-6" codeSystem="2.16.840.1.113883.6.1" displayName="Color of Urine"/>\n'
                '                  <statusCode code="completed"/>\n                  <value xsi:type="ST">Yellow</value>')
         self.assertIn(old, s)
-        obs = []
-        for i, (name, code, value, unit) in enumerate(results):
-            c = f'code="{code}" codeSystem="2.16.840.1.113883.6.1" ' if code else ""
-            v = f'<value xsi:type="ST">{value}</value>' if isinstance(value, str) else f'<value xsi:type="PQ" value="{value}" unit="{unit}"/>'
-            obs.append(f'<code {c}displayName="{name}"/><effectiveTime value="2026030{1 + i % 3}080000-0500"/>{v}')
         p = os.path.join(tmp, "x.xml")
         with open(p, "w", encoding="utf-8") as f:
             f.write(s.replace(old, '</observation></component><component><observation classCode="OBS" moodCode="EVN">'.join(obs)))
         out = ccda.parse({"x.xml": p})
         from server import importers
         self.assertEqual(importers.check(out), [])
-        return {x["name"]: (sorted(p[1] for p in x["pts"]), [t[1] for t in x["txt"]], x.get("loinc")) for x in out["data"]["labs"]}
+        return out["data"]["labs"]
 
     def test_a_urine_test_is_never_the_blood_test_of_its_name(self):
         from tests.test_importer_fhir import UNLISTED, UNLISTED_SERIES
@@ -225,6 +229,34 @@ class UnlistedCodes(unittest.TestCase):
         from tests.test_importer_fhir import SPELLINGS, SPELLINGS_SERIES
         got = self.parse(SPELLINGS)
         self.assertEqual({n: got[n] for n in got if "(LOINC " in n}, SPELLINGS_SERIES)
+
+    def test_a_loinc_code_in_a_translation_tells_a_name_apart_too(self):
+        """A result coded the lab's own way, its LOINC code in a <translation>: a name the list knows, whose lab that
+        code isn't, is told apart by it as by a LOINC code of its own. Any other is read as before, by its name, with
+        its key from its own code (a key that changed would add the results of a document read again a second time,
+        and a match remembered for a name is found by the code it was imported with)."""
+        def local(name, own, loinc, v, i):
+            tr = f'<translation code="{loinc}" codeSystem="2.16.840.1.113883.6.1" displayName="x"/>' if loinc else ""
+            return (f'<code code="{own}" codeSystem="1.2.3.4.5" displayName="{name}">{tr}</code>'
+                    f'<effectiveTime value="2026030{i}080000-0500"/><value xsi:type="PQ" value="{v}" unit="mg/dL"/>')
+        obs = [("Creatinine", "UCREAT", "2161-8", 120), ("Creatinine", "BCREAT", "2160-0", 0.9), ("Urine Creat", "UCR", "2160-0", 1.1),
+               ("Glucose", "UGLU", "2350-7", 100), ("Zorblatt 1954", "ZB", "2161-8", 7)]
+        got = lambda labs: {x["name"]: ([p[1] for p in x["pts"]], x.get("loinc"), x.get("key")) for x in labs if "1.2.3.4.5" in x.get("key", "")  # noqa: E731
+                            or "(LOINC" in x["name"]}
+        coded = got(self.read([local(*o, i % 3 + 1) for i, o in enumerate(obs)]))
+        self.assertEqual(coded, {
+            "Creatinine (LOINC 2161-8)": ([120], "2161-8", "loinc:2161-8"), "Glucose (LOINC 2350-7)": ([100], "2350-7", "loinc:2350-7"),
+            "Creatinine": ([0.9], None, "ccda:1.2.3.4.5|BCREAT"), "Urine Creat": ([1.1], None, "ccda:1.2.3.4.5|UCR"),
+            "Zorblatt 1954": ([7], None, "ccda:1.2.3.4.5|ZB")})
+        # those read as before are as in the document without its translations (where both creatinines were one)
+        plain = got(self.read([local(n, own, None, v, i % 3 + 1) for i, (n, own, _, v) in enumerate(obs)]))
+        self.assertEqual(plain["Creatinine"], ([120, 0.9], None, "ccda:1.2.3.4.5|UCREAT"))
+        self.assertEqual({n: plain[n] for n in ("Urine Creat", "Zorblatt 1954")}, {n: coded[n] for n in ("Urine Creat", "Zorblatt 1954")})
+        # of several translations, a code the list knows first: here Hemoglobin's own, so it's read by its name
+        code = lambda *tr: ET.fromstring('<code xmlns="urn:hl7-org:v3" code="H" codeSystem="1.2.3.4.5">' + "".join(  # noqa: E731
+            f'<translation code="{c}" codeSystem="2.16.840.1.113883.6.1"/>' for c in tr) + "</code>")
+        self.assertEqual([ccda._told_apart("Hemoglobin", code(*tr)) for tr in (("20509-6", "718-7"), ("718-7", "20509-6"), ("20509-6",), ())],
+                         [None, None, "20509-6", None])
 
 
 class Keys(unittest.TestCase):
