@@ -53,7 +53,8 @@ function newsCountsLine(reply, dayOf) {
 /* the flagged list's heading, as every heading of flagged results says them (ranges.js flaggedWords, #819): flags, the
    listed results' (the server's H, L, A); more, those past the list */
 const newsFlagHead = (flags, more = 0) => { const n = flags.length + more;
-  return `${newsN(n, ["result", "results"])} ${flaggedWords(flags, n === 1 ? "its" : "their")}`; };
+  // (those past the list aren't known here: said with a ◆'s words too, true whichever they are, #819)
+  return `${newsN(n, ["result", "results"])} ${flaggedWords(more ? [...flags, "Flagged"] : flags, n === 1 ? "its" : "their")}`; };
 const newsMoreLine = n => `${n} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
 const newsAllWords = (n, all) => all ? `Show the first ${NEWS_PHONE}` : `Show all ${n}`;
 
@@ -120,7 +121,8 @@ function ovNews() {
         "aria-expanded": n.all, text: newsAllWords(rows.length, n.all), onclick: newsAll,
         onblur: ev => { if (!ev.relatedTarget) newsAllGone(ev.currentTarget); }}) : null,
       more ? el("p", {class: "hint", text: newsMoreLine(more)}) : null] : []),
-    links.length ? el("p", {class: "news-go"}, ...links.flatMap((a, i) => [i ? " · " : null, a])) : null,
+    // (the dot its own, hidden where a phone's links go a line each: none left at a line's end)
+    links.length ? el("p", {class: "news-go"}, ...links.flatMap((a, i) => [i ? el("span", {class: "news-dot", "aria-hidden": "true", text: " · "}) : null, a])) : null,
     el("p", {class: "news-msg", id: "newsMsg"}),   // what Done's failure says (Task 5)
     rows.length ? el("p", {class: "hint news-note", text: RANGE_NOTE + (settings ? RANGE_NOTE_SETTINGS : "")}) : null);
 }

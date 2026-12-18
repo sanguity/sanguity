@@ -772,7 +772,8 @@ class PageWords(unittest.TestCase):
                       'newsFlagHead(["H"], 60), newsMoreLine(1), newsMoreLine(12), newsAllWords(4, false), newsAllWords(4, true)]', NEWS_FILES)
         self.assertEqual(got, ["1 result outside its reference range", "2 results outside their reference range",
                                "4 results outside their reference range or flagged on their report",
-                               "1 result outside its reference range or flagged on its report", "61 results outside their reference range",
+                               "1 result outside its reference range or flagged on its report",
+                               "61 results outside their reference range or flagged on their report",   # (those past the list said as a ◆ too, #819)
                                "1 more isn't listed here.", "12 more aren't listed here.", "Show all 4", "Show the first 3"])
 
     def test_no_word_of_meaning_in_the_card(self):   # (design §6) every string news.js has, its About words among them

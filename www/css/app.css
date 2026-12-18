@@ -1477,7 +1477,7 @@ dialog.ins-desk:not([open]){display:none}
 .up-what{margin:0;max-width:34rem;font-size:var(--fs-2);color:var(--muted)}
 .up-msg{margin:0;font-size:var(--fs-3)}
 .up-msg:empty{display:none}
-.up-msg.bad{color:var(--crit)}
+.up-msg.bad,#ovNews .news-msg.bad{color:var(--crit)}   /* (and What's new's Done refused, #1670) */
 .up-jobs{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-3)}
 .up-jobs:empty{display:none}
 /* (#1680) uploads left at their review, above the drop target: a line, then a row each (Waiting for you's .src-wait-row) */
@@ -3863,7 +3863,7 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 #ovNews .news-msg:empty{display:none}
 #newsAll{display:none}   /* a phone's only: the first 3 there (news.js NEWS_PHONE), all of them wider */
 @media (max-width:700px){ #ovNews:not(.news-all) .news-row:nth-child(n+4){display:none} #newsAll{display:inline-flex} }
-@media (max-width:640px),(pointer:coarse){ #ovNews .news-go a{display:inline-flex;align-items:center;min-height:44px} }
+@media (max-width:640px),(pointer:coarse){ #ovNews .news-go{display:flex;flex-wrap:wrap;column-gap:var(--sp-4)} #ovNews .news-go a{display:inline-flex;align-items:center;min-height:44px} #ovNews .news-dot{display:none} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
 #ovProblems .prob-row[hidden]{display:none}

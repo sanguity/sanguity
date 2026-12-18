@@ -5333,16 +5333,26 @@ def news_card_check(browser, base, cookies, check):
                            f"5 lab results · records of {D1}", "4 results outside their reference range or flagged on their report"]
               and D == T and card[10:] == [True, 0, [imp2], True], card)
         rows = vp.evaluate(ROWS)
-        check("…the four flagged results, by name: a converted value with what was reported, ▲ ▼ ◆ with words, a range from settings "
-              "labelled, none on its report",
-              [r[0] for r in rows] == [crp[0], "Hemoglobin", plt[0], vit[0]]
+        paged = vp.evaluate("NEWS.reply.flagged.map(e => !!newsPoint(e))")
+        check("…the four flagged results, by name, each drawn from the page's own result: a converted value with what was reported, "
+              "▲ ▼ ◆ with words, a range from settings labelled, none on its report",
+              paged == [True] * 4 and [r[0] for r in rows] == [crp[0], "Hemoglobin", plt[0], vit[0]]
               and rows[1][1:3] == ["10.9 g/dL", "▼ Low"] and rows[1][4] == ", Reported 109 g/L, ref 120–155"
               and rows[2][2] == "▲ High" and rows[0][2:4] == ["◆ Flagged", "no range on its report"]
-              and rows[3][2] == "▼ Low" and "(range from settings)" in rows[3][3], rows)
+              and rows[3][2] == "▼ Low" and "(range from settings)" in rows[3][3], [paged, rows])
+        alone = vp.evaluate("""(r => [r.querySelector('.val').textContent, r.querySelector('.st').textContent, r.querySelector('.r').textContent,
+          r.querySelector('.orig').textContent])(newsRow({series: 'Nothing 1670', unit: 'ng/mL', t: 'x', day: '2026-01-01', value: '18', flag: 'L',
+          range: '30–100', source: 'settings', imp: -1, reported: '45 nmol/L, ref 75–250'}))""")
+        check("…a result the page doesn't have is drawn in the server's own words: its value and unit, flag, range from settings and what was reported",
+              alone == ["18 ng/mL", "▼ Low", "ref 30–100 (range from settings) ng/mL", ", Reported 45 nmol/L, ref 75–250"], alone)
         words = vp.evaluate("document.getElementById('ovNews').textContent.toLowerCase()")
         meaning = [w for w in ("abnormal", "normal", "concerning", "improv", "worse", "good", "bad") if w in words]
         serious, _ = axe_check(vp, "What's new card (#1670)")
-        check("…no word of meaning in it or its About words (design §6), and axe finds nothing serious", not meaning and not serious, [meaning, serious])
+        theme = vp.evaluate("document.documentElement.dataset.theme ?? null")
+        vp.evaluate("document.documentElement.dataset.theme = 'dark'")   # (the smoke's dark pass is on profile 1: no card there)
+        serious += axe_check(vp, "What's new card, dark (#1670)")[0]
+        vp.evaluate("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme)
+        check("…no word of meaning in it or its About words (design §6), and axe finds nothing serious, light and dark", not meaning and not serious, [meaning, serious])
         # ---- the keyboard: from its heading to the ⓘ, Done, the two links; See them on Labs opens Latest, each row as there
         vp.evaluate("(h => { h.tabIndex = -1; h.focus(); })(document.querySelector('#ovNews h2'))")
         order = []
@@ -5379,15 +5389,21 @@ def news_card_check(browser, base, cookies, check):
         vp.set_viewport_size({"width": 320, "height": 800})
         vp.wait_for_function("innerWidth === 320", timeout=5000)
         fit = vp.evaluate("""() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll('#newsDone, #newsAll, #newsLabs, #newsTimeline')]
-          .map(x => [x.id, Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44)]""")
-        check("…at 320 px nothing scrolls sideways, and Done, Show all and the links are 44 px", fit == [0, []], fit)
+          .map(x => [x.id, Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44),
+          (h => [...h.parentElement.children].filter(x => x !== h && x.checkVisibility()).every(x => { const a = x.getBoundingClientRect(), b = h.getBoundingClientRect();
+            return a.top < b.bottom && a.bottom > b.top; }))(document.querySelector('#ovNews h2')),
+          document.querySelector('#ovNews .news-go').innerText.includes('·')]""")
+        check("…at 320 px nothing scrolls sideways; Done, Show all and the links are 44 px; the ⓘ and Done beside the heading; "
+              "no dot between the links left at a line's end", fit == [0, [], True, False], fit)
         held = vp.evaluate("document.activeElement?.id")
         vp.set_viewport_size({"width": 1400, "height": 900})
         vp.wait_for_function("innerWidth === 1400 && !OV_PHONE.matches", timeout=5000)
         wide = vp.evaluate("""() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r([[...document.querySelectorAll('#ovNews .news-row')]
-          .filter(r => r.checkVisibility()).length, document.getElementById('newsAll').checkVisibility(), document.activeElement?.id]))))""")
-        check("…wider than a phone, all four and no Show all; focus on Show all as the width left a phone's goes to the list's heading",
-              held == "newsAll" and wide == [4, False, "newsFlagsH"], [held, wide])
+          .filter(r => r.checkVisibility()).length, document.getElementById('newsAll').checkVisibility(), document.activeElement?.id,
+          document.querySelector('#ovNews .news-go').innerText]))))""")
+        check("…wider than a phone, all four and no Show all, the links on one line with a dot between; focus on Show all as the width "
+              "left a phone's goes to the list's heading",
+              held == "newsAll" and wide == [4, False, "newsFlagsH", "See them on Labs · See them on the timeline"], [held, wide])
         # ---- Done failing: the card kept, said, focus on Done
         overview()
         vp.wait_for_selector("#ovNews", timeout=10000)
@@ -5395,9 +5411,12 @@ def news_card_check(browser, base, cookies, check):
         vp.focus("#newsDone")
         vp.keyboard.press("Enter")
         vp.wait_for_function("!!document.getElementById('newsMsg')?.textContent", timeout=10000)
-        kept = vp.evaluate("() => [!!document.getElementById('ovNews'), document.getElementById('newsMsg').textContent, document.getElementById('newsMsg').classList.contains('bad'), document.activeElement.id]")
+        kept = vp.evaluate("""() => { const m = document.getElementById('newsMsg');
+          return [!!document.getElementById('ovNews'), m.textContent, m.classList.contains('bad'), document.activeElement.id,
+            getComputedStyle(m).color === getComputedStyle(document.querySelector('#ovNews .st.lo')).color]; }""")
         vp.unroute(f"**/api/profiles/{pid}/news/seen")
-        check("What's new (#1670): Done failing keeps the card and says so, focus staying on Done", kept == [True, "Couldn't save that: try again.", True, "newsDone"], kept)
+        check("What's new (#1670): Done failing keeps the card and says so in the error colour, focus staying on Done",
+              kept == [True, "Couldn't save that: try again.", True, "newsDone", True], kept)
         # the Overview drawn again while Done's on its way (a period picked): its refusal, in the server's words, said in the card drawn since
         held = []
         vp.route(f"**/api/profiles/{pid}/news/seen", lambda r: held.append(r))
