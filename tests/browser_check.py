@@ -5952,6 +5952,23 @@ def appeals_costs_check(browser, base, cookies, check):
               and not {"Change…", "Next level…"} & set(vgo) and vput == [("PUT", 200)]
               and (vfact or "").startswith(f"As “Appeal decision due: {PROV}” in your feed if it's set to Full"), [vrows, vcard, vbox, vgo, vput, vfact])
         check("…axe finds nothing serious in a viewer's Claims or appeal drawer, light and dark", not serious, serious)
+        # the owner ends the viewer's choice: their box for the others' goes with it, focus on their own box (I2 of the review)
+        booted(pg)
+        open_appeal(pg, C["A"])
+        had = js("!!document.getElementById('aplShow-others')")
+        obodies = []
+        on_oreq = lambda r: obodies.append((r.method, re.sub(r"^.*?/api/", "/api/", r.url), r.post_data)) if "/show" in r.url else None   # noqa: E731
+        pg.on("request", on_oreq)
+        pg.click("#aplShow-others")
+        pg.wait_for_function("(document.getElementById('sgStatus')?.textContent || '').includes('no longer show in other')", timeout=10000)
+        pg.wait_for_timeout(150)
+        pg.remove_listener("request", on_oreq)
+        ended = [had, [(m, u, jsonB.loads(b or "null")) for m, u, b in obodies], said(), focus_id(),
+                 js("!!document.getElementById('aplShow-others')"), js(f"aplById({P1})?.show_for ?? null")]
+        check("…the owner unticks Keep showing it in lee2673's feed: one PUT …/show {show: true, show_others: false}, “Its words no longer show in "
+              "other people's feeds.”, the box gone and focus on their own Show its words, only the owner's choice kept",
+              ended == [True, [("PUT", f"/api/profiles/1/appeals/{P1}/show", {"show": True, "show_others": False})],
+                        "Its words no longer show in other people's feeds.", "aplShow", False, [{"id": me[0], "name": me[1]}]], ended)
     finally:
         try:
             if made["imp"]:

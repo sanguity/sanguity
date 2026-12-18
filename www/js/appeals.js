@@ -231,7 +231,10 @@ function aplShowPart(a) {
     const x = ev.target, was = !x.checked, at = drawerNow();
     const j = await ownSend("PUT", `appeals/${a.id}/show`, shows(), null, null, "Couldn't save the choice");
     if (!j) { if (x.isConnected) x.checked = was; return; }
-    if (at === drawerNow() && aplById(a.id)) keepFocus(() => openAppeal(a.id));
+    if (at === drawerNow() && aplById(a.id)) {
+      keepFocus(() => openAppeal(a.id));
+      if (!document.getElementById(x.id)) document.getElementById("aplShow")?.focus();   // (the owner's box for the others' goes with them: focus on their own)
+    }
     announce(x.id === "aplShow" ? APL_SHOW_SAID[x.checked ? "on" : "off"] : APL_SHOW_SAID.others);
   };
   for (const x of [row, keep].filter(Boolean).map(r => r.querySelector("input"))) { x.classList.add("needs-server"); x.onchange = send; }
