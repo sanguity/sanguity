@@ -284,6 +284,12 @@ def _to_send(db, cfg, tid, now):
     return [local[-1]] if local[-1] > newest[0] and now - newest[1] >= SEND_EVERY[cfg.send] else []
 
 
+def _list_due(db, now):
+    """Whether a list run is due: none was made in the last LIST_EVERY."""
+    return db.execute("SELECT 1 FROM offsite_runs WHERE kind='list' AND created > ? LIMIT 1",
+                      (now - LIST_EVERY,)).fetchone() is None
+
+
 def _due(db, kind, name=None, now=None):
     """Queue and run one of the schedule's runs; its row, or None when another got in first."""
     try:
@@ -313,6 +319,11 @@ def run_due(now=None):
                     return made
                 if r["state"] != "done" and r["message"] not in (Refused.NOT_HERE, Refused.NOT_VERIFIED):
                     break   # (a backup that can't be sent is passed over; anything else waits for the next try)
+        if not _stop.is_set() and _list_due(db, t):
+            r = _due(db, "list", None, now)
+            if r is None:
+                return made
+            made.append(r["id"])
     finally:
         db.close()
     return made
@@ -474,11 +485,178 @@ def _upload(db, r, ctx):
                       key_id=excluded.key_id, uploaded=excluded.uploaded, state='present', gone=NULL, checked=NULL,
                       check_ok=NULL""", (ctx.tid, name, sealed.size, sealed.sha256, sealed.key_id, now))
     ctx.note("offsite.upload", {"name": name, "size": sealed.size})
-    _done(db, ctx, result={"name": name, "size": sealed.size})
+    after, message = _after_send(db, ctx)
+    _done(db, ctx, message=message, result={"name": name, "size": sealed.size, **after})
+
+
+def _after_send(db, ctx):
+    """After a copy is sent: a fresh listing, what's gone marked, and the key envelope. (what _envelope says,
+    the run's message): LISTED_NOT when the listing couldn't be read, so nothing was marked, written or deleted."""
+    listing = None
+    try:
+        listing = _listing(ctx)
+    except (offsite_s3.S3Error, net.Refused):
+        listing = None
+    if listing is None:
+        return {**_NO_ENVELOPE, "listed": False}, Refused.LISTED_NOT
+    _mark(db, ctx, listing)
+    return _envelope(db, ctx, listing), None
+
+
+# ---------------------------------------------------------------- the listing, and the key envelope
+
+_NO_ENVELOPE = {"lease": False, "future": None, "missing_keys": 0, "keys_unreadable": False, "envelope": None}
+
+
+def _listing(ctx):
+    """Every object in the folder (offsite_s3.Target.list: whole, or S3Error)."""
+    ctx.stage("listing")
+    return ctx.target.list()
+
+
+def _copies_in(listing):
+    """The backups' names of the copies in a listing."""
+    return {offsite.backup_name(i["name"]) for i in listing if offsite.NAME.fullmatch(i["name"])}
+
+
+def _mark(db, ctx, listing):
+    """The rows at this target as the whole listing has them: a copy listed again is present; one present and gone is
+    missing, or, while the storage deletes old copies, expired when older than the oldest copy still listed (its own
+    rule takes the oldest first). Notes offsite.missing for those newly missing. Returns how many."""
+    listed, now = _copies_in(listing), ctx.now()
+    oldest = min(listed) if listed else None
+    rows = db.execute("SELECT id, name, state FROM offsite_copies WHERE target=? AND state != 'deleted'",
+                      (ctx.tid,)).fetchall()
+    missing = 0
+    for r in rows:
+        if r["name"] in listed:
+            if r["state"] != "present":
+                db.execute("UPDATE offsite_copies SET state='present', gone=NULL WHERE id=?", (r["id"],))
+        elif r["state"] == "present":
+            expired = ctx.cfg.deletes == "storage" and oldest is not None and r["name"] < oldest
+            db.execute("UPDATE offsite_copies SET state=?, gone=? WHERE id=?",
+                       ("expired" if expired else "missing", now, r["id"]))
+            missing += not expired
+    if missing:
+        ctx.note("offsite.missing", {"n": missing})
+    return missing
+
+
+def _envelope(db, ctx, listing, force=False):
+    """Keep the key envelope at the storage up to date, and say what the envelopes there say. While escrow is off,
+    there's none (and no lease). Reads the newest ENVELOPES_READ envelopes listed. This install's own is the highest
+    that opens with the phrase and that it wrote; one written by another install (any it can't open, or another
+    writer's) is never written over. The lease holds while another writer's that opens is younger than offsite.LEASE,
+    or one that doesn't open was last changed less than that ago; "future" is the latest date past now + FUTURE that
+    any gives. Written (under a lock, as a new number) when forced, when there's none of ours, when what it would hold
+    changed, when ours is REFRESH old, or dated ahead of now, once a copy has been sent there; then read back and
+    opened, or READ_BACK. It holds the key
+    file's keys, the older ones copies need (offsite.remember_keys, from the table alone), and the keys of another
+    writer under the same phrase while its lease holds; more than offsite.MOST_KEYS is TOO_MANY_KEYS, never trimmed.
+    Older keys that can't be read leave it as it is (keys_unreadable)."""
+    out = dict(_NO_ENVELOPE)
+    if not ctx.cfg.escrow:
+        return out
+    entropy = offsite.recovery_entropy(db)
+    if entropy is None:
+        raise Refused(Refused.NO_PHRASE)
+    ctx.stage("envelope")
+    uid, now = offsite.install_uid(db), ctx.now()
+    at = {i["name"]: i["at"] for i in listing}
+    names = offsite.envelope_names(list(at))
+    mine, others, future = None, [], []
+    for name in names[:ENVELOPES_READ]:
+        env = _read_envelope(ctx, name, entropy)
+        if env is False:   # deleted since it was listed
+            continue
+        if env is None or env["writer"] != uid:
+            dated = at[name] if env is None else env["updated"]
+            if (env is None and at[name] >= now - offsite.LEASE) or (env is not None and offsite.other_writer(env, uid, now)):
+                out["lease"] = True
+                if env is not None:
+                    others.append(env)
+            future += [t for t in (dated, at[name]) if t > now + FUTURE]
+            continue
+        future += [t for t in (env["updated"], at[name]) if t > now + FUTURE]
+        if mine is None:
+            mine = (name, env)
+    out["future"] = max(future) if future else None
+    need = needed(db)
+    remembered = None
+    try:
+        remembered = offsite.remember_keys(db, need)
+    except crypto.KeyError_:
+        remembered = None
+    if remembered is None:
+        out["keys_unreadable"] = True
+        return out
+    keys, missing = offsite.envelope_keys(list(crypto.keyring.load()[1].values()), remembered, need)
+    out["missing_keys"] = len(missing)
+    for env in others:
+        keys += [k for k in env["keys"] if k not in keys]
+    if len(keys) > offsite.MOST_KEYS:
+        raise Refused(Refused.TOO_MANY_KEYS)
+    if not db.execute("SELECT 1 FROM offsite_copies WHERE target=? AND state != 'deleted' LIMIT 1", (ctx.tid,)).fetchone():
+        out["envelope"] = mine and mine[0]
+        return out   # (nothing sent there yet: nothing for an envelope to open)
+    if not (force or mine is None or mine[1]["keys"] != keys or now - mine[1]["updated"] >= REFRESH
+            or mine[1]["updated"] > now):
+        out["envelope"] = mine[0]
+        return out
+    if ctx.cfg.lock_days:
+        name = offsite.next_envelope_name(list(at))
+    elif mine is not None:
+        name = mine[0]
+    elif "sanguity-keys.sge" not in at:
+        name = "sanguity-keys.sge"
+    else:
+        name = offsite.next_envelope_name(list(at))
+    blob = offsite.seal_envelope(entropy, keys, uid, now)
+    ctx.target.write(name, blob, now + ctx.cfg.lock_days * 86400 if ctx.cfg.lock_days else None)
+    if _read_envelope(ctx, name, entropy, blob) is not True:
+        raise Refused(Refused.READ_BACK)
+    listing.append({"name": name, "size": len(blob), "at": now})
+    out["envelope"] = name
+    return out
+
+
+def _read_envelope(ctx, name, entropy, written=None):
+    """The envelope name opened with the phrase's (offsite.open_envelope), None when it doesn't open (another phrase,
+    damaged, too large to be one), False when it's gone. With written: True when it reads back as exactly that and
+    opens, else False."""
+    blob = None
+    try:
+        blob = ctx.target.read(name)
+    except offsite_s3.S3Error as e:
+        if e.said not in (offsite_s3.S3Error.GONE, offsite_s3.S3Error.WRONG_SIZE):
+            raise
+    if written is not None and blob != written:
+        return False
+    if blob is None:
+        return False if written is None else None
+    env = None
+    with contextlib.suppress(offsite.Refused):
+        env = offsite.open_envelope(blob, entropy)
+    if written is not None:
+        return env is not None
+    return env
 
 
 def _list(db, r, ctx):
-    raise NotImplementedError
+    """A fresh listing, what's gone marked, and the key envelope."""
+    _done(db, ctx, result=_listed(db, ctx, force=False))
+
+
+def _rekey(db, r, ctx):
+    """As a list run, with the key envelope written whatever it holds (a new phrase, slice 4)."""
+    _done(db, ctx, result=_listed(db, ctx, force=True))
+
+
+def _listed(db, ctx, force):
+    listing = _listing(ctx)
+    missing = _mark(db, ctx, listing)
+    copies = len(_copies_in(listing))
+    return {"copies": copies, "missing": missing, **_envelope(db, ctx, listing, force)}
 
 
 def _prune(db, r, ctx):
@@ -490,10 +668,6 @@ def _check(db, r, ctx):
 
 
 def _fetch(db, r, ctx):
-    raise NotImplementedError
-
-
-def _rekey(db, r, ctx):
     raise NotImplementedError
 
 
