@@ -850,7 +850,8 @@ What each added, and how it keeps to the rules above. Each file named has its ow
   medication's key and every field) encrypted; the activity log says only what was done.
 - A medication's supply numbers (#1667, `med_supply`): the same again, the body (the medication's key and name, its
   usual supply, counts, days before, Remind me, not counted) encrypted; the activity log says only which part
-  changed. Its count is worked out on each read; see Refill running low below.
+  changed (`routes_meds._supply_log`, `server/routes_meds.py:432-433`). Its count is worked out on each read; see
+  Refill running low below.
 - Costs' tax-year report (#1136): a zip streamed to anyone who can read the profile (nothing in it they can't open on
   Costs), logged as an export with its year. Its names hold only row numbers and dates (`receipts/003-2026-03-21.pdf`),
   never a payee's or a file's name; a CSV cell that would start a formula is written as text. The tax year's first
@@ -1057,33 +1058,54 @@ plain on purpose (`AtRest`).
   `prep_export_check`, `prep_demo_check`.
 
 ### Refill running low (#1667)
-- **Input:** a current medication's grouping key, in the body and never the path, so no request line names a
-  medication; a usual days' supply (whole, 1-400), a usual quantity (above 0, at most 100,000, a unit of 1-40
-  characters), days before (whole, 1-60), Remind me and not counted (true or false only); a count's day (a real day,
-  no later than the person's today, with a day's grace for a browser ahead of the server), its amount left (0-100,000)
-  and unit. A number is taken as sent, never text or true (422); one out of bounds is refused in words (400,
-  `med_supply.SAYS`). Only a current medication of this profile (the records list it, its latest listing open, not
-  hidden), else 404; a count is removed by its place, checked against the row's version.
-- **Roles:** every member reads each current medication's count (`GET …/medications/supply`); owners and editors set
-  its numbers and note or remove counts; anyone else gets 404; every change needs the page's header (`main.guard`).
-- **Stored:** `med_supply.body`, encrypted (`atrest.FIELDS`); who set it and when are plain. In no share link: a link
-  shows records, and this is the person's own count.
+- **Input:** a current medication's grouping key, in the body and never the path (`routes_meds.SupplySet`,
+  `SupplyCount`, `SupplyWas`, `server/routes_meds.py:398-420`), so no request line names a medication; a usual days'
+  supply (whole, 1-400), a usual quantity (above 0, at most 100,000, a unit of 1-40 characters), days before (whole,
+  1-60), Remind me and not counted (true or false only); a count's day (a real day, no later than the person's today,
+  with a day's grace for a browser ahead of the server, `routes_meds.add_supply_count`, `server/routes_meds.py:483`),
+  its amount left (0-100,000) and unit (`med_supply.clean`, `server/med_supply.py:97-128`). A number is taken as sent,
+  never text or true (422, `routes_meds.Number`, `server/routes_meds.py:390`); one out of bounds is refused in words
+  (400, `med_supply.SAYS`, `server/med_supply.py:23`). Only a current medication of this profile (the records list it,
+  its latest listing open, not hidden: `routes_meds._supply_med`, `server/routes_meds.py:423-429`), else 404; a count
+  is removed by its place, checked against the row's version (`stale.held`, `server/routes_meds.py:505`).
+- **Roles:** every member reads each current medication's count (`GET …/medications/supply`,
+  `routes_meds.list_supply`, `need(…, "viewer")` at `server/routes_meds.py:449`); owners and editors set its numbers
+  and note or remove counts (`main.need`, `server/main.py:618-628`, called with `"editor"` before the medication is
+  looked at: `server/routes_meds.py:460`, `:481`, `:499`); anyone else signed in gets 404 ("No such profile.",
+  `server/main.py:625`), and a request with no session gets 401 (`main.any_user`, `server/main.py:555-559`, through
+  `main.user`); every change needs the page's header (`main.guard`, `server/main.py:396`, refused at `:420`).
+- **Stored:** `med_supply.body`, encrypted on every write (`med_supply._enc`, `server/med_supply.py:43-44`): the routes
+  write it only through `med_supply.put` (`server/med_supply.py:155-167`); a rename's move (`medications._move` and
+  `back`, `server/medications.py:343`, `:429`) and an export's restore (`server/export.py:945-947`) use `_enc` too; and
+  it is sealed again on a key change as one of `atrest.FIELDS` (`server/atrest.py:70`). Who set it and when are plain.
+  In no share link: a link shows records, and this is the person's own count (`share_links._build`,
+  `server/share_links.py:378-509`, reads no "supply").
 - **Logged:** each change as `"medication"` with the part that changed (`supply.usual`, `supply.lead`,
   `supply.remind.on` or `.off`, `supply.uncounted` or `supply.counted`, `supply.count.add` or `.delete`), never the
-  medication, an amount or a day; nothing when nothing changed, and nothing in the demo.
-- **Older pages:** a change of the numbers and a count's removal carry the row's version (`was`, #1563); a save by
-  someone else since is refused (409). A count added carries none: it adds, and changes nothing anyone saved.
-- **Words:** no advice: every refusal and the count's words (`supply.WORDS`) pass the deny list ("take", "should",
-  "must", "need to", "overdue", "missed", "refill now", "due").
-- **Compute:** the count is worked out on each read, from the kept records (`records.served`), never put together
-  there; one profile's arithmetic over at most 400 days.
-- **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is.
+  medication, an amount or a day (`routes_meds._supply_log`, `server/routes_meds.py:432-433`, from
+  `med_supply.changes`, `server/med_supply.py:199-213`); nothing when nothing changed (`routes_meds.set_supply`,
+  `server/routes_meds.py:469-473`), and nothing in the demo (`activity.log`, `server/activity.py:181-182`).
+- **Older pages:** a change of the numbers and a count's removal carry the row's version (`was`, #1563, `stale.held`
+  in their transaction: `server/routes_meds.py:468`, `:505`; `server/stale.py:32-35`); a save by someone else since
+  is refused (409). A count added carries none: it adds, and changes nothing anyone saved.
+- **Words:** no advice: every refusal (`med_supply.SAYS`, `NO_MED`, `NO_COUNT`, `server/med_supply.py:23`, `:172-173`)
+  and the count's words (`supply.WORDS`, `server/supply.py:31`) pass the deny list ("take", "should", "must",
+  "need to", "overdue", "missed", "refill now", "due").
+- **Compute:** the count is worked out on each read (`routes_meds.list_supply`, `server/routes_meds.py:452`, through
+  `supply.estimate`, `server/supply.py:377`), from the kept records (`records.served`, `server/records.py:1214`,
+  outside a transaction: `server/supply.py:388-392`). The read never calls `records.assemble`; `records.served` builds
+  the records again only when they changed since they were last kept, as for every reader (`records._entry`,
+  `server/records.py:1124-1137`). One profile's arithmetic runs over at most 400 days (`supply.WINDOW`,
+  `supply.CAP_DAYS`, `server/supply.py:24`, `:27`).
+- **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is (`route_policy.DEMO`,
+  `server/route_policy.py:144`, `:242-244`).
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
   `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
   `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,
   `test_a_count_noted_removed_and_noted_again`, `test_only_a_current_medication`,
   `test_a_viewer_reads_only_and_every_change_needs_the_pages_header`), `Changes.test_no_words_of_advice_in_the_routes_refusals`,
-  `Clean.test_no_words_of_advice_in_its_settings`, `Profile.test_supply_settings_are_sealed_and_one_a_medication`;
+  `Clean.test_no_words_of_advice_in_its_settings`, `Clean.test_an_integer_no_float_holds_is_refused_in_words`,
+  `Profile.test_supply_settings_are_sealed_and_one_a_medication`;
   `tests/test_security_refresh.py` `test_medication_supply_read_by_a_member_set_by_an_editor`;
   `tests/test_demo_mode.py` `test_medication_supply_is_read_and_its_numbers_hidden`; `tests/test_activity_words.py`
   `test_a_medications_supply_entries`.
