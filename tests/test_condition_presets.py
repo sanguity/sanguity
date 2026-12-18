@@ -235,7 +235,8 @@ class ProblemList(unittest.TestCase):
 
     def test_status_words_are_read(self):
         for n in ("Acute lymphoblastic leukemia, in remission", "Hodgkin lymphoma, in remission", "History of breast cancer",
-                  "Iron deficiency anemia, resolved", "History of type 2 diabetes", "H/O tuberculosis",
+                  "Iron deficiency anemia, resolved", "History of type 2 diabetes", "H/O tuberculosis", "Hx breast cancer", "Hx: breast cancer",
+                  "Hx of breast cancer",
                   {"name": "Hodgkin lymphoma", "status": "Remission"}, {"name": "Hodgkin lymphoma", "status": "In remission"}):
             self.assertEqual(self.ids(n), [], n)
         self.assertEqual(self.ids("Personal history of malignant neoplasm of prostate"), ["prostate-cancer"], "its after")
