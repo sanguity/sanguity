@@ -21,6 +21,8 @@ Most of a budget's transactions are not care, so it is read twice (_payments, CH
   as refunds; no payments at all.
 - then with the choice, when only the chosen rows leave parse.
 Never kept: IBANs, notes, bills, foreign or primary-currency amounts, and Firefly's ids other than inside the key.
+A run of 9 or more digits in a payee or memo, and of 5 or more in an account's name, is kept as "…" and its last four
+(_payments.masked, masked_account, #1956).
 
 Source keys: "payments-firefly:h:" + a hash of the group id, journal id and day, so the same install's exports, 6.1
 or 6.2, overlapping or not, add only the payments not here yet. One journal twice in one upload is read once.

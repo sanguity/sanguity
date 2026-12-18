@@ -21,7 +21,9 @@ or amount can't be read is said in the warnings by its file and its place in it,
 Account numbers are never kept, shown or sent back: an account is offered and remembered by a lookup, an HMAC of its
 BANKID and ACCTID keyed by the profile's own key (jobs._account_key, given only to an importer with ACCOUNT_LOOKUPS;
 with none, no account is offered or matched), and shown by its type and the last four of its id. Never kept: balances,
-the bank's name, the other side of a transfer, a payee's address, Intuit's leaves, FITIDs and merchant codes.
+the bank's name, the other side of a transfer, a payee's address, Intuit's leaves, FITIDs and merchant codes. In a payee
+or memo, a run of 9 or more digits (a card's or another account's number) is kept as "…" and its last four
+(_payments.masked, #1956), before any key is made of it.
 
 Source keys: "payments-ofx:h:" + a hash of the account's lookup and the FITID (unique within an account by the OFX
 specification), so a later download overlapping an earlier one adds only what's new, and no key gives away an account
