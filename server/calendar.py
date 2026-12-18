@@ -28,11 +28,17 @@ What a feed holds:
   medication reminders (#162, med_reminders.py)  each time of day of each schedule line with Remind me on (#1094),
                  with its amounts in the full wording, as a recurring event (RRULE) in the line's own time zone (TZID, with a VTIMEZONE), ending on its until day or the day
                  the records say the medication stopped; listed while the feed's "meds" is on (the default)
+  supplies running low (#1667, supply.py)  each current medication whose supply has Remind me on (set on its Supply
+                 by owners and editors) and whose count ends today or later, all day, its days before the end (or
+                 today once they've begun): "Sanguity refill", and only in a full feed "Supply: <its name>, counted to
+                 <the end day>"; never a dose, an amount or an instruction; listed while the feed's "meds" is on
 
 A calendar may sync to a phone vendor's cloud, so how much it says is the person's choice, per feed:
-  minimal (the default)   "Appointment" / "Labs expected" / "Medication", the time, and a link back to the app
+  minimal (the default)   "Appointment" / "Labs expected" / "Medication" / "Sanguity refill", the time, and a link
+                          back to the app
   full                    the record's title, where, with whom, which panels, and the source it came from; a
-                          medication's name, the amount at each time, and its instructions as the records list them
+                          medication's name, the amount at each time, its instructions as the records list them, and
+                          the day its supply count ends
 Neither ever carries results, diagnoses or procedures. Fetched through the sharing port (#1339), the link back is
 the public address's, or there's none, and the descriptions name no address.
 
@@ -566,6 +572,11 @@ def build(db, feed, base_url, now=None):
             else:
                 desc = f"A reminder set in Sanguity. Details are in Sanguity{there}"
             event(e["ident"], e["summary"], desc, None, None, False, when=e["lines"])
+        # (#1667, refill 6) a supply running low, for each medication with Remind me on: all day, on its days-before day
+        # (or today once they've begun), "Sanguity refill" unless this feed is Full (supply.feed_events)
+        from . import supply
+        for e in supply.feed_events(db, pid, full, today):
+            event(e["ident"], e["summary"], supply.FEED["desc"] + f"\nOpen Sanguity: {link}", e["day"], e["day"] + timedelta(days=1), True)
 
     # (#1138) follow-ups not done, on their day: "Sanguity follow-up" unless the person chose to show that one's words;
     # (#1133) records requests waiting, on the day the rule picked gives for a response, worded the same way; (#1673)

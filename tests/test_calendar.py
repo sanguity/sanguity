@@ -7,7 +7,7 @@ tentative, "expected, not scheduled"). Medication reminders (#162): each time a 
 time zone, with a VTIMEZONE checked against the tz database through clock changes in both hemispheres, a zone whose
 rules changed and one with none; DTSTART on a day of the rule, UNTIL in UTC (floating with floating times), ended by
 its until day or by the records saying the medication stopped; "Medication" unless full details; off, or a feed
-without them, lists none; who may set them, refusals, encrypted, kept when imports are undone. Only the token's hash is stored; rotation and revocation stop the old address;
+without them, lists none; who may set them, refusals, encrypted, kept when imports are undone. A supply with Remind me on (#1667): all day on its days-before day, "Sanguity refill" unless full, its UID kept as fills come, none without Remind me, an end, or the feed's reminders. Only the token's hash is stored; rotation and revocation stop the old address;
 a wrong token, a wrong profile or a person whose access ended all get the same bare 404; no cookie is set; fetches are
 throttled; creation, rotation and revocation are logged but fetches aren't. Fictional data only.
 
@@ -15,6 +15,7 @@ throttled; creation, rotation and revocation are logged but fetches aren't. Fict
 """
 import json, os, re, sys, tempfile, unittest
 from datetime import date, datetime, timedelta, timezone
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-calendar-test-")
@@ -29,7 +30,7 @@ import logging, shutil   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, calendar, crypto, db as dbm, main, profiles as prof, records, security as sec   # noqa: E402
+from server import accounts, activity, calendar, clock, crypto, db as dbm, main, med_reminders, med_supply, profiles as prof, records, security as sec, settings, supply   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -2032,6 +2033,207 @@ class RecordsRequests(unittest.TestCase):
         r = self.c["lee"].put(url, json={**now, "note": "Called them (fictional)", "was": now["rev"]}, headers=H)
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual((one(r)["note"], one(r)["status"]), ("Called them (fictional)", "received"))
+
+# ---------------------------------------------------------------- supply running low (#1667, refill 6)
+# (#1667, refill 6) fills dated from today: Fictorin's 30 days from 25 days ago end in 5 days; Examplomab's from 5 days
+# ago in 25; Sampladol has no fill; Oldomol's ended 70 days ago; Placebocillin stopped
+SUPPLY = {"built": "2026-11-01T00:00:00+00:00", "source": "fictional supplies",
+          "events": [{"id": 1, "t": D(-200), "k": "med", "title": "Fictorin 10 mg tablet", "sub": ""},
+                     {"id": 2, "t": D(-25), "k": "rx", "title": "FICTORIN 10MG TAB", "sub": "Pharmacy fill"},
+                     {"id": 3, "t": D(-200), "k": "med", "title": "Examplomab 2 mg", "sub": ""},
+                     {"id": 4, "t": D(-5), "k": "rx", "title": "EXAMPLOMAB 2MG", "sub": "Pharmacy fill"},
+                     {"id": 5, "t": D(-200), "k": "med", "title": "Sampladol 5 mg tablet", "sub": ""},
+                     {"id": 6, "t": D(-200), "k": "med", "title": "Oldomol 1 mg tablet", "sub": ""},
+                     {"id": 7, "t": D(-100), "k": "rx", "title": "OLDOMOL 1MG TAB", "sub": "Pharmacy fill"},
+                     {"id": 8, "t": D(-300), "k": "med", "title": "Placebocillin 250 mg capsule", "sub": ""},
+                     {"id": 9, "t": D(-290), "k": "rx", "title": "PLACEBOCILLIN 250MG CAP", "sub": "Pharmacy fill"}],
+          "details": {"1": {"type": "med", "instructions": "One tablet by mouth, with breakfast"},
+                      "2": {"type": "med", "daysSupply": 30, "quantity": "30 TAB", "pharmacy": "Corner Pharmacy (fictional)"},
+                      "3": {"type": "med", "instructions": "One by mouth"},
+                      "4": {"type": "claim", "status": "Paid", "daysSupply": 30},
+                      "5": {"type": "med", "instructions": "One tablet when needed"},
+                      "6": {"type": "med", "instructions": "One tablet daily"},
+                      "7": {"type": "claim", "status": "Paid", "daysSupply": 30},
+                      "8": {"type": "med", "instructions": "Twice a day", "status": "Completed", "end": D(-250)},
+                      "9": {"type": "claim", "status": "Paid", "daysSupply": 30}},
+          "labs": [], "costs": []}
+SUPPLY_KEYS = ("fictorin", "examplomab", "sampladol", "oldomol", "placebocillin")
+
+
+class Supply(unittest.TestCase):
+    """A medication's supply with Remind me on (#1667, refill 6): an all-day event in each feed that lists medication
+    reminders, on its days-before day (or today once they've begun), "Sanguity refill" unless the feed's own person set
+    it to Full; its UID kept as fills and counts come; never a dose, amount, pharmacy or instruction."""
+    @classmethod
+    def setUpClass(cls):
+        db = dbm.connect()
+        cls.pid = prof.create_profile(db, "Ines Example (fictional)", owner_id=Calendar.uid["robin"])
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (Calendar.uid["kim"], cls.pid))
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (Calendar.uid["lee"], cls.pid))
+        with dbm.transaction(db):
+            records.store(db, cls.pid, SUPPLY, "dataset")
+        db.close()
+        cls.c = Calendar.c
+
+    def setUp(self):
+        calendar.throttle._fails.clear()
+        clock.start(f"{TODAY.isoformat()}T12:00:00+00:00")   # the feed's today, in UTC: TODAY
+        self.addCleanup(clock.start, None)
+        db = dbm.connect()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM med_supply WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+        db.close()
+
+    def fresh(self):
+        """A profile of its own, robin's, with SUPPLY stored."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Ines Example (fictional)", owner_id=Calendar.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, SUPPLY, "dataset")
+        db.close()
+        return pid
+
+    def remind(self, pid=None, **own):
+        """Remind me on for each key of own (every one of SUPPLY_KEYS by default), with its other numbers."""
+        own = own or {k: {} for k in SUPPLY_KEYS}
+        db = dbm.connect()
+        with dbm.transaction(db):
+            for key, extra in own.items():
+                med_supply.put(db, pid or self.pid, {"id": Calendar.uid["robin"], "username": "robin"},
+                               med_supply.clean({"med": key, "remind": True, **extra}))
+        db.close()
+
+    def feed(self, who="robin", pid=None, **body):
+        pid = pid or self.pid
+        r = self.c[who].post(f"/api/profiles/{pid}/calendar", json={"tz": "UTC", **body}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        try:
+            text = client().get("/" + r.json()["path"]).text
+        finally:
+            self.c[who].delete(f"/api/profiles/{pid}/calendar", headers=H)
+        return text, parse(text)
+
+    def supplies(self, cal, pid=None):
+        """{key: event} of the feed's supply events, by their UIDs."""
+        db = dbm.connect()
+        try:
+            secret = calendar._uid_secret(db)
+        finally:
+            db.close()
+        uids = {calendar._uid(secret, pid or self.pid, "supply|" + k): k for k in SUPPLY_KEYS}
+        return {uids[e["UID"][1]]: e for e in cal["events"] if e["UID"][1] in uids}
+
+    def test_minimal_says_only_sanguity_refill(self):
+        self.remind()
+        text, cal = self.feed()
+        got = self.supplies(cal)
+        self.assertEqual(sorted(got), ["examplomab", "fictorin"], "an end today or later: no fill, ended and stopped left out")
+        day = lambda n: (TODAY + timedelta(days=n)).strftime("%Y%m%d")   # noqa: E731
+        self.assertEqual({k: (e["DTSTART"], e["DTEND"]) for k, e in got.items()},
+                         {"fictorin": ((["VALUE=DATE"], day(0)), (["VALUE=DATE"], day(1))),      # ends in 5, 7 days before: begun, today
+                          "examplomab": ((["VALUE=DATE"], day(18)), (["VALUE=DATE"], day(19)))})  # ends in 25: 7 days before
+        for e in got.values():
+            self.assertEqual(unescape(e["SUMMARY"][1]), "Sanguity refill")
+            self.assertTrue(unescape(e["DESCRIPTION"][1]).startswith(supply.FEED["desc"] + "\nOpen Sanguity: "))
+            self.assertEqual((e["TRANSP"][1], e["STATUS"][1], e["CLASS"][1]), ("TRANSPARENT", "CONFIRMED", "PRIVATE"))
+            self.assertNotIn("VALARM", e)
+            self.assertNotIn("RRULE", e)
+        for word in ("Fictorin", "fictorin", "FICTORIN", "Examplomab", "TAB", "Corner", "breakfast", "Supply:", "counted", "Ines"):
+            self.assertNotIn(word, text)
+
+    def test_full_names_it_and_its_end_day_and_nothing_else(self):
+        self.remind()
+        text, cal = self.feed(details="full")
+        got = {k: unescape(e["SUMMARY"][1]) for k, e in self.supplies(cal).items()}
+        self.assertEqual(got, {"fictorin": f"Supply: Fictorin 10 mg tablet, counted to {D(5)}",
+                               "examplomab": f"Supply: Examplomab 2 mg, counted to {D(25)}"})
+        for word in ("30 TAB", "Corner", "breakfast", "One tablet", "Sampladol", "Oldomol", "Placebocillin"):
+            self.assertNotIn(word, text)
+        bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+        self.assertEqual([w for w in [*got.values(), supply.FEED["desc"]] if bad.search(w)], [])
+
+    def test_each_persons_own_feed_says_what_they_chose(self):   # (#1194, #1570) the feed's own person's Full alone names it
+        self.remind(fictorin={})
+        full = self.supplies(self.feed("robin", details="full")[1])["fictorin"]
+        mine = self.supplies(self.feed("kim")[1])["fictorin"]            # a viewer's, minimal
+        lees = self.supplies(self.feed("lee", meds=False)[1])            # an editor's without medication reminders
+        kims = self.supplies(self.feed("kim", details="full")[1])["fictorin"]
+        self.assertEqual([unescape(full["SUMMARY"][1]), unescape(mine["SUMMARY"][1]), lees, unescape(kims["SUMMARY"][1])],
+                         [f"Supply: Fictorin 10 mg tablet, counted to {D(5)}", "Sanguity refill", {},
+                          f"Supply: Fictorin 10 mg tablet, counted to {D(5)}"])
+        self.assertEqual(full["UID"], mine["UID"], "one event, whoever's feed")
+
+    def test_its_day_from_the_profiles_days_before_or_its_own(self):
+        self.remind(examplomab={"lead": 3}, fictorin={})
+        self.assertEqual(self.supplies(self.feed()[1])["examplomab"]["DTSTART"][1], (TODAY + timedelta(days=22)).strftime("%Y%m%d"))
+        r = self.c["lee"].put(f"/api/profiles/{self.pid}/settings/meds.refillLead", json={"value": 2}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(settings.clear, db, [supply.LEAD_SETTING], "profile", self.pid)
+        got = self.supplies(self.feed()[1])
+        self.assertEqual(got["fictorin"]["DTSTART"][1], (TODAY + timedelta(days=3)).strftime("%Y%m%d"), "two days before its end")
+        self.assertEqual(got["examplomab"]["DTSTART"][1], (TODAY + timedelta(days=22)).strftime("%Y%m%d"), "its own three still")
+
+    def test_none_without_remind_me_an_end_or_the_feeds_medication_reminders(self):
+        self.remind(**{k: {"remind": False} for k in SUPPLY_KEYS})
+        self.assertEqual(self.supplies(self.feed()[1]), {}, "Remind me off")
+        self.remind(fictorin={"off": True}, sampladol={}, oldomol={}, placebocillin={})
+        self.assertEqual(self.supplies(self.feed()[1]), {}, "not counted; no fill; ended; stopped")
+        self.remind()
+        text, cal = self.feed(meds=False)
+        self.assertEqual(self.supplies(cal), {}, "a feed without medication reminders")
+        self.assertNotIn("Sanguity refill", text)
+
+    def test_no_row_with_remind_me_counts_nothing(self):   # Ruling 6: a feed's fetch reads no records for it
+        self.remind(**{k: {"remind": False} for k in SUPPLY_KEYS})
+
+        def never(*_a, **_k):
+            raise AssertionError("counted")
+        with mock.patch.object(supply, "estimate", never):   # weakened: only the count is replaced, by a guard that fails if it's called; the feed runs as it is
+            self.assertEqual(self.supplies(self.feed()[1]), {})
+
+    def test_its_uid_kept_as_a_new_fill_comes(self):   # design §7: "UID stable across a new fill"
+        pid = self.fresh()
+        self.remind(pid, fictorin={})
+        before = self.supplies(self.feed(pid=pid)[1], pid)["fictorin"]
+        db = dbm.connect()
+        with dbm.transaction(db):
+            records.store(db, pid, {**SUPPLY, "source": "fictional refill",
+                                    "events": [{"id": 1, "t": D(-2), "k": "rx", "title": "FICTORIN 10MG TAB", "sub": "Pharmacy fill"}],
+                                    "details": {"1": {"type": "med", "daysSupply": 30}}}, "dataset")
+        try:
+            e = supply.estimate(db, pid, TODAY)["fictorin"]
+        finally:
+            db.close()
+        after = self.supplies(self.feed(pid=pid)[1], pid)["fictorin"]
+        self.assertEqual(before["UID"], after["UID"], "moved, never added")
+        self.assertGreater(e["end"], D(5), "the early refill carried over")
+        self.assertNotEqual(after["DTSTART"], before["DTSTART"], "the event moved")
+        self.assertEqual(after["DTSTART"][1], supply.remind_day(e, TODAY).strftime("%Y%m%d"))
+        self.assertNotIn("fictorin", after["UID"][1])
+
+    def test_a_count_on_or_after_the_latest_fill_decides_its_day(self):   # the owner's #1961
+        pid = self.fresh()
+        db = dbm.connect()
+        with dbm.transaction(db):   # a schedule line of one tablet a day (Remind me off: no reminder event)
+            med_reminders.add(db, pid, {"id": Calendar.uid["robin"], "username": "robin"},
+                              {"med": "fictorin", "name": "Fictorin",
+                               **med_reminders.line(["08:00"], [{"amount": 1, "unit": "tablets"}], list(med_reminders.DAYS), D(-30), None),
+                               "tz": ""}, active=False)
+        db.close()
+        self.remind(pid, fictorin={"counts": [{"day": D(-1), "amount": 20, "unit": "tablets"}]})   # then 20 tablets counted yesterday
+        db = dbm.connect()
+        try:
+            e = supply.estimate(db, pid, TODAY)["fictorin"]
+        finally:
+            db.close()
+        self.assertEqual(e["basis"], "count")
+        got = self.supplies(self.feed(pid=pid)[1], pid)["fictorin"]
+        self.assertEqual(got["DTSTART"][1], supply.remind_day(e, TODAY).strftime("%Y%m%d"))
+        self.assertNotEqual(got["DTSTART"][1], TODAY.strftime("%Y%m%d"), "not the fill's days' supply's day")
+
 
 DOW_L =["mo", "tu", "we", "th", "fr", "sa", "su"]
 
