@@ -113,8 +113,9 @@ def apply_doc_rule(pid: int, rid: int, body: Apply, request: Request, s=Depends(
     try:
         if body.dry:   # what it would change: nothing written, nothing logged
             return docrules.apply(db, pid, rid, s["id"], True)
+        found = docrules.matching(db, pid, rid)   # the reading (each text alone) before the write lock: only the writes hold it
         with dbm.transaction(db):
-            got = docrules.apply(db, pid, rid, s["id"], False)
+            got = docrules.apply(db, pid, rid, s["id"], False, found)
             if got["changed"]:
                 activity.log(db, "documents", s, pid, {"change": "rule", "count": got["changed"], "apply": True}, _client_ip(request))
     except doccat.CatalogError as x:
