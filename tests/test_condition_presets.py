@@ -249,6 +249,18 @@ class ProblemList(unittest.TestCase):
         for n in ("not having achieved remission", "not in remission", "failed to achieve remission", "with failed remission",
                   "no remission", "not yet in complete remission", "never in remission", "not in full or partial remission"):
             self.assertEqual(self.ids("Acute myeloid leukemia " + n), ["cancer-treatment"], f"{n}: a negated remission isn't past")
+        for n in ("remission not achieved", "remission not yet achieved", "remission was not achieved", "no remission",
+                  "remission has not been achieved", "remission never attained"):
+            self.assertEqual(self.ids("Acute myeloid leukemia, " + n), ["cancer-treatment"], f"{n}: negated after the word, still not past")
+        for n, want in (("Acute lymphoblastic leukemia not having achieved remission", ["cancer-treatment"]),   # CDC's titles (C91.00, C92.00,
+                        ("Acute myeloblastic leukemia, not having achieved remission", ["cancer-treatment"]),   # C95.00, C91.10, C92.10)
+                        ("Acute leukemia of unspecified cell type not having achieved remission", ["cancer-treatment"]),
+                        ("Chronic lymphocytic leukemia of B-cell type not having achieved remission", ["chronic-lymphocytic-leukemia"]),
+                        ("Chronic myeloid leukemia, BCR/ABL-positive, not having achieved remission", ["chronic-myeloid-leukemia"]),
+                        ("Acute myeloid leukemia in remission", []), ("Acute myeloid leukemia in partial remission", []),
+                        ("Chronic myeloid leukemia, BCR/ABL-positive, in remission", []),
+                        ("Acute myeloid leukemia in remission not requiring treatment", [])):
+            self.assertEqual(self.ids(n), want, n)
         self.assertEqual(self.ids("Multiple myeloma in relapse"), ["multiple-myeloma"], "in relapse is current")
 
     def test_a_family_history_is_never_offered(self):
