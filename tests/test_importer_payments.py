@@ -541,7 +541,7 @@ class OfxReading(unittest.TestCase):
         one = XML_HEAD + "<OFX " + " ".join(f'a{i} = "x"' for i in range(n + 1)) + "/>"
         spread = XML_HEAD + "<OFX>" + "<A B=''/>" * (n + 1) + "</OFX>"
         with mock.patch.object(_ofx.common, "refuse_xml_decls", side_effect=AssertionError("read")), \
-                mock.patch.object(_ofx, "read_xml", side_effect=AssertionError("read")):
+                mock.patch.object(_ofx, "read_xml", side_effect=AssertionError("read")):   # weakened: a tripwire, not a stand-in: it fails the test if either parser reads the file the cap must refuse first
             for raw in (one, spread):
                 with self.subTest(raw=raw[len(XML_HEAD):][:20]), self.assertRaises(ValueError) as e:
                     _ofx.statements("s.ofx", raw.encode(), "xml", 10)
