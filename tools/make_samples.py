@@ -66,6 +66,9 @@ CASES = [
     ("payments-qif", "bank-no-categories", "35-qif-bank-download"),
     ("payments-qif", "card-dates-either-way", "36-qif-card-dates-either-way"),
     ("payments-qif", "european-decimal-comma", "37-qif-decimal-commas"),
+    ("payments-csv", "bank-download", "38-payments-bank-download"),
+    ("payments-csv", "actual-budget", "39-actual-budget-export"),
+    ("payments-csv", "actual-budget-account", "40-actual-budget-account-export"),
 ]
 
 

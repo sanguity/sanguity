@@ -60,6 +60,9 @@ what it skipped; those notes are listed below so you know they're expected.
 | 35-qif-bank-download | A bank's QIF download with no categories, its dates written 3/ 2'26: 8 transactions | The review offers the file as all care and the words clinic and pharmacy. With those words, 3 payments (2 paid, 1 refund) | — |
 | 36-qif-card-dates-either-way | A card's QIF download whose dates (04/01/2026 to 04/11/2026) could be month first or day first: 8 transactions | The review asks how dates such as 4/1/2026 read. With "1 April 2026, month first" and the words clinic and lab, 2 payments | — |
 | 37-qif-decimal-commas | A QIF with day-first dates (02.03.2026) and decimal commas (-1.234,56), with categories: 5 transactions | With Health ticked, 2 payments | 1 transfer left out |
+| 38-payments-bank-download | A bank's spreadsheet (CSV) download, Date, Description and Amount: 8 transactions, a card's and an account's number among the descriptions | Read whole first: 8 payments (6 paid, 2 refunds), each long number kept as its last four. Under Change, with Every row is care unticked and the words clinic, dental and pharmacy, 4 payments (3 paid, 1 refund) | — |
+| 39-actual-budget-export | An Actual Budget export (CSV) of every account, with categories and a transfer: 8 transactions | Read whole first: 8 payments. Under Change, the review offers 5 categories; with Medical and Pharmacy ticked, 3 payments (2 paid, 1 refund), the HSA card's number kept as its last four | — |
+| 40-actual-budget-account-export | An Actual Budget export (CSV) of one account's view, with a split | Read whole first: the split's two parts and 2 other payments, 4 in all; under Change, its 4 categories | 1 with an amount of zero (the split's own row) left out |
 
 "Records" are the Timeline's entries (visits, results, procedures and so on). "Lab series" are the tests in **Labs**.
 
