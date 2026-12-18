@@ -942,9 +942,9 @@ class QifReading(unittest.TestCase):
 
     def test_dates_shaped(self):
         self.assertEqual([self.q._date(s) for s in ("3/ 2'26", " 1/ 2' 7", "12/21'2020", "02.03'26", "03/02/2026", "2026-03-02",
-                                                    "25 December 2006", "3/2'206", "3-2'26")],
+                                                    "25 December 2006", "3/2'206", "3-2'26", "3/2'0026")],
                          ["3/2/2026", "1/2/2007", "12/21/2020", "02.03.2026", "03/02/2026", "2026-03-02", "25 December 2006",
-                          "3/2'206", "3-2-2026"])
+                          "3/2'206", "3-2-2026", "3/2/0026"])
 
     def test_dates_read_by_their_file(self):
         d = self.q._dates
@@ -963,6 +963,11 @@ class QifReading(unittest.TestCase):
                          [("2026-03-02", "read"), ("2026-03-13", "read"), ("1999-03-02", "read"), ("2026-03-02", "read"), ("2006-12-25", "read")])
         self.assertEqual(d(["\u0663/\u0662/\u0662\u0660\u0662\u0666", "3/2/2026 12:00", "", "tomorrow", "3/2'206"]), [(None, "bad")] * 5)
         self.assertEqual(d(["0000-03-02"]), [(None, "bad")], "a year 0000 is no date, and is warned as one")
+        self.assertEqual(d(["4/1/0026", "4/1/0000", "0026-03-02", "00260302", "25 December 0026", "3/2'0026", "2/3/2026"]),
+                         [(None, "bad")] * 6 + [(None, "either")],
+                         "a year written below 1000 is no year: never 2026 or 2000 by the pivot, never asked about, and the rest still asked")
+        self.assertEqual(d(["13/1/0999"]), [(None, "bad")])
+        self.assertEqual(d(["13/1/1000", "1000-01-02"]), [("1000-01-13", "read"), ("1000-01-02", "read")])
 
     def test_a_zero_day_or_month_is_no_day_in_either_order(self):
         """0/5/2026 is on no calendar whichever number is the day: it is noted as such (says_impossible_dates), never

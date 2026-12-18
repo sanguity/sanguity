@@ -30,7 +30,8 @@ a numeric date's first two numbers is the day is settled per file by what the fi
 csv_labs._date_order). When nothing in a file settles it (every such date has both numbers 12 or under), the first read
 asks how a sample reads ("Dates such as 4/1/2026 mean"), and a row whose date could be read either way is never
 guessed: read with no answer, it is left out, and the warnings say how many, where, and where to answer. Dotted dates
-are asked too. A two-digit year after a slash is read as csv_labs reads one (00-69 in the 2000s).
+are asked too. A two-digit year after a slash is read as csv_labs reads one (00-69 in the 2000s); a year written
+below 1000 ("4/1/0026") is no date, never read as 2026.
 
 Rows: a transfer (an L of "[Account]", or a split whose every part is one) is counted as a transfer and nothing else of
 it is read. A row whose date or amount can't be read, or is too large, is said in the warnings by its file and its
@@ -98,6 +99,7 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
           "December")
 # a date with an apostrophe before its year, as Quicken writes one ("3/2'26", "12/21'2020"), once its padding is out
 _APOSTROPHE = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})'([0-9]{1,2}|[0-9]{4})")
+_LOW_YEAR = re.compile(r"(?<![0-9])0[0-9]{3}(?![0-9])")   # a year written with four digits, below 1000 ("0026", "0000")
 # a run of 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between them
 _LONG = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
 _NUMBER = re.compile(r"\d(?:[ -]?\d){8,}")   # 9 or more digits in a payee or memo: an account, card or other number
@@ -251,7 +253,7 @@ def _date(text):
     if not m:
         return s
     year = int(m[4]) if len(m[4]) == 4 else 2000 + int(m[4])
-    return f"{m[1]}{m[2]}{m[3]}{m[2]}{year}"
+    return f"{m[1]}{m[2]}{m[3]}{m[2]}{year:04d}"
 
 
 def _dates(values, answer=None):
@@ -264,6 +266,11 @@ def _dates(values, answer=None):
     for s in shaped:
         p = _csv._date_parts(s)
         if not p or p[2]:
+            out.append((None, "bad"))
+            continue
+        # a year written below 1000 is none: never 2026 or 2000 by the pivot ("4/1/0026", "4/1/0000"), never asked about
+        y = p[1][0] if p[0] == "ymd" else p[1][2]
+        if not 1000 <= y < 10000 or _LOW_YEAR.search(s):
             out.append((None, "bad"))
             continue
         how = "read"
@@ -283,9 +290,6 @@ def _dates(values, answer=None):
                 d, mo = (a, b) if answer == DAY_FIRST else (b, a)
             else:
                 d, mo = (a, b) if order[sep] else (b, a)
-        if not 0 < y < 10000:
-            out.append((None, "bad"))
-            continue
         day = ymd(f"{y:04d}-{mo:02d}-{d:02d}")
         out.append((day, how) if day else (None, "gone"))
     return out
