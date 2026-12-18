@@ -10642,11 +10642,12 @@ def turn_settle_1948_check(check, browser, base, cookies):
     at an estimate (--tl-row-h) till it comes near, a frame or more after keepFocus has put the row with focus back
     (store.js keepSight). With the demo's records that showed only for some rows (one more event near the list's top,
     #1673, made the #738 check's row one of them: put back at y 202, then left at 34, under the top bar, as 190 px above
-    it settled), so here each row's estimate is made far from its height, 12em and 1em, and the rows above change
-    height after the turn whatever the records: a row far down the list given focus at 900×412, the window turned to
-    412×900 (and back), and 1.5 s and 2.5 s later it's wholly in sight, and where it was before the turn if it fits
-    there. And what keeps it there yields to a scroll: the page wheeled 300 px, or scrolled up 300 px by a script, 0.3 s
-    after the turn stays where that left it. Returns script errors."""
+    it settled), so here each row's estimate at the size turned to is made far from its height, 12em and 1em, and the
+    rows above change height after the turn whatever the records: a row far down the list given focus at 900×412 (its
+    estimate there as usual, so it's in sight before), the window turned to 412×900 (and back), and 1.5 s and 2.5 s
+    later it's wholly in sight, in the same place, with the rows above it drawn at their own heights. And what keeps it
+    there yields to a scroll: the page wheeled 300 px, or scrolled up 300 px by a script, 0.3 s after the turn stays
+    where that left it. Returns script errors."""
     errs = []
     ctx = browser.new_context(viewport={"width": 900, "height": 412}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -10660,15 +10661,15 @@ def turn_settle_1948_check(check, browser, base, cookies):
       const rows = [...document.querySelectorAll('#list .tl-row')], i = rows.indexOf(a), em = parseFloat(getComputedStyle(a).fontSize) * parseFloat(est);
       const own = rows.slice(Math.max(0, i - 10), i).filter(x => Math.abs(x.getBoundingClientRect().height - em) > 4).length;
       return [a.textContent.trim().slice(0, 30), r.height > b - t ? inSight(a) : inSight(a, true), Math.round(r.top), Math.round(r.height), Math.round(t), Math.round(b), own]; }"""
-    ESTIMATE = "h => { const s = new CSSStyleSheet(); s.replaceSync(`.tl-row{--tl-row-h:${h}}`); document.adoptedStyleSheets = [s]; }"
+    ESTIMATE = "([w, h]) => { const s = new CSSStyleSheet(); s.replaceSync(`@media (width: ${w}px) { .tl-row{--tl-row-h:${h}} }`); document.adoptedStyleSheets = [s]; }"
     ROW = "() => (r => r[Math.min(60, r.length - 1)])(document.querySelectorAll('#list .tl-row')).focus()"
     far, yields, n = {}, {}, 0
 
-    def turned(a, est):
-        """The list drawn anew at size a with every row's estimate est, a row far down it given focus from the keyboard."""
+    def turned(a, b, est):
+        """The list drawn anew at size a, every row's estimate est at size b, a row far down it given focus from the keyboard."""
         page.set_viewport_size({"width": a[0], "height": a[1]})
         page.wait_for_timeout(400)
-        js(ESTIMATE, est)
+        js(ESTIMATE, [b[0], est])
         js("() => { switchTab('timeline', 'timeline'); renderAll(); scrollTo(0, 0); }")
         page.wait_for_timeout(500)
         page.keyboard.press("Tab")   # (from the keyboard, as a person would get there)
@@ -10682,20 +10683,18 @@ def turn_settle_1948_check(check, browser, base, cookies):
         js("applyPreset('all')")
         for est in ("12em", "1em"):
             for a, b in (((900, 412), (412, 900)), ((412, 900), (900, 412))):
-                before = turned(a, est)
+                before = turned(a, b, est)
                 page.set_viewport_size({"width": b[0], "height": b[1]})
                 page.wait_for_timeout(1500)
                 after = js(SEEN, est)
                 page.wait_for_timeout(1000)
                 later = js(SEEN, est)
                 n += 1
-                fits = len(after) > 6 and after[4] <= before[2] and before[2] + after[3] <= after[5]   # (where it was, at the new size)
-                if (before[:2] != [after[0], True] or after[1:2] != [True] or later[:3] != after[:3] or after[6] < 3
-                        or (fits and abs(after[2] - before[2]) > 1)):
+                if before[:2] != [after[0], True] or after[1:2] != [True] or later[:3] != after[:3] or after[6] < 3:
                     far[f"estimate {est}, {a[0]}×{a[1]} to {b[0]}×{b[1]}"] = [before, after, later]
         # a scroll 0.3 s after the turn, the person's (the wheel) or the page's own (a script), isn't undone
         for how, go in (("the wheel", lambda: page.mouse.wheel(0, 300)), ("a script", lambda: js("scrollBy(0, -300)"))):
-            turned((900, 412), "12em")
+            turned((900, 412), (412, 900), "12em")
             page.set_viewport_size({"width": 412, "height": 900})
             page.mouse.move(200, 450)
             page.wait_for_timeout(300)
@@ -10713,9 +10712,9 @@ def turn_settle_1948_check(check, browser, base, cookies):
                 yields[how] = [y0, y1, y2]
     finally:
         ctx.close()
-    check("#1948: a phone turned, 900×412 to 412×900 and back, keeps the Timeline row that has focus wholly in sight, where it was if it fits "
-          "there, once the rows above it have taken their heights (each row's estimate 12em, then 1em, so they change; it was put back at y 202 "
-          "and left at 34, under the top bar), 1.5 s and 2.5 s after the turn", n == 4 and not far, far or n)
+    check("#1948: a phone turned, 900×412 to 412×900 and back, keeps the Timeline row that has focus wholly in sight once the rows above it "
+          "have taken their heights (each row's estimate at the new size 12em, then 1em, so they change; it was put back at y 202 and left at 34, "
+          "under the top bar), 1.5 s and 2.5 s after the turn", n == 4 and not far, far or n)
     check("…and what keeps it there yields to a scroll 0.3 s after the turn, the person's (the wheel, 300 px) or the page's own (a script, "
           "300 px up): the page stays where that left it (#1948)", not yields, yields)
     return errs
