@@ -7,6 +7,8 @@ groups:
     description: Configure Network for Sanguity
   - name: Storage Configuration
     description: Configure Storage for Sanguity
+  - name: Labels Configuration
+    description: Configure Labels for Sanguity
   - name: Resources Configuration
     description: Configure Resources for Sanguity
 questions:
@@ -26,26 +28,6 @@ questions:
     schema:
       type: dict
       attrs:
-        - variable: public_origins
-          label: Public Origins (legacy)
-          description: 'Legacy: copied into Settings on first start; you can clear it afterwards. The public addresses are set on Settings → Install → General → Host (#1158).'
-          schema:
-            type: string
-            default: ''
-        - variable: cookie_secure
-          label: Secure Cookie (legacy)
-          description: 'Legacy: copied into Settings on first start; you can clear it afterwards. The Secure cookie is chosen on Settings → Install → Accounts and sign-in → Sign-in rules (#1158).'
-          schema:
-            type: string
-            default: auto
-            required: true
-            enum:
-              - value: auto
-                description: Auto
-              - value: '1'
-                description: Always
-              - value: '0'
-                description: Never
         - variable: additional_envs
           label: Additional Environment Variables
           description: 'Optional. The server''s settings are changed in the app (Settings → Install) and kept in its data, not here: one given here is taken in once and ignored after. Only the sign-in provider (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET...) and the notification token (NOTIFY_TOKEN) may be kept here on purpose, and then win (see .env.example in the repository).'
@@ -124,7 +106,7 @@ questions:
                 label: Port Number
                 schema:
                   type: int
-                  default: 8730
+                  default: 30681
                   min: 1
                   max: 65535
                   required: true
@@ -175,7 +157,7 @@ questions:
                 label: Port Number
                 schema:
                   type: int
-                  default: 8731
+                  default: 30682
                   min: 1
                   max: 65535
                   required: true
@@ -226,7 +208,7 @@ questions:
                 label: Port Number
                 schema:
                   type: int
-                  default: 8443
+                  default: 30683
                   min: 1
                   max: 65535
                   required: true
@@ -248,6 +230,98 @@ questions:
                         required: true
                         $ref:
                           - definitions/node_bind_ip
+        - variable: networks
+          label: Networks
+          description: The docker networks to join
+          schema:
+            type: list
+            default: []
+            items:
+              - variable: network
+                label: Network
+                schema:
+                  type: dict
+                  attrs:
+                    - variable: name
+                      label: Name
+                      description: |
+                        The name of the network to join.</br>
+                        The network must already exist.
+                      schema:
+                        type: string
+                        default: ""
+                        required: true
+                    - variable: containers
+                      label: Containers
+                      description: The containers to add to this network.
+                      schema:
+                        type: list
+                        items:
+                          - variable: container
+                            label: Container
+                            schema:
+                              type: dict
+                              attrs:
+                                - variable: name
+                                  label: Container Name
+                                  schema:
+                                    type: string
+                                    required: true
+                                    enum:
+                                      - value: app
+                                        description: app
+                                      - value: web
+                                        description: web
+                                      - value: receiver
+                                        description: receiver
+                                - variable: config
+                                  label: Container Network Configuration
+                                  schema:
+                                    type: dict
+                                    attrs:
+                                      - variable: aliases
+                                        label: Aliases (Optional)
+                                        description: The network aliases to use for this container on this network.
+                                        schema:
+                                          type: list
+                                          default: []
+                                          items:
+                                            - variable: alias
+                                              label: Alias
+                                              schema:
+                                                type: string
+                                      - variable: interface_name
+                                        label: Interface Name (Optional)
+                                        description: The network interface name to use for this network
+                                        schema:
+                                          type: string
+                                      - variable: mac_address
+                                        label: MAC Address (Optional)
+                                        description: The MAC address to use for this network interface.
+                                        schema:
+                                          type: string
+                                      - variable: ipv4_address
+                                        label: IPv4 Address (Optional)
+                                        description: The IPv4 address to use for this network interface.
+                                        schema:
+                                          type: string
+                                      - variable: ipv6_address
+                                        label: IPv6 Address (Optional)
+                                        description: The IPv6 address to use for this network interface.
+                                        schema:
+                                          type: string
+                                      - variable: gw_priority
+                                        label: Gateway Priority (Optional)
+                                        description: Indicates the priority of the gateway for this network interface.
+                                        schema:
+                                          type: int
+                                          "null": true
+                                      - variable: priority
+                                        label: Priority (Optional)
+                                        description: Indicates in which order Compose connects the service’s containers to its networks.
+                                        schema:
+                                          type: int
+                                          "null": true
   - variable: storage
     label: ''
     group: Storage Configuration
@@ -908,6 +982,46 @@ questions:
                                   - '='
                                   - true
                               attrs: []
+  - variable: labels
+    label: ""
+    group: Labels Configuration
+    schema:
+      type: list
+      default: []
+      items:
+        - variable: label
+          label: Label
+          schema:
+            type: dict
+            attrs:
+              - variable: key
+                label: Key
+                schema:
+                  type: string
+                  required: true
+              - variable: value
+                label: Value
+                schema:
+                  type: string
+                  required: true
+              - variable: containers
+                label: Containers
+                description: Containers where the label should be applied
+                schema:
+                  type: list
+                  items:
+                    - variable: container
+                      label: Container
+                      schema:
+                        type: string
+                        required: true
+                        enum:
+                          - value: app
+                            description: app
+                          - value: web
+                            description: web
+                          - value: receiver
+                            description: receiver
   - variable: resources
     label: ''
     group: Resources Configuration

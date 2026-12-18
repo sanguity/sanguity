@@ -315,6 +315,14 @@ class TrueNASLibrary(unittest.TestCase):
         self.assertIn("library 2.3.23 is there", failed[0])
 
 
+def attr(node, *names):
+    """The question under node at names: each a dict's attr or a list's item, by its variable."""
+    for n in names:
+        s = node["schema"]
+        node = next(c for c in (s.get("attrs") or s.get("items")) if c["variable"] == n)
+    return node
+
+
 class TrueNASCatalog(unittest.TestCase):
     """(#1758) The TrueNAS app as its catalog's CONTRIBUTIONS.md and scripts (generate_metadata.py, port_validation.py,
     at the commit check.yml pins) want it, as far as its files show: the repo's own passes, each mistake fails alone."""
@@ -350,6 +358,26 @@ class TrueNASCatalog(unittest.TestCase):
         self.assertEqual(self.failed(), [])
 
     def test_each_mistake_fails_alone(self):
+        def q(p, v):
+            return next(x for x in p["questions"]["questions"] if x["variable"] == v)
+
+        def default(var, value):
+            def f(p):
+                attr(q(p, "network"), var, "port_number")["schema"]["default"] = value
+            return f
+
+        def enum(question, *names, drop=None, add=None):
+            def f(p):
+                e = attr(q(p, question), *names)["schema"]["enum"]
+                e[:] = [x for x in e if x["value"] != drop] + ([{"value": add, "description": add}] if add else [])
+            return f
+
+        def template(old, new):
+            def f(p):
+                self.assertIn(old, p["template"])
+                p.update(template=p["template"].replace(old, new))
+            return f
+
         def both(**kw):   # app.yaml and item.yaml changed alike
             def f(p):
                 p["app"].update(kw)
@@ -364,6 +392,26 @@ class TrueNASCatalog(unittest.TestCase):
             ("media host or this repository's", both(screenshots=[])),
             ("first steps", lambda p: p.update(template=re.sub(r"{% do tpl\.notes\.add_info\(.*\) %}\n", "", p["template"]))),
             ("first steps", lambda p: p.update(template=p["template"] + '{% do tpl.notes.add_info("x") %}\n')),
+            ("Labels Configuration", lambda p: p["questions"].update(
+                groups=[g for g in p["questions"]["groups"] if g["name"] != "Labels Configuration"])),
+            ("Labels Configuration", lambda p: q(p, "labels").update(group="Resources Configuration")),
+            ("container lists", enum("labels", "label", "containers", "container", drop="receiver")),
+            ("container lists", enum("labels", "label", "containers", "container", add="permissions")),
+            ("container lists", enum("network", "networks", "network", "containers", "container", "name", add="setup")),
+            ("container lists", lambda p: q(p, "network")["schema"]["attrs"].remove(attr(q(p, "network"), "networks"))),
+            ("no legacy question", lambda p: q(p, "sanguity")["schema"]["attrs"].append(
+                {"variable": "cookie_secure", "label": "x", "schema": {"type": "string", "default": "auto"}})),
+            ("30000-40000", default("web_port", 29999)),
+            ("30000-40000", default("https_port", 40001)),
+            ("30000-40000", default("receiver_port", 30681)),   # the web port's
+            ("ports other than the defaults",
+             lambda p: p["tvs"]["changed-values.yaml"]["network"]["receiver_port"].update(port_number=30682)),
+            ("setup_as_helper", template('{% do setup.setup_as_helper(profile="") %}',
+                                         '{% do setup.restart.set_policy("on-failure", 1) %}')),
+            ("setup_as_helper", template('{% do setup.setup_as_helper(profile="") %}\n',
+                                         '{% do setup.setup_as_helper(profile="") %}\n{% do setup.healthcheck.disable() %}\n')),
+            ("internal network", template("{% do web.add_network(net) %}\n", "")),
+            ("internal network", template('{% set net = tpl.networks.create_internal("net") %}', '{% set net = "bridge" %}')),
         ]
         for said, change in cases:
             with self.subTest(said):

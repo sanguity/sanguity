@@ -6,8 +6,6 @@ resources:
 TZ: Etc/UTC
 
 sanguity:
-  public_origins: "https://health.example.test"
-  cookie_secure: "1"
   additional_envs: []
 
 network:
@@ -65,3 +63,11 @@ storage:
       dataset_name: config
       create_host_path: true
   additional_storage: []
+
+labels:
+  - key: sanguity.test
+    value: "1"
+    containers:
+      - app
+      - web
+      - receiver

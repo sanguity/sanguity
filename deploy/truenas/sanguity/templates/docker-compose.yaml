@@ -1,5 +1,8 @@
 {% set tpl = ix_lib.base.render.Render(values) %}
 
+{# (#1758) the app's own network: app, web and receiver share it (web passes /api/ to the app); setup joins none #}
+{% set net = tpl.networks.create_internal("net") %}
+
 {# The same four services and mounts as the repo's compose.release.yaml, on the released image #}
 {% set perm_container = tpl.deps.perms(values.consts.perms_container_name) %}
 {% set perms_config = {"uid": values.run_as.user, "gid": values.run_as.group, "mode": "check"} %}
@@ -16,11 +19,12 @@
    permissions container hands it to the run-as user #}
 {% set web_dir = {"type": "volume", "volume_config": {"volume_name": "web", "auto_permissions": true}} %}
 
-{# setup: one-shot. Secrets and folders, then the built data (your exports via sources.json; a fresh install starts empty) #}
+{# setup: one-shot. Secrets and folders, then the built data (your exports via sources.json; a fresh install starts empty).
+   (#1758) The library's one-shot helper: restarted on failure once, no health check, no devices, no network (it
+   reaches nothing). Its profile "" keeps the app's Resources limits (the helper's "low" is 512 MB) #}
 {% set setup = tpl.add_container(values.consts.setup_container_name, "image") %}
+{% do setup.setup_as_helper(profile="") %}
 {% do setup.set_user(values.run_as.user, values.run_as.group) %}
-{% do setup.restart.set_policy("on-failure", 1) %}
-{% do setup.healthcheck.disable() %}
 {% do setup.set_read_only(true) %}
 {% do setup.set_command(["python3", "-I", "/app/docker/setup.py"]) %}
 {% do setup.environment.add_env("SANGUITY_KEY_FILE", "%s/data_key" | format(values.consts.key_path)) %}
@@ -35,19 +39,12 @@
 {# app: accounts, sessions, profiles and roles; the only way to reach records and documents. No published port #}
 {% set app = tpl.add_container(values.consts.app_container_name, "image") %}
 {% do app.set_user(values.run_as.user, values.run_as.group) %}
+{% do app.add_network(net) %}
 {% do app.set_read_only(true) %}
 {% do app.set_command(["python3", "-m", "server"]) %}
 {% do app.depends.add_dependency(values.consts.setup_container_name, "service_completed_successfully") %}
 {% do app.healthcheck.set_custom_test(["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/healthz',timeout=3)"]) %}
-{# (#1158) the server's settings are the app's, kept in its data (Settings → Install): only the container's own here,
-   and for this release the two legacy fields, passed only when filled, so an upgraded app carries them into the
-   one-time import (copied into Settings on first start; they can be cleared afterwards) #}
-{% if values.sanguity.cookie_secure not in ["", "auto"] %}
-  {% do app.environment.add_env("COOKIE_SECURE", values.sanguity.cookie_secure) %}
-{% endif %}
-{% if values.sanguity.public_origins %}
-  {% do app.environment.add_env("PUBLIC_ORIGINS", values.sanguity.public_origins) %}
-{% endif %}
+{# (#1158) the server's settings are the app's, kept in its data (Settings → Install): only the container's own here #}
 {# how it's deployed, named on Settings → Install → About (#1004) #}
 {% do app.environment.add_env("SANGUITY_DEPLOYMENT", "truenas") %}
 {# the receiver's published port, for the phone upload address (#1007): the app can't see what's published #}
@@ -72,6 +69,7 @@
 {# web: nginx from the same image, serving the pages and passing /api/ to the app #}
 {% set web = tpl.add_container(values.consts.web_container_name, "image") %}
 {% do web.set_user(values.run_as.user, values.run_as.group) %}
+{% do web.add_network(net) %}
 {% do web.set_read_only(true) %}
 {# nginx under the URL base the app runs with (#1159): docker/web.py reads it from the file the app writes #}
 {% do web.set_command(["python3", "-I", "/app/docker/web.py"]) %}
@@ -84,6 +82,7 @@
 {# receiver: the phone app posts watch and scale data here #}
 {% set receiver = tpl.add_container(values.consts.receiver_container_name, "image") %}
 {% do receiver.set_user(values.run_as.user, values.run_as.group) %}
+{% do receiver.add_network(net) %}
 {% do receiver.set_read_only(true) %}
 {% do receiver.set_command(["python3", "-I", "/app/receiver.py"]) %}
 {% do receiver.depends.add_dependency(values.consts.setup_container_name, "service_completed_successfully") %}

@@ -119,8 +119,9 @@ with open(os.path.join(ROOT, "server", "server_settings.py"), encoding="utf-8") 
 TEMPLATE_ENV = set(CONFIG.CONTAINER) | {"TZ", "PYTHONDONTWRITEBYTECODE"}
 MANAGED = set(CONFIG.MANAGED) | {n + "_FILE" for n in CONFIG.MANAGED}
 NOT_PASSED = ((SETTINGS - set(CONFIG.CONTAINER)) | RESTART | MANAGED) - {"TZ"}
-# (#1158) for this release, TrueNAS's and Unraid's old fields stay, as legacy, passed only when filled in: an upgraded
-# app carries them into the one-time import (copied into Settings on first start; cleared afterwards)
+# (#1158) for this release, Unraid's old fields stay, as legacy, passed only when filled in: an upgraded app carries
+# them into the one-time import (copied into Settings on first start; cleared afterwards). (#1758) The TrueNAS app has
+# none: no install of it has them to carry
 LEGACY = {"PUBLIC_ORIGINS", "COOKIE_SECURE"}
 
 
@@ -286,8 +287,9 @@ def container_only(label, services, extra=()):
     for name, svc in services.items():
         env = env_of(svc)
         if extra is None:   # (TrueNAS rendered: its library adds variables of its own) none of the server's settings
-            check(f"{label}: {name} gets none of the server's settings but the legacy fields (#1158)", not set(env) & NOT_PASSED - LEGACY,
-                  sorted(set(env) & NOT_PASSED - LEGACY))
+            # owner OK 2026-12-18 (#1758 Q4): was "... but the legacy fields", LEGACY allowed; the TrueNAS app has none now
+            check(f"{label}: {name} gets none of the server's settings (#1158)", not set(env) & NOT_PASSED,
+                  sorted(set(env) & NOT_PASSED))
             continue
         check(f"{label}: {name} gets only the container's own variables (#1158)", set(env) <= TEMPLATE_ENV | set(extra),
               sorted(set(env) - TEMPLATE_ENV - set(extra)))
@@ -651,6 +653,21 @@ def truenas_library(app, lib_dir):
     return lib if os.path.isdir(lib) else None
 
 
+def _attrs(question):
+    """A dict question's attrs ([] for anything else)."""
+    schema = (question or {}).get("schema") if isinstance(question, dict) else None
+    return [a for a in (schema or {}).get("attrs") or [] if isinstance(a, dict)]
+
+
+def _enum(question, *names):
+    """The values of the enum at names under question (each a dict's attr or a list's item, by variable), or None."""
+    node = question
+    for name in names:
+        schema = (node or {}).get("schema") or {}
+        node = next((c for c in schema.get("attrs") or schema.get("items") or [] if c.get("variable") == name), None)
+    return {e.get("value") for e in (node.get("schema") or {}).get("enum") or []} if node else None
+
+
 def truenas_conventions(app, item, questions, template, test_values):
     """(#1758) What TrueNAS's catalog asks of an app (CONTRIBUTIONS.md, generate_metadata.py, port_validation.py), as far
     as its files show it; check.yml's templates job runs their scripts on it too."""
@@ -665,6 +682,32 @@ def truenas_conventions(app, item, questions, template, test_values):
           len(pictures) > 1 and not off, off)
     check("truenas: the app's notes give the first steps (one tpl.notes.add_info) (#1758)",
           len(re.findall(r"\btpl\.notes\.add_info\(", template)) == 1)
+    qs = {q.get("variable"): q for q in questions.get("questions") or []}
+    groups = [g.get("name") for g in questions.get("groups") or []]
+    check("truenas: a Labels Configuration group, holding the labels question (#1758)",
+          "Labels Configuration" in groups and (qs.get("labels") or {}).get("group") == "Labels Configuration", groups)
+    labels = _enum(qs.get("labels"), "label", "containers", "container")
+    nets = _enum(qs.get("network"), "networks", "network", "containers", "container", "name")
+    check("truenas: the labels' and networks' container lists are app, web and receiver (#1758)",
+          labels == TRUENAS_SERVICES and nets == TRUENAS_SERVICES, (labels, nets))
+    asked = {a.get("variable") for a in _attrs(qs.get("sanguity"))} & set(TRUENAS_LEGACY)
+    check("truenas: no legacy question (Public Origins, Secure Cookie) (#1758)", not asked, sorted(asked))
+    ports = {a.get("variable"): next((b["schema"].get("default") for b in _attrs(a) if b.get("variable") == "port_number"), None)
+             for a in _attrs(qs.get("network")) if str(a.get("variable")).endswith("_port")}
+    check("truenas: each default port is in 30000-40000, and its own (port_validation.py; #1758)",
+          {"web_port", "receiver_port", "https_port"} <= set(ports) and all(p in TRUENAS_PORTS for p in ports.values())
+          and len(set(ports.values())) == len(ports), ports)
+    for t, tv in sorted(test_values.items()):
+        used = {((tv.get("network") or {}).get(k) or {}).get("port_number") for k in ports} & set(ports.values())
+        check(f"truenas: {t} uses ports other than the defaults (CONTRIBUTIONS.md; #1758)", not used, sorted(used))
+    check("truenas: setup is the library's one-shot helper (setup_as_helper), with no restart policy or health check set by "
+          "hand (#1758)", "setup.setup_as_helper(" in template
+          and not re.search(r"\bsetup\.(?:restart\.set_policy|healthcheck\.disable)\(", template))
+    net = re.search(r'{%\s*set\s+(\w+)\s*=\s*tpl\.networks\.create_internal\("[\w-]+"\)\s*%}', template)
+    joined = {c for c in TRUENAS_SERVICES
+              if net and re.search(r"{%\s*do\s+" + c + r"\.add_network\(" + net.group(1) + r"\)\s*%}", template)}
+    check("truenas: app, web and receiver join the app's internal network (create_internal) (#1758)",
+          joined == TRUENAS_SERVICES, sorted(joined))
 
 
 def truenas(want, lib_dir):
@@ -699,23 +742,17 @@ def truenas(want, lib_dir):
     truenas_conventions(app, files.get("item.yaml", {}), files["questions.yaml"], template, tvs)
     need = set(re.findall(r"values\.storage\.(\w+)", template))
     check("truenas: questions.yaml asks for every storage the template mounts", need <= have, sorted(need - have))
-    given = sorted(set(re.findall(r'add_env\("(\w+)"', template)) - TEMPLATE_ENV - LEGACY)   # (#1158) the container's own only
-    check("truenas: the template passes only the container's own variables, and the legacy fields (#1158)", not given, given)
-    depth, plain = 0, []   # a legacy field's add_env outside any {% if %}: passed with its default
-    for line in template.splitlines():
-        depth += len(re.findall(r"{%-?\s*(?:if|for)\b", line)) - len(re.findall(r"{%-?\s*end(?:if|for)\b", line))
-        plain += [k for k in re.findall(r'add_env\("(\w+)"', line) if k in LEGACY and depth <= 0]
-    check("truenas: a legacy field is passed only when filled in (each add_env inside an if)", not plain, plain)
+    # owner OK 2026-12-18 (#1758 Q4): the legacy fields' allowance and its two checks (passed only when filled in; say
+    # so, empty by default) went with the questions: truenas_conventions checks there's no legacy question
+    given = sorted(set(re.findall(r'add_env\("(\w+)"', template)) - TEMPLATE_ENV)   # (#1158) the container's own only
+    check("truenas: the template passes only the container's own variables (#1158)", not given, given)
     sanguity = next(q for q in files["questions.yaml"]["questions"] if q["variable"] == "sanguity")
     defaults = {a["variable"]: a["schema"].get("default") for a in sanguity["schema"]["attrs"]}
-    legacy = {a["variable"]: a for a in sanguity["schema"]["attrs"] if a["variable"] in ("public_origins", "cookie_secure")}
-    check("truenas: the legacy fields say so, and are empty (auto) by default (#1158)",
-          len(legacy) == 2 and all("Legacy:" in a.get("description", "") for a in legacy.values())
-          and defaults.get("public_origins") == "" and defaults.get("cookie_secure") == "auto", sorted(legacy))
     net = next(q for q in files["questions.yaml"]["questions"] if q["variable"] == "network")
     https = next((a for a in net["schema"]["attrs"] if a["variable"] == "https_port"), None)
     hd = {a["variable"]: a["schema"].get("default") for a in https["schema"]["attrs"]} if https else {}
-    check("truenas: a built-in HTTPS port field, not published by default (#1159)", hd.get("bind_mode") == "" and hd.get("port_number") == 8443, hd)
+    # owner OK 2026-12-18 (#1758 Q4): was also port_number 8443; the default is the catalog's now (truenas_conventions)
+    check("truenas: a built-in HTTPS port field, not published by default (#1159)", hd.get("bind_mode") == "", hd)
     tpl = open(os.path.join(app_dir, "templates", "docker-compose.yaml"), encoding="utf-8").read()
     check("truenas: the app publishes 8443 from that field", 'app.add_port(values.network.https_port, {"container_port": 8443})' in tpl)
     check("truenas: Additional Environment Variables is empty by default", defaults.get("additional_envs") == [],
@@ -937,7 +974,7 @@ def restart_policies():
                   services[svc].get("restart"))
     template = open(os.path.join(HERE, "truenas", "sanguity", "templates", "docker-compose.yaml"), encoding="utf-8").read()
     policies = re.findall(r"{%\s*do\s+(\w+)\.restart\.set_policy\(\"([\w-]+)\"", template)
-    # (the app library's containers restart unless stopped unless set otherwise: only setup's is)
+    # (the app library's containers restart unless stopped unless set otherwise; setup's on-failure is setup_as_helper's, #1758)
     check("truenas: only setup has a restart policy of its own; the rest restart unless stopped (#1121)",
           all(c == "setup" or p == "unless-stopped" for c, p in policies), policies)
     root = ET.parse(os.path.join(HERE, "unraid", "sanguity.xml")).getroot()
