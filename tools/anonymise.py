@@ -2733,7 +2733,8 @@ QIF_KINDS = {"checking", "chequing", "savings", "saving", "card", "credit", "deb
              "brokerage", "loan", "mortgage", "line", "current", "giro", "cd"}
 QIF_TRANSACTIONS = {"bank", "cash", "ccard", "otha", "othl", "invst", "memorized"}   # the rest are lists
 QIF_DATE = re.compile(r"(\s*)([0-9]{1,2})([/.-])(\s*)([0-9]{1,2})(\s*)(['/.-])(\s*)([0-9]{1,4})(\s*)")
-QIF_PIECE = re.compile(r"\d{4,}|[^\W\d_][^\W\d_'’]*")   # a number (in any script) or a word of an account's name
+# a number (in any script, 4 digits or more, up to 3 other marks between them) or a word of an account's name
+QIF_PIECE = re.compile(r"\d(?:[\W_]{0,3}\d){3,}|[^\W\d_][^\W\d_'’]*")
 QIF_AMOUNT = re.compile(r"[-+$0-9.,' ]*")
 QIF_CHECK = re.compile(r"[A-Za-z]{0,12}")   # a check number's word for what it is (ATM, EFT, Print, Buy)
 
@@ -2755,8 +2756,8 @@ def _qif_section(line, kind):
 
 def qif_account(an, s):
     """An account's name: its words that say its kind (QIF_KINDS: Checking, Savings, Card, Visa, HSA...) kept, every
-    other word replaced as a place's, and every run of 4 digits or more made up as a statement payee's number is
-    (_ofx_number), the same in an "!Account" record and in a transfer's "[account]"."""
+    other word replaced as a place's, and every number of 4 digits or more, in groups or not ("12.34.56.789"), made up
+    as a statement payee's number is (_ofx_number), the same in an "!Account" record and in a transfer's "[account]"."""
     if an.collecting:
         for m in QIF_PIECE.finditer(s):
             w = m.group()

@@ -1658,6 +1658,27 @@ class Pieces(unittest.TestCase):
         self.assertEqual(Q.detect({"export.txt": out}), 0.98)
         self.assertEqual(Q.parse({"export.txt": out})["choices"]["total"], 2)
 
+    def test_qif_account_numbers_in_short_groups_are_made_up(self):
+        """(#1164, finance 5) An account's number written in groups shorter than four digits (dots, commas, spaces
+        between), in its "!Account" record or a transfer's "[account]", is one number all the same: made up whole."""
+        work = tempfile.mkdtemp(prefix="anonymise-qif-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "export.qif"), "w", encoding="utf-8", newline="") as f:
+            f.write("!Account\nNGiro 12.34.56.789\nTBank\n^\n!Type:Bank\n"
+                    "D3/20'26\nT-40.00\nPLAKESIDE CLINIC\nL[Acct 000,123,454,471]\n^\n"
+                    "D3/21'26\nT-10.00\nPLAKESIDE CLINIC\nL[HSA 12 34 56 78 90]\n^\n")
+        dst = os.path.join(work, "out")
+        rep = run(src, dst)
+        self.assertEqual((rep["left_out"], rep["unknown_format"]), ([], []))
+        out = os.path.join(dst, "export.qif")
+        with open(out, encoding="utf-8") as f:
+            copy = f.read()
+        for s in ("12.34.56.789", "56.789", "000,123,454,471", "454,471", "12 34 56 78 90", "78 90"):
+            self.assertNotIn(s, copy)
+        self.assertEqual(Q.detect({"export.qif": out}), 0.98)
+
     def test_ofx_payees_who_are_people_are_replaced_with_keep_organisations_too(self):
         """(#1164, review I1) A statement's payee who is a person, short or accented ("Zoë Ng", "BO LI", "JOHN Q
         SMITHERS"), is replaced as a person's name, with --keep-organisations too, in OFX 1 and 2, and so is one in a
