@@ -1009,10 +1009,13 @@ erDiagram
         int created
         int rotated "when the token was last replaced"
         int last_fetched
+        int internet "1: may be fetched through the sharing port (#1339)"
     }
 ```
 
-One row per profile and user (unique).
+One row per profile and user (unique). `internet` (schema version 69, SHR, #1339) is 1 for a feed that may be fetched
+through the sharing port; every feed made before that step is 0, so turning the port on shares none of them. A plain
+number, not encrypted.
 
 ## Share links
 
@@ -1023,7 +1026,8 @@ while the owner who made it is still an owner with an account that isn't disable
 `created_by` becomes `NULL` and the link stops. Once its maker isn't an owner, the link is revoked for good (#590):
 `revoked` is set with `revoked_name` left `NULL` (no one revoked it), listed as stopped with its maker. Every view is counted here and logged in the profile's activity
 (`link`, actor "share link", with the viewer's address). Revoked and expired links stay listed for 30 days, then
-are deleted.
+are deleted. `internet` (schema version 69, SHR, #1339) is 1 for a link that may be opened through the sharing port;
+every link made before that step is 0. A plain number, not encrypted; a restore keeps today's, with the rest of the row.
 
 ```mermaid
 erDiagram
@@ -1044,6 +1048,7 @@ erDiagram
         text revoked_name
         int views
         int last_viewed
+        int internet "1: may be opened through the sharing port (#1339)"
     }
 ```
 
