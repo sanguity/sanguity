@@ -32,6 +32,10 @@ way out, under a permit made here from what the install was told to contact:
         a text recognition language an admin downloads from the tesseract-ocr project's tessdata_fast: its host
         (raw.githubusercontent.com) only while an admin has turned that on (the install setting ocr.downloads), and
         contacted only when one presses Download. Account-level too.
+  offsite_jobs.permit(db, who=None, ip=None, actor=None)   (#156, offsite_jobs.py)
+        the off-site storage an admin set up (an S3-compatible bucket): its host alone (bucket.host with virtual-
+        host addressing), to send, list, check, bring back and delete copies and the key envelope; none while
+        off-site copies are off. http:// only when every address the name has is on the local network.
 
 Each contact is recorded before the request is sent, so an attempt that fails is listed too:
   - as a profile activity entry "outside" with {"host", "purpose"} (account-level when no profile is involved);
@@ -213,7 +217,10 @@ def view(db, s):
     languages = sorted(ocr_hosts()) if admin else []   # (#1129) tessdata_fast's, while downloads are on
     from . import updates
     newer = sorted(updates.hosts()) if admin else []   # (#1159) GitHub's releases, while an admin has the check on
-    allowed = sorted({h for x in sources for h in x["may_contact"]} | set(signin) | set(told) | set(languages) | set(newer))
+    from . import offsite_jobs
+    stored = sorted(offsite_jobs.hosts()) if admin else []   # (#156) the off-site storage, once an admin set it up
+    allowed = sorted({h for x in sources for h in x["may_contact"]} | set(signin) | set(told) | set(languages) | set(newer)
+                     | set(stored))
     pick = lambda *ps: [c for c in contacts if c["purpose"] in ps]
     return {"nothing_else": NOTHING_ELSE, "admin": admin, **({"switches": switches()} if admin else {}), "connected_sources": on, "may_contact": allowed, "sources": sources,
             "health_links": pick(LINK, LINK_FILE), "card_keys": pick(CARD_KEYS),
@@ -352,7 +359,9 @@ net.PROXY = proxy
 
 # ---------------------------------------------------------------- (#1167) the kinds' switches, the master switch, blocks
 
-UPDATES, PROBE = "Update check", "Reachability test"   # updates.PURPOSE; an admin's Test under Outside connections
+# updates.PURPOSE; an admin's Test under Outside connections; offsite_jobs.PURPOSE (#156: OFFSITE itself, so this module
+# needn't import offsite_jobs)
+UPDATES, PROBE, OFFSITE = "Update check", "Reachability test", "Off-site backups"
 ONE_CLICK = "One-click update"   # updater.PURPOSE (#1598): the Docker daemon's pull from ghcr.io, which the updater asks for
 # kind -> (its name, the install setting that switches it, what it's for, what stops while it's off)
 KINDS = {
@@ -372,6 +381,8 @@ KINDS = {
                   "tesseract-ocr project.", "Nothing is downloaded; a language file can still be imported."),
     "updates": ("Update check", "updates.check", "Sanguity's latest release, from GitHub, once a day.",
                 "Nobody is asked about new versions."),
+    "offsite": ("Off-site backups", "outside.offsite", "Copies of backups sent to the target an admin set up.",
+                "Nothing is sent or checked; copies already there are kept."),   # (#156)
 }
 
 
@@ -386,7 +397,7 @@ def kind_of(purpose):
         return "sources"
     return {LINK: "health_links", LINK_FILE: "health_links", CARD_KEYS: "health_links", "Sign-in provider": "sign_in",
             "Notification server": "notifications", DIRECTORY: "directory", "Text recognition language": "languages",
-            UPDATES: "updates", ONE_CLICK: "updates"}.get(purpose)
+            UPDATES: "updates", ONE_CLICK: "updates", OFFSITE: "offsite"}.get(purpose)
 
 
 def kind_on(kind):
@@ -575,10 +586,11 @@ def probe(db, s, host, ip=None):
 def schemes(db):
     """{host: "https" | "http"}: the scheme each listed host is reached with, from the addresses it was configured by
     (a connected source's issuer and the endpoints its discovery named, the sign-in provider's, the notification
-    server, the directory's lists, tessdata, GitHub's releases). A host reached both ways is https's. Its port is in
-    the host where it isn't the scheme's own (net.host_of), so the test reaches the port the feature does."""
-    from . import notify, oidc, ocr, updates
-    urls = [notify.url(), ocr.DOWNLOAD, updates.RELEASES]
+    server, the directory's lists, tessdata, GitHub's releases, the off-site storage, #156). A host reached both ways is
+    https's. Its port is in the host where it isn't the scheme's own (net.host_of), so the test reaches the port the
+    feature does."""
+    from . import notify, oidc, ocr, offsite_jobs, updates
+    urls = [notify.url(), ocr.DOWNLOAD, updates.RELEASES, offsite_jobs.url()]
     from .directory import build
     urls += [x["url"] for x in build.SOURCES.values() if x["url"]]
     for r in db.execute("SELECT issuer, discovery FROM smart_clients"):

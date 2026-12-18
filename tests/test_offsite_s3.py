@@ -572,6 +572,15 @@ class Gateway(WithFake):
                 call()
         self.assertEqual((self.fake.requests, t.contacts, t.waits), ([], [], []))
 
+    def test_off_site_backups_switched_off_refused_before_anything_is_sent(self):   # (Task 4: the kind's own switch)
+        self.setting("outside.offsite", False)
+        t = make(self.fake)
+        for call in (lambda: t.write("a.sge", b"zq7"), t.list, lambda: t.read("a.sge"), lambda: t.delete("a.sge")):
+            with self.assertRaisesRegex(net.Refused, "^Sanguity won't contact 127.0.0.1:[0-9]+: Off-site backups is off "
+                                                     "under Outside connections.$"):
+                call()
+        self.assertEqual((self.fake.requests, t.contacts, t.waits), ([], [], []))
+
     def test_the_contact_is_recorded_with_its_host_only(self):
         t = make(self.fake)
         t.write("a.sge", b"zq7")

@@ -86,7 +86,7 @@ SETTINGS_IN = frozenset({
     "security.passwordMin2fa", "security.tempPasswordDays", "security.reauthMinutes", "security.cookieSecure",
     "security.triesHere", "security.triesAddress", "security.triesAccount", "directory.weekly", "ocr.downloads",
     "activity.days", "updates.check", "outside.none", "outside.healthLinks", "outside.signIn", "outside.notifications",
-    "outside.directory",
+    "outside.directory", "outside.offsite",
     "offsite.kind", "offsite.addressing", "offsite.send", "offsite.keepDaily", "offsite.keepWeekly",   # (#156)
     "offsite.keepMonthly", "offsite.deletes", "offsite.lockDays", "offsite.check", "offsite.limitKbps", "offsite.escrow",
     # restart

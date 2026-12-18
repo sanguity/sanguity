@@ -1347,7 +1347,8 @@ section("outside", "Outside connections", "Who this server may contact, and what
 define("outside.none", "outside", "No outside connections at all", False, yes_no("No outside connections at all"),
        scope="install", private=False, kind="toggle", screen=False)
 for _key, _what in (("outside.healthLinks", "Health Link fetching"), ("outside.signIn", "The sign-in provider"),
-                    ("outside.notifications", "Notifications"), ("outside.directory", "Provider directory updates")):
+                    ("outside.notifications", "Notifications"), ("outside.directory", "Provider directory updates"),
+                    ("outside.offsite", "Off-site backups")):   # (#156)
     define(_key, "outside", _what, True, yes_no(_what), scope="install", private=False, kind="toggle", screen=False)
 HOST_ENTRY = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?|\[[0-9a-f:.]+\](?::\d{1,5})?")
 BLOCKED_MOST = 100
@@ -1652,7 +1653,7 @@ STRICTEST = {"security.profiles": "admins", "security.passwordMin": "hi", "secur
              "security.tempPasswordDays": "lo", "security.reauthMinutes": "lo", "security.triesHere": "lo",
              "security.triesAddress": "lo", "security.triesAccount": "lo", "outside.none": True,
              "outside.healthLinks": False, "outside.signIn": False, "outside.notifications": False,
-             "outside.directory": False}
+             "outside.directory": False, "outside.offsite": False}
 # (#1735) The sign-ins' lengths while what's saved isn't known (none read yet, or a row that doesn't read back): none
 # ends a sign-in. Without a second factor, no shorter limit (the default, 12 hours, would end the older password-only
 # sign-ins an admin's 0 kept); a sign-in's days and idle sign-out are at their defaults, already the longest and off.

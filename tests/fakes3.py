@@ -4,7 +4,7 @@ Standard library only, and nothing from server/: its signature check is written 
 SigV4 (tests/test_offsite_s3.py pins it to AWS's own examples), so the server's signing is checked against something
 that isn't itself.
 """
-import base64, calendar, hashlib, hmac, threading, time, urllib.parse
+import base64, calendar, hashlib, hmac, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape
@@ -113,7 +113,12 @@ class FakeS3:
             def do_HEAD(self):
                 fake._handle(self, "HEAD")
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class Server(ThreadingHTTPServer):
+            def handle_error(self, request, client_address):   # a client that stops sending mid-body, on purpose
+                if not isinstance(sys.exc_info()[1], ConnectionError):
+                    super().handle_error(request, client_address)
+
+        self.server = Server(("127.0.0.1", 0), Handler)
         self.port = self.server.server_address[1]
         self.host = f"127.0.0.1:{self.port}"
         self.url = f"http://{self.host}"

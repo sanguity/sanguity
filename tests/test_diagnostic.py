@@ -205,8 +205,8 @@ class Settings(unittest.TestCase):
             d = settings.SETTINGS[k].default if k in settings.SETTINGS else server_settings.DEFS[k].default
             diagnostic.check({"settings": {k: d}, "settings_default": {k: True}})
 
-    def test_today_s_classification(self):   # (2026-12-18: 36 + 23 in, 13 + 12 out, 84 in all; #1339 sharing-port 2)
-        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (59, 25))
+    def test_today_s_classification(self):   # (2026-12-18: 36 + 24 in, 13 + 12 out, 85 in all; #1339 sharing-port 2; #156 offsite 3)
+        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (60, 25))   # owner OK 2026-12-18
         self.assertIn("security.cookieSecure", diagnostic.SETTINGS_IN)
         for k in ("instance.name", "TZ", "OUTBOUND_PROXY_USER", "ocr.languages", "sync.attachTypes"):
             self.assertIn(k, diagnostic.SETTINGS_OUT)

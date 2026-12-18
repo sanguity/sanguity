@@ -330,6 +330,12 @@ class _File:
                 yield piece
 
 
+def bucket_name_ok(bucket):
+    """Whether bucket is an S3 bucket's name: 3 to 63 small letters, digits, dots and hyphens, a letter or a digit at
+    each end, no "..", not shaped as an IPv4 address."""
+    return isinstance(bucket, str) and bool(_BUCKET.fullmatch(bucket)) and ".." not in bucket and not _DOTTED.fullmatch(bucket)
+
+
 class Limit:
     """The upload speed limit: a token bucket of rate bytes a second, holding at most max(rate, PIECE) (so one piece
     always fits), full at first. take(n) sleeps for the shortfall, at most 1 second at a time; a rate of 0 never
@@ -367,7 +373,7 @@ class Target:
     def __init__(self, permit, endpoint, bucket, prefix="", region="", addressing="path", access_key_id="", secret="",
                  limit_kbps=0, stop=None, clock=time.time, sleep=time.sleep):
         self.scheme, self.endpoint_host = _endpoint(endpoint)
-        if not isinstance(bucket, str) or not _BUCKET.fullmatch(bucket) or ".." in bucket or _DOTTED.fullmatch(bucket):
+        if not bucket_name_ok(bucket):
             raise S3Error(S3Error.BUCKET_NAME)
         if addressing not in ("path", "virtual"):
             raise ValueError("The addressing is path or virtual.")

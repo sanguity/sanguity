@@ -696,7 +696,7 @@ class Settings(unittest.TestCase):
         """Each of Outside connections' kind switches, saved off and then made unreadable (an unrelated string, then not
         JSON), stays off, its strictest, never its default (on): an admin's "off" never turns back on. The log names the
         setting once, never a value; saved again, as saved."""
-        keys = ("outside.healthLinks", "outside.notifications", "outside.directory", "outside.signIn")
+        keys = ("outside.healthLinks", "outside.notifications", "outside.directory", "outside.signIn", "outside.offsite")
 
         def put_row(key, text):
             with contextlib.closing(dbm.connect()) as db:

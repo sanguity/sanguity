@@ -6,7 +6,7 @@ them, with scopes and last contact; disconnecting stops all contact. Run under a
 
   python3 tests/test_outside.py
 """
-import ast, http.client, json, os, re, sys, tempfile, time, unittest
+import ast, importlib, http.client, json, os, re, sys, tempfile, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,6 +84,36 @@ class Static(unittest.TestCase):
                     if m.group(1) in NETWORK_MODULES:
                         found.append(f"{rel} imports {m.group(1)} by name")
         self.assertEqual(found, [], "Outbound requests go through server/net.py only")
+
+    def test_every_permit_s_purpose_is_of_a_kind(self):   # #156 (design §5.9, overview F2's pattern)
+        """Each permit made in server/ (net.Permit(PURPOSE, ...), outside.for_source(..., "Connected source: x", ...)) has
+        a purpose of one of Outside connections' kinds, so its switch governs it: only an admin's reachability test is
+        of none (the master switch and the blocks govern it)."""
+        found = {}
+        for folder, _, files in os.walk(os.path.join(ROOT, "server")):
+            for f in files:
+                if not f.endswith(".py"):
+                    continue
+                rel = os.path.relpath(os.path.join(folder, f), ROOT)
+                if rel in (GATEWAY, *NOT_THE_SERVER):
+                    continue
+                with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                    src = fh.read()
+                names = [n for n in re.findall(r"net\.Permit\(\s*([A-Za-z_][\w.]*)", src) if n != "purpose"]
+                if names:
+                    module = importlib.import_module(rel[:-3].replace(os.sep, "."))
+                for name in names:
+                    first, *rest = name.split(".")
+                    value = getattr(module, first) if hasattr(module, first) else importlib.import_module(f"server.{first}")
+                    for part in rest:
+                        value = getattr(value, part)
+                    found[f"{rel}: {name}"] = value
+                for said in re.findall(r"outside\.for_(?:source|connection)\((?:[^\"\n\[]|\[\"[^\"]*\"\])*\"([^\"]+)\"", src):   # (r["id"] skipped)
+                    found[f"{rel}: {said!r}"] = said
+        self.assertIn("server/offsite_jobs.py: PURPOSE", found)
+        self.assertGreaterEqual(len(found), 12)
+        self.assertEqual({w: p for w, p in found.items() if outside.kind_of(p) is None and p != outside.PROBE}, {},
+                         "a permit's purpose of no kind: its switch can't govern it")
 
     def test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here(self):   # #1552
         """With a proxy, a Health Link's host is still looked up by the server (shl._addresses), so a private or local
@@ -650,6 +680,34 @@ class View(unittest.TestCase):
                 db.close()
                 oidc._cache.clear()
 
+    def test_off_site_storage_listed_for_admins_once_set_up(self):   # #156
+        """The off-site storage's host is one this install may contact once an admin sets it up (admins see it, as the
+        sign-in provider's), with the scheme it is reached by (an admin's reachability test uses it); none while
+        off-site copies are off."""
+        from server import offsite_jobs, settings
+        db = dbm.connect()
+        keys = ["offsite.kind", "offsite.endpoint", "offsite.bucket", "offsite.addressing"]
+
+        def put(**values):
+            settings.clear(db, keys, "install")
+            for k, v in values.items():
+                settings.put(db, f"offsite.{k}", v)
+            settings.forget_saved()
+        self.addCleanup(db.close)
+        self.addCleanup(put)
+        self.assertNotIn("127.0.0.1:9000", self.view(self.robin)["may_contact"])
+        put(kind="s3", endpoint="http://127.0.0.1:9000", bucket="my-sanguity")
+        self.assertIn("127.0.0.1:9000", self.view(self.robin)["may_contact"])
+        self.assertNotIn("127.0.0.1:9000", self.view(self.kim)["may_contact"])
+        self.assertEqual(outside.schemes(db).get("127.0.0.1:9000"), "http")
+        self.assertTrue(offsite_jobs.permit(db).allows("127.0.0.1:9000"))
+        put(kind="s3", endpoint="https://s3.example.test", bucket="my-sanguity", addressing="virtual")
+        self.assertIn("my-sanguity.s3.example.test", self.view(self.robin)["may_contact"])
+        self.assertEqual(outside.schemes(db).get("my-sanguity.s3.example.test"), "https")
+        put(kind="off", endpoint="https://s3.example.test", bucket="my-sanguity")
+        self.assertNotIn("s3.example.test", self.view(self.robin)["may_contact"])
+        self.assertEqual(offsite_jobs.permit(db).hosts(), set())
+
     def test_update_check_off_by_default_github_only_once_on(self):   # #1159
         """Checking for new versions contacts nobody until an admin turns it on; then GitHub's releases API alone, through
         the gateway, listed under Outside connections; a newer release is said to admins only."""
@@ -865,9 +923,10 @@ class View(unittest.TestCase):
         """Every kind of outside connection, through net.py: with its switch off, with "No outside connections at all"
         on, and with its host blocked, refused before anything is recorded, looked up or sent, whatever its permit
         says; and contacted again once it's back on. Changes are an admin's, and logged."""
-        from server import notify, ocr, oidc, updates
+        from server import notify, ocr, offsite_jobs, oidc, updates   # owner OK 2026-12-18
         kinds = {"sources": outside.SOURCE + "sync", "health_links": outside.LINK, "sign_in": oidc.PURPOSE,
-                 "notifications": notify.PURPOSE, "directory": outside.DIRECTORY, "languages": ocr.PURPOSE, "updates": updates.PURPOSE}
+                 "notifications": notify.PURPOSE, "directory": outside.DIRECTORY, "languages": ocr.PURPOSE, "updates": updates.PURPOSE,
+                 "offsite": offsite_jobs.PURPOSE}   # owner OK 2026-12-18
         self.assertEqual(set(kinds), set(outside.KINDS))
         self.assertEqual({outside.kind_of(p) for p in kinds.values()}, set(outside.KINDS))
         host = "records.example.org"
