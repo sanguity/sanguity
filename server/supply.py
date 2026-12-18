@@ -8,8 +8,8 @@ Two counts, from what the records already hold (design §1, §5.1):
   giving any back.
 The earlier end of the two is shown, the other kept beside it, except that a count the person noted on or after the
 days basis's latest fill is shown whatever its end: a count is what was left on its day, the fills before it already in
-it (#1961). A fill after the count is compared as ever. Wherever
-the inputs disagree or aren't known, the count errs early (an earlier end, or no basis), never late.
+it (#1961). A fill after the count is compared as ever. Wherever the inputs disagree or aren't known, the count errs
+early (an earlier end, or no basis), never late.
 
 It states a count from the records, never what to do: every sentence it can give is in WORDS, none says a dose is due,
 to take, change or stop one, or to refill. It never reads a clock (today is always an argument, from server/clock.py
@@ -331,8 +331,8 @@ def count(m, lines, doses, today, own=None, lead=LEAD):
     end ("YYYY-MM-DD", the first day not covered) and days_left (to it from today), left and unit (from the units
     basis whenever there is one), fill (the shown basis's latest fill), low (days_left at most lead), ended (end more than
     ENDED_DAYS ago: the count ended), lead, other (the basis not shown: {basis, end, left, unit}), notes ([{code, t?,
-    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown (a count on or after the latest fill, whatever its end); an end
-    beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
+    by?}], their words in WORDS), why_none (WORDS', with no basis), remind, off}. The earlier end is shown (a count on or after the latest fill, whatever its end);
+    an end beats none; a tie goes to the days basis (Ruling 11). m: medications.history()'s; lines: its schedule lines;
     doses: its doses logged ({t, status, amount, unit}, typed and the phone's); own: the person's own numbers for it
     (med_supply's, refill 3: usual_days, usual_qty, counts, lead, remind, off), or {}."""
     own = own if isinstance(own, dict) else {}
