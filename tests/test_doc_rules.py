@@ -58,7 +58,7 @@ class Schema(unittest.TestCase):
         self.assertIn("doc_rules_profile", {r[1] for r in db.execute("PRAGMA index_list(doc_rules)")})
         self.assertIn("documents_rules_due", {r[1] for r in db.execute("PRAGMA index_list(documents)")})
         self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
-        self.assertEqual(STEP, len(dbm.SCHEMA), "the last step")
+        self.assertEqual(STEP, 74, "DOC-3 is version 74")   # later steps are other slices': a position pin, as test_visitprep:208 (owner OK 2026-12-18)
 
     def test_a_profiles_deletion_takes_its_rules(self):
         pid = prof.create_profile(db, "Sam (fictional)")
