@@ -433,15 +433,16 @@ CASAOS = "deploy/casaos/Sanguity/docker-compose.yml"
 CASAOS_PORTS = {("web", "8080"): "web", ("receiver", "8080"): "receiver", ("app", "8443"): "https"}
 
 
-# what a compose service has, read here rather than from deploy/check.py, so that stores.py runs from a copied tree
+# what a compose service has, read here rather than from deploy/check.py, so that stores.py runs from a copied tree;
+# each once, in its first place, as check.py counts them (a port published on IPv4 and IPv6 is one container port)
 def _env_names(svc):
     env = svc.get("environment") or {}
-    return [str(e).split("=", 1)[0] for e in env] if isinstance(env, list) else [str(k) for k in env]
+    return list(dict.fromkeys(str(e).split("=", 1)[0] for e in env) if isinstance(env, list) else (str(k) for k in env))
 
 
 def _container_ports(svc):
-    return [str(p.get("target")) if isinstance(p, dict) else str(p).split(":")[-1].split("/")[0]
-            for p in svc.get("ports") or []]
+    return list(dict.fromkeys(str(p.get("target")) if isinstance(p, dict) else str(p).split(":")[-1].split("/")[0]
+                              for p in svc.get("ports") or []))
 
 
 def _targets(svc):
