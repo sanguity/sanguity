@@ -2142,6 +2142,21 @@ class ExportRestore(unittest.TestCase):   # visit-prep 8 (#1668): every prep and
             self.assertEqual(visitprep.restore(DB, b, [visitprep.from_export(shared)], [], None, {})["here"], 2)
         self.assertEqual(visitprep.ALL_ITEMS_MOST, 2 * 201 * 60)
 
+    def test_others_only_me_items_never_change_the_room(self):   # (re-review 2, A: their count never shows, Ruling 4)
+        shared = {"appt": None, "items": [{"id": k, "kind": "question", "text": f"Room {k}?", "by": "robin", "at": 1100 + k} for k in range(3)]}
+        own = {"appt_ident": None, "items": [{"id": 20 + k, "kind": "note", "text": f"Own {k}", "by": "robin", "at": 1200 + k} for k in range(2)]}
+        got = []
+        for others in (0, 5):
+            b = self.profile()
+            _put(b, None, "Shared here (fictional)?", created=1000)
+            _put(b, None, "Robin's own here (fictional)", private=True, created=1001)
+            for k in range(others):
+                _put(b, None, f"Kim's own {k} (fictional)", by="kim", private=True, created=1010 + k)
+            with mock.patch.object(visitprep, "ALL_ITEMS_MOST", 3), dbm.transaction(DB):
+                got.append(visitprep.restore(DB, b, [visitprep.from_export(shared)], [visitprep.own_from_export(own)], WHO["robin"], {}))
+        self.assertEqual(got[0], {"prep": 2, "prepOwn": 0, "here": 0, "prepLeft": 1, "prepOwn_room": 2})
+        self.assertEqual(got[1], got[0], "kim's five Only me items change nothing")
+
     def test_two_hundred_appointment_preps_and_the_general_one_load_back(self):   # (review M4)
         from server import export
         entries = [{"appt": {"ident": f"upcoming|k{i}", "t": "2027-01-01"}, "items": []} for i in range(visitprep.PREPS_MAX)]

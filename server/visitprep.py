@@ -25,7 +25,8 @@ _ITEM_COLS = "id, prep_id, private_to, position, body, created_by, created_name,
 _PREP_COLS = "id, body, created_by, created_name, created, changed_by, changed_name, changed"
 
 TEXT_MAX, ANSWER_MAX, ITEMS_MAX, PREPS_MAX = 1000, 2000, 60, 200
-# (visit-prep 8, re-review N1) the items a profile keeps at most, everyone's together, as an export loads (restore): twice
+# (visit-prep 8, re-review N1) the items a profile keeps at most as an export loads (restore), as each account sees them
+# (the shared ones, and its own: never another's Only me ones, re-review 2 A): twice
 # every prep full, the general one too, (PREPS_MAX + 1) * ITEMS_MAX. Typing in stops each prep at ITEMS_MAX; only a prep
 # removed (its others' private items moved to the general prep) and a draft unfolded go past it, so this leaves an export
 # of any profile the app made room, and keeps one hand-made file from filling a profile with ~850,000 (a slow page after)
@@ -944,6 +945,19 @@ def own_from_export(x):
     return {"appt_ident": a, "items": _export_items(x)}
 
 
+def own_groups(own):
+    """(visit-prep 8) An uploaded export's prep/only-me.json, parsed, as restore takes it: (its groups that can be loaded,
+    own_from_export's; how many can't). One person's own file never fails an import (fix round 1, I2): not the list an
+    export writes, the whole file is one that can't."""
+    out, left = [], 0
+    for x in own if isinstance(own, list) else [None]:
+        try:
+            out.append(own_from_export(x))
+        except ValueError:
+            left += 1
+    return out, left
+
+
 def restore(db, pid, preps_, own, owner, idmap):
     """(§5.7) An export's visit prep put back into profile pid, inside the caller's transaction (export.restore).
     preps_: from_export's; own: own_from_export's, written only for owner ({"id", "username"}: the account that uploaded
@@ -957,11 +971,17 @@ def restore(db, pid, preps_, own, owner, idmap):
     items in the general prep, and a prep may end above ITEMS_MAX, as a prep removed can leave the general prep (adding
     is refused there until it's under it again). Of the items made by one person at one moment, one of the same kind
     and words is found first (review M3: a carry's copies made in one second). Past ALL_ITEMS_MOST in the profile,
-    everyone's together, the rest is left out, counted (re-review N1): the shared ones before the own. -> {"prep",
+    as the one it's written for sees them (never others' Only me ones, re-review 2 A), the rest is left out, counted
+    (re-review N1): the shared ones before the own. -> {"prep",
     "prepOwn", "here"}, with "prepLeft" and "prepOwn_room" when some was left out"""
     uid = owner["id"] if owner else None
     n = {"prep": 0, "prepOwn": 0, "here": 0, "prepLeft": 0, "prepOwn_room": 0}
-    room = [ALL_ITEMS_MOST - db.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=?", (pid,)).fetchone()[0]]
+    # (re-review 2, A) the room as each reader's own count sees it, never others' Only me items (Ruling 4): the shared
+    # items' for a shared one, the shared and owner's own for an own one; each written lowers the rooms it's in
+    room = {"shared": ALL_ITEMS_MOST - db.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND private_to IS NULL",
+                                                  (pid,)).fetchone()[0],
+            "own": ALL_ITEMS_MOST - db.execute("SELECT COUNT(*) FROM visit_prep_items WHERE profile_id=? AND (private_to IS NULL OR private_to=?)",
+                                               (pid, uid)).fetchone()[0]}
     made = {}
     for r, b in _items(db, pid, uid):
         for d in (_draft_items(r, b, uid) if isinstance(b, str) else ({"kind": b.get("kind"), "text": b.get("text") or ""},)):
@@ -984,10 +1004,12 @@ def restore(db, pid, preps_, own, owner, idmap):
                     ids.setdefault(i["id"], x)
                 n["here"] += 1
                 continue
-            if room[0] <= 0:
+            if room["own" if private else "shared"] <= 0:
                 n["prepLeft" if count == "prep" else "prepOwn_room"] += 1
                 continue
-            room[0] -= 1
+            room["own"] -= 1
+            if not private:
+                room["shared"] -= 1
             ref = i["ref"]
             if i["kind"] in ("journal", "followup") and ref is not None:
                 ref = {"id": idmap[(i["kind"], ref["id"])]} if (i["kind"], ref["id"]) in idmap else None

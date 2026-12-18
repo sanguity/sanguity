@@ -717,8 +717,9 @@ the export while it's a member of the profile, and the file then leaves the uplo
 before that, and the command line, with no account, leaves them out. Own items whose appointment has no prep go to the
 general prep. Nothing an export Sanguity wrote is refused for the limits: a prep the profile has no room for
 (`PREPS_MAX`) puts its items in the general prep, and a prep may end above `ITEMS_MAX`, as the app itself can leave one
-(adding is refused there until it's under it again). Past `ALL_ITEMS_MOST` items in the profile (24,120, everyone's
-together: twice every prep full) the rest of an export's are left out and counted, the shared ones before the own. The visit
+(adding is refused there until it's under it again). Past `ALL_ITEMS_MOST` items (24,120: twice every prep full), counted
+as the account they're written for sees them (the shared ones, and for their own also theirs: never another's Only me
+items), the rest of an export's are left out and counted, the shared ones before the own. The visit
 summary prints the chosen appointment's prep, or the general one, as the person making it sees it (visit-prep 5).
 **Schema version 68 (PREP-2)** moved each questions draft in: one item, private to its writer, position -1, its body the
 draft's sealed text, read as its lines and written as items on its writer's first change. A draft whose account or

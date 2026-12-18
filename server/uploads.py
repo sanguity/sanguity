@@ -147,10 +147,16 @@ def _entries(db, pid, upload_id):
     return r, json.loads(crypto.dec(r["manifest"])) if r["manifest"] else []
 
 
-def info(db, pid, upload_id):
+def info(db, pid, upload_id, hide=None):
+    """An upload's state, counts and paths; hide(path) -> True: a file left out of all three (visit-prep 8, re-review B:
+    an export's prep/only-me.json, its uploader's own, to everyone else; export.shown_upload)."""
     r, entries = _entries(db, pid, upload_id)
-    return {"id": r["id"], "state": r["state"], "created": r["created"], "files": len(entries) if r["state"] == "receiving" else r["files"],
-            "bytes": r["bytes"], "paths": [e["p"] for e in entries]}
+    gone = [e for e in entries if hide(e["p"])] if hide else []
+    files = len(entries) if r["state"] == "receiving" else r["files"]
+    return {"id": r["id"], "state": r["state"], "created": r["created"],
+            "files": max(0, (files or 0) - len(gone)) if gone else files,
+            "bytes": max(0, (r["bytes"] or 0) - sum(e.get("n") or 0 for e in gone)) if gone else r["bytes"],
+            "paths": [e["p"] for e in entries if e not in gone]}
 
 
 # ---------------------------------------------------------------- receiving

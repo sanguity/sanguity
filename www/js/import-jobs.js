@@ -442,10 +442,10 @@
       j.prepOwnNote ? node("p", {class: "hint", text: j.prepOwnNote}) : null];
   }
   // (re-review N1) an export's visit prep items past what a profile keeps, left out: on its review (restores) and result
-  function prepLeftLine(r) {
+  function prepLeftLine(r, most) {   // most: the server's (prepMost, visitprep.ALL_ITEMS_MOST)
     const n = (r || {}).prepLeft;
     return n > 0 ? node("p", {class: "hint", text: `${plural(n, ["question or note for a visit was", "questions and notes for visits were"])
-      } left out: a profile keeps at most ${(24120).toLocaleString("en-US")} of them.`}) : null;   // (visitprep.ALL_ITEMS_MOST)
+      } left out` + (most > 0 ? `: a profile keeps at most ${most.toLocaleString("en-US")} of them.` : ".")}) : null;
   }
   // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
   function droppedLine(n) {
@@ -807,7 +807,7 @@
             : "Everything in this upload is in this profile already. Tick a duplicate to add it again anyway, or cancel."}),
           HOWTO[j.importer] ? node("p", {class: "howto", text: HOWTO[j.importer]}) : null,   // (#1122)
           ...(j.choice ? chosenLine(j, () => { changing = true; draw(j); }) : []),   // (#1164)
-          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores),
+          ...signs, split(j), j.new ? tiles(j) : null, restoredLine(j.restores, false), prepLeftLine(j.restores, j.prepMost),
           j.ownFile ? node("p", {class: "hint", text: "Your own Only me questions and notes in it come back for you alone when it's added."}) : null,
           labs.part, same.part, dups.part, copiesLine(j), updatesLine(j), changedLine(j), changes.part, notes(j), aside, slot,
           node("div", {class: "sg-bar imp-actions", role: "region", "aria-label": "Add or cancel this import"},
@@ -899,7 +899,7 @@
       items.length ? node("ul", {}, items) : j.restored || j.prepOwnNote ? null
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       restoredLine(j.restored, true),
-      prepLeftLine(j.restored),
+      prepLeftLine(j.restored, j.prepMost),
       ...ownLine(j),
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
