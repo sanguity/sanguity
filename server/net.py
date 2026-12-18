@@ -251,7 +251,8 @@ class Proxy:
 
 def local_address(ip):
     """An address of the local network: private, loopback, link-local or the carrier-grade range (Tailscale's). The
-    one rule for what the outbound proxy skips and where http:// may send notifications (settings.local_host, #1554)."""
+    one rule for what the outbound proxy skips and where http:// may send notifications (server_settings.local_host,
+    #1554) or a sharing address may point (#1339)."""
     if getattr(ip, "ipv4_mapped", None):
         ip = ip.ipv4_mapped
     return ip.is_private or ip.is_loopback or ip.is_link_local or (ip.version == 4 and ip in CARRIER_GRADE)
