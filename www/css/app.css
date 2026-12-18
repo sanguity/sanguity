@@ -3850,7 +3850,8 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
    Medications' cards (Done on its right, the ⓘ beside the heading); each flagged result a row as Latest says it, its
    value red as Latest's (.lt-v.out, above), its flag in words */
 #ovNews{margin-bottom:var(--sp-5)}
-#ovNews>.ov-card-h{justify-content:flex-start;align-items:center}
+#ovNews>.ov-card-h{justify-content:flex-start;align-items:center;flex-wrap:nowrap}   /* the ⓘ and Done beside the heading at 320 px, the heading wrapping (as What you paid's) */
+#ovNews>.ov-card-h>h2{min-width:0}
 #ovNews>.ov-card-h>.btn{margin-left:auto}
 #ovNews .news-line{margin:var(--sp-1) 0}
 #ovNews h3{font-size:var(--fs-3);font-weight:var(--fw-semibold);margin:var(--sp-3) 0 var(--sp-1)}
