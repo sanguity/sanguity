@@ -333,7 +333,10 @@ ALLOWED = [re.compile(r) for r in (
     seq(w("cp"), HEX + ":/app/(?:docker/update\\.json|compose\\.release\\.yaml)", w("-")),
     seq(w("rm", "-f", "-v"), HEX),
     seq(w("compose", "-p"), "[a-z0-9][a-z0-9_-]*", w("--project-directory"), ABS, "-f\x1f" + ABS + "(?:\x1f-f\x1f" + ABS + ")*",
-        w("--env-file"), ABS, "(?:config\x1f--(?:images|services)|stop\x1fapp\x1fweb\x1freceiver)"),
+        w("--env-file"), ABS, "(?:config\x1f--(?:images|services)|stop\x1fapp\x1fweb\x1freceiver"
+                              "|up\x1f-d\x1f--wait\x1f--wait-timeout\x1f1200\x1f--pull\x1fnever(?:\x1f[a-zA-Z0-9][a-zA-Z0-9._-]*)+"
+                              "|exec\x1f-T\x1fapp\x1fprintenv\x1fSANGUITY_IMAGE_VERSION"
+                              "|up\x1f-d\x1f--no-deps\x1f--pull\x1fnever\x1fupdater)"),
     seq(w("image", "inspect", "--format", "{{.Id}}"), "[a-zA-Z0-9][a-zA-Z0-9._/:@-]*"),
 )]
 
@@ -396,6 +399,96 @@ class Commands(unittest.TestCase):
                                                 "/srv/s/compose.yaml", "-f", "/srv/s/compose.override.yaml", "--env-file",
                                                 "/srv/s/.env"])
         self.assertEqual(u.compose_args(inst, ["/tmp/c.yaml"])[5:8], ["-f", "/tmp/c.yaml", "--env-file"])
+
+    def whole_run(self):
+        """A whole run to 9.0.1 (u.main run), the app answering as it does (backup.json, started.json): (site, the
+        argv it ran, what it printed, its exit code)."""
+        u = self.u
+        site = Site(self, u)
+        site.status("preparing", stage="Starting the update")
+        site.request()
+        site.whole()
+        scratch = temp(self)
+        # weakened: the runner's /tmp at a temp folder, and the 2-second poll made short
+        for patch in (mock.patch.object(u, "SCRATCH", scratch), mock.patch.object(u, "POLL", 0.01)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        code, out = said(u.main, ["run", RUN, "--updater", CID])
+        return site, site.fake.calls(), out, code
+
+    def test_the_success_path_runs_exactly(self):
+        u = self.u
+        site, calls, out, code = self.whole_run()
+        d = site.d
+        base = ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml", "--env-file", d + "/.env"]
+        cand = [*base[:5], "-f", os.path.join(u.SCRATCH, f"candidate-{RUN[:8]}.yaml"), *base[7:]]
+        app = [["ps", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
+                "label=com.docker.compose.service=app", "--filter", "status=running", "--format", "{{.ID}}"],
+               ["inspect", "--type", "container", "--format", u.APP_FORMAT, APP_CID]]
+        new = ["create", "--network", "none", "--label", "org.sanguity.updater.run=" + RUN]
+        self.assertEqual(calls, [
+            ["inspect", "--type", "container", "--format", u.SELF_FORMAT, CID], *app,
+            ["image", "inspect", "--format", u.IMAGE_FORMAT, IMG_APP],
+            ["pull", IMAGE + "@" + A], ["tag", IMAGE + "@" + A, IMAGE + ":9.0.1"],
+            ["image", "inspect", "--format", u.IMAGE_FORMAT, IMAGE + ":9.0.1"],
+            ["pull", IMAGE + "-updater@" + U], ["tag", IMAGE + "-updater@" + U, IMAGE + "-updater:9.0.1"],
+            ["image", "inspect", "--format", u.IMAGE_FORMAT, IMAGE + "-updater:9.0.1"],
+            [*new, IMG_APP_NEW], ["cp", NEW_CID + ":/app/docker/update.json", "-"],
+            ["cp", NEW_CID + ":/app/compose.release.yaml", "-"], ["rm", "-f", "-v", NEW_CID],
+            [*new, IMG_APP], ["cp", OLD_CID + ":/app/compose.release.yaml", "-"], ["rm", "-f", "-v", OLD_CID],
+            [*cand, "config", "--images"],
+            ["image", "inspect", "--format", "{{.Id}}", IMAGE + ":9.0.1"],
+            ["image", "inspect", "--format", "{{.Id}}", IMAGE + "-updater:9.0.1"],
+            [*cand, "config", "--services"],
+            [*base, "stop", "app", "web", "receiver"],
+            [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "setup", "app", "web", "receiver"],
+            [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
+            [*base, "up", "-d", "--no-deps", "--pull", "never", "updater"]])
+        self.assertEqual((code, site.read("status.json")["state"]), (0, "done"))
+        self.assertIn("updater run 0f0e0d0c: done\n", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_every_command_is_on_the_list(self):
+        """Each strict Fake checks its own calls at its test's end; this one checks every call seen so far in this
+        file (a whole run's at least), and that the check catches a command not on the list."""
+        self.whole_run()
+        Fake.only_allowed(self.fake_of_none(), self)
+        self.assertGreaterEqual(len(CALLS), 26)
+        self.assertEqual([a for a in CALLS if not allowed(a)], [])
+        self.assertFalse(allowed(["exec", "x", "sh"]))
+        self.assertFalse(allowed(["compose", "-p", "sanguity", "--project-directory", "/s", "-f", "/s/c.yaml", "--env-file",
+                                  "/s/.env", "config"]), "config without --images or --services")
+
+    def fake_of_none(self):
+        f = Fake.__new__(Fake)
+        f.dir = temp(self)
+        return f
+
+    def test_inspect_reads_only_what_it_needs(self):
+        u = self.u
+        self.whole_run()
+        formats = {u.SELF_FORMAT, u.APP_FORMAT, u.IMAGE_FORMAT, u.ID_FORMAT}
+        for a in CALLS:
+            if "inspect" in a:
+                self.assertIn(a[a.index("--format") + 1], formats, a)
+            for bad in (".Config.Env", "{{json .}}", ".HostConfig"):
+                self.assertFalse([x for x in a if bad in x], a)
+            if "config" in a:
+                self.assertIn(a[a.index("config") + 1:], (["--images"], ["--services"]), a)
+
+    def test_the_runner_is_started_exactly(self):
+        u = self.u
+        site = Site(self, u)
+        site.request(at=int(time.time()))
+        said(u.Watcher().take, time.time())
+        d = site.d
+        self.assertEqual(site.runner_started(), [
+            ["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
+             "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true",
+             "--label", "org.sanguity.updater.run=" + RUN, "--name", "sanguity-updater-run-0f0e0d0c",
+             "-e", f"PUID={os.getuid()}", "-e", f"PGID={os.getgid()}", "-e", "SANGUITY_IMAGE=" + IMAGE,
+             "-v", "/var/run/docker.sock:/var/run/docker.sock", "-v", "/srv/data/updater:/mailbox", "-v", f"{d}:{d}",
+             IMG_UPD, "python3", "-I", "/app/updater.py", "run", RUN, "--updater", CID]])
 
 
 CID, HOST = "c" * 64, "c" * 12   # the updater's container
@@ -465,6 +558,19 @@ class Site:
         self.images([f"{IMAGE}:9.0.1"] * 4 + [f"{IMAGE}-updater:9.0.1"])
         f.on("image inspect --format {{.Id}} *", out=IMG_APP_NEW + "\n")
         f.on("compose * config --services", out="setup\napp\nweb\nreceiver\nupdater\n")
+
+    def whole(self):
+        """The rest of a run, answered as Docker and the app would: the backup handed over once the candidate is read,
+        and the new version running, saying so, once up has run."""
+        f, u = self.fake, self.u
+        f.on("compose * config --services", out="setup\napp\nweb\nreceiver\nupdater\n",
+             side={os.path.join(self.mbox, "backup.json"): json.dumps(handed())})
+        f.on("compose * up -d --wait *", side={os.path.join(self.mbox, "started.json"): json.dumps(
+            {"protocol": 1, "id": RUN, "version": "9.0.1", "schema": 74, "at": int(time.time())})},
+             after=[{"pattern": f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", "code": 0, "tar": None,
+                     "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}), "sleep": 0, "side": None,
+                     "envfile": None, "after": []}])
+        f.on("compose * exec -T app printenv SANGUITY_IMAGE_VERSION", out="9.0.1\n")
 
     def images(self, names, envfile=None):
         """What compose's config --images prints for the candidate (each service's image, one a line)."""
@@ -575,7 +681,7 @@ class Labels(unittest.TestCase):
                              ("a compose file with a line break", label("project.config_files", lambda d: d + "/a\nb.yaml")),
                              ("two environment files", label("project.environment_file", lambda d: f"{d}/.env,{d}/.env.more")),
                              ("an environment file elsewhere", label("project.environment_file", lambda d: "/srv/other/.env")),
-                             ("a name too long to say", label("project.config_files", lambda d: d + "/" + "c" * 101))):
+                             ("a name too long to say", label("project.config_files", lambda d: d + "/" + "c" * 61))):
             with self.subTest(what):
                 site = self.site()
                 change(site)
@@ -1065,12 +1171,11 @@ class Ticker(unittest.TestCase):
         s = u.Status(RUN)
         self.addCleanup(s.done.set)
         os.chmod(self.mbox, 0o770)   # (not as setup makes it: nothing is written)
-        self.assertIsInstance(said(s.set, "preparing", "Starting the update")[0], OSError)
-        s.after_stop = True
-        got, out = said(s.set, "applying", "Starting Sanguity 9.0.1")
-        self.assertIsNone(got)
+        got, out = said(s.set, "preparing", "Starting the update")
+        self.assertIsInstance(got, OSError)
         self.assertIn("updater: status.json couldn't be written\n", out)
-        self.assertEqual(said(s.set, "applying", "Checking that Sanguity 9.0.1 started")[1], "", "once")
+        s.after_stop = True
+        self.assertEqual(said(s.set, "applying", "Starting Sanguity 9.0.1"), (None, ""), "goes on; logged once")
 
     def test_the_apps_waits_outlast_the_runners(self):
         u = self.u
@@ -1378,6 +1483,184 @@ class Apply(Applies):
         why = u.A_WRITE.format(name="compose.yaml", error="No space left on device")
         self.assertEqual(st["message"], u.STUCK_EDITED.format(to="9.0.1", stage="Writing Sanguity 9.0.1 into .env and compose.yaml",
                                                               why=why, env=".env", compose="compose.yaml", **{"from": "9.0.0"}))
+
+
+
+class Verify(Applies):
+    """(R16) Started, then checked four ways: up's exit, the version the app says, the image it runs, started.json."""
+
+    def setUp(self):
+        super().setUp()
+        self.site.whole()
+        # weakened: the 2-second poll and the 2-minute wait for started.json made short
+        for patch in (mock.patch.object(self.u, "POLL", 0.01), mock.patch.object(self.u, "STARTED_WAIT", 0.3)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def through(self):
+        self.committed()
+        self.assertIs(said(self.r.apply)[0], True)
+        return said(self.r.start)[0] and said(self.r.verify)[0]
+
+    def test_done_after_all_four(self):
+        self.assertIs(self.through(), True)
+        d = self.site.d
+        base = ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml", "--env-file", d + "/.env"]
+        after = self.after()
+        up = after.index([*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "setup", "app", "web", "receiver"])
+        self.assertEqual(after[up + 1], [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"])
+        self.assertEqual(after[up + 3], ["inspect", "--type", "container", "--format", self.u.APP_FORMAT, APP_CID])
+        self.assertEqual(self.stages()[-2:], [("applying", "Starting Sanguity 9.0.1"), ("applying", "Checking that Sanguity 9.0.1 started")])
+        said(self.r.finish)
+        self.assertEqual(self.site.read("status.json")["state"], "done")
+
+    def test_each_failure_is_the_stand_in(self):
+        u = self.u
+        up = "compose * up -d --wait *"
+        printenv = "compose * exec -T app printenv SANGUITY_IMAGE_VERSION"
+
+        def timed_out(site):
+            site.fake.on(up, sleep=1)
+            # weakened: up's 25 minutes made 0.2 s
+            patch = mock.patch.dict(self.u.TIMEOUT, {"up": 0.2})
+            patch.start()
+            self.addCleanup(patch.stop)
+
+        for what, change, why in (
+                ("up failed", lambda site: site.fake.on(up, code=1), u.A_UP.format(to="9.0.1", code=1)),
+                ("up past its time", timed_out, u.A_UP.format(to="9.0.1", code=-1)),
+                ("the old version", lambda site: site.fake.on(printenv, out="9.0.0\n"), u.A_VERSION.format(version="9.0.0", to="9.0.1")),
+                ("words, not a version", lambda site: site.fake.on(printenv, out="x;rm\n"),
+                 u.A_VERSION.format(version="another version", to="9.0.1")),
+                ("the old image", lambda site: site.fake.on(up, after=[]), u.A_IMAGE),
+                ("no started.json", lambda site: site.fake.on(up, after=[{
+                    "pattern": f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", "code": 0, "tar": None,
+                    "out": json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}), "sleep": 0, "side": None,
+                    "envfile": None, "after": []}]), u.A_STARTED.format(to="9.0.1"))):
+            with self.subTest(what):
+                self.setUp()
+                change(self.site)
+                self.assertIs(self.through(), False)
+                st = self.site.read("status.json")
+                self.assertEqual(st["state"], "stuck")
+                self.assertEqual(st["message"], u.STUCK_STARTED.format(
+                    to="9.0.1", stage=st["stage"], why=why, env=".env", compose="compose.yaml", backup=BACKUP_FILE, **{"from": "9.0.0"}))
+                self.assertIn(".before-update-9.0.0", st["message"])
+                self.assertIn("/backups/" + BACKUP_FILE, st["message"])
+
+
+class SelfUpdate(Runs):
+    """(R17) done written first, then the updater updated last; a failure there is logged, and the run stays done."""
+
+    def run_whole(self):
+        u = self.u
+        self.site.whole()
+        events = []
+        real_docker, real_write = u.docker, u.write
+        # weakened: spies, each calling the real one: the commands and the status writes in one order
+        for patch in (mock.patch.object(u, "docker", side_effect=lambda a, t, e=None: events.append(("docker", a[-1])) or real_docker(a, t, e)),
+                      mock.patch.object(u, "write", side_effect=lambda n, d: events.append(("write", d.get("state"))) or real_write(n, d)),
+                      mock.patch.object(u, "POLL", 0.01)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        got, out = said(self.r.go)
+        return got, out, events
+
+    def test_last_and_a_failure_is_still_done(self):
+        got, out, events = self.run_whole()
+        self.assertEqual(got, "done")
+        self.assertEqual(events[-1], ("docker", "updater"))
+        self.assertEqual(events[-2], ("write", "done"))
+        self.assertEqual(self.calls()[-1][-6:], ["up", "-d", "--no-deps", "--pull", "never", "updater"])
+        self.setUp()
+        self.site.fake.on("compose * up -d --no-deps --pull never updater", code=1)
+        got, out, events = self.run_whole()
+        self.assertEqual((got, self.site.read("status.json")["state"]), ("done", "done"))
+        self.assertIn("updater: " + self.u.L_SELF.format(to="9.0.1", code=1) + "\n", out)
+
+
+class Stuck(Runs):
+    """(Owner question 5) The stand-in until slice 4: stuck, with the way back by hand for how far the run got; each
+    message one line the app keeps as it is."""
+
+    def runner(self, **flags):
+        r = self.u.Runner(RUN, CID)
+        self.addCleanup(r.status.done.set)
+        r.to, r.old, r.backup = "9.0.1", "9.0.0", BACKUP_FILE
+        r.inst = self.u.Install(CID, IMG_UPD, "sanguity", self.site.d, [self.site.compose], self.site.env, "/s", "/m")
+        r.stopped = True
+        for k, v in flags.items():
+            setattr(r, k, v)
+        return r
+
+    def test_three_variants_and_words_fit(self):
+        u = self.u
+        names = protocol_of(os.path.join(ROOT, "server", "updater.py"))
+        env_line = re.compile(ast.literal_eval(names["ENV_LINE"].args[0]), re.M)
+        odd = re.compile(ast.literal_eval(protocol_of(os.path.join(ROOT, "server", "updates.py"))["ODD"].args[0]))
+        for flags, words in (({}, u.STUCK_STOPPED), ({"edited": True}, u.STUCK_EDITED),
+                             ({"edited": True, "up_started": True}, u.STUCK_STARTED)):
+            with self.subTest(flags=flags):
+                r = self.runner(**flags)
+                r.status.set("applying", "Starting Sanguity 9.0.1")
+                got, out = said(r.after_stop_failed, u.A_UP.format(to="9.0.1", code=1))
+                st = self.site.read("status.json")
+                self.assertEqual((got, st["state"], st["stage"]), (False, "stuck", "Starting Sanguity 9.0.1"))
+                self.assertEqual(st["message"], words.format(to="9.0.1", stage="Starting Sanguity 9.0.1", why=u.A_UP.format(to="9.0.1", code=1),
+                                                             env=".env", compose="compose.yaml", backup=BACKUP_FILE, **{"from": "9.0.0"}))
+                self.assertIn("updater: stuck: " + st["message"] + "\n", out)
+        # the longest each can be: names at their most, the longest stage, a version of 40 characters
+        v, name = "1" * 36 + ".0.0", "n" * u.NAME_MOST
+        stages = [u.S_WRITE.format(to=v, files=f"{name} and {name}"), u.S_COPY.format(env=name, compose=name),
+                  u.S_CHECK.format(to=v), u.S_VERIFY.format(to=v)]
+        self.assertLessEqual(max(map(len, stages)), 200)
+        whys = [u.A_COPY.format(name=name, error="x" * 60), u.A_WRITE.format(name=name, error="x" * 60),
+                u.A_UP.format(to=v, code=-1), u.A_VERSION.format(version="v" * 40, to=v), u.A_STARTED.format(to=v),
+                u.W_NOT_PLAIN.format(name=name), u.A_ERROR.format(kind="k" * 60)]
+        for words in (u.STUCK_STOPPED, u.STUCK_EDITED, u.STUCK_STARTED):
+            text = words.format(to=v, stage=max(stages, key=len), why=max(whys, key=len), env=name, compose=name,
+                                backup=BACKUP_FILE, **{"from": v})
+            self.assertLessEqual(len(text), 2000)
+            self.assertEqual(text.splitlines(), [text])
+            self.assertIsNone(env_line.search(text))
+            self.assertIsNone(odd.search(text))
+        # deploy/check.py reads the way back as a command of service app, program python
+        spec = importlib.util.spec_from_file_location("deploy_check", os.path.join(ROOT, "deploy", "check.py"))
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        with open(os.path.join(ROOT, "docker", "updater.py"), encoding="utf-8") as f:
+            found = [m for line in f for m in check.RUN_CMD.finditer(line)]
+        self.assertEqual(len(found), 2, "STUCK_STARTED's and STUCK_INTERRUPTED's")
+        for m in found:
+            words = m.group(1).split()
+            while words and words[0].startswith("-"):
+                words = words[2:] if words[0] in check.RUN_VALUE_FLAGS else words[1:]
+            self.assertEqual(words[:2], ["app", "python"])
+
+
+    def test_an_error_of_its_own(self):
+        """(R21) Before the stop, failed; after it, the stand-in: only the error's kind said, never a traceback."""
+        u = self.u
+        self.site.whole()
+        # weakened: an error of the updater's own, in the files' check
+        with mock.patch.object(u, "check_files", side_effect=ValueError("x" + SECRET)):
+            got, out = said(u.main, ["run", RUN, "--updater", CID])
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"], st["message"]), (1, "failed", u.F_ERROR.format(kind="ValueError")))
+        self.assertIn("updater run 0f0e0d0c: stopped by an error of its own (ValueError)\n", out)
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("fictional-secret", out + json.dumps(st))
+        self.setUp()
+        self.site.whole()
+        # weakened: an error of the updater's own, once the files are being written
+        with mock.patch.object(self.u, "env_edit", side_effect=KeyError(SECRET)), mock.patch.object(self.u, "POLL", 0.01):
+            got, out = said(self.u.main, ["run", RUN, "--updater", CID])
+        st = self.site.read("status.json")
+        self.assertEqual((got, st["state"]), (1, "stuck"))
+        self.assertIn(self.u.A_ERROR.format(kind="KeyError"), st["message"])
+        self.assertIn("were changed, but Sanguity 9.0.1 wasn't started", st["message"])
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("fictional-secret", out + json.dumps(st))
 
 
 class Request(unittest.TestCase):

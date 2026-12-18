@@ -471,7 +471,7 @@ MAILBOX_MOUNT = "/mailbox"   # where compose.release.yaml mounts DATA_DIR/update
 PROJECT = re.compile(r"[a-z0-9][a-z0-9_-]{0,299}")   # (compose's project names; the heartbeat holds at most 300)
 # a path's characters that never reach -v SRC:DST, compose's labels (comma-separated) or a status's one line
 PATH_ODD = re.compile("[:,\x00-\x1f\x7f-\x9f؜‎‏  ‪-‮⁦-⁩]")
-NAME_MOST = 100   # a compose file's or the env file's name, said in a stage (at most 200 characters)
+NAME_MOST = 60   # a compose file's or the env file's name: two of them, said in a stage, within its 200 characters
 
 
 class NotReady(Exception):
@@ -968,9 +968,9 @@ class Status:
             try:
                 self._write()
             except OSError:
+                once(("status",), L_STATUS)
                 if not self.after_stop:
                     raise
-                once(("status",), L_STATUS)
             if self.ticker is None and not self.done.is_set():
                 self.ticker = threading.Thread(target=self._tick, name="status-ticker", daemon=True)
                 self.ticker.start()
@@ -1186,6 +1186,87 @@ class Runner:
             return self.after_stop_failed(e.words)
         return True
 
+    def start(self):
+        """(Design §5.3 step 5) The new version started: up, waiting for its health checks, never pulling (both images
+        are here, checked), the services but the updater. True, or False when it ended stuck."""
+        self.stage("applying", S_UP.format(to=self.to))
+        self.up_started = True
+        code, _ = docker([*compose_args(self.inst), "up", "-d", "--wait", "--wait-timeout", str(UP_WAIT), "--pull", "never",
+                          *self.services], TIMEOUT["up"])
+        return True if code == 0 else self.after_stop_failed(A_UP.format(to=self.to, code=code))
+
+    def verify(self):
+        """(R16) After up's exit 0, three more: the app says it runs to; the running app container runs the new image
+        just checked; started.json names the run and to within STARTED_WAIT. True, or False when it ended stuck."""
+        self.stage("applying", S_VERIFY.format(to=self.to))
+        code, out = docker([*compose_args(self.inst), "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"],
+                           TIMEOUT["exec"])
+        said = lines(out) if code == 0 else []
+        version = said[0] if len(said) == 1 else ""
+        if version != self.to:
+            return self.after_stop_failed(A_VERSION.format(
+                version=version if LABEL.fullmatch(version) else ANOTHER_VERSION, to=self.to))
+        app = app_container(self.inst)
+        if app is None or app[1] != self.new_app:
+            return self.after_stop_failed(A_IMAGE)
+        end = time.monotonic() + STARTED_WAIT
+        while True:
+            st = read(STARTED)
+            if st is not None and st["id"] == self.run and st["version"] == self.to:
+                return True
+            if time.monotonic() >= end:
+                return self.after_stop_failed(A_STARTED.format(to=self.to))
+            time.sleep(POLL)
+
+    def finish(self):
+        """(R17) done, written first; then the updater itself updated, last (it is recreated on the new image). A failure
+        there is logged; the run stays done."""
+        self.status.end("done")
+        say(L_ENDED.format(state="done"))
+        code, _ = docker([*compose_args(self.inst), "up", "-d", "--no-deps", "--pull", "never", "updater"], TIMEOUT["self"])
+        if code != 0:
+            say(L_SELF.format(to=self.to, code=code))
+
+    def failed(self, words):
+        """Ended before the stop: failed, with the stage it stopped at. Nothing was changed."""
+        with contextlib.suppress(OSError):   # (a status that can't be written: logged once by Status)
+            self.status.end("failed", (self.status.doc or {}).get("stage"), words)
+        say(L_ENDED_WHY.format(state="failed", message=words))
+        return "failed"
+
+    def go(self):
+        """The run (design §5.3): prepare, the commit point, apply, start, verify, done. Returns how it ended (None: the
+        run isn't this runner's, nothing written). (R21) Every error ends it with words: before the stop failed, after it
+        the stand-in; only the error's kind is said, never a traceback."""
+        try:
+            self.prepare()
+            if not self.wait_for_backup():
+                say(L_ENDED.format(state="cancelled"))
+                return "cancelled"
+            if not (self.apply() and self.start() and self.verify()):
+                return "stuck"
+            self.finish()
+            return "done"
+        except Stop as e:
+            if e.words is None:
+                return None
+            if self.stopped:
+                self.after_stop_failed(e.words)
+                return "stuck"
+            return self.failed(e.words)
+        except Exception as e:   # weakened: (R21) any error of its own ends the run with words; its kind only, no traceback
+            kind = type(e).__name__
+            say(L_ERROR.format(kind=kind))
+            if not self.stopped:
+                return self.failed(F_ERROR.format(kind=kind))
+            try:
+                self.after_stop_failed(A_ERROR.format(kind=kind))
+            except Exception:   # weakened: (R21) the stand-in's own write failing too: already logged, the run ends
+                pass
+            return "stuck"
+        finally:
+            self.status.done.set()
+
     def keep(self, path):
         try:
             return copy_before(path, self.old)
@@ -1259,6 +1340,16 @@ class Runner:
             raise Stop(F_MANUAL.format(to=self.to))
 
 
+def run_main(argv):
+    """`run ID --updater CONTAINER` (the runner, as the updater starts it, R4): 0 unless the run ended failed or stuck
+    (1); 2 for arguments that aren't a run id and a container ID."""
+    global PREFIX
+    if len(argv) != 3 or not RUN_ID.fullmatch(argv[0]) or argv[1] != "--updater" or not CONTAINER_ID.fullmatch(argv[2]):
+        return _usage()
+    PREFIX = f"updater run {argv[0][:8]}: "
+    return 1 if Runner(argv[0], argv[2]).go() in ("failed", "stuck") else 0
+
+
 def alive():
     """The compose healthcheck: 0 while the heartbeat is this version's and under FRESH old, else 1."""
     hb = read(HEARTBEAT)
@@ -1310,6 +1401,8 @@ def main(argv: list[str]) -> int:
         return alive()
     if argv[:1] == ["check"]:
         return check_main(argv[1:])
+    if argv[:1] == ["run"]:
+        return run_main(argv[1:])
     return _usage()
 
 
