@@ -224,7 +224,7 @@ The settings that touch access, outside connections or encryption, and for each 
 | Outbound proxy, and Health Links' public-address rule (`shl.ALLOW_PRIVATE`) | `shl._addresses` looks the link's host up on this server, refuses any address that isn't global (`shl._allowed`: 100.64.0.0/10 included, an IPv6 address carrying an IPv4 one judged by it), then asks the proxy for that address | A Health Link never reaches this network through the proxy. `ALLOW_PRIVATE` is a module constant, `False`, set only by the tests' own server (`tests/shl_server.py`): no setting or variable turns it on | `tests/test_shl.py` `test_http_and_private_addresses_refused_before_any_connection`, `test_ipv6_addresses_carrying_an_ipv4_address_are_judged_by_it`; `tests/test_outside.py` `test_the_proxys_help_and_the_readme_say_a_health_links_host_is_looked_up_here` |
 | Outbound proxy, and "No outside connections at all", each kind's switch and the blocked hosts | `net.policy` asks `outside.refusal` before any socket is opened, proxy or not; at start, a changed `OUTBOUND_PROXY` is kept only once the proxy takes a connection (`server/__main__.py` `healthy`, `net.proxy_answers`) | The proxy carries only what the switches let through; a new proxy that doesn't answer at start is given up for the settings that last worked | `tests/test_outside.py` `test_each_kind_off_the_master_switch_and_a_blocked_host_refused_in_the_gateway`, `test_a_blocked_host_whatever_its_port_and_its_addresses` |
 | A secret from the environment, and where it's sent: the proxy's password, the provider's client secret, the notification token | `outside.proxy`, `oidc.client_secret` and `notify.py` send each only to the proxy, issuer origin or server origin it was first sent to (#1553) | An admin who points one elsewhere gets no secret; `python -m server.manage secrets-rebind` binds them again | `tests/test_server_settings.py` `test_d_the_environments_proxy_password_goes_to_the_first_proxy_alone`; `tests/test_oidc.py` `test_the_client_secret_goes_to_its_issuers_origin_alone`; `tests/test_notify.py` `test_the_environment_token_goes_to_the_first_scheme_and_host_alone` |
-| An update's freeze (#1598), and a run its runner took and never finished | `updater.step` leaves a run in `applying` (or one whose `taken.json` names it) to the runner, with no timeout, and `at_start` holds its freeze again after a restart; a restore that keeps today's access keeps today's run and freeze | Every write waits (503) until the run ends; `python -m server.manage update --end` is the way out (`server/manage.py:777`, `_update_end` `:556`; `server/updater.py:1086` `to_end`, `:1113` `end_by_hand`): after a typed yes it marks the run failed, lifts the freeze (a running app at its next poll), tells the updater to stand down (`cancel.json`) and clears the run's files, with one Install activity entry by the command line; never while the run showed a sign of life in the last 15 minutes, or 30 once it applies or goes back (longer than its runner's wait for a version to start, `up --wait --wait-timeout 1200`, design §5.3), its signs its start, the updater's status, the backup handed over and taken, and `started.json` (a time over a minute ahead of the server's clock left out, and said); nor once the updater has said how it ended (the app records that); nor while the folder isn't there or isn't as setup makes it, or a sign in it can't be read (never skipped) | `tests/test_updater.py` `EndByHand` |
+| An update's freeze (#1598), and a run its runner took and never finished | `updater.step` leaves a run in `applying` (or one whose `taken.json` names it) to the runner, with no timeout, and `at_start` holds its freeze again after a restart; a restore that keeps today's access keeps today's run and freeze | Every write waits (503) until the run ends; `python -m server.manage update --end` is the way out (`server/manage.py:777`, `_update_end` `:556`; `server/updater.py:1087` `to_end`, `:1114` `end_by_hand`): after a typed yes it marks the run failed, lifts the freeze (a running app at its next poll), tells the updater to stand down (`cancel.json`) and clears the run's files, with one Install activity entry by the command line; never while the run showed a sign of life in the last 15 minutes, or 30 once it applies or goes back (longer than any silence of a runner at work: it writes its status every minute, through the restore and up too), its signs its start, the updater's status, the backup handed over and taken, and `started.json` (a time over a minute ahead of the server's clock left out, and said); nor once the updater has said how it ended (the app records that); nor while the folder isn't there or isn't as setup makes it, or a sign in it can't be read (never skipped) | `tests/test_updater.py` `EndByHand` |
 | The notification server's address, and the local network | `settings.notify_url` takes `http://` only for a local host (`settings.local_host`, `net.local_address`) | Anywhere else it must be HTTPS; a name sent to over HTTP is resolved first and connected to at the address checked | `tests/test_notify.py` `test_https_only_unless_the_server_is_on_the_local_network` |
 | Connected sources (off by default), and their routes, syncs and hosts | `settings.connected_sources` is read by `main.connected` (404 on every connections, sync and directory route) and, as the kinds "sources" and "directory", by `outside.kind_on` | Off: no route, no sync, no host of theirs contacted; what they brought is kept. `http://` to a source only with `CONNECT_ALLOW_HTTP`, an environment variable for a local test server | `tests/test_outside.py` `test_connected_sources_off_contact_nobody_and_keep_what_they_had`; `tests/test_settings.py` `test_connected_sources_start_off_and_an_upgrade_keeps_them_on_where_it_finds_them` |
 | The demo profile, and share links and admins | `demo.py` makes an ordinary profile; `main.demo_remove` needs its owner, as deleting any profile (#1474) | Only its members see it and only its owner removes it; an admin it isn't shared with is told there's one, nothing of it. Share links and calendar feeds have no rule of their own for it (`share_links.py` and `calendar.py` never read the demo's mark); no test makes a link of the demo | `tests/test_first_run.py` `test_3b_only_its_members_see_the_demo_and_only_its_owner_removes_it` |
@@ -1802,8 +1802,17 @@ plain on purpose (`AtRest`).
   a restore without --rollback, as disaster recovery
   (`Rollback.test_without_a_database_of_today_the_way_back_is_a_plain_restore`,
   `test_each_database_a_plain_restore_takes_as_none_is_said_so`).
+  Today's run may also have ended `stuck`, only as today's newest run and naming the same backup (updater 4, C1): a
+  stuck run's words give this restore as the way back by hand, and an app started on the new version before it reads
+  `stuck` and ends the run; an older stuck run, or one naming another backup, is refused
+  (`Rollback.test_a_stuck_run_newest_today_is_gone_back_from`, `test_a_stuck_run_not_the_newest_is_refused`,
+  `test_a_stuck_run_naming_another_backup_is_refused`).
   Anything else is refused before anything is moved (`Rollback.test_refuses_*`). Today's data is moved aside as for any restore; today's activity
   entries since are kept.
+- (R2-3) A one-click rollback runs the release before's code on the newer version's database, so `meta.pepper`'s
+  sealing must stay one the release before reads (`server/atrest.py` `load_pepper`); a new way of sealing it would make
+  every automatic rollback refuse today's database as another install's
+  (`Rollback.test_the_pepper_is_sealed_as_the_release_before_reads_it`, `Rollback.test_from_the_next_versions_database`).
 - The way out of a run the runner took and never finished (its freeze would hold through restarts and restores):
   `python -m server.manage update --end` (`server/manage.py:777`), above in "Settings that change who can reach what".
 - Fail closed once `backup.json` is handed over: while the app can't tell whether the runner may still take it (the
@@ -1858,17 +1867,17 @@ plain on purpose (`AtRest`).
     filesystem, root with every capability dropped but `CHOWN` and `DAC_OVERRIDE`, no new privileges. It writes the
     heartbeat, checks requests and starts a runner. `deploy/check.py:570-600` (`updater_service`) checks the service
     key for key against `deploy/check.py:58-75` (`UPDATER`);
-  - a runner for each update (`docker/updater.py:718-730`, `start_runner`): the same socket and mailbox, and the
+  - a runner for each update (`docker/updater.py:778-794`, `start_runner`): the same socket and mailbox, and the
     install's folder at its own path (writable: the runner edits it); `--network none`, a read-only root filesystem,
     the same two capabilities. Its arguments are fixed (`Commands.test_the_runner_is_started_exactly`);
   - the check container (the file side of the ready check, every 10 minutes and on each request:
-    `docker/updater.py:694-709`, `ready_files`; what it checks, `:650-678`, `check_files`; its arguments, `:681-691`,
+    `docker/updater.py:754-769`, `ready_files`; what it checks, `:710-738`, `check_files`; its arguments, `:741-751`,
     `check_main`): only the install's folder (writable, so it can tell whether the folder is), `--network none`, a
     read-only root filesystem, `DAC_OVERRIDE` only. It prints one line of JSON and writes nothing.
 - Why root with `DAC_OVERRIDE` (owner question 2): the mailbox is the app's user's (0700) and its files are 0600, and
   the runner must read and write `.env` and the compose file whoever owns them, keeping their owner and mode. `FOWNER`
   isn't needed: each file is given its mode while it is still root's, then handed to its owner (`CHOWN`:
-  `docker/updater.py:387-412`, `write`; `:1027-1049`, `write_like`). The socket is root on this machine already, so
+  `docker/updater.py:436-470`, `write`, `_put_file`; `:1150-1172`, `write_like`). The socket is root on this machine already, so
   these add no reach. Only `updater` mounts a `docker.sock`, only at `/var/run/docker.sock`; `compose.yaml` and
   CasaOS's mount none; web and receiver can't reach `DATA_DIR/updater` (`deploy/check.py:570-600`;
   `ComposeService.*`, `UpdaterService.test_each_gap_fails`).
@@ -1876,66 +1885,100 @@ plain on purpose (`AtRest`).
   - the mailbox, by the app's own rules with the app's user (PUID) in its place: a folder of PUID's own that nobody
     else can write; each file opened without following a link, a regular file of PUID's or root's, at most 16 KB,
     exactly its keys and types; written through a temp file of its own, handed to PUID, then put in place
-    (`docker/updater.py:249-273`, `folder_ok`; `:322-333`, `SHAPES`; `:340-384`, `read`; `:387-412`, `write`;
+    (`docker/updater.py:298-322`, `folder_ok`; `:371-382`, `SHAPES`; `:389-433`, `read`; `:436-470`, `write`;
     `Mailbox.*`);
   - `request.json`, which anything writing as the app's user can write: an id is never taken twice, nor one over 10
     minutes old or a minute ahead; when Docker can't say whether a runner is at work, it waits for the next round and
     the heartbeat isn't ready; then a runner at work, a cool-down of 10 minutes after a run that didn't end done, the
     ready check run again and a version not newer than the running app's are refused with words
-    (`docker/updater.py:864-910`, `take`; `:750-754`, `runners`; `:920-942`, `beat`; `Request.*`, `Heartbeat.*`).
+    (`docker/updater.py:969-1015`, `take`; `:822-826`, `runners`; `:1025-1047`, `beat`; `Request.*`, `Heartbeat.*`).
     The request names only a version and two digests: never an image, a command, a mount, a path or a repository
-    (`:322-333`, `SHAPES`);
+    (`:371-382`, `SHAPES`);
   - the images: pulled by the digests the request names (from the release's notes, which the app fetched over TLS),
-    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1431-1445`, `pull`); the new
+    tagged, then their `RepoDigests` and version label checked (`docker/updater.py:1817-1831`, `pull`); the new
     image's `update.json` must name this very release (`release` is `to`), allow one click from the version running
-    and ask no steps by hand (`:1467-1478`, `policy`); its compose file is read through `docker create` and
-    `docker cp`, never run (`:1447-1465`, `files_of`; `:1121-1135`, `_member`; `Prepare.*`). Any refusal ends the run
-    `failed` before anything changes (`:1162-1205`, `prepare`);
+    and ask no steps by hand (`:1853-1864`, `policy`); its compose file is read through `docker create` and
+    `docker cp`, never run (`:1833-1851`, `files_of`; `:1244-1258`, `_member`; `Prepare.*`). Any refusal ends the run
+    `failed` before anything changes (`:1309-1353`, `prepare`);
   - the repository is `SANGUITY_IMAGE` from `.env`, an image name with no tag or digest, which the running app's image
-    must be of (`docker/updater.py:536-540`, `repository`; `:569-583`, `app_version`); the install (project, folder,
+    must be of (`docker/updater.py:596-600`, `repository`; `:629-643`, `app_version`); the install (project, folder,
     compose files, env file) is the compose labels on the updater's own container: absolute paths in the install's
     folder, with no `:`, `,` or control character, names of at most 60 characters, and the folder never `/` nor in the
-    paths the runner's image uses (`:508-533`, `labels`; `:493-498`, `path_ok`; `:479-483`, `PATH_ODD`, `NAME_MOST`,
+    paths the runner's image uses (`:568-593`, `labels`; `:553-558`, `path_ok`; `:539-543`, `PATH_ODD`, `NAME_MOST`,
     `RESERVED`; `Labels.*`, `Files.*`);
   - the compose file: replaced only by the checked image's own, and only when it is the running release's as it was
     shipped; one edited by hand is left when the release doesn't change it, and refused when it does
-    (`docker/updater.py:958-975`, `normalize`, `decide`; `:1200`, in `prepare`; `Compose.test_the_four_cases`). Just
+    (`docker/updater.py:1081-1098`, `normalize`, `decide`; `:1348`, in `prepare`; `Compose.test_the_four_cases`). Just
     before the stop, after the wait for the backup, the files are checked, the decision made and the compose files
     read by compose again, so an edit made during the wait is never overwritten and an override or `.env` edited then
-    is held to the same rules (`:1286-1302`, in `apply`;
+    is held to the same rules (`:1434-1450`, in `apply`;
     `Apply.test_a_compose_file_edited_while_waiting_is_never_overwritten`,
     `Apply.test_an_override_edited_while_waiting_is_checked_again`). Read with the new version written in, the compose
     files must bring Sanguity's two checked images and no other version of them, and every image they name must be on
-    this machine, as `up` never pulls nor builds (`:1207-1242`, `candidate`; `:1323-1330`, `start`;
+    this machine, as `up` never pulls nor builds (`:1355-1390`, `candidate`; `:1479-1489`, `start`;
     `Compose.test_candidate_images`);
   - `.env`: only its `SANGUITY_VERSION` lines change (the version is three numbers, so nothing else can be written in);
     a copy is kept first (`.env.before-update-<the version before>`, as the compose file's); owner and mode kept; a link
-    is refused, never followed (`docker/updater.py:982-998`, `env_edit`; `:1001-1024`, `read_plain`; `:1027-1049`,
-    `write_like`; `:1052-1057`, `copy_before`; `:1405-1415`, `keep`, `put`; `Env.*`).
+    is refused, never followed (`docker/updater.py:1105-1121`, `env_edit`; `:1124-1147`, `read_plain`; `:1150-1172`,
+    `write_like`; `:1175-1180`, `copy_before`; `:1586-1596`, `keep`, `put`; `Env.*`).
 - The commit point: the runner takes the backup only by renaming `backup.json` to `taken.json`, reads `taken.json` back
   and uses only it, and applies only when no `cancel.json` names the run, before and after the rename
-  (`docker/updater.py:1248-1277`, `wait_for_backup`, the rename at `:1261`; `Commit.*`).
+  (`docker/updater.py:1396-1425`, `wait_for_backup`, the rename at `:1409`; `Commit.*`).
 - Every Docker call is a fixed list of words with no shell, a minimal environment (`PATH`, `HOME` and `DOCKER_CONFIG`,
-  and the new version for reading the compose files) and a time limit (`docker/updater.py:435-450`, `env`, `docker`;
-  `:75-76`, `TIMEOUT`; the runner's log followed at most 8 hours, `:69`, `RELAY_MOST`, and `:823-842`, `_follow`).
-  Inspects ask only for the fields they need, never a container's environment (`:429-432`), and compose is asked only
-  for its images and services (`:1222`, `:1232`), never the whole configuration, which would inline `.env`
+  and the new version for reading the compose files) and a time limit (`docker/updater.py:493-510`, `env`, `docker`;
+  `:78-79`, `TIMEOUT`; the runner's log followed at most 8 hours, `:70`, `RELAY_MOST`, and `:928-947`, `_follow`).
+  Inspects ask only for the fields they need, never a container's environment (`:487-490`), and compose is asked only
+  for its images and services (`:1370`, `:1380`, `:1724`), never the whole configuration, which would inline `.env`
   (`Commands.*`).
 - The ticker: while a runner works, `status.json` is written every minute, through every command, so the app's
-  silences (15 minutes, 30 once applying: `server/updater.py:852`, `:1031`) only mean a runner that's gone
-  (`docker/updater.py:1075-1118`, `Status`, its `_tick` at `:1111-1118`; `:68`, `STATUS_EVERY`; `Ticker.*`).
-- Once Sanguity was stopped, any failure ends the run `stuck`, saying how far it got and the steps to go back by hand
-  (stop it, put back the copies, then restore the backup made just before); once the new version was started, the
-  runner stops it again before it writes `stuck`, so the run is still under way for the restore
-  (`docker/updater.py:1417-1429`, `after_stop_failed`; the words, `:168-183`). A run found applying with no runner
-  alive is `stuck` too (`:772-802`, `settle`). This stands in until slice 4's rollback (`Stuck.*`, `Verify.*`,
-  `Watch.test_no_runner_while_applying_is_the_stand_in`). An error of its own is said by its kind only, never a
-  traceback (`:1392-1400`, in `go`; `:814-821`, `_relay`; `:1494-1495`, in `watch`).
+  silences (15 minutes, 30 once applying: `server/updater.py:852`, `:1032`) only mean a runner that's gone
+  (`docker/updater.py:1198-1241`, `Status`, its `_tick` at `:1234-1241`; `:69`, `STATUS_EVERY`; `Ticker.*`). It writes
+  through the rollback too, its restore and `up` included, so `update --end` never ends a rollback that's alive (R2-2,
+  `Ticker.test_through_the_rollback`).
+- Once Sanguity was stopped, any failure goes back (updater 4, design §5.5; `docker/updater.py:1691-1750`, `go_back`):
+  Sanguity stopped (the up list but `setup`, so a service the new compose file adds is stopped too); `.env` and the
+  compose file put back from their copies when they may have been edited (`:1769-1782`, `put_back`: `read_plain`, then
+  `write_like`, the same bytes, mode and owner; a missing copy is `stuck`, never guessed); once the new version may
+  have started, the backup made just before restored with the old image (`restore --rollback`, the app's own guard
+  above: the backup's database and today's must name the run); then the old compose files read, the version before
+  started (`up --pull never --no-build`) and checked as the new one is (`:1498-1520`, `checks`: the version it says,
+  the image ID recorded before the stop, `started.json`). It ends `rolled_back`, saying why and whether everyone was
+  signed out (`GoBack.*`). Nothing runs over a restore that failed or ran past its 4 hours; the updater itself is never
+  updated on a rollback.
+- The runner's record, `DATA_DIR/updater/runner.json` (R1; `docker/updater.py:1059-1076`, `RECORD`, `RECORD_OWNER`,
+  `OWN`; `:1277-1290`, `note`, `noted`): how far the run got (copied, edited, `up` started, going back, ended, the
+  recoveries), with the versions, the backup and the two app image IDs, written before each step it records, so it
+  never understates. The runner writes it as root and never hands it to PUID; it's read only while root's, a regular
+  file of at most 16 KB with exactly its keys and types (`:389-433`, `read`). The app's user can delete it, not forge
+  it; it can forge `status.json`, but recovery needs a root record naming the same run, not ended, so at most it goes
+  back to the version that ran before that run, as a failed update does anyway (`Record.*`,
+  `Recovery.test_needs_its_status_and_record`, `test_an_ended_record_is_never_recovered`). A record the updater or a
+  recovery runner ends `stuck` is marked ended, so it's never recovered from after.
+- Recovery mode (R9-R11): a run found applying or going back with no runner alive (a restart of the machine or of
+  Docker) gets a runner in recovery mode (`docker/updater.py:845-907`, `settle`, `recover`; `:778-794`,
+  `start_runner`, its name of its own and `--recover`). It finishes the run (`done`) only when the new version may have
+  started and app, web and receiver are healthy and the checks pass (`:1602-1640`, `recover`; `:1656-1672`,
+  `healthy`); before `up`, `rolled_back` alone only when the version before is healthy, checks out and the files are
+  as before; else it goes back. At most 3 recovery runners for a run (`:75`, `RECOVERIES_MOST`, counted in the record
+  and by the updater itself), then `stuck`; without a usable record, the install's labels or a runner that starts,
+  `stuck` at once with the interrupted words (`Recovery.*`, `Watch.*`).
+- `stuck` only when going back fails too (R7; `docker/updater.py:1792-1815`, `stuck`): Sanguity stopped first (not
+  again when that stop was what failed), never retried; the way back by hand is the same in the message, in
+  `DATA_DIR/updater/WHAT-HAPPENED.txt` (handed to PUID, 0600; fixed words, versions, file names, the run id, a time
+  and the backup's name, no path and nothing of `.env`; removed when the next run is claimed) and in the log
+  (`:199-227`, the words; `Stuck.*`). An error of its own is said by its kind only, never a traceback (`:1565-1577`,
+  in `go`; `:1740-1750`, in `go_back`; `:919-926`, `_relay`; `:1880-1881`, in `watch`).
+- The new app's last 20 log lines (owner question 4), read before the rollback's stop removes its container: printed
+  only to the runner's log (relayed by the updater), each line only when it's printable, at most 500 characters, with
+  no `=` and no `@` and not like a setting; never put in a status, the database, the page or `WHAT-HAPPENED.txt`
+  (`docker/updater.py:1752-1767`, `app_tail`; `:66`, `APP_LINE`; `Logs.test_the_app_tail_filter`). Those lines were in
+  Docker's log store on the same host already.
 - No secrets: `.env`'s content is never logged, relayed, put in a status or a heartbeat, nor passed in a command's
-  environment; Docker's output is never printed or stored (`docker/updater.py:441-450`, `docker`); the updater prints
-  fixed words with versions, run ids, file names, states and exit codes only (`:188-211`, `:218-220`, `say`), and
+  environment; Docker's output is never printed or stored (`docker/updater.py:499-510`, `docker`; the one exception, the
+  new app's filtered tail, above); the updater prints fixed words with versions, run ids, file names, states and exit
+  codes only (`:232-260`, `:267-269`, `say`), and
   relays a runner's line only when it is the runner's own kind of line and not one that looks like a setting
-  (`:65`, `RELAY`; `:744-747`, `relayed`; `Logs.*`). The app cleans the words again before it keeps or shows them
+  (`:65`, `RELAY`; `:816-819`, `relayed`; `Logs.*`). The app cleans the words again before it keeps or shows them
   (`server/updater.py:298`, `clean`, used at `:466` and `:940`).
 
 ### Sign in with OIDC (#1109)
