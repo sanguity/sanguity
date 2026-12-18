@@ -363,9 +363,10 @@ def step(db):
 def _profile(db, pid, docs):
     """step's run of the profile's due documents (docs: step's rows). Read first, outside the transaction: the profile's
     listing (records.document_list: each document's first record and its title, the "file name" a rule looks at, Owner
-    question 7), its rules and tags, the text of each whose text is settled and found, and, only when a document added
+    question 7), its rules and tags, which of them have their text settled and found, and, only when a document added
     on Documents with text is among them, the names its records give (docsuggest.names_of). Then, in one transaction,
-    each document's row read again (what a person changed meanwhile is theirs), run (run) and written when it changed,
+    each document's row read again (what a person changed meanwhile is theirs), its text read (_text: one document's at
+    a time, never the batch's together), run (run) and written when it changed,
     and its rules_run: 2, or 1 while its text is still to be read. A document gone from the listing, or whose record
     won't read, is marked 2. An error is logged where it happened, never its message (ocr's log, main.QuietTracebacks),
     and the batch is marked 2, so a broken document never runs again (Ruling 6)."""
@@ -375,10 +376,7 @@ def _profile(db, pid, docs):
         rules, known = load(db, pid), _known(db, pid)
         listed = (records.document_list(db, pid) or (None, {}))[1]
         settled = {d["id"]: ocr.text_state(d["ext"], d["state"], d["tries"]) != "waiting" for d in docs}
-        found = [d["id"] for d in docs if settled[d["id"]] and d["state"] == "found"]
-        texts = {r["doc_id"]: crypto.dec(r["body"]) or "" for r in db.execute(
-            f"SELECT doc_id, body FROM document_text WHERE state='found' AND doc_id IN ({','.join('?' * len(found))})", found)} \
-            if found else {}
+        found = {d["id"] for d in docs if settled[d["id"]] and d["state"] == "found"}   # (each text read as it's used)
         plan = []
         for d in docs:
             x = listed.get(d["id"]) or {}
@@ -390,7 +388,7 @@ def _profile(db, pid, docs):
                 continue
             plan.append((d, key, x))
         names = []
-        if any(d["by_hand"] and d["id"] in texts for d, _, _ in plan):
+        if any(d["by_hand"] and d["id"] in found for d, _, _ in plan):
             page = records.page(db, pid)
             names = docsuggest.names_of(json.loads(page[0])) if page else []
         today = clock.today()
@@ -401,7 +399,7 @@ def _profile(db, pid, docs):
                     continue   # (deleted meanwhile)
                 have = doccat.row(db, pid, key)
                 body = have["body"] if have else {}
-                text = texts.get(d["id"])
+                text = _text(db, d["id"]) if d["id"] in found else None   # one at a time, never the batch's together
                 out, _ = run(rules, body, prepared(x.get("title") or "", text), known)
                 if d["by_hand"] and text is not None and out.get("filed") is False and "suggest" not in out:
                     got = docsuggest.suggest(text, names, today, {"title": x.get("title"), "date": x.get("t"), "from": out.get("from")})
@@ -472,8 +470,9 @@ def apply(db, pid, rid, by, dry):
 
 
 def _text(db, doc):
-    """A document's text when it was read and found (decrypted), else None. Apply reads each document's as it comes to
-    it, so it holds one text at a time (each at most ocr.MAX_CHARS), never a profile's every one."""
+    """A document's text when it was read and found (decrypted), else None. Apply and the background run (_profile)
+    read each document's as they come to it, so each holds one text at a time (each at most ocr.MAX_CHARS), never a
+    profile's or a batch's together."""
     r = db.execute("SELECT body FROM document_text WHERE doc_id=? AND state='found'", (doc,)).fetchone()
     return (crypto.dec(r["body"]) or "") if r else None
 
