@@ -5398,6 +5398,22 @@ def news_card_check(browser, base, cookies, check):
         kept = vp.evaluate("() => [!!document.getElementById('ovNews'), document.getElementById('newsMsg').textContent, document.getElementById('newsMsg').classList.contains('bad'), document.activeElement.id]")
         vp.unroute(f"**/api/profiles/{pid}/news/seen")
         check("What's new (#1670): Done failing keeps the card and says so, focus staying on Done", kept == [True, "Couldn't save that: try again.", True, "newsDone"], kept)
+        # the Overview drawn again while Done's on its way (a period picked): its refusal, in the server's words, said in the card drawn since
+        held = []
+        vp.route(f"**/api/profiles/{pid}/news/seen", lambda r: held.append(r))
+        vp.keyboard.press("Enter")
+        for _ in range(100):
+            if held:
+                break
+            vp.wait_for_timeout(50)
+        vp.evaluate("() => keepFocus(renderAll)")
+        drawn = vp.evaluate("() => [document.getElementById('newsMsg').textContent, document.activeElement.id]")
+        held[0].fulfill(status=409, content_type="application/json", body=json2.dumps({"detail": "Refused 1670 (fictional)"}))
+        vp.wait_for_function("!!document.getElementById('newsMsg')?.textContent", timeout=10000)
+        later = vp.evaluate("() => [document.getElementById('newsMsg').textContent, document.getElementById('newsMsg').classList.contains('bad'), document.activeElement.id]")
+        vp.unroute(f"**/api/profiles/{pid}/news/seen")
+        check("…drawn again while Done's on its way, its refusal in the server's words is said in the card drawn since, focus on its Done",
+              drawn == ["", "newsDone"] and later == ["Refused 1670 (fictional)", True, "newsDone"], [drawn, later])
         # ---- Done: the card gone, focus on the next card's heading; the marker at the import shown; none after a reload
         sent = []
         vp.on("request", lambda r: sent.append(r.post_data) if r.method == "PUT" and r.url.endswith(f"/api/profiles/{pid}/news/seen") else None)

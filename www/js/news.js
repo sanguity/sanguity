@@ -128,14 +128,15 @@ function ovNews() {
    its way). Done, the card goes for this page load and focus to the next card's heading, as a removed card's would;
    refused or out of reach, the card stays and says so, focus staying on Done */
 async function newsDone() {
-  const n = NEWS, msg = document.getElementById("newsMsg");
+  const n = NEWS;
   if (!n?.reply?.imports?.length) return;
   let r = null, j = null;
   try {
     r = await api(`profiles/${n.pid}/news/seen`, {method: "PUT", body: JSON.stringify({import: n.reply.imports[0].id})});
     j = await r.json().catch(() => null);
   } catch (e) {}   // out of reach: said below, as a refusal is
-  if (!r?.ok) return sayIn(msg, typeof j?.detail === "string" ? j.detail : NEWS_FAILED, true);
+  // (its line read once the answer's in: the Overview drawn again meanwhile, a period picked, has a new one)
+  if (!r?.ok) return sayIn(document.getElementById("newsMsg"), typeof j?.detail === "string" ? j.detail : NEWS_FAILED, true);
   n.done = true;
   const card = document.getElementById("ovNews"), had = !!card?.contains(document.activeElement);
   card?.remove();
