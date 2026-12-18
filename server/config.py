@@ -123,7 +123,7 @@ CONTAINER = {
                       "(docker/updater.py, #1598)",
     "HOSTNAME": "the container's own ID, as Docker sets it: the optional updater finds its compose labels by it "
                 "(docker/updater.py, #1598)",
-    "DATA_DIR":"server/directory/build.py, a tool run by hand: the folder it writes the provider directory to",
+    "DATA_DIR": "server/directory/build.py, a tool run by hand: the folder it writes the provider directory to",
     "DATA": "the receiver's folder inside its container: " + _MOUNT,
     "SECRET_FILE": "the receiver's first secret (from before #46): " + _MOUNT,
     "KEYS_FILE": "the receiver's secrets, written by the app: " + _MOUNT,
