@@ -550,6 +550,18 @@ class Clean(unittest.TestCase):
         self.assertEqual(med_supply.clean({"med": "fictorin"}), {"med": "fictorin", "name": "fictorin", "usual_days": None,
                                                                  "usual_qty": None, "counts": [], "lead": None, "remind": False, "off": False})
 
+    def test_direction_controls_left_out_of_what_is_shown(self):   # (#1747, #1818) an export's too: shown as typed
+        got = med_supply.clean({"med": "fictorin", "name": "Fic\u202etorin 10 mg", "usual_qty": {"amount": 30, "unit": "tab\u2066lets"},
+                                "counts": [{"day": "2026-12-01", "amount": 3, "unit": "\u200ftablets"}]})
+        self.assertEqual((got["name"], got["usual_qty"]["unit"], got["counts"][0]["unit"]), ("Fictorin 10 mg", "tablets", "tablets"))
+        for x, say in (({"med": "f", "name": "\u202e"}, None), ({"med": "f", "usual_qty": {"amount": 1, "unit": "\u202e"}}, "unit")):
+            if say is None:
+                self.assertEqual(med_supply.clean(x)["name"], "f", "a name of direction controls alone: the key")
+                continue
+            with self.assertRaises(med_supply.SupplyError) as r:
+                med_supply.clean(x)
+            self.assertEqual(str(r.exception), med_supply.SAYS[say])
+
     def test_the_latest_20_counts_are_kept(self):
         counts = [{"day": f"2026-11-{d:02d}", "amount": d, "unit": "tablets"} for d in range(25, 0, -1)]
         got = med_supply.clean({"med": "fictorin", "counts": counts})["counts"]

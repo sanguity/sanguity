@@ -9,12 +9,13 @@ Remind me, off: not counted}. Who set it and when are plain, as the journal's ar
 The records list them as "supply" (records._assemble); a rename takes a row with its medication's key and undoing it
 puts it back (medications._move, back); Export everything carries them, and loading an export puts them back by key
 (export.restore). Every sentence a refusal gives is in SAYS: none says what to do with a medication. It logs nothing;
-the routes that change a row are refill 4's.
+the routes that change a row are refill 4's. Its name and units are kept without direction controls, as a
+medication's own fields are (bidi.py).
 """
 import json, math, re
 from datetime import date
 
-from . import calendar, crypto, db as dbm, stale
+from . import bidi, calendar, crypto, db as dbm, stale
 
 TEXT_MAX, UNIT_MAX, AMOUNT_MAX = 300, 40, 100000   # as an export's medication names and med_reminders' amounts
 DAYS_MOST, LEAD_MOST, COUNTS_MOST = 400, 60, 20
@@ -60,8 +61,14 @@ def _amount(v, say, zero=False):
     return round(float(v), 4)
 
 
+def _shown(v):
+    """v as it's shown: no direction controls (#1747, #1818: an override would show it other than as typed), its
+    spaces one."""
+    return " ".join(bidi.strip(v).split())
+
+
 def _unit(v):
-    u = " ".join(v.split()) if isinstance(v, str) else ""
+    u = _shown(v) if isinstance(v, str) else ""
     if not u or len(u) > UNIT_MAX:
         raise SupplyError(SAYS["unit"])
     return u
@@ -92,7 +99,7 @@ def clean(x, today=None):
     name = x.get("name")
     if name is not None and not isinstance(name, str):
         raise SupplyError(SAYS["name"])
-    name = " ".join((name or "").split()) or med
+    name = _shown(name or "") or med
     if len(name) > TEXT_MAX:
         raise SupplyError(SAYS["name"])
     qty = x.get("usual_qty")
