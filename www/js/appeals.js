@@ -69,3 +69,66 @@ function aplRuleFrom(plans, d) {
     || (set.filter(p => p.kind === "medical").length === 1 && (plans || []).filter(p => p.kind === "medical").length === 1 ? set.find(p => p.kind === "medical") : null);
   return by ? {rule: by.appeals, card: by.name} : {rule: "aca", card: null};
 }
+
+/* ---------------------------------------------------------------- a claim's appeals, and an appeal's own drawer */
+/* the Costs row of claim event e (DATA.costs: its insurer, provider and share), or null: a claim the server takes an
+   appeal of (appeals.claim_key: an event with a cost row) */
+const aplCost = e => e ? (DATA?.costs || []).find(c => c.id === e.id) || null : null;
+/* who the claim was from: its Costs row's provider (always in the records), else its details', else "" */
+const aplProvider = claimId => {
+  const e = claimId != null ? byId.get(claimId) : null;
+  return String(aplCost(e)?.prov || DATA?.details?.[claimId]?.provider || "").trim();
+};
+/* "First appeal of Lakeside Clinic", or "… of a claim" when its claim isn't in the records */
+const aplTitle = a => `${aplLevel(a)} of ${aplProvider(a.claim) || "a claim"}`;
+/* the date line and the rule that gave it: [p.apl-due, p.hint.apl-why], none without a date */
+function aplDueParts(a) {
+  const d = aplDueLine(a);
+  if (!d) return [];
+  return [el("p", {class: "apl-due"}, d.text, d.past ? [" · ", el("span", {class: "abn", text: d.past})] : null),
+    d.why ? el("p", {class: "hint apl-why", text: d.why}) : null];
+}
+/* (drawer.js, a claim's drawer) its appeals, each a few lines and Open the appeal, under "Appeal" ("Appeals" for more
+   than one), and for owners and editors Appeal this claim… among its ways elsewhere. Nothing for a viewer with none.
+   -> {part: [nodes], go: a button or null}, or null */
+function aplClaimPart(e, d) {
+  const list = aplOf(e.id), edit = canEdit() && !!aplCost(e);
+  if (!list.length && !edit) return null;
+  const item = a => {
+    const open = goBtn("Open the appeal", () => drawerGuard(() => openAppeal(a.id)));
+    open.setAttribute("aria-label", `Open the appeal: ${aplLevel(a)}`);
+    const money = aplMoneyLine(a);
+    return el("div", {class: "apl-item", "data-apl": a.id}, el("p", {class: "apl-status", text: aplStatusLine(a)}), ...aplDueParts(a),
+      money ? el("p", {text: money}) : null, a.note ? el("p", {class: "apl-note", text: `Note: ${a.note}`}) : null,
+      a.followed ? el("p", {class: "hint", text: "Made for the claim this one replaced."}) : a.replaced ? el("p", {class: "hint", text: "This claim was replaced by a later one."}) : null,
+      el("div", {class: "btns"}, open));
+  };
+  return {part: list.length ? [drawerSect(list.length > 1 ? "Appeals" : "Appeal"), ...list.map(item)] : [],
+    go: edit ? goBtn("Appeal this claim…", () => aplForm(null, {claim: e.id})) : null};
+}
+/* an appeal's own drawer: its date and the rule's why, its facts, Open the claim (while it's in the records), for owners
+   and editors Change… and Next level… (a decided one with a level after it, its claim here), the documents linked to
+   it with Attach a document (doc-links.js recDocsPart), and what the dates are */
+function openAppeal(id) {
+  if (drawerHeld(openAppeal, arguments)) return;   // words not saved in the drawer: asked first (drawer.js)
+  const a = aplById(id);
+  if (!a) return closeDrawer();
+  state.selEv = null;
+  const c = a.claim != null ? byId.get(a.claim) || null : null, edit = canEdit();
+  const body = drawerHead("claim", aplTitle(a), "Appeal of a claim" + (c ? " · " + fmtD(c.ts) : ""), null, c ? [c.ts] : []);
+  drawerStill = () => !!aplById(id);
+  const due = a.due, longer = due?.what === "decide" && a.rule === "ma" && (a.level === "plan" || a.level === "ire") && (a.care === "before" || a.care === "after");
+  const hearing = ["alj", "court"].includes(a.level) || due?.what === "next" && ["alj", "court"].includes(a.next_level);
+  body.append(...present(...aplDueParts(a), longer ? el("p", {class: "hint", text: APL_LONGER}) : null,
+    drawerFacts([["Status", aplStatusWords(a)], ["Deadlines by", APL_RULES[a.rule]], ["The care", APL_CARE[a.rule]?.[a.care] || ""]], "facts"),
+    drawerFacts([["In question", a.amount != null ? usd2(a.amount) : ""], ["Plan's reference", a.ref], ["Note", a.note], ["Added by", a.by || ""]]),
+    hearing ? el("p", {class: "hint", text: APL_AMOUNT_NOTE}) : null,
+    c ? null : el("p", {class: "hint", text: "Its claim isn't in the records now."}),
+    drawerActs(c ? goBtn("Open the claim", () => drawerGuard(() => openEvent(byId.get(a.claim)))) : null,
+      edit ? goBtn("Change…", () => aplForm(aplById(id))) : null,
+      edit && c && a.next_level ? goBtn("Next level…", () => aplForm(null, {next: aplById(id)})) : null),
+    // (documents 3b, #1766) the documents linked to it, with Attach a document (doc-links.js)
+    ...(recDocsPart({type: "appeal", id}, {day: a.filed || a.denied || "", again: () => aplById(id) && openAppeal(id)})?.part || []),
+    el("p", {class: "hint apl-hint", text: "Your own record of this appeal. The dates come only from the rule you picked."})));
+  showDrawer();
+}

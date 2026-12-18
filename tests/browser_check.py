@@ -4561,6 +4561,205 @@ def presets_problem_list_check(browser, base, cookies, check):
     return errs
 
 
+# (#1673, claim appeals 1b) the appeals check's page helpers: the drawer's Appeal section as drawn ({head, items: each
+# .apl-item's text, its Open the appeal's aria-label}), or null; the drawer's buttons; what's past the drawer's width
+APL_SECT_JS = """() => { const h = [...document.querySelectorAll('#dbody h4.sect')].find(x => /^Appeals?$/.test(x.textContent));
+  return h ? {head: h.textContent, items: [...document.querySelectorAll('#dbody .apl-item')].map(i => [[...i.children].map(c => c.textContent.trim()),
+    i.querySelector('button')?.getAttribute('aria-label') || null])} : null; }"""
+APL_BTNS_JS = "sel => [...document.querySelectorAll(sel + ' button')].filter(b => b.checkVisibility()).map(b => b.textContent.trim())"
+APL_WIDE_JS = """sel => { const r = document.querySelector(sel), out = [];
+  if (!r) return ['no ' + sel];
+  if (r.scrollWidth > r.clientWidth + 1) out.push(`${sel} scrolls ${r.scrollWidth} in ${r.clientWidth}`);
+  const R = r.getBoundingClientRect();
+  for (const e of r.querySelectorAll('*')) { if (!e.checkVisibility()) continue; const B = e.getBoundingClientRect();
+    if (B.width && (B.right > R.right + 1 || B.left < R.left - 1)) out.push(`${e.tagName.toLowerCase()}.${e.className} “${e.textContent.trim().slice(0, 30)}” past it`); }
+  return out.slice(0, 8); }"""
+# every radio's label, button and select shown under sel, lower than 44 px (pointer: coarse)
+APL_SMALL_JS = """sel => [...document.querySelectorAll(`${sel} button, ${sel} select, ${sel} label:has(input[type=radio])`)]
+  .filter(e => e.checkVisibility()).map(e => [e.textContent.trim().slice(0, 30) || e.id, Math.round(e.getBoundingClientRect().height)]).filter(x => x[1] < 44)"""
+
+
+def appeals_check(browser, base, cookies, check):
+    """(#1673, claim appeals 1b) Appeals of claims on the page, as the owner whose cookies are given, on profile 1, with
+    claims and letters of its own typed in (Lakeside Clinic (fictional), Fictional Health Plan): a denied claim's drawer
+    offers Appeal this claim… and reads nothing for it; its Appeal section lists the appeal, its date and the rule's why;
+    the appeal's own drawer, its facts, Documents and Open the claim; a viewer (lee1673) reads both with nothing to
+    change; at 320 px nothing goes past the drawer, and on a touch screen its buttons are 44 px; axe on each. Everything
+    it made goes in finally: the appeals, catalogue rows and links, activity, the viewer and the typed-in records.
+    Returns script errors."""
+    import base64 as b64A, datetime as dtA, json as jsonA
+    from server import db as dbmA, security as secA
+    V, VPW = "lee1673", "a fictional viewer passphrase 1673"
+    PROV, INS = "Lakeside Clinic (fictional)", "Fictional Health Plan"
+    errs, made = [], {"uid": None, "imp": None}
+    sdb = dbmA.connect()
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "doc_catalog", "doc_links")}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    reqs = []
+    pg.on("request", lambda r: reqs.append((r.method, re.sub(r"^.*?/api/", "/api/", r.url))))
+    js = pg.evaluate
+    asked = lambda part: [x for x in reqs if re.search(rf"/api/profiles/1/{part}(\b|/|\?|$)", x[1])]   # noqa: E731
+
+    def booted(p):   # the page loaded anew (a goto to the address it's at would only move to its #)
+        p.goto("about:blank")
+        p.goto(base + "/?profile=1#timeline")
+        p.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+
+    def open_claim(p, cid):   # its drawer, its details loaded
+        p.evaluate(f"openEvent(byId.get({cid}))")
+        p.wait_for_function(f"drawer.classList.contains('open') && state.selEv === {cid} && !document.querySelector('#dbody .details-wait') "
+                            "&& !!document.querySelector('#dbody .dgo')", timeout=10000)
+
+    def open_appeal_from_claim(p, cid):   # the claim's drawer, then its first appeal's Open the appeal
+        open_claim(p, cid)
+        p.click("#dbody .apl-item button")
+        p.wait_for_function("document.getElementById('dtitle').textContent.includes(' of ') && !!document.querySelector('#dbody .apl-hint')", timeout=10000)
+
+    try:
+        booted(pg)
+        today = dtA.date.fromisoformat(js("zToday()"))
+        D = lambda n: (today + dtA.timedelta(days=n)).isoformat()   # noqa: E731
+        day = lambda iso: js("d => fmtD(dayTs(d))", iso)   # noqa: E731
+        # the claims and letters of this check, typed in as one import (undone in finally)
+        files = [["appeal-letter-1673.pdf", "A fictional appeal letter, 1673"], ["plan-letter-1673.pdf", "A fictional plan letter, 1673"],
+                 ["second-letter-1673.pdf", "A fictional second letter, 1673"]]
+        made["imp"] = js("""async ([files, items]) => {
+            const up = (await (await api('profiles/1/uploads', {method: 'POST'})).json()).id;
+            for (const [name, b64] of files) { const bin = atob(b64), bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              await api(`profiles/1/uploads/${up}/files?path=${name}`, {method: 'PUT', body: new Blob([bytes]), headers: {'Content-Type': 'application/octet-stream'}}); }
+            await api(`profiles/1/uploads/${up}/finish`, {method: 'POST'});
+            const r = await api('profiles/1/manual', {method: 'POST', body: JSON.stringify({save: true, keep_duplicates: true, rows: [],
+              items: items.map(x => x.kind === 'document' ? {...x, upload: String(up)} : x)})});
+            return (await r.json()).import_id; }""", [
+            [[n, b64A.b64encode(pdf1400(w)).decode()] for n, w in files],
+            [{"kind": "claim", "date": D(-25), "provider": PROV, "title": "Office visit 1673 (fictional)", "billed": "520.00", "paid": "0", "owe": "260.00",
+              "status": "Denied", "insurer": INS, "claim": "CL-1673-A"},
+             {"kind": "claim", "date": D(-30), "provider": "Harbor Imaging (fictional)", "title": "Scan 1673 (fictional)", "billed": "900.00", "paid": "700.00",
+              "owe": "200.00", "status": "Processed", "insurer": "Fictional Senior Health", "claim": "CL-1673-B"},
+             *({"kind": "document", "date": D(-n), "time": "10:00", "title": t, "file": f} for n, t, f in (
+                 (20, "Appeal letter 1673 (fictional)", files[0][0]), (19, "Plan letter 1673 (fictional)", files[1][0]),
+                 (18, "Second letter 1673 (fictional)", files[2][0])))]])
+        booted(pg)
+        ids = js("""() => Object.fromEntries(DATA.events.filter(e => /1673 \\(fictional\\)$/.test(e.title)).map(e => [e.title, e.id]))""")
+        C1, C2 = ids.get("Office visit 1673 (fictional)"), ids.get("Scan 1673 (fictional)")
+        check("Appeals of claims (#1673, claim appeals 1b): this check's claims and letters typed in",
+              made["imp"] and C1 and C2 and len(ids) == 5, [made, ids])
+
+        # ---- 1. a denied claim with no appeal: no Appeal section, Appeal this claim… first among its ways, nothing read
+        reqs.clear()
+        open_claim(pg, C1)
+        sect, go = js(APL_SECT_JS), js(APL_BTNS_JS, "#dbody .dgo")
+        check("…a denied claim's drawer with no appeal has no Appeal section, Appeal this claim… first among its ways, and opening it read no "
+              "appeal and no insurance card", sect is None and go[:1] == ["Appeal this claim…"] and not asked("appeals") and not asked("insurance"),
+              [sect, go, reqs])
+
+        # (seeded here: the form comes in Task 3) a first appeal, sent ten days ago
+        r = pg.request.post(base + "/api/profiles/1/appeals", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
+                            data=jsonA.dumps({"claim": C1, "rule": "aca", "level": "internal", "status": "sent", "care": "after", "filed": D(-10),
+                                              "amount": "260.00"}))
+        check("…(a first appeal of it added through the route)", r.status == 201, [r.status, r.text()[:200]])
+        booted(pg)
+        open_claim(pg, C1)
+        sect = js(APL_SECT_JS)
+        check("…its Appeal section: “First appeal · Sent …”, “Decision due by …” and the US plan rule's why, the amount and Open the appeal",
+              sect and sect["head"] == "Appeal" and len(sect["items"]) == 1
+              and sect["items"][0][0] == [f"First appeal · Sent {day(D(-10))}", f"Decision due by {day(D(50))}",
+                                                          "(60 days from when you sent it: the US plan rule you picked)", "In question: $260.00",
+                                                          "Open the appeal"]
+              and sect["items"][0][1] == "Open the appeal: First appeal", sect)
+
+        # ---- 6. Open the appeal: the appeal's own drawer
+        open_appeal_from_claim(pg, C1)
+        got = js("""() => ({title: document.getElementById('dtitle').textContent, sub: document.getElementById('dsub').textContent,
+            facts: [...document.querySelectorAll('#dbody dl.facts dt')].map(d => d.textContent), docs: document.getElementById('recDocsHead')?.textContent || null,
+            hint: document.querySelector('#dbody .apl-hint')?.textContent, due: document.querySelector('#dbody .apl-due')?.textContent,
+            acts: [...document.querySelectorAll('#dbody .dgo button')].map(b => b.textContent.trim())})""")
+        serious, _ = axe_check(pg, "an appeal's drawer (#1673)")
+        check("…Open the appeal opens its own drawer: “First appeal of Lakeside Clinic (fictional)”, its date, the facts Status, Deadlines by and "
+              "The care, its Documents, the hint, and Open the claim and Change…",
+              got["title"] == f"First appeal of {PROV}" and got["sub"] == f"Appeal of a claim · {day(D(-25))}"
+              and got["facts"][:3] == ["Status", "Deadlines by", "The care"] and got["docs"] == "Documents"
+              and got["hint"] == "Your own record of this appeal. The dates come only from the rule you picked."
+              and got["due"] == f"Decision due by {day(D(50))}" and got["acts"][:2] == ["Open the claim", "Change…"] and "Next level…" not in got["acts"], got)
+        check("…axe finds nothing serious there", not serious, serious)
+        pg.click("#dbody .dgo button:has-text('Open the claim')")
+        pg.wait_for_function(f"state.selEv === {C1} && !!document.querySelector('#dbody .apl-item')", timeout=10000)
+        check("…its Open the claim returns to the claim's drawer", js("document.getElementById('dtitle').textContent") == "Office visit 1673 (fictional)",
+              js("document.getElementById('dtitle').textContent"))
+        serious, _ = axe_check(pg, "a claim's drawer with its Appeal section (#1673)")
+        check("…axe finds nothing serious in the claim's drawer with its Appeal section", not serious, serious)
+
+        # ---- 13. a viewer: the section and the appeal's drawer, read only
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, secA.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        booted(vp)
+        open_claim(vp, C1)
+        vsect, vgo = vp.evaluate(APL_SECT_JS), vp.evaluate(APL_BTNS_JS, "#dbody .dgo")
+        serious, _ = axe_check(vp, "a viewer's claim drawer with its Appeal section (#1673)")
+        open_appeal_from_claim(vp, C1)
+        vacts = vp.evaluate(APL_BTNS_JS, "#dbody")
+        serious += axe_check(vp, "a viewer's appeal drawer (#1673)")[0]
+        check("…a viewer sees the claim's Appeal section with no Appeal this claim…, and the appeal's drawer with Open the claim and no Change…, "
+              "Next level… or Attach a document", vsect and len(vsect["items"]) == 1 and "Appeal this claim…" not in vgo
+              and "Open the claim" in vacts and not {"Change…", "Next level…", "Attach a document", "Remove this appeal"} & set(vacts), [vsect, vgo, vacts])
+        check("…axe finds nothing serious in a viewer's drawers", not serious, serious)
+
+        # ---- 14. 320 px: nothing past the drawer; a touch screen: its buttons 44 px high
+        pg.set_viewport_size({"width": 320, "height": 760})
+        open_claim(pg, C1)
+        wide = js(APL_WIDE_JS, "#dbody")
+        open_appeal_from_claim(pg, C1)
+        wide += js(APL_WIDE_JS, "#dbody")
+        check("…at 320 px nothing in the claim's or the appeal's drawer goes past it", not wide, wide)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        tctx = browser.new_context(viewport={"width": 412, "height": 860}, bypass_csp=True, has_touch=True, is_mobile=True, timezone_id="UTC")
+        tctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+        try:
+            tp = tctx.new_page()
+            tp.on("pageerror", lambda e: errs.append(f"(touch) {e}"))
+            booted(tp)
+            open_claim(tp, C1)
+            small = tp.evaluate(APL_SMALL_JS, "#dbody .apl-item") + tp.evaluate(APL_SMALL_JS, "#dbody .dgo")
+            open_appeal_from_claim(tp, C1)
+            small += tp.evaluate(APL_SMALL_JS, "#dbody")
+            check("…on a touch screen the Appeal section's and the appeal's drawer's buttons are at least 44 px high",
+                  tp.evaluate("matchMedia('(pointer: coarse)').matches") and not small, small)
+        finally:
+            tctx.close()
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        sdb.execute("DELETE FROM claim_appeals WHERE id > ? AND profile_id=1", (first["claim_appeals"],))
+        sdb.execute("DELETE FROM doc_links WHERE id > ? AND profile_id=1", (first["doc_links"],))
+        sdb.execute("DELETE FROM doc_catalog WHERE id > ? AND profile_id=1", (first["doc_catalog"],))
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1", (first["activity"],))
+        if made["uid"]:
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        sdb.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=1")   # (the records read again without them, as records._bump)
+        sdb.commit()
+        sdb.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -19971,6 +20170,8 @@ def main():
             check("…and no script fails in prep_missing_check (#1668)", not errs1668m, errs1668m)
             errs1668x = prep_export_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 8)
             check("…and no script fails in prep_export_check (#1668)", not errs1668x, errs1668x)
+            errs1673 = appeals_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1673, claim appeals 1b)
+            check("…and no script fails in appeals_check (#1673)", not errs1673, errs1673)
             # ---- one tile for every tab (#260): the Overview's key labs and Readings,
             # Body and activity's and Costs' figures are all .tile (the Timeline's counts are a line now, #277), with nothing else drawn as a
             # tile (no .stat or .ov-mini left); its parts look the same on every tab (label, value, change line), a tile
