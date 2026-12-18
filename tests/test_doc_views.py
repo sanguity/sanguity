@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, crypto, db as dbm, docviews, main, ocr, settings  # noqa: E402
-from server import profiles as prof  # noqa: E402
+from server import profiles as prof, records  # noqa: E402
 
 db = None
 
@@ -166,6 +166,12 @@ class RouteCase(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text[:200])
         return r.json()["documents"]["views"]
 
+    def put(self, who, value, pid=None, **was):
+        return self.call(who, "PUT", f"/api/profiles/{pid or self.pid}/doc-views", {"value": value, **was})
+
+    def new_profile(self, name="Robin's third (fictional)"):
+        return prof.create_profile(db, name, owner_id=UID["robin"])
+
 
 class Views(RouteCase):
     """documents.views: each account's own, this profile's list alone, changed by its own route only."""
@@ -216,6 +222,114 @@ class Views(RouteCase):
                 self.assertEqual((r.status_code, r.json()), (404, {"detail": "There's no such section."}))
         self.assertEqual(self.stored_views("robin"), had)
         self.assertEqual(self.views("robin"), [VIEW])
+
+    def test_a_saved_view_is_one_accounts_alone(self):   # (Done when, part 1)
+        r = self.put("robin", [VIEW])
+        self.assertEqual((r.status_code, r.json()), (200, {"views": [VIEW]}))
+        self.assertEqual(self.views("eddie"), [])
+        self.assertEqual(self.views("vera"), [])
+        mine = {**VIEW, "name": "Mine (fictional)", "pin": False}
+        r = self.put("vera", [mine])
+        self.assertEqual((r.status_code, r.json()), (200, {"views": [mine]}))
+        self.assertEqual(self.views("robin"), [VIEW])
+        self.assertEqual(self.views("vera"), [mine])
+        self.assertEqual(self.views("eddie"), [])
+        r = self.call("vera", "GET", "/api/settings/user")
+        self.assertNotIn("documents.views", r.json())
+        self.assertNotIn("Dental letters", r.text)
+
+    def test_anyone_on_the_profile_and_no_one_else(self):
+        for who, want in (("robin", 200), ("eddie", 200), ("vera", 200), ("stan", 404), (None, 401)):
+            with self.subTest(who=who):
+                self.assertEqual(self.put(who, []).status_code, want)
+        self.assertEqual(self.put("stan", [VIEW]).status_code, 404)
+        self.assertEqual(self.stored_views("stan"), {})
+        self.assertEqual(self.call("stan", "PUT", "/api/profiles/999999/doc-views", {"value": [VIEW]}).status_code, 404)
+
+    def test_refused_in_words_and_nothing_written(self):
+        self.assertEqual(self.put("robin", [VIEW]).status_code, 200)
+        had = self.stored_views("robin")
+        for bad, said in (([VIEW, VIEW], docviews.TWICE.format(name=VIEW["name"])), ({"a": [VIEW]}, docviews.NOT_A_LIST),
+                          ([{**VIEW, "filters": {"tag": ["1"]}}], docviews.FILTERS)):
+            with self.subTest(bad=str(bad)[:40]):
+                r = self.put("robin", bad)
+                self.assertEqual((r.status_code, r.json()), (400, {"detail": said}))
+        self.assertEqual(self.stored_views("robin"), had)
+
+    def test_changed_since_is_refused_and_nothing_written(self):
+        self.assertEqual(self.put("robin", [VIEW]).status_code, 200)
+        had = self.stored_views("robin")
+        r = self.put("robin", [], was=[])
+        self.assertEqual((r.status_code, r.json()), (409, {"detail": docviews.CHANGED}))
+        self.assertEqual(self.stored_views("robin"), had)
+        r = self.put("robin", [], was=[VIEW])
+        self.assertEqual((r.status_code, r.json()), (200, {"views": []}))
+        self.assertEqual(self.stored_views("robin"), {})
+        self.assertIsNone(db.execute("SELECT 1 FROM settings WHERE key='documents.views' AND user_id=?", (UID["robin"],)).fetchone())
+
+    def test_unchanged_writes_and_logs_nothing(self):
+        self.assertEqual(self.put("robin", [VIEW]).status_code, 200)
+        state = lambda: (db.execute("SELECT changed, sealed FROM settings WHERE key='documents.views' AND user_id=?", (UID["robin"],)).fetchone()[:],   # noqa: E731
+                         db.execute("SELECT MAX(id) FROM activity").fetchone()[0])
+        before = state()
+        r = self.put("robin", [VIEW], was=[VIEW])
+        self.assertEqual((r.status_code, r.json()), (200, {"views": [VIEW]}))
+        self.assertEqual(state(), before)
+
+    def test_another_profile_never_shows_it(self):
+        self.assertEqual(self.put("robin", [VIEW]).status_code, 200)
+        self.assertEqual(self.views("robin", pid=self.other), [])
+        there = {**VIEW, "name": "There (fictional)", "pin": False}
+        self.assertEqual(self.put("robin", [there], pid=self.other).status_code, 200)
+        self.assertEqual(self.views("robin", pid=self.other), [there])
+        self.assertEqual(self.views("robin"), [VIEW])
+        self.assertEqual(self.views("eddie", pid=self.other), [])
+
+    def test_a_profile_given_the_same_number_never_shows_it(self):   # as a restore from another copy can do it
+        p = self.new_profile()
+        self.assertEqual(self.put("robin", [VIEW], pid=p).status_code, 200)
+        self.assertEqual(self.views("robin", pid=p), [VIEW])
+        prof.delete_profile(db, p)
+        with dbm.transaction(db):
+            db.execute("INSERT INTO profiles(id, name, created) VALUES(?, ?, ?)", (p, "Other (fictional)", dbm.now()))
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (UID["robin"], p))
+        self.assertEqual(self.views("robin", pid=p), [])
+        self.assertEqual(settings.of_profile(db, "documents.views", p, UID["robin"]), [])
+
+    def test_entries_of_profiles_left_are_dropped_at_the_next_save(self):
+        p = self.new_profile("Robin's fourth (fictional)")
+        self.assertEqual(self.put("robin", [VIEW], pid=p).status_code, 200)
+        self.assertEqual(self.put("robin", [VIEW]).status_code, 200)
+        with dbm.transaction(db):
+            db.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (UID["robin"], p))
+        self.assertEqual(set(self.stored_views("robin")), {uid_of(p), uid_of(self.pid)})   # unread: no route reaches it
+        self.assertEqual(self.call("robin", "GET", f"/api/profiles/{p}/settings").status_code, 404)
+        self.assertEqual(self.put("robin", [VIEW], pid=p).status_code, 404)
+        self.assertEqual(self.put("robin", [{**VIEW, "pin": False}]).status_code, 200)
+        self.assertEqual(set(self.stored_views("robin")), {uid_of(self.pid)})
+
+    def test_sealed_and_logged_as_the_accounts_own(self):
+        before = db.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0]
+        mine = {**VIEW, "name": "Mine (fictional)", "q": "crown (fictional)", "pin": False}
+        self.assertEqual(self.put("vera", [mine]).status_code, 200)
+        row = db.execute("SELECT value, sealed FROM settings WHERE key='documents.views' AND user_id=? AND profile_id IS NULL", (UID["vera"],)).fetchone()
+        self.assertIsNone(row["value"])
+        self.assertNotIn("Mine", row["sealed"])
+        self.assertEqual(json.loads(crypto.dec(row["sealed"])), {uid_of(self.pid): [mine]})
+        added = db.execute("SELECT action, profile_id, actor_id, detail FROM activity WHERE id > ? ORDER BY id", (before,)).fetchall()
+        self.assertEqual([(r["action"], r["profile_id"], r["actor_id"], json.loads(crypto.dec(r["detail"]))) for r in added],
+                         [("settings.user", None, UID["vera"], {"setting": "documents.views", "label": "Saved document views"})])
+        for r in added:
+            self.assertNotIn("Mine", crypto.dec(r["detail"]))
+            self.assertNotIn("crown", crypto.dec(r["detail"]))
+
+    def test_saving_and_reading_them_never_put_the_records_together(self):
+        with mock.patch.object(records, "_assemble", side_effect=AssertionError("assembled")):
+            records.forget()
+            r = self.put("robin", [VIEW])
+            self.assertEqual(r.status_code, 200, r.text[:200])
+            self.assertEqual(settings.of_profile(db, "documents.views", self.pid, UID["robin"]), [VIEW])
+            self.assertEqual(self.views("robin"), [VIEW])
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

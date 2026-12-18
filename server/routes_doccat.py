@@ -54,11 +54,18 @@
                                                         each answers with the records and the document's links after
                                                         ({"links": [...]}, as GET …/documents lists them)
 
+  PUT    /api/profiles/{pid}/doc-views                  anyone the profile is shared with (documents 5, #1402): their own
+                                                        saved views of its Documents tab, whole, {value, was} (docviews.py;
+                                                        409 when changed since in another tab, 400 in words); the reply
+                                                        {"views"}; logged as the account's own settings.user event, its
+                                                        label only, never in the profile's log. Another account never
+                                                        reads them: GET …/settings gives each its own (settings.of_profile)
+
 A document's first record is the lowest id of the profile's records linking to its file (doccat.first_event): one
 catalogue a document, however many records link to it.
 """
 import re
-from typing import List, Literal, Optional
+from typing import Any, List, Literal, Optional
 
 import os
 
@@ -66,7 +73,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, StrictInt, constr
 
-from . import activity, clock, crypto, db as dbm, doccat, documents, edits, records
+from . import activity, clock, crypto, db as dbm, doccat, docviews, documents, edits, records, settings
 from .main import _client_ip, _opened, get_db, need, user
 from .routes_edits import with_records
 
@@ -225,6 +232,28 @@ def restore_doc_tag(pid: int, tid: int, body: TagRestore, request: Request, s=De
         raise HTTPException(400, doccat.NO_TAG)
     tag = _tag_write(db, s, pid, request, lambda: doccat.restore_tag(db, pid, body.undo.model_dump()))
     return with_records(db, pid, {"tag": tag}, 201)
+
+
+class DocViews(BaseModel):
+    """(documents 5, #1402) the account's saved views of this profile's documents, whole, with the views they were made
+    from ("was", #923): a change made since in another tab is never lost under it"""
+    value: Any
+    was: Any = None
+
+
+@router.put("/api/profiles/{pid}/doc-views")
+def doc_views(pid: int, body: DocViews, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    try:
+        with dbm.transaction(db):
+            views, changed = docviews.save(db, pid, s["id"], body.value, body.was, "was" in body.model_fields_set)
+            if changed:   # the account's own, as any of its own settings (routes_settings._log): the label alone
+                activity.log(db, "settings.user", s, None, {"setting": docviews.KEY, "label": docviews.LABEL}, _client_ip(request))
+    except docviews.Changed as x:
+        raise HTTPException(409, str(x)) from None
+    except (docviews.ViewError, settings.SettingError) as x:   # (SettingError: the whole map's check, settings.put)
+        raise HTTPException(400, str(x)) from None
+    return {"views": views}
 
 
 class RecRef(BaseModel):

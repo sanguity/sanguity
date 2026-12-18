@@ -158,6 +158,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/doc-rules"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/doc-rules/{rid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/doc-rules/{rid}"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/doc-rules/{rid}/apply"): (USER, "editor"), ("POST", "/api/profiles/{pid}/doc-rules/{rid}/undo"): (USER, "editor"),
+    ("PUT", "/api/profiles/{pid}/doc-views"): (USER, "viewer"),   # documents 5 (#1402): an account's own saved views of the profile's documents  # owner OK pending
     ("POST", "/api/profiles/{pid}/documents/{doc}/links"): (USER, "editor"),   # documents 3b (#1766): a document linked to a record
     ("DELETE", "/api/profiles/{pid}/documents/{doc}/links/{rec_hash}"): (USER, "editor"),   # documents 3b (#1766): and unlinked
     ("GET", "/api/profiles/{pid}/doc-zip"): (USER, "viewer"),   # documents 3 (#1401): several documents as one zip
@@ -465,6 +466,12 @@ class Reach(unittest.TestCase):
         for method, path, body in writes(999_999)[1:]:   # an editor: a rule this profile hasn't, in words
             r = self.status("eddie", path, method, **({"json": body} if body is not None else {}))
             self.assertEqual((r.status_code, r.json()["detail"]), (404, "That rule isn't one of this profile's."), (method, path))
+
+    def test_saved_document_views_are_each_accounts_own(self):   # documents 5 (#1402): anyone the profile is shared with saves their own; an admin not shared 404
+        url = f"/api/profiles/{self.pid}/doc-views"
+        for who, want in (("olive", 200), ("eddie", 200), ("vera", 200), ("stan", 404), ("ada", 404), (None, 401)):
+            r = self.status(who, url, "PUT", json={"value": []})
+            self.assertEqual(r.status_code, want, f"{who}: {r.text[:200]}")
 
     def test_visit_prep_a_viewers_own_and_an_editors_shared(self):   # visit-prep 3 (#1668): another's own item is a 404 to everyone
         p = f"/api/profiles/{self.pid}/prep"

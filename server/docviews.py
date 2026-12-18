@@ -127,3 +127,26 @@ def check_map(whole):
     if not isinstance(whole, dict) or len(whole) > PROFILES_MOST or not all(isinstance(k, str) and 0 < len(k) <= 64 for k in whole):
         raise ViewError(MAP)
     return {k: check(v) for k, v in whole.items()}
+
+
+def save(db, pid, uid, views, was=None, has_was=False):
+    """In the caller's transaction: account uid's saved views on profile pid made exactly views (checked; [] takes the
+    profile's entry away), refused (Changed) when has_was and its views now aren't was. Entries of profiles the account
+    isn't a member of any more (deleted, or its access ended) are dropped as it's written (design §5.8); nothing is
+    written when nothing would change. -> (views, whether this profile's changed)"""
+    from . import settings
+    views = check(views)
+    me = db.execute("SELECT uid FROM profiles WHERE id=?", (pid,)).fetchone()["uid"]   # (the route's need() found it)
+    have = settings.whole_of(db, KEY, uid)
+    if has_was and was != have.get(me, []):
+        raise Changed(CHANGED)
+    on = {r["uid"] for r in db.execute("SELECT p.uid FROM memberships m JOIN profiles p ON p.id = m.profile_id WHERE m.user_id=?", (uid,))}
+    keep = {k: v for k, v in have.items() if k in on and k != me}
+    if views:
+        keep[me] = views
+    if keep != have:
+        if keep:
+            settings.put(db, KEY, keep, uid=uid, by=uid)
+        else:
+            settings.clear(db, [KEY], "user", uid=uid)
+    return views, views != have.get(me, [])
