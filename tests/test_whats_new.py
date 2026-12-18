@@ -63,7 +63,7 @@ class Schema(unittest.TestCase):
         con = sqlite3.connect(os.path.join(folder, "upgrade.db"), isolation_level=None)
         self.addCleanup(con.close)
         self.assertIsNotNone(NEWS, "step NEWS")
-        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:NEWS]):
+        with mock.patch.object(dbm, "SCHEMA", dbm.SCHEMA[:NEWS]):   # weakened: a database as it was before step NEWS
             dbm.upgrade(con)
         return con
 
@@ -316,8 +316,9 @@ class Marker(Case):
         src.backup(dst)
         src.close()
         dst.close()
-        with mock.patch.object(backup, "_app_is_running", return_value=False), contextlib.redirect_stdout(io.StringIO()), \
-                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")):
+        with (mock.patch.object(backup, "_app_is_running", return_value=False),   # weakened: no app runs in a test
+              contextlib.redirect_stdout(io.StringIO()),
+              mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db"))):
             manage.run(["restore", path, "--yes"])
             con = dbm.connect()
             try:
@@ -449,7 +450,7 @@ class Brought(Case):
         """records.served, assemble and cached_body all refuse: nothing of the records may be read."""
         stack = contextlib.ExitStack()
         for name in ("served", "assemble", "cached_body"):
-            stack.enter_context(mock.patch.object(records, name, side_effect=AssertionError("read")))
+            stack.enter_context(mock.patch.object(records, name, side_effect=AssertionError("read")))   # weakened: proves no record is read
         return stack
 
 
@@ -572,7 +573,7 @@ class Count(Brought):
         self.store(draw("2026-12-09", [("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L"), ("Platelets", "K/uL", 455, 150, 450, "")]),
                    "upload", job=("kim", "kim"))
         db, u = self.db(), self.uid
-        with mock.patch.object(records, "assemble", wraps=records.assemble) as asm:
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as asm:   # weakened: wraps the real one to count its calls
             for who in ("robin", "vera"):
                 self.assertEqual(whats_new.count(db, u[who], self.pid, T), {"imports": 1, "results_flagged": 2}, who)
             self.assertEqual(asm.call_count, 1, "put together once for the state")
@@ -592,7 +593,7 @@ class Count(Brought):
         self.store(draw("2026-12-09", [("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L")]), "upload", job=("kim", "kim"))
         db, robin = self.db(), self.uid["robin"]
         days = [T + timedelta(days=n) for n in range(whats_new.KEPT_PER_PROFILE + 2)]
-        with mock.patch.object(records, "assemble", wraps=records.assemble) as asm:
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as asm:   # weakened: wraps the real one to count its calls
             for day in (days[0], days[1], days[0], days[1]):
                 self.assertEqual(whats_new.count(db, robin, self.pid, day), {"imports": 1, "results_flagged": 1})
             self.assertEqual(asm.call_count, 2, "once for each day, not once for each turn")
@@ -698,8 +699,8 @@ class Routes(Case):
     def test_reading_with_nothing_new_reads_no_records(self):
         self.store(ONE, "manual", by="kim")
         self.assertEqual(self.c["robin"].put(self.url(rest="/seen"), json={"import": 10**9}, headers=H).status_code, 200)
-        with mock.patch.object(records, "served", side_effect=AssertionError("read")), \
-                mock.patch.object(records, "assemble", side_effect=AssertionError("read")):
+        with (mock.patch.object(records, "served", side_effect=AssertionError("read")),   # weakened: proves no record is read
+              mock.patch.object(records, "assemble", side_effect=AssertionError("read"))):   # weakened: proves no record is read
             r = self.c["robin"].get(self.url())
         self.assertEqual((r.status_code, r.json()["imports"]), (200, []), r.text)
 

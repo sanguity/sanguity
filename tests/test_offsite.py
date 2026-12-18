@@ -1114,7 +1114,7 @@ class Meta(unittest.TestCase):
         for k in more:
             dbm.meta_set(db, k, crypto.enc(f"fictional {k}"))
         crypto.add_key(KEY_FILE); crypto.keyring.reset()
-        with mock.patch.object(offsite, "SEALED_META", more):
+        with mock.patch.object(offsite, "SEALED_META", more):   # weakened: adds a made-up sealed key to show every one is resealed
             self.assertEqual(atrest.seal_everything(db)["fields"], 5)
         self.assertFalse(crypto.field_needs_resealing(dbm.meta_get(db, "offsite.fictional")))
 
