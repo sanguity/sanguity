@@ -689,6 +689,9 @@ app next starts a day on, as is an upload whose import was never started.
 
 - **Follow-ups:** your own list of things you were told to do after a visit, each with an optional date, the record it
   is about, and done or not; added from a record's drawer or Add, and listed on the Overview and in the visit's drawer.
+- **Visit prep:** an appointment's questions, notes and records to mention, under **Prepare for this visit** in its
+  drawer from Up next, each shared with everyone the profile is shared with or **Only me**; printed on the visit
+  summary, and after the visit, each question ticked asked or not, answered, made a follow-up or carried to the next.
 - **Records requests:** a log of each request for your own records (who it went to, when and how), counted down to the
   response date of the rule you pick, with the letter drafted on the page.
 - **Family history:** relatives and their conditions, read from FHIR and C-CDA exports or typed in, listed by relative
@@ -845,11 +848,13 @@ too. With none set, every name works, as before.
   is sent from the server: you attach it yourself. Its **Open an issue on GitHub** fills in only the version and the
   browser.
 - **Export everything:** owners and editors can download a profile as one zip (records as imported with the
-  corrections made to them, the journal and its photos, the medication log and reminders, documents, settings, watch
-  data and uploaded files; the activity log only in an owner's, #589) under **Profile → Sharing → Export everything**, and load
+  corrections made to them, the journal and its photos, the medication log and reminders, visit prep's shared
+  questions and notes and your own Only me ones, documents, settings, watch data and uploaded files; the activity log
+  only in an owner's, #589) under **Profile → Sharing → Export everything**, and load
   it into another install with `server.manage create-profile` and `import`, or upload it on a profile's import page:
   the corrections come back undoable. Uploaded, it's kept without its activity log, and without its cycle records
-  unless cycle tracking is on there (#918). Or, there, as **FHIR R4** (#205): a standard bundle other health apps can
+  unless cycle tracking is on there (#918). Visit prep comes back shared as it was, and your own Only me items only for
+  the account that uploads it, on the import page (the command line leaves them out). Or, there, as **FHIR R4** (#205): a standard bundle other health apps can
   read, of the kinds of records ticked, as the app shows them (every correction made, #916), with the documents' files
   beside it; Sanguity's own import reads it back into the same records
   ([docs/fhir-export.md](docs/fhir-export.md) says what each record becomes, and what a bundle has no place for).

@@ -79,7 +79,7 @@ check changes without updating the list, and it exercises this table against a l
 | About this person: birth date, sex used for reference ranges, height history (#194) | Read | Change; add and remove heights | Change; add and remove heights | No | Only if its owner ticks About this person (unticked by default) | No |
 | Import history | Read | Undo, rename | Undo, rename | No | No | No |
 | Upload files, import (preview, save, discard), type in records, corrections (with similar entries and category rules, #237), "same result", cost marks, Waiting for you (`GET …/look`, `…/look/count`, #1648) | No (403) | Yes | Yes | No | No | No |
-| Export everything (zip): the activity log in it only for an owner (#589) | No | Yes (no activity log) | Yes | No | No | No |
+| Export everything (zip): the activity log in it only for an owner (#589); visit prep's shared items, and the exporter's own Only me items alone (visit-prep 8) | No | Yes (no activity log) | Yes | No | No | No |
 | Connected sources: see a profile's | Yes | Yes | Yes | No | No | No |
 | Connected sources: connect, sync now, choose what's pulled, fetch an attachment, disconnect | No | Yes | Yes | No | No | No |
 | Phone and watch: the upload secret and setup | No | Yes (a new secret replaces the old; one goes when its maker can no longer change the profile, #929) | Yes | No | No | No |
@@ -548,7 +548,9 @@ Not opened as issues; written up here for the owner to file or drop:
 | 7.2.1 | Authentication decisions logged | **Fixed** | `login.ok` (with method), `login.fail` (with step and reason), `login.throttled`, `setup.fail` and `reauth.fail`. |
 | 7.2.2 | Access-control failures logged | **Fixed** | `access.denied` (profile, role needed) and `csrf.refused`. |
 | 7.3.1 | Log injection prevented | Met | Each event is one JSON-encoded line. Activity details are stored as JSON and shown with `textContent`. |
-| 7.3.3 | Logs protected | Met | Docker's own log storage on the host. A profile's activity log is readable only by its owners, and is in Export everything only when an owner exports (#589); such an export uploaded on an import page is kept without it, as an upload is in every editor's Export everything (#918, `export.strip_uploads`); account events, backups, vendor setup and outside contacts with no profile, by admins. |
+| 7.3.3 | Logs protected | Met | Docker's own log storage on the host. A profile's activity log is readable only by its owners, and is in Export everything only when an owner exports (#589); such an export uploaded on an import page is kept without it, as an upload is in every editor's Export everything (#918, `export.strip_uploads`), and its visit prep's
+`prep/only-me.json` is never written into anyone's Export everything, read back for its uploader alone as it's saved and
+then taken out (visit-prep 8, `jobs._prep_own`); account events, backups, vendor setup and outside contacts with no profile, by admins. |
 | 7.3.4 | Time synced | N/A | The host's clock. |
 | 7.4.1 | Generic error message | Met | Unhandled errors return a plain "Internal Server Error". Debug mode and tracebacks are never sent. A failed import tells the person why in plain words, stored encrypted. |
 | 7.4.2 | Exception handling | Met | Known failures map to clear 4xx answers. A failed import saves nothing (`tests/test_jobs.py`); a failed pull backs off and says so; a failed backup is shown in Settings → Backups. |
@@ -950,8 +952,24 @@ plain on purpose (`AtRest`).
   reads), and opens a view of those items, read only. Moving it (`PUT …/prep/{id} {appt_ident}`, one of the upcoming
   appointments with no prep) and removing it (`DELETE …/prep/{id}`, asked first) are the existing routes and roles; Keep
   as it is sends nothing. No records are put together.
+- **Export (visit-prep 8):** shared items in data.json's `prep` (`visitprep.for_export`: every read through `_items`, so
+  `_visible`); the exporter's own Only me items in `prep/only-me.json`, never another's (none without an account: the
+  FHIR export and the command line have none). An uploaded export's `prep/only-me.json` is never written into anyone's
+  Export everything, its uploader's neither (`export._uploads_part`), and never read into a review: as the import is
+  saved, under the write lock, it's read for the account that uploaded it (`uploads.created_by`), only while that
+  account is a member of the profile, its items checked as any export's and written private to that account, then the
+  file is taken out of the upload in the same transaction unless another import job uses it (`jobs._prep_own`). The
+  count of those items is on that account's read of the job alone (`summary["prepOwn"]["for"]`), never in the job list,
+  another member's read, the shared `restored` or the activity log. The command line leaves the file out
+  (`export.LEFT_OUT`), and an upload put back from an export never keeps one (`export.ONLY_ME_IN`). A matched visit goes
+  out as `{t, title}`, never this install's record id; references come back only through what the same load put back.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
-- **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
+- **Tests:** `tests/test_visitprep.py` `ExportRestore` (`test_for_export_gives_shared_and_the_readers_own_only`,
+  `test_own_items_need_an_account`, `test_a_second_restore_adds_nothing`, `test_references_remap_or_drop`);
+  `tests/test_export.py` `PrepExport` (`test_an_owners_export_holds_the_shared_preps_and_their_own_only`,
+  `test_round_trip_with_two_accounts_private_items`, `test_before_the_save_no_other_editor_exports_it`,
+  `test_the_only_me_file_leaves_the_upload_once_saved`, `test_an_uploader_no_longer_a_member_gets_none`,
+  `test_the_command_line_brings_back_shared_items_only`, `test_fhir_has_no_prep`); `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
   `test_others_private_items_outlive_a_prep_removed`, `test_a_save_from_an_older_page_is_refused`,
   `test_anothers_private_item_is_not_in_the_owners_log_nor_export`, `test_a_viewers_private_write_leaves_the_prep_as_others_see_it`;
@@ -965,7 +983,8 @@ plain on purpose (`AtRest`).
   `test_reading_the_offers_never_puts_the_records_together`); `tests/test_security_refresh.py`
   `test_visit_prep_after_the_visit_reads_and_writes`; `tests/test_visitprep.py` `MissingPreps`
   (`test_a_missing_prep_moves_with_what_it_holds`, `test_moving_or_removing_a_missing_prep_never_puts_the_records_together`);
-  `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`, `prep_pull_check`, `prep_after_check`, `prep_missing_check`.
+  `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`, `prep_pull_check`, `prep_after_check`, `prep_missing_check`,
+  `prep_export_check`, `prep_demo_check`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or

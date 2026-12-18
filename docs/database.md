@@ -706,7 +706,16 @@ or that account's access to the profile (the trigger `visit_prep_items_unshared`
 kept. Written through `…/prep` (`server/routes_prep.py`, visit-prep 3): a viewer makes an appointment's prep and items
 only they see; owners and editors write shared items. Removing a prep removes its shared items and the remover's own;
 anyone else's private items in it move to the general prep. The activity log's entries about a private item have
-`item` "private" (`activity.PRIVATE`), read by its writer alone. Not yet in an export (a later slice). The visit
+`item` "private" (`activity.PRIVATE`), read by its writer alone. Export everything (visit-prep 8) holds every prep (its
+appointment, the visit matched as `{t, title}`, done or not) with its shared items in data.json's `prep`, and the exporting
+account's own private items apart, in `prep/only-me.json`, never anyone else's. Loaded again, a prep is found by its
+appointment's identity (one there is left as it is, only its missing items added), else made by nobody here, its writer's
+name kept; an item the loader sees already, made by the same person at the same moment, isn't added twice; references
+to the journal and follow-ups are found through what the same load put back, else dropped (a result's kept as it is).
+Shared items come back shared. The own ones come back only on the import page, private to the account that uploaded
+the export while it's a member of the profile, and the file then leaves the upload; never in anyone's Export everything
+before that, and the command line, with no account, leaves them out. Own items whose appointment has no prep go to the
+general prep. The visit
 summary prints the chosen appointment's prep, or the general one, as the person making it sees it (visit-prep 5).
 **Schema version 68 (PREP-2)** moved each questions draft in: one item, private to its writer, position -1, its body the
 draft's sealed text, read as its lines and written as items on its writer's first change. A draft whose account or

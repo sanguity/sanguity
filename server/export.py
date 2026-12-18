@@ -15,8 +15,9 @@ The zip:
                       "docCatalog", each document's Kind, From, tags (by name), note, Kept at and Inbox state by the key
                       of its record, and the profile's tags as "docTags"; the links between documents and records
                       (documents 3b, doccat.links_for_export) as "docLinks", each by its document's key and its record's
-                      reference (an event's key, or the id one of the lists above gives the record). Loading the export
-                      puts all of these back (restore())
+                      reference (an event's key, or the id one of the lists above gives the record); every visit prep
+                      with its shared items (#1668, visitprep.for_export) as "prep". Loading the export puts all of these
+                      back (restore())
   journal/photos/<id>.<jpg|png|webp>  the journal's photos (#161), as kept: their metadata was taken out when sent
   insurance/<id>-<front|back>.<jpg|png|webp>  the photos of the insurance cards (#1137), as kept
   settings.json      the settings set for the profile, shaped like settings.example.json (none: all at their defaults)
@@ -30,6 +31,8 @@ The zip:
   activity.json       the profile's activity log, only in an owner's export (#589): like GET .../activity, it is for
                       owners only (who opened the profile, from where). Loading an export leaves it out, and an upload
                       of one doesn't keep it (strip_uploads, #918: its files are in every editor's Export everything)
+  prep/only-me.json   the exporting account's own Only me visit prep items (#1668): uploaded, they come back for the
+                      uploader alone, then leave the upload; the command line leaves them out
   cycle/cycle.json    menstrual cycle records (#183), only when the person exporting ticked them in, each time
                       (cycle_tracking.for_export); loading an export leaves them out, as cycle tracking is per install,
                       and an upload of one keeps them only while cycle tracking is on there (#918)
@@ -37,7 +40,7 @@ It's written as it's sent, a piece at a time, so a large profile never sits in m
 
 What doesn't come back from an export (the Sharing page says so): the activity log (history from the other install),
 who is shared on it, share links, calendar feeds, connected sources and their sign-ins, the watch receiver's key,
-visit prep (questions and notes for a visit, #1668), and which import each record came from (they load as one import, "Sanguity data or export").
+and which import each record came from (they load as one import, "Sanguity data or export").
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
