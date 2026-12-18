@@ -1722,7 +1722,7 @@ SCHEMA = [
            body TEXT NOT NULL, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
            created INTEGER NOT NULL, changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL, changed_name TEXT, changed INTEGER);
        CREATE INDEX claim_appeals_profile ON claim_appeals(profile_id);""",
-    # version 69 (UPD, updater 2, #1598): one-click updates through the updater (server/updater.py): one row per update
+    # version 76 (UPD, updater 2, #1598): one-click updates through the updater (server/updater.py): one row per update
     # asked for, and how it went. Nothing here is health information (versions, a backup's file name, the asker's name,
     # the updater's words, cleaned), so nothing is sealed. And backup_runs made again so its origin may be 'update': the
     # backup an update makes first. Every row and id kept (steps run with foreign keys off).
