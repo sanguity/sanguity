@@ -698,6 +698,22 @@ class View(unittest.TestCase):
         self.assertEqual(sent, [("GET", "/repos/sanguity/sanguity/releases/latest", ["Accept", "User-Agent"])], "nothing about the server")
         self.assertEqual([c["host"] for c in self.view(self.robin)["updates"]["contacts"]], ["api.github.com"])
 
+    def test_one_click_update_is_listed_with_the_update_check(self):   # #1598
+        """One-click update's pull from ghcr.io (the Docker daemon's, which the app asks the updater for) is the update
+        check's kind, switched with it, and listed with its contacts."""
+        self.assertEqual(outside.kind_of("One-click update"), "updates")
+        self.assertEqual(outside.kind_of(outside.ONE_CLICK), "updates")
+        r = self.robin.put("/api/settings/install/updates.check", json={"value": True}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.addCleanup(lambda: self.robin.put("/api/settings/install/updates.check", json={"value": False}, headers=H))
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM outside_contacts WHERE purpose=?", (outside.ONE_CLICK,))
+        outside.record(db, None, "ghcr.io", outside.ONE_CLICK)
+        got = [(c["host"], c["purpose"]) for c in self.view(self.robin)["updates"]["contacts"]]
+        self.assertIn(("ghcr.io", "One-click update"), got)
+        self.assertNotIn("updates", self.view(self.kim), "an admin's to see")
+
     def test_update_notice_has_the_releases_upgrade_notes_and_how_to_update(self):   # #1597
         """The same one request brings the new release's Upgrade notes, kept with what it found; the notice has them, the
         releases page for those in between, and the steps for the way this server runs (all of them where it can't tell);

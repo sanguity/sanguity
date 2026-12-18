@@ -221,7 +221,8 @@ def view(db, s):
             **({"sign_in": {"hosts": signin, "contacts": pick(oidc.PURPOSE)}} if signin else {}),
             **({"notifications": {"hosts": told, "contacts": pick(notify.PURPOSE)}} if told else {}),
             **({"languages": {"hosts": languages, "contacts": pick(ocr.PURPOSE)}} if admin and (languages or pick(ocr.PURPOSE)) else {}),
-            **({"updates": {"hosts": newer, "contacts": pick(updates.PURPOSE)}} if admin and (newer or pick(updates.PURPOSE)) else {}),
+            **({"updates": {"hosts": newer, "contacts": pick(updates.PURPOSE, ONE_CLICK)}}   # (#1598) one-click update's pull too
+               if admin and (newer or pick(updates.PURPOSE, ONE_CLICK)) else {}),
             "earlier": [c for c in contacts if c["purpose"].startswith(SOURCE) and c["host"] not in allowed]}
 
 
@@ -352,6 +353,7 @@ net.PROXY = proxy
 # ---------------------------------------------------------------- (#1167) the kinds' switches, the master switch, blocks
 
 UPDATES, PROBE = "Update check", "Reachability test"   # updates.PURPOSE; an admin's Test under Outside connections
+ONE_CLICK = "One-click update"   # updater.PURPOSE (#1598): the Docker daemon's pull from ghcr.io, which the updater asks for
 # kind -> (its name, the install setting that switches it, what it's for, what stops while it's off)
 KINDS = {
     "sources": ("Connected sources", "experimental.connectedSources", "Patient portals and health plans connected from "
@@ -384,7 +386,7 @@ def kind_of(purpose):
         return "sources"
     return {LINK: "health_links", LINK_FILE: "health_links", CARD_KEYS: "health_links", "Sign-in provider": "sign_in",
             "Notification server": "notifications", DIRECTORY: "directory", "Text recognition language": "languages",
-            UPDATES: "updates"}.get(purpose)
+            UPDATES: "updates", ONE_CLICK: "updates"}.get(purpose)
 
 
 def kind_on(kind):
