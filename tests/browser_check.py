@@ -35335,6 +35335,22 @@ def main():
                 document.querySelector('#lookDates h2').textContent, document.getElementById('lookSaid').hidden, document.activeElement === document.getElementById('groupTitle')]""")
             check("…Ask again lists it again", again_ok == ["Asked again.", "Dates that can't be right (1)", True, True], again_ok)
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # (review M3) an answer with no day (as a hand-made export may bring): Your answers leaves the day out
+            from server import lookmarks as lm1671
+            db = dbm.connect()
+            try:
+                with dbm.transaction(db):
+                    lm1671.write(db, pidL, None, "date_ok", [("event", "fictional-1671-no-day", None)], {"title": "Imported answer (fictional)", "t": None})
+            finally:
+                db.close()
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidL}#waiting")
+            page.wait_for_function("!document.getElementById('lookSaid').hidden", timeout=15000)
+            js("(d => { if (!d.open) d.querySelector('summary').click(); })(document.getElementById('lookSaid'))")
+            page.wait_for_function("document.getElementById('lookSaid').open && !!document.querySelector('#lookSaid li[data-mark]')", timeout=5000)
+            no_day = js("[...document.querySelectorAll('#lookSaid li[data-mark]')].map(li => [li.querySelector('b').textContent, li.querySelector('button').getAttribute('aria-label')])")
+            check("…an answer with no day shows none, not Jan 1, 1970 (review M3)",
+                  no_day == [["Imported answer (fictional)", "Ask again: Imported answer (fictional)"]], no_day)
             drop_profile([page], pidL, pidE)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still

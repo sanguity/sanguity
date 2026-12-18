@@ -454,10 +454,19 @@ class Marks(Profiles):
         for bad, why in (({"kind": "nonsense"}, "it isn't one Waiting for you keeps"), ({"of": "x"}, "it isn't one Waiting for you keeps"),
                          ({"key": None}, "its key isn't text of at most 4000 characters"),
                          ({"key": "k" * 4001}, "its key isn't text of at most 4000 characters"),
-                         ({"value": "nope"}, "it isn't one Waiting for you keeps")):
+                         ({"value": "nope"}, "it isn't one Waiting for you keeps"),
+                         # (review M3) a day as Waiting for you lists it, or none: never words Your answers would show as one
+                         ({"value": {**good["value"], "t": "yesterday"}}, "it isn't one Waiting for you keeps"),
+                         ({"value": {**good["value"], "t": "2028-3-4"}}, "it isn't one Waiting for you keeps"),
+                         ({"value": {**good["value"], "t": "2028-03-04T08:00:00"}}, "it isn't one Waiting for you keeps"),
+                         ({"value": {**good["value"], "t": 20280304}}, "it isn't one Waiting for you keeps")):
             with self.subTest(bad=bad), self.assertRaises(ValueError) as e:
                 lookmarks.check_export({"corrections": {"look": [{**good, **bad}]}})
             self.assertEqual(str(e.exception), f"The export's Waiting for you answer 1 can't be loaded: {why}.")
+        for t in (None, "0001-01-01", "2028-13-45"):   # (look._day's: what a record can be dated, listed as it is)
+            with self.subTest(t=t):
+                (got,) = lookmarks.check_export({"corrections": {"look": [{**good, "value": {**good["value"], "t": t}}]}})
+                self.assertEqual(got[1][4]["t"], t)
         with self.assertRaisesRegex(ValueError, "answer 1 can't be loaded"):
             lookmarks.check_export({"corrections": {"look": ["not an object"]}})
         self.assertEqual(lookmarks.KEY_MAX, export.KEY_MAX)
