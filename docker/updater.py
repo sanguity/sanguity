@@ -198,6 +198,19 @@ STUCK_BACK = ("The update to {to} didn't work: {first} Going back to {from} stop
               "stopped. To go back by hand, in the install's folder: put back {env} and {compose} from their copies ending "
               ".before-update-{from}, {restore}then run docker compose up -d. DATA_DIR/updater/WHAT-HAPPENED.txt says the "
               "same.")
+# DATA_DIR/updater/WHAT-HAPPENED.txt, at stuck (handed to PUID, so the admin reads it on the host)
+WHAT_HAPPENED = """Sanguity's one-click update from {from} to {to} (run {run}) is stuck: {when} UTC.
+
+{words}
+
+The way back by hand, in the install's folder (where the compose file and .env are):
+  docker compose stop
+  cp -p {env}.before-update-{from} {env}
+  cp -p {compose}.before-update-{from} {compose}
+{restore_line}  docker compose up -d
+
+Then sign in: Settings, Install, General says how the update ended. This file can be deleted after.
+"""
 STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the updater or its runner was stopped), so "
                      "the updater can't tell how far it got. To go back: in the install's folder, run docker compose "
                      "stop, put back .env and the compose file from their copies ending .before-update- and the version "
@@ -231,6 +244,7 @@ L_SELF = ("the updater itself couldn't be updated to {to} (exit {code}): Sanguit
 L_ERROR = "stopped by an error of its own ({kind})"
 L_STATUS = "status.json couldn't be written"
 L_RECORD = "runner.json couldn't be written"
+L_WHAT = "what happened, and the way back by hand, is in DATA_DIR/updater/WHAT-HAPPENED.txt"
 L_ODD = "stopped a round on an error of its own ({kind})"
 L_ODD_RELAY = "stopped relaying a runner's log, or looking at its run after it, on an error of its own ({kind})"
 
@@ -1228,6 +1242,10 @@ class Runner:
         if not (st and st["id"] == self.run and st["state"] == "preparing" and req and req["id"] == self.run):
             raise Stop(None)
         self.to, self.digest, self.updater_digest = req["to"], req["digest"], req["updater_digest"]
+        p = folder_ok()
+        if p is not None:   # (R7) the last stuck run's account goes with a new run
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(p, WHAT_HAPPENED_FILE))
         self.status.set("preparing", S_START)
 
     def prepare(self):
@@ -1606,17 +1624,26 @@ class Runner:
 
     def stuck(self, why, stop=True):
         """(R7) Going back failed too (why, B_*): Sanguity stopped (best effort; not again when that stop was what
-        failed: never retried), then stuck with the way back by hand. Returns False."""
+        failed: never retried), then stuck with the way back by hand, in WHAT-HAPPENED.txt as well, and in the log.
+        Returns False."""
         if stop:
             docker([*compose_args(self.inst), "stop", *self.stop_list()], TIMEOUT["stop"])
         stage = (self.status.doc or {}).get("stage") or ""
-        words = STUCK_BACK.format(
-            to=self.to, first=self.first, stage=stage, why=why, env=os.path.basename(self.inst.env),
-            compose=os.path.basename(self.inst.files[0]),
-            restore=RESTORE_STEP.format(backup=self.backup) if self.flag("up_started") else "", **{"from": self.old})
+        started = self.flag("up_started")
+        names = {"to": self.to, "env": os.path.basename(self.inst.env), "compose": os.path.basename(self.inst.files[0]),
+                 "from": self.old}
+        words = STUCK_BACK.format(first=self.first, stage=stage, why=why,
+                                  restore=RESTORE_STEP.format(backup=self.backup) if started else "", **names)
         self.ending = "stuck"
         self.status.end("stuck", stage, words)
         self.noted(ended=True)
+        try:
+            write_text(WHAT_HAPPENED_FILE, WHAT_HAPPENED.format(
+                run=self.run, when=time.strftime("%Y-%m-%d %H:%M", time.gmtime()), words=words,
+                restore_line="  " + RESTORE_CMD.format(backup=self.backup) + "\n" if started else "", **names))
+            say(L_WHAT)
+        except OSError:   # (folder_ok says why, once; the status and the log still say the way back)
+            pass
         say(L_ENDED_WHY.format(state="stuck", message=words))
         return False
 

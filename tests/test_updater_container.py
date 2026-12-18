@@ -595,17 +595,17 @@ class Site:
         self.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver", code=code,
                      sleep=sleep)
 
-    def back(self, first_stop=0, second_stop=0, version="9.0.0", image=IMG_APP, started=True):
+    def back(self, first_stop=0, second_stop=0, version="9.0.0", image=IMG_APP, started=True, old_up=0):
         """The rollback answered as Docker and the app would: the run's second stop (the rollback's) makes the next up
         start the old version, which then says version, runs image and writes started.json naming the run and version
-        (each left out with None or False). first_stop, second_stop: the two stops' exit codes."""
+        (each left out with None or False). first_stop, second_stop, old_up: the two stops' and that up's exit codes."""
         old = [rule(f"compose * exec -T app printenv SANGUITY_IMAGE_VERSION", out=version + "\n")] if version else []
         if image:
             old.append(rule(f"inspect --type container --format {self.u.APP_FORMAT} {APP_CID}",
                             out=json.dumps({"image": image, "name": IMAGE + ":9.0.0"})))
         side = {os.path.join(self.mbox, "started.json"): json.dumps(
             {"protocol": 1, "id": RUN, "version": "9.0.0", "schema": 74, "at": int(time.time())})} if started else None
-        up = rule("compose * up -d --wait *", side=side, after=old)
+        up = rule("compose * up -d --wait *", code=old_up, side=side, after=old)
         self.fake.on("compose * stop *", code=first_stop, after=[rule("compose * stop *", code=second_stop, after=[up])])
 
     def images(self, names, envfile=None):
@@ -2005,6 +2005,176 @@ class Stuck(Runs):
             while words and words[0].startswith("-"):
                 words = words[2:] if words[0] in check.RUN_VALUE_FLAGS else words[1:]
             self.assertEqual(words[:2], ["app", "python"])
+
+    def test_each_rollback_failure_is_stuck(self):
+        u = self.u
+        d = self.site.d
+        S = {"stop": "Stopping Sanguity to go back to 9.0.0", "files": "Putting back .env and compose.yaml as they were",
+             "restore": "Putting back the data as it was just before the update (" + BACKUP_FILE + ")",
+             "up": "Starting Sanguity 9.0.0 again"}
+
+        def copy_gone(test):
+            real = test.u.docker
+            # weakened: a spy, calling the real one; the copy of .env removed once the new version's up has run
+            patch = mock.patch.object(test.u, "docker", side_effect=lambda a, t, e=None, **k: (
+                os.remove(test.site.env + ".before-update-9.0.0") if "--wait" in a else None, real(a, t, e, **k))[1])
+            patch.start()
+            test.addCleanup(patch.stop)
+
+        def put_fails(test):
+            real, seen = test.u.write_like, []
+
+            def write_like(path, data, st):
+                if path == test.site.env:
+                    seen.append(path)
+                    if len(seen) == 2:   # (the first, the edit; the second, the put back)
+                        raise OSError(13, "Permission denied")
+                return real(path, data, st)
+            # weakened: .env's put back refused
+            patch = mock.patch.object(test.u, "write_like", side_effect=write_like)
+            patch.start()
+            test.addCleanup(patch.stop)
+
+        def restore_late(test):
+            test.site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", sleep=1)
+            # weakened: the restore's 4 hours made 0.2 s
+            patch = mock.patch.dict(test.u.TIMEOUT, {"restore": 0.2})
+            patch.start()
+            test.addCleanup(patch.stop)
+
+        def own_error(test):
+            # weakened: an error of the updater's own while going back
+            patch = mock.patch.object(test.u.Runner, "put_back", side_effect=ValueError("x" + SECRET))
+            patch.start()
+            test.addCleanup(patch.stop)
+
+        restore_rule = "compose * run --rm --no-deps -T app python -m server.manage restore *"
+        for what, change, stage, why in (
+                ("its stop", lambda t: t.site.back(second_stop=1), S["stop"], lambda u: u.B_STOP.format(code=1)),
+                ("a copy gone", copy_gone, S["files"], lambda u: u.B_COPY_GONE.format(name=".env", **{"from": "9.0.0"})),
+                ("a put back refused", put_fails, S["files"], lambda u: u.B_PUT.format(name=".env", error="Permission denied")),
+                ("the restore", lambda t: t.site.fake.on(restore_rule, code=1), S["restore"], lambda u: u.B_RESTORE.format(code=1)),
+                ("the restore past its time", restore_late, S["restore"], lambda u: u.B_RESTORE.format(code=-1)),
+                ("the old files", lambda t: t.site.fake.on(f"compose * -f {t.site.d}/compose.yaml * config --services", code=1),
+                 S["up"], lambda u: u.B_COMPOSE.format(code=1)),
+                ("the old up", lambda t: t.site.back(old_up=1), S["up"], lambda u: u.B_UP.format(code=1, **{"from": "9.0.0"})),
+                ("an error of its own", own_error, S["files"], lambda u: u.B_ERROR.format(kind="ValueError"))):
+            with self.subTest(what):
+                self.setUp()
+                u = self.u
+                self.site.whole()
+                self.site.back()
+                self.site.up_fails()
+                change(self)
+                events = []
+                real_docker, real_write = u.docker, u.write
+                # weakened: spies, each calling the real one: the commands and the status writes in one order
+                for patch in (mock.patch.object(u, "docker", side_effect=lambda a, t, e=None, **k: events.append(a) or real_docker(a, t, e, **k)),
+                              mock.patch.object(u, "write", side_effect=lambda n, doc: events.append(doc.get("state")) or real_write(n, doc)),
+                              mock.patch.object(u, "POLL", 0.01), mock.patch.object(u, "STARTED_WAIT", 0.3)):
+                    patch.start()
+                    self.addCleanup(patch.stop)
+                code, out = said(u.main, ["run", RUN, "--updater", CID])
+                st = self.site.read("status.json")
+                self.assertEqual((code, st["state"], st["stage"]), (1, "stuck", stage))
+                self.assertEqual(st["message"], u.STUCK_BACK.format(
+                    to="9.0.1", first=u.A_UP.format(to="9.0.1", code=1), stage=stage, why=why(u),
+                    restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), env=".env", compose="compose.yaml", **{"from": "9.0.0"}))
+                calls = [e for e in events if isinstance(e, list)]
+                before_stuck = [e for e in events[:events.index("stuck")] if isinstance(e, list)]
+                stops = [a for a in calls if "stop" in a]
+                if what == "its stop":
+                    self.assertEqual(len(stops), 2, "the forward stop, and the rollback's: never retried")
+                    self.assertEqual(before_stuck[-1], stops[-1])
+                else:
+                    self.assertEqual(before_stuck[-1][-4:], ["stop", "app", "web", "receiver"], "stopped before stuck")
+                    self.assertEqual(len(stops), 3)
+                self.assertLessEqual(len([a for a in calls if "restore" in a]), 1)
+                self.assertLessEqual(len([a for a in calls if "--wait" in a]), 2)
+                self.assertEqual(calls[-1], before_stuck[-1], "nothing after")
+                wh = os.stat(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt"))
+                self.assertEqual((stat.S_IMODE(wh.st_mode), wh.st_uid, wh.st_gid), (0o600, os.getuid(), os.getgid()))
+                self.assertIn("updater run 0f0e0d0c: stuck: " + st["message"] + "\n", out)
+                self.assertNotIn("Traceback", out)
+                self.assertNotIn("fictional-secret", out + json.dumps(st))
+                with open(os.path.join(self.site.mbox, "runner.json"), encoding="utf-8") as f:
+                    self.assertIs(json.load(f)["ended"], True)
+
+    def stuck_before_up(self):
+        u = self.u
+        self.site.whole()
+        self.site.back(old_up=1)
+        real, failed = u.write_like, []
+
+        def write_like(path, data, st):
+            if path == self.site.compose and not failed:
+                failed.append(path)
+                raise OSError(28, "No space left on device")
+            return real(path, data, st)
+
+        # weakened: the compose file's first write failing (a full disk), the 2-second poll made short
+        with mock.patch.object(u, "write_like", side_effect=write_like), mock.patch.object(u, "POLL", 0.01):
+            return said(u.main, ["run", RUN, "--updater", CID])
+
+    def what_happened(self):
+        with open(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_without_up_no_restore_step(self):
+        u = self.u
+        code, out = self.stuck_before_up()
+        st = self.site.read("status.json")
+        self.assertEqual((code, st["state"]), (1, "stuck"))
+        self.assertEqual(st["message"], u.STUCK_BACK.format(
+            to="9.0.1", first=u.A_WRITE.format(name="compose.yaml", error="No space left on device"),
+            stage="Starting Sanguity 9.0.0 again", why=u.B_UP.format(code=1, **{"from": "9.0.0"}), restore="", env=".env",
+            compose="compose.yaml", **{"from": "9.0.0"}))
+        self.assertNotIn("docker compose run", self.what_happened())
+        self.assertEqual([a for a in self.calls() if "restore" in a], [])
+
+    def test_what_happened(self):
+        u = self.u
+        self.site.whole()
+        self.site.back(old_up=1)
+        self.site.up_fails()
+        # weakened: the 2-second poll made short
+        with mock.patch.object(u, "POLL", 0.01):
+            code, out = said(u.main, ["run", RUN, "--updater", CID])
+        st = self.site.read("status.json")
+        text = self.what_happened()
+        when = re.match(r"Sanguity's one-click update from 9\.0\.0 to 9\.0\.1 \(run [0-9a-f-]{36}\) is stuck: "
+                        r"(\d{4}-\d\d-\d\d \d\d:\d\d) UTC\.\n", text).group(1)
+        self.assertEqual(text, u.WHAT_HAPPENED.format(
+            run=RUN, when=when, words=st["message"], to="9.0.1", env=".env", compose="compose.yaml",
+            restore_line="  docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/"
+                         + BACKUP_FILE + " --yes\n", **{"from": "9.0.0"}))
+        self.assertEqual(text.splitlines()[4:10], [
+            "The way back by hand, in the install's folder (where the compose file and .env are):",
+            "  docker compose stop", "  cp -p .env.before-update-9.0.0 .env",
+            "  cp -p compose.yaml.before-update-9.0.0 compose.yaml",
+            "  docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/" + BACKUP_FILE + " --yes",
+            "  docker compose up -d"])
+        self.assertNotIn("fictional-secret", text)
+        for path in (self.site.d, self.site.mbox, "/var/", "/srv/"):
+            self.assertNotIn(path, text)
+        self.assertIn("updater run 0f0e0d0c: " + u.L_WHAT + "\n", out)
+        self.assertLess(out.index(u.L_WHAT), out.index("stuck: "), "the file's word, then the way back")
+
+    def test_a_new_claim_removes_the_last_what_happened(self):
+        u = self.u
+        put(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt"), "the last run's (fictional)\n")
+        seen = []
+        real = u.write
+        # weakened: a spy on the mailbox's writes, calling the real one
+        with mock.patch.object(u, "write", side_effect=lambda n, d: seen.append(os.path.exists(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt"))) or real(n, d)):
+            self.assertIsNone(said(self.r.claim)[0])
+        self.assertFalse(os.path.exists(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt")))
+        self.assertEqual(seen[:1], [False], "gone before the new run's first status")
+        self.setUp()
+        put(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt"), "the last run's (fictional)\n")
+        self.site.status("ready_for_backup")
+        self.assertIsInstance(said(self.r.claim)[0], self.u.Stop)
+        self.assertTrue(os.path.exists(os.path.join(self.site.mbox, "WHAT-HAPPENED.txt")), "not a claim: left")
 
     def test_an_error_of_its_own(self):
         """(R21) Before the stop, failed; after it, going back: only the error's kind said, never a traceback."""
