@@ -47,8 +47,8 @@ def _value(k, x):
         return isinstance(x, str) and x in KINDS
     if k == "tag":
         return isinstance(x, int) and not isinstance(x, bool) and 1 <= x <= 2 ** 53
-    if k == "year":
-        return isinstance(x, str) and re.fullmatch(r"[0-9]{4}", x) is not None
+    if k == "year":   # as the page writes a document's year (String(getFullYear())): an imported date's year 26 or 12026 too
+        return isinstance(x, str) and re.fullmatch(r"-?[0-9]{1,6}", x) is not None
     if k == "linked":
         return x == "none"
     return isinstance(x, str) and 0 < len(x) <= VALUE_MOST   # from, source: as the page shows them

@@ -64,7 +64,8 @@ class Check(unittest.TestCase):
                           ([{**v, "sort": "date"}], docviews.SORT), ([{**v, "pin": "yes"}], docviews.PIN),
                           ([{**v, "filters": []}], docviews.FILTERS), (f(colour=[1]), docviews.FILTERS),
                           (f(kind=["memo"]), docviews.FILTERS), (f(tag=[True]), docviews.FILTERS), (f(tag=["3"]), docviews.FILTERS),
-                          (f(tag=[0]), docviews.FILTERS), (f(year=["26"]), docviews.FILTERS), (f(linked=["some"]), docviews.FILTERS),
+                          (f(tag=[0]), docviews.FILTERS), (f(year=["20x6"]), docviews.FILTERS), (f(year=["+2026"]), docviews.FILTERS),
+                          (f(year=["1234567"]), docviews.FILTERS), (f(year=[""]), docviews.FILTERS), (f(linked=["some"]), docviews.FILTERS),
                           (f(view="outbox"), docviews.FILTERS), (f(key=1), docviews.FILTERS), (f(kind="letter"), docviews.FILTERS),
                           (f(**{"from": [""]}), docviews.FILTERS), (f(**{"from": ["x" * 201]}), docviews.FILTERS),
                           (f(source=[str(i) for i in range(51)]), docviews.VALUES),
@@ -74,6 +75,11 @@ class Check(unittest.TestCase):
                 with self.assertRaises(docviews.ViewError) as e:
                     docviews.check(bad)
                 self.assertEqual(str(e.exception), said)
+
+    def test_a_year_as_the_page_writes_it(self):   # (String(getFullYear()): a document dated by an imported file in year 26 or 12026 too)
+        for year in ("2026", "26", "999", "12026", "-44"):
+            with self.subTest(year=year):
+                self.assertEqual(docviews.check([{"name": "Y (fictional)", "filters": {"year": [year]}}])[0]["filters"], {"year": [year]})
 
     def test_at_most_twenty_and_three_pinned(self):
         many = [{"name": f"View {i} (fictional)"} for i in range(21)]

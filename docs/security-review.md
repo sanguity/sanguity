@@ -1489,7 +1489,7 @@ plain on purpose (`AtRest`).
   only), the diagnostic report, another profile's offline copy (not in `pwa.js` MINE). A backup restores the backup's,
   by profile uid.
 - **Input** (`docviews.check`): at most 20 views a profile, names 1-60 characters and unique without case, a search
-  of at most 200, filters only the tab's (Kinds of `documents.KINDS`, tag ids as whole numbers, years YYYY, From and
+  of at most 200, filters only the tab's (Kinds of `documents.KINDS`, tag ids as whole numbers, years as whole numbers of at most 6 digits, From and
   source at most 200 characters, at most 50 of each), at most 3 pinned, 32,000 characters a profile; 64 KB a request
   at nginx. Nothing reads the records or a file; the Overview's card reads the tab's own list, only with a view pinned.
 - **Tests:** `tests/test_doc_views.py` (`Views.test_a_saved_view_is_one_accounts_alone`,
