@@ -3420,7 +3420,8 @@ def prep_after_check(browser, base, cookies, check):
          "Is the knee worse on stairs? 1668a (fictional)"]
     NOTE, VISIT, TA = "Knee pain since September 1668a (fictional)", "Office visit 1668a (fictional)", "After check 1668a (fictional)"
     LEE, RIVER = "Dr. Fictional Lee", "Riverside Clinic (fictional)"
-    errs, made = [], {"imp": None, "uid": None, "f": []}
+    errs, made = [], {"imp": None, "uid": None, "f": [], "pid": None, "imp2": None}
+    EMPTY = "After empty 1668a (fictional)"
     sdb = dbm7.connect()
     first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "visit_preps", "visit_prep_items", "followups")}
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
@@ -3527,9 +3528,26 @@ def prep_after_check(browser, base, cookies, check):
         pg.fill("#dbody form[data-prep-answer] textarea", ANS)
         pg.click("#dbody form[data-prep-answer] button[type=submit]")
         said(pg, "Answer saved.")
+        # (review I1) two answers open: one saved or cancelled keeps the other's words typed, still asked about
+        radio(pg, 1, "asked")
+        pg.keyboard.press("Space")
+        said(pg, "Marked asked.")
+        A1, A2, DRAFT = f'#dbody [data-item="{qid[0]}"] textarea', f'#dbody [data-item="{qid[1]}"] textarea', "Draft of the second answer (fictional)"
+        pg.fill(A2, DRAFT)
+        pg.fill(A1, ANS + " not this")
+        pg.click(f'#dbody [data-item="{qid[0]}"] form button:text-is("Cancel")')
+        two = [js(f"document.querySelector('{A1}').value"), js(f"document.querySelector('{A2}').value")]
+        pg.fill(A1, ANS)
+        pg.click(f'#dbody [data-item="{qid[0]}"] form button[type=submit]')
+        said(pg, "Answer saved.")
+        two.append(js(f"document.querySelector('{A2}').value"))
         radio(pg, 1, "asked")
         pg.keyboard.press("ArrowRight")
+        asked2 = answer_ask(pg, yes=True)
         said(pg, "Marked not asked.")
+        check("…(review I1) two answers open: Cancel on one puts back its saved words and keeps the other's typed; Save answer on one keeps "
+              "the other's typed too; still a change: ticking that question asks Discard your changes? first",
+              two == [ANS, DRAFT, DRAFT] and asked2[0] == "Discard your changes?", [two, asked2])
         t2 = js(f"[document.activeElement === ({ITEM})({json7.dumps(Q[1])}).querySelector('[data-prep-state=not_asked]'), ({ITEM})({json7.dumps(Q[0])}).querySelector('textarea').value]")
         serious, _ = axe_check(pg, "Visit prep, the after view matched")
         check("…Match by the keyboard: “Matched: Office visit …, <day>”, focus on Change, “Matched.”; Space on question 1's Asked: “Marked "
@@ -3595,17 +3613,19 @@ def prep_after_check(browser, base, cookies, check):
         pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
         nrow = pg.locator("#ovUpcoming .up-row[data-up]", has=pg.locator(".n", has_text=nxt["title"]))
         tag = nrow.evaluate("r => r.querySelector('.up-prep')?.textContent ?? null")
+        reqs.clear()
         nrow.focus()
         pg.keyboard.press("Enter")
         pg.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
+        up_match = matches()   # (review M8: an upcoming appointment's drawer reads no visits offered)
         nitems = js("[...document.querySelectorAll('#dbody .prep-item')].map(li => [li.querySelector('.prep-what').textContent.replace(/^\\d+\\. /, ''), li.querySelector('.prep-who').textContent])")
         n0 = int(nx.split()[0]) if nx else 0
         check("…Carry 1 not asked to the next appointment (its day and who): “Carried 1 to <day>.”, focus on the heading, nothing left to "
               "carry; sent as POST …/prep/<id>/carry (the next appointment's prep made first where it had none); its drawer lists the question, "
-              "shared, and its row counts one more to ask",
+              "shared, and its row counts one more to ask; that upcoming drawer reads no visits offered (review M8)",
               carry == f"Carry 1 not asked to the next appointment ({nxt['day']}{', ' + nxt['name'] if nxt['name'] else ''})" and after == [True, False]
               and sent[-1] == ("POST", f"/api/profiles/1/prep/{A}/carry") and all(x == ("POST", "/api/profiles/1/prep") for x in sent[:-1]) and len(sent) <= 2
-              and [Q[1], f"Shared · {USER}"] in nitems and tag == f"{n0 + 1} to ask", [carry, after, sent, nitems, nx, tag])
+              and [Q[1], f"Shared · {USER}"] in nitems and tag == f"{n0 + 1} to ask" and up_match == [], [carry, after, sent, nitems, nx, tag, up_match])
         pg.keyboard.press("Escape")
         pg.wait_for_function("!drawer.classList.contains('open')", timeout=5000)
         # the visit's own drawer (Timeline): its line opens the same view, nothing read for the visits offered (it's matched)
@@ -3613,13 +3633,15 @@ def prep_after_check(browser, base, cookies, check):
         js(f"openEvent(EV.find(e => e.k === 'visit' && e.title === {json7.dumps(VISIT)}))")
         pg.wait_for_selector("#dbody .prep-visit button", timeout=10000)
         vline = js("document.querySelector('#dbody .prep-visit button').textContent")
+        vread = [u for m, u in reqs if re.search(r"/api/profiles/1/prep(\?|$)", u)]   # (review I2: the prep kept, no read)
         serious, _ = axe_check(pg, "a visit's drawer with its visit prep's line")
         pg.click("#dbody .prep-visit button")
         pg.wait_for_selector("#dbody section.prep-after[data-state=ready]", timeout=10000)
         vview = js("[document.getElementById('dtitle').textContent, document.querySelector('#dbody .prep-match span')?.textContent]")
         check("…the matched visit's own drawer: “Visit prep: 1 asked, 1 not asked” (the third removed), which opens the same after view, "
               "matched; nothing read for the visits offered",
-              vline.startswith("Visit prep: 1 asked, 1 not asked") and vview == [TA, f"Matched: {VISIT}, {D}"] and not matches(), [vline, vview, matches()])
+              vline.startswith("Visit prep: 1 asked, 1 not asked") and vview == [TA, f"Matched: {VISIT}, {D}"] and not matches()
+              and vread == [], [vline, vview, matches(), vread])
         check("…axe finds nothing serious in the visit's drawer", not serious, serious)
         # done, then not done again
         pg.focus("#dbody [data-prep-done]")
@@ -3647,6 +3669,25 @@ def prep_after_check(browser, base, cookies, check):
         again = js(AFTER)
         check("…Not done yet: “Marked not done.”, its line gone; with question 2 open again, Up next's row is back with one to tick off",
               undone == [None, "Done with this prep"] and r == 200 and again == [f"After {D}, {LEE}: 1 question to tick off"], [undone, r, again])
+        # (review M7) a profile with nothing booked: the after row on Up next's empty card, read light
+        EMPTY = "After empty 1668a (fictional)"
+        made["pid"] = js(post, ["api/profiles", {"name": EMPTY}]).get("id")
+        made["imp2"] = js(post, [f"api/profiles/{made['pid']}/manual", {"save": True, "items": [
+            {"kind": "visit", "date": y.isoformat(), "time": "10:00", "title": "Visit 1668a empty (fictional)", "who": LEE, "where": RIVER}]}]).get("import_id")
+        ep = sdb.execute("INSERT INTO visit_preps(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, 1)",
+                         (made["pid"], seal({"appt": {"ident": "upcoming|after-empty-1668a", "t": y.isoformat() + "T10:00:00", "title": EMPTY,
+                                                      "who": LEE, "where": RIVER}, "visit": None, "done": False}), me, USER)).lastrowid
+        sdb.execute("""INSERT INTO visit_prep_items(prep_id, profile_id, private_to, position, body, created_by, created_name, created)
+                       VALUES(?, ?, NULL, 0, ?, ?, ?, 1)""", (ep, made["pid"], seal({"kind": "question", "text": "Empty card's 1668a (fictional)", "state": "open", "answer": ""}), me, USER))
+        sdb.commit()
+        reqs.clear()
+        pg.goto("about:blank")
+        pg.goto(base + f"/?profile={made['pid']}#overview")
+        pg.wait_for_selector("#ovUpEmpty .up-after", timeout=20000)
+        empty = js("""() => [!!document.getElementById('ovUpcoming'), [...document.querySelectorAll('#ovUpEmpty .up-after .n')].map(n => n.textContent)]""")
+        eread = [re.sub(r"^.*?/api/", "/api/", u) for m, u in reqs if re.search(r"/api/profiles/\d+/prep(\?|$)", u)]
+        check("…(review M7) a profile with no appointment to come: Up next's empty card has the after row, read light (GET …/prep?results=0)",
+              empty == [False, [f"After {D}, {LEE}: 1 question to tick off"]] and eread == [f"/api/profiles/{made['pid']}/prep?results=0"], [empty, eread])
         # a viewer: their own to tick (none here), the shared ones read only, nothing of an owner's or editor's
         made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec7.hash_password(VPW))).lastrowid
         sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
@@ -3701,6 +3742,10 @@ def prep_after_check(browser, base, cookies, check):
         try:
             if made["imp"]:
                 js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            if made.get("imp2"):
+                js(f"fetch('api/profiles/{made['pid']}/imports/{made['imp2']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            if made.get("pid"):
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {json7.dumps(EMPTY)}}})}}).then(r => r.status)")
             for fid in js("(DATA?.followups || []).filter(f => f.text.includes('1668a')).map(f => f.id)") or []:
                 js(f"fetch('api/profiles/1/followups/{fid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
         except Exception:
