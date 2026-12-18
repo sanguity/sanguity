@@ -14718,7 +14718,10 @@ def doc_rules_1402_check(check, browser, base, cookies):
               and put_away == [False, "crown note 1402", False, "Inbox (1)", True], [order, used, put_away])
 
         # ---- the palette (#524's rule, for the controls #524's sweep can't see: it runs on a profile with no rules and no
-        # form open): each label of the card and its form, typed, finds a page or setting of the Profile page first
+        # form open): each label of the card and its form, typed, finds a page or setting of the Profile page first; but
+        # Set From, which the palette reads as "set" ("from" is one of the little words it passes over): the Settings
+        # page's title starts with it, so that comes first, and Document rules after it. (A part titled "Set From" would
+        # come first, but it was then what Install's Outside connections' own From found, #524)
         labels = ["New rule", "Edit", "Move up", "Move down", "Apply to existing documents", "Delete", "Look in", "Has", "Words", "Add tags",
                   "Set Kind", "Set From"]
         open_card(page)
@@ -14726,12 +14729,15 @@ def doc_rules_1402_check(check, browser, base, cookies):
             const q = document.getElementById('palQ');
             const out = labels.map(l => { q.value = l; q.dispatchEvent(new Event('input'));
               const o = [...document.querySelectorAll('#palList [role=group]')].find(g => g.firstChild.textContent === 'Pages and settings')?.querySelector('[role=option]');
-              return [l, o ? [o.querySelector('.pal-t').textContent, o.querySelector('.pal-c').lastChild.textContent] : null]; });
+              const all = [...(o?.parentNode.querySelectorAll('[role=option]') || [])].map(x => x.querySelector('.pal-t').textContent);
+              return [l, o ? [o.querySelector('.pal-t').textContent, o.querySelector('.pal-c').lastChild.textContent] : null, all.includes('Document rules')]; });
             document.querySelector('dialog.palette').close(); return out; }""", labels)
         on_page = lambda f: bool(f) and (lambda t: t.endswith(" profile") or t == "Profile")(f[0] if f[1] == "Page" else f[1].split(" › ")[0])   # (as #524's page_of)
         check("…the palette, opened on the Profile page: each label of Document rules and its form (New rule, Edit, Move up, Move down, Apply to "
-              "existing documents, Delete, Look in, Has, Words, Add tags, Set Kind, Set From), typed, finds a page or setting of the Profile page "
-              "first (#524; documents 4, #1402)", [l for l, f in pal if not on_page(f)] == [], pal)
+              "existing documents, Delete, Look in, Has, Words, Add tags, Set Kind), typed, finds a page or setting of the Profile page first (#524); "
+              "Set From finds the Settings page, then Document rules (documents 4, #1402)",
+              [l for l, f, _ in pal if not on_page(f) and l != "Set From"] == [] and [[f, has] for l, f, has in pal if l == "Set From"] == [[["Settings", "Page"], True]],
+              pal)
     except Exception as e:
         check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
     finally:
