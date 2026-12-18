@@ -182,12 +182,13 @@ profile and find what they answer by a keyed hash (`target`): a record by its ke
 point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything.
 A day of lab results is answered result by result, a row each, all of one answer with one batch (in `value`, encrypted,
 with the key, the item as it was listed and who answered); Undo and Ask again take the whole batch, and a result added
-to that day later is asked about on its own. **csv_maps** (the same step, `server/csvmap.py`; read with from
-needs-a-look 7, #1383) are a lab spreadsheet's columns matched by hand, found by a keyed hash of its header row evened
-out (`lookup`), the header row and columns encrypted (`mapping`). One an import's review made notes the import
-(`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo, unless another import
-was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK (for
-needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id is given again (#588).
+to that day later is asked about on its own. **csv_maps** (the same step, `server/csvmap.py`; read from needs-a-look 7
+on, #1383) are a lab spreadsheet's columns matched by hand, found by a keyed hash of its header row evened out
+(`lookup`: letters in any script kept), the header row and columns encrypted (`mapping`). One an import's review made
+notes the import (`import_id`, not a reference: import ids are never given again) and is forgotten with its Undo,
+unless another import was read with it since (`used`, a time). The step also made **edits** again with `result_day` in
+its action CHECK (for needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id
+is given again (#588).
 
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
 accounts, profiles, sessions, passkeys, uploads, jobs, events, series, edits, lab-name matches, connected sources and
