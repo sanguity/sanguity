@@ -199,6 +199,29 @@ class Splice(Base):
                               "private\n  timeline, on your own server\nrisks: []\n")
         self.assertEqual(got, yaml.dump(yaml.safe_load(got), default_flow_style=False, sort_keys=False))
 
+    def test_a_jinja_calls_words(self):
+        """(#1758) The words of a template's one {% do tpl.notes.add_info("...") %}: a " or \\ in them escaped, every other
+        byte kept, so no words end the string early; none is refused, and two are named."""
+        where = ("jinja-call", "tpl.notes.add_info")
+        t = '{% set x = 1 %}\n{% do tpl.notes.add_info("old") %}\n{{ x }}\n'
+        got = self.s.put(t, where, 'Say "hi" \\ there')
+        self.assertEqual(got, '{% set x = 1 %}\n{% do tpl.notes.add_info("Say \\"hi\\" \\\\ there") %}\n{{ x }}\n')
+        self.assertEqual(self.s.get(got, where), 'Say "hi" \\ there')
+        sneaky = 'x") %}{{ 7 * 7 }}{% do tpl.notes.add_info("y\\'
+        got = self.s.put(t, where, sneaky)
+        self.assertEqual(self.s.get(got, where), sneaky)
+        self.assertEqual(len(self.s.jinja_calls(got, where[1])), 1, got)
+        self.assertEqual(got.count("%}"), t.count("%}") + 1, "the one inside the words, in the string")
+        with self.assertRaisesRegex(ValueError, "tpl.notes.add_info"):
+            self.s.put("{{ x }}\n", where, "x")
+        with self.assertRaisesRegex(ValueError, "one line"):
+            self.s.put(t, where, "a\nb")
+        twice = t + '{% do tpl.notes.add_info("again") %}\n'
+        self.assertEqual(self.s.repeated(twice, where), "tpl.notes.add_info is there 2 times (keep one)")
+        self.assertIsNone(self.s.get(twice, where))
+        with self.assertRaisesRegex(ValueError, "2 times"):
+            self.s.put(twice, where, "x")
+
     def test_what_isnt_there_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nope"):
             self.s.yaml_put("a:\n  b: 1\n", ["nope", "b"], "x")
@@ -231,11 +254,14 @@ editor or viewer.
 Not medical advice: Sanguity shows what your records say. It does not diagnose, interpret results or recommend
 treatment.
 
-After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs of
-the app container (Apps, Sanguity, Workloads), and in setup-code.txt in the Sanguity Data Storage. Keep a copy of
-the Sanguity Encryption Key Storage somewhere other than the data and its backups: without it, the records can't be
-read.
+[Documentation](https://github.com/sanguity/sanguity#readme)
 """
+# owner OK 2026-12-18 (#1758 Q3): TRUENAS_README was the same with the first steps last; they're the app's notes now,
+# and the README ends with a link to the docs (CONTRIBUTIONS.md: brief, a link to the documentation)
+FIRST_STEPS_TRUENAS = ("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the "
+                       "logs of the app container (Apps, Sanguity, Workloads), and in setup-code.txt in the Sanguity Data Storage. "
+                       "Keep a copy of the Sanguity Encryption Key Storage somewhere other than the data and its backups: without "
+                       "it, the records can't be read.")
 
 
 class TrueNAS(Base):
@@ -306,6 +332,13 @@ class TrueNAS(Base):
         for line in got.splitlines():
             self.assertLessEqual(len(line), 116, line)
             self.assertFalse(line.endswith("-"), line)
+
+    def test_the_setup_note(self):
+        """(#1758) The first steps are the app's notes on TrueNAS (tpl.notes.add_info), not its README."""
+        self.assertEqual(self.of("templates/docker-compose.yaml"), {"tpl.notes.add_info": FIRST_STEPS_TRUENAS})
+        self.assertNotIn("setup code", TRUENAS_README)
+        with open(os.path.join(ROOT, TRUENAS, "templates", "docker-compose.yaml"), encoding="utf-8") as f:
+            self.assertIn('{% do tpl.notes.add_info("' + FIRST_STEPS_TRUENAS + '") %}\n', f.read())
 
     def test_the_repos_truenas_files_say_it(self):
         self.assertEqual([p for p in self.s.check(ROOT) if "deploy/truenas/" in p], [])
@@ -486,11 +519,12 @@ class Whole(Base):
     def test_a_hand_edit_to_each_field_fails_naming_it(self):
         tmp = self.tree()
         fs = self.s.fields(self.s.load(tmp), tmp)
-        self.assertEqual(len(fs), 66)
+        # owner OK 2026-12-18 (#1758 Q3, Q4): 66 -> 67, the TrueNAS template's note (tpl.notes.add_info) is one more field
+        self.assertEqual(len(fs), 67)
         self.assertEqual(collections.Counter(f.file for f in fs), {
             TRUENAS + "app.yaml": 9, TRUENAS + "item.yaml": 4, TRUENAS + "README.md": 1, TRUENAS + "questions.yaml": 10,
-            UNRAID: 23, CASAOS: 19})
-        self.assertEqual(len({(f.file, f.name) for f in fs}), 66, "each field's name is its own")
+            TRUENAS + "templates/docker-compose.yaml": 1, UNRAID: 23, CASAOS: 19})
+        self.assertEqual(len({(f.file, f.name) for f in fs}), 67, "each field's name is its own")
         for f in fs:
             with self.subTest(file=f.file, field=f.name):
                 old = read(tmp, f.file)
@@ -506,7 +540,7 @@ class Whole(Base):
         tmp = self.tree()
         for f in self.s.fields(self.s.load(tmp), tmp):
             self.edit(tmp, f.file, lambda t: self.s.put(t, f.where, ["x"] if isinstance(f.value, list) else "x"))
-        self.assertEqual(len(self.s.check(tmp)), 66)
+        self.assertEqual(len(self.s.check(tmp)), 67)   # owner OK 2026-12-18 (#1758 Q4): 66 -> 67, the template's note
         changed, left = self.s.write(tmp)
         self.assertEqual((sorted(changed), left), (sorted(self.s.FILES), []))
         for file in self.s.FILES:
@@ -604,13 +638,14 @@ class CommandLine(Base):
     def test_check_and_write(self):
         tmp = self.tree()
         code, lines = self.run_it(tmp, "--check")
-        self.assertEqual((code, lines[-1:]), (0, ["66 fields from deploy/store.yaml, 0 not as it says"]), lines)
+        # owner OK 2026-12-18 (#1758 Q4): 66 -> 67 fields here and below, the TrueNAS template's note
+        self.assertEqual((code, lines[-1:]), (0, ["67 fields from deploy/store.yaml, 0 not as it says"]), lines)
         item = TRUENAS + "item.yaml"
         self.edit(tmp, item, lambda t: self.s.put(t, ("dump", "tags"), ["x"]))
         code, lines = self.run_it(tmp, "--check")
         self.assertEqual(code, 1, lines)
         self.assertTrue([l for l in lines if l.startswith(f"FAIL   {item}: tags")], lines)
-        self.assertEqual(lines[-1], "66 fields from deploy/store.yaml, 1 not as it says")
+        self.assertEqual(lines[-1], "67 fields from deploy/store.yaml, 1 not as it says")
         code, lines = self.run_it(tmp)
         self.assertEqual(code, 0, lines)
         self.assertIn(f"wrote {item}", lines)

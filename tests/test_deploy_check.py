@@ -362,6 +362,8 @@ class TrueNASCatalog(unittest.TestCase):
             ("item.yaml mirrors app.yaml", lambda p: p["item"].update(extra="x")),
             ("media host or this repository's", both(icon="https://example.test/icon.png")),
             ("media host or this repository's", both(screenshots=[])),
+            ("first steps", lambda p: p.update(template=re.sub(r"{% do tpl\.notes\.add_info\(.*\) %}\n", "", p["template"]))),
+            ("first steps", lambda p: p.update(template=p["template"] + '{% do tpl.notes.add_info("x") %}\n')),
         ]
         for said, change in cases:
             with self.subTest(said):

@@ -663,6 +663,8 @@ def truenas_conventions(app, item, questions, template, test_values):
     off = [p for p in pictures if not str(p).startswith(TRUENAS_PICTURES)]
     check("truenas: the icon and screenshots are on TrueNAS's media host or this repository's (#1758)",
           len(pictures) > 1 and not off, off)
+    check("truenas: the app's notes give the first steps (one tpl.notes.add_info) (#1758)",
+          len(re.findall(r"\btpl\.notes\.add_info\(", template)) == 1)
 
 
 def truenas(want, lib_dir):

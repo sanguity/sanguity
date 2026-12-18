@@ -5,8 +5,8 @@
   python3 deploy/stores.py --check    change nothing; fail, naming the file and the field, where one isn't what
                                       store.yaml says (check.yml's templates job runs this)
 
-The stores' files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml, README.md and questions.yaml's
-descriptions), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app (deploy/casaos/Sanguity/
+The stores' files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml, README.md, questions.yaml's
+descriptions and the template's note), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app (deploy/casaos/Sanguity/
 docker-compose.yml: x-casaos, and each service's own). Only the fields store.yaml gives are written; every other byte
 of a file stays as it was (questions.yaml, the CasaOS file and the Unraid template are set in place, comments and
 layout kept). The services themselves (images, ports, folders, users, commands) stay written by hand in each template,
@@ -253,6 +253,30 @@ def yaml_get(doc, path):
     return doc
 
 
+def jinja_calls(text, name):
+    """(#1758) Each {% do <name>("...") %} in a Jinja template; group 1 is its words, a " or \\ in them escaped."""
+    return list(re.finditer(r'\{%-?\s*do\s+' + re.escape(name) + r'\("((?:[^"\\\n]|\\.)*)"\)\s*-?%\}', text))
+
+
+def jinja_get(text, where):
+    """The words of the template's one ("jinja-call", name), unescaped; None unless it's there exactly once."""
+    calls = jinja_calls(text, where[1])
+    return re.sub(r"\\(.)", r"\1", calls[0].group(1)) if len(calls) == 1 else None
+
+
+def jinja_put(text, where, value):
+    """The template with the words of its one ("jinja-call", name) set, a " or \\ in them escaped (Jinja's string
+    literal), every other byte as it was. Raises ValueError if the call isn't there, is there twice, or the words
+    aren't one line."""
+    calls = jinja_calls(text, where[1])
+    if not calls:
+        raise ValueError(f'there\'s no {{% do {where[1]}("...") %}} to set')
+    if len(calls) > 1 or "\n" in str(value):
+        raise ValueError(f"{where[1]} is there {len(calls)} times (keep one)" if len(calls) > 1 else "one line only")
+    words = str(value).replace("\\", "\\\\").replace('"', '\\"')
+    return text[:calls[0].start(1)] + words + text[calls[0].end(1):]
+
+
 CONFIG_TAG = r"<Config\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>"   # a Config's start tag (a quoted > doesn't end it)
 
 
@@ -317,11 +341,15 @@ def xml_copies(root, where):
 Field = collections.namedtuple("Field", "file name where value source")
 # file: the path from the repo's root; name: how it's found in the file (and said in messages); where: how it's read
 # and written ("dump", key) ("yaml", path, after) ("text",) ("xml-text", tag) ("xml-list", tag, after)
-# ("xml-attr", target, attr); value: what store.yaml makes it; source: the store.yaml key it comes from
+# ("xml-attr", target, attr) ("jinja-call", name); value: what store.yaml makes it; source: the store.yaml key it
+# comes from
 TRUENAS_DIR = "deploy/truenas/sanguity/"
 TRUENAS_CATALOG = "https://apps.truenas.com/catalog/sanguity_community/"   # (#1758) generate_metadata.py adds the app's catalog page to sources
+TRUENAS_TEMPLATE = TRUENAS_DIR + "templates/docker-compose.yaml"   # Jinja: YAML only once TrueNAS renders it
+TRUENAS_NOTE = ("jinja-call", "tpl.notes.add_info")   # (#1758) the app's notes, on its page in TrueNAS
 FILES = ("deploy/truenas/sanguity/app.yaml", "deploy/truenas/sanguity/item.yaml", "deploy/truenas/sanguity/README.md",
-         "deploy/truenas/sanguity/questions.yaml", "deploy/unraid/sanguity.xml", "deploy/casaos/Sanguity/docker-compose.yml")
+         "deploy/truenas/sanguity/questions.yaml", TRUENAS_TEMPLATE, "deploy/unraid/sanguity.xml",
+         "deploy/casaos/Sanguity/docker-compose.yml")
 # the TrueNAS questions store.yaml describes, a fixed list (questions.yaml's variables, then the schema's): each with
 # the folder (where it's mounted), port role or variable whose words it takes
 TRUENAS_PLACES = ((("TZ",), "TZ"), (("network", "web_port"), "web"), (("network", "receiver_port"), "receiver"),
@@ -376,10 +404,17 @@ def first_steps(store, s):
 
 
 def truenas_readme(store):
-    """The TrueNAS app's README.md, whole: the name, the tagline, the description, not medical advice, the first steps."""
-    fr, kn = first_steps(store, "truenas")
-    paragraphs = ["# " + store["name"], store["tagline"] + ".", *store["description"], store["not_advice"], fr + " " + kn]
+    """The TrueNAS app's README.md, whole, as short as its catalog asks (#1758): the name, the tagline, the description,
+    not medical advice, and a link to the docs; the first steps are the app's notes (truenas_note)."""
+    paragraphs = ["# " + store["name"], store["tagline"] + ".", *store["description"], store["not_advice"],
+                  f"[Documentation]({store['links']['docs']})"]
     return "\n\n".join(textwrap.fill(p, 116, break_on_hyphens=False, break_long_words=False) for p in paragraphs) + "\n"
+
+
+def truenas_note(store):
+    """(#1758) The words of the TrueNAS app's note (tpl.notes.add_info): the first steps and the key note."""
+    fr, kn = first_steps(store, "truenas")
+    return fr + " " + kn
 
 
 def truenas(store, root):
@@ -400,7 +435,7 @@ def truenas(store, root):
         ("categories", category, "stores.truenas.category"), ("icon_url", icon, icon_src),
         ("screenshots", shots, shots_src), ("tags", list(store["keywords"]), "keywords"))]
     out.append(Field(TRUENAS_DIR + "README.md", "the whole file", ("text",), truenas_readme(store),
-                     "name, tagline, description, not_advice, first_run, key_note and stores.truenas"))
+                     "name, tagline, description, not_advice and links.docs"))
     missing = []
     for place, key in TRUENAS_PLACES:
         name = ".".join(place) + "'s description"
@@ -412,6 +447,8 @@ def truenas(store, root):
         for p in place[1:]:
             path += ["schema", "attrs", {"variable": p}]
         out.append(Field(TRUENAS_DIR + "questions.yaml", name, ("yaml", path + ["description"], "label"), text, source))
+    out.append(Field(TRUENAS_TEMPLATE, "tpl.notes.add_info", TRUENAS_NOTE, truenas_note(store),
+                     "first_run, key_note and stores.truenas"))
     return out, missing
 
 
@@ -567,12 +604,17 @@ def get(text, where, doc=None):
         return yaml_get(doc, where[1])
     if where[0] == "text":
         return text
+    if where[0] == "jinja-call":
+        return jinja_get(text, where)
     return xml_get(text, where, doc)
 
 
 def repeated(text, where, doc=None):
     """For an element or Config set in place that's there more than once, the problem saying so; else None (writing
     doesn't choose between the copies)."""
+    if where[0] == "jinja-call":
+        n = len(jinja_calls(text, where[1]))
+        return f"{where[1]} is there {n} times (keep one)" if n > 1 else None
     if where[0] not in ("xml-text", "xml-attr"):
         return None
     what, n = xml_copies(parse(text, where) if doc is None else doc, where)
@@ -593,6 +635,8 @@ def put(text, where, value):
         return yaml_put(text, where[1], value, where[2])
     if where[0] == "text":
         return value
+    if where[0] == "jinja-call":
+        return jinja_put(text, where, value)
     return xml_put(text, where, value)
 
 
@@ -636,7 +680,7 @@ def _unreadable(root, file):
         text = _read(root, file)
         if file.endswith(".xml"):
             ET.fromstring(text.encode())
-        elif file.endswith((".yaml", ".yml")):
+        elif file.endswith((".yaml", ".yml")) and file != TRUENAS_TEMPLATE:   # (that one is Jinja)
             twice = _repeated_keys(yaml.compose(text))
             if twice:
                 return f"{file}: " + "; ".join(twice)

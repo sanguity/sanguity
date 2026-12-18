@@ -105,6 +105,8 @@
   {% do setup.depends.add_dependency(values.consts.perms_container_name, "service_completed_successfully") %}
 {% endif %}
 
+{# (#1758) the first steps, in the app's notes on its page: deploy/stores.py writes these words from deploy/store.yaml #}
+{% do tpl.notes.add_info("After installing, open Sanguity and enter the one-time setup code to create the first account. It's in the logs of the app container (Apps, Sanguity, Workloads), and in setup-code.txt in the Sanguity Data Storage. Keep a copy of the Sanguity Encryption Key Storage somewhere other than the data and its backups: without it, the records can't be read.") %}
 {% do tpl.portals.add(values.network.web_port) %}
 
 {{ tpl.render() | tojson }}
