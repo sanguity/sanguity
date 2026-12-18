@@ -220,7 +220,7 @@ ROUTES = {
     ("POST", "/api/profiles/{pid}/medications/again"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/medications/taking"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/medications/supply"): (USER, "editor"),      # its numbers set (refill 4, #1667)  # owner OK 2026-12-18
     ("POST", "/api/profiles/{pid}/medications/supply/counts"): (USER, "editor"),   # a count noted and removed  # owner OK 2026-12-18
-    ("DELETE", "/api/profiles/{pid}/medications/supply/counts/{i}"): (USER, "editor"),
+    ("DELETE", "/api/profiles/{pid}/medications/supply/counts/{i}"): (USER, "editor"),   # owner OK 2026-12-18
     ("POST", "/api/profiles/{pid}/family/own"): (USER, "editor"),             # family history of your own (#1134)
     ("PUT", "/api/profiles/{pid}/family/own/{eid}"): (USER, "editor"),
     ("DELETE", "/api/profiles/{pid}/family/own/{eid}"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/family/hidden"): (USER, "editor"),
