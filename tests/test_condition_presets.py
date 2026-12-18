@@ -273,7 +273,8 @@ class ProblemList(unittest.TestCase):
                   "did not go out of remission", "didn't fall out of remission", "no longer out of remission", "remission: not achieved"):
             self.assertEqual(self.ids("Acute myeloid leukemia " + n), [], f"{n}: past (the last is fewer offers, never a wrong one)")
         self.assertEqual(self.ids("Hodgkin lymphoma never came out of remission"), [], "a negator up to 3 words before out of remission")
-        for n in ("out of remission", "went out of remission", "Acute myeloid leukemia, not responding, out of remission"):
+        for n in ("out of remission", "went out of remission", "Acute myeloid leukemia, not responding, out of remission",
+                  "never treated; went out of remission", "no relapse, then out of remission"):   # a negation never crosses punctuation
             self.assertEqual(self.ids(n if n.startswith("Acute") else "Acute myeloid leukemia " + n), ["cancer-treatment"], n)
         self.assertEqual(self.ids("Multiple myeloma in relapse"), ["multiple-myeloma"], "in relapse is current")
 
@@ -283,6 +284,7 @@ class ProblemList(unittest.TestCase):
                   "Family hx of colon cancer", "FAMILY HX: colon cancer", "FHx colon cancer", "fhx of colon cancer", "Fam hx colon cancer",
                   "Fam. hx of colon cancer", "Family h/o colon cancer", "Fam history of colon cancer", "Family  hx of colon cancer", "Family-history of colon cancer",
                   "Family hist of colon cancer", "Family hist. colon cancer", "Fam hist colon cancer", "FAM HIST: colon cancer",
+                  "Family histories of colon cancer",
                   {"name": "Family hx of colon cancer", "code": "312824007", "system": "SNOMED CT"}):
             self.assertEqual(self.ids(n), [], n)
         for n in ("hx of colon cancer", "Hx colon cancer", "h/o colon cancer", "History of colon cancer"):
