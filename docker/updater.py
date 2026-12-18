@@ -72,6 +72,7 @@ RELAY_LINE = 8192          # bytes read of a relayed line at most (the runner's 
 OLDEST, COOL = 600, 600    # (design §5.2, §6)
 BACKUP_WAIT_MOST = 4 * 3600
 STARTED_WAIT = 120
+RECOVERIES_MOST = 3   # (R10) recovery runners for one run at most; then stuck (it never retries in a loop)
 HEALTH_WAIT, HEALTH_EVERY = 300, 10   # (R11) recovery mode's wait for app, web and receiver to say they're healthy
 UP_WAIT = 1200             # up's --wait-timeout (design §5.3 step 4); server/updater.py's QUIET_APPLYING is 1800
 TIMEOUT = {"inspect": 60, "config": 120, "pull": 3600, "stop": 300, "up": UP_WAIT + 300, "exec": 60, "self": 300,
@@ -220,6 +221,10 @@ STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the
                      "you had, if they're there, then run "
                      "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes, "
                      "then docker compose up -d.")
+STUCK_LOOP = ("The update to {to} was interrupted {n} times while it was being applied or gone back from, so the updater "
+              "stopped trying. Sanguity may not be running as it should. To go back by hand, in the install's folder: run "
+              "docker compose stop, put back {env} and {compose} from their copies ending .before-update-{from}, "
+              "{restore}then run docker compose up -d.")
 NEW_VERSION, SOME_BACKUP = "the new version", "NAME"
 SOME_BACKUP_SAID = " (NAME: the backup made just before the update, the newest in the backups folder)"
 ANOTHER_VERSION = "another version"
@@ -240,6 +245,8 @@ L_ASKED = "update {run} asked: {from} to {to}"
 L_REFUSED = "update {run} refused: {why}"
 L_RUNNER = "update {run}: the runner started"
 L_GONE = "update {run}: its runner stopped before it said how the update ended"
+L_RECOVER = "update {run}: interrupted while {state}; a runner finds out how far it got"
+L_LOOP = "update {run}: interrupted {n} times; left stuck"
 L_ENDED = "{state}"
 L_ENDED_WHY = "{state}: {message}"
 L_SELF = ("the updater itself couldn't be updated to {to} (exit {code}): Sanguity is updated; run docker compose up -d "
@@ -768,18 +775,22 @@ def parts(v):
     return tuple(int(x) for x in v.split("."))
 
 
-def start_runner(run, inst):
+def start_runner(run, inst, recover=0):
     """(R4) The runner for run, exactly: from the updater's own image ID, the socket and the mailbox from the updater's
     own mounts, the install's folder at its own path (writable), no network, a read-only root filesystem, root with
-    CHOWN and DAC_OVERRIDE only, its environment given value by value. Returns docker's exit code (its output, the container's ID, isn't kept)."""
+    CHOWN and DAC_OVERRIDE only, its environment given value by value. recover (R12): the run's recover-th runner in
+    recovery mode, a name of its own (never a leftover's) and --recover. Returns docker's exit code (its output, the
+    container's ID, isn't kept)."""
     uid, gid = puid()
+    name = f"sanguity-updater-recover-{run[:8]}-{recover}" if recover else f"sanguity-updater-run-{run[:8]}"
     code, _ = docker(["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0",
                       "--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE",
                       "--security-opt", "no-new-privileges:true", "--label", f"{RUN_LABEL}={run}",
-                      "--name", f"sanguity-updater-run-{run[:8]}", "-e", f"PUID={uid}", "-e", f"PGID={gid}",
+                      "--name", name, "-e", f"PUID={uid}", "-e", f"PGID={gid}",
                       "-e", f"SANGUITY_IMAGE={repository()}", "-v", f"{inst.socket}:{SOCKET}",
                       "-v", f"{inst.mailbox}:{MAILBOX_MOUNT}", "-v", f"{inst.dir}:{inst.dir}", inst.image,
-                      "python3", "-I", "/app/updater.py", "run", run, "--updater", inst.cid], TIMEOUT["start"])
+                      "python3", "-I", "/app/updater.py", "run", run, "--updater", inst.cid,
+                      *(["--recover"] if recover else [])], TIMEOUT["start"])
     return code
 
 
@@ -822,6 +833,7 @@ class Watcher:
 
     def __init__(self, now=None):
         self.seen, self.socket, self.files, self.ran, self.relaying = set(), None, None, None, set()
+        self.recovered = {}   # run -> recovery runners this process started (a runner gone before it counted counts)
         self.said, self.beat_at, self.relayed_at, self.threads = (), None, {}, []
         self.lock = threading.RLock()
         st = read(STATUS)
@@ -834,7 +846,8 @@ class Watcher:
         """(R18) The run status.json names, when its runner may be gone (at the start, when its log ends, each TICK
         while it's open): an ending is left (and counts for the cool-down); a runner alive is left alone and its log
         relayed (again); with none, preparing or ready_for_backup is failed (nothing was changed), applying or
-        rolling_back is the stand-in (stuck, the way back by hand). When docker can't say, it's asked again next TICK."""
+        rolling_back gets a runner in recovery mode (recover; at most RECOVERIES_MOST), or, when it can't, stuck with
+        the way back by hand. When docker can't say, it's asked again next TICK."""
         st = read(STATUS)
         if st is None or st["id"] != run:
             return
@@ -852,11 +865,46 @@ class Watcher:
         if st["state"] in ("preparing", "ready_for_backup"):
             state, words = "failed", F_INTERRUPTED
         else:
-            state, words = "stuck", interrupted_words(run)
+            rec = read(RECORD)
+            words = self.recover(run, st, rec)
+            if words is None:   # (a runner in recovery mode: its run, relayed)
+                return
+            state = "stuck"
+            if rec is not None and rec["id"] == run and not rec["ended"]:   # (never recovered from after)
+                with contextlib.suppress(OSError):
+                    write(RECORD, {**rec, "ended": True, "at": int(time.time())})
         with contextlib.suppress(OSError):   # (folder_ok says why, once)
             write(STATUS, {"protocol": PROTOCOL, "id": run, "state": state, "at": int(now), "stage": st.get("stage"),
                            "message": words})
         self.ran = (state, now)
+
+    def recover(self, run, st, rec):
+        """(R10) A run found applying or rolling_back (st) with no runner alive: a runner in recovery mode started for
+        it, and relayed (None); or the words it ends stuck with: STUCK_LOOP after RECOVERIES_MOST (counted in its
+        record, rec, and by this process), else STUCK_INTERRUPTED when there's no usable record (missing, another run's,
+        ended), the install's labels can't be read, or the runner can't be started."""
+        if rec is None or rec["id"] != run or rec["ended"]:
+            return interrupted_words(run)
+        n = max(rec["recoveries"], self.recovered.get(run, 0))
+        host = os.environ.get("HOSTNAME", "")
+        try:
+            inst = labels(host) if CONTAINER_ID.fullmatch(host) else None
+        except NotReady:
+            inst = None
+        if n >= RECOVERIES_MOST:
+            say(L_LOOP.format(run=run, n=n))
+            return STUCK_LOOP.format(
+                to=rec["to"], n=n, env=os.path.basename(inst.env) if inst else ".env",
+                compose=os.path.basename(inst.files[0]) if inst else "the compose file",
+                restore=RESTORE_STEP.format(backup=rec["backup"]) if rec["up_started"] else "", **{"from": rec["from"]})
+        if inst is None or start_runner(run, inst, recover=n + 1) != 0:
+            return interrupted_words(run)
+        self.recovered[run] = n + 1
+        say(L_RECOVER.format(run=run, state=st["state"]))
+        ok, cid = runner_of(run)
+        if ok and cid is not None:
+            self.relay(run, cid)
+        return None
 
     def relay(self, run, cid):
         """(R19) The runner's log followed in a thread of its own (at most RELAY_MOST), each line printed only as

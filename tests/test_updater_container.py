@@ -331,6 +331,12 @@ ALLOWED = [re.compile(r) for r in (
         w("-e"), "PUID=[0-9]+", w("-e"), "PGID=[0-9]+", w("-e"), "SANGUITY_IMAGE=[a-z0-9][a-z0-9./:_-]*",
         w("-v"), ABS + re.escape(":/var/run/docker.sock"), w("-v"), ABS + re.escape(":/mailbox"), w("-v"), ABS + ":" + ABS,
         SHA, w("python3", "-I", "/app/updater.py", "run"), "(?P=run)", w("--updater"), HEX),
+    seq(w("run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
+          "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true", "--label"),
+        "org\\.sanguity\\.updater\\.run=(?P<run>[0-9a-f-]{36})", w("--name"), "sanguity-updater-recover-[0-9a-f]{8}-[0-9]+",
+        w("-e"), "PUID=[0-9]+", w("-e"), "PGID=[0-9]+", w("-e"), "SANGUITY_IMAGE=[a-z0-9][a-z0-9./:_-]*",
+        w("-v"), ABS + re.escape(":/var/run/docker.sock"), w("-v"), ABS + re.escape(":/mailbox"), w("-v"), ABS + ":" + ABS,
+        SHA, w("python3", "-I", "/app/updater.py", "run"), "(?P=run)", w("--updater"), HEX, w("--recover")),
     seq(w("pull"), REPO + "@" + SHA),
     seq(w("tag"), REPO + "@" + SHA, REPO + ":" + VER),
     seq(w("image", "inspect", "--format", _u.IMAGE_FORMAT), REPO + ":" + VER),
@@ -2219,6 +2225,8 @@ class Stuck(Runs):
                                      env=name, compose=name, restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), **{"from": v})]
         texts += [w.format(why=max(firsts, key=len), to=v, backup=BACKUP_FILE, **{"from": v})
                   for w in (u.ROLLED_BACK_RESTORED, u.ROLLED_BACK_FILES)]
+        texts.append(u.STUCK_LOOP.format(to=v, n=u.RECOVERIES_MOST, env=name, compose=name,
+                                         restore=u.RESTORE_STEP.format(backup=BACKUP_FILE), **{"from": v}))
         for text in texts:
             self.assertLessEqual(len(text), 2000)
             self.assertEqual(text.splitlines(), [text])
@@ -2444,6 +2452,9 @@ class Watch(unittest.TestCase):
     def setUp(self):
         self.u = u = load()
         self.site = Site(self, u)
+        patch = mock.patch.object(u, "RECORD_OWNER", os.getuid())   # weakened: the tests don't run as root
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_one_round(self):
         u, site = self.u, self.site
@@ -2506,29 +2517,141 @@ class Watch(unittest.TestCase):
                 self.assertIn(f"updater: update {RUN}: its runner stopped before it said how the update ended\n", out)
                 self.assertEqual(w.ran[0], "failed", "counts for the cool-down")
 
-    def test_no_runner_while_applying_is_the_stand_in(self):
+    def record(self, **over):
+        rec = {"protocol": 1, "id": RUN, "from": "9.0.0", "to": "9.0.1", "backup": BACKUP_FILE, "schema": 74,
+               "replaced": True, "old_app": IMG_APP, "new_app": IMG_APP_NEW, "services": ["setup", "app", "web", "receiver"],
+               "copied": True, "edited": True, "up_started": True, "rolling_back": False, "ended": False, "recoveries": 0,
+               "at": int(time.time()), **over}
+        put(os.path.join(self.site.mbox, "runner.json"), json.dumps(rec))
+
+    def read_record(self):
+        with open(os.path.join(self.site.mbox, "runner.json"), encoding="utf-8") as f:
+            return json.load(f)
+
+    def recovery_argv(self, n):
+        d = self.site.d
+        return ["run", "-d", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
+                "--cap-add", "CHOWN", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true",
+                "--label", "org.sanguity.updater.run=" + RUN, "--name", f"sanguity-updater-recover-0f0e0d0c-{n}",
+                "-e", f"PUID={os.getuid()}", "-e", f"PGID={os.getgid()}", "-e", "SANGUITY_IMAGE=" + IMAGE,
+                "-v", "/var/run/docker.sock:/var/run/docker.sock", "-v", "/srv/data/updater:/mailbox", "-v", f"{d}:{d}",
+                IMG_UPD, "python3", "-I", "/app/updater.py", "run", RUN, "--updater", CID, "--recover"]
+
+    def test_no_runner_while_applying_starts_recovery(self):
+        u, site = self.u, self.site
+        for state in ("applying", "rolling_back"):
+            with self.subTest(state):
+                self.setUp()
+                u, site = self.u, self.site
+                self.record()
+                site.request()
+                site.status(state, stage="Starting Sanguity 9.0.1")
+                before = site.read("status.json")
+                w, out = said(u.Watcher)
+                self.assertEqual(site.runner_started(), [self.recovery_argv(1)])
+                self.assertIn(f"updater: update {RUN}: interrupted while {state}; a runner finds out how far it got\n", out)
+                self.assertEqual(site.read("status.json"), before, "the run is the runner's")
+                self.assertIsNone(w.ran, "not an ending")
+                self.assertIs(self.read_record()["ended"], False)
+
+    def test_rolling_back_too(self):
+        u, site = self.u, self.site
+        self.record(rolling_back=True, recoveries=1)
+        site.status("rolling_back", stage="Stopping Sanguity to go back to 9.0.0")
+        site.fake.on(f"ps -q --no-trunc --filter label=org.sanguity.updater.run={RUN} --filter status=running", out="",
+                     after=[rule(f"ps -q --no-trunc --filter label=org.sanguity.updater.run={RUN} --filter status=running",
+                                 out=RUNNER_CID + "\n")])
+        site.fake.on(f"logs --follow {RUNNER_CID}", out="updater run 0f0e0d0c: Finding out how far the interrupted update got\n")
+        w, out = said(u.Watcher)
+        for t in list(w.threads):
+            t.join(10)
+        self.assertEqual(site.runner_started(), [self.recovery_argv(2)])
+        self.assertIn(["logs", "--follow", RUNNER_CID], site.fake.calls(), "its log relayed")
+
+    def test_without_a_record_it_is_the_interrupted_words(self):
         u, site = self.u, self.site
         taken = os.path.join(site.mbox, "taken.json")
         for what, files, to, backup, added in (
                 ("both", ("request", "taken"), "9.0.1", BACKUP_FILE, ""),
                 ("no taken.json", ("request",), "9.0.1", "NAME", u.SOME_BACKUP_SAID),
                 ("no request.json", ("taken",), "the new version", BACKUP_FILE, "")):
+            for state in ("applying", "rolling_back"):
+                with self.subTest(what, state=state):
+                    for p in (taken, os.path.join(site.mbox, "request.json")):
+                        with contextlib.suppress(FileNotFoundError):
+                            os.remove(p)
+                    if "request" in files:
+                        site.request()
+                    if "taken" in files:
+                        put(taken, json.dumps(handed()))
+                    site.status(state, stage="Starting Sanguity 9.0.1")
+                    said(u.Watcher)
+                    st = site.read("status.json")
+                    self.assertEqual(st["state"], "stuck")
+                    self.assertEqual(st["message"], u.STUCK_INTERRUPTED.format(to=to, backup=backup) + added)
+        self.assertEqual(site.runner_started(), [])
+        for what, over in (("another run's", {"id": "1f0e0d0c-0b0a-4908-8706-050403020100"}), ("ended", {"ended": True})):
             with self.subTest(what):
-                for p in (taken, os.path.join(site.mbox, "request.json")):
-                    with contextlib.suppress(FileNotFoundError):
-                        os.remove(p)
-                if "request" in files:
-                    site.request()
-                if "taken" in files:
-                    put(taken, json.dumps(handed()))
+                self.record(**over)
                 site.status("applying", stage="Starting Sanguity 9.0.1")
                 said(u.Watcher)
-                st = site.read("status.json")
-                self.assertEqual(st["state"], "stuck")
-                self.assertEqual(st["message"], u.STUCK_INTERRUPTED.format(to=to, backup=backup) + added)
-        site.status("rolling_back")
+                self.assertEqual(site.read("status.json")["state"], "stuck")
+                self.assertEqual(site.runner_started(), [])
+
+    def test_after_three_recoveries_stuck(self):
+        u, site = self.u, self.site
+        self.record(recoveries=3)
+        site.status("applying", stage="Finding out how far the interrupted update got")
+        w, out = said(u.Watcher)
+        st = site.read("status.json")
+        self.assertEqual(st["state"], "stuck")
+        self.assertEqual(st["message"], u.STUCK_LOOP.format(
+            to="9.0.1", n=3, env=".env", compose="compose.yaml", restore=u.RESTORE_STEP.format(backup=BACKUP_FILE),
+            **{"from": "9.0.0"}))
+        self.assertIn(f"updater: update {RUN}: interrupted 3 times; left stuck\n", out)
+        self.assertEqual(site.runner_started(), [])
+        self.assertEqual(w.ran[0], "stuck")
+        self.assertIs(self.read_record()["ended"], True, "never recovered from after")
+
+    def test_the_updater_counts_too(self):
+        """A recovery runner gone before it counted itself in the record: this process's own count still bounds it."""
+        u, site = self.u, self.site
+        self.record()
+        site.status("applying", stage="Starting Sanguity 9.0.1")
+        w = said(u.Watcher)[0]
+        for n in (2, 3):
+            said(w.settle, RUN, time.time())
+        self.assertEqual(site.runner_started(), [self.recovery_argv(1), self.recovery_argv(2), self.recovery_argv(3)])
+        said(w.settle, RUN, time.time())
+        self.assertEqual(len(site.runner_started()), 3)
+        self.assertEqual(site.read("status.json")["message"], u.STUCK_LOOP.format(
+            to="9.0.1", n=3, env=".env", compose="compose.yaml", restore=u.RESTORE_STEP.format(backup=BACKUP_FILE),
+            **{"from": "9.0.0"}))
+
+    def test_a_recovery_runner_that_cant_start_is_stuck(self):
+        u, site = self.u, self.site
+        self.record()
+        site.request()
+        put(os.path.join(site.mbox, "taken.json"), json.dumps(handed()))
+        site.status("applying", stage="Starting Sanguity 9.0.1")
+        site.fake.on("run -d --rm *", code=125)
+        w, out = said(u.Watcher)
+        st = site.read("status.json")
+        self.assertEqual((st["state"], st["message"]), ("stuck", u.STUCK_INTERRUPTED.format(to="9.0.1", backup=BACKUP_FILE)))
+        self.assertEqual(len(site.runner_started()), 1)
+        self.assertIs(self.read_record()["ended"], True)
+
+    def test_labels_unreadable_is_stuck(self):
+        u, site = self.u, self.site
+        self.record()
+        site.request()
+        site.status("applying", stage="Starting Sanguity 9.0.1")
+        site.fake.on(f"inspect --type container --format {u.SELF_FORMAT} {HOST}", code=1)
         said(u.Watcher)
-        self.assertEqual(site.read("status.json")["state"], "stuck")
+        st = site.read("status.json")
+        self.assertEqual((st["state"], st["message"]),
+                         ("stuck", u.STUCK_INTERRUPTED.format(to="9.0.1", backup="NAME") + u.SOME_BACKUP_SAID))
+        self.assertEqual(site.runner_started(), [])
 
     def test_a_runner_alive_is_left_and_relayed(self):
         u, site = self.u, self.site
