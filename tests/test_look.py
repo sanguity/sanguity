@@ -780,6 +780,133 @@ class Marks(Profiles):
         self.assertEqual(self.lee.post(self.marks(), json=body, headers=H).status_code, 201)
 
 
+# ---------------------------------------------------------------- the same visit twice (needs-a-look 3, #1671)
+
+T3 = "2026-12-03T09:30:00-05:00"   # (needs-a-look 3) a visit's start, with its offset, as FHIR and C-CDA write one
+
+
+def visit(key, t=T3, title="Oncology follow-up (fictional)", k="visit"):
+    """One record of an appointment, as an import of a single record brings it."""
+    return {"events": [{"id": 1, "t": t, "k": k, "title": title, "key": key}], "labs": [], "costs": []}
+
+
+class Visits(Profiles):
+    """The same visit twice (needs-a-look 3, #1671; owner decision 17, the strict rule): look.same_visits, Merge…'s
+    pair settled by a merge, and Not the same kept (lookmarks.py) through a re-import, an import's Undo and Export
+    everything."""
+    db, say, marks, logged = Marks.db, Marks.say, Marks.marks, Marks.logged   # (Marks' own helpers)
+
+    def two(self):
+        """Visits A, then Visits B, each with one record of one appointment, titled alike once evened: (their imports)."""
+        return (self.store(visit("a:enc-1"), "Visits A"),
+                self.store(visit("b:enc-1", title="oncology follow up (fictional)"), "Visits B"))
+
+    def visits(self):
+        return [x for x in self.listing()[0]["same"] if x["kind"] == "visit"]
+
+    def edit(self, **body):
+        """A correction made through POST …/edits (hide, merge): its id."""
+        r = self.robin.post(f"/api/profiles/{self.pid}/edits", json=body, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def unedit(self, eid):
+        r = self.robin.delete(f"/api/profiles/{self.pid}/edits/{eid}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_the_strict_rule(self):
+        def ev(n, imp, t=T3, title="Oncology follow-up (fictional)", k="visit", key=None):
+            return {"id": n, "imp": imp, "t": t, "k": k, "title": title, "key": key or f"src{imp}:enc-{n}"}
+        data = lambda *es: {"events": list(es), "imports": {"1": {"name": "A"}, "2": {"name": "B"}, "3": {"name": "C"}}}   # noqa: E731
+        cases = [   # (what, the two records, how many listed)
+            ("the same minute, titles alike once evened", (ev(1, 1), ev(2, 2, title="oncology follow up (fictional)")), 1),
+            ("a minute apart", (ev(1, 1), ev(2, 2, t="2026-12-03T09:31:00-05:00")), 0),
+            ("seconds apart, in one minute", (ev(1, 1, t="2026-12-03T09:30:00"), ev(2, 2, t="2026-12-03T09:30:45")), 1),
+            ("one import", (ev(1, 1), ev(2, 1)), 0),
+            ("a date alone", (ev(1, 1, t="2026-12-03"), ev(2, 2, t="2026-12-03")), 0),
+            ("noon with no offset: a date alone (common.iso)", (ev(1, 1, t="2026-12-03T12:00:00"), ev(2, 2, t="2026-12-03T12:00:00")), 0),
+            ("midnight with no offset", (ev(1, 1, t="2026-12-03T00:00:00"), ev(2, 2, t="2026-12-03T00:00:00")), 0),
+            ("noon with an offset: a time", (ev(1, 1, t="2026-12-03T12:00:00-05:00"), ev(2, 2, t="2026-12-03T12:00:00-05:00")), 1),
+            ("one instant in two offsets", (ev(1, 1), ev(2, 2, t="2026-12-03T14:30:00+00:00")), 1),
+            ("one instant, written with Z", (ev(1, 1), ev(2, 2, t="2026-12-03T14:30:00Z")), 1),
+            ("one wall clock in two offsets", (ev(1, 1), ev(2, 2, t="2026-12-03T09:30:00-06:00")), 0),
+            ("no offset beside one: as written", (ev(1, 1, t="2026-12-03T09:30:00"), ev(2, 2)), 1),
+            ("no offset beside one, at the other's UTC clock: as written, so not", (ev(1, 1, t="2026-12-03T14:30:00"), ev(2, 2)), 0),
+            ("a space for the T: the same minute as written", (ev(1, 1, t="2026-12-03 09:30:00"), ev(2, 2, t="2026-12-03T09:30:00")), 1),
+            ("not a time", (ev(1, 1, t="soon (fictional)"), ev(2, 2, t="soon (fictional)")), 0),
+            ("no start", (ev(1, 1, t=None), ev(2, 2, t=None)), 0),
+            ("another kind", (ev(1, 1), ev(2, 2, k="procedure")), 0),
+            ("another title", (ev(1, 1), ev(2, 2, title="Cardiology follow-up (fictional)")), 0),
+            ("no title", (ev(1, 1, title=""), ev(2, 2, title="")), 0),
+            ("two lab draws", (ev(1, 1, k="lab"), ev(2, 2, k="lab")), 0),
+            ("two documents", (ev(1, 1, k="document"), ev(2, 2, k="document")), 0),
+            ("two messages", (ev(1, 1, k="message"), ev(2, 2, k="message")), 0),
+            ("one record twice (one key)", (ev(1, 1, key="k:1"), ev(2, 2, key="k:1")), 0),
+            ("one with no import", ({**ev(1, 1), "imp": None}, ev(2, 2)), 0),
+            *[(f"two of kind {k}", (ev(1, 1, k=k), ev(2, 2, k=k)), 1) for k in ("stay", "procedure", "imaging")],
+        ]
+        for what, es, n in cases:
+            with self.subTest(what):
+                self.assertEqual(len(look.same_visits(data(*es))), n)
+        # the older import's record first, whichever the records list first; its ref the pair's target, either order
+        (x,) = look.same_visits(data(ev(2, 2, key="b"), ev(1, 1, key="a")))
+        self.assertEqual((x["a"], x["b"], x["ref"]), ({"event": 1, "label": "A"}, {"event": 2, "label": "B"}, lookmarks.target("event", "b", "a")))
+        self.assertEqual((x["kind"], x["k"], x["title"], x["t"]), ("visit", "visit", "Oncology follow-up (fictional)", T3))
+        (y,) = look.same_visits(data(ev(1, 3, key="a"), ev(9, 2, key="b")))
+        self.assertEqual((y["a"]["event"], y["b"]["event"]), (9, 1), "the lower import id, not the lower record id")
+        # three copies: one item a pair; one record twice beside another copy: one item (Ruling 4)
+        self.assertEqual(len(look.same_visits(data(ev(1, 1), ev(2, 2), ev(3, 3)))), 3)
+        self.assertEqual([(y["a"]["event"], y["b"]["event"]) for y in look.same_visits(data(ev(1, 1, key="k1"), ev(2, 2, key="k1"), ev(3, 3, key="k2")))], [(1, 3)])
+        # answered "not the same": left out
+        self.assertEqual(look.same_visits(data(ev(1, 1, key="a"), ev(2, 2, key="b")), frozenset({x["ref"]})), [])
+        # (an imported file's author) a file of hundreds of copies of one appointment: never paired with each other; with
+        # another import's copies, each pair found, up to PAIRS_MOST
+        flood = [ev(n, 1, key=f"a:{n}") for n in range(1, 301)]
+        self.assertEqual(look.same_visits(data(*flood)), [])
+        self.assertEqual(len(look.same_visits(data(*flood, ev(301, 2)))), 300)
+        with mock.patch.object(look, "PAIRS_MOST", 50):   # weakened: the ceiling lowered to 50 (not 5,000) to need 600 pairs, not 5,001
+            self.assertEqual(len(look.same_visits(data(*flood, ev(301, 2), ev(302, 2)))), 50)
+        # what isn't a record is passed over, never raised on
+        self.assertEqual(look.same_visits({"events": [None, "x (fictional)", 3, {"k": "visit"}], "imports": None}), [])
+        self.assertEqual(look.same_visits({}), [])
+
+    def test_listed_and_counted(self):
+        ia, ib = self.two()
+        data = self.data()
+        ea, eb = (next(e for e in data["events"] if e["imp"] == i) for i in (ia, ib))
+        (x,) = self.visits()
+        self.assertEqual(x, {"ref": lookmarks.target("event", "a:enc-1", "b:enc-1"), "kind": "visit", "k": "visit",
+                             "title": "Oncology follow-up (fictional)", "t": T3, "a": {"event": ea["id"], "label": "Visits A"},
+                             "b": {"event": eb["id"], "label": "Visits B"}})
+        self.assertEqual(self.listing()[0]["counts"]["same"], 1)
+        r = self.robin.get(f"/api/profiles/{self.pid}/look/count")
+        self.assertEqual((r.status_code, r.json()["by"]["same"], r.json()["total"]), (200, 1, 1), r.text)
+        # the cap: a section's first LISTED, its count of them all
+        self.store(visit("c:enc-2", title="Cardiology follow-up (fictional)"), "Visits C")
+        self.store(visit("d:enc-2", title="Cardiology follow-up (fictional)"), "Visits D")
+        self.addCleanup(look._cache.clear)   # (a list kept under the lowered cap isn't another test's)
+        with mock.patch.object(look, "LISTED", 1):   # weakened: the cap lowered to 1 (not 500) to need two pairs, not 501
+            got = self.listing()[0]
+        self.assertEqual((len([y for y in got["same"] if y["kind"] == "visit"]), got["counts"]["same"]), (1, 2))
+
+    def test_hidden_or_merged_isnt_asked_about(self):
+        self.two()
+        (x,) = self.visits()
+        a, b = x["a"]["event"], x["b"]["event"]
+        hid = self.edit(event=b, action="hide")
+        self.assertEqual(self.visits(), [])
+        self.unedit(hid)
+        self.assertEqual([y["ref"] for y in self.visits()], [x["ref"]], "listed again, the same ref")
+        merged = self.edit(event=a, action="merge", other=b)
+        self.assertEqual(self.visits(), [])
+        # (owner question 2, a) a third copy of it: asked about beside the record that holds the second
+        self.store(visit("c:enc-1"), "Visits C")
+        (y,) = self.visits()
+        self.assertEqual((y["a"]["event"], y["b"]["label"], y["ref"]), (a, "Visits C", lookmarks.target("event", "a:enc-1", "c:enc-1")))
+        self.unedit(merged)
+        self.assertEqual(len({y["ref"] for y in self.visits()}), 3, "the merge undone: three items, one per pair")
+
+
 # ---------------------------------------------------------------- a lab spreadsheet's matched columns (needs-a-look 2, #1671)
 
 HEADERS = ["Drawn on (fictional)", "Analyte (fictional)", "Reading (fictional)", "Units"]
