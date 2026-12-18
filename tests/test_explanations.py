@@ -95,7 +95,6 @@ KNOWN_MISSING = {
     "11253-2",
     "17849-1",
     "20507-0",
-    "2132-9",
     "2500-7",
     "2502-3",
     "2701-1",
@@ -106,21 +105,15 @@ KNOWN_MISSING = {
     "29247-4",
     "2956-1",
     "3013-0",
-    "3053-6",
-    "3084-1",
     "3087-4",
-    "31017-7",
     "3167-4",
     "33762-6",
     "3948-7",
     "3968-5",
     "4086-5",
-    "5385-0",
     "6968-2",
     "74661-0",
     "8098-6",
-    "8099-4",
-    "9318-7",
 }
 KNOWN_MISSING_DEMO = set()
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
@@ -128,7 +121,9 @@ KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagul
 KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"}   # slice 7
 # (#1520 slice 6) common other codes of a lab this slice explains, each the same test and specimen as its entry says,
 # checked on the NLM's LOINC table: a series coded so finds the entry by that code alone (#1951)
-OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8"}
+OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8", "14930-2": "3053-6",
+                 "57416-0": "5385-0", "46128-5": "31017-7", "14933-6": "3084-1", "14959-1": "9318-7",
+                 "32294-1": "9318-7", "14685-2": "2132-9"}
 P0, U0, T0 = (lambda d: d["panels"][0]), (lambda d: d["units"][0]), (lambda d: d["terms"][0])   # noqa: E731
 
 
