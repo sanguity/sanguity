@@ -225,7 +225,7 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_backups.py
 
-      - name: "Off-site backups (#156): sealing, the recovery phrase and key envelope, key keeping, retention; tamper, truncation and wrong-key refused"
+      - name: "Off-site backups (#156): sealing, the recovery phrase and key envelope, key keeping, retention; tamper, truncation and wrong-key refused; step OFF's tables, settings, and meta through a restore and a rotation"
         if: matrix.shard == 3
         run: python tests/test_offsite.py
 
