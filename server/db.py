@@ -1622,7 +1622,7 @@ SCHEMA = [
         changed INTEGER);
     CREATE INDEX med_supply_profile ON med_supply(profile_id);
     """,
-    # version 69 (NEWS, whats-new 1, #1670): what's new since each account last said Done to What's new on a profile it
+    # version 71 (NEWS, whats-new 1, #1670): what's new since each account last said Done to What's new on a profile it
     # can see (whats_new.py). Its marker: the newest import it had been shown then, and when. An import is new to the
     # account when its id is greater and someone else brought it (whats_new.new_imports). Kept across a restore with
     # today's access (backup.ACCESS_TABLES), gone when the account's access to the profile ends (accounts.end_lost_access).
