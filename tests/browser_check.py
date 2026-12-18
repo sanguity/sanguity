@@ -10644,10 +10644,11 @@ def turn_settle_1948_check(check, browser, base, cookies):
     #1673, made the #738 check's row one of them: put back at y 202, then left at 34, under the top bar, as 190 px above
     it settled), so here each row's estimate at the size turned to is made far from its height, 12em and 1em, and the
     rows above change height after the turn whatever the records: a row far down the list given focus at 900×412 (its
-    estimate there as usual, so it's in sight before), the window turned to 412×900 (and back), and 1.5 s and 2.5 s
-    later it's wholly in sight, in the same place, with the rows above it drawn at their own heights. And what keeps it
-    there yields to a scroll: the page wheeled 300 px, or scrolled up 300 px by a script, 0.3 s after the turn stays
-    where that left it. Returns script errors."""
+    estimate there as usual, so it's in sight before), the window turned to 412×900 (and back), and once it has stayed
+    put more than a second (read each frame; 8 s at most) it's wholly in sight, with the rows above it drawn at their own
+    heights. And what keeps it there yields to a scroll: as soon as the turn's redraw has put it back and it has stayed
+    put 3 frames (still held), the page wheeled 300 px, or scrolled up 300 px by a script, stays where that left it once
+    it has stayed put a second. Returns script errors."""
     errs = []
     ctx = browser.new_context(viewport={"width": 900, "height": 412}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
@@ -10663,7 +10664,26 @@ def turn_settle_1948_check(check, browser, base, cookies):
       return [a.textContent.trim().slice(0, 30), r.height > b - t ? inSight(a) : inSight(a, true), Math.round(r.top), Math.round(r.height), Math.round(t), Math.round(b), own]; }"""
     ESTIMATE = "([w, h]) => { const s = new CSSStyleSheet(); s.replaceSync(`@media (width: ${w}px) { .tl-row{--tl-row-h:${h}} }`); document.adoptedStyleSheets = [s]; }"
     ROW = "() => (r => r[Math.min(60, r.length - 1)])(document.querySelectorAll('#list .tl-row')).focus()"
+    # the row with focus marked (__r), then each frame: the row with focus once it's another one (the turn's redraw
+    # draws the list anew), its top and the page's scroll, and since when and for how many frames they've been the same
+    TRACK = r"""() => { window.__r = document.activeElement; const S = window.__still = {a: null, k: null, n: 0, t: 0};
+      const frame = () => { if (window.__still !== S) return; const a = document.activeElement;
+        const k = a && a !== window.__r && a.matches('.tl-row') ? Math.round(a.getBoundingClientRect().top) + ',' + Math.round(scrollY) : null;
+        if (a !== S.a || k !== S.k) Object.assign(S, {a, k, n: 0, t: performance.now()}); else S.n++;
+        requestAnimationFrame(frame); };
+      requestAnimationFrame(frame); }"""
+    # …the same, as it is now, for at least `frames` frames and more than `ms` ms
+    STILL = r"""([ms, frames]) => { const S = window.__still, a = document.activeElement;
+      return S.k !== null && a === S.a && S.k === Math.round(a.getBoundingClientRect().top) + ',' + Math.round(scrollY) && S.n >= frames && performance.now() - S.t > ms; }"""
     far, yields, n = {}, {}, 0
+
+    def still(ms, frames):
+        """True once the row with focus, redrawn, and the page's scroll have stayed the same that long; False after 8 s."""
+        try:
+            page.wait_for_function(STILL, arg=[ms, frames], timeout=8000)
+            return True
+        except PlaywrightTimeout:
+            return False
 
     def turned(a, b, est):
         """The list drawn anew at size a, every row's estimate est at size b, a row far down it given focus from the keyboard."""
@@ -10675,7 +10695,9 @@ def turn_settle_1948_check(check, browser, base, cookies):
         page.keyboard.press("Tab")   # (from the keyboard, as a person would get there)
         js(ROW)
         page.wait_for_timeout(300)
-        return js(SEEN, est)
+        seen = js(SEEN, est)
+        js(TRACK)
+        return seen
 
     try:
         page.goto(base + "/?profile=1#timeline")
@@ -10685,38 +10707,36 @@ def turn_settle_1948_check(check, browser, base, cookies):
             for a, b in (((900, 412), (412, 900)), ((412, 900), (900, 412))):
                 before = turned(a, b, est)
                 page.set_viewport_size({"width": b[0], "height": b[1]})
-                page.wait_for_timeout(1500)
-                after = js(SEEN, est)
-                page.wait_for_timeout(1000)
-                later = js(SEEN, est)
+                after = js(SEEN, est) if still(1000, 3) else ["not put back and still for a second within 8 s"]
                 n += 1
-                if before[:2] != [after[0], True] or after[1:2] != [True] or later[:3] != after[:3] or after[6] < 3:
-                    far[f"estimate {est}, {a[0]}×{a[1]} to {b[0]}×{b[1]}"] = [before, after, later]
-        # a scroll 0.3 s after the turn, the person's (the wheel) or the page's own (a script), isn't undone
+                if before[:2] != [after[0], True] or after[1:2] != [True] or after[6] < 3:
+                    far[f"estimate {est}, {a[0]}×{a[1]} to {b[0]}×{b[1]}"] = [before, after]
+        # a scroll as soon as the row is put back after the turn (still held), the person's (the wheel) or the page's own
+        # (a script), isn't undone
         for how, go in (("the wheel", lambda: page.mouse.wheel(0, 300)), ("a script", lambda: js("scrollBy(0, -300)"))):
             turned((900, 412), (412, 900), "12em")
             page.set_viewport_size({"width": 412, "height": 900})
             page.mouse.move(200, 450)
-            page.wait_for_timeout(300)
+            if not still(0, 3):   # (redrawn, the rows above settled and the row put back: 3 frames the same)
+                yields[how] = "not put back within 8 s of the turn"
+                continue
             y0 = js("scrollY")
             go()
             try:
                 page.wait_for_function("y => Math.abs(scrollY - y) > 1", arg=y0, timeout=3000)
-            except Exception:
+            except PlaywrightTimeout:
                 pass
-            page.wait_for_timeout(300)
-            y1 = js("scrollY")
-            page.wait_for_timeout(1500)
-            y2 = js("scrollY")
-            if not (abs(y1 - y0) >= 200 and abs(y2 - y1) < 1):
+            y1 = js("scrollY") if still(0, 3) else None   # where the scroll left it
+            y2 = js("scrollY") if y1 is not None and still(1000, 3) else None   # and once it has stayed put a second
+            if y2 is None or not (abs(y1 - y0) >= 200 and abs(y2 - y1) < 1):
                 yields[how] = [y0, y1, y2]
     finally:
         ctx.close()
     check("#1948: a phone turned, 900×412 to 412×900 and back, keeps the Timeline row that has focus wholly in sight once the rows above it "
           "have taken their heights (each row's estimate at the new size 12em, then 1em, so they change; it was put back at y 202 and left at 34, "
-          "under the top bar), 1.5 s and 2.5 s after the turn", n == 4 and not far, far or n)
-    check("…and what keeps it there yields to a scroll 0.3 s after the turn, the person's (the wheel, 300 px) or the page's own (a script, "
-          "300 px up): the page stays where that left it (#1948)", not yields, yields)
+          "under the top bar), once it has stayed put a second after the turn", n == 4 and not far, far or n)
+    check("…and what keeps it there yields to a scroll as soon as the row is put back after the turn, the person's (the wheel, 300 px) or "
+          "the page's own (a script, 300 px up): the page stays where that left it (#1948)", not yields, yields)
     return errs
 
 
