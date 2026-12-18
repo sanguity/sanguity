@@ -1123,6 +1123,121 @@ class Timeouts(unittest.TestCase):
         self.assertEqual(updater.frozen()["run"], R)
 
 
+CANT_WITHDRAW = ("Couldn't take the backup back from the updater: its folder isn't as setup makes it, or can't be "
+                 "changed, so the update may still go ahead. Changes keep waiting until Sanguity can take it back or "
+                 "the update ends.")
+
+
+class FailClosed(unittest.TestCase):
+    """(review I1) Once backup.json is handed over, a mailbox the app can't check means the runner may still take it:
+    Cancel and the timeouts keep the run open and the freeze on, saying why, until the folder can be read again."""
+    def setUp(self):
+        reset()
+        clear_backups()
+        self.addCleanup(reset)
+        self.addCleanup(clear_backups)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+        self.T = dbm.now()
+
+    def odd(self):
+        """The folder's mode changed after the hand-over (another owner, or missing from a mount, alike)."""
+        os.chmod(box(), 0o770)
+        self.addCleanup(os.chmod, box(), 0o700)
+
+    def state(self):
+        return tuple(self.db.execute("SELECT state, stage, message FROM update_runs WHERE run=?", (R,)).fetchone())
+
+    def backups(self):
+        return self.db.execute("SELECT COUNT(*) FROM backup_runs").fetchone()[0]
+
+    def held(self, handed):
+        from server import updater
+        self.assertEqual(self.state()[0], "backing_up")
+        self.assertEqual(updater.frozen()["run"], R, "the freeze kept")
+        self.assertEqual(read("backup.json"), handed, "backup.json left as it was")
+        self.assertFalse(os.path.exists(box("withdrawn.json")))
+        self.assertIsNone(last(self.db, "update.fail"))
+        self.assertIsNone(last(self.db, "update.cancel"))
+
+    def test_cancel_keeps_the_freeze_while_the_folder_is_odd(self):
+        from server import updater
+        db = self.db
+        handed_over(db)
+        handed = read("backup.json")
+        self.odd()
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual((e.exception.status, str(e.exception)), (409, CANT_WITHDRAW))
+        self.held(handed)
+        self.assertEqual(self.state()[1], CANT_WITHDRAW, "the page says why")
+        self.assertFalse(os.path.exists(box("cancel.json")))
+        os.chmod(box(), 0o700)   # the folder as setup makes it again: Cancel takes it back
+        got = updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual((got["run"]["state"], got["freeze"]), ("cancelled", None))
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertFalse(os.path.exists(box("backup.json")))
+
+    def test_the_timeout_keeps_the_freeze_while_the_folder_is_odd(self):
+        from server import updater
+        db, T = self.db, self.T
+        handed_over(db, now=T)
+        handed = read("backup.json")
+        self.odd()
+        for t in (T + 5000, T + 5002):
+            self.assertTrue(updater.step(db, now=t))
+            self.held(handed)
+            self.assertEqual(self.state()[1], CANT_WITHDRAW)
+            self.assertEqual(self.backups(), 2, "no backup made again")
+        os.chmod(box(), 0o700)
+        self.assertFalse(updater.step(db, now=T + 5004))
+        self.assertEqual(self.state()[::2], ("failed", SILENT_SAID))
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertIsNone(updater.frozen())
+
+    def test_a_rename_refused_otherwise_is_not_nothing_handed(self):
+        from server import updater
+        import errno
+        db = self.db
+        handed_over(db)
+        handed = read("backup.json")
+        # weakened: a rename the filesystem refuses (read-only, say), which a test can't otherwise make as the folder's owner
+        with mock.patch.object(updater.os, "rename", side_effect=OSError(errno.EROFS, "fictional read-only")):
+            with self.assertRaises(updater.Refused) as e:
+                updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual(str(e.exception), CANT_WITHDRAW)
+        self.held(handed)
+
+    def test_a_restart_with_the_folder_odd_waits_and_makes_no_backup(self):
+        from server import updater
+        db, T = self.db, self.T
+        handed_over(db, now=T)
+        handed = read("backup.json")
+        self.odd()
+        updater._work.clear()   # a restart: nothing of the run in memory, the freeze only in meta
+        updater._frozen = None
+        updater.at_start(db, now=T + 10)
+        self.held(handed)
+        self.assertEqual(self.state()[1], CANT_WITHDRAW)
+        self.assertTrue(updater.step(db, now=T + 12))
+        self.held(handed)
+        self.assertEqual(self.backups(), 2, "no backup made again")
+        os.chmod(box(), 0o700)
+        self.assertFalse(updater.step(db, now=T + 14))
+        self.assertEqual(self.state()[::2], ("failed", "Sanguity restarted while it was backing up before the update. "
+                                                       "Nothing was changed."))
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertIsNone(updater.frozen())
+
+    def test_nothing_handed_over_is_nothing_to_take_back(self):
+        from server import updater
+        db = self.db
+        row(db, "preparing")
+        self.odd()
+        got = updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual(got["run"]["state"], "cancelled", "before the hand-over there's nothing the runner could take")
+
+
 # ---------------------------------------------------------------- how a run ends: at start-up and on each poll
 
 HEALTH = "The app didn't answer its health check within 20 minutes."
