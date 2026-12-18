@@ -9,7 +9,7 @@ the visit summary. Fictional data only.
 
   python3 tests/test_condition_presets.py
 """
-import copy, datetime, json, os, re, sys, tempfile, unittest
+import copy, datetime, json, os, re, shutil, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-presets-test-")
@@ -25,9 +25,11 @@ from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, db as dbm, main, measures, presets, profiles as prof, records, settings  # noqa: E402
 from server.importers import common   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle"}
 TODAY = datetime.date.today()
@@ -396,6 +398,15 @@ class Offer(unittest.TestCase):
         self.assertTrue(all(v is False for k, v in got.items() if k not in measures.IDS), "the record sections as before")
         r = self.c["lee"].post(f"/api/profiles/{self.pid}/settings/reset", json={"section": "summary"}, headers=H)
         self.assertEqual(r.json()["reset"], ["summary.ticked"])
+
+
+@NEEDS_NODE
+class PageWords(unittest.TestCase):   # (#1831) www/js/presets.js's words for the problem list, in node
+    def test_the_line_and_where_each_came_from(self):
+        self.assertEqual(page_js("[presetOfferLine(1), presetOfferLine(4), presetWhy('Anemia, unspecified')]", ["presets.js"]),
+                         ["1 condition from the problem list in these records is ticked to start with.",
+                          "4 conditions from the problem list in these records are ticked to start with.",
+                          "Listed as “Anemia, unspecified”"])
 
 
 if __name__ == "__main__":

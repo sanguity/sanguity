@@ -3,7 +3,9 @@
    condition-presets.json's (server/presets.py), each lab already matched to this profile's own series by the server.
    With the fuller list (#187) the search ignores accents and apostrophes and also matches a group's name ("cancer",
    "kidney"), and the preview says which chosen conditions each tile and each lab with no results is from, with each
-   condition's own list behind "Its list".
+   condition's own list behind "Its list". (#1831) The conditions the problem list names are a group of their own at the
+   top of the list, “From the problem list”, ticked to start with, each saying the problem it's from, and in their own
+   groups too; one line above Choose conditions… says how many. Nothing is filled in until Fill these in.
 
    Filling in only changes the editors below (and, if ticked, Saved views and the visit summary's ticks, each in its
    own section): the person saves them as any other change, with the group's bar (#272), or its Discard puts them
@@ -24,6 +26,10 @@ const presetNick = n => labNameShown(n, NICK, {...LAB_SHOWN, ...(PRESETS?.data?.
 const presetShort = name => name.replace(/\s*\(.*\)$/, "");
 /* search text: case, accents and apostrophes aside, so "crohns" finds Crohn's and "addisons" Addison's (#187) */
 const presetFold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’`]/g, "").toLowerCase();
+/* (#1831) the line above Choose conditions… when the problem list names conditions with a preset, and the words under
+   each in the picker's "From the problem list": the problem it came from, as the records word it */
+const presetOfferLine = n => `${n} condition${n === 1 ? "" : "s"} from the problem list in these records ${n === 1 ? "is" : "are"} ticked to start with.`;
+const presetWhy = problem => `Listed as “${problem}”`;
 
 /* the conditions' labs, interleaved so each one's most important come first, without repeats: {have: labs with a
    series here (the tiles), missing: labs this profile has no results for, from: Map(series name or code → the
@@ -92,7 +98,7 @@ function presetsBlock(sec) {
   const show = on => {
     panel.hidden = !on; open.setAttribute("aria-expanded", String(on));
     open.textContent = on ? "Close the conditions" : "Choose conditions…";
-    if (on) find.focus();
+    if (on) { drawOut(); find.focus(); }   // (#1831) the preview of what's ticked drawn as it opens: the problem list's too
   };
 
   let data = null;
@@ -100,33 +106,38 @@ function presetsBlock(sec) {
   function pick(id, on) {
     const i = picked.indexOf(id);
     if (on && i < 0) picked.push(id); else if (!on && i >= 0) picked.splice(i, 1);
-    const box = list.querySelector(`input[value="${id}"]`);
-    if (box) box.checked = on;
+    for (const box of list.querySelectorAll(`input[value="${id}"]`)) box.checked = on;   // (#1831) in the problem list's group too
     drawChosen(); drawOut();
   }
   function drawList() {
-    list.replaceChildren(...data.systems.map(sys => {
+    const box = c => el("input", {type: "checkbox", value: c.id, checked: picked.includes(c.id) || null, onchange: ev => pick(c.id, ev.target.checked)});
+    /* (#1831) the problem list's conditions first, each with the problem it came from (", " between, for screen readers) */
+    const mine = data.suggest.filter(s => byId(s.id)), first = mine.length ? el("fieldset", {class: "pre-sys pre-problems", id: "preProblems"},
+      el("legend", {text: "From the problem list"}), ...mine.map(s => el("label", {class: "check", "data-id": s.id}, box(byId(s.id)),
+        el("span", {}, el("span", {text: byId(s.id).name}), el("span", {class: "muted pre-also"}), el("span", {class: "vh", text: ", "}),
+          el("span", {class: "pre-why", text: presetWhy(s.problem)}))))) : null;
+    list.replaceChildren(...[first, ...data.systems.map(sys => {
       const cs = data.conditions.filter(c => c.system === sys.id).sort((a, b) => a.name.localeCompare(b.name));
       return cs.length ? el("fieldset", {class: "pre-sys", "data-system": sys.id}, el("legend", {text: sys.name}),
-        ...cs.map(c => el("label", {class: "check", "data-id": c.id},
-          el("input", {type: "checkbox", value: c.id, checked: picked.includes(c.id) || null, onchange: ev => pick(c.id, ev.target.checked)}),
+        ...cs.map(c => el("label", {class: "check", "data-id": c.id}, box(c),
           el("span", {text: c.name}), el("span", {class: "muted pre-also"})))) : null;
-    }).filter(Boolean));
+    })].filter(Boolean));
     filter(true);
   }
   function filter(quiet) {
     const q = presetFold(find.value.trim());
-    let n = 0;
+    const hits = new Set();   // (#1831) each condition counted once, in the problem list's group or not
     for (const lab of list.querySelectorAll("label[data-id]")) {
       const c = byId(lab.dataset.id), named = presetFold(c.name).includes(q);
       const syn = q && !named ? c.synonyms.find(s => presetFold(s).includes(q)) : null;
       const group = q && !named && !syn && presetFold(sysName[c.system] || "").includes(q);   // "cancer", "kidney": the whole group (#187)
       const hit = !q || named || !!syn || group;
-      lab.hidden = !hit; n += hit;
+      lab.hidden = !hit;
+      if (hit) hits.add(c.id);
       lab.querySelector(".pre-also").textContent = syn ? ` · also called ${syn}` : "";
     }
     for (const fs of list.querySelectorAll("fieldset")) fs.hidden = ![...fs.querySelectorAll("label[data-id]")].some(l => !l.hidden);
-    const total = data.conditions.length;
+    const total = data.conditions.length, n = hits.size;
     const text = !q ? `${total} condition${total === 1 ? "" : "s"}` : n ? `${n} of ${total} match` : `None of the ${total} match “${find.value.trim()}”`;
     if (quiet) count.textContent = text; else sayIn(count, text, false, {repeat: false});   // said only as you type
   }
@@ -220,10 +231,10 @@ function presetsBlock(sec) {
   for (const s of data.systems) sysName[s.id] = s.name;
   {
     if (data.child) panel.prepend(el("p", {class: "hint", id: "preKid", text: "This is a child's profile (About this person), so labs meant for adults are left out."}));
-    sugg.replaceChildren(...data.suggest.map(s => el("p", {class: "pre-offer"},
-      `The problem list in these records has “${s.problem}”. Start from the preset for ${byId(s.id).name}? `,
-      el("button", {class: "btn small", type: "button", text: `Choose ${byId(s.id).name}`, onclick: () => {
-        show(true); pick(s.id, true); list.querySelector(`input[value="${s.id}"]`)?.focus(); }}))));
+    // (#1831) the problem list's conditions, ticked to start with (nothing is filled in until Fill these in), said in one line
+    picked.push(...new Set(data.suggest.map(s => s.id).filter(byId)));
+    sugg.replaceChildren(...(picked.length ? [el("p", {class: "hint pre-offer", id: "preOffer", text: presetOfferLine(picked.length)})] : []));
+    if (picked.length) open.setAttribute("aria-describedby", "preOffer");
     drawList(); drawChosen();
   }
   return node;
