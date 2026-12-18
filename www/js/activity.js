@@ -150,12 +150,19 @@ const WHAT = {
   "labmap.remove": d => `removed the lab name match for “${d.name}”${d.target ? ` (to “${d.target}”)` : ""}`,
   "labmap.undo": d => `undid a change to the lab name match for “${d.name}”, back to ${d.target ? `“${d.target}”` : "its own series"}`,   // (#1114)
   // backups (#200): made (Back up now, or the schedule), checked, failing, the schedule changed
-  "backup.create": d => `made a backup, ${d.name}` + (d.removed ? `, removing ${d.removed} older one${d.removed === 1 ? "" : "s"}` : ""),
+  "backup.create": d => `made a backup${d.origin === "update" ? " before updating" : ""}, ${d.name}` + (d.removed ? `, removing ${d.removed} older one${d.removed === 1 ? "" : "s"}` : ""),
   "backup.check": d => `checked the backup ${d.name}: ${d.ok ? "good" : "not good"}`,
   "backup.fail": d => `couldn't make a backup (${d.error})`,
   "backup.schedule": d => d.schedule === "off" ? "turned off scheduled backups" : `scheduled backups ${d.schedule}, keeping the newest ${d.keep}`,
-  "backup.restore": d => `restored the backup ${d.name}`,   // by the command line (#1522)
+  "backup.restore": d => `restored the backup ${d.name}` + (d.rollback ? ", going back from an update" : ""),   // by the command line (#1522); restore --rollback (#1598)
   "backup.replaced": d => `deleted ${/^watch-restored-/.test(d.name) ? "the phone and watch data a restore left to move in" : "what a restore replaced"}, ${d.name}` + (d.days != null ? `, ${d.days} day${d.days === 1 ? "" : "s"} after the restore` : ""),   // (#603)
+  // one-click updates (#1598): asked for and cancelled by an admin; how each ended, by the updater
+  "update.request": d => `asked to update Sanguity from ${d.from} to ${d.to}`,
+  "update.cancel": d => `cancelled the update from ${d.from} to ${d.to}`,
+  "update.done": d => `updated Sanguity from ${d.from} to ${d.to}` + (d.backup ? `, after making the backup ${d.backup}` : ""),
+  "update.rollback": d => `went back to ${d.from} because the update to ${d.to} didn't start properly` + (d.why ? `: ${d.why}` : ""),
+  "update.fail": d => `couldn't update Sanguity from ${d.from} to ${d.to}` + (d.why ? `: ${d.why}` : ""),
+  "update.stuck": d => `couldn't update Sanguity from ${d.from} to ${d.to}, nor go back: it needs finishing by hand`,
   // the provider directory's lists read by the server (#992): each list's count, or why it wasn't read
   "directory.update": d => {
     const name = id => ({"epic-brands": "Epic's", "oracle-millennium": "Oracle Health's"})[id] || id;

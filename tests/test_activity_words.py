@@ -144,6 +144,33 @@ class Words(unittest.TestCase):
                          ["said the date of “Fictional visit” is right", "said the date of “Lab results” is right, for 3 results",
                           "undid saying the date of “Fictional visit” is right"])
 
+    @NEEDS_NODE
+    def test_update_entries_say_what_happened(self):   # updater 2 (#1598): Install activity's words for an update
+        u = lambda action, **x: {"action": action, "detail": {"from": "9.0.0", "to": "9.0.1", **x}}   # noqa: E731
+        name = "sanguity-backup-20261218-031500.tar.gz"
+        self.assertEqual(words([u("update.request"), u("update.cancel"), u("update.done", backup=name),
+                                u("update.rollback", why="The app didn't answer its health check within 20 minutes."),
+                                u("update.fail", stage="requested", why="The updater stopped answering. Nothing was changed."),
+                                u("update.stuck"),
+                                {"action": "backup.create", "detail": {"name": name, "size": 1, "origin": "update"}},
+                                {"action": "backup.create", "detail": {"name": name, "size": 1}},
+                                {"action": "backup.restore", "detail": {"name": name, "kept": False, "rollback": "fictional"}}]), [
+            "asked to update Sanguity from 9.0.0 to 9.0.1",
+            "cancelled the update from 9.0.0 to 9.0.1",
+            f"updated Sanguity from 9.0.0 to 9.0.1, after making the backup {name}",
+            "went back to 9.0.0 because the update to 9.0.1 didn't start properly: The app didn't answer its health check "
+            "within 20 minutes.",
+            "couldn't update Sanguity from 9.0.0 to 9.0.1: The updater stopped answering. Nothing was changed.",
+            "couldn't update Sanguity from 9.0.0 to 9.0.1, nor go back: it needs finishing by hand",
+            f"made a backup before updating, {name}",
+            f"made a backup, {name}",
+            f"restored the backup {name}, going back from an update"])
+        self.assertEqual(words([u("update.done"), u("update.rollback"), u("update.fail")]), [
+            "updated Sanguity from 9.0.0 to 9.0.1", "went back to 9.0.0 because the update to 9.0.1 didn't start properly",
+            "couldn't update Sanguity from 9.0.0 to 9.0.1"], "without a backup or a why: the words alone")
+        self.assertEqual(words([{"action": "backup.restore", "detail": {"name": name, "kept": True}}]),
+                         [f"restored the backup {name}"], "a restore that isn't a rollback: as before")
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]
