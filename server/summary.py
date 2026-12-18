@@ -354,13 +354,13 @@ def _series(data, rcfg=None):
                 and common.finite(join[1]) and join[1] > 0:
             # each judged in the unit it came in first, a range from Settings by that unit's (as the page applies
             # them, before it converts: www/js/store.js), then converted with it
-            moved = [convert(_judged(p, s["name"], unit, rcfg), unit, join[0], join[1], 0.0) for p in pts]
+            moved = [convert(_judged(p, units.test_of(s), unit, rcfg), unit, join[0], join[1], 0.0) for p in pts]
             if all(q is not None for q in moved):
                 pts, unit, judged = moved, join[0], True
         for n, p in enumerate(pts):
             if p["d"]:
                 srcs = [label(s.get("imp")), *(label(x.get("imp")) for x in same.get(str(n)) or () if isinstance(x, dict))]
-                by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)),
+                by.setdefault((s["name"], unit), []).append({**p, "unit": unit, "src": srcs, "apart": apart.get(str(n)), "test": units.test_of(s),   # (#1648, popped below)
                                                              "unlisted": bool(unlisted.get(str(n))), "judged": judged})
     out = {}
     for (name, unit), pts in by.items():
@@ -375,8 +375,8 @@ def _series(data, rcfg=None):
             else:   # the same result again (crossmatch.copies made its copies one): once, from both sources
                 k["src"] += p["src"]
                 k["unlisted"] = k["unlisted"] and p["unlisted"]   # on a lab day while any copy is (util-app.js labDraws)
-        pts = [{**(p if p.pop("judged") else _judged(p, name, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
-               for p in kept]
+        pts = [{**(p if p.pop("judged") else _judged(p, test, unit, rcfg)), "src": "; ".join(dict.fromkeys(x for x in p["src"] if x))}
+               for p in kept for test in [p.pop("test")]]   # (#1648) a range set in Settings is its test's
         pts.sort(key=lambda p: (str(p["t"]), bool(p["flag"])))   # (#833) at one time, a flagged result last
         out.setdefault(name, []).append({"name": name, "unit": unit, "pts": pts})
     for name, ss in out.items():

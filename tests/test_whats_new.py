@@ -360,6 +360,19 @@ row = lambda e: (e["series"], e["value"], e["flag"], e["range"], e["source"])   
 
 
 class Flags(unittest.TestCase):
+    def test_a_unit_named_chart_takes_its_tests_range(self):
+        """(review I2, #1648) a test's results named for their unit ("Vitamin D, 25-OH (nmol/L)", units.name_apart) take
+        the range set in Settings for the test in that unit, here and in the visit summary; nothing new is served."""
+        named = {"name": "Vitamin D, 25-OH (nmol/L)", "unit": "nmol/L", "imp": NEW, "pts": [[D, 40, None, None, "", "40"]],
+                 "unitAsk": {"test": "Vitamin D, 25-OH", "to": "ng/mL", "code": "1989-3", "chosen": None}}
+        rcfg = {**RCFG, "overrides": RCFG["overrides"] + [{**RCFG["overrides"][0], "unit": "nmol/L", "low": 75, "high": 250}]}
+        data = {**DATA, "labs": [named]}
+        got, _ = whats_new.flagged(data, rcfg, {NEW}, T)
+        self.assertEqual([row(e) for e in got], [("Vitamin D, 25-OH (nmol/L)", "40", "L", "75–250", "settings")])
+        (p,) = summary._series(data, rcfg)["Vitamin D, 25-OH (nmol/L)"]["pts"]
+        self.assertEqual((p["lo"], p["hi"], p["flag"], p["rs"]), (75, 250, "L", "settings"))
+        self.assertNotIn("test", p, "nothing new served")
+
     def test_by_the_one_rule(self):
         got, ahead = whats_new.flagged(DATA, RCFG, {NEW}, T)
         self.assertEqual([row(e) for e in got], [

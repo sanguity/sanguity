@@ -405,6 +405,12 @@ class NamedApart(unittest.TestCase):
         self.assertTrue(si[0][1][1][2].startswith("92 mg per dL"), si)
         self.assertTrue(si[0][1][1][2].endswith("; you said it's the same unit as mg/dL"), si)
         self.assertNotIn("you said", si[0][1][0][2], "the chart's own results: as reported")
+        # (review I2) a chart named for its unit takes the range set in Settings for its test in that unit
+        ranged = page_js("(L => { applyRangeOverrides(L, {sex: '', birthDate: '', overrides: [{lab: 'Vitamin D, 25-OH', unit: 'nmol/L', sex: 'any', low: 75, high: 250}]});"
+                         " return L[0].pts.map(p => [p[2], p[3], p[4], p.rs]); })([{name: 'Vitamin D, 25-OH (nmol/L)', unit: 'nmol/L',"
+                         " unitAsk: {test: 'Vitamin D, 25-OH', to: 'ng/mL'}, pts: [['2026-10-02T08:10:00', 40, null, null, '', '40']]}])",
+                         also=("person.js",))
+        self.assertEqual(ranged, [[75, 250, "L", "settings"]])
         # a share link's page (share.js shPts): what the server said was reported, with no conversion of the page's own
         self.assertEqual(page_js("ucOrig({}, {orig: {v: '131 g/L', own: true}})"), "131 g/L", "a share link's reported result: no uc, nothing more said")
         # the drawer's row of it (drawer.js rowOrig): what was reported, and the person's word

@@ -131,7 +131,7 @@ function applyRangeOverrides(series, cfg) {
       const v = typeof p[1] === "number" && isFinite(p[1]) ? p[1] : null;
       p[4] = readFlag(p[4], v, p[2], p[3], rangeCmp(p[5]), rangeEdge(p));
       if (v == null || p[4] || p[2] != null || p[3] != null) continue;
-      const r = rangeRowFor(cfg, s.name, s.unit, String(p[0] || "").slice(0, 10));
+      const r = rangeRowFor(cfg, s.unitAsk?.test ?? s.name, s.unit, String(p[0] || "").slice(0, 10));   // (#1648) by its test, a chart named for its unit too
       if (!r) continue;
       p[2] = r.low ?? null; p[3] = r.high ?? null; p.rs = "settings"; n++;
       if (p[7]) p[7] = "";   // (a range from settings keeps both its edges)

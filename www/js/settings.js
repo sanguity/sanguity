@@ -626,7 +626,7 @@ function rangesUses() {
     s ? `sex used for reference ranges ${s}` : "no sex for reference ranges (only rows for anyone are used)", ".");
 }
 /* the profile's lab series with numeric results whose report gives no range or flag: [{name, unit, pts}] */
-const unranged = () => LABS.filter(s => !s.watch).map(s => ({name: s.name, unit: s.unit || "",
+const unranged = () => LABS.filter(s => !s.watch).map(s => ({name: s.name, test: s.unitAsk?.test ?? s.name, unit: s.unit || "",   // (#1648) a range is its test's
   pts: s.pts.filter(p => typeof p[1] === "number" && p[2] == null && p[3] == null && !String(p[4] || "").trim())})).filter(s => s.pts.length);
 function rangesEditor(value, changed, ro) {
   const SEX = [["any", "Anyone"], ["female", "Female"], ["male", "Male"]];
@@ -658,18 +658,18 @@ function rangesEditor(value, changed, ro) {
     const rows = read(), cfg = {...RANGE_CFG, overrides: rows}, without = unranged();
     const total = without.reduce((a, s) => a + s.pts.length, 0);
     let hit = 0, out = 0;
-    for (const s of without) for (const p of s.pts) { const r = rangeRowFor(cfg, s.name, s.unit, String(p[0]).slice(0, 10)); if (r) { hit++; if (rangeFlag(p[1], r.low, r.high, rangeCmp(p[5]))) out++; } }   // the one flag rule (#752)
+    for (const s of without) for (const p of s.pts) { const r = rangeRowFor(cfg, s.test, s.unit, String(p[0]).slice(0, 10)); if (r) { hit++; if (rangeFlag(p[1], r.low, r.high, rangeCmp(p[5]))) out++; } }   // the one flag rule (#752)
     preview.textContent = !total ? "Every lab result here has a range or flag from its report, so none of these would be used yet."
       : `${total} result${total === 1 ? "" : "s"} here ha${total === 1 ? "s" : "ve"} no range on ${total === 1 ? "its" : "their"} report; these ranges fit ${hit}` +
         (hit ? `, ${out} of them outside.` : ".");
     if (!ro) {
       const have = new Set(rows.map(r => rNorm(r.lab) + "\u001f" + rUnit(r.unit)));
-      const left = without.filter(s => !have.has(rNorm(s.name) + "\u001f" + rUnit(s.unit))).sort((a, b) => b.pts.length - a.pts.length).slice(0, 8);
+      const left = without.filter(s => !have.has(rNorm(s.test) + "\u001f" + rUnit(s.unit))).sort((a, b) => b.pts.length - a.pts.length).slice(0, 8);
       sugg.replaceChildren(...(left.length ? [el("span", {class: "muted", text: "Results without a range: "}),
         ...left.map(s => {   // named by the words it shows first (WCAG 2.5.3, label in name), then what it does
           const shown = `${nick(s.name)}${unitAfter(nick(s.name), unitSaid(s.unit))} · ${s.pts.length}`;
-          return el("button", {class: "chip", type: "button", "aria-label": `${shown}: add a range for ${s.name} in ${s.unit || "no unit"}`,
-            onclick: () => add({lab: s.name, unit: s.unit, sex: "any"})}, icon("plus"), shown);
+          return el("button", {class: "chip", type: "button", "aria-label": `${shown}: add a range for ${s.test} in ${s.unit || "no unit"}`,
+            onclick: () => add({lab: s.test, unit: s.unit, sex: "any"})}, icon("plus"), shown);
         })] : []));
     }
     changed();

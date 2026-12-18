@@ -17,7 +17,7 @@ No row (the demo's visitor, an account given access by hand): nothing is new.
 import collections, json, threading
 from datetime import timedelta
 
-from . import clock, db as dbm
+from . import clock, db as dbm, units
 
 
 def start(db, uid, pid):
@@ -105,13 +105,13 @@ def flagged(data, rcfg, ids, today):
         if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not s["name"] or s.get("watch") \
                 or not isinstance(s.get("imp"), int):
             continue
-        name, unit, imp = s["name"], s.get("unit") or "", s["imp"]
+        name, unit, imp, test = s["name"], s.get("unit") or "", s["imp"], units.test_of(s)   # (#1648) a range is its test's
         new = ids is None or imp in ids
         if new:
             ahead += _ahead(s, after)
         pts, judged = [vs._pt(raw) for raw in s.get("pts") or []], False
         if (j := _join(s)):
-            moved = [vs.convert(vs._judged(p, name, unit, rcfg), unit, j[0], j[1], 0.0) for p in pts]
+            moved = [vs.convert(vs._judged(p, test, unit, rcfg), unit, j[0], j[1], 0.0) for p in pts]
             if all(q is not None for q in moved):
                 pts, unit, judged = moved, j[0], True
         apart = s.get("apart") if isinstance(s.get("apart"), dict) else {}
@@ -124,14 +124,14 @@ def flagged(data, rcfg, ids, today):
             if not unlisted.get(str(n)):
                 on_day.add(key)   # (#950) on a lab day while any copy is, as summary._series puts its copies together
             if new and p["d"] <= after:
-                mine.append((key, imp, name, unit, p, judged))
+                mine.append((key, imp, name, unit, p, judged, test))
     out, taken = [], set()
-    for key, imp, name, unit, p, judged in mine:
+    for key, imp, name, unit, p, judged, test in mine:
         if oldest[key] != imp or key in taken or key not in on_day:
             continue   # an older import has it, or this one twice (two panels, a row repeated): the page shows it once;
             # or every copy's lab event was hidden by hand: on no lab day
         taken.add(key)
-        q = p if judged else vs._judged(p, name, unit, rcfg)
+        q = p if judged else vs._judged(p, test, unit, rcfg)
         f = str(q["flag"] or "").upper()[:1]
         if f not in FLAGS:
             continue
