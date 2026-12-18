@@ -1,4 +1,4 @@
-"""Each medication's supply settings (refill running low, #1667; schema version 69, SUP, db.py): the person's own
+"""Each medication's supply settings (refill running low, #1667; schema version 70, SUP, db.py): the person's own
 numbers supply.py counts with. One row per profile and medication, found by the medication's grouping key inside the
 body, as med_reminders' lines are; the body encrypted: {med: the key, name: what it was called when set, usual_days:
 the usual days' supply (1 to DAYS_MOST) or None, usual_qty: the usual quantity {amount, unit} or None, counts: the

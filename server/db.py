@@ -1603,7 +1603,7 @@ SCHEMA = [
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
         created INTEGER NOT NULL, started INTEGER, finished INTEGER);
     """,
-    # version 69 (SUP, refill running low 3, #1667): each medication's supply settings (med_supply.py; supply.py counts
+    # version 70 (SUP, refill running low 3, #1667): each medication's supply settings (med_supply.py; supply.py counts
     # with them). One row per profile and medication, found by the medication's grouping key inside body, as
     # med_reminders' lines are. body, encrypted: {med: the key, name: what it was called when set, usual_days: int |
     # null, usual_qty: {amount, unit} | null, counts: [{day, amount, unit}] (the latest 20), lead: int | null (days

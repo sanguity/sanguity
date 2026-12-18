@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 69**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 70**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -214,7 +214,7 @@ encrypted, `remind` (`active` before version 47) says whether its Remind me puts
 step, #235, `server/med_log.py`) is the medication log: doses logged as taken, taken late or skipped, the profile's
 like the journal; the body (the medication, when, what happened, a note, the scheduled time and the amount, #1095) is encrypted, and the
 records list them as `doses`. A phone's doses are watch data (`med_doses` in the receiver's summary), not rows here.
-**med_supply** (schema version 69, SUP, #1667, `server/med_supply.py`) holds each medication's supply settings for
+**med_supply** (schema version 70, SUP, #1667, `server/med_supply.py`) holds each medication's supply settings for
 refill running low: one row per medication, found by its grouping key inside the body as reminders are, so a rename
 takes it along (the medication it joins keeps its own) and undo keeps it. The body (the medication, its usual days'
 supply and quantity, the person's counts of what's left, the days before the end to say it's running low, Remind me,
