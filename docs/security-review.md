@@ -1836,6 +1836,15 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_household.py` `test_each_profile_one_is_on_with_its_role`, `test_access_ends_between_two_requests`,
   `test_left_off_and_stale_ids`, `test_a_viewer_cant_write_through_it`, `test_each_look_is_logged_once_a_session`.
 
+### What's new since the last import (#1670)
+
+- **Page** (`www/js/news.js`, whats-new 2): every word drawn as text (`el()`), never markup. The card is read from
+  `GET …/news` once the records have loaded, never offline and never kept offline. It shows what the server sends this
+  account and filters nothing. Done sends the account's own marker (`PUT …/news/seen`, no account named in it). A
+  failed read shows no card and logs its status only. The demo's visitor has no marker, so the demo shows no card.
+  Flags come only through ranges.js (`FLAG_OF`, `flaggedWords`), with the range note beside them; no word of the
+  app's says what a result means (`tests/test_whats_new.py` `PageWords`, `news_card_check`).
+
 ### Public demo mode (#1176)
 - **Input:** any request from the internet; no cookie is read (`main._session` calls `demo.visitor_session`).
 - **Who:** the built-in `demo` account, a viewer of the demo profile only, checked on every request (three conditions in
