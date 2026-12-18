@@ -73,6 +73,7 @@ check changes without updating the list, and it exercises this table against a l
 | Follow-ups from a visit (#1138): `…/followups` | Read | Add, change, mark done, remove | Add, change, mark done, remove | No | No | Each one not done with a date, all day, "Sanguity follow-up" unless that one was set to show its words, in the feed of whoever set it alone (#1194) |
 | Visit prep (#1668): `…/prep`, `…/prep/{id}/items` | Read the shared items and their own; make an appointment's prep; add, change, mark asked, reorder and remove items only they can see; list what may be pulled in since the last visit (`…/prep/{id}/candidates`); tick, answer and carry their own items; read the visits a past appointment may have been (`…/prep/{id}/match`) | As a viewer, and add, change, mark, reorder and remove shared items, anyone's (so removing someone else's shared items one by one, then the prep, is theirs too); move a prep to another appointment; remove a prep whose shared items are all theirs; tick, answer and carry shared items; match a prep to a visit the records offer, mark it done, make a follow-up from an item | As an editor, and remove a prep holding others' shared items at once | No (404) | No | No |
 | Records requests (#1133): `…/requests`, `…/requests/{id}/import` | Read | Add, change, link to an import, remove | Add, change, link to an import, remove | No | No | Each one waiting or extended on its response date, all day, "Sanguity records request" unless that one was set to show who it went to, in the feed of whoever set it alone (#1194) |
+| Appeals of claims (#1673): `…/appeals`, `…/appeals/{aid}` | Read | Add, change, remove | Add, change, remove | No (404) | No | No |
 | What's new on Labs → Latest (#1259): `GET …/latest/seen` (which imports brought results new to you), `PUT …/latest/seen` (you left Latest: your marker moves on) | Their own marker | Their own marker | Their own marker | No (404) | No | No |
 | What's new since the last import (#1670): `GET …/news` (what others' imports brought since your marker: counts, days, the results their report or a range from settings flags), `GET …/news/import/{iid}` (the same for one import of the profile), `PUT …/news/seen` (Done: your marker moves on) | Read; their own marker | Read; their own marker | Read; their own marker | No (404) | No | No |
 | Medication reminders (#162): `…/medications/reminders` | Read | Set, change, turn off, remove | Set, change, turn off, remove | No | No | Each time as a recurring event, "Medication" unless the feed is set to full details; on unless the feed's person turns them off |
@@ -1022,6 +1023,35 @@ plain on purpose (`AtRest`).
 - **Tests:** `tests/test_calendar.py` `test_linked_to_an_import_and_undone_with_it`,
   `test_who_it_went_to_only_in_the_feed_of_who_chose_it`, `test_encrypted_and_in_the_export`,
   `test_a_save_from_an_older_page_is_refused`, `test_a_date_past_the_calendar`.
+
+### Appeals of claims (#1673)
+- **Input:** `POST …/appeals` {claim: the claim's event id, rule, level, status, care, days, outcome, denied, filed,
+  decided, prev, amount, ref, note, links}; `PUT …/appeals/{aid}` the same but the claim, with `was`; `DELETE
+  …/appeals/{aid}`. The models refuse any other field (`extra: forbid`); `appeals.check` refuses an unknown key too,
+  and holds each field to its list (rule, level, status, care, outcome), the dates to the calendar's range
+  (`calendar.within`; an export's to any real date, `calendar.any_day`), the amount to `costplan.amount` ($0 to
+  $10,000,000), the plan's reference to 100 characters and the note to 2,000, the person's own days to whole numbers
+  1 to 365.
+- **Who:** read by anyone the profile is shared with (in the records, as `appeals`, and `GET …/appeals`); added,
+  changed and removed by owners and editors (`need(…, "editor")`): a viewer's write is 403, a non-member's anything
+  404 "No such profile.". Every id is resolved within the profile, else 404: the claim (an event of the profile with a
+  cost row, `appeals.claim_key`, kept as its key), the appeal, the level before (`prev`: this profile's appeal of the
+  same claim, not itself, `appeals.check_prev`; an export's held to the same, else dropped), and the documents a
+  Remove's Undo links again (`relink_plan`). A link from Documents goes through `doccat.ref_of`, which finds the
+  appeal only in the profile's own rows. Never in a share link, a calendar feed or Household.
+- **Limits:** 500 appeals a profile (`appeals.MOST`; an export of more, or one that would take the profile past them,
+  is refused whole); a change from a page read before someone's save is refused (`was`, #1563).
+- **At rest:** `claim_appeals.body` encrypted (in `atrest.FIELDS`, so key rotation re-encrypts it); only the names and
+  times of who added or changed it plain (`PLAIN`). The activity log keeps an edit on Costs with what was done (`{"action":
+  "cost", "of": "appeal", "change"}`), never a provider, amount, reference, date or note; the diagnostic report a
+  count. The anonymiser cleans an appeal's reference as an identifier, and its note as any note.
+- **Not advice:** the dates are worked out from `appeals.RULES` alone, each row with its source; the app never says
+  whether to appeal or what the outcome may be.
+- **Review:** met. No finding.
+- **Tests:** `tests/test_appeals.py` (`Kept.test_encrypted_and_in_no_share_link`, `Routes.test_roles`,
+  `Routes.test_the_claim_is_this_profiles`, `Routes.test_the_level_before`, `Routes.test_logged_as_a_costs_edit_without_words`,
+  `Export.test_a_hand_made_level_before_is_held_to_the_routes_rule`, `Counts`); `tests/test_anonymise.py`
+  `test_an_appeals_reference_and_note_are_cleaned`.
 
 ### Key documents (#1135)
 - **Input:** `PUT …/keydocs` {event, kind, kept}: the event's id, one of six kinds, and where it's kept (at most 200
