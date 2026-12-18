@@ -63,6 +63,7 @@ CONTAINER_ID = re.compile(r"[0-9a-f]{12}|[0-9a-f]{64}")
 X_IMAGE = re.compile(r"^x-image: &image \$\{SANGUITY_IMAGE:-[^}\s]+\}:\$\{SANGUITY_VERSION:-[^}\s]*\}[ \t]*\r?$", re.M)
 BUILD = re.compile(r"^[ \t]+build:", re.M)
 RELAY = re.compile(r"updater run [0-9a-f]{8}: [^\x00-\x1f\x7f]{1,4000}")
+APP_LINE = re.compile(r"[^\x00-\x1f\x7f=@]{1,500}")   # (owner question 4) a line of the app's log printed again
 TICK, POLL, FRESH, AHEAD = 60, 2, 180, 60
 CHECK_EVERY = 600
 STATUS_EVERY = 60          # (carry-over) at most 300: status.json at least every 5 minutes, through applying
@@ -244,6 +245,7 @@ L_SELF = ("the updater itself couldn't be updated to {to} (exit {code}): Sanguit
 L_ERROR = "stopped by an error of its own ({kind})"
 L_STATUS = "status.json couldn't be written"
 L_RECORD = "runner.json couldn't be written"
+L_APP_SAID = "Sanguity {to}'s app said: {line}"
 L_WHAT = "what happened, and the way back by hand, is in DATA_DIR/updater/WHAT-HAPPENED.txt"
 L_ODD = "stopped a round on an error of its own ({kind})"
 L_ODD_RELAY = "stopped relaying a runner's log, or looking at its run after it, on an error of its own ({kind})"
@@ -485,13 +487,15 @@ def env(extra=None):
             "DOCKER_CONFIG": "/tmp/.docker", **(extra or {})}
 
 
-def docker(args, timeout, extra=None):
-    """docker with args (a list, no shell) in env(extra), within timeout seconds: (exit code, stdout bytes); -1 when it
-    couldn't start or ran past its time (killed). Its output is never printed, logged, relayed or stored: callers read
-    what they asked for (JSON from a narrow --format, an ID, a tar) and say only fixed words."""
+def docker(args, timeout, extra=None, err=False):
+    """docker with args (a list, no shell) in env(extra), within timeout seconds: (exit code, stdout bytes, and with
+    err its stderr merged in); -1 when it couldn't start or ran past its time (killed). Its output is never printed,
+    logged, relayed or stored: callers read what they asked for (JSON from a narrow --format, an ID, a tar) and say only
+    fixed words (the one exception, the new app's last log lines, filtered: Runner.app_tail)."""
     try:
         p = subprocess.run(["docker", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, env=env(extra), timeout=timeout, check=False)
+                           stderr=subprocess.STDOUT if err else subprocess.DEVNULL, env=env(extra), timeout=timeout,
+                           check=False)
     except (OSError, subprocess.TimeoutExpired):
         return -1, b""
     return p.returncode, p.stdout
@@ -1550,6 +1554,8 @@ class Runner:
         self.first = why
         restored = False
         try:
+            if self.flag("up_started"):   # (R3) before the stop: the rollback's up removes its container, and its log
+                self.app_tail()
             base, old = compose_args(self.inst), {"from": self.old}
             self.stage("rolling_back", S_RB_STOP.format(**old))
             self.noted(rolling_back=True)
@@ -1598,6 +1604,23 @@ class Runner:
                     self.ending = "stuck"
                     self.status.end("stuck", (self.status.doc or {}).get("stage"), words)
             return False
+
+    def app_tail(self):
+        """(R8, owner question 4) The new app's last 20 log lines, in the runner's log only (relayed by the updater,
+        never stored nor shown): the project's one app container (a service's, not a one-off), each line printed only
+        when it is one line of printable characters, at most 500, with no = and no @, and not like a setting."""
+        code, out = docker(["ps", "-a", "-q", "--no-trunc", "--filter", f"label={COMPOSE}project={self.inst.project}",
+                            "--filter", f"label={COMPOSE}service=app", "--filter", f"label={COMPOSE}oneoff=False"],
+                           TIMEOUT["inspect"])
+        found = lines(out) if code == 0 else []
+        if len(found) != 1 or not re.fullmatch(r"[0-9a-f]{64}", found[0]):
+            return
+        code, out = docker(["logs", "--tail", "20", found[0]], TIMEOUT["logs"], err=True)
+        if code != 0:
+            return
+        for line in out.decode("utf-8", "replace").splitlines():
+            if APP_LINE.fullmatch(line) and not ENV_LINE.search(line):
+                say(L_APP_SAID.format(to=self.to, line=line))
 
     def put_back(self, path):
         """(R2 step 4) path put back from its copy, the same bytes, mode and owner. None, or the words why not."""

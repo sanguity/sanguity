@@ -346,6 +346,9 @@ ALLOWED = [re.compile(r) for r in (
                               "|up\x1f-d\x1f--no-deps\x1f--pull\x1fnever\x1f--no-build\x1fupdater)"),
     seq(w("image", "inspect", "--format", "{{.Id}}"), "[a-zA-Z0-9][a-zA-Z0-9._/:@-]*"),
     seq(w("logs", "--follow"), HEX),
+    seq(w("ps", "-a", "-q", "--no-trunc", "--filter"), "label=com\\.docker\\.compose\\.project=[a-z0-9][a-z0-9_-]*",
+        w("--filter", "label=com.docker.compose.service=app", "--filter", "label=com.docker.compose.oneoff=False")),
+    seq(w("logs", "--tail", "20"), HEX),
 )]
 
 
@@ -375,6 +378,9 @@ class Commands(unittest.TestCase):
             with open(got) as fh:
                 self.assertEqual(set(json.load(fh)), {"PATH", "HOME", "DOCKER_CONFIG"})
         self.assertEqual(f.calls(), [["info"], ["info"], ["--version"], ["compose", "version"]], "a list, as given")
+        f.on("logs x", out="a line\n")   # (the fake writes it on stdout and on stderr)
+        self.assertEqual(u.docker(["logs", "x"], 5), (0, b"a line\n"), "stderr dropped")
+        self.assertEqual(u.docker(["logs", "x"], 5, err=True), (0, b"a line\na line\n"), "err: stderr merged")
 
     def test_a_command_past_its_time_is_stopped(self):
         u, f = self.u, Fake(self, strict=False)
@@ -505,6 +511,7 @@ class Commands(unittest.TestCase):
 
 CID, HOST = "c" * 64, "c" * 12   # the updater's container
 APP_CID, RUNNER_CID, NEW_CID, OLD_CID = "a" * 64, "e" * 64, "f" * 64, "d" * 64
+NEW_APP_CID = "9" * 64   # the new version's app container, stopped or not (ps -a)
 IMG_UPD, IMG_APP, IMG_APP_NEW, IMG_UPD_NEW = ("sha256:" + c * 64 for c in "1234")
 IMAGE = "ghcr.io/sanguity/sanguity"
 COMPOSE_LABEL = "com.docker.compose."
@@ -2377,6 +2384,69 @@ class Logs(unittest.TestCase):
             said(lambda: w.relay(RUN, RUNNER_CID).join(10))
         self.assertLess(time.monotonic() - t, 5)
 
+    TAIL = ["INFO:     Started server process [7]", SECRET, "export X=1", "see http://u:p@h/", "\x1b[31mred", "a" * 600,
+            "This database was written by a newer Sanguity: update, or restore the backup made before updating."]
+
+    def failed_run(self, site, tail=None, ps=NEW_APP_CID + "\n", old_up=0, first_stop=0):
+        """A run on site whose up fails, the new app's container (ps -a) answering ps and its log tail; then going
+        back, the old up exiting old_up. (exit code, what it printed)."""
+        u = self.u
+        site.status("preparing", stage="Starting the update")
+        site.request()
+        site.whole()
+        site.back(old_up=old_up, first_stop=first_stop)
+        site.up_fails()
+        site.fake.on("ps -a -q --no-trunc --filter label=com.docker.compose.project=sanguity --filter "
+                     "label=com.docker.compose.service=app --filter label=com.docker.compose.oneoff=False", out=ps)
+        site.fake.on(f"logs --tail 20 {NEW_APP_CID}", out="".join(l + "\n" for l in (tail or self.TAIL)))
+        # weakened: the runner's /tmp at a temp folder, the 2-second poll and the 2-minute wait made short, the record's
+        # owner this process's (the tests don't run as root)
+        for patch in (mock.patch.object(u, "SCRATCH", temp(self)), mock.patch.object(u, "POLL", 0.01),
+                      mock.patch.object(u, "STARTED_WAIT", 0.3), mock.patch.object(u, "RECORD_OWNER", os.getuid())):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return said(u.main, ["run", RUN, "--updater", CID])
+
+    def test_the_app_tail_filter(self):
+        u, site = self.u, self.site
+        code, out = self.failed_run(site, old_up=1)
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "stuck"))
+        printed = [l for l in out.splitlines() if "app said" in l]
+        self.assertEqual(list(dict.fromkeys(printed)), [
+            "updater run 0f0e0d0c: Sanguity 9.0.1's app said: INFO:     Started server process [7]",
+            "updater run 0f0e0d0c: Sanguity 9.0.1's app said: This database was written by a newer Sanguity: update, or "
+            "restore the backup made before updating."])
+        for line in printed:
+            self.assertEqual(u.relayed(line), line)
+        self.assertNotIn("fictional-secret", out)
+        calls = site.fake.calls()
+        tail_at = calls.index(["logs", "--tail", "20", NEW_APP_CID])
+        stop_at = next(i for i, a in enumerate(calls) if i > tail_at and "stop" in a)
+        self.assertEqual(calls[tail_at - 1][:2], ["ps", "-a"])
+        self.assertLess(tail_at, stop_at, "read before the rollback's stop")
+        for n in ("status.json", "runner.json", "WHAT-HAPPENED.txt"):
+            with open(os.path.join(site.mbox, n), encoding="utf-8") as f:
+                text = f.read()
+            for line in self.TAIL:
+                self.assertNotIn(line[:40], text, n)
+
+    def test_no_tail_before_up(self):
+        u, site = self.u, self.site
+        code, out = self.failed_run(site, first_stop=1)   # (the stop fails: the run goes back before up)
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
+        self.assertEqual([a for a in site.fake.calls() if a[:2] == ["ps", "-a"] or a[0] == "logs"], [])
+        self.assertNotIn("app said", out)
+
+    def test_two_app_containers_no_tail(self):
+        site = self.site
+        code, out = self.failed_run(site, ps=NEW_APP_CID + "\n" + "8" * 64 + "\n")
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
+        self.assertEqual([a for a in site.fake.calls() if a[0] == "logs"], [])
+        self.assertIn(["ps", "-a", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
+                       "label=com.docker.compose.service=app", "--filter", "label=com.docker.compose.oneoff=False"],
+                      site.fake.calls())
+        self.assertNotIn("app said", out)
+
     def test_no_secret_reaches_the_log_or_the_mailbox(self):
         u, site = self.u, self.site
         noisy = SECRET + "\n" + "export " + SECRET + "\n"
@@ -2416,8 +2486,30 @@ class Logs(unittest.TestCase):
         site.whole()
         site.fake.on("compose * stop app web receiver", out=noisy)
         site.fake.on("compose * up -d --wait *", out=noisy, code=1)
+        site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", out=noisy)
+        site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
+        site.fake.on(f"logs --tail 20 {NEW_APP_CID}", out=noisy + "INFO: a line of its own\n")
+        # weakened: the record's owner this process's (the tests don't run as root), the 2-minute wait made short
+        for patch in (mock.patch.object(u, "RECORD_OWNER", os.getuid()), mock.patch.object(u, "STARTED_WAIT", 0.3)):
+            patch.start()
+            self.addCleanup(patch.stop)
         code, failed_out = said(u.run_main, [RUN, "--updater", CID])
         self.assertEqual((code, site.read("status.json")["state"]), (1, "stuck"))
+        self.assertIn("app said: INFO: a line of its own", failed_out)
+        # and one that goes back, on a third
+        site = Site(self, u)
+        boxes.append(site.mbox)
+        site.status("preparing", stage="Starting the update")
+        site.request()
+        site.whole()
+        site.back()
+        site.fake.on("compose * up -d --wait --wait-timeout 1200 --pull never --no-build setup app web receiver", out=noisy, code=1)
+        site.fake.on("compose * run --rm --no-deps -T app python -m server.manage restore *", out=noisy)
+        site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
+        site.fake.on(f"logs --tail 20 {NEW_APP_CID}", out=noisy)
+        code, back_out = said(u.run_main, [RUN, "--updater", CID])
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
+        failed_out += back_out
         for text in (*printed, run_out, failed_out):
             self.assertNotIn("fictional-secret-1598", text)
         for line in "".join(printed).splitlines():
