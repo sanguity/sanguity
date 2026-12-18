@@ -14,6 +14,10 @@
    or picking another profile asks first (sidebar.js). Save rule sends only what's set (a change: only what changed);
    what the server refuses is said in its own words, under the card, the form kept as typed.
 
+   Making or changing a rule runs it on no document already here: Apply to existing documents… does, on every one (the
+   rule on or off), said first ("It would tag 14 documents."), then asked; applied, a toast with an Undo, which puts back
+   only what's still as the rule left it (the server's: a document someone changed since is left as it is, and said).
+
    drawDocRules(p): the card, drawn for the profile shown (settings.js setShow, and sharing.js each time its group is
    opened), never over words typed for the same profile. drSave() and drDiscard(): the form's Save rule and Cancel, the
    group bar's Save and Discard (sharing.js). Plain script; all files share one scope. */
@@ -32,6 +36,7 @@ const drWhere = field => field === "text" ? "the text" : field === "name" ? "the
 const drWhat = r => r.match === "phrase" ? `“${r.words}”` : `${r.match === "all" ? "all" : "any"} of: ${r.words}`;
 const drHead = r => `When ${drWhere(r.field)} has ${drWhat(r)}`;
 const drList = parts => parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0] || "";
+const drDocs = n => n === 1 ? "1 document" : `${(+n || 0).toLocaleString("en-US")} documents`;
 /* what a rule does, one sentence: "Adds the tag Insurance, sets Kind to Insurance and sets From to Example Health Plan.";
    tagOf and kindOf: the profile's tags and the Kinds by id. A rule whose tags were all deleted, setting nothing else,
    says so */
@@ -51,7 +56,7 @@ function drawDocRules(p) {
   return drDraw(p);
 }
 /* the card drawn as the server has it now; focus, what takes focus then: "new" New rule, "form" the form's first field,
-   a rule's id and a control's letter ("12e" Edit, "12u" Move up, "12d" Move down, "12x" Delete), "gone" near where a
+   a rule's id and a control's letter ("12e" Edit, "12u" Move up, "12d" Move down, "12a" Apply, "12x" Delete), "gone" near where a
    deleted rule was. The form open (DR_OPEN) is drawn again as it is, its words kept */
 async function drDraw(p, focus) {
   DR_P = p;
@@ -99,6 +104,7 @@ async function drDraw(p, focus) {
       btn("Edit", `Edit ${r.label}`, "e", () => { DR_OPEN = r.id; drDraw(p, "form"); }),
       i > 0 ? btn("Move up", `Move ${r.label} up`, "u", () => move("up", "Moved up.")) : null,
       i < rules.length - 1 ? btn("Move down", `Move ${r.label} down`, "d", () => move("down", "Moved down.")) : null,
+      btn("Apply to existing documents…", `Apply ${r.label} to existing documents`, "a", ev => drApply(p, r, ev.currentTarget)),
       btn("Delete", `Delete ${r.label}`, "x", async () => {
         if (!await ask({title: "Delete this rule?", message: "What it set on documents stays as it is.", action: "Delete rule", danger: true})) return;
         await act("gone", async () => {
@@ -117,7 +123,7 @@ async function drDraw(p, focus) {
   else if (focus === "form") $("#drLook")?.focus();
   else if (focus != null) {
     const rows = [...body.querySelectorAll("[data-docrule]")];
-    const m = /^(\d+)([eudx])$/.exec(String(focus));
+    const m = /^(\d+)([eudax])$/.exec(String(focus));
     const at = m ? rows.find(x => x.dataset.docrule === m[1]) : null;
     // a move's own button, else its other one (first or last now), else its Edit
     const to = at && (at.querySelector(`[data-act="${m[2]}"]`) || (m[2] === "u" || m[2] === "d" ? at.querySelector(`[data-act="${m[2] === "u" ? "d" : "u"}"]`) : null)
@@ -196,4 +202,48 @@ function drDiscard() {
   DR_OPEN = null;
   $("#docrules")?.removeAttribute("data-dirty");
   if (DR_P) return drDraw(DR_P, open === "new" || open == null ? "new" : open + "e");
+}
+
+/* Apply to existing documents… (rule r, its button btn): what it would change asked of the server first (nothing
+   written); none, said under the card; else asked, in words, then applied, "Changed 14 documents." in a toast with
+   Undo (its undo: the server's, signed; it puts back only what's still as the rule left it). Focus stays on the button */
+function drWould(w) {
+  const n = x => (+x || 0).toLocaleString("en-US");
+  const parts = [w.tags ? ["tag", `tag ${n(w.tags)}`, `It would tag ${drDocs(w.tags)}.`] : null,
+    w.kind ? ["kind", `set the Kind of ${n(w.kind)}`, `It would set the Kind of ${drDocs(w.kind)}.`] : null,
+    w.from ? ["from", `set From on ${n(w.from)}`, `It would set From on ${drDocs(w.from)}.`] : null].filter(Boolean);
+  return parts.length === 1 ? parts[0][2] : `It would change ${drDocs(w.docs)}: ${drList(parts.map(x => x[1]))}.`;
+}
+function drUndone(u) {
+  const r = +u.restored || 0, k = +u.kept || 0;
+  const kept = k ? `${drDocs(k)} changed since ${k === 1 ? "was left as it is" : "were left as they are"}.` : "";
+  if (!r) return kept ? `Nothing was undone: ${kept}` : "Nothing was undone.";
+  return `Undone: ${drDocs(r)} back as ${r === 1 ? "it was" : "they were"}.` + (kept ? " " + kept : "");
+}
+async function drApply(p, r, btn) {
+  if (btn.getAttribute("aria-disabled") === "true") return;
+  const msg = $("#docrulesMsg"), here = () => PID === p.id;
+  const say = (text, bad) => { if (here()) sayIn(msg, text, bad); else toast(`${p.name}: ${text}`); };
+  const busy = on => { for (const a of ["aria-disabled", "aria-busy"]) if (on) btn.setAttribute(a, "true"); else btn.removeAttribute(a); };
+  const run = async dry => {
+    busy(true);
+    try { return await drCall(`profiles/${p.id}/doc-rules/${r.id}/apply`, "POST", {dry}); }
+    catch (e) { say(e.message, true); return null; }
+    finally { busy(false); }
+  };
+  const d = await run(true);
+  if (!d) return;
+  const w = d.would || {};
+  if (!w.docs) { say("No document would change: none has its words, or each one that has them is set already."); return; }
+  if (!await ask({title: `Apply “${r.label}” to existing documents?`, message: drWould(w) + " What someone set by hand stays as it is.", action: "Apply"})) return;
+  const got = await run(false);
+  if (!got) return;
+  const text = `Changed ${drDocs(got.changed)}.`;
+  if (here()) sayIn(msg, text, false, {say: false});   // (the toast says it, #263)
+  toast((here() ? "" : `${p.name}: `) + text, got.changed && got.undo ? {action: "Undo", timeout: 10000, onAction: async () => {
+    let u;
+    try { u = await drCall(`profiles/${p.id}/doc-rules/${r.id}/undo`, "POST", {undo: got.undo}); }
+    catch (e) { say(e.message, true); return false; }   // (the toast stays, its Undo to try again)
+    say(drUndone(u));
+  }} : {});
 }
