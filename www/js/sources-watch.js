@@ -12,7 +12,7 @@
    again"; before the first upload, or while waiting for one with a new secret, the steps stay open. The group's state
    in a sentence under its title (watchFound, for sidebar.js o.found: "The phone sent readings just now; 30 days with
    data in the last 30"). */
-"use strict";   // $, el, api, ask, sayIn, announce, icon, aboutWords, copyBtn come from util.js; qrShow from qr.js; fmtWhen, fmtD, isoDay from dates.js
+"use strict";   // $, el, api, ask, sayIn, announce, icon, aboutWords come from util.js, copyBtn from util-app.js; qrShow from qr.js; fmtWhen, fmtD, isoDay from dates.js
 const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's calendar counts in it, #1309)
 (() => {
   async function call(path, method = "GET", body, opts = {}) {
@@ -139,7 +139,7 @@ const DAY = 864e5;   // (core.js's, which this page doesn't load: the kit's cale
   document.addEventListener("sources:group", e => { if (e.detail === "phone") poll(true); });
 
   /* ---- a value to give the phone app: its name, the value, and for what (the upload address...) the app's one Copy
-     (util.js copyBtn, #495), named for it */
+     (util-app.js copyBtn, #495), named for it */
   function value(name, text, {what, copy = !!what, cls = "w-addr", id} = {}) {
     const code = el("code", {class: cls, id, text});
     return el("div", {class: "copy-val"}, el("span", {class: "copy-val-name", text: name}),

@@ -2,7 +2,7 @@
    the bar's Save asks the server what the change does first (routes_host.py: the address given out, the connected
    sources' return and the phone upload address, with the counts of what must be changed elsewhere), then opens a
    confirmation to type, then the fresh check; a list this page's own address wouldn't pass is refused before. Beside
-   it, read-only (util.js factRow, #1119): the passkeys' names, what this page's request carried and the published web port.
+   it, read-only (util-app.js factRow, #1119): the passkeys' names, what this page's request carried and the published web port.
    (#1158) Above it, once, which settings the first start of this version took from the environment (hostTaken). admin.js starts it (adminStart: loadHost);
    settings-nav.js's bar saves it (ADM: hostSave, hostDiscard). */
 "use strict";

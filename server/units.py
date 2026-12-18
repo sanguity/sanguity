@@ -263,7 +263,7 @@ def _unit_norm(u):
 def unit_after(name, unit):
     """(#1695) " (unit)" to follow a lab's name where the server writes it with its unit (the visit summary's PDF), or
     "" where it has no unit or its name ends with that unit in brackets already ("Band neutrophils (%)" in %: said
-    once), letter case, spacing and µ/u aside: www/js/util.js unitAfter's rule, step for step (tests/fixtures/
+    once), letter case, spacing and µ/u aside: www/js/util-app.js unitAfter's rule, step for step (tests/fixtures/
     unit-after.json holds the two alike)."""
     u = unit.strip() if isinstance(unit, str) else ""
     n = str(name if name is not None else "").rstrip()
@@ -272,7 +272,7 @@ def unit_after(name, unit):
 
 
 def said(u):
-    """A unit as people write it, the rule www/js/util.js unitSaid is for the page, step for step (tests/test_units.py
+    """A unit as people write it, the rule www/js/util-app.js unitSaid is for the page, step for step (tests/test_units.py
     holds them to the same answers): the codes reports carry (UCUM) said as on a lab printout, "10*3/uL" and "x10E3/uL"
     as 10³/µL, "mm[Hg]" mmHg, "[in_i]" in, "Cel" °C, "{beats}/min" beats/min, "kg/m2" kg/m², "umol/L" µmol/L; "U/L"
     (enzyme units) kept. Only how it's written: for what the server writes out itself (the visit summary's PDF, a share

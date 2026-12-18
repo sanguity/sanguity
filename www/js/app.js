@@ -189,7 +189,7 @@ storeOn(STORE_PARTS, parts => {
 });
 /* no records to show (an empty profile, none shared, or an error): a message instead of the tabs, and none of the
    controls that would render them, since those need DATA and the tab sections this replaces. One empty state
-   (emptyState, util.js: #199), or the words of an error. The page's h1 kept over it, named by head (#514: with no
+   (emptyState, util-app.js: #199), or the words of an error. The page's h1 kept over it, named by head (#514: with no
    profile, or on an empty one, the page had none; it's the tab's name again once records come), and the document's
    title with it */
 let mainKids = null;   // the tabs' sections, kept for an empty profile's first records (recordsFirst)
@@ -265,7 +265,7 @@ document.addEventListener("sg:imports", ev => {
 function renderProfileMenu() {
   $("#profile").onchange = () => { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {} location.reload(); };
 }
-$("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
+$("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
 /* a connected source that stopped syncing (#102): one line under the header, linking to it. Owners and editors can
    fix it, so theirs is a warning; viewers get a quieter note that the records may be behind */
 async function syncWarning(pid) {

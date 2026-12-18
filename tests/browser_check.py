@@ -1963,7 +1963,7 @@ def menu_version_check(browser, base, cookies, check):
 def help_page_check(browser, base, cookies, check):
     """(#1689) Help, from your menu: its item right after Getting started, its own icon; the page's one h1 and its four
     sections (what Sanguity is, getting records in, is my data safe, who to ask), the export list the very one the
-    guide's step 2 shows (one source, util.js exportWhere), its links to Sources' Upload files and Type records in, to
+    guide's step 2 shows (one source, util-app.js exportWhere), its links to Sources' Upload files and Type records in, to
     Getting started, to Report a problem and to the project's GitHub issues (a new tab); no level skipped, axe finds
     nothing serious, nothing wider than a 320 px phone; the palette finds it by "help", "portal", "safe", "privacy" and
     "MyChart", and a section picked there opens on its heading; someone signed out is sent to sign in. Returns script
@@ -2533,8 +2533,10 @@ def signin_sheet_check(browser, base, cookies, check):
           "nothing, in each state, light and dark, larger text, forced colours, 375 px touch, Sign in pointed at and held, Show "
           "pointed at (#1321, cold-load 1)", not seen and not diffs and len(read) == 46 and all(n > 100 for n in read.values()),
           [seen, diffs, read if seen or diffs else len(read)])
-    check("…neither page fetches app.css (#1321: their first paint waits for auth.css alone)",
-          {"/login.html", "/setup.html", "/css/auth.css"} <= fetched and not fetched & {"/css/app.css"}, sorted(fetched))
+    check("…neither page fetches app.css or util-app.js (#1321: their first paint waits for auth.css alone, and util.js's "
+          "shared core is all they load of it)",
+          {"/login.html", "/setup.html", "/css/auth.css", "/js/util.js"} <= fetched and not fetched & {"/css/app.css", "/js/util-app.js"},
+          sorted(fetched))
     check("…axe finds nothing serious on them, sign-in's first step light and dark, its code step and an error, setup with its "
           "count, light and dark (#1321)", not axe, axe)
     check("…at 320 px neither scrolls sideways, and on a touch screen their fields and buttons are 44 px tall or more (#1321)",
@@ -7730,7 +7732,7 @@ def heading_outline(page, label):
 
 
 # #320: on a phone an account page's table (.acct .tbl) hides its header row, and each cell shows its column's name
-# before its value instead (labelCells in util.js, td::before in app.css). Of each such table drawn: where it is, whether
+# before its value instead (labelCells in util-app.js, td::before in app.css). Of each such table drawn: where it is, whether
 # its headings are hidden, its rows shown, and its cells labelled; and what's wrong: a cell with a value (text or a
 # control) under a named column that isn't labelled with that name, or a label where there should be none (the headings
 # shown, an empty heading over a row's buttons, a cell spanning columns or an empty one)
@@ -8230,7 +8232,7 @@ TILE_TAB_JS = """([t, p]) => { if (p) setPeriod(p);
   if (t.startsWith('costs')) Object.assign(costState, {view: {costs: 'claims', 'costs-paid': 'paid', 'costs-summary': 'summary'}[t], more: true}); switchTab(t.split('-')[0]); }"""
 
 
-# a unit as the pages say it (#1103: util.js unitSaid, server/units.py said, test_units holding them alike), for what's
+# a unit as the pages say it (#1103: util-app.js unitSaid, server/units.py said, test_units holding them alike), for what's
 # expected of a page in a unit as reported ("10*3/uL" is 10³/µL); and a dict keyed (lab, unit, ...) keyed so
 def unit_said(u):
     from server import units
@@ -18296,7 +18298,7 @@ def main():
                   and appt299["this"] == 1 and len(appt299["colors"]) == 1 and appt299["crit"] not in appt299["colors"], [sum299, appt299])
             # #302: under the trends' table a chart of each trend of two results or more (the kit's, ckSolo), its name over it, as
             # the PDF has (the preview says it has room for them: it's made without them where they'd push a section out)
-            # (each unit as people write it, util.js unitSaid, as the PDF says it too: #1103)
+            # (each unit as people write it, util-app.js unitSaid, as the PDF says it too: #1103)
             sum302 = strict.evaluate("""async () => { const o = await (await fetch('api/profiles/1/summary')).json();
           const s = await (await fetch('api/profiles/1/summary/preview', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify({appointment: 0, since: null, labs: [], sections: [...document.querySelectorAll('#sumSections input:checked')].map(i => i.value)})})).json();
@@ -18310,7 +18312,7 @@ def main():
                   and len(solo302s) == len(sum302["want"]) and solo302_ok(solo302s) and all(c["band"] for c in solo302s), [sum302, solo302s[:3]])
             # ---- #1695: a lab whose name ends with its unit in brackets ("Band neutrophils (%)", in %) is named so once on
             # the visit summary's page: over its chart (sumChart) and in the trends' table (sumLabCell); one without it has
-            # its unit after its name; and util.js unitAfter gives tests/fixtures/unit-after.json's answers, as the PDF's
+            # its unit after its name; and util-app.js unitAfter gives tests/fixtures/unit-after.json's answers, as the PDF's
             # units.unit_after does (test_units)
             with open(os.path.join(ROOT, "tests", "fixtures", "unit-after.json"), encoding="utf-8") as f1695:
                 cases1695 = json.load(f1695)["cases"]
@@ -20770,7 +20772,7 @@ def main():
             check("…its out-of-range results are triangles, ▲ above the range and ▼ below, not only red dots",
                   len(flagged) > 0 and len(marks) == len(flagged) and all(t == "path" and d.count("L") == 2 for t, d in marks)
                   and "▲▼" in page.text_content("#view-labs .chart-legend"), [len(flagged), len(marks), marks[:2]])
-            # procedures and imaging, shown (#250): their own shapes (#301: a plus and a square, util.js KIND_SHAPE), never
+            # procedures and imaging, shown (#250): their own shapes (#301: a plus and a square, util-app.js KIND_SHAPE), never
             # a ● like a result or a triangle like ▲ or ▼ on the charts under them, on the event track once each (#294) and
             # in no chart; the legend shows both shapes while they're on, and not while they're off
             js("window._marks250 = state.marks; state.marks = true; renderCharts()")
@@ -24604,7 +24606,7 @@ def main():
             mid299 = js("[...document.querySelectorAll('#view-overview .tile svg.spark .refband')].some(r => Math.abs(r.getAttribute('y') - 20) < .01 && Math.abs(r.getAttribute('height') - 60) < .01)")
             check("Overview (#299): each tile's sparkline the kit's, its band the middle 60% at most (all of it where every value is in range), "
                   "a line only of three results or more, with one mark, not stretched", spark299_ok(ov299) and mid299, [ov299, mid299])
-            # #1103: units as people write them, by one rule (util.js unitSaid) wherever a unit is shown: the tiles, Latest,
+            # #1103: units as people write them, by one rule (util-app.js unitSaid) wherever a unit is shown: the tiles, Latest,
             # the drawer's rows; a key lab's sparkline left empty under two results; and a day far off said in years
             u1103 = js("""(() => { const s = SERIES.find(x => !x.watch && x.pts.length > 3), n = t => t.querySelectorAll('svg.spark > *').length;
                 return [['10*3/uL', 'x10E3/uL', 'mm[Hg]', '[in_i]', 'Cel', 'kg/m2', 'umol/L', 'U/L', 'mg/dL', 'K/uL'].map(unitSaid),
@@ -25362,7 +25364,7 @@ def main():
                   and (r1335["heatmap"] is None or (f"In the records: {plt}" in r1335["heatmap"][0] and f"In the records: {plt}" in r1335["heatmap"][1]))
                   and (b1335["heatmap"] is None) == (r1335["heatmap"] is None),
                   [seen1335, pal1335])
-            # util.js labRenamed as the server's common.renamed (a share link's "renamed"), and labRowShown, the drawer's row
+            # util-app.js labRenamed as the server's common.renamed (a share link's "renamed"), and labRowShown, the drawer's row
             from server.importers import common as common1335
             # (a third, Sanguity's names: the records' labNames; a Names entry that reads as Sanguity's name is no rename either,
             # the six defaults' "Platelets" among them, unless the guard left Sanguity's name out of labNames)
@@ -26303,7 +26305,7 @@ def main():
             settle()
             lane = js("""(() => { const m = document.querySelector('#tl .jmark'); return {lane: [...document.querySelectorAll('#tl .lane-label')].some(t => t.textContent === 'Journal'),
                 n: document.querySelectorAll('#tl .jmark').length, w: m && m.getBBox().width, shape: m && m.dataset.shape}; })()""")
-            # a symptom is a star (#301, util.js KIND_SHAPE), 1.3 r from its middle to a point: r 6.15 at severity 7
+            # a symptom is a star (#301, util-app.js KIND_SHAPE), 1.3 r from its middle to a point: r 6.15 at severity 7
             check("…on the timeline in its own Journal lane, a star sized by severity", lane["lane"] and lane["n"] == 1 and lane["shape"] == "star"
                   and abs(lane["w"] - 2 * 1.3 * 6.15 * 0.9511) < 0.05, lane)
             check("…and in the event list", "Headache (browser check)" in js("document.getElementById('list').textContent"))
@@ -32549,7 +32551,7 @@ def main():
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_before)
             page.set_viewport_size({"width": 1400, "height": 900})
 
-            # ---- Labs grouped by panel everywhere (#279): one grouping (labGroups, util.js) for the list, the heatmap (its
+            # ---- Labs grouped by panel everywhere (#279): one grouping (labGroups, util-app.js) for the list, the heatmap (its
             # grid and its table) and the Overview's tiles (Settings' key-lab list: with #36's checks), each lab under the
             # same panel in each, the most measured first in the list, and the labs alone in their panel (the demo's
             # Magnesium) in Other, last, collapsed in the list until opened or filtered for. And one header above the
@@ -38496,7 +38498,7 @@ def main():
             check("…and Reset to defaults puts them back at once, asking nothing (#272), with an Undo", js(stale) == 3 and not js("!!document.querySelector('dialog[open]')")
                   and js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text').textContent") == "The sync defaults are back to Sanguity's own.", js(stale))
             # #956: two kinds of attachment unticked quickly on a slow connection (each answer 0.4 s), the second before
-            # the first is answered: it goes on from the first (util.js saveWhole), not refused as changed elsewhere (#923)
+            # the first is answered: it goes on from the first (util-app.js saveWhole), not refused as changed elsewhere (#923)
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             kinds956 = "#sec-sync [data-key='sync.attachTypes'] input[type=checkbox]"
             had956 = page.locator(kinds956).evaluate_all("bs => bs.map(b => [b.value, b.checked])")
@@ -39536,7 +39538,7 @@ def main():
                   "a toast, the preview above it drawn again (#571: off screen, or under the toasts)",
                   len(tick571) == 4 and redrawn571 >= 4 and not any(tick571.values()), [redrawn571, tick571])
             # #956: two measures ticked quickly on a slow connection (each answer 0.4 s), the second before the first is
-            # answered: it goes on from the first (util.js saveWhole), not refused as changed elsewhere (#923)
+            # answered: it goes on from the first (util-app.js saveWhole), not refused as changed elsewhere (#923)
             page.reload()
             page.wait_for_selector("#sumTicked:not([hidden]) #sumTickedBoxes input", timeout=10000)
             settle(300)
@@ -40949,7 +40951,7 @@ def main():
             check("…bilirubin, with no exact conversion, stays as reported", bili["unit"] == "mg/dL" and bili["from"] is None, bili)
             check("…and the weights are in kg", js("SERIES.find(s => s.key === 'weight').unit") == "kg")
             # #1102: a C-CDA vital's value as reported keeps its own unit ("37 Cel", stored 98.6 in °F): Labs said "37 Cel °F"
-            # (what was reported said with its unit as people write it, util.js unitSaid, #1103: "37 °C")
+            # (what was reported said with its unit as people write it, util-app.js unitSaid, #1103: "37 °C")
             said1102 = js("""() => { const pt = (v, t) => Object.assign(["2026-03-02T12:00:00", v, null, null, "", t, "ECC"], {ts: 0});
                 const ss = [{name: "Temperature", unit: "°F", pts: [pt(98.6, "37 Cel")]}, {name: "Height", unit: "in", pts: [pt(68.9, "175 cm")]},
                             {name: "Heart rate (clinic)", unit: "bpm", pts: [pt(72, "72 /min")]}, {name: "Blood pressure, diastolic", unit: "mmHg", pts: [pt(82, "82 mm[Hg]")]},
@@ -46092,7 +46094,7 @@ def main():
             check("…axe-core and a phone's width find nothing in it at 1400, 375 and 320 px, light and dark; with text at 200% at 360 and 412 px every word "
                   "inside its row and the view switch whole; in forced colours a row's words and its focus ring drawn", not seen993 and fc993 == [True, True, True],
                   [seen993[:6], fc993])
-            # ---- #994: Latest grouped by panel (labGroups, util.js, as everywhere labs are grouped: each lab in one group,
+            # ---- #994: Latest grouped by panel (labGroups, util-app.js, as everywhere labs are grouped: each lab in one group,
             # Other last), with a name filter and Flagged only above the list, the count in its heading ("3 of 12 labs,
             # flagged only") and what they keep in the line under it with Reset filters. Typed and ticked from the keyboard:
             # the count said; both kept for the profile in this browser (a reload keeps them), another profile's its own
@@ -48308,7 +48310,7 @@ def main():
             said = [ret.locator(".copy-btn").inner_text(), js("document.getElementById('sgStatus').textContent")]
             check("…Copy copies it, or selects it where the browser keeps the clipboard from the page, saying which on itself and aloud (#495)",
                   said in (["Copied", "Copied."], ["Selected", "Selected: press Ctrl+C or ⌘C to copy it."]), said)
-            # #495: every Copy on Admin is the app's one (util.js copyBtn), the return address's at the top too (it copied
+            # #495: every Copy on Admin is the app's one (util-app.js copyBtn), the return address's at the top too (it copied
             # silently), named for what it copies; and it's "Copy" again after a moment
             page.wait_for_function("document.querySelector('#walk .copy-val .copy-btn').textContent === 'Copy'", timeout=5000)
             copies495 = js("""[...document.querySelectorAll('main button')].filter(b => b.checkVisibility() && /^(Copy|Copied|Selected)$/.test(b.textContent.trim()))

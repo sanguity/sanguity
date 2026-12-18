@@ -18,7 +18,7 @@
   const say = (text, bad = false) => sayIn($("#status"), text, bad);   // shown and said (util.js, #209)
   const kindLabel = {provider: "Provider", payer: "Insurer", sandbox: "Test sandbox"};
 
-  /* a value in a field, with the app's one Copy (util.js copyBtn, #495: it selects it instead where the clipboard isn't
+  /* a value in a field, with the app's one Copy (util-app.js copyBtn, #495: it selects it instead where the clipboard isn't
      available, plain HTTP) */
   function copyBox(value, label) {
     const input = el("input", {value, readonly: "", "aria-label": label, class: "dir-copy-v", spellcheck: "false"});

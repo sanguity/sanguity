@@ -1,7 +1,7 @@
 /* Sanguity · settings, helpers, formatting, shared state, persistence, the records bar's period, tooltip, milestones.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
-// CATS, CAT_OF, KIND_LABEL, KIND_ICON and kindIcon(): util.js (#470: the command palette's, on every page)
+// CATS, CAT_OF, KIND_LABEL, KIND_ICON and kindIcon(): util-app.js (#470: the command palette's, on every page)
 // money as the app writes it everywhere, "$4,772" (#543: the browser's own, "4 772 $US" in France, beside counts written "1,381")
 const usd = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 0});
 /* The profile's settings (server/settings.py), changed on the Settings page. The server sends every one, with its
@@ -27,7 +27,7 @@ const srcName = tag => CFG.sources[tag] || tag;
 const DAY = 864e5;
 
 // fmtD, fmtDT, fmtMonth, isoDay, dayTs, zParse, zdate: dates.js, in this person's own time zone and date format (#42)
-// fmtNum: util.js (#1540: units.js uses it on Settings and Sharing too, which don't load this file)
+// fmtNum: util-app.js (#1540: units.js uses it on Settings and Sharing too, which don't load this file)
 
 /* ---------------------------------------------------------------- the account and profile being viewed (api() is in util.js) */
 let ME = null, PROFILE = null;   // the signed-in account and the profile being viewed
@@ -71,7 +71,7 @@ function restore() {
     // the one view saved before profiles existed goes to the first profile opened after the upgrade
     if (raw == null && (raw = localStorage.getItem("ht-state")) != null) localStorage.removeItem("ht-state");
     const s = JSON.parse(raw || "null"); if (!s) return;
-    if (s.cats) state.cats = savedCats(s);   // (util.js: the command palette counts by them too, #470)
+    if (s.cats) state.cats = savedCats(s);   // (util-app.js: the command palette counts by them too, #470)
     if (s.sel) state.sel = new Set(s.sel);
     if (s.tab && s.v === 2) [state.tab, state.labsView] = tabAlias(s.tab, s.labsView);   // Trends and Lab heatmap are Labs now (#172)
     // (#997) the view picked; one kept before it was kept apart, a heatmap or Compare (the old Lab heatmap tab's too,
@@ -368,7 +368,7 @@ function renderKinds() {
   if (was) (box.querySelector(`${was.classList.contains("toggle") ? ".toggle" : ".kind-more"}[data-k="${was.dataset.k}"]`) || box.querySelector(".toggle"))?.focus();
 }
 /* ---- the Timeline's document tags (documents 3, #1401): after the kinds, a toggle chip for each of the profile's tags
-   (DATA.docTags, doccat.annotate), its chip (util.js docTagChip) and how many records in the period hold it; none
+   (DATA.docTags, doccat.annotate), its chip (util-app.js docTagChip) and how many records in the period hold it; none
    pressed shows every record, and each pressed keeps those whose document has any of the tags pressed (state.tags,
    not saved: tag ids are the profile's, and a visit's filter), with the kinds and the search. No tags: no row. A tag
    deleted since is dropped from state.tags here, before the list is drawn (renderAll). On a phone, the Filters sheet's
@@ -402,7 +402,7 @@ $("#to").onchange = () => { const v = zParse($("#to").value + "T23:59"); if (!is
 let qT; $("#q").oninput = () => { clearTimeout(qT); qT = setTimeout(() => { state.q = $("#q").value.trim().toLowerCase(); renderAll(); }, 150); };
 
 const inRange = e => e.te >= state.from && e.ts <= state.to;
-/* (#1129) a search also finds the records whose documents' text has it (util.js docsFound): asked once a search, from
+/* (#1129) a search also finds the records whose documents' text has it (util-app.js docsFound): asked once a search, from
    its third letter, and drawn again once they're in (DOC_GEN: the Timeline's drawing, timeline.js) */
 const DOC_HITS = new Map();
 let DOC_GEN = 0;

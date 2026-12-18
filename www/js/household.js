@@ -271,7 +271,7 @@ async function hhLoad() {
 }
 
 async function hhStart() {
-  document.getElementById("logout").onclick = logOut;   // asks first about what isn't saved (util.js)
+  document.getElementById("logout").onclick = logOut;   // asks first about what isn't saved (util-app.js)
   let r;
   try { r = await api("me"); } catch (e) { return; }
   if (r.status === 401) { location.replace("login.html"); return; }

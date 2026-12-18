@@ -20,7 +20,7 @@
    The catalogue (documents 3, #1401): each document's is its first record's "doc" (server/doccat.py annotate; the one
    doc-details.js edits). Above the facets, two views: All documents, and the Inbox, the documents added by hand
    (doc-add.js) and not filed yet (doc.filed false), each with "In the Inbox" and, for owners and editors, its own Mark
-   filed (PUT …/documents/{doc}/details {"filed": true}). A row shows its tags' chips (util.js docTagChip); owners and
+   filed (PUT …/documents/{doc}/details {"filed": true}). A row shows its tags' chips (util-app.js docTagChip); owners and
    editors get a checkbox on each row to choose it (docState.picked) for what's done to several at once (doc-bulk.js: the
    bar over the list, and several downloaded as one zip). A document in the Inbox whose text suggests a date, From or
    title (documents 4, #1402: server/docsuggest.py) says it under its row, for everyone who sees the row; owners and

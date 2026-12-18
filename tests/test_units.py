@@ -136,8 +136,8 @@ class PageFigures(unittest.TestCase):
         was "no change" and 0.012 then 0.018 "↑ 0.01", where Labs > Latest and the lab panel said "↑ 0.003" and
         "↑ 0.006" (to the places the results are printed with); and a converted unit "↑ 0.16" for Latest's "↑ 0.165".
         One rule now, lab-panel.js labChgWords (labChgAmt), which every view of a lab's change says it by."""
-        with open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8") as f:
-            chg = re.search(r"^const chgWords = .*$", f.read(), re.M).group()   # (util.js needs a page to load)
+        with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
+            chg = re.search(r"^const chgWords = .*$", f.read(), re.M).group()   # (util-app.js needs a page to load)
         pts = [[0, 0.018, None, None, None, "0.018"], [0, 0.021, None, None, None, "0.021"], [0, 0.012, None, None, None, "0.012"],
                [0, 0.835, None, None, None, "0.835"], [0, 1.0, None, None, None, "1.00"], [0, 88.4, None, None, None, "88.4"],
                [0, 85.75, None, None, None, "85.75"], [0, 14.8, None, None, None, "14.8"], [0, 14.8, None, None, None, "14.8"]]
@@ -157,11 +157,11 @@ class PageFigures(unittest.TestCase):
         self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-panel.js labChgAmt only")
 
     def test_a_unit_said_alike_on_the_page_and_the_server(self):
-        """#1103: a unit as people write it, one rule in two places: util.js unitSaid (the pages) and units.said (what
+        """#1103: a unit as people write it, one rule in two places: util-app.js unitSaid (the pages) and units.said (what
         the server writes out: the visit summary's PDF, a share link's measures), each giving the same for every unit
         here; how it's written only, U/L (enzyme units) and the units people already write kept."""
         import json, re, subprocess
-        src = open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8").read()
+        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
         rule = re.search(r"const UNIT_SUP = .*?\nfunction unitSaid\(u\) \{.*?\n\}\n", src, re.S).group()
         r = subprocess.run(["node", "-e", rule + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(unitSaid)))", json.dumps(UNIT_CASES)],
                            capture_output=True, text=True, timeout=60)
@@ -170,14 +170,14 @@ class PageFigures(unittest.TestCase):
 
     def test_a_unit_after_a_name_said_once_alike_on_the_page_and_the_server(self):
         """#1695: a lab's unit after its name only where the name doesn't end with it in brackets already ("Band
-        neutrophils (%)" in %), letter case, spacing and µ/u aside: util.js unitAfter and units.unit_after give the
+        neutrophils (%)" in %), letter case, spacing and µ/u aside: util-app.js unitAfter and units.unit_after give the
         same for every case of tests/fixtures/unit-after.json, and what it says"""
         import json, re, subprocess
         with open(os.path.join(ROOT, "tests", "fixtures", "unit-after.json"), encoding="utf-8") as f:
             cases = json.load(f)["cases"]
         want = [w for _, _, w in cases]
         self.assertEqual([units.unit_after(n, u) for n, u, _ in cases], want, "the server's")
-        src = open(os.path.join(ROOT, "www", "js", "util.js"), encoding="utf-8").read()
+        src = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
         rule = re.search(r"\nconst unitNorm = .*?\nconst unitAfter = .*?\n\};\n", src, re.S).group()
         r = subprocess.run(["node", "-e", rule + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([n, u]) => unitAfter(n, u))))",
                             json.dumps(cases)], capture_output=True, text=True, timeout=60)
@@ -185,7 +185,7 @@ class PageFigures(unittest.TestCase):
         self.assertEqual(json.loads(r.stdout), want, "the pages'")
 
 
-# units as reports code them, and as people write them (#1103: util.js unitSaid, units.said)
+# units as reports code them, and as people write them (#1103: util-app.js unitSaid, units.said)
 UNIT_SAID = {"10*3/uL": "10³/µL", "x10E3/uL": "10³/µL", "10^9/L": "10⁹/L", "x10E12/L": "10¹²/L", "10*6/uL": "10⁶/µL",
              "mm[Hg]": "mmHg", "[in_i]": "in", "Cel": "°C", "[degF]": "°F", "{beats}/min": "beats/min", "kg/m2": "kg/m²",
              "umol/L": "µmol/L", "uIU/mL": "µIU/mL", "ug/dL": "µg/dL", "mL/min/{1.73_m2}": "mL/min/1.73 m²",

@@ -517,7 +517,7 @@ function resultTable(d, ev) {
       // printed kept under the value ("Reported ref …", #1295). A row whose report printed no range, its result's from
       // another copy of it (#825), names that range and, on a line under it, where it came from (#834: "rangeFrom").
       // (#1335) Named by its series (sn: its point's, else the one the server matched it to, a text result's too), as its
-      // chart is, "Chloride" for a row "CHLORIDE" in "Chloride, Blood" (util.js labRowShown), the report's own name muted
+      // chart is, "Chloride" for a row "CHLORIDE" in "Chloride, Blood" (util-app.js labRowShown), the report's own name muted
       // beside it where that reads otherwise (not for letter case or punctuation alone: looseSame); renamed by its series.
       // The name shown stays the cell's first node (#905)
       const f = rowFlag(d, i, ev, at[i]), p = at[i]?.p, s = at[i]?.s, sn = s?.name ?? d.series?.[i] ?? n, chart = SERIES.some(x => x.name === sn && x.n), own = p?.rs === "settings";

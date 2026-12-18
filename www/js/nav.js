@@ -337,7 +337,7 @@ const SgNav = (() => {
     radios.replaceChildren(...(known.length < 2 ? [] : [head("Switch profile"), ...known.map(x => el("button", {class: "menu-item", role: "menuitemradio",
       type: "button", tabindex: "-1", "data-pid": x.id}, icon("check"), x.name, el("span", {class: "menu-note", text: role(x)})))]));
     sayAlone();   // (#1677) and the separator over the list, or over that line
-    pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(plainText(p.name))} profile`;   // (#1166) its page, by its name (util.js)
+    pageLink.lastChild.textContent = sideProf.lastChild.textContent = moreProf.lastChild.textContent = `${possessive(plainText(p.name))} profile`;   // (#1166) its page, by its name (util-app.js possessive, util.js plainText)
     railTips();
     mark();
     for (const a of header.querySelectorAll("a[href]")) carry(a, p.id);
@@ -763,7 +763,7 @@ const SgNav = (() => {
       if (!t) return false;
       if (!t.hasAttribute("tabindex")) t.tabIndex = -1;
       if (quiet) { t.classList.add("sg-quiet"); t.addEventListener("blur", () => t.classList.remove("sg-quiet"), {once: true}); }
-      focusDrawn(t, {preventScroll: true});   // (the sidebar has scrolled to it; its part drawn first: util.js)
+      focusDrawn(t, {preventScroll: true});   // (the sidebar has scrolled to it; its part drawn first: util-app.js)
       return true;
     };
     if (!wait) return void setTimeout(go);
@@ -805,7 +805,7 @@ const SgNav = (() => {
   }
   document.addEventListener("DOMContentLoaded", () => {
     api("me").then(r => r.ok ? r.json() : null).then(me => {
-      if (me) sgDemoSet(!!me.demo);   // the per-browser hint (util.js)
+      if (me) sgDemoSet(!!me.demo);   // the per-browser hint (util-app.js)
       if (me?.demo) {
         demoBanner();
         // nothing to log out of, and the Sources page isn't served (a 404 in the demo)
@@ -813,7 +813,7 @@ const SgNav = (() => {
         document.getElementById("sourcesLink").hidden = true;
         sideSrc.hidden = moreSrc.hidden = true;
       }
-      if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util.js)
+      if (me?.instance_name) sgInstance(me.instance_name);   // (#1159) the title and the top bar (util-app.js)
       if (me) {   // New profile where it's offered (sgMayNew)
         npSep.hidden = npLink.hidden = !sgMayNew(me);
         for (const e of document.querySelectorAll("[data-np]")) e.hidden = (e.dataset.np === "offer") !== sgMayNew(me);

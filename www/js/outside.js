@@ -15,7 +15,7 @@ const SgOutside = (() => {
   const sub = text => el("h3", {class: "sub", text});
   const dl = rows => el("dl", {}, ...rows.filter(r => r).flatMap(([k, v]) => [el("dt", {text: k}), el("dd", {}, v)]));
   const times = n => n === 1 ? "once" : `${n} times`;
-  const none = what => emptyState(what, null, {cls: ""});   // a list with nothing in it says so (util.js, #499: "None yet.")
+  const none = what => emptyState(what, null, {cls: ""});   // a list with nothing in it says so (util-app.js, #499: "None yet.")
   const profileOf = e => e.profile_name || (e.profile == null ? (["Provider directory", "Sign-in provider", "Notification server", "Text recognition language", "Update check", "Reachability test"].includes(e.purpose) ? "no profile (the install's)" : "no profile (an admin's test)") : "profile " + e.profile);
 
   function source(s) {

@@ -35,7 +35,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const say = (id, text, bad = false) => sayIn($(id), text, bad);   // shown and said (util.js, #209)
 const when = t => fmtDT(t * 1000);   // dates.js: this person's time zone and date format
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-$("#logout").onclick = logOut;   // util.js: asks first about what isn't saved (#391)
+$("#logout").onclick = logOut;   // util-app.js: asks first about what isn't saved (#391)
 
 /* ---------------------------------------------------------------- editors: each builds its controls from a value
    and reads the value back (get), calling changed() on every edit */
@@ -43,7 +43,7 @@ const small = (text, label, onclick) => el("button", {class: "btn small", type: 
 const beside = (text, label, onclick) => el("button", {class: "btn", type: "button", "aria-label": label, onclick}, text);   // a button in a row of fields: their height (#352)
 
 /* a set of lab names: remove, add (suggesting the profile's own labs). By panel, as the Labs tab lists them (#441,
-   labGroups in util.js): a list under each panel's name when there's more than one, each lab by the name it's shown by
+   labGroups in util-app.js): a list under each panel's name when there's more than one, each lab by the name it's shown by
    (a nickname, with its name in the records beside it, as Key labs shows it). Its order does nothing (Labs' charts
    follow the list, #441), so there's none to set (#451); a saved order whose panels are mixed is the same list. Within
    a panel the labs are in Labs' order, the most measured first (#458). Add takes the name a lab is shown by or its
@@ -226,7 +226,7 @@ function jsonEditor(value, changed, ro) {
 
 /* ---------------------------------------------------------------- #36, #40, #45: key-lab tiles, tabs, theme */
 
-/* (a row's ⋯ menu, rowMenu(), is util.js's: Admin's accounts have one too, #287) */
+/* (a row's ⋯ menu, rowMenu(), is util-app.js's: Admin's accounts have one too, #287) */
 
 /* a list put in order three ways: drag an item by its handle (mouse, pen or touch), focus the handle and press
    up or down (Home, End), or its ↑ and ↓ buttons. items are strings; opts.name(item) names it, opts.body(item)
@@ -341,7 +341,7 @@ function labsRead() {
   return out;
 }
 const labLatest = n => labsRead().filter(s => s.name === n).reduce((a, s) => !a || s.pts.at(-1).ts > a.pts.at(-1).ts ? s : a, null);
-const nick = n => labNameShown(n, NICK, LAB_SHOWN);   // (the user's name, else Sanguity's, #1332: util.js labNameShown)
+const nick = n => labNameShown(n, NICK, LAB_SHOWN);   // (the user's name, else Sanguity's, #1332: util-app.js labNameShown)
 /* (#1335) a lab's name in the records, muted beside the name it's shown by, where the user renamed it (util.js
    labRenamed): " · Platelet Count" beside "Thrombocytes", nothing beside Sanguity's "Platelets" */
 const nickBeside = n => labRenamed(n, NICK, LAB_SHOWN) ? el("small", {class: "muted", text: ` · ${n}`}) : null;
@@ -353,7 +353,7 @@ const labNamed = t => { const low = t.toLowerCase();
 const labShownList = () => $("#labShown").replaceChildren(...LAB_NAMES.map(n => el("option", {value: nick(n), label: looseSame(nick(n), n) ? null : n})));   // (#1335: not for letter case alone)
 
 /* #36 the Overview's key-lab tiles: the profile's own labs, picked, ordered, and previewed as the Overview shows them:
-   by panel (#279, labGroups in util.js), in order within each. A saved order whose panels are mixed is the same
+   by panel (#279, labGroups in util-app.js), in order within each. A saved order whose panels are mixed is the same
    order grouped, not a change to save. */
 function tilesEditor(value, changed, ro, setting) {
   const msg = el("span", {class: "msg", role: "status"});
@@ -775,7 +775,7 @@ async function undoSave(base, secs, was, pid) {
   if (clean.length) await load({sections: clean, text}, clean);
 }
 
-/* a setting saved, as call() does: a whole value (a list, a map) by util.js saveWhole, with the one it was made from
+/* a setting saved, as call() does: a whole value (a list, a map) by util-app.js saveWhole, with the one it was made from
    (read), so one changed since in another tab or by someone else is refused (409, #923) rather than lost under it, and
    this page's own saves of it go on from each other (#956) */
 async function putSet(path, value, read) {

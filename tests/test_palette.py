@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The kinds of record's colours (#301): eight at most, validated as one categorical palette in light and in dark.
 
-Reads the --c-* pairs from www/css/tokens.css and the Timeline's kinds, in order, from www/js/util.js (CATS), and holds
+Reads the --c-* pairs from www/css/tokens.css and the Timeline's kinds, in order, from www/js/util-app.js (CATS), and holds
 each theme's colours to the data-viz palette checks that can be measured (the same as its validator's, with the same
 thresholds and colour-blindness model, so a palette passing here passes there):
   lightness band   OKLCH L 0.43-0.77 in light, 0.48-0.67 in dark (on the card: #ffffff, #121214)
@@ -103,7 +103,7 @@ def tokens(tone):
 
 def kinds():
     """the Timeline's kinds in order, [(k, its colour as CATS gives it)]"""
-    util = read("www", "js", "util.js")   # a colour by its name too (OTHER: #1053's, #1265), as util.js gives it
+    util = read("www", "js", "util-app.js")   # a colour by its name too (OTHER: #1053's, #1265), as util-app.js gives it
     cats, named = util.split("const CATS = [", 1)[1].split("];", 1)[0], dict(re.findall(r'\b([A-Z][A-Z0-9]*) = "(var\([^"]+\))"', util))
     return [(k, named.get(c, c.strip('"'))) for k, c in re.findall(r'\{k:"(\w+)",\s*label:"[^"]*",\s*color:("[^"]+"|[A-Z][A-Z0-9]*)', cats)]
 

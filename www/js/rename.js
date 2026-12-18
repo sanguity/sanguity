@@ -22,7 +22,7 @@ const RENAME = {
     done: (j, i) => { const s = sourceOf(i); if (s) { if (j.name) s.name = j.name; else delete s.name; } }},
 };
 /* "Thrombocytes", with "In the records: Platelet Count" on hover when it's been renamed; else the name it's shown by.
-   (#1335) A lab only when the user renamed it (util.js labRenamed): a lab shown by Sanguity's name ("Platelets") isn't
+   (#1335) A lab only when the user renamed it (util-app.js labRenamed): a lab shown by Sanguity's name ("Platelets") isn't
    renamed, and its tip says nothing of the name in the records */
 const renamedOf = (kind, key) => { const r = RENAME[kind]; return r.renamed ? r.renamed(key) : r.shown(key) !== r.original(key); };
 const renamedTitle = (kind, key) => renamedOf(kind, key) ? `In the records: ${RENAME[kind].original(key)}` : RENAME[kind].shown(key);

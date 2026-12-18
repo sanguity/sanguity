@@ -5,7 +5,7 @@
    other parts (settings.js setShow), till the profile picked has its feed drawn, the last one's can't be used (busy);
    what's answered for a profile no longer picked is said in a toast with its name, never drawn under another's (#367:
    a feed's address, shown once, never under another profile's name). */
-"use strict";   // $, el, api and copyBtn come from util.js; qrShow from qr.js
+"use strict";   // $, el and api come from util.js, copyBtn from util-app.js; qrShow from qr.js
 /* Calendar feed's sentence under its title (#1311, sharing.js's sidebar, o.found): whether your feed of the profile pid
    is on, and when your calendar app last fetched it, once it's loaded (CAL_NOW: {pid, feed}) */
 let CAL_NOW = null;

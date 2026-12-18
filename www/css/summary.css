@@ -63,7 +63,7 @@
 /* on a phone each row is a card (app.css, #320): its cells wrap, so a long name and a date fit inside it (#324) */
 @media (max-width:640px){ .sum-preview .tbl td{white-space:normal;overflow-wrap:anywhere} }
 /* #523: and so where the pane is too narrow for a table's columns (beside the sidebar at 768-800 px, the trends' seven
-   ran 50 px past it): a row a card there too, its cells named (labelCells, util.js); a measure's table stays one (#225) */
+   ran 50 px past it): a row a card there too, its cells named (labelCells, util-app.js); a measure's table stays one (#225) */
 #prevBody{container-type:inline-size}
 @container (width < 31rem){   /* (496 px at the usual size, 31rem: the trends' fit) */
   .sum-preview .tbl:not(.measures) thead{display:none}

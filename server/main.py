@@ -559,7 +559,7 @@ def _session(request, db):
         return None
     idle = config.setting("SESSION_IDLE_MINUTES") * 60
     # note use at most once a minute, or more often when the idle limit is short enough for that to matter; never for
-    # what the page asks on its own (#1063: a poll, a background refresh, marked BACKGROUND by util.js background()),
+    # what the page asks on its own (#1063: a poll, a background refresh, marked BACKGROUND by util-app.js background()),
     # so idle sign-out ends a sign-in left open on a page that polls
     if request.headers.get(BACKGROUND) != "1" and now - s["last_seen"] >= (min(60, idle // 4) if idle else 60):
         db.execute("UPDATE sessions SET last_seen=? WHERE id=?", (now, s["sid"]))

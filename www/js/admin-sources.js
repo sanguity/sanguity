@@ -16,7 +16,7 @@ const PASTE = {
   types: {label: "Types it reads", get: () => scopeTypes($("#fScopes").value).join(", ")},
   sandbox: {label: "Sandbox FHIR base", get: g => g.sandbox},
 };
-/* a value to paste, and the app's one Copy (util.js copyBtn, #495: it selects the value instead where the browser keeps
+/* a value to paste, and the app's one Copy (util-app.js copyBtn, #495: it selects the value instead where the browser keeps
    the clipboard from the page, plain HTTP); its text as it is when pressed (the scopes follow what's typed) */
 function copyLine(key, g) {
   const p = PASTE[key], value = p.get(g);
@@ -161,7 +161,7 @@ async function rowsAgain(id, act, kept, gone, walk) {
   else if (open) { saved = null; fill(null); }
   if (walk && open) return;
   const r = act && rows().find(r => r.dataset.src === String(id));
-  if (gone) return goneSay(rows(), Math.max(at, 0), gone, "[data-act=test]", $("#admin h2"), $("#sourceList"));   // (util.js)
+  if (gone) return goneSay(rows(), Math.max(at, 0), gone, "[data-act=test]", $("#admin h2"), $("#sourceList"));   // (util-app.js)
   if (!r) return focusNear(rows(), Math.max(at, 0), "[data-act=test]", $("#admin h2"));
   const msg = r.querySelector(".src-msg");
   if (kept) { msg.replaceChildren(...kept); msg.scrollIntoView({block: "nearest"}); }
@@ -361,7 +361,7 @@ function drawSync(sec, note, keep = []) {
   if (back && !card.contains(document.activeElement)) document.getElementById(back)?.focus({preventScroll: true});   // (a control saved as it's changed)
 }
 const syncSec = d => d.sections.find(s => s.id === "sync");
-/* a sync default saved: the kinds ticked, a list, by util.js saveWhole with the list it was made from (read), refused if
+/* a sync default saved: the kinds ticked, a list, by util-app.js saveWhole with the list it was made from (read), refused if
    changed elsewhere since (409, #923), this page's quick second tick going on from its first (#956) */
 async function syncPut(key, value, read, label) {
   const path = `settings/install/${encodeURIComponent(key)}`, what = label ? `save “${label}”` : "save the sync defaults";
@@ -387,7 +387,7 @@ async function syncUndo(was) {
 }
 /* on or off, or the kinds ticked: saved at once, one at a time */
 function syncNow(e) {
-  // (#923, #956) the kinds ticked, a list: sent as it's ticked, util.js saveWhole queueing it after this page's save
+  // (#923, #956) the kinds ticked, a list: sent as it's ticked, util-app.js saveWhole queueing it after this page's save
   // before it and going on from that one; refused if changed elsewhere since, and read again
   const list = Array.isArray(e.st.value) && e.dirty() ? [e.get(), e.st.value] : null;
   const put = list && syncPut(e.st.key, list[0], list[1], e.st.label);

@@ -10,7 +10,7 @@
      change until it's copied or a test reaches it (#1558), and each profile they can see, with New results and Dose
      reminders, each turned on or off at once. account.js starts it (acctStart).
    call() and plural() are settings.js's. */
-"use strict";   // $, el, setRow, helpNodes, present, toast and sayIn come from util.js
+"use strict";   // $, el, setRow, toast and sayIn come from util.js, helpNodes and present from util-app.js
 
 let NOTIFY = null, NOTIFY_REAUTH = null;
 const notifyReauth = () => NOTIFY_REAUTH || (NOTIFY_REAUTH = el("div", {id: "notifyReauth", class: "reauth", hidden: true}));

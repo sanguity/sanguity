@@ -107,7 +107,7 @@ async function giName(value) {
   try {
     await giPut("settings/install/instance.name", value, "save the server's name");
     await loadGenInstance(value.trim() ? `This server is called “${value.trim()}”.` : "This server has no name now.");
-    sgInstance(GI.name);   // the title and the top bar (util.js)
+    sgInstance(GI.name);   // the title and the top bar (util-app.js)
     toast($("#genInstMsg").textContent);
   } catch (e) { if (!e.superseded) giMsg(`Not saved: ${e.message}`, true); }
 }

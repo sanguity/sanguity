@@ -229,7 +229,7 @@ function prepRow(sect, u, p, items, i, msg) {
     el("span", {class: "prep-who", text: i.private ? "Only me" : `Shared · ${i.by}`}),
     ...present(i.private || PREP.view.role !== "viewer" ? prepMenu(sect, u, p, items, i, msg) : null));
 }
-/* an item's ⋯ (util.js rowMenu: SgNav.menu, the keyboard's arrows and Escape), named for it ("Question 2: more") */
+/* an item's ⋯ (util-app.js rowMenu: SgNav.menu, the keyboard's arrows and Escape), named for it ("Question 2: more") */
 function prepMenu(sect, u, p, items, i, msg) {
   const at = items.indexOf(i), editor = PREP.view.role !== "viewer", me = `[data-item="${i.id}"] [data-act=prep-more]`;
   // each redraws the section: a form there with words typed in asks first (the host's guard); body: a function, read as

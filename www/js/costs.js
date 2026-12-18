@@ -28,7 +28,7 @@ function costMonths(rows, a, b, val) {
   for (const r of rows) { const k = (r.d || "").slice(0, 7); if (m.has(k)) m.set(k, m.get(k) + (val(r) || 0)); }
   return [...m].map(([k, v]) => { const ts = dayTs(k + "-15"); return Object.assign([ts, v], {ts}); });
 }
-/* a tile's change from the year before (#1302), worded as the Readings tiles' ("↑ $120 vs 2025", util.js chgWords):
+/* a tile's change from the year before (#1302), worded as the Readings tiles' ("↑ $120 vs 2025", util-app.js chgWords):
    arithmetic only. back: the rows of that kind on file reach back to the earlier span's first month, so a change can
    be worked out; else null, and the tile keeps its own line */
 const costChg = (cur, prev, vs) => `${chgWords(cur - prev, usd(Math.abs(cur - prev)))} vs ${vs}`;
@@ -177,7 +177,7 @@ function claimsFrom(rows, named = true) {
   return parts.length ? (s => s[0].toUpperCase() + s.slice(1) + ".")(named ? listOf(parts) : "claims " + listOf(parts)) : "";
 }
 /* a table that stacks where its box is narrow (#443): each row its first cell, then the others, each named by its
-   column (labelCells, util.js; table.stack, app.css), so no Costs table scrolls sideways. n: the table or its box */
+   column (labelCells, util-app.js; table.stack, app.css), so no Costs table scrolls sideways. n: the table or its box */
 const stacked = n => { const t = n.matches("table") ? n : n.querySelector("table"); t.classList.add("stack"); labelCells(t); return n; };
 const isDenied = r => /DENIED/i.test(r.status || "");
 const sumOf = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);

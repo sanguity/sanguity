@@ -601,9 +601,9 @@ KIND = re.compile(r"var\(\s*--c-[a-z]+\s*[,)]")
 # value's line; the featured trend's ring (.pt.hollow, #1316)
 KIND_RULES = {".line", ".pt", ".pt.hollow", ".ck-pos-band", ".ck-pos-edge", ".ck-pos-dot", "#hm .hm-proc", ".jsev-bar span", ".jsev-in input",
               ".jbody .jreg.on", ".jbmap .jreg.has", ".legend i.lab-key"}
-# the scripts and pages that show the records by kind (#611): the Timeline's kinds (util.js), the chart kit, Labs and its
+# the scripts and pages that show the records by kind (#611): the Timeline's kinds (util-app.js), the chart kit, Labs and its
 # ledger, the journal, cycle tracking, Body and activity's lab results, an import's review of what it found
-KIND_FILES = {"www/js/util.js", "www/js/chartkit.js", "www/js/trends.js", "www/js/lab-ledger.js", "www/js/journal.js",
+KIND_FILES = {"www/js/util-app.js", "www/js/chartkit.js", "www/js/trends.js", "www/js/lab-ledger.js", "www/js/journal.js",
               "www/js/cycle.js", "www/js/health.js", "www/js/import-jobs.js", "www/js/import-records.js"}
 STATUS_WORDS = re.compile(r"warn|caution|alert|danger|error|offline|\blate\b|banner|callout|\bbtn\b", re.I)   # a status, not a kind
 CRIT = re.compile(r"var\(\s*--crit(?:-fill)?\s*[,)]")

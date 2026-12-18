@@ -5,7 +5,7 @@
    names (its "section", the card's id), in a box of rows of its own (rsPlace keeps it there when that card's own script
    draws it again), each row marked "Applies after a restart". The outbound proxy's are Outside connections' own
    (outside.js), saved there.
-   - A value typed is marked "not saved" and counted in its card's data-dirty (util.js cardDirty, beside the card's own
+   - A value typed is marked "not saved" and counted in its card's data-dirty (util-app.js cardDirty, beside the card's own
      changes) until the group's bar saves them (settings-nav.js: rsSave, every one typed in the parts shown, in one
      change, the fresh check in the first one's box) or puts them back (rsDiscard).
    - Saved, and waiting for a restart (rsSaved): "Saved. <setting> applies after a restart. Restart now?", Restart now

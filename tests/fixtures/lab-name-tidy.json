@@ -1,5 +1,5 @@
 {
- "_about": "Vectors for the names a lab or panel is shown by, Python and JavaScript alike. \"panel_name\": util.js panelName (#451, #458) and its port common.panel_name, each name in capitals as it's read. \"tidy\" (#1334): common.tidy_lab_name's name for each (idempotent: tidied again, the same), and, where \"shown\" is given, the name common.lab_names gives it among the names in \"beside\" (the name itself where it sends none). tests/test_lab_mapping.py runs both; tests/browser_check.py runs \"panel_name\" through the page's panelName. Fictional names only.",
+ "_about": "Vectors for the names a lab or panel is shown by, Python and JavaScript alike. \"panel_name\": util-app.js panelName (#451, #458) and its port common.panel_name, each name in capitals as it's read. \"tidy\" (#1334): common.tidy_lab_name's name for each (idempotent: tidied again, the same), and, where \"shown\" is given, the name common.lab_names gives it among the names in \"beside\" (the name itself where it sends none). tests/test_lab_mapping.py runs both; tests/browser_check.py runs \"panel_name\" through the page's panelName. Fictional names only.",
  "panel_name": {
   "451": {
    "IRON AND TIBC": "Iron and TIBC",
