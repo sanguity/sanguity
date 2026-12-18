@@ -332,6 +332,9 @@ class Rules(unittest.TestCase):
     PAGE_NUMBERS = {
         ("drawer.js", r"\d+(?:[.,]"): (1, "factSays: a fact's one number as written, matched to a key fact's value as written"),
         ("nav.js", r"[\d."): (5, "Copy details: the browser's name and version from its user agent, for a bug report (#1405)"),
+        ("supply.js", r"\.\d"): (1, "supplyCheck's SUPPLY_NUM: a count typed in a form, checked for the shape the server takes "
+                                   "(med_supply), not a value as printed: valueRead's \"4,5\", bounds and exponents are refused "
+                                   "there (refill 5, #1667)"),
         ("trends.js", "[<>"): (1, "rangeNote: a range as rangeWords writes it, kept on one line"),
         ("trends.js", r"[\d."): (2, "rangeNote: a range as rangeWords writes it, kept on one line"),
         ("util.js", r"[\d."): (1, "ipHost: an address"),
