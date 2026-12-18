@@ -474,6 +474,40 @@ class Marks(Profiles):
         self.assertEqual(len(lookmarks.check_export({"corrections": {"look": got}})), 1)
         self.assertEqual(lookmarks.said(db, self.pid)["date_ok"], {lookmarks.target("result", k) for k in (long_key, "pt\x1fglu")})
 
+    def test_a_pair_is_one_answer_in_either_order(self):
+        """(review M2) Slice 3's interface, called now: an answer of two things (not_same_visit) is found by both keys in
+        either order, kept with the other key sealed beside the first, and goes through Export everything with it."""
+        db, a, b = self.db(), "ev:1:2026-01-05", "ev:2:2026-01-05"
+        self.assertEqual(lookmarks.target("event", a, b), lookmarks.target("event", b, a))
+        self.assertEqual(lookmarks.target("event", a, b), lookmarks.ref("date", *sorted((a, b))))
+        self.assertNotIn(lookmarks.target("event", a, b), {lookmarks.target("event", a), lookmarks.target("event", b),
+                                                           lookmarks.target("event", a, "ev:3:2026-01-05")})
+        with dbm.transaction(db):
+            mid, n = lookmarks.write(db, self.pid, self.who, "not_same_visit", [("event", a, b)], SHOWN)
+            self.assertEqual(lookmarks.write(db, self.pid, self.who, "not_same_visit", [("event", b, a)], SHOWN)[1], 0, "answered already")
+        (row,) = self.rows(db)
+        self.assertEqual((n, row["kind"], row["target"]), (1, "not_same_visit", lookmarks.target("event", b, a)))
+        self.assertNotIn(b, row["value"])
+        self.assertEqual({k: json.loads(crypto.dec(row["value"]))[k] for k in ("key", "other")}, {"key": a, "other": b})
+        self.assertEqual(lookmarks.said(db, self.pid), {"not_same_visit": frozenset({row["target"]})})
+        got = lookmarks.for_export(db, self.pid)
+        self.assertEqual([(x["kind"], x["of"], x["key"], x["other"]) for x in got], [("not_same_visit", "event", a, b)])
+        checked = lookmarks.check_export({"corrections": {"look": got}})
+        self.assertEqual([c[:4] for _, c in checked], [("not_same_visit", "event", a, b)])
+        for bad in (7, "", "k" * (lookmarks.KEY_MAX + 1)):
+            with self.subTest(other=bad), self.assertRaises(ValueError) as e:
+                lookmarks.check_export({"corrections": {"look": [{**got[0], "other": bad}]}})
+            self.assertEqual(str(e.exception), "The export's Waiting for you answer 1 can't be loaded: its other key isn't text of at most 4000 characters.")
+        # loaded into another profile: found by the pair there, and a second load finds it here already
+        with dbm.transaction(db):
+            other = profiles.create_profile(db, "Look pair (fictional)", owner_id=self.uid)
+            self.assertEqual(lookmarks.restore(db, other, checked), (1, 0))
+            self.assertEqual(lookmarks.restore(db, other, checked), (0, 1))
+        self.assertEqual(lookmarks.said(db, other), {"not_same_visit": frozenset({lookmarks.target("event", b, a)})})
+        self.assertEqual({k: v for k, v in lookmarks.for_export(db, other)[0].items() if k != "at"}, {k: v for k, v in got[0].items() if k != "at"})
+        with dbm.transaction(db):
+            self.assertEqual(lookmarks.remove(db, self.pid, mid), {"kind": "not_same_visit", "title": "Fictional visit", "n": 1})
+
     # ---------------------------------------------------------------- an answered date stays gone (look.py)
 
     AHEAD = f"{date.today().year + 2}-03-04"   # (a fixed year would stop being after today)
