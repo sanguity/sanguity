@@ -103,7 +103,6 @@ class Check(unittest.TestCase):
                 settings.define(f"test.byprofile{i}", "documents", "T", {}, dict, **{"scope": "user", "private": True, "screen": False, "by_profile": True, **kw})
             self.assertNotIn(f"test.byprofile{i}", settings.SETTINGS)
 
-    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, "www", "js", "doc-views.js")), "doc-views.js comes in Task 6")
     def test_the_page_keeps_a_view_as_the_server_does(self):
         sys.path.insert(0, os.path.join(ROOT, "tests"))
         from pagejs import page_js

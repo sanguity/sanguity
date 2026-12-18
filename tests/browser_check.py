@@ -15903,6 +15903,13 @@ def dv1402_console(page, errs, refusals):
     docs_refused(page, errs, expected)
 
 
+# the saved views as drawn: [each view's button's words, its aria-pressed]
+DV1402_VIEWS = "[...document.querySelectorAll('#docViews .doc-view')].map(b => [b.textContent, b.getAttribute('aria-pressed')])"
+# the toasts shown: [its words, its actions' words]
+DV1402_TOASTS = "[...document.querySelectorAll('#sgToasts .sg-toast')].map(t => [t.querySelector('.sg-toast-text').textContent, [...t.querySelectorAll('.sg-toast-acts button')].map(b => b.textContent)])"
+# what a 412 px page has under 44 px among the saved views' controls (a button's, the name's field)
+DV1402_SMALL = """() => [...document.querySelectorAll('#docViews :is(button, input)')].filter(x => x.checkVisibility())
+    .map(x => [x.id || x.textContent.trim().slice(0, 30), Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44)"""
 # the Documents tab's Tags facet as drawn: [each value's label, its box ticked]
 DV1402_TAGS = """(f => f ? [...f.querySelectorAll('.doc-check')].map(c => [c.querySelector('label').textContent, c.querySelector('input').checked]) : null)
     ([...document.querySelectorAll('#docFacets fieldset')].find(f => f.querySelector('legend').textContent === 'Tags'))"""
@@ -15912,8 +15919,14 @@ def doc_views_1402_check(check, browser, base, cookies):
     """(documents 5, #1402) Saved views of the Documents tab, and their Overview cards, as the owner whose cookies are
     given, on a new profile of their own (deleted after) with seven fictional PDFs added and a tag "Dental (fictional)"
     on six of them. A ticked filter no document has now (a deleted tag) stays ticked, shown with (0), and narrows the
-    list to nothing. Returns script errors."""
+    list to nothing. Saved views in the Filters column: Save this view… (the name typed kept across draws and tabs), a
+    view shown again by its button, Pin to Overview, a save made from views changed since in another tab refused (409)
+    and drawn as they are, Delete and its Undo; a viewer of the profile (val1402) sees none of the owner's and saves
+    their own; none in the demo; axe light and dark at 1400 px (the form open) and 412 px (the Filters sheet), 320 and
+    412 px fit, 44 px targets at 412. Returns script errors."""
     errs, name, held = [], "Dot 1402 (fictional)", {}
+    viewer, sdb, c2 = None, None, None
+    vname, vpw = "val1402", "viewer of the saved views check 1402"
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     page = ctx.new_page()
@@ -15950,9 +15963,193 @@ def doc_views_1402_check(check, browser, base, cookies):
         restored = js(DV1402_TAGS)
         check("…the tag restored (its Undo), it's back on its six documents, unticked (documents 5, #1402)",
               back == 201 and restored == [["Dental (fictional) (6)", False]], [back, restored])
+
+        # ---- Saved views, the owner's, at 1400 px: none yet; Save this view… with the tag ticked and Title A–Z
+        empty = js("""[document.getElementById('dvHd')?.textContent, document.getElementById('dvNone')?.textContent,
+            document.getElementById('dvSaveOpen')?.textContent, !!document.getElementById('dvPin'), CFG.documents.views]""")
+        check("…Saved views in the Filters column, after Inbox and All documents: “Saved views”, “No saved views yet.” and “Save this view…”, "
+              "no Pin to Overview (documents 5, #1402)",
+              empty == ["Saved views", "No saved views yet.", "Save this view…", False, []], empty)
+        page.click("#docF-tag-0")
+        page.select_option("#docSort", "title")
+        page.click("#dvSaveOpen")
+        page.wait_for_function("document.activeElement?.id === 'dvName'", timeout=5000)
+        form = js("""[document.querySelector('label[for=dvName]')?.textContent, document.getElementById('dvName').placeholder, document.getElementById('dvName').maxLength,
+            document.getElementById(document.getElementById('dvName').getAttribute('aria-describedby'))?.textContent,
+            [...document.querySelectorAll('#docViews .dv-form button')].map(b => b.textContent), !!document.getElementById('dvSaveOpen')]""")
+        page.keyboard.press("Enter")
+        page.wait_for_function("document.getElementById('dvMsg')?.textContent !== ''", timeout=5000)
+        unnamed = js("[document.getElementById('dvMsg').textContent, document.getElementById('dvMsg').classList.contains('bad'), document.activeElement?.id]")
+        page.keyboard.type("Dent")
+        other = "docF-tag-0"   # (the tag's box unticked and ticked again: two draws; this profile's documents share their Kind, year and source)
+        page.click("#" + other)
+        page.click("#" + other)
+        kept = [js("document.getElementById('dvName')?.value")]
+        js("pickTab('overview')")
+        page.wait_for_function("state.tab === 'overview'", timeout=5000)
+        js("pickTab('documents')")
+        page.wait_for_function("state.tab === 'documents' && !!document.getElementById('dvName')", timeout=5000)
+        kept.append(js("document.getElementById('dvName').value"))
+        page.fill("#dvName", "Dental letters (fictional)")
+        page.press("#dvName", "Enter")
+        page.wait_for_function("!!document.getElementById('dvView0')", timeout=10000)
+        page.wait_for_function("document.activeElement?.id === 'dvView0'", timeout=5000)
+        saved = js(f"""[document.getElementById('dvMsg').textContent, {DV1402_VIEWS}, !!document.getElementById('dvName'), CFG.documents.views]""")
+        check("…Save this view…: focus on “Name of the view” (at most 60, “Name, like Dental letters”, its hint “What's shown now: its filters, "
+              "search and sort. A view with the same name is replaced.”), Save and Cancel; Enter with no name says “Give the view a name.”, "
+              "focus kept; the name typed kept as a box is ticked and unticked and as another tab is shown and this one again; Enter saves: "
+              "“Saved “Dental letters (fictional)”.”, its button pressed and focused, the form gone; kept as {name, filters: {tag}, q, sort: "
+              "title, pin: false} (documents 5, #1402)",
+              form == ["Name of the view", "Name, like Dental letters", 60,
+                       "What's shown now: its filters, search and sort. A view with the same name is replaced.", ["Save", "Cancel"], False]
+              and unnamed == ["Give the view a name.", True, "dvName"] and kept == ["Dent", "Dent"]
+              and saved == ["Saved “Dental letters (fictional)”.", [["Dental letters (fictional)", "true"]], False,
+                            [{"name": "Dental letters (fictional)", "filters": {"tag": [tid]}, "q": "", "sort": "title", "pin": False}]],
+              [form, unnamed, other, kept, saved])
+
+        # ---- shown again: anything changed makes none pressed; its button shows its filters and sort again
+        js("docClear()")
+        cleared = js(DV1402_VIEWS)
+        page.click("#dvView0")
+        page.wait_for_function("document.getElementById('dvView0')?.getAttribute('aria-pressed') === 'true'", timeout=5000)
+        shown = js(f"""[{DV1402_TAGS}, document.getElementById('docSort').value, document.getElementById('docCount').textContent, {DV1402_VIEWS},
+            document.activeElement?.id]""")
+        check("…Clear filters: the view no longer pressed; its button shows it again: the tag ticked, Title A–Z, “6 of 7 documents”, pressed, "
+              "focus kept on it (documents 5, #1402)",
+              cleared == [["Dental letters (fictional)", "false"]]
+              and shown == [[["Dental (fictional) (6)", True]], "title", "6 of 7 documents", [["Dental letters (fictional)", "true"]], "dvView0"],
+              [cleared, shown])
+
+        # ---- Pin to Overview; then a save from views changed since in another tab: refused, and drawn as they are
+        page.click("#dvPin")
+        page.wait_for_function("document.getElementById('dvPin')?.getAttribute('aria-pressed') === 'true'", timeout=10000)
+        pinned = js("[document.getElementById('dvMsg').textContent, document.activeElement?.id, CFG.documents.views.map(v => v.pin)]")
+        check("…Pin to Overview: pressed, ““Dental letters (fictional)” is pinned to the Overview.”, focus kept on it (documents 5, #1402)",
+              pinned == ["“Dental letters (fictional)” is pinned to the Overview.", "dvPin", [True]], pinned)
+        elsewhere = js(f"""api('profiles/{pid}/doc-views', {{method: 'PUT', body: JSON.stringify({{value: [...CFG.documents.views, {{name: 'Other tab (fictional)'}}],
+            was: CFG.documents.views}})}}).then(r => r.status)""")
+        refusals["n"] = 1
+        page.click("#dvPin")
+        page.wait_for_function("document.querySelectorAll('#docViews .doc-view').length === 2", timeout=10000)
+        refused = js(f"""[document.getElementById('dvMsg').textContent, document.getElementById('dvMsg').classList.contains('bad'), {DV1402_VIEWS},
+            document.getElementById('dvPin')?.getAttribute('aria-pressed'), document.activeElement?.id]""")
+        check("…another tab's save (200), then Pin here, made from the views read before: refused with “Your saved views were changed in another "
+              "tab since this page read them. They're shown as they are now: make your change again.”, and both views drawn, the first still "
+              "pinned, focus kept on Pin (documents 5, #1402)",
+              elsewhere == 200 and refused == ["Your saved views were changed in another tab since this page read them. They're shown as they are now: "
+                                               "make your change again.", True,
+                                               [["Dental letters (fictional)", "true"], ["Other tab (fictional)", "false"]], "true", "dvPin"],
+              [elsewhere, refused])
+
+        # ---- Delete, at once with an Undo; the Undo puts it back in its place, pinned again
+        page.click("#dvDelete")
+        page.wait_for_function("document.querySelectorAll('#docViews .doc-view').length === 1", timeout=10000)
+        page.wait_for_function("document.activeElement?.id === 'dvSaveOpen'", timeout=5000)
+        deleted = js(f"[{DV1402_TOASTS}, {DV1402_VIEWS}, document.activeElement?.id]")
+        page.click("#sgToasts .sg-toast-acts button:text-is('Undo')")
+        page.wait_for_function("document.querySelectorAll('#docViews .doc-view').length === 2", timeout=10000)
+        page.wait_for_timeout(300)
+        undone = js(f"[{DV1402_VIEWS}, CFG.documents.views.map(v => [v.name, v.pin]), document.getElementById('dvMsg').textContent, document.activeElement?.id]")
+        check("…Delete: at once, the toast “Deleted “Dental letters (fictional)”.” with Undo, focus on Save this view…; Undo: back first, "
+              "pinned again, “Undone: “Dental letters (fictional)” is back.”, focus on Save this view… (documents 5, #1402)",
+              deleted[0][-1:] == [["Deleted “Dental letters (fictional)”.", ["Undo"]]] and deleted[1:] == [[["Other tab (fictional)", "false"]], "dvSaveOpen"]
+              and undone == [[["Dental letters (fictional)", "true"], ["Other tab (fictional)", "false"]],
+                             [["Dental letters (fictional)", True], ["Other tab (fictional)", False]], "Undone: “Dental letters (fictional)” is back.", "dvSaveOpen"],
+              [deleted, undone])
+
+        # ---- Cancel and Escape put the form away, focus on Save this view…
+        closed = []
+        for how in ("Cancel", "Escape"):
+            page.click("#dvSaveOpen")
+            page.wait_for_function("document.activeElement?.id === 'dvName'", timeout=5000)
+            page.keyboard.type("Zz")
+            if how == "Cancel":
+                page.click("#dvCancel")
+            else:
+                page.keyboard.press("Escape")
+            page.wait_for_function("!document.getElementById('dvName')", timeout=5000)
+            closed.append([how, js("document.activeElement?.id")])
+        check("…Cancel, and Escape, put the form away, focus on Save this view… (documents 5, #1402)",
+              closed == [["Cancel", "dvSaveOpen"], ["Escape", "dvSaveOpen"]], closed)
+
+        # ---- a viewer of the profile: none of the owner's views; saves their own, which the owner never gets
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        viewer = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (vname, security.hash_password(vpw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (viewer, pid))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        docs1401_console(p2, errs)
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", vname)
+        p2.fill("#p", vpw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.goto(base + f"/?profile={pid}#documents")
+        docs_ready(p2, pid)
+        theirs = p2.evaluate("[document.getElementById('dvNone')?.textContent, !!document.getElementById('dvView0'), CFG.documents.views]")
+        p2.click("#dvSaveOpen")
+        p2.fill("#dvName", "Mine (fictional)")
+        p2.press("#dvName", "Enter")
+        p2.wait_for_function("!!document.getElementById('dvView0')", timeout=10000)
+        mine = p2.evaluate(f"[document.getElementById('dvMsg').textContent, {DV1402_VIEWS}]")
+        names = [g.evaluate(f"api('profiles/{pid}/settings').then(r => r.json()).then(j => j.documents.views.map(v => v.name))") for g in (page, p2)]
+        check("…a viewer of the profile: “No saved views yet.”, none of the owner's; they save their own, “Saved “Mine (fictional)”.”; the "
+              "owner's settings name only the owner's two, the viewer's only theirs (documents 5, #1402)",
+              theirs == ["No saved views yet.", False, []] and mine == ["Saved “Mine (fictional)”.", [["Mine (fictional)", "true"]]]
+              and names == [["Dental letters (fictional)", "Other tab (fictional)"], ["Mine (fictional)"]], [theirs, mine, names])
+
+        # ---- the demo: no Saved views drawn (nothing a visitor changes is saved)
+        demo = js("sgDemoSet(true); docDraw(); const gone = !document.getElementById('docViews'); sgDemoSet(false); docDraw(); [gone, !!document.getElementById('docViews')]")
+        check("…in the demo (its hint set), no Saved views group is drawn (documents 5, #1402)", demo == [True, True], demo)
+
+        # ---- AA: axe light and dark with the form open at 1400 px, and in the Filters sheet at 412 px; 320 and 412 px fit;
+        # 44 px targets at 412
+        found = []
+        page.click("#dvView0")
+        page.click("#dvSaveOpen")
+        page.wait_for_function("document.activeElement?.id === 'dvName'", timeout=5000)
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            found += axe_check(page, f"Saved views, the form open, 1400 px, {scheme}")[0]
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(300)
+        page.click("#docFilterBtn")
+        page.wait_for_selector("dialog.sheet[open] #docViews", timeout=5000)
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            found += axe_check(page, f"Saved views in the Filters sheet, 412 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
+        small = js(DV1402_SMALL)
+        for w in (320, 412):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            found += phone_fits(page, f"Saved views in the Filters sheet, {w} px")
+        page.focus("#dvName")
+        page.keyboard.press("Escape")   # (the form's Escape: the form put away, the sheet kept)
+        page.wait_for_function("!document.getElementById('dvName')", timeout=5000)
+        sheet = js("[!!document.querySelector('dialog.sheet[open] #docViews'), document.activeElement?.id]")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in Saved views, light and dark, at 1400 px with the form open and at 412 px in the Filters sheet; they "
+              "fit 320 and 412 px, every control 44 px at 412; Escape in the name's field puts the form away and keeps the sheet (documents 5, #1402)",
+              not found and small == [] and sheet == [True, "dvSaveOpen"], [found, small, sheet])
     except Exception as e:
         check("Saved views of Documents and their Overview cards (documents 5, #1402) ran", False, stopped(e))
     finally:
+        if c2 is not None:
+            c2.close()
+        if viewer is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
+                sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  doc_views_1402_check: couldn't remove the viewer's account: {e}")
+        if sdb is not None:
+            sdb.close()
         if held.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
             try:
                 docs1401_gone(page, base, held["pid"], name)

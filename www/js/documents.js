@@ -291,7 +291,8 @@ function docDraw() {
     k.addEventListener("change", () => { docState.key = k.checked; docState.shown = DOC_PAGE; keepFocus(docDraw); });
     keyBox = el("div", {class: "doc-check doc-key"}, k, el("label", {for: "docKeyOnly"}, "Key documents only", el("span", {class: "muted", text: ` (${keys})`})));
   }
-  facets.replaceChildren(views, ...present(docFacet("kind", "Kind", kinds, all, r => r.kind),
+  // (documents 5, #1402) then one's own saved views (doc-views.js), then the facets
+  facets.replaceChildren(views, ...present(typeof docViewGroup === "function" ? docViewGroup() : null, docFacet("kind", "Kind", kinds, all, r => r.kind),
     docFacet("tag", "Tags", tagVals, all, r => r.tags, 1), docFacet("from", "From", froms, all, r => r.from, 1), docFacet("year", "Year", years, all, r => r.year),
     docFacet("source", "Source", sources, all, r => r.source), linkedBox, keyBox));
   const nOn = docFacetsOn();
