@@ -1037,6 +1037,24 @@ class Keys(unittest.TestCase):
             offsite.remember_keys(self.db, set())
         self.assertEqual(dbm.meta_get(self.db, offsite.KEYS_META), v)
 
+    def test_a_restore_of_an_older_backup_keeps_today_s_older_keys(self):   # (#156, slice 2: carried item 1)
+        # rotated and remembered today; an older backup restored (today's offsite.keys kept, backup.INSTALL_META); then
+        # the old key's line deleted: the restored install still has it, so the copies sealed under it still open
+        then, today = self.out("then.db"), self.out("today.db")
+        for p in (then, today):
+            built(len(dbm.SCHEMA), p).close()
+        k1 = crypto.keyring.load()[0]
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+
+        def remembered(path):   # (by id, so a failure never prints a key)
+            with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as db:
+                kept = offsite.remember_keys(db, {offsite.outer_key_id(k1)})
+            self.assertTrue(kept == [k1], [offsite.outer_key_id(k) for k in kept])
+        remembered(today)                                                    # the start-up hook
+        self.assertTrue(backup._ready(then, today)["kept"])
+        drop_line(KEY_FILE, k1); crypto.keyring.reset()
+        remembered(then)
+
     def test_logs_nothing(self):
         crypto.add_key(KEY_FILE); crypto.keyring.reset()
         old = list(crypto.keyring.load()[1].values())[1]
