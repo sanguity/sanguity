@@ -4822,16 +4822,110 @@ def appeals_check(browser, base, cookies, check):
         pg.set_viewport_size({"width": 1400, "height": 900})
         check("…at 320 px nothing in the appeal form goes past the drawer", not wide, wide)
 
-        # ---- 12. Remove this appeal: “Removed the appeal.” with Undo; Undo brings it back, its drawer open
+        # ---- 10. the appeal's Attach a document: a letter with no Kind, Kind Appeal once linked, the appeal among its linked records
+        D1, D2, D3 = (ids[t] for t in ("Appeal letter 1673 (fictional)", "Plan letter 1673 (fictional)", "Second letter 1673 (fictional)"))
+        docs = js("""eids => api('profiles/1/documents').then(r => r.json()).then(j => eids.map(id => j.docs.find(d => d.events.includes(id))?.doc || null))""", [D1, D2, D3])
+        kind0 = js(f"byId.get({D1}).doc?.kind ?? null")
+        open_appeal_from_claim(pg, C1)
+        pg.click("#recDocAttach")
+        pg.wait_for_selector("dialog.rec-pick-dlg[open] #docPickHere", timeout=5000)
+        pg.fill("#docPickQ", "Appeal letter 1673")
+        pg.click("#docPickR label.rec-pick-row >> nth=0")
+        pg.click("#docPickGo")
+        pg.wait_for_function("document.querySelectorAll('#recDocs li').length === 1", timeout=10000)
+        listed = js("[...document.querySelectorAll('#recDocs li .link-open')].map(b => b.textContent)")
+        pg.click("#recDocs li .link-open")
+        pg.wait_for_function(f"state.selEv === {D1} && !!document.querySelector('#docLinks ul') && !!document.querySelector('#docCat')", timeout=10000)
+        got = js("""() => ({kind: [...document.querySelectorAll('#docCat dl.kv dt')].find(d => d.textContent === 'Kind')?.nextElementSibling.textContent,
+            links: [...document.querySelectorAll('#docLinks li')].map(li => li.querySelector('.link-open, .link-t')?.textContent)})""")
+        check("…the appeal's Attach a document links a letter of no Kind: listed under the appeal's Documents as an Appeal; the letter's Details say "
+              "Kind Appeal, and its Linked records “Appeal: First appeal of Lakeside Clinic (fictional) · Decided · <the claim's day>”",
+              all(docs) and kind0 in (None, "other") and listed == [f"Appeal letter 1673 (fictional) · Appeal · {day(D(-20))}"] and got["kind"] == "Appeal"
+              and f"Appeal: First appeal of {PROV} · Decided · {day(D(-25))}" in got["links"], [docs, kind0, listed, got])
+        pg.locator("#docLinks li .link-open", has_text="Appeal: First appeal").click()
+        pg.wait_for_function(f"document.getElementById('dtitle').textContent === 'First appeal of {PROV}' && !!document.querySelector('#dbody .apl-hint')", timeout=10000)
+        check("…and that link opens the appeal's drawer", js("document.getElementById('dtitle').textContent") == f"First appeal of {PROV}")
+
+        # ---- 11. letters of Kind Appeal with no appeal: said, with Link to an appeal…; an appeal chosen, Linked with Undo; a claim chosen,
+        # Appeal this claim, its Save linking the new appeal to the letter
+        put = [pg.request.put(base + f"/api/profiles/1/documents/{d}/details", headers={"X-Sanguity": "1", "Content-Type": "application/json"},
+                              data=jsonA.dumps({"kind": "appeal"})).status for d in docs[1:]]
+        booted(pg)
+
+        def open_doc(p, eid):
+            p.evaluate(f"openEvent(byId.get({eid}))")
+            p.wait_for_function(f"state.selEv === {eid} && !!document.querySelector('#docLinks') && !document.querySelector('#docLinks')?.textContent.includes('Loading')", timeout=10000)
+        DOCS_LINKS = "() => [...document.querySelectorAll('#docLinks > p.hint')].map(p => p.textContent).concat([...document.querySelectorAll('#docLinks button')].map(b => b.textContent.trim() || '[' + (b.getAttribute('aria-label') || b.className) + ']'))"
+        open_doc(pg, D2)
+        before = js(DOCS_LINKS)
+        pg.click("#docAplAdd")
+        pg.wait_for_selector("dialog.rec-pick-dlg[open] #aplPickHere", timeout=5000)
+        dlg = js("""(d => [d.querySelector('h2').textContent, document.activeElement.id, [...d.querySelectorAll('.rec-pick-how label')].map(l => l.textContent),
+            d.querySelector('label[for=aplPickQ]').textContent, [...d.querySelectorAll('#aplPickR .rec-pick-t')].map(t => t.textContent),
+            d.querySelector('#aplPickGo').textContent])(document.querySelector('dialog.rec-pick-dlg'))""")
+        serious, _ = axe_check(pg, "Link to an appeal's dialog (#1673)")
+        pg.fill("#aplPickQ", "nothing like this 1673")
+        none = [js("document.getElementById('aplPickR').textContent")]
+        pg.click("#aplPickNew")
+        none.append(js("document.getElementById('aplPickR').textContent"))
+        claims_way = [js("document.querySelector('label[for=aplPickQ]').textContent")]
+        serious += axe_check(pg, "Link to an appeal's dialog, a new appeal's claims (#1673)")[0]
+        pg.click("#aplPickHere")
+        pg.fill("#aplPickQ", "First appeal")
+        pg.click("#aplPickR label.rec-pick-row >> nth=0")
+        pg.click("#aplPickGo")
+        pg.wait_for_function("[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent === 'Linked.')", timeout=10000)
+        pg.wait_for_function("!document.getElementById('docAplAdd')", timeout=10000)
+        linked = [js("[...document.querySelectorAll('#docLinks li .link-open')].map(b => b.textContent)"), focus_id()]
+        pg.locator("#sgToasts .sg-toast", has_text="Linked.").last.locator(".sg-toast-acts button").click()
+        pg.wait_for_function("!!document.getElementById('docAplAdd')", timeout=10000)
+        pg.wait_for_timeout(200)
+        undone = [js(DOCS_LINKS), focus_id()]
+        check("…a letter set to Kind Appeal with no appeal says “Not linked to an appeal yet”, with Link to an appeal…: its dialog “Link to an appeal”, "
+              "focus on “An appeal already here”, then “New appeal for a claim”, the search “Search appeals” (“Search claims” for a new one), "
+              "“No appeals match.” and “No claims match.” for nothing, its action Choose; an appeal chosen: “Linked.”, listed, focus on Link a record; "
+              "Undo: not linked again, focus on Link to an appeal…",
+              put == [200, 200] and before[:1] == ["Not linked to an appeal yet"] and "Link to an appeal…" in before
+              and dlg[:4] == ["Link to an appeal", "aplPickHere", ["An appeal already here", "New appeal for a claim"], "Search appeals"]
+              and dlg[4][:2] == [f"First appeal of {PROV}", f"External review of {PROV}"] and dlg[5] == "Choose"
+              and "No appeals match." in none[0] and "No claims match." in none[1] and claims_way == ["Search claims"]
+              and any(x.startswith(f"Appeal: First appeal of {PROV} · Decided") for x in linked[0]) and linked[1] == "docLinkAdd"
+              and undone[0][:1] == ["Not linked to an appeal yet"] and undone[1] == "docAplAdd", [put, before, dlg, none, claims_way, linked, undone])
+        check("…axe finds nothing serious in the dialog", not serious, serious)
+        open_doc(pg, D3)
+        pg.click("#docAplAdd")
+        pg.wait_for_selector("dialog.rec-pick-dlg[open] #aplPickNew", timeout=5000)
+        pg.click("#aplPickNew")
+        pg.fill("#aplPickQ", "Scan 1673")
+        pg.click("#aplPickR label.rec-pick-row >> nth=0")
+        pg.click("#aplPickGo")
+        form_open("Appeal this claim")
+        sub = js("document.getElementById('dsub').textContent")
+        save()
+        pg.wait_for_function(f"state.selEv === {D3} && [...document.querySelectorAll('#docLinks li .link-open')].some(b => b.textContent.startsWith('Appeal: '))", timeout=10000)
+        got = [js("[...document.querySelectorAll('#docLinks li .link-open')].map(b => b.textContent)"), js("!!document.getElementById('docAplAdd')"),
+               js(f"aplOf({C2}).map(a => a.level)")]
+        check("…on another, a claim chosen for a new appeal opens “Appeal this claim” for it; its Save adds the appeal linked to the letter, back on "
+              "the letter's drawer", sub.startswith("Appeal of Harbor Imaging (fictional) · ")
+              and f"Appeal: First appeal of Harbor Imaging (fictional) · Drafting · {day(D(-30))}" in got[0] and got[1] is False and got[2] == ["internal"],
+              [sub, got])
+
+        # ---- 12. Remove this appeal: “Removed the appeal.” with Undo; Undo brings it back, its drawer open, its letter still linked
+        open_appeal_from_claim(pg, C1)
+        act("Change…")
+        form_open("Change the appeal")
         pg.click(f"{FORM} button:text-is('Remove this appeal')")
         pg.wait_for_function("[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent === 'Removed the appeal.')", timeout=10000)
-        gone = [js("drawer.classList.contains('open')"), js("(DATA.appeals || []).length"),
+        gone = [js("drawer.classList.contains('open')"), js(f"aplOf({C1}).length"),
                 js("[...document.querySelectorAll('#sgToasts .sg-toast')].find(t => t.textContent.includes('Removed the appeal.'))?.querySelector('.sg-toast-acts button')?.textContent")]
         pg.locator("#sgToasts .sg-toast", has_text="Removed the appeal.").locator(".sg-toast-acts button").click()
         pg.wait_for_function("!!document.querySelector('#dbody .apl-hint') && (document.getElementById('sgStatus')?.textContent || '').includes('The appeal is back.')", timeout=10000)
-        back = [js("document.getElementById('dtitle').textContent"), js("document.querySelector('#dbody dl.facts dd')?.textContent"), js("(DATA.appeals || []).length")]
+        pg.wait_for_function("document.querySelectorAll('#recDocs li').length > 0", timeout=10000)
+        back = [js("document.getElementById('dtitle').textContent"), js("document.querySelector('#dbody dl.facts dd')?.textContent"),
+                js(f"aplOf({C1}).length"), js("[...document.querySelectorAll('#recDocs li .link-open')].map(b => b.textContent)")]
         check("…Change…'s Remove this appeal: the drawer closed, the appeal gone, “Removed the appeal.” with Undo; Undo: “The appeal is back.”, "
-              "its drawer open as it was", gone == [False, 1, "Undo"] and back == [f"First appeal of {PROV}", f"Decided {day(D(-2))} · Upheld (the denial stands)", 2],
+              "its drawer open as it was, its letter still under its Documents", gone == [False, 1, "Undo"]
+              and back == [f"First appeal of {PROV}", f"Decided {day(D(-2))} · Upheld (the denial stands)", 2, [f"Appeal letter 1673 (fictional) · Appeal · {day(D(-20))}"]],
               [gone, back])
 
         # ---- 13. a viewer: the section and the appeal's drawer, read only
@@ -4853,9 +4947,14 @@ def appeals_check(browser, base, cookies, check):
         open_appeal_from_claim(vp, C1, 1)
         vacts = vp.evaluate(APL_BTNS_JS, "#dbody")
         serious += axe_check(vp, "a viewer's appeal drawer (#1673)")[0]
-        check("…a viewer sees the claim's Appeals with no Appeal this claim…, and an appeal's drawer with Open the claim and no Change…, "
-              "Next level… or Attach a document", vsect and len(vsect["items"]) == 2 and "Appeal this claim…" not in vgo
-              and "Open the claim" in vacts and not {"Change…", "Next level…", "Attach a document", "Remove this appeal"} & set(vacts), [vsect, vgo, vacts])
+        open_doc(vp, D2)
+        vdoc = vp.evaluate(DOCS_LINKS)
+        serious += axe_check(vp, "a viewer's letter of Kind Appeal (#1673)")[0]
+        check("…a viewer sees the claim's Appeals with no Appeal this claim…, an appeal's drawer with Open the claim and no Change…, Next level… "
+              "or Attach a document, and a letter of Kind Appeal not linked to one with no Link to an appeal…",
+              vsect and len(vsect["items"]) == 2 and "Appeal this claim…" not in vgo and "Open the claim" in vacts
+              and not {"Change…", "Next level…", "Attach a document", "Remove this appeal"} & set(vacts)
+              and vdoc[:1] == ["Not linked to an appeal yet"] and "Link to an appeal…" not in vdoc, [vsect, vgo, vacts, vdoc])
         check("…axe finds nothing serious in a viewer's drawers", not serious, serious)
 
         # ---- 14. 320 px: nothing past the drawers; a touch screen: their buttons and the form's controls 44 px high

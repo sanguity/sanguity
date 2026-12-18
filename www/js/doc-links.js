@@ -24,9 +24,15 @@ let docLinksNext = null;   // (docLinkSend) the list as the answer leaves it, pu
 let docLinkBusy = false;   // one change at a time
 // the records put in place by a change of links: documents.js forgets its list on any records change (registered
 // before this), so the list the answer gave is set again here, before the tab is drawn (app.js, registered after)
-storeOn(["events"], () => { if (docLinksNext && docLinksNext.pid === PROFILE?.id) docList = docLinksNext; });
+// (#1673) the document changed with its Kind as the records now say it: a link to an appeal makes one of no Kind, or
+// Other, an Appeal (doccat.link), which the list kept from before the change doesn't know
+const docLinkKind = d => { const k = byId.get(d.events?.[0])?.doc?.kind; return k && k !== d.kind ? {...d, kind: k} : d; };
+storeOn(["events"], () => {
+  if (docLinksNext && docLinksNext.pid === PROFILE?.id) docList = {...docLinksNext, docs: docLinksNext.docs.map(d => d.doc === docLinksNext.doc ? docLinkKind(d) : d)};
+});
 
-const LINK_KINDS = {followup: "Follow-up", request: "Records request", journal: "Journal entry", med: "Medication", bill: "Bill", plan: "Plan year"};
+const LINK_KINDS = {followup: "Follow-up", request: "Records request", journal: "Journal entry", med: "Medication", bill: "Bill", plan: "Plan year",
+  appeal: "Appeal"};
 const linkSame = (a, b) => !!a && !!b && a.type === b.type && a.id === b.id;
 
 /* a link, or a record reference {type, id}, as the page shows it: {type, id, title, ts, who, k, kind, open()}, or
@@ -56,6 +62,11 @@ function linkRec(x) {
     if (!m) return null;
     const ts = m.spans.length ? Math.min(...m.spans.map(s => s.ts)) : NaN;
     return rec(m.name, ts, "med", LINK_KINDS.med, () => openMedication(m), m.own.prescriber || "");
+  }
+  if (type === "appeal") {   // (#1673) an appeal of a claim: its own drawer (appeals.js), dated by its claim
+    const a = typeof aplById === "function" ? aplById(id) : null, c = a && a.claim != null ? byId.get(a.claim) : null;
+    return a ? rec(`Appeal: ${aplTitle(a)} · ${APL_STATUS[a.status]}`, c ? c.ts : dayTs(a.filed || a.denied || zToday()), "claim",
+      LINK_KINDS.appeal, () => openAppeal(id), aplProvider(a.claim)) : null;
   }
   const oop = DATA.oop || {};
   if (type === "bill") {
@@ -144,7 +155,7 @@ async function docLinkSend(doc, method, {rec, h, pid = PROFILE?.id} = {}, reopen
     if (!r.ok) { say(typeof j.detail === "string" ? j.detail : `Couldn't change the link (${r.status}).`); return null; }
     if (PROFILE?.id !== pid) return j;   // another profile shown since: its records aren't these
     if (!j.records) { location.reload(); return null; }
-    docLinksNext = was?.pid === pid && was.docs ? {pid, docs: was.docs.map(d => d.doc === doc ? {...d, links: Array.isArray(j.links) ? j.links : []} : d)} : null;
+    docLinksNext = was?.pid === pid && was.docs ? {pid, doc, docs: was.docs.map(d => d.doc === doc ? {...d, links: Array.isArray(j.links) ? j.links : []} : d)} : null;
     const on = () => drawer.classList.contains("open") && (reopen.again || state.selEv === reopen.event);
     const here = reopen && on() && at === drawerNow();
     try { storeRecords(j.records); } finally { docLinksNext = null; }
@@ -181,6 +192,7 @@ function linkCandidates() {
   for (const m of MEDS) if (m.own && Number.isInteger(m.own.id)) add("med", m.own.id);
   for (const b of DATA?.oop?.bills || []) add("bill", b.id);
   for (const p of DATA?.oop?.plans || []) add("plan", p.id);
+  for (const a of DATA?.appeals || []) add("appeal", a.id);   // (#1673)
   return out;
 }
 
@@ -394,6 +406,24 @@ function docLinksPart(e, d) {
       own ? el("span", {class: "link-here", text: "This record"}) : null, un);
   });
   sect.append(rows.length ? el("ul", {"aria-labelledby": "docLinksHead"}, ...rows) : el("p", {class: "hint", text: "Not linked to any record"}));
+  if (e.doc?.kind === "appeal" && !links.some(x => x.type === "appeal" && !x.gone)) {   // (#1673) an Appeal with no appeal yet: said, and Link to an appeal…
+    sect.append(el("p", {class: "hint", text: "Not linked to an appeal yet"}));
+    if (edit) sect.append(el("div", {class: "btns"}, el("button", {class: "btn small needs-server", type: "button", id: "docAplAdd",
+      "aria-haspopup": "dialog", text: "Link to an appeal…", onclick: async ev => {
+        const b = ev.currentTarget;
+        if (b.getAttribute("aria-disabled") === "true") return;
+        const at = drawerNow(), got = await aplPicker({doc});
+        if (!got || at !== drawerNow() || !b.isConnected) return;
+        if (got.claim != null) return aplForm(null, {claim: got.claim, doc, back: e.id});   // a new appeal of that claim, linked as it's saved
+        b.setAttribute("aria-disabled", "true");
+        const pidNow = PROFILE.id;   // (taken before the send: the Undo goes to this profile, whichever is shown by then)
+        const r = await docLinkSend(doc, "POST", {rec: got}, reopen(() => document.getElementById("docLinkAdd")));
+        if (b.isConnected) b.removeAttribute("aria-disabled");
+        if (!r) return;
+        const h = (r.links || []).find(x => linkSame(x, got))?.h;
+        toast("Linked.", h ? {action: "Undo", onAction: () => docLinkSend(doc, "DELETE", {h, pid: pidNow}, reopen(() => document.getElementById("docAplAdd")))} : undefined);
+      }})));
+  }
   if (add) {
     add.onclick = async () => {
       if (add.getAttribute("aria-disabled") === "true") return;
