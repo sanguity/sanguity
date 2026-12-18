@@ -914,7 +914,15 @@ class Jobs(unittest.TestCase):
         self.assertEqual((j["choice"]["read"], j["choice"]["kept"], j["counts"]["payments"], j["choice"]["applied"]), (9, 4, 4, self.MINE))
         db = dbm.connect()
         try:
-            row = db.execute("SELECT actor, detail FROM activity WHERE profile_id=? AND action='import' ORDER BY id DESC LIMIT 1", (self.pid,)).fetchone()
+            # (flaky tests) the worker logs the reread just after its review commits (jobs._import): under load the poll
+            # above can see the review first, so the entry is waited for, then compared whole
+            end = time.time() + 20
+            while True:
+                row = db.execute("SELECT actor, detail FROM activity WHERE profile_id=? AND action='import' ORDER BY id DESC LIMIT 1", (self.pid,)).fetchone()
+                if (row and json.loads(crypto.dec(row["detail"])).get("job") == jid) or time.time() > end:
+                    break
+                time.sleep(0.05)
+            self.assertIsNotNone(row, "the reread's activity entry")
             self.assertEqual((row["actor"], json.loads(crypto.dec(row["detail"]))),
                              ("robin", {"action": "choose", "importer": "choosing-test", "job": jid, "read": 9, "kept": 4}))
             self.assertNotIn("costs.paymentChoices", settings.stored(db, "profile", self.pid), "a reread alone isn't remembered")
