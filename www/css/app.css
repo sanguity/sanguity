@@ -3403,7 +3403,7 @@ svg text.growth-pct{font-size:var(--fs-1)}
 .sets .pre-tiles .pre-new{margin-left:auto}
 .sets .pre-offer{margin:var(--sp-2) 0}
 .sets .pre-problems{position:relative;padding-bottom:var(--sp-1);border-bottom:1px solid var(--grid)}   /* (#1831) the problem list's group, first, set off from the groups below; positioned, so its rows' hidden ", " (.vh) is placed in the list's box */
-.sets .pre-problems .pre-why{display:block;font-size:var(--fs-2);line-height:1.35;color:var(--ink2)}   /* the problem it came from, under its name */
+.sets .pre-problems .pre-why{display:block;font-size:var(--fs-2);line-height:1.35;color:var(--ink2);overflow-wrap:anywhere}   /* the problem it came from, under its name, as the records word it (a long word wraps) */
 @media (max-width:640px),(pointer:coarse){ .sets .pre-sys label.check{min-height:44px} }   /* (#1831) each row in the picker a finger's target */
 
 /* ---- "What is this test?" links (#163): beside a lab on Labs (its chart and the list), the heatmap, the Overview's
