@@ -11382,9 +11382,9 @@ def explain_check(check, browser, base, cookies):
         page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
         # (#1520 slice 4) the shipped file has an entry for every demo lab; from here AST's is hidden in the page, so a lab
         # with a page and no entry is still listed, opened and followed below (EXPLAIN_HIDE)
-        every = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.n >= 1 && !explainLab(s.name)).map(s => s.name)")   # (vitals: slice 6)
+        every = js("SERIES.filter(s => !s.watch && s.n >= 1 && !explainLab(s.name)).map(s => s.name)")
         hid = js(EXPLAIN_HIDE, "1920-8")
-        check("Explanations (#1520): every lab in the demo has an entry (its vital signs aside)", every == [] and hid, [every, hid])
+        check("Explanations (#1520): every lab in the demo has an entry, and each vital sign", every == [] and hid, [every, hid])
         page.click("#labsView button[data-view=chart]")
         js("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
         page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"Hemoglobin\"]')", timeout=10000)
@@ -11393,9 +11393,9 @@ def explain_check(check, browser, base, cookies):
           return [r.querySelector('input').dataset.lab, !t ? null : t.tagName === 'BUTTON' ? ['button', t.getAttribute('aria-label')] : ['a', t.getAttribute('href')]]; })""")
         want = js("""SERIES.filter(s => !s.watch && s.n >= 1).map(s => [s.name, explainLab(s.name) ? ['button', `What is ${nice(s.name)}?`]
           : testPage(s.name) ? ['a', testPage(s.name).url] : null])""")
-        bp = js("!!document.querySelector('#s_Blood_pressure__systolic') && !document.querySelector('label[for=s_Blood_pressure__systolic] .test-page')")
+        bp = js("document.querySelector('label[for=s_Blood_pressure__systolic] button.test-page')?.getAttribute('aria-label') === explainName('Blood pressure, systolic')")
         buttons = [n for n, t in rows if t and t[0] == "button"]
-        check("Explanations (#1520): Labs' list has a ? button named “What is <lab>?” for each lab with an entry, a link for one with a page alone, none for the rest",
+        check("Explanations (#1520): Labs' list has a ? button named “What is <lab>?” for each lab with an entry, a link for one with a page alone, and a vital sign has one too",
               sorted(rows, key=str) == sorted(want, key=str) and len(buttons) >= 5 and any(t and t[0] == "a" for _, t in rows) and bp,
               [buttons, len(rows), bp, [r for r in rows if r not in want][:4]])
 
@@ -36677,7 +36677,7 @@ def main():
 
             # ---- "What is this test?" (#163): beside a lab on Labs (its chart's header and the list), the heatmap (a ? in
             # the grid, clicked; a link in its table), the Overview's tiles and the drawer's results, a link to the lab's
-            # plain-language page from lab-test-pages.json, and none where it has no page (the vital signs). Each is the
+            # plain-language page from lab-test-pages.json, and none where it has neither. Each is the
             # page's own address and nothing else, opens a new tab with no referrer and says so, and following one changes
             # nothing on the page; nothing is fetched from that host (main() fails on a request to another one)
             with open(os.path.join(ROOT, "lab-test-pages.json"), encoding="utf-8") as f:
@@ -36709,7 +36709,7 @@ def main():
             check("What is this test? (#163): the Labs list has a ? beside each lab with a page, none beside the rest",
                   sorted(rows_tp) == sorted(want_tp) and sum(1 for _, u in rows_tp if u) >= 11
                   and dict(rows_tp).get("s_Hemoglobin") == "button" and dict(rows_tp).get("s_AST", "").startswith("https://medlineplus.gov/")
-                  and dict(rows_tp).get("s_Blood_pressure__systolic", "x") is None, [rows_tp, want_tp])
+                  and dict(rows_tp).get("s_Blood_pressure__systolic", "x") == "button", [rows_tp, want_tp])
             hd_tp = js("[...document.querySelectorAll('#charts .chart .hd')].map(h => [h.querySelector('.name').textContent, (h.querySelector('.test-page') || {}).textContent || null])")   # its ↗ an icon (#257)
             check("…each chart's header says “What is this test?” where its lab has a page or an explanation",
                   hd_tp and all(t == "What is this test?" for _, t in hd_tp if t) and sum(1 for _, t in hd_tp if t) == js(

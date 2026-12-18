@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, db as dbm, explanations, lab_keys, lab_pages, main, presets, profiles as prof, units as units_mod   # noqa: E402
-from server.importers import common   # noqa: E402
+from server.importers import carespace, common   # noqa: E402
 import netguard   # noqa: E402
 import logging   # noqa: E402
 
@@ -454,7 +454,7 @@ class File(unittest.TestCase):
         for s in ("Hemoglobin", "HGB", "hemoglobin"):
             self.assertEqual(explained(s), h, s)
         self.assertEqual(explained("Platelets"), explained("", "777-3"), "a display name's spelling")
-        self.assertIsNone(explained("Blood pressure, systolic", "8480-6"))
+        self.assertIsNone(explained("Glucose (UA)", "2350-7"))   # a valid code with no entry finds none
 
     def test_index_of_panels_units_and_terms(self):   # the fictional GOOD file, through a copy on disk
         with tempfile.TemporaryDirectory() as t:
@@ -564,6 +564,21 @@ class Coverage(unittest.TestCase):
         none = {k for k in nz if explained("", k) is None}
         self.assertEqual(none, set(NO_EXPLANATION) & nz)
         self.assertEqual(len(nz) - len(none), 44)
+
+    def test_clinic_vitals_are_complete(self):   # (#1520 slice 6) each vital sign a visit records has an entry, found by
+        # its code, and by the series name every importer gives it (common.VITALS) for a source with no code (CareSpace)
+        self.assertEqual(len(common.VITALS), 12)
+        found = {}
+        for code, (name, _unit) in common.VITALS.items():
+            with self.subTest(code=code):
+                self.assertIsNotNone(explained("", code))
+                self.assertEqual(explained(name), explained("", code), name)
+                found.setdefault(name, set()).add(explained("", code))
+        self.assertEqual(len(found), 9)
+        self.assertTrue(all(len(v) == 1 for v in found.values()), "a vital's codes share its entry")
+        self.assertLessEqual({v[1] for v in carespace.VITALS} - {"Weight"}, set(found))   # weight is no series
+        akas = [e["aka"] for e in explanations.load()["labs"] if "aka" in e]
+        self.assertEqual(sorted(a for x in akas for a in x), sorted(found), "aka is for the vitals' names alone")
 
     def test_slice_6s_other_codes_find_their_labs_entry(self):   # (#1520 slice 6, #1951) by the other code alone
         for other, key in OTHER_CODES_6.items():
