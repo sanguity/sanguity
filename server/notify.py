@@ -54,7 +54,7 @@ one, and connected to at the address checked (never looked up again).
 import hashlib, json, logging, os, secrets, threading, time, urllib.parse
 from datetime import datetime, timedelta, time as Time
 
-from . import activity, config, crypto, db as dbm, net, outside, settings
+from . import activity, config, crypto, db as dbm, net, outside, settings, updater
 
 log = logging.getLogger("sanguity.notify")
 
@@ -561,6 +561,7 @@ def stop(timeout=5):
     _thread = None
 
 
+@updater.pauses("notifications")   # (F7, #1598) none while an update's freeze is on: a dose due meanwhile may be missed
 def tick():
     db = dbm.connect()
     try:

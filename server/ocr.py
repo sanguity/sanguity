@@ -43,7 +43,7 @@ English. Each run gets a folder of its own in the temporary folder with links to
 """
 import base64, contextlib, json, logging, os, re, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.parse
 
-from . import config, crypto, db as dbm, doc_sha, docrules, net, ocr_lines, records, settings
+from . import config, crypto, db as dbm, doc_sha, docrules, net, ocr_lines, records, settings, updater
 
 log = logging.getLogger("sanguity.ocr")
 
@@ -639,12 +639,14 @@ def wake():
     _wake.set()
 
 
+@updater.pauses("reading a document's text", skipped=TICK)
 def _turn(db):
     """One turn of the thread: the next document read, when Tesseract is here; then, on every install, Tesseract or
     not, one older document's keyed hash worked out (doc_sha.step, documents 2, #1400), then the document rules and
     suggestions due (docrules.step, documents 4, #1402), 1.0 while more are due. Returns how long to wait before the
     next turn: 0 when a document was read, 1.0 when only a hash was (a document a second) or more rules are due, TICK
-    when neither. A hash or a rules' run that fails is logged and never changes the reading's wait."""
+    when neither. A hash or a rules' run that fails is logged and never changes the reading's wait. (F7, #1598) None of
+    these while an update's freeze is on: TICK."""
     read = step(db) if available() else False
     try:
         hashed = doc_sha.step(db)

@@ -21,7 +21,7 @@ it asks nobody; first-run setup marks the version it starts on as seen, so a fre
 """
 import json, re, threading, time
 
-from . import config, db as dbm, general, net, outside, settings
+from . import config, db as dbm, general, net, outside, settings, updater
 
 PURPOSE = "Update check"
 HOST = "api.github.com"
@@ -173,6 +173,8 @@ def seen(db):
 
 def maybe_check(db):
     """For an admin's /api/me: a check in the background when it's on and the last was EVERY ago or more."""
+    if updater.frozen() is not None:   # (F7, #1598) nobody asked; it waits for the update
+        return
     if not on() or dbm.now() - (_kept(db).get("checked") or 0) < EVERY:
         return
     with _lock:

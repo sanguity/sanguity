@@ -78,7 +78,7 @@ it when its preview is saved.
 import collections, contextlib, hashlib, io, json, logging, os, re, threading, urllib.parse
 
 from . import activity, config, connections as conns, crossmatch, crypto, db as dbm, importers as registry, jobs, labmap, medications
-from . import notify, outside, preview, profiles as prof, records, sandbox, smart, uploads
+from . import notify, outside, preview, profiles as prof, records, sandbox, smart, updater, uploads
 from .importers import common
 
 log = logging.getLogger("sanguity.sync")
@@ -124,9 +124,11 @@ def _loop():
         _wake.clear()
 
 
+@updater.pauses("a connected source's sync", skipped=0)
 def run_due(now=None):
     """Pull every connection that is due, oldest due first. Returns how many were pulled: none while connected sources
-    are off (#1096), when each stays due, to pull once they're on again."""
+    are off (#1096), when each stays due, to pull once they're on again; none while an update's freeze is on (F7,
+    #1598)."""
     from . import settings
     if not settings.connected_sources():
         return 0
