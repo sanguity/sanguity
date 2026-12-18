@@ -180,6 +180,14 @@ class Splice(Base):
         self.assertEqual(got, XML.replace('Description="old"', 'Description="S &gt; here"'))
         self.assertEqual(self.s.xml_get(got, ("xml-attr", "/data", "Description")), "S > here")
 
+    def test_a_tag_with_a_space_before_its_end(self):
+        """(review M3) <Overview > is the same element to an XML reader: it's set, and written as <Overview>."""
+        t = "<C>\n  <Overview >old</Overview >\n  <Icon>i</Icon>\n  <Screenshot >s</Screenshot>\n</C>\n"
+        got = self.s.xml_put(t, ("xml-text", "Overview"), "new")
+        self.assertEqual(got, t.replace("<Overview >old</Overview >", "<Overview>new</Overview>"))
+        got = self.s.xml_put(t, ("xml-list", "Screenshot", "Icon"), ["u"])
+        self.assertEqual(got, t.replace("<Screenshot >s</Screenshot>", "<Screenshot>u</Screenshot>"))
+
     def test_what_isnt_there_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nope"):
             self.s.yaml_put("a:\n  b: 1\n", ["nope", "b"], "x")
@@ -511,6 +519,33 @@ class Whole(Base):
         self.assertIn("line ", got[0])
         self.assertEqual(self.s.write(tmp), ([], got))
         self.assertEqual(read(tmp, CASAOS), broken)
+
+    def test_a_tag_with_a_space_is_written_back(self):
+        """(review M3) A hand edit that leaves a space in a start tag: the file is the same to a reader, and writing puts
+        it back in stores.py's own form, rather than saying the element isn't there."""
+        tmp = self.tree()
+        self.edit(tmp, UNRAID, lambda t: t.replace("<Overview>", "<Overview >").replace("<Screenshot>", "<Screenshot >", 1))
+        self.assertEqual(self.s.check(tmp), [])
+        self.assertEqual(self.s.write(tmp), ([UNRAID], []))
+        self.assertEqual(read(tmp, UNRAID), read(ROOT, UNRAID))
+
+    def test_a_key_given_twice_is_the_files_problem(self):
+        """(review M3) A YAML key given twice: a reader keeps the last, a splice would set the first. It's named as the
+        file's problem, and the file is left as it is, not blamed on stores.py."""
+        for file, change, said in (
+                (CASAOS, lambda t: t.replace("  tagline:\n", "  tagline:\n    en_US: Hand-written\n  tagline:\n", 1),
+                 f"{CASAOS}: x-casaos.tagline is there 2 times (keep one)"),
+                (TRUENAS + "questions.yaml", lambda t: t.replace("    label: Timezone\n", "    label: Timezone\n    label: Zone\n", 1),
+                 f"{TRUENAS}questions.yaml: questions[0].label is there 2 times (keep one)"),
+                (TRUENAS + "app.yaml", lambda t: t + "title: Hand-written\n", f"{TRUENAS}app.yaml: title is there 2 times (keep one)")):
+            with self.subTest(said):
+                tmp = self.tree()
+                self.edit(tmp, file, change)
+                before = read(tmp, file)
+                got = self.s.check(tmp)
+                self.assertEqual(got, [said])
+                self.assertEqual(self.s.write(tmp), ([], got))
+                self.assertEqual(read(tmp, file), before)
 
     def test_it_reaches_nothing_outside(self):
         """Nothing leaves the repo: stores.py imports only these (no network module), and nothing at run time."""

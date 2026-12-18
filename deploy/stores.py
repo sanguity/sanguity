@@ -257,14 +257,14 @@ def xml_put(text, where, value):
     kind = where[0]
     if kind == "xml-text":
         tag = where[1]
-        out, n = re.subn(rf"<{tag}\s*/>|<{tag}>.*?</{tag}>", lambda m: f"<{tag}>{escape(value)}</{tag}>", text, count=1,
-                         flags=re.S)
+        out, n = re.subn(rf"<{tag}\s*/>|<{tag}\s*>.*?</{tag}\s*>", lambda m: f"<{tag}>{escape(value)}</{tag}>", text,
+                         count=1, flags=re.S)
         if not n:
             raise ValueError(f"<{tag}> isn't there")
         return out
     if kind == "xml-list":
         tag, after = where[1], where[2]
-        text = re.sub(rf"^[ \t]*(?:<{tag}>.*?</{tag}>|<{tag}\s*/>)[ \t]*\n", "", text, flags=re.M)
+        text = re.sub(rf"^[ \t]*(?:<{tag}\s*>.*?</{tag}\s*>|<{tag}\s*/>)[ \t]*\n", "", text, flags=re.M)
         m = re.search(rf"^([ \t]*)<{after}\b.*\n", text, flags=re.M)
         if not m:
             raise ValueError(f"<{after}> isn't there")
@@ -589,14 +589,33 @@ def _why(e):
     return " ".join(str(e).split()) or type(e).__name__
 
 
+def _repeated_keys(node, path=""):
+    """Each key a YAML mapping in node has more than once, as "<path> is there <n> times (keep one)": a reader keeps the
+    last, and a splice would set the first."""
+    out = []
+    if isinstance(node, yaml.MappingNode):
+        keys = [k.value for k, _ in node.value if isinstance(k, yaml.ScalarNode)]
+        for k, n in collections.Counter(keys).items():
+            if n > 1:
+                out.append(f"{path + '.' if path else ''}{k} is there {n} times (keep one)")
+        for k, v in node.value:
+            out += _repeated_keys(v, f"{path + '.' if path else ''}{k.value if isinstance(k, yaml.ScalarNode) else '?'}")
+    elif isinstance(node, yaml.SequenceNode):
+        for i, item in enumerate(node.value):
+            out += _repeated_keys(item, f"{path}[{i}]")
+    return out
+
+
 def _unreadable(root, file):
-    """Why a store's file can't be read (it isn't there, or doesn't parse), or None."""
+    """Why a store's file can't be read and set (it isn't there, doesn't parse, or gives a YAML key twice), or None."""
     try:
         text = _read(root, file)
         if file.endswith(".xml"):
             ET.fromstring(text.encode())
         elif file.endswith((".yaml", ".yml")):
-            yaml.compose(text)
+            twice = _repeated_keys(yaml.compose(text))
+            if twice:
+                return f"{file}: " + "; ".join(twice)
     except OSError as e:
         return f"{file} can't be read: {e.strerror}"
     except (yaml.YAMLError, ET.ParseError) as e:
