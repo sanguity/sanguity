@@ -72,7 +72,11 @@ def explained(name, code=None):
 
 # lab keys (a code, else a lab-aliases.json name) with no entry and none planned, each with why: filled by the text
 # slices (3-6) as they meet them
-NO_EXPLANATION = {}
+# (slice 3) no MedlinePlus lab test page, NCI dictionary entry or CDC page describes these cells as a test or says why
+# they are counted (#1520, owner process 2026-12-12)
+_NO_SOURCE = "No MedlinePlus, NCI or CDC page describes this cell as a test or says why it is counted, so an entry would have no public-domain source."
+NO_EXPLANATION = {k: _NO_SOURCE for k in ("NRBC", "771-6", "53115-2", "71695-1", "740-1", "30433-7", "749-2", "30446-9",
+                                          "Promyelocytes Relative", "26523-1")}
 # lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it
 KNOWN_MISSING = {
     "10334-1",
@@ -127,7 +131,6 @@ KNOWN_MISSING = {
     "2502-3",
     "2532-0",
     "2571-8",
-    "26523-1",
     "2701-1",
     "2731-8",
     "2777-1",
@@ -148,8 +151,6 @@ KNOWN_MISSING = {
     "3024-7",
     "30341-2",
     "3040-3",
-    "30433-7",
-    "30446-9",
     "3051-0",
     "3053-6",
     "30567-2",
@@ -183,7 +184,6 @@ KNOWN_MISSING = {
     "48495-6",
     "5130-0",
     "5196-1",
-    "53115-2",
     "5385-0",
     "56888-1",
     "62292-8",
@@ -195,11 +195,7 @@ KNOWN_MISSING = {
     "6948-4",
     "6968-2",
     "6969-0",
-    "71695-1",
-    "740-1",
     "74661-0",
-    "749-2",
-    "771-6",
     "8098-6",
     "8099-4",
     "8123-2",
@@ -209,8 +205,6 @@ KNOWN_MISSING = {
     "CMV PCR",
     "CMV PCR (log)",
     "D-Dimer",
-    "NRBC",
-    "Promyelocytes Relative",
     "Squamous Epithelial Cells, UA",
 }
 KNOWN_MISSING_DEMO = {"AST", "Total Bilirubin", "Potassium, Blood", "Magnesium"}
@@ -636,6 +630,14 @@ class Coverage(unittest.TestCase):
     def test_coverage_of_the_demo(self):
         self.assertTrue(self.demo_labs)
         self.assertEqual({s["name"] for s in self.demo_labs if explained(s["name"], s.get("loinc")) is None}, KNOWN_MISSING_DEMO)
+
+    def test_the_blood_count_is_complete(self):   # (#1520 slice 3) each Blood count lab has an entry, or none planned and why
+        keys = [common.lab_defs()[n].get("loinc") or n for n in common._aliases_file()["panels"]["Blood count"]]
+        self.assertEqual(len(keys), 33)
+        none = {k for k in keys if explained(k if not presets.loinc_ok(k) else "", k if presets.loinc_ok(k) else None) is None}
+        self.assertEqual(none, set(NO_EXPLANATION) & set(keys))
+        self.assertEqual(set(keys) & KNOWN_MISSING, set(), "none of the panel waits for a later slice")
+        self.assertEqual(len(keys) - len(none), 23)
 
     def test_coverage_of_panels_and_units(self):
         panels = set(common._aliases_file()["panels"])
