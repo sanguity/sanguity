@@ -18984,6 +18984,92 @@ def settled_aside_1888_check(check, browser, base, cookies):
     return errs
 
 
+def lab_sheet_refusal_1383_check(check, browser, base, cookies):
+    """(#1383) a lab spreadsheet no importer reads, as the owner whose cookies are given, on a new profile of their own
+    (deleted after): a CSV with two of the three columns a lab spreadsheet needs is refused saying which it lacks and
+    which it has, and its card offers the template (the app's own file, downloaded as lab-results.csv) and Type records
+    in, which shows that group with focus on its title, and the issue form under Still stuck?; axe in light and dark,
+    320 px with 44 px links; a column name that looks like an address stays words; a picture alone keeps today's words
+    with none of this. Returns script errors."""
+    from server import jobs as jobs1383
+    from server.importers import csv_labs as csv1383
+    errs, name, pid = [], "Sam 1383 (fictional)", None
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errs.append(f"console error: {m.text}"))
+    js = page.evaluate
+
+    def up(fname, mime, body, until):
+        page.goto(base + f"/sources.html?profile={pid}#upload")
+        page.wait_for_selector("#importer", state="visible")
+        n = js("document.querySelectorAll('.import-job').length")
+        page.set_input_files("#pickFiles", files=[{"name": fname, "mimeType": mime, "buffer": body}])
+        page.wait_for_function(f"document.querySelectorAll('.import-job').length > {n}", timeout=20000)
+        page.wait_for_function(f"{last_card}.textContent.startsWith('Not imported.'){until}", timeout=30000)
+    sheet_words = ("Start from the template, with the columns Sanguity reads and two example rows to replace with your own, "
+                   "or type the results in: rows copied from a spreadsheet can be pasted there.")
+    try:
+        page.goto(base + "/sources.html")
+        page.wait_for_function("typeof api === 'function'", timeout=20000)
+        pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
+        up("lab 1383.csv", "text/csv", b"Date,Lab test,Number,Unit\n2025-03-14,Hemoglobin (fictional),14.2,g/dL\n",
+           f" && !!{last_card}.querySelector('.imp-sheet')")
+        said = js(f"{last_card}.querySelector('p').textContent")
+        check("Upload files (#1383): a CSV with two of the three columns is refused as a lab spreadsheet, saying it has no column for the result value and the columns it has, then what one needs",
+              said == "Not imported. lab 1383.csv has no column for the result value, so it can't be read as a lab spreadsheet. "
+                      "Columns found: Date, Lab test, Number, Unit. " + csv1383.NEEDS + " Nothing was saved.", said)
+        helps = js(f"""(c => [c.querySelector('.imp-sheet-words')?.textContent,
+            [...c.querySelectorAll('.imp-sheet a')].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('download')]),
+            c.querySelector('.imp-stuck')?.textContent,
+            (a => a && [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel')])(c.querySelector('.imp-stuck a'))])({last_card})""")
+        check("…under it: the words, Download the template (lab-results.csv) and Type records in, then Still stuck? with the issue form in a new tab (#1383)",
+              helps == [sheet_words,
+                        [["Download the template (lab-results.csv)", "api/import/templates/lab-results.csv", "lab-results.csv"],
+                         ["Type records in", f"sources.html?profile={pid}#manual", None]],
+                        "Still stuck? Open an issue on GitHub saying where the file came from, with its column names but no real names, dates or values.",
+                        [jobs1383.ISSUES, "_blank", "noopener noreferrer"]], helps)
+        got = js("fetch('api/import/templates/lab-results.csv', {cache: 'no-store'}).then(async r => [r.status, r.headers.get('content-disposition'), await r.text()])")
+        check("…the template is the app's own file, downloaded as lab-results.csv (#1383)",
+              got == [200, 'attachment; filename="lab-results.csv"', csv1383.TEMPLATE], got)
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"A refused lab spreadsheet (#1383), {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 320, "height": 800})
+        page.wait_for_timeout(250)
+        found += phone_fits(page, "A refused lab spreadsheet (#1383), 320 px")
+        tall = js(f"[...{last_card}.querySelectorAll('.imp-sheet a')].map(a => a.getBoundingClientRect().height)")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious on it in light and dark; it fits 320 px, where both links are at least 44 px high (#1383)",
+              not found and len(tall) == 2 and min(tall) >= 44, [found, tall])
+        page.locator(".import-job").last.locator(".imp-sheet a", has_text="Type records in").click()
+        page.wait_for_function("SgSources.group() === 'manual' && document.activeElement && document.activeElement.id === 'groupTitle'", timeout=10000)
+        there = js("[SgSources.group(), document.activeElement.id, document.activeElement.textContent]")
+        check("…Type records in shows that group, focus on its title (#1383)", there == ["manual", "groupTitle", "Type records in"], there)
+        up("url 1383.csv", "text/csv", b"When,https://example.invalid/x\n2025-03-14,1\n", f" && !!{last_card}.querySelector('.imp-sheet')")
+        plain = js(f"[{last_card}.querySelector('p').textContent.includes('Columns found: When, https://example.invalid/x.'), {last_card}.querySelectorAll('p a').length, {last_card}.querySelectorAll('.imp-stuck a').length]")
+        check("…a column name that looks like an address stays words in a lab spreadsheet's refusal: no link but the issue form's (#1383)", plain == [True, 1, 1], plain)
+        up("photo 1383.jpg", "image/jpeg", fixture1400("scan.jpg"), "")
+        pic = js(f"[{last_card}.textContent.includes(\"didn't recognise these files\"), !!{last_card}.querySelector('.imp-sheet'), !!{last_card}.querySelector('.imp-stuck')]")
+        check("…a picture alone keeps today's words, with no template, Type records in or Still stuck? (#1383)", pic == [True, False, False], pic)
+    except Exception as e:
+        check("a lab spreadsheet's refusal (#1383) ran", False, stopped(e))
+    finally:
+        if pid:
+            try:
+                page.goto(base + "/sources.html?profile=1")   # not on the profile being deleted: its own requests would 404 as it goes
+                page.wait_for_function("typeof api === 'function'", timeout=20000)
+                js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
+            except Exception as e:
+                check("…(#1383) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 def latest_trend_1737_check(check, browser, base, cookies):
     """(#1737) Labs → Latest, period the last 2 years: each row's sparkline is drawn over the 6 months up to its result
     (lab-ledger.js labLedgerCells with no from), so its name, read from the accessibility tree, says the trend over the 6
@@ -41306,6 +41392,9 @@ def main():
             # ---- (#1888) a settled card keeps its Add as documents offer when another group is shown
             errs1888 = settled_aside_1888_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a settled card's offer (#1888)", not errs1888, errs1888)
+            # ---- (#1383) a lab spreadsheet with other column names: what it lacks, the template, Type records in, Still stuck?
+            errs1383 = lab_sheet_refusal_1383_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in a lab spreadsheet's refusal (#1383)", not errs1383, errs1383)
 
         except Skip:   # #1029: a part this run leaves out
             pass

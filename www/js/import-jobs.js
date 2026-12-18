@@ -16,6 +16,7 @@
    Cancel, to the line saying how it went (#489). fresh(card) draws a review again, as the server reads it now (#490), keeping the choices made (#497).
    The PDFs and pictures an upload held that no importer reads (the job's aside) are offered as documents, with a
    button that adds them through POST …/documents/add, under a failed, cancelled or saved card's words (asideOffer, #1863, #1887).
+   A spreadsheet refused as lab results gets the template, Type records in and Still stuck? under its words (sheetHelp, #1383).
    Plain script: no inline code (the pages' CSP allows scripts from js/ only); from other files it needs util.js (el,
    icon, kindIcon, CAT_OF, keepDates, aboutWords for the ⓘ, #280, sayIn, announce, smoothly, sgLocalAt, sgAddedLine), dates.js and chartkit.js
    (ckStack, the review's split, #1307). */
@@ -25,6 +26,11 @@
                   parsing: "Reading the records…", reading: "Reading the scanned page…", saving: "Saving the records…"};
   const HOWTO = {"pdf-labs": "Experimental: check each value against the PDF before adding.",   // (#1122)
                  "scan-labs": "Read by text recognition: confirm or change each value against its picture below."};   // (#1672)
+  // (#1383) under a spreadsheet refused as lab results (a failed job read as "csv"): the template, Type records in, and
+  // the issue form under Still stuck? (the server's words said which columns it needs and which it lacks)
+  const ISSUES = "https://github.com/sanguity/sanguity/issues/new?template=portal-export.yml";   // jobs.ISSUES (tests/test_jobs.py pins it)
+  const SHEET_WORDS = "Start from the template, with the columns Sanguity reads and two example rows to replace with your own, or type the results in: rows copied from a spreadsheet can be pasted there.";
+  const STUCK_WORDS = " saying where the file came from, with its column names but no real names, dates or values.";
   const STEPS = {send: "Sending", unpack: "Unpacking", find: "Recognising", review: "Review", saved: "Saved"};
   const KIND = {visit: ["visit", "visits"], lab: ["lab draw", "lab draws"], imaging: ["imaging study", "imaging studies"],
                 procedure: ["procedure", "procedures"], study: ["report", "reports"], message: ["message", "messages"],
@@ -1111,12 +1117,34 @@
     toast("Undone: the import's records are gone from the profile.");
   }
 
+  /* (#1383) a lab spreadsheet refused: what to do instead. On Sources for the profile shown, Type records in shows its
+     group (this settled card goes with it, #283) and focus goes to its title, as the way back does; elsewhere (a drop's
+     dialog on another page) it's a link there */
+  function sheetHelp(pid) {
+    const typeIn = node("a", {class: "btn small", href: `sources.html?profile=${encodeURIComponent(pid)}#manual`, text: "Type records in"});
+    if (typeof SgSources !== "undefined" && SgSources.pid() === +pid) typeIn.addEventListener("click", ev => {
+      ev.preventDefault();
+      SgSources.show("manual");   // (pushed to the history, as a group's link is)
+      const h = document.querySelector("#groupTitle");
+      if (h) { h.tabIndex = -1; h.focus(); }
+    });
+    return [node("p", {class: "imp-sheet-words", text: SHEET_WORDS}),
+      node("div", {class: "row imp-sheet"},
+        node("a", {class: "btn small", href: "api/import/templates/lab-results.csv", download: "lab-results.csv", text: "Download the template (lab-results.csv)"}),
+        typeIn),
+      node("p", {class: "imp-stuck"}, "Still stuck? ",
+        node("a", {href: ISSUES, target: "_blank", rel: "noopener noreferrer", text: "Open an issue on GitHub"}), STUCK_WORDS)];
+  }
+
   function showFailed(card, text, pid = null, j = null) {   // pid, j: the job failed, offering what it set aside (#1863)
-    // the message is plain text; any address in it (the issues page) becomes a link, nothing else is markup
-    const parts = String(text || "The import failed; nothing was saved.").split(/(https:\/\/[^\s)]+[^\s).,])/);
+    // the message is plain text; any address in it (the issues page) becomes a link, nothing else is markup. (#1383) A
+    // lab spreadsheet's refusal quotes the file's own column names, so none of it is a link: its issue form is below
+    const sheet = j?.importer === "csv";
+    const plain = String(text || "The import failed; nothing was saved.");
+    const parts = sheet ? [plain] : plain.split(/(https:\/\/[^\s)]+[^\s).,])/);
     const said = node("p", {}, node("b", {text: "Not imported. "}),
       parts.map((p, i) => i % 2 ? node("a", {href: p, target: "_blank", rel: "noopener noreferrer", text: p}) : p));
-    card.replaceChildren(said);
+    card.replaceChildren(said, ...(sheet ? sheetHelp(pid) : []));
     const offer = asideOffer(pid, j?.aside, "over");
     if (offer) card.append(offer);
     result(card, said);

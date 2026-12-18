@@ -1524,6 +1524,11 @@ dialog.ins-desk:not([open]){display:none}
 .import-job .imp-aside{display:grid;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid var(--grid);border-radius:var(--r-lg)}
 .import-job .imp-aside p{margin:0;overflow-wrap:anywhere}
 .import-job .imp-aside .btn{justify-self:start}
+/* (#1383) a lab spreadsheet refused: the template and Type records in, then Still stuck? */
+.import-job :is(.imp-sheet-words,.imp-stuck){margin:var(--sp-3) 0 0;overflow-wrap:anywhere}
+.import-job .imp-sheet{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2)}   /* (as .acct .row, which a drop's dialog on another page isn't in) */
+.import-job .imp-sheet .btn{max-width:100%}
+.import-job .imp-stuck{font-size:var(--fs-3);color:var(--ink2)}
 /* (#1164) a payments file chosen from: lists to tick, a flag, payee word chips; stacked, wrapping, nothing wider than 320 px */
 .imp-choose{display:flex;flex-direction:column;gap:var(--sp-3);min-width:0}
 .imp-choose-lead,.imp-choose .hint{margin:0}

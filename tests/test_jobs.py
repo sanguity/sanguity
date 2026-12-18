@@ -320,6 +320,10 @@ class Jobs(unittest.TestCase):
                                               "photo.jpg": b"\xff\xd8not records"})))   # not spreadsheets alone
         self.assertEqual((j["state"], j["importer"], j["message"]), ("failed", None, jobs.no_match_message() + " Nothing was saved."))
 
+    def test_the_page_names_the_same_issue_form(self):   # #1383: Still stuck?'s link under a refused lab spreadsheet
+        with open(os.path.join(ROOT, "www", "js", "import-jobs.js"), encoding="utf-8") as f:
+            self.assertIn(f'const ISSUES = "{jobs.ISSUES}";', f.read())
+
     def test_failures_leave_nothing_behind(self):
         cases = {"raises in parse": ({"boom.txt": "x"}, None),
                  "check() refuses it": ({"badshape.txt": "x"}, None),
