@@ -288,7 +288,8 @@ landing alongside.) **cost_plans** (schema version 51, #1127) and **cost_bills**
 dates and amounts; a bill's date of service, provider, amount, due date and the claim and file it's lined up with) is
 encrypted, who typed or changed it and when plain, as `med_entries`'. **claim_appeals** (schema version 75, #1673,
 `server/appeals.py`) holds a profile's appeals of its claims, one row a level: the body (the claim's key, the rule,
-level, status, care, dates, amount in question, the plan's reference and the person's note) is encrypted; who added or
+level, status, care, dates, amount in question, the plan's reference, the person's note, and who chose to show its
+words in their own calendar feed, #1194) is encrypted; who added or
 changed it and when, plain. The records list them as `appeals`; a rebuild of the setup build or a re-key that
 moves a claim's key moves its appeals' with its corrections. **notify_topics** (schema version 54, #1130, `server/notify.py`) is each person's own topic on the
 install's notification server (random, encrypted), with `renewed` (schema version 63, #1558): when it was made new
