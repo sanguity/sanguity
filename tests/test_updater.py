@@ -163,6 +163,9 @@ def reset():
         finally:
             db.close()
     getattr(updater, "_work", {}).clear()
+    getattr(updater, "_started_once", set()).clear()
+    if hasattr(updater, "_pruned"):
+        updater._pruned[0] = 2 ** 40   # (pruned now: Finish.test_run_files_go_a_week_on asks for it)
     if os.path.lexists(box()) and (os.path.islink(box()) or not os.path.isdir(box())):
         os.remove(box())
     if os.path.isdir(box()):
@@ -1030,6 +1033,14 @@ class Cancel(unittest.TestCase):
         self.assertEqual((e.exception.status, str(e.exception)), (409, NOTHING))
         self.assertEqual(confirm.calls, 0, "the fresh check only after its own checks")
         self.assertFalse(os.path.exists(box("cancel.json")))
+        db.execute("DELETE FROM update_runs")
+        row(db, "preparing")
+        status(R, "failed", stage="Downloading", message="fictional pull failure")
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, confirm)
+        self.assertEqual((e.exception.status, str(e.exception)), (409, NOTHING))
+        self.assertEqual(db.execute("SELECT state FROM update_runs").fetchone()[0], "failed", "finished first, as it ended")
+        self.assertEqual(confirm.calls, 0)
 
 
 class Timeouts(unittest.TestCase):
@@ -1110,6 +1121,192 @@ class Timeouts(unittest.TestCase):
         self.assertTrue(updater.step(db, now=T + 5000))
         self.assertEqual(self.state()[0], "backing_up")
         self.assertEqual(updater.frozen()["run"], R)
+
+
+# ---------------------------------------------------------------- how a run ends: at start-up and on each poll
+
+HEALTH = "The app didn't answer its health check within 20 minutes."
+
+
+def at_version(v):
+    # weakened: the new (or old) image's version, as it sets it
+    return mock.patch.dict(os.environ, SANGUITY_IMAGE_VERSION=v)
+
+
+class Finish(unittest.TestCase):
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def frozen_run(self, state="backing_up", **kw):
+        from server import updater
+        r = row(self.db, state, backup="sanguity-backup-20261218-031500.tar.gz", **kw)
+        updater.freeze(self.db, R, "9.0.1")
+        updater._frozen = None   # as a new process finds it: in meta only
+        return r
+
+    def restart(self, version="9.0.0"):
+        from server import updater
+        with at_version(version):
+            updater.at_start(self.db)
+
+    def entries(self):
+        return [e for e in activity.for_accounts(self.db, limit=50) if e["action"].startswith("update.")]
+
+    def ended(self):
+        return tuple(self.db.execute("SELECT state, message FROM update_runs WHERE run=?", (R,)).fetchone())
+
+    def test_each_ending_at_start(self):
+        from server import updater
+        cases = [("done", {}, "9.0.1", ("done", None), "update.done",
+                  {"from": "9.0.0", "to": "9.0.1", "backup": "sanguity-backup-20261218-031500.tar.gz"}),
+                 ("rolled_back", {"message": HEALTH}, "9.0.0", ("rolled_back", HEALTH), "update.rollback",
+                  {"from": "9.0.0", "to": "9.0.1", "why": HEALTH}),
+                 ("failed", {"stage": "Downloading", "message": "x"}, "9.0.0", ("failed", "x"), "update.fail",
+                  {"from": "9.0.0", "to": "9.0.1", "stage": "Downloading", "why": "x"}),
+                 ("stuck", {}, "9.0.0", ("stuck", None), "update.stuck", {"from": "9.0.0", "to": "9.0.1"}),
+                 ("cancelled", {}, "9.0.0", ("cancelled", "The updater stopped the update."), "update.cancel",
+                  {"from": "9.0.0", "to": "9.0.1"})]
+        for state, kw, version, ended, action, detail in cases:
+            with self.subTest(state):
+                reset()
+                self.frozen_run()
+                status(R, state, **kw)
+                self.restart(version)
+                self.assertEqual(self.ended(), ended)
+                (e,) = self.entries()
+                self.assertEqual((e["action"], e["actor"], e["detail"]), (action, "updater", detail))
+                self.assertIsNone(updater.frozen())
+                self.assertIsNone(dbm.meta_get(self.db, "update.freeze"))
+                self.assertIsNotNone(self.db.execute("SELECT finished FROM update_runs").fetchone()[0])
+                self.restart(version)
+                self.assertEqual(len(self.entries()), 1, "a second start logs nothing new")
+
+    def test_done_on_the_wrong_version_fails(self):
+        from server import updater
+        self.frozen_run()
+        status(R, "done")
+        self.restart("9.0.0")
+        self.assertEqual(self.ended(), ("failed", "The updater said the update was done, but this server runs 9.0.0."))
+        self.assertIsNone(updater.frozen())
+        reset()
+        self.frozen_run("rolling_back")
+        status(R, "rolled_back")
+        self.restart("9.0.1")
+        self.assertEqual(self.ended(), ("failed", "The updater said it went back, but this server runs 9.0.1."))
+        (e,) = self.entries()
+        self.assertEqual((e["action"], e["detail"]["why"]), ("update.fail", "The updater said it went back, but this server runs 9.0.1."))
+
+    def test_started_json_when_its_own_version(self):
+        from server import updater
+        self.frozen_run()
+        status(R, "applying", stage="Starting the new version")
+        self.restart("9.0.0")
+        self.assertFalse(os.path.exists(box("started.json")), "the old version isn't the one starting")
+        self.restart("9.0.1")
+        self.assertEqual(read("started.json"), {"protocol": 1, "id": R, "version": "9.0.1", "schema": len(dbm.SCHEMA),
+                                                "at": mock.ANY})
+        self.assertEqual(updater._read(updater.STARTED)["version"], "9.0.1", "one the runner reads back")
+        self.assertEqual(tuple(self.db.execute("SELECT state, stage FROM update_runs").fetchone()),
+                         ("applying", "Starting the new version"))
+        self.assertEqual(updater.frozen()["run"], R, "frozen until the runner says how it ended")
+        os.remove(box("started.json"))
+        status(R, "rolling_back")
+        self.restart("9.0.0")
+        self.assertEqual(read("started.json")["version"], "9.0.0", "the old version started again")
+        self.assertEqual(self.db.execute("SELECT state FROM update_runs").fetchone()[0], "rolling_back")
+
+    def test_backing_up_at_start_fails_and_withdraws(self):
+        from server import updater
+        self.frozen_run()
+        status(R, "ready_for_backup")
+        handed = {"protocol": 1, "id": R, "name": "sanguity-backup-20261218-031500.tar.gz", "schema": len(dbm.SCHEMA),
+                  "ok": True, "at": dbm.now()}
+        put("backup.json", handed)
+        self.restart()
+        self.assertEqual(self.ended(), ("failed", "Sanguity restarted while it was backing up before the update. Nothing "
+                                                  "was changed."))
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertEqual(read("cancel.json")["id"], R)
+        self.assertIsNone(updater.frozen())
+        reset()
+        self.frozen_run()
+        status(R, "ready_for_backup")
+        put("taken.json", handed)
+        self.restart()
+        self.assertEqual(self.ended()[0], "applying", "the runner took it: it applies")
+        self.assertEqual(updater.frozen()["run"], R)
+
+    def test_a_stale_freeze_is_lifted(self):
+        from server import updater
+        dbm.meta_set(self.db, "update.freeze", json.dumps({"run": R2, "at": 1}))
+        row(self.db, "done")
+        self.restart()
+        self.assertIsNone(updater.frozen())
+        self.assertIsNone(dbm.meta_get(self.db, "update.freeze"))
+        dbm.meta_set(self.db, "update.freeze", "not JSON (fictional)")
+        self.restart()
+        self.assertIsNone(updater.frozen())
+        self.assertIsNone(dbm.meta_get(self.db, "update.freeze"))
+
+    def test_status_for_another_run_is_ignored(self):
+        self.frozen_run("applying")
+        status(R2, "done")
+        self.restart("9.0.1")
+        self.assertEqual(self.ended(), ("applying", None))
+        self.assertEqual(self.entries(), [])
+
+    def test_messages_are_cleaned(self):
+        self.frozen_run("rolling_back")
+        status(R, "rolled_back", message="Bad\nSECRET_KEY=fictional\n")
+        self.restart("9.0.0")
+        self.assertEqual(self.ended(), ("rolled_back", "Bad"))
+        self.assertEqual(self.entries()[0]["detail"]["why"], "Bad")
+
+    def test_run_files_go_a_week_on(self):
+        from server import updater
+        now = dbm.now()
+        row(self.db, "done", run=R2)
+        row(self.db, "applying")
+        doc = lambda run: {"protocol": 1, "id": run, "at": 1}
+        for name, run, days in (("request.json", R2, 8), ("cancel.json", R2, 6), ("started.json", R, 8)):
+            put(name, {**doc(run), **({"to": "9.0.1", "digest": A, "updater_digest": U} if name == "request.json" else {}),
+                       **({"version": "9.0.1", "schema": 1} if name == "started.json" else {})})
+            os.utime(box(name), (now - days * 86400, now - days * 86400))
+        heartbeat()
+        status(R2, "done")
+        for name in ("status.json", "heartbeat.json"):
+            os.utime(box(name), (now - 30 * 86400, now - 30 * 86400))
+        updater._pruned[0] = 0
+        updater.step(self.db, now=now)
+        self.assertEqual(sorted(os.listdir(box())), ["cancel.json", "heartbeat.json", "started.json", "status.json"],
+                         "a week on, an ended run's files go; the updater's own and the open run's stay")
+
+    def test_the_thread_starts_and_stops(self):
+        from server import updater
+        updater.start()
+        try:
+            self.assertIn("sanguity-updater", [t.name for t in threading.enumerate() if t.is_alive()])
+        finally:
+            updater.stop()
+        self.assertNotIn("sanguity-updater", [t.name for t in threading.enumerate() if t.is_alive()])
+
+    def test_the_lifespan_finishes_runs_after_backups_recover(self):
+        from server import updater
+        src = inspect.getsource(main.lifespan)
+        self.assertLess(src.index("backup_jobs.recover(db)"), src.index("updater.at_start(db)"))
+        # weakened: config.DEMO is the switch, read at call time
+        with mock.patch.object(config, "DEMO", False):
+            self.assertIn(updater, main.background_workers())
+        with mock.patch.object(config, "DEMO", True):
+            self.assertNotIn(updater, main.background_workers())
+            self.frozen_run()
+            status(R, "done")
+            updater.at_start(self.db)
+        self.assertIsNone(updater.frozen(), "in the demo nothing runs")
+        self.assertEqual(self.ended()[0], "backing_up")
 
 
 if __name__ == "__main__":

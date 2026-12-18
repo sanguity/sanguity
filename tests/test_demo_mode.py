@@ -701,8 +701,8 @@ class Workers(unittest.TestCase):
     def test_outside_demo_every_worker_as_before(self):
         with mock.patch.object(config, "DEMO", False):   # weakened: config.DEMO is the switch under test, read at call time so tests set it
             self.assertEqual([w.__name__ for w in main.background_workers()],
-                             ["server.jobs", "server.sync", "server.backup_jobs", "server.notify", "server.directory.update",
-                              "server.ocr"])
+                             ["server.jobs", "server.sync", "server.backup_jobs", "server.updater", "server.notify",   # (#1598) one-click update's watcher  # owner OK 2026-12-18
+                              "server.directory.update", "server.ocr"])
 
 
 class Limits(unittest.TestCase):

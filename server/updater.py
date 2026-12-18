@@ -566,17 +566,23 @@ def _fail(db, r, why, now, stage=None):
         _write(CANCEL, {"protocol": PROTOCOL, "id": run, "at": now})
     except OSError:
         log.warning("update %s: %s couldn't be written", run, CANCEL)
+    return _end(db, r, "failed", why, "update.fail", {"stage": stage or r["state"], "why": why}, now)
+
+
+def _end(db, r, state, message, action, detail, now, stage=None):
+    """The run ended as state, with message (and the updater's stage, when it gave one); action logged by the updater,
+    {from, to} and detail, once (only when this ended it); the freeze lifted. Returns whether this ended it."""
     with dbm.transaction(db):
-        changed = db.execute(f"UPDATE update_runs SET state='failed', message=?, finished=? WHERE id=? AND state IN "
-                             f"({', '.join('?' * len(OPEN))})", (why, now, r["id"], *OPEN)).rowcount
+        changed = db.execute(f"UPDATE update_runs SET state=?, message=?, stage=COALESCE(?, stage), finished=? WHERE id=? "
+                             f"AND state IN ({', '.join('?' * len(OPEN))})",
+                             (state, message, stage, now, r["id"], *OPEN)).rowcount
         if changed:
-            activity.log(db, "update.fail", None, None, {"from": r["from_version"], "to": r["to_version"],
-                                                         "stage": stage or r["state"], "why": why},
+            activity.log(db, action, None, None, {"from": r["from_version"], "to": r["to_version"], **detail},
                          actor=activity.UPDATER)
     if changed:
-        log.info("update %s: %s", run, "failed")
-    _lift(db, run)
-    _work.pop(run, None)
+        log.info("update %s: %s", r["run"], state)
+    _lift(db, r["run"])
+    _work.pop(r["run"], None)
     return bool(changed)
 
 
@@ -641,20 +647,30 @@ def step(db, now=None, starting=False):
     Returns whether a run is still open. One at a time (_steps): the thread, a page's poll, and the start."""
     with _steps:
         now = now or dbm.now()
+        if now - _pruned[0] >= PRUNE_EVERY:
+            _pruned[0] = now
+            _prune(db, now)
         r = _open(db)
         if r is None:
             if frozen() is not None:   # a freeze no open run owns (a restore, a row ended elsewhere)
                 thaw(db)
             return False
         st = _status_of(r)
+        if st and st["state"] in ENDINGS:
+            _finish(db, r, st, now)
+            return False
         if st and st["state"] in ("applying", "rolling_back"):
-            _forward(db, r, st["state"], clean(st.get("stage"), 200))
+            r = _forward(db, r, st["state"], clean(st.get("stage"), 200))
+            _started(r, st["state"], now)
             return True
         if r["state"] in ("applying", "rolling_back"):   # the runner owns the outcome now
             return True
         if _names(TAKEN, r["run"]):   # the runner took the backup: it applies
             _forward(db, r, "applying", None)
             return True
+        if starting and r["state"] == "backing_up":   # the backup this process made, or its check, cut short
+            _fail(db, r, RESTARTED, now)
+            return False
         if st and st["state"] == "preparing":
             r = _forward(db, r, "preparing", clean(st.get("stage"), 200))
         if st and st["state"] == "ready_for_backup" and r["state"] in ("requested", "preparing"):
@@ -760,6 +776,9 @@ def cancel(db, who, ip, confirm, now=None):
         if r is None:
             raise Refused(409, NOTHING_UNDER_WAY)
         st = _status_of(r)
+        if st and st["state"] in ENDINGS:   # it ended meanwhile: finished as it did
+            _finish(db, r, st, now)
+            raise Refused(409, NOTHING_UNDER_WAY)
         if st and st["state"] in ("applying", "rolling_back"):
             _forward(db, r, st["state"], clean(st.get("stage"), 200))
             raise Refused(409, TOO_LATE)
@@ -784,3 +803,142 @@ def cancel(db, who, ip, confirm, now=None):
         _lift(db, r["run"])
         _work.pop(r["run"], None)
     return run_state(db)
+
+
+# ---------------------------------------------------------------- how a run ends: at start-up and on each poll
+
+RESTARTED = "Sanguity restarted while it was backing up before the update. Nothing was changed."
+DONE_WRONG = "The updater said the update was done, but this server runs {version}."
+BACK_WRONG = "The updater said it went back, but this server runs {version}."
+UPDATER_STOPPED = "The updater stopped the update."
+RUN_FILES_DAYS = 7   # an ended run's files in the mailbox, deleted this long after they were written
+PRUNE_EVERY = 3600
+_pruned = [0]
+_started_once = set()   # (run, state) whose started.json this process wrote
+
+
+def _finish(db, r, st, now):
+    """The updater's last word on the open run r (status.json st): the row ended as it says, logged by the updater.
+    done only when this server runs the run's to, rolled_back only when it runs its from (R11): else failed, saying
+    so. The updater's words cleaned."""
+    state, running = st["state"], _running()
+    message, stage = clean(st.get("message"), 2000), clean(st.get("stage"), 200)
+    if state == "done" and running != r["to_version"]:
+        why = DONE_WRONG.format(version=running or "no version")
+        return _end(db, r, "failed", why, "update.fail", {"stage": r["state"], "why": why}, now)
+    if state == "rolled_back" and running != r["from_version"]:
+        why = BACK_WRONG.format(version=running or "no version")
+        return _end(db, r, "failed", why, "update.fail", {"stage": r["state"], "why": why}, now)
+    if state == "done":
+        return _end(db, r, "done", None, "update.done", {"backup": r["backup"]}, now)
+    if state == "rolled_back":
+        return _end(db, r, "rolled_back", message, "update.rollback", {"why": message}, now, stage)
+    if state == "failed":
+        return _end(db, r, "failed", message, "update.fail", {"stage": stage or r["state"], "why": message}, now, stage)
+    if state == "stuck":
+        return _end(db, r, "stuck", message, "update.stuck", {}, now, stage)
+    return _end(db, r, "cancelled", message or UPDATER_STOPPED, "update.cancel", {}, now, stage)   # (R19) the updater's own
+
+
+def _started(r, state, now):
+    """started.json for the runner, once per process and run and state: the new version started (applying, this server
+    runs the run's to) or the old one again (rolling_back, its from)."""
+    want = r["to_version"] if state == "applying" else r["from_version"]
+    if _running() != want or (r["run"], state) in _started_once:
+        return
+    try:
+        _write(STARTED, {"protocol": PROTOCOL, "id": r["run"], "version": want, "schema": len(dbm.SCHEMA), "at": now})
+    except OSError:
+        log.warning("update %s: %s couldn't be written", r["run"], STARTED)
+        return
+    _started_once.add((r["run"], state))
+
+
+def _prune(db, now):
+    """Ended runs beyond RUNS_KEPT go; and each run file in the mailbox (RUN_FILES) that names no open run, written
+    over RUN_FILES_DAYS ago. status.json and heartbeat.json are the updater's: never touched."""
+    _ended(db)
+    p = _folder_ok()
+    if p is None:
+        return
+    keep = {r[0] for r in db.execute(f"SELECT run FROM update_runs WHERE state IN ({', '.join('?' * len(OPEN))})", OPEN)}
+    for name in RUN_FILES:
+        path = os.path.join(p, name)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            continue
+        if now - st.st_mtime <= RUN_FILES_DAYS * 86400 or stat.S_ISDIR(st.st_mode):
+            continue
+        doc = _read(name)
+        if doc is not None and doc["id"] in keep:
+            continue
+        with contextlib.suppress(OSError):
+            os.remove(path)   # (a link itself, never what it points at)
+
+
+def at_start(db, now=None):
+    """(main's lifespan, after backup_jobs.recover) The freeze kept in meta, held again while its run is still backing
+    up or applying, else lifted; then the open run moved on as at a poll (a backup this process can't finish fails it,
+    started.json is written for the runner, a run that ended is finished). Nothing in the demo."""
+    global _frozen
+    if config.DEMO:
+        return
+    try:
+        kept = json.loads(dbm.meta_get(db, META) or "null")
+    except ValueError:
+        kept = None
+    r = None
+    if isinstance(kept, dict) and isinstance(kept.get("run"), str):
+        r = db.execute("SELECT * FROM update_runs WHERE run=? AND state IN ('backing_up', 'applying', 'rolling_back')",
+                       (kept["run"],)).fetchone()
+    if r is not None:
+        at = kept.get("at")
+        with _cond:
+            _frozen = {"run": r["run"], "to": r["to_version"], "at": at if type(at) is int else dbm.now()}
+        log.info("update %s: the freeze is on", r["run"])
+    elif dbm.meta_get(db, META) is not None:
+        thaw(db)
+    try:
+        step(db, now, starting=True)
+    except Exception:   # (start-up goes on: the thread tries again)
+        log.exception("one-click update at start-up")
+
+
+# ---------------------------------------------------------------- the sanguity-updater thread
+
+POLL, TICK = 2, 60   # seconds between looks while a run is open, and otherwise
+_thread, _stop = None, threading.Event()
+
+
+def start():
+    global _thread
+    _stop.clear()
+    _thread = threading.Thread(target=_loop, name="sanguity-updater", daemon=True)
+    _thread.start()
+
+
+def stop(timeout=5):
+    global _thread
+    _stop.set()
+    _wake.set()
+    if _thread is not None:
+        _thread.join(timeout)
+    _thread = None
+
+
+def _loop():
+    """(Not paused by the freeze: it's the freeze's own.) The backup before updating, the timeouts, and finishing,
+    whether or not a page polls."""
+    while not _stop.is_set():
+        wait = TICK
+        try:
+            db = dbm.connect()
+            try:
+                wait = POLL if step(db) else TICK
+            finally:
+                db.close()
+        except Exception:
+            log.exception("one-click update")
+        _wake.wait(wait)
+        _wake.clear()
