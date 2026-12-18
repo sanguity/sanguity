@@ -1844,9 +1844,12 @@ class EndByHand(unittest.TestCase):
 
 REFUSED = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore it: "
            "restore it without --rollback.")
-NOT_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or the database "
-             "is missing or can't be read), so --rollback won't restore it: restore it without --rollback, which keeps "
+NOT_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or isn't there, "
+             "or names another backup), so --rollback won't restore it: restore it without --rollback, which keeps "
              "today's accounts and access.")
+NO_TODAY = ("There's no database of today's here that can be read, so --rollback can't tell whether the update this "
+            "backup was made for is under way, and won't restore it: restore it without --rollback, which puts all of "
+            "this backup in place, its accounts and access too, as disaster recovery does.")
 
 
 class Rollback(unittest.TestCase):
@@ -1972,9 +1975,53 @@ class Rollback(unittest.TestCase):
         folder, path, name = self.made_before_update()
         with open(os.path.join(folder, "sanguity.db"), "r+b") as f:
             f.write(b"not a database (fictional)" * 8)
-        self.refused(folder, path, NOT_TODAY)
+        self.refused(folder, path, NO_TODAY)
         os.remove(os.path.join(folder, "sanguity.db"))
-        self.refused(folder, path, NOT_TODAY)
+        self.refused(folder, path, NO_TODAY)
+
+    def test_without_a_database_of_today_the_way_back_is_a_plain_restore(self):
+        """The refusal's way back, end to end: restore without --rollback puts the backup made before the update in
+        place, all of it the backup's (disaster recovery), whether today's database is unreadable or missing; and the
+        app, started on it, finishes the run its backup cut short, lifting the freeze."""
+        from server import updater
+        for gone in ("unreadable", "missing"):
+            with self.subTest(gone):
+                reset()
+                folder, path, name = self.made_before_update()
+                today = os.path.join(folder, "sanguity.db")
+                if gone == "unreadable":
+                    with open(today, "r+b") as f:
+                        f.write(b"not a database (fictional)" * 8)
+                else:
+                    os.remove(today)
+                self.refused(folder, path, NO_TODAY)
+                said, con = self.rollback(folder, path, "--yes")   # the words' way: without --rollback
+                self.assertIn("Restored.", said)
+                self.assertEqual(con.execute("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+                names = [r[0] for r in con.execute("SELECT name FROM profiles")]
+                self.assertIn("Olive (fictional)", names)
+                self.assertNotIn("Made by 9.0.1 (fictional)", names)
+                self.assertEqual(con.execute("SELECT username FROM users WHERE id=?", (UID["ada"],)).fetchone()[0], "ada",
+                                 "the backup's accounts")
+                self.assertEqual(con.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 0)
+                self.assertEqual(con.execute("SELECT state, backup FROM update_runs WHERE run=?", (R,)).fetchone(),
+                                 ("backing_up", name))
+                aside = [d for d in os.listdir(folder) if d.startswith("before-restore-")]
+                self.assertEqual(len(aside), 1 if gone == "unreadable" else 0, "the unreadable one moved aside")
+                con.close()
+                # the app started on it (this data folder): the run its backup cut short fails, the freeze lifts
+                # weakened: a data folder of its own
+                with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=today):
+                    db = dbm.connect()
+                    try:
+                        updater._frozen = None
+                        updater.at_start(db)
+                        self.assertEqual(db.execute("SELECT state FROM update_runs WHERE run=?", (R,)).fetchone()[0],
+                                         "failed")
+                        self.assertIsNone(updater.frozen())
+                        self.assertIsNone(dbm.meta_get(db, "update.freeze"))
+                    finally:
+                        db.close()
 
     def test_refuses_another_backup(self):
         from server import backup
