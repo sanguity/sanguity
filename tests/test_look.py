@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, connections, crypto, db as dbm, jobs, look, main, oop, profiles, records, settings   # noqa: E402
+from server import accounts, atrest, config, connections, crypto, db as dbm, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -55,20 +55,30 @@ def event(n, t, title=None, k="visit"):
     return {"id": n, "t": t, "k": k, "title": title or f"Visit {t}", "key": f"ev:{n}:{t}"}
 
 
-class Look(unittest.TestCase):
+UIDS = {}   # the three accounts, made once for every class
+
+
+def tearDownModule():
+    shutil.rmtree(TMP, True)
+
+
+class Profiles(unittest.TestCase):
+    """What each class of profile tests shares: robin, kim and lee signed in, and a profile of each test's own."""
     @classmethod
     def setUpClass(cls):
         cls.ctx = client().__enter__()
-        db = dbm.connect()
-        cls.uids = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
-        db.close()
+        if not UIDS:
+            db = dbm.connect()
+            UIDS.update({n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()})
+            db.close()
+        cls.uids = UIDS
         cls.robin, cls.kim, cls.lee = (cls.login(n) for n in ("robin", "kim", "lee"))
         cls.uid = cls.uids["robin"]
+        cls.who = {"id": cls.uid, "username": "robin"}
 
     @classmethod
     def tearDownClass(cls):
         cls.ctx.__exit__(None, None, None)
-        shutil.rmtree(TMP, True)
 
     @staticmethod
     def login(name):
@@ -107,6 +117,26 @@ class Look(unittest.TestCase):
         finally:
             db.close()
 
+    def listing(self):
+        db = dbm.connect()
+        try:
+            return look.listing(db, self.pid, self.uid), look.count(db, self.pid, self.uid)
+        finally:
+            db.close()
+
+    def dated(self):
+        events = [event(1, "2026-12-13"), event(2, "2026-12-14T10:00:00"), event(3, "1900-01-01"), event(4, "0001-01-01"),
+                  event(5, "1970-01-01"), event(6, "1979-12-30"), event(7, "1979-12-31"), event(8, "not a date")]
+        self.store({"events": events, "labs": [], "costs": []}, "Visits file")
+        pts = [[f"2028-03-04T08:{n:02d}:00", 5 + n, None, None, "", str(5 + n)] for n in range(12)]
+        self.store({"events": [{"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "Lab draw", "key": "lab:2028"},
+                               {"id": 2, "t": "2026-01-05T08:00:00", "k": "lab", "title": "Lab draw", "key": "lab:2026"}],
+                    "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "Chem", "key": "glu", "n": 12, "pts": pts},
+                             {"name": "Sodium", "unit": "mmol/L", "panel": "Chem", "key": "na", "n": 1,
+                              "pts": [["2026-01-05T08:00:00", 140, None, None, "", "140"]]}], "costs": []}, "Lab CSV")
+
+
+class Look(Profiles):
     # ---------------------------------------------------------------- possibly the same result
 
     def results_pair(self):
@@ -157,17 +187,6 @@ class Look(unittest.TestCase):
         self.assertEqual([x["amount"] for x in self.part()["same"]], [25.0])
 
     # ---------------------------------------------------------------- dates that can't be right
-
-    def dated(self):
-        events = [event(1, "2026-12-13"), event(2, "2026-12-14T10:00:00"), event(3, "1900-01-01"), event(4, "0001-01-01"),
-                  event(5, "1970-01-01"), event(6, "1979-12-30"), event(7, "1979-12-31"), event(8, "not a date")]
-        self.store({"events": events, "labs": [], "costs": []}, "Visits file")
-        pts = [[f"2028-03-04T08:{n:02d}:00", 5 + n, None, None, "", str(5 + n)] for n in range(12)]
-        self.store({"events": [{"id": 1, "t": "2028-03-04T08:00:00", "k": "lab", "title": "Lab draw", "key": "lab:2028"},
-                               {"id": 2, "t": "2026-01-05T08:00:00", "k": "lab", "title": "Lab draw", "key": "lab:2026"}],
-                    "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "Chem", "key": "glu", "n": 12, "pts": pts},
-                             {"name": "Sodium", "unit": "mmol/L", "panel": "Chem", "key": "na", "n": 1,
-                              "pts": [["2026-01-05T08:00:00", 140, None, None, "", "140"]]}], "costs": []}, "Lab CSV")
 
     def test_dates(self):
         self.dated()
@@ -256,13 +275,6 @@ class Look(unittest.TestCase):
         finally:
             db.close()
 
-    def listing(self):
-        db = dbm.connect()
-        try:
-            return look.listing(db, self.pid, self.uid), look.count(db, self.pid, self.uid)
-        finally:
-            db.close()
-
     def test_previews_listed_and_counted(self):
         open_job = self.previews()
         got, n = self.listing()
@@ -335,6 +347,114 @@ class Look(unittest.TestCase):
         self.assertEqual(n, want_n)
         self.assertEqual(n, {"total": got["counts"]["total"], "by": {k: got["counts"][k] for k in look.SECTIONS}})
         self.assertGreater(n["total"], 0)
+
+
+# ---------------------------------------------------------------- Waiting for you's answers (needs-a-look 2, #1671)
+
+SHOWN = {"title": "Fictional visit", "t": "0001-01-01", "why": "too_early", "label": "Visits file"}
+
+
+class Marks(Profiles):
+    """The answers kept (lookmarks.py): sealed, found by a keyed hash of what each answers, a day of results one batch."""
+
+    def db(self):
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        return db
+
+    def rows(self, db, pid=None):
+        return db.execute("SELECT id, kind, target, value FROM look_marks WHERE profile_id=? ORDER BY id", (pid or self.pid,)).fetchall()
+
+    def test_an_answer_is_sealed_and_found_by_its_keyed_hash(self):
+        db, key = self.db(), "ev:4:0001-01-01"
+        revs = [lookmarks.rev(db, self.pid)]
+        with dbm.transaction(db):
+            mid, n = lookmarks.write(db, self.pid, self.who, "date_ok", [("event", key, None)], SHOWN)
+        revs.append(lookmarks.rev(db, self.pid))
+        self.assertEqual(n, 1)
+        (row,) = self.rows(db)
+        self.assertEqual((row["id"], row["kind"]), (mid, "date_ok"))
+        self.assertEqual(row["target"], lookmarks.target("event", key))
+        self.assertEqual(row["target"], look.ref("date", key), "the listed item's own ref")
+        self.assertRegex(row["target"], r"^[0-9a-f]{32}$")
+        for words in ("Fictional visit", key, "Visits file", "robin"):
+            self.assertNotIn(words, row["value"])
+        value = json.loads(crypto.dec(row["value"]))
+        self.assertEqual({k: value[k] for k in ("of", "key", "by", "title", "t", "why", "label", "n")},
+                         {"of": "event", "key": key, "by": "robin", **SHOWN, "n": 1})
+        self.assertRegex(value["batch"], r"^[0-9a-f]{16}$")
+        self.assertEqual(lookmarks.said(db, self.pid), {"date_ok": frozenset({row["target"]})})
+        with dbm.transaction(db):
+            mid2, _ = lookmarks.write(db, self.pid, self.who, "date_ok", [("event", "ev:3:1900-01-01", None)], SHOWN)
+        revs.append(lookmarks.rev(db, self.pid))
+        with dbm.transaction(db):
+            self.assertEqual(lookmarks.remove(db, self.pid, mid), {"kind": "date_ok", "title": "Fictional visit", "n": 1})
+        revs.append(lookmarks.rev(db, self.pid))
+        self.assertEqual(len(set(revs)), len(revs), f"each write and remove moves the revision: {revs}")
+        self.assertEqual([r["id"] for r in self.rows(db)], [mid2])
+
+    def test_an_answer_for_a_day_of_results_is_one_batch(self):
+        db = self.db()
+        keys = [("result", f"pt\x1fglu\x1fmg/dl\x1f2028-03-04T08:0{n}:00\x1f{5 + n}", None) for n in range(3)]
+        shown = {**SHOWN, "title": "Lab results", "t": "2028-03-04", "why": "ahead", "label": "Lab CSV"}
+        with dbm.transaction(db):
+            first, n = lookmarks.write(db, self.pid, self.who, "date_ok", keys, shown)
+        rows = self.rows(db)
+        self.assertEqual((n, len(rows), rows[0]["id"]), (3, 3, first))
+        self.assertEqual({r["target"] for r in rows}, {lookmarks.target("result", k) for _, k, _ in keys})
+        self.assertEqual(len({json.loads(crypto.dec(r["value"]))["batch"] for r in rows}), 1, "one batch")
+        got = lookmarks.listing(db, self.pid)
+        self.assertEqual(len(got), 1)
+        self.assertEqual({k: got[0][k] for k in ("id", "kind", "of", "title", "t", "why", "label", "n", "by")},
+                         {"id": first, "kind": "date_ok", "of": "result", "title": "Lab results", "t": "2028-03-04", "why": "ahead",
+                          "label": "Lab CSV", "n": 3, "by": "robin"})
+        self.assertIsInstance(got[0]["at"], int)
+        # answered again with one more: only the new one is written, a batch of its own
+        more = ("result", "pt\x1fglu\x1fmg/dl\x1f2028-03-04T09:00:00\x1f9", None)
+        with dbm.transaction(db):
+            again, n = lookmarks.write(db, self.pid, self.who, "date_ok", keys + [more], shown)
+        self.assertEqual(n, 1)
+        self.assertEqual([x["n"] for x in lookmarks.listing(db, self.pid)], [1, 3], "newest first")
+        # another profile's answer, and an id that isn't one, are no answer of this profile's
+        with dbm.transaction(db):
+            other = profiles.create_profile(db, "Look other (fictional)", owner_id=self.uid)
+        with dbm.transaction(db):
+            theirs, _ = lookmarks.write(db, other, self.who, "date_ok", keys, shown)
+            self.assertIsNone(lookmarks.remove(db, self.pid, theirs))
+            self.assertIsNone(lookmarks.remove(db, self.pid, 10 ** 9))
+            self.assertEqual(lookmarks.remove(db, self.pid, rows[1]["id"]), {"kind": "date_ok", "title": "Lab results", "n": 3})
+        self.assertEqual([r["id"] for r in self.rows(db)], [again], "the whole batch, by any of its ids")
+        self.assertEqual(len(self.rows(db, other)), 3, "the other profile's untouched")
+
+    def test_seal_everything_covers_them(self):
+        db, key = self.db(), "ev:9:0001-01-01"
+        with dbm.transaction(db):
+            lookmarks.write(db, self.pid, self.who, "date_ok", [("event", key, None)], SHOWN)
+        before, listed = self.rows(db)[0], lookmarks.listing(db, self.pid)
+        crypto.add_key(config.KEY_FILE); crypto.keyring.reset(); crypto.keyring.load()
+        atrest.seal_everything(db)
+        after = self.rows(db)[0]
+        self.assertNotEqual(after["value"], before["value"], "sealed again under the new key")
+        self.assertEqual(after["target"], before["target"], "a keyed hash: the pepper, not the key")
+        self.assertEqual(lookmarks.listing(db, self.pid), listed)
+
+    def test_check_export_is_pure(self):
+        good = {"kind": "date_ok", "of": "result", "key": "pt\x1fglu", "at": 5, "by": "robin",
+                "value": {"batch": "0123456789abcdef", "title": "Lab results", "t": "2028-03-04", "why": "ahead", "label": "Lab CSV", "n": 2}}
+        with mock.patch.object(security, "_pepper", None):
+            got = lookmarks.check_export({"corrections": {"look": [good]}})
+        self.assertEqual([c for _, c in got], [("date_ok", "result", "pt\x1fglu", None, good["value"])])
+        self.assertEqual(lookmarks.check_export({}), [])
+        for bad, why in (({"kind": "nonsense"}, "it isn't one Waiting for you keeps"), ({"of": "x"}, "it isn't one Waiting for you keeps"),
+                         ({"key": None}, "its key isn't text of at most 4000 characters"),
+                         ({"key": "k" * 4001}, "its key isn't text of at most 4000 characters"),
+                         ({"value": "nope"}, "it isn't one Waiting for you keeps")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError) as e:
+                lookmarks.check_export({"corrections": {"look": [{**good, **bad}]}})
+            self.assertEqual(str(e.exception), f"The export's Waiting for you answer 1 can't be loaded: {why}.")
+        with self.assertRaisesRegex(ValueError, "answer 1 can't be loaded"):
+            lookmarks.check_export({"corrections": {"look": ["not an object"]}})
+        self.assertEqual(lookmarks.KEY_MAX, export.KEY_MAX)
 
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)

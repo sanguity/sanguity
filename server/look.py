@@ -29,12 +29,12 @@ move the revision, and "ahead of today" moves with the day.
 Each section lists at most LISTED items (results and payments LISTED each, so neither pushes the other off); its
 count is of them all (crossmatch lists its own pairs up to its LISTED).
 Each item's ref is a keyed hash (security.pepper_mac) of what identifies it, so it names the item across reads
-without saying what it is.
+without saying what it is (lookmarks.ref: an answer to a record's date is found by the same hash).
 """
 import collections, json, re, threading
 from datetime import date, timedelta
 
-from . import connections, edits, jobs, oop, person, records, security as sec, settings
+from . import connections, edits, jobs, lookmarks, oop, person, records, settings
 
 LISTED = 500         # items listed per section, at most; the counts are of every one
 TOO_EARLY = "1900-01-01"
@@ -42,9 +42,7 @@ NEVER = "1970-01-01"   # the day a time of 0 reads as: never an item
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def ref(kind, *parts):
-    """The item's ref: a keyed hash of its kind and what identifies it, 32 hex."""
-    return sec.pepper_mac(b"sanguity look\x00" + "\x1e".join([kind, *map(str, parts)]).encode("utf-8")).hex()[:32]
+ref = lookmarks.ref   # the item's ref: a keyed hash of its kind and what identifies it, 32 hex
 
 
 def _label(data, imp):
