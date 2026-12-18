@@ -941,24 +941,26 @@ function labelCells(table) {
 })();
 
 /* ---- the app's own dialog (#210)
-   ask({title, message, action, danger, safe, cancel, field}): asks before doing something, in a <dialog> opened with
+   ask({title, message, action, danger, safe, cancel, field, need}): asks before doing something, in a <dialog> opened with
    showModal(), not the browser's own pop-up (which ignores dark mode, can't mark the risky button, and on some phones
    is titled with the server's address). It shows the title, the message (words, a list of paragraphs, or nodes),
    Cancel and a button named for the action ("Remove passkey", "Turn off"). danger: the action can't be
    undone (it removes, revokes or turns something off): its button is red and focus starts on Cancel, so a stray
    Enter or Space doesn't do it; otherwise focus starts on the action. safe: the action is not undone by a click but
    would stop or interrupt something (a restart): focus starts on cancel, the action keeps its colour. field: an input inside the message, focused
-   first; Enter in it does the action. Escape or Cancel say no (cancel null: no Cancel, for a dialog that only shows
+   first; Enter in it does the action. need: a test of what's in field; the action's button is off until it passes,
+   checked as it's typed (Enter does nothing meanwhile) (#1697: a section's heading). Escape or Cancel say no (cancel null: no Cancel, for a dialog that only shows
    something, #1733; shows: true for one, which starts no action, so a pending "Confirm it's you" stays). Resolves true
    for the action, false otherwise, and
    focus goes back to whatever had it (the button that opened it). Use: if (!await ask({...})) return;
    A plain notice isn't asked: it goes in the page's message line beside what it's about (sayIn, above). */
-function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, cls = "", shows = false} = {}) {   // cls: the dialog's own class too
+function ask({title, message = "", action = "OK", cancel = "Cancel", danger = false, safe = false, field = null, need = null, cls = "", shows = false} = {}) {   // cls: the dialog's own class too
   if (!shows && typeof cancelReauth === "function") cancelReauth();   // (#1583) another action starts: any pending fresh check closes
   const opener = document.activeElement, id = "sgAsk" + (ask.n = (ask.n || 0) + 1);
   return new Promise(resolve => {
     const no = cancel == null ? null : el("button", {class: "btn", type: "button", text: cancel, onclick: () => box.close("")});   // (none: only told, #1733)
-    const yes = el("button", {class: "btn " + (danger ? "danger" : "primary"), type: "submit", value: "yes", text: action});
+    const yes = el("button", {class: "btn " + (danger ? "danger" : "primary"), type: "submit", value: "yes", text: action, disabled: (need && !need()) || null});
+    if (need && field) field.addEventListener("input", () => { yes.disabled = !need(); });   // (#1697) its action off till the field has what it needs
     const box = el("dialog", {class: "sg-ask" + (cls ? " " + cls : ""), role: danger ? "alertdialog" : null, "aria-labelledby": id + "t", "aria-describedby": id + "m"},
       el("form", {method: "dialog"},
         el("h2", {id: id + "t", text: title}),

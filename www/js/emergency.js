@@ -58,6 +58,7 @@ function ecTake(got, was) {
 }
 const ecDay = d => fmtD(dayTs(d));
 const ecSec = id => EC.got.sections.find(s => s.id === id);
+const ecHead = (id, card = EC.card) => ecIsOwn(id) ? card.sections[id].heading : ecSec(id).heading;   // (#1697) one's own: its heading as typed
 /* a change not saved: marked for the sidebar (data-dirty), so the group's bar offers Save and Discard for it (sharing.js),
    and switching profile or leaving the page asks first */
 function ecChanged(redraw, focus) {
@@ -93,6 +94,10 @@ function ecEditor(focus) {
     el("div", {class: "ec-name"}, el("label", {for: "ecName", text: "Full legal name"}), name,
       el("p", {class: "hint", id: "ecNameHint", text: `Leave it empty for the profile's name, ${EC.p.name}.`})),
     ...order,
+    // (#1697) a section of one's own, under the last section: Add a section asks for its heading (ecOwnAsk)
+    el("div", {class: "row ec-own-add"}, el("button", {class: "btn", type: "button", id: "ecOwnAdd", disabled: EC_OWN.every(i => c.sections[i]) || null,
+      "aria-describedby": "ecOwnAddHint", onclick: ecOwnAdd, text: EC_OWN.every(i => c.sections[i]) ? `Up to ${EC_OWN_MOST} sections of your own` : "Add a section"})),
+    el("p", {class: "hint", id: "ecOwnAddHint", text: "For what fits none of the sections above: a heading of your own, with lines under it."}),
     el("fieldset", {class: "ec-sec", id: "ecQrSec"}, el("legend", {text: "QR code"}),
       el("label", {class: "check switch"}, qr, "Add a QR code of the card's text"),
       el("p", {class: "hint", text: "Off at first. It holds the card's own words, read offline by any phone's camera: never a link, nothing online."}),
@@ -105,21 +110,25 @@ function ecEditor(focus) {
   if (f) f.focus({preventScroll: false});
 }
 /* one section: where it goes, moved up or down (Critical alerts stay first), its lines (reworded, moved, removed), a
-   line of one's own, and what the records suggest for it */
+   line of one's own, and what the records suggest for it; (#1697) one of one's own: its heading as its legend, Rename
+   and Remove, and nothing ever suggested into it */
 function ecSection(id, at) {
-  const c = EC.card, s = c.sections[id], meta = ecSec(id), h = meta.heading, sugs = (EC.got.suggestions || []).filter(x => x.section === id);
+  const c = EC.card, s = c.sections[id], own = ecIsOwn(id), h = ecHead(id), sugs = own ? [] : (EC.got.suggestions || []).filter(x => x.section === id);
   const box = (k, label) => el("label", {class: "check"}, el("input", {type: "checkbox", id: `ec${k}-${id}`, checked: s[k.toLowerCase()],
     onchange: ev => { s[k.toLowerCase()] = ev.target.checked; ecChanged(); }}), label);
   const moveSec = by => { const o = c.order, j = at + by; [o[at], o[j]] = [o[j], o[at]];
     sayIn($("#ecMsg"), `Moved ${h} ${by < 0 ? "up" : "down"}.`); ecChanged(true, document.getElementById(`ecSecUp-${id}`) && by < 0 && j > 1 ? `ecSecUp-${id}` : by > 0 && j < c.order.length - 1 ? `ecSecDown-${id}` : `ecSecHd-${id}`); };
   const head = el("div", {class: "ec-place"}, box("Print", "Printed card"), box("Lock", "Lock screen"),
+    own ? el("span", {class: "ec-own-acts"},
+      el("button", {class: "btn small", type: "button", id: `ecOwnRename-${id}`, text: "Rename", "aria-label": `Rename ${h}`, onclick: () => ecOwnRename(id)}),
+      el("button", {class: "btn small", type: "button", id: `ecOwnRemove-${id}`, text: "Remove", "aria-label": `Remove the section ${h}`, onclick: () => ecOwnRemove(id)})) : null,
     id === "alerts" ? null : el("span", {class: "ec-moves"},
       at > 1 ? el("button", {class: "btn small", type: "button", id: `ecSecUp-${id}`, "aria-label": `Move ${h} up`, onclick: () => moveSec(-1)}, icon("arrow-up")) : null,
       at < c.order.length - 1 ? el("button", {class: "btn small", type: "button", id: `ecSecDown-${id}`, "aria-label": `Move ${h} down`, onclick: () => moveSec(1)}, icon("arrow-down")) : null));
   const body = id === "details" ? ecDetails(sugs) : ecLines(id, h, sugs);
   const note = id === "contacts" || id === "blood" ? el("p", {class: "hint"}, `${id === "contacts" ? "Emergency contacts" : "A blood type"} typed in `,
     el("a", {href: `sharing.html?profile=${EC.p.id}#about`, text: "About this person"}), " are suggested here.") : null;
-  return el("fieldset", {class: "ec-sec" + (id === "alerts" ? " ec-alerts" : ""), id: `ecSec-${id}`},
+  return el("fieldset", {class: "ec-sec" + (id === "alerts" ? " ec-alerts" : "") + (own ? " ec-own" : ""), id: `ecSec-${id}`},
     el("legend", {id: `ecSecHd-${id}`, tabindex: -1, text: h}), head, note, ...body);
 }
 function ecLines(id, h, sugs) {
@@ -173,6 +182,51 @@ function ecDetails(sugs) {
     ecSuggested(sugs, "Personal details", (x, next) => { d[x.field] = x.text; c.detailsFrom[x.field] = x.key;
       sayIn($("#ecMsg"), `${EC.got.details.find(f => f.id === x.field).label}: ${x.text}.`); ecChanged(true, next || `ecDet-${x.field}`); })];
 }
+/* (#1697) a section's heading asked for (ask, util.js), to add one (id null) or rename one: Save is off till it has
+   words no other section's heading has (letter case and spaces aside). Cleaned as the server cleans it (ecard._text):
+   direction and control characters left out, spaces evened, so one of those alone is no heading (the server would drop
+   the section, its lines with it). -> the heading, cleaned; null if not given */
+async function ecOwnAsk(id) {
+  const clean = t => plainText(t).replace(/\s+/g, " ").replace(/[\p{Cc}\p{Cs}]/gu, "").replace(/ +/g, " ").trim(), norm = t => clean(t).toLowerCase();
+  const c = EC.card, was = id ? c.sections[id].heading : "";
+  const taken = new Set([...EC.got.sections.map(s => s.heading), ...EC_OWN.filter(i => c.sections[i] && i !== id).map(i => c.sections[i].heading)].map(norm));
+  const input = el("input", {id: "ecOwnHead", maxlength: EC_HEAD_MOST, autocomplete: "off", value: was, "aria-describedby": "ecOwnHeadHint ecOwnHeadTaken"});
+  const said = el("p", {class: "hint", id: "ecOwnHeadTaken", "aria-live": "polite"});
+  const need = () => { const t = norm(input.value), dup = !!t && taken.has(t);
+    said.textContent = dup ? `The card has a section called “${clean(input.value)}” already.` : ""; return !!t && !dup; };
+  if (!await ask({title: id ? `Rename “${was}”` : "Add a section", action: "Save", field: input, need, message: [
+    el("label", {for: "ecOwnHead", text: "Heading"}), input,
+    el("p", {class: "hint", id: "ecOwnHeadHint", text: `Up to ${EC_HEAD_MOST} characters, such as “Pets at home” or “Religious wishes”.`}), said]})) return null;
+  return clean(input.value);
+}
+async function ecOwnAdd() {
+  const at = EC, id = EC_OWN.find(i => !at.card.sections[i]);
+  if (!id) return;
+  const h = await ecOwnAsk(null);
+  if (h == null || EC !== at || at.card.sections[id]) return;   // (the card drawn again meanwhile: nothing added)
+  at.card.sections[id] = {heading: h, print: true, lock: false, lines: []};
+  at.card.order.push(id);
+  sayIn($("#ecMsg"), `Added the section “${h}”.`);
+  ecChanged(true, `ecAdd-${id}`);
+}
+async function ecOwnRename(id) {
+  const at = EC, s = at.card.sections[id], was = s.heading, h = await ecOwnAsk(id);
+  if (h == null || EC !== at || at.card.sections[id] !== s || h === was) return;
+  s.heading = h;
+  sayIn($("#ecMsg"), `Renamed “${was}” to “${h}”.`);
+  ecChanged(true, `ecOwnRename-${id}`);
+}
+async function ecOwnRemove(id) {
+  const at = EC, s = at.card.sections[id], n = s.lines.length;
+  if (!await ask({title: `Remove “${s.heading}”${n ? ` and its ${n === 1 ? "line" : `${n} lines`}` : ""}?`,
+    message: "Its heading and lines come off the card when you save it.", action: "Remove section", danger: true})) return;
+  if (EC !== at || at.card.sections[id] !== s) return;
+  delete at.card.sections[id];
+  at.card.order = at.card.order.filter(i => i !== id);
+  delete at.typed[id];   // (a line typed in its box goes with it)
+  sayIn($("#ecMsg"), `Removed the section “${s.heading}”.`);
+  ecChanged(true, "ecOwnAdd");
+}
 async function ecSave() {
   const b = $("#ecSave");
   if (b.getAttribute("aria-disabled") === "true") return false;
@@ -187,7 +241,7 @@ async function ecSave() {
     const card = structuredClone(at.card), folded = [];
     for (const [id, text] of Object.entries(at.typed || {})) {
       const t = text.trim();
-      if (t && card.sections[id]?.lines) { card.sections[id].lines.push({text: t, from: ""}); folded.push(`“${t}” to ${ecSec(id).heading}`); }
+      if (t && card.sections[id]?.lines) { card.sections[id].lines.push({text: t, from: ""}); folded.push(`“${t}” to ${ecHead(id, card)}`); }
     }
     const got = await call(`profiles/${at.p.id}/emergency`, "PUT", {card, was: at.got.version});
     const said = (folded.length ? `Added ${folded.join(" and ")}, typed but not added with Add. ` : "") + `Saved. Card last updated ${ecDay(got.view.saved)}.`;
