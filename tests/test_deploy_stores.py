@@ -107,6 +107,9 @@ class StoreFile(Base):
             (put(["stores", "unraid", "descriptions"], {"NOPE": "x"}), "NOPE isn't a folder, port or variable store.yaml has words for"),
             (put(["links", "home"], "http://x"), "https"),
             (put(["links", "files"], store["links"]["files"].rstrip("/")), "ends with /"),
+            (put(["stores", "unraid", "media"], "https://media.example.test/"), "stores.unraid.media is TrueNAS's own"),
+            (put(["stores", "truenas", "media"], "http://media.sys.truenas.net/apps/sanguity/"), "https"),
+            (put(["stores", "truenas", "media"], "https://media.sys.truenas.net/apps/sanguity"), "ends with /"),
         ]
         for change, said in cases:
             with self.subTest(said=said):
@@ -209,6 +212,9 @@ FILES = "https://raw.githubusercontent.com/sanguity/sanguity/main/"
 SHOTS = [FILES + f"docs/screenshots/{n}.png" for n in ("overview", "trends", "timeline", "costs")]
 TAGLINE = "Your medical records, insurance claims and wearable data on one private timeline, on your own server"
 CATALOG_PAGE = "https://apps.truenas.com/catalog/sanguity_community/"
+MEDIA = "https://media.sys.truenas.net/apps/sanguity/"   # (#1758) TrueNAS's picture host, stores.truenas.media
+TRUENAS_ICON = MEDIA + "icons/icon.png"
+TRUENAS_SHOTS = [MEDIA + f"screenshots/screenshot{n}.png" for n in range(1, 5)]
 TRUENAS = "deploy/truenas/sanguity/"
 TRUENAS_README = """# Sanguity
 
@@ -242,15 +248,32 @@ class TrueNAS(Base):
         return {f.name: f.value for f in self.fs if f.file == TRUENAS + name}
 
     def test_app_and_item_yaml(self):
-        icon = FILES + "docs/logo/sanguity-avatar.png"
         keywords = ["health", "medical records", "lab results", "wearables"]
+        # owner OK 2026-12-18 (#1758 Q2, Q4): categories productivity -> health; sources gains the catalog page, as
+        # generate_metadata.py adds it; the icon and screenshots move from this repository's raw links to TrueNAS's media
+        # host (generate_metadata.py refuses any other)
         self.assertEqual(self.of("app.yaml"), {
-            "title": "Sanguity", "description": TAGLINE, "keywords": keywords, "categories": ["productivity"],
-            # owner OK 2026-12-18 (#1758 Q4): sources gains the catalog page, as generate_metadata.py adds it
+            "title": "Sanguity", "description": TAGLINE, "keywords": keywords, "categories": ["health"],
             "home": "https://github.com/sanguity/sanguity", "sources": [CATALOG_PAGE, "https://github.com/sanguity/sanguity"],
-            "changelog_url": "https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md", "icon": icon, "screenshots": SHOTS})
-        self.assertEqual(self.of("item.yaml"), {"categories": ["productivity"], "icon_url": icon, "screenshots": SHOTS,
+            "changelog_url": "https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md", "icon": TRUENAS_ICON,
+            "screenshots": TRUENAS_SHOTS})
+        self.assertEqual(self.of("item.yaml"), {"categories": ["health"], "icon_url": TRUENAS_ICON, "screenshots": TRUENAS_SHOTS,
                                                 "tags": keywords})
+
+    def test_without_media_the_pictures_are_the_repositorys(self):
+        """(#1758) stores.truenas.media is TrueNAS's picture host; without it the links are the repository's; with it,
+        each picture keeps its extension and the screenshots their order."""
+        store = copy.deepcopy(self.store)
+        del store["stores"]["truenas"]["media"]
+        got = {f.name: f.value for f in self.s.fields(store, ROOT) if f.file == TRUENAS + "app.yaml"}
+        self.assertEqual((got["icon"], got["screenshots"]), (FILES + "docs/logo/sanguity-avatar.png", SHOTS))
+        store["stores"]["truenas"]["media"] = "https://media.example.test/apps/x/"
+        store["icon"], store["screenshots"] = "docs/a.svg", ["docs/b.webp", "docs/c.png"]
+        got = {f.name: f.value for f in self.s.fields(store, ROOT) if f.file == TRUENAS + "app.yaml"}
+        self.assertEqual((got["icon"], got["screenshots"]),
+                         ("https://media.example.test/apps/x/icons/icon.svg",
+                          ["https://media.example.test/apps/x/screenshots/screenshot1.webp",
+                           "https://media.example.test/apps/x/screenshots/screenshot2.png"]))
 
     def test_questions_descriptions_and_their_mounts(self):
         got = self.of("questions.yaml")

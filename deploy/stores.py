@@ -28,7 +28,7 @@ KEYS = ("name", "tagline", "description", "not_advice", "keywords", "developer",
         "screenshots", "thumbnail", "folders", "ports", "variables", "stores")
 LINKS = ("home", "docs", "changelog", "support", "files")
 STORES = ("truenas", "unraid", "casaos")
-STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support")
+STORE_KEYS, STORE_OPTIONAL = ("category", "log", "data", "key"), ("descriptions", "support", "media")
 PORTS = ("web", "receiver", "https")
 WORDS = ("folders", "ports", "variables")   # the shared words, a store's own descriptions name one of their keys
 PLACEHOLDERS = {"first_run": {"log", "data"}, "key_note": {"key"}}
@@ -126,11 +126,18 @@ def problems(store, root=ROOT):
             out.append(f"{STORE}: {path} isn't plain text (printable ASCII, none of < > [ ] $)")
     links = store.get("links") if isinstance(store.get("links"), dict) else {}
     for k, v in [*((f"links.{k}", links.get(k)) for k in LINKS),
-                 *((f"stores.{s}.support", stores[s].get("support")) for s in STORES if isinstance(stores.get(s), dict))]:
+                 *((f"stores.{s}.support", stores[s].get("support")) for s in STORES if isinstance(stores.get(s), dict)),
+                 *((f"stores.{s}.media", stores[s].get("media")) for s in STORES if isinstance(stores.get(s), dict))]:
         if isinstance(v, str) and v and not re.fullmatch(r"https://[!-~]+", v):
             out.append(f"{STORE}: {k} isn't an https:// link")
     if isinstance(links.get("files"), str) and links["files"].startswith("https://") and not links["files"].endswith("/"):
         out.append(f"{STORE}: links.files isn't a folder's address: the pictures' paths follow it, so it ends with /")
+    for s in STORES:   # (#1758) TrueNAS's picture host
+        own = stores[s] if isinstance(stores.get(s), dict) else {}
+        if "media" in own and s != "truenas":
+            out.append(f"{STORE}: stores.{s}.media is TrueNAS's own (its catalog's picture host); no other store has one")
+        elif isinstance(own.get("media"), str) and own["media"].startswith("https://") and not own["media"].endswith("/"):
+            out.append(f"{STORE}: stores.{s}.media isn't a folder's address: the pictures' paths follow it, so it ends with /")
     for k, want in PLACEHOLDERS.items():
         if isinstance(store.get(k), str) and _fields_of(store[k]) != want:
             out.append(f"{STORE}: {k} uses exactly " + " and ".join("{" + w + "}" for w in sorted(want, reverse=True)))
@@ -329,6 +336,19 @@ def url(store, path):
     return store["links"]["files"] + path
 
 
+def truenas_pictures(store):
+    """((icon, its source), (screenshots, their source)) as TrueNAS shows them (#1758): at its catalog's own host,
+    stores.truenas.media, named as its apps name them there (icons/icon.png, screenshots/screenshot1.png...: each
+    file's own extension, the screenshots in store.yaml's order); without it, where this repository serves them."""
+    media = store["stores"]["truenas"].get("media")
+    if not media:
+        return ((url(store, store["icon"]), "links.files and icon"),
+                ([url(store, p) for p in store["screenshots"]], "links.files and screenshots"))
+    return ((media + "icons/icon" + os.path.splitext(store["icon"])[1], "stores.truenas.media and icon"),
+            ([media + f"screenshots/screenshot{n}{os.path.splitext(p)[1]}" for n, p in enumerate(store["screenshots"], 1)],
+             "stores.truenas.media and screenshots"))
+
+
 def _kind(key):
     return "folders" if key.startswith("/") else "ports" if key in PORTS else "variables"
 
@@ -365,7 +385,8 @@ def truenas_readme(store):
 def truenas(store, root):
     """(fields, missing words) of the TrueNAS app: app.yaml's and item.yaml's metadata, its README, and the
     descriptions of the questions in TRUENAS_PLACES."""
-    links, shots, icon = store["links"], [url(store, p) for p in store["screenshots"]], url(store, store["icon"])
+    links = store["links"]
+    (icon, icon_src), (shots, shots_src) = truenas_pictures(store)
     category = [store["stores"]["truenas"]["category"]]
     app, item = TRUENAS_DIR + "app.yaml", TRUENAS_DIR + "item.yaml"
     out = [Field(app, k, ("dump", k), v, src) for k, v, src in (
@@ -373,11 +394,11 @@ def truenas(store, root):
         ("keywords", list(store["keywords"]), "keywords"), ("categories", category, "stores.truenas.category"),
         ("home", links["home"], "links.home"),
         ("sources", sorted({links["home"], TRUENAS_CATALOG}), "links.home, and the app's catalog page"),
-        ("changelog_url", links["changelog"], "links.changelog"), ("icon", icon, "links.files and icon"),
-        ("screenshots", shots, "links.files and screenshots"))]
+        ("changelog_url", links["changelog"], "links.changelog"), ("icon", icon, icon_src),
+        ("screenshots", shots, shots_src))]
     out += [Field(item, k, ("dump", k), v, src) for k, v, src in (
-        ("categories", category, "stores.truenas.category"), ("icon_url", icon, "links.files and icon"),
-        ("screenshots", shots, "links.files and screenshots"), ("tags", list(store["keywords"]), "keywords"))]
+        ("categories", category, "stores.truenas.category"), ("icon_url", icon, icon_src),
+        ("screenshots", shots, shots_src), ("tags", list(store["keywords"]), "keywords"))]
     out.append(Field(TRUENAS_DIR + "README.md", "the whole file", ("text",), truenas_readme(store),
                      "name, tagline, description, not_advice, first_run, key_note and stores.truenas"))
     missing = []

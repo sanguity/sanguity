@@ -3,14 +3,14 @@ annotations:
 app_version: 0.3.7
 capabilities: []
 categories:
-- productivity
+- health
 changelog_url: https://github.com/sanguity/sanguity/blob/main/CHANGELOG.md
 date_added: '2026-11-15'
 description: Your medical records, insurance claims and wearable data on one private
   timeline, on your own server
 home: https://github.com/sanguity/sanguity
 host_mounts: []
-icon: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/logo/sanguity-avatar.png
+icon: https://media.sys.truenas.net/apps/sanguity/icons/icon.png
 keywords:
 - health
 - medical records
@@ -31,10 +31,10 @@ run_as_context:
   uid: 568
   user_name: Host user is [apps]
 screenshots:
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/overview.png
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/trends.png
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/timeline.png
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/costs.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot1.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot2.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot3.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot4.png
 sources:
 - https://apps.truenas.com/catalog/sanguity_community/
 - https://github.com/sanguity/sanguity

@@ -315,5 +315,60 @@ class TrueNASLibrary(unittest.TestCase):
         self.assertIn("library 2.3.23 is there", failed[0])
 
 
+class TrueNASCatalog(unittest.TestCase):
+    """(#1758) The TrueNAS app as its catalog's CONTRIBUTIONS.md and scripts (generate_metadata.py, port_validation.py,
+    at the commit check.yml pins) want it, as far as its files show: the repo's own passes, each mistake fails alone."""
+    DIR = os.path.join(ROOT, "deploy", "truenas", "sanguity")
+
+    def setUp(self):
+        if not HAVE_YAML:
+            self.fail("PyYAML is missing: install the dev requirements into the venv (uv pip install -r requirements-dev.txt) so this test can run")
+        spec = importlib.util.spec_from_file_location("deploy_check", CHECK)
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+
+        def load(*p):
+            with open(os.path.join(self.DIR, *p), encoding="utf-8") as f:
+                return yaml.safe_load(f)
+        self.app, self.item, self.questions = load("app.yaml"), load("item.yaml"), load("questions.yaml")
+        with open(os.path.join(self.DIR, "templates", "docker-compose.yaml"), encoding="utf-8") as f:
+            self.template = f.read()
+        self.tvs = {t: load("templates", "test_values", t)
+                    for t in sorted(os.listdir(os.path.join(self.DIR, "templates", "test_values")))}
+
+    def failed(self, change=None):
+        p = {"app": copy.deepcopy(self.app), "item": copy.deepcopy(self.item), "questions": copy.deepcopy(self.questions),
+             "template": self.template, "tvs": copy.deepcopy(self.tvs)}
+        if change:
+            change(p)
+        del self.check.failed[:], self.check.passed[:]
+        self.check.truenas_conventions(p["app"], p["item"], p["questions"], p["template"], p["tvs"])
+        self.assertTrue(self.check.passed or self.check.failed, "it checked something")
+        return list(self.check.failed)
+
+    def test_the_repos_own(self):
+        self.assertEqual(self.failed(), [])
+
+    def test_each_mistake_fails_alone(self):
+        def both(**kw):   # app.yaml and item.yaml changed alike
+            def f(p):
+                p["app"].update(kw)
+                p["item"].update({"icon_url" if k == "icon" else k: v for k, v in kw.items()})
+            return f
+        cases = [
+            ("one category, health", both(categories=["productivity"])),
+            ("one category, health", both(categories=["health", "productivity"])),
+            ("item.yaml mirrors app.yaml", lambda p: p["item"].update(tags=["x"])),
+            ("item.yaml mirrors app.yaml", lambda p: p["item"].update(extra="x")),
+            ("media host or this repository's", both(icon="https://example.test/icon.png")),
+            ("media host or this repository's", both(screenshots=[])),
+        ]
+        for said, change in cases:
+            with self.subTest(said):
+                got = self.failed(change)
+                self.assertEqual(len(got), 1, got)
+                self.assertIn(said, got[0])
+
+
 if __name__ == "__main__":
     unittest.main()

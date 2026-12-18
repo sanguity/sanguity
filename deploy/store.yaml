@@ -85,10 +85,13 @@ variables:
   SECRET_FILE: The watch receiver's secret, in the key folder. Leave it as it is.
 stores:
   truenas:
-    category: productivity   # health from app stores slice 3
+    category: health
     log: the logs of the app container (Apps, Sanguity, Workloads)
     data: the Sanguity Data Storage
     key: the Sanguity Encryption Key Storage
+    # (#1758) where TrueNAS shows the pictures from: its catalog's own host, where its reviewer uploads them, as
+    # icons/icon.png and screenshots/screenshot1.png... in the order above (generate_metadata.py refuses any other host)
+    media: https://media.sys.truenas.net/apps/sanguity/
   unraid:
     category: "Productivity: Tools:"
     log: the container's log (Docker, Sanguity's icon, Logs)

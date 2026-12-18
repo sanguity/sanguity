@@ -92,6 +92,13 @@ ROOT_CAPS = {"CHOWN", "DAC_OVERRIDE", "FOWNER"}
 # ROOT_CAPS, then starts the rest as PUID:PGID (SETUID, SETGID) and stops them: a root sender with no CAP_KILL can't
 # signal another user's process, so without KILL a stop ends in a PermissionError and an exit code of 1
 ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
+# (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit check.yml pins: CONTRIBUTIONS.md,
+# .github/scripts/generate_metadata.py and port_validation.py)
+TRUENAS_CATEGORY = "health"
+TRUENAS_PORTS = range(30000, 40001)   # where port_validation.py hands out default ports, each one app's
+TRUENAS_SERVICES = {"app", "web", "receiver"}   # the long-running ones: setup and permissions restart on failure only
+TRUENAS_PICTURES = ("https://media.sys.truenas.net/apps/sanguity/", "https://raw.githubusercontent.com/sanguity/sanguity/")
+TRUENAS_LEGACY = ("public_origins", "cookie_secure")   # (#1158) the questions the TrueNAS app no longer has (#1758)
 failed, passed = [], []
 
 
@@ -644,6 +651,20 @@ def truenas_library(app, lib_dir):
     return lib if os.path.isdir(lib) else None
 
 
+def truenas_conventions(app, item, questions, template, test_values):
+    """(#1758) What TrueNAS's catalog asks of an app (CONTRIBUTIONS.md, generate_metadata.py, port_validation.py), as far
+    as its files show it; check.yml's templates job runs their scripts on it too."""
+    check("truenas: one category, health (#1758)", app.get("categories") == [TRUENAS_CATEGORY], app.get("categories"))
+    mirror = {"categories": app.get("categories"), "icon_url": app.get("icon"), "screenshots": app.get("screenshots"),
+              "tags": app.get("keywords")}
+    check("truenas: item.yaml mirrors app.yaml, as generate_metadata.py writes it (#1758)", item == mirror,
+          sorted(k for k in {*mirror, *(item or {})} if (item or {}).get(k) != mirror.get(k)))
+    pictures = [app.get("icon"), *(app.get("screenshots") or [])]
+    off = [p for p in pictures if not str(p).startswith(TRUENAS_PICTURES)]
+    check("truenas: the icon and screenshots are on TrueNAS's media host or this repository's (#1758)",
+          len(pictures) > 1 and not off, off)
+
+
 def truenas(want, lib_dir):
     app_dir = os.path.join(HERE, "truenas", "sanguity")
     files = {}
@@ -671,6 +692,9 @@ def truenas(want, lib_dir):
     storage = next(q for q in files["questions.yaml"]["questions"] if q["variable"] == "storage")
     have = {a["variable"] for a in storage["schema"]["attrs"]}
     template = open(os.path.join(app_dir, "templates", "docker-compose.yaml"), encoding="utf-8").read()
+    tvs = {t: files[os.path.join("templates", "test_values", t)]
+           for t in sorted(os.listdir(os.path.join(app_dir, "templates", "test_values")))}
+    truenas_conventions(app, files.get("item.yaml", {}), files["questions.yaml"], template, tvs)
     need = set(re.findall(r"values\.storage\.(\w+)", template))
     check("truenas: questions.yaml asks for every storage the template mounts", need <= have, sorted(need - have))
     given = sorted(set(re.findall(r'add_env\("(\w+)"', template)) - TEMPLATE_ENV - LEGACY)   # (#1158) the container's own only

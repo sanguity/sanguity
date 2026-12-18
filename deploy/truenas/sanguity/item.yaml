@@ -1,11 +1,11 @@
 categories:
-- productivity
-icon_url: https://raw.githubusercontent.com/sanguity/sanguity/main/docs/logo/sanguity-avatar.png
+- health
+icon_url: https://media.sys.truenas.net/apps/sanguity/icons/icon.png
 screenshots:
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/overview.png
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/trends.png
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/timeline.png
-- https://raw.githubusercontent.com/sanguity/sanguity/main/docs/screenshots/costs.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot1.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot2.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot3.png
+- https://media.sys.truenas.net/apps/sanguity/screenshots/screenshot4.png
 tags:
 - health
 - medical records
