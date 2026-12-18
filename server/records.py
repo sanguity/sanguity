@@ -72,15 +72,16 @@ FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, t
 ROWS = ("events", "details", "labs", "costs")   # the parts kept as rows; the rest of the object is the meta
 SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop", "reminders", "doses", "supply",
           "hiddenMeds", "medEntries", "corrections", "costPlans", "costBills", "hiddenFamily", "familyEntries",
-          "insurance", "followups", "requests", "labNames", "docCatalog", "docTags", "docLinks", "prep")   # parts assemble() adds: never stored from an import (an
+          "insurance", "followups", "requests", "labNames", "docCatalog", "docTags", "docLinks", "docRules", "prep")   # parts assemble() adds: never stored from an import (an
                            # export's data.json has them, and its corrections, #589, its own medications, #1091,
                            # and its insurance plans, #1137: those go back into their own tables, export.restore;
                            # labNames, Sanguity's names for its labs, #1332, worked out again from the records; the
                            # documents' catalogue and tags, #1401, back into theirs too, as its links between
-                           # documents and records, docLinks, documents 3b; each document's links are never served:
-                           # doccat.LINKS is taken out as the records are kept, _entry, for the documents listing only;
-                           # visit prep, visit-prep 8, back into its own tables, never records; each medication's supply
-                           # settings, refill 3, #1667, back into med_supply)
+                           # documents and records, docLinks, documents 3b, and its rules, docRules, documents 4;
+                           # each document's links are never served: doccat.LINKS is taken out as the records are
+                           # kept, _entry, for the documents listing only; visit prep, visit-prep 8, back into its own
+                           # tables, never records; each medication's supply settings, refill 3, #1667, back into
+                           # med_supply)
 
 
 def _enc(obj):

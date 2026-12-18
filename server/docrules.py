@@ -133,6 +133,98 @@ def label(body):
     return w if len(w) <= LABEL_MOST else w[:LABEL_MOST - 1].rstrip() + "…"
 
 
+# ---------------------------------------------------------------- what a rule may set (Spec 3-4)
+
+def run(rules, body, prep, known, only=None):
+    """The catalogue row body (a document's, {} for one with no row) as the rules (compiled's) leave it, run in order on
+    the document (prepared's), and what they did ({"kind": bool, "from": bool, "tags": [tag ids added]}). Each rule that
+    is on (only: just that one, on or off, Apply's) and matches adds its tags (those of known, the profile's, at most
+    doccat.TAGS_MOST on the document) and sets its Kind and From where it may:
+
+    - a document in the Inbox (filed false) has nothing a person set: every change a person makes files it;
+    - otherwise a field is a person's when the rule's recorded value isn't the field's value now, or when the field is
+      there with nothing recorded;
+    - a Key document's Kind is never changed (nor its legal kind, nor filed, by anything here);
+    - a field held by a rule earlier in the order (on or off, matching now or not) isn't replaced by a later one; one
+      held by a later rule, or a deleted one, may be;
+    - a tag a rule added that is missing now was taken off by a person: it's never added again.
+
+    Each choice is recorded in the body's "ruled": "kind" and "from" [rule id, value] (Apply adds its stamp, the value
+    before and what held it before), "tags" {"<tag id>": rule id} (Apply's [rule id, stamp]). The body given is never
+    changed (ruled is nested: a copy)."""
+    out = json.loads(json.dumps(body or {}))
+    ruled = out.get("ruled") if isinstance(out.get("ruled"), dict) else {}
+    held_tags = dict(ruled.get("tags")) if isinstance(ruled.get("tags"), dict) else {}
+    place = {r["id"]: r["position"] for r in rules}
+    inbox, did, set_now = out.get("filed") is False, {"kind": False, "from": False, "tags": []}, set()
+
+    def free(f, r):
+        if f == "kind" and out.get("kind") == "key":
+            return False
+        h = ruled.get(f) if _held(ruled.get(f)) else None
+        if h and h[0] in place and (place[h[0]], h[0]) < (r["position"], r["id"]):
+            return False   # an earlier rule's (Ruling 1)
+        if inbox:
+            return True    # nothing in the Inbox is a person's: every change a person makes files it
+        return out.get(f) == h[1] if h else f not in out
+
+    for r in sorted(rules, key=lambda r: (r["position"], r["id"])):
+        if (r["id"] != only) if only is not None else not _on(r["body"]):
+            continue
+        if not matches(r, prep):
+            continue
+        for f in ("kind", "from"):
+            v = r["body"].get(f)
+            if v and f not in set_now and free(f, r):
+                set_now.add(f)
+                if out.get(f) != v:
+                    out[f], ruled[f], did[f] = v, [r["id"], v], True
+        tags = out.get("tags") if isinstance(out.get("tags"), list) else []
+        for t in r["body"].get("tags") or []:
+            if t in known and t not in tags and str(t) not in held_tags and len(tags) < doccat.TAGS_MOST:
+                tags.append(t)
+                held_tags[str(t)] = r["id"]
+                did["tags"].append(t)
+        if tags:
+            out["tags"] = tags
+    if held_tags:
+        ruled["tags"] = held_tags
+    if ruled:
+        out["ruled"] = ruled
+    return out, did
+
+
+def _held(h):
+    """Whether h is a ruled entry of a Kind or From: [rule id, value, ...]."""
+    return isinstance(h, list) and len(h) >= 2 and isinstance(h[0], int) and not isinstance(h[0], bool)
+
+
+def rid(x):
+    """The rule id of a ruled tag's entry: a rule id, or Apply's [rule id, stamp]; None for anything else."""
+    x = x[0] if isinstance(x, list) and x else x
+    return x if isinstance(x, int) and not isinstance(x, bool) else None
+
+
+def served_ruled(body, live, known):
+    """What the records serve as a document's doc.ruled: {"kind"?: rule id, "from"?: rule id, "tags"?: {"<tag id>": rule
+    id}}, only of rules still the profile's (live, their ids) and only where the value is still the rule's (a tag still
+    on the document and the profile's: known); None when there's nothing."""
+    ruled = body.get("ruled") if isinstance(body, dict) else None
+    if not isinstance(ruled, dict):
+        return None
+    out = {}
+    for f in ("kind", "from"):
+        h = ruled.get(f)
+        if _held(h) and h[0] in live and body.get(f) == h[1]:
+            out[f] = h[0]
+    have = body.get("tags") if isinstance(body.get("tags"), list) else []
+    tags = {t: rid(x) for t, x in (ruled.get("tags") or {}).items() if isinstance(ruled.get("tags"), dict)
+            and rid(x) in live and t.isdigit() and int(t) in have and int(t) in known}
+    if tags:
+        out["tags"] = tags
+    return out or None
+
+
 # ---------------------------------------------------------------- a profile's rules, kept (Task 3)
 
 def _body(text):

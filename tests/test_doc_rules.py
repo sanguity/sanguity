@@ -394,5 +394,183 @@ class Routes(RouteCase):
         self.assertNotIn("Example", body)
 
 
+
+def ins_rule(rid=10, position=1, **more):
+    return docrules.compiled({"match": "phrase", "words": INSURER, "field": "either", "tags": [1], "kind": "insurance",
+                              "from": INSURER, "on": True, **more}, rid, position)
+
+
+class Running(unittest.TestCase):
+    """What a rule may set (docrules.run, Spec 3-4): nothing a person set, never filed, never a Key document's Kind; the
+    first rule in order wins; each choice recorded in ruled."""
+    pp = docrules.prepared("Letter", "From Example Health Plan.")
+    ruled = {"kind": [10, "insurance"], "from": [10, INSURER], "tags": {"1": 10}}
+
+    def test_a_new_insurance_letter_is_tagged(self):
+        self.assertEqual(docrules.run([ins_rule()], {"kind": "other", "filed": False}, self.pp, {1}),
+                         ({"kind": "insurance", "from": INSURER, "tags": [1], "filed": False, "ruled": self.ruled},
+                          {"kind": True, "from": True, "tags": [1]}))
+
+    def test_a_persons_change_survives_the_rule_running_again(self):
+        mine = {"kind": "insurance", "from": INSURER, "tags": [1], "filed": True, "ruled": self.ruled}
+        nothing = {"kind": False, "from": False, "tags": []}
+        for change in ({"kind": "letter"}, {"tags": []}, {"from": None}, {"kind": "letter", "tags": [], "from": None}):
+            body = {k: v for k, v in {**mine, **change}.items() if v is not None}
+            if body.get("tags") == []:
+                del body["tags"]
+            self.assertEqual(docrules.run([ins_rule()], body, self.pp, {1}), (body, nothing), change)
+        same = {**mine}   # nothing changed: nothing to do either
+        self.assertEqual(docrules.run([ins_rule()], same, self.pp, {1}), (same, nothing))
+
+    def test_a_filed_documents_own_fields_are_its_persons(self):
+        out, did = docrules.run([ins_rule()], {"kind": "report", "filed": True}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"], out["from"], out["tags"]), ("report", False, INSURER, [1]))
+        out, did = docrules.run([ins_rule()], {"filed": True}, self.pp, {1})
+        self.assertEqual((out["kind"], did["kind"]), ("insurance", True))
+        out, did = docrules.run([ins_rule()], {}, self.pp, {1})   # a portal's document, no row yet
+        self.assertEqual(out, {"kind": "insurance", "from": INSURER, "tags": [1], "ruled": self.ruled})
+        self.assertNotIn("filed", out)
+        out, _ = docrules.run([ins_rule()], {"kind": "other", "filed": False, "from": "Someone (fictional)", "tags": [2]}, self.pp, {1, 2})
+        self.assertEqual((out["kind"], out["from"], out["tags"]), ("insurance", INSURER, [2, 1]), "nothing in the Inbox is a person's")
+
+    def test_the_first_rule_wins(self):
+        bill = ins_rule(11, 0, kind="bill", tags=[], **{"from": ""})
+        out, _ = docrules.run([ins_rule(10, 1), bill], {"filed": True}, self.pp, {1})
+        self.assertEqual((out["kind"], out["ruled"]["kind"]), ("bill", [11, "bill"]))
+        self.assertEqual(out["ruled"]["from"], [10, INSURER], "a field the first doesn't set, the next may")
+        off = ins_rule(11, 0, kind="bill", tags=[], words="nothing here", **{"from": ""})   # 11 no longer matches
+        again, did = docrules.run([ins_rule(10, 1), off], out, self.pp, {1})
+        self.assertEqual((again["kind"], did["kind"]), ("bill", False), "held by an earlier rule, matching or not")
+        off_too = ins_rule(11, 0, kind="bill", tags=[], on=False, **{"from": ""})
+        self.assertEqual(docrules.run([ins_rule(10, 1), off_too], out, self.pp, {1})[0]["kind"], "bill", "an off rule holds its place")
+        for holder in (99, 12):   # a deleted rule's, or a later one's
+            body = {"kind": "letter", "filed": True, "ruled": {"kind": [holder, "letter"]}}
+            later = ins_rule(12, 5, kind="letter", words="nothing here")
+            out, did = docrules.run([ins_rule(10, 1), later], body, self.pp, {1})
+            self.assertEqual((out["kind"], out["ruled"]["kind"], did["kind"]), ("insurance", [10, "insurance"], True), holder)
+
+    def test_rules_never_file_and_never_touch_a_key_document(self):
+        body = {"kind": "key", "keyKind": "poa", "filed": False}
+        out, did = docrules.run([ins_rule()], body, self.pp, {1})
+        self.assertEqual((out["kind"], out["keyKind"], out["filed"], did["kind"]), ("key", "poa", False, False))
+        self.assertEqual((out["from"], out["tags"]), (INSURER, [1]))
+        for was in ({"filed": True}, {}, {"filed": False}):
+            out, _ = docrules.run([ins_rule()], was, self.pp, {1})
+            self.assertEqual(out.get("filed", "none"), was.get("filed", "none"))
+
+    def test_an_off_rule_doesnt_run_but_apply_runs_it(self):
+        off = ins_rule(on=False)
+        self.assertEqual(docrules.run([off], {"filed": True}, self.pp, {1})[0], {"filed": True})
+        out, did = docrules.run([off, ins_rule(11, 2, kind="bill")], {"filed": True}, self.pp, {1}, only=10)
+        self.assertEqual((out["kind"], did["tags"]), ("insurance", [1]))
+
+    def test_tags_the_profile_no_longer_has_are_skipped_and_at_most_50(self):
+        out, did = docrules.run([ins_rule(tags=[1, 2])], {"filed": True}, self.pp, {2})
+        self.assertEqual((out["tags"], did["tags"]), ([2], [2]))
+        full = {"filed": True, "tags": list(range(100, 150))}
+        out, did = docrules.run([ins_rule(tags=[1])], full, self.pp, {1})
+        self.assertEqual((len(out["tags"]), did["tags"]), (50, []))
+
+    def test_the_rule_must_match(self):
+        self.assertEqual(docrules.run([ins_rule()], {"filed": False}, docrules.prepared("Letter", "Dental"), {1}),
+                         ({"filed": False}, {"kind": False, "from": False, "tags": []}))
+
+    def test_served_ruled(self):
+        body = {"kind": "insurance", "from": "Someone else (fictional)", "tags": [1, 3],
+                "ruled": {"kind": [10, "insurance", "0123456789abcdef", "other", None], "from": [10, INSURER],
+                          "tags": {"1": [10, "0123456789abcdef"], "2": 10, "3": 99}, "made": "0123456789abcdef"}}
+        self.assertEqual(docrules.served_ruled(body, {10}, {1, 2, 3}), {"kind": 10, "tags": {"1": 10}})
+        self.assertIsNone(docrules.served_ruled(body, {11}, {1, 2, 3}))
+        self.assertIsNone(docrules.served_ruled({"kind": "letter"}, {10}, {1}))
+        self.assertIsNone(docrules.served_ruled({"ruled": "damaged"}, {10}, {1}))
+
+
+
+DAY = "2026-10-14"
+
+
+def dataset(folder, events, files):
+    """A folder as an import reads it: data.json with the events, each holding its file (details of type "file")."""
+    os.makedirs(folder, exist_ok=True)
+    for name, data in files.items():
+        with open(os.path.join(folder, name), "wb") as f:
+            f.write(data)
+    with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+        json.dump({"events": events, "details": {str(e["id"]): {"type": "file", "url": n} for e, n in zip(events, files)},
+                   "labs": [], "costs": []}, f)
+    return folder
+
+
+class Served(RouteCase):
+    """The records carry each document's doc.ruled (live rules, values still theirs), the rules' docRules, and an Inbox
+    document's doc.suggest; a Details change takes "suggest": false and nothing else of either."""
+    name = "Robin, served (fictional)"
+    KEY = "fhir:DocumentReference/served-1"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "served-set"),
+                            [{"id": 1, "t": DAY + "T09:00:00", "k": "document", "title": "Plan letter", "key": cls.KEY}],
+                            {"plan.pdf": b"%PDF-1.4 a fictional plan letter"}))
+
+    def setUp(self):
+        self.clear_rules()
+        with dbm.transaction(db):
+            db.execute("DELETE FROM doc_catalog WHERE profile_id=?", (self.pid,))
+            records._bump(db, self.pid)
+
+    def served(self):
+        data = json.loads(records.served(db, self.pid))
+        return data, next(e for e in data["events"] if e.get("title") == "Plan letter")
+
+    def put(self, body):
+        with dbm.transaction(db):
+            doccat.put(db, self.pid, self.KEY, body, None)
+
+    def test_the_records_carry_ruled_and_the_rules(self):
+        a = self.make_rule()
+        self.put({"kind": "insurance", "from": INSURER, "tags": [self.ins], "filed": True,
+                  "ruled": {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a}}})
+        data, e = self.served()
+        self.assertEqual(e["doc"]["ruled"], {"kind": a, "from": a, "tags": {str(self.ins): a}})
+        self.assertEqual(data["docRules"], [{"id": a, "label": INSURER, "on": True}])
+        self.assertEqual(e["doc"]["kind"], "insurance")
+        self.assertNotIn("suggest", e["doc"])
+        r = self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{self.doc_id()}/details", {"kind": "letter"})
+        self.assertEqual(r.status_code, 200, r.text)
+        _, e = self.served()
+        self.assertEqual(e["doc"]["ruled"], {"from": a, "tags": {str(self.ins): a}}, "a person's Kind isn't the rule's")
+        self.assertEqual(doccat.row(db, self.pid, self.KEY)["body"]["ruled"]["kind"], [a, "insurance"], "kept, to tell it's the person's")
+        self.assertEqual(self.call("eddie", "DELETE", f"{self.base}/{a}").status_code, 200)
+        data, e = self.served()
+        self.assertNotIn("ruled", e["doc"])
+        self.assertNotIn("docRules", data)
+
+    def doc_id(self):
+        return next(d for d, x in records.document_list(db, self.pid)[1].items() if x["title"] == "Plan letter")
+
+    def test_a_suggestion_is_served_only_in_the_inbox(self):
+        sg = {"title": "Crown appointment", "date": "2026-10-26", "from": "Dr. Avery Lin"}
+        self.put({"kind": "other", "filed": False, "suggest": sg})
+        self.assertEqual(self.served()[1]["doc"]["suggest"], sg)
+        self.put({"kind": "other", "filed": True, "suggest": sg})
+        self.assertNotIn("suggest", self.served()[1]["doc"])
+        self.put({"kind": "other", "filed": False, "suggest": False})
+        self.assertNotIn("suggest", self.served()[1]["doc"])
+        self.put({"kind": "other", "suggest": sg})   # (a portal's document: no Inbox)
+        self.assertNotIn("suggest", self.served()[1]["doc"])
+
+    def test_clean_takes_suggest_false_only(self):
+        was = {"filed": False, "suggest": {"title": "x"}, "ruled": {"kind": [1, "letter"]}, "kind": "letter"}
+        self.assertIs(doccat.clean({"suggest": False}, set(), was)["suggest"], False)
+        for bad in ({"title": "y"}, True, "no", None):
+            with self.assertRaises(doccat.CatalogError) as got:
+                doccat.clean({"suggest": bad}, set(), was)
+            self.assertEqual(str(got.exception), "There's nothing to change.")
+        self.assertEqual(doccat.clean({"note": "n"}, set(), was), {**was, "note": "n"}, "ruled and suggest kept by any other change")
+        self.assertEqual(doccat.clean({"ruled": {}, "kind": "bill"}, set(), was)["ruled"], was["ruled"], "ruled is never a change's")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
