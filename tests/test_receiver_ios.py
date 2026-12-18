@@ -304,5 +304,82 @@ class AnotherSender(Base):
         self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({D1: 30}, {D2: 48}))
 
 
+class TotalsPerSender(Base):
+    """(#1944) Each sender's daily totals are kept apart, each upload's sequence compared only with its own sender's
+    (every install counts its own). A day's figures are one sender's for each total, never two added: Health Connect's,
+    else the iPhone's, else another sender's (of several, the one whose name sorts first)."""
+
+    def day(self, steps=None, distance=None, date=D1):
+        return {"date": date, **({"steps": steps} if steps is not None else {}),
+                **({"distance_meters": distance} if distance is not None else {})}
+
+    def test_another_senders_far_higher_sequence_doesnt_keep_the_phones_later_uploads_out(self):
+        self.ingest(android(seq=5, daily_totals=[self.day(1000)]))
+        self.ingest(other(seq=90000, daily_totals=[self.day(400), self.day(500, date=D2)]))
+        self.ingest(android(seq=6, daily_totals=[self.day(1500), self.day(2500, date=D2)]))
+        self.assertEqual(pts(self.store.summary(), "steps"), {D1: 1500, D2: 2500})
+        self.ingest(other(seq=90001, daily_totals=[self.day(450, date=D2)]))   # its own later upload still applies to its own
+        self.ingest(android(seq=7, daily_totals=[self.day(2600, date=D2)]))
+        self.assertEqual(pts(self.store.summary(), "steps"), {D1: 1500, D2: 2600})
+
+    def test_another_senders_lower_sequence_is_still_applied_to_its_own_days(self):
+        self.ingest(android(seq=90000, daily_totals=[self.day(1000)]))   # the phone sends no distance that day
+        self.ingest(other(seq=3, daily_totals=[self.day(700, 5000)]))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "steps"), pts(s, "distance_km")), ({D1: 1000}, {D1: 5.0}))
+        self.ingest(other(seq=4, daily_totals=[self.day(720, 5200)]))   # its own newer upload replaces its own day
+        self.ingest(other(seq=2, daily_totals=[self.day(10, 1)]))   # and its own older one doesn't (R31, per sender)
+        s = self.store.summary()
+        self.assertEqual((pts(s, "steps"), pts(s, "distance_km")), ({D1: 1000}, {D1: 5.2}))
+
+    def test_a_day_both_sent_shows_the_android_apps(self):
+        self.ingest(other(seq=50, daily_totals=[self.day(800, 900, date=d) for d in ("2024-03-07", "2024-03-08", D1)]))
+        self.ingest(ios(seq=40, daily_totals=[self.day(900, 800, date=d) for d in ("2024-03-08", D1)]))
+        self.ingest(android(seq=1, daily_totals=[self.day(1000, 700)]))
+        self.ingest(upload("com.example.another", 9, daily_totals=[self.day(600, 600, date="2024-03-07")]))
+        s = self.store.summary()
+        self.assertEqual(pts(s, "steps"), {"2024-03-07": 600, "2024-03-08": 900, D1: 1000}, "never two senders' added")
+        self.assertEqual(pts(s, "distance_km"), {"2024-03-07": 0.6, "2024-03-08": 0.8, D1: 0.7})
+
+    def test_a_day_only_another_sender_sent_shows_its(self):
+        self.ingest(android(seq=10, daily_totals=[self.day(1000)]))
+        self.ingest(other(seq=1, daily_totals=[self.day(600, 450, date=D2)]))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "steps"), pts(s, "distance_km")), ({D1: 1000, D2: 600}, {D2: 0.45}))
+
+    def test_a_source_that_reads_as_the_android_apps_is_another_senders(self):
+        """A source that, cleaned, would be the Android app's key (#1943: "") keeps its own row, never the phone's."""
+        self.ingest(android(seq=1, daily_totals=[self.day(1000)]))
+        self.ingest(upload("health_connect​", 99999, daily_totals=[self.day(5, 5)]))
+        self.ingest(android(seq=2, daily_totals=[self.day(1200)]))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "steps"), pts(s, "distance_km")), ({D1: 1200}, {D1: 0.01}))
+        self.assertEqual(sorted(self.store.db.execute("SELECT sender, seq FROM totals")), [("", 99999), (rx.ANDROID, 2)])
+
+    def test_a_database_from_before_keeps_its_totals_as_the_android_apps(self):
+        """A watch.db from before #1944: one totals row a day, without a sender. Each row is kept, as the Android
+        app's, with its sequence; another sender's upload for the same day is kept beside it."""
+        old = sqlite3.connect(":memory:")
+        old.executescript("""
+            CREATE TABLE processed(seq INTEGER, digest TEXT PRIMARY KEY, at TEXT);
+            CREATE TABLE totals(day TEXT PRIMARY KEY, seq INTEGER, steps REAL, distance REAL, active_cal REAL, total_cal REAL);
+            CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT);""")
+        old.execute("INSERT INTO totals VALUES(?, 30, 1000, 800, 50, 2000)", (D1,))
+        old.execute("INSERT INTO totals VALUES(?, 31, 1100, NULL, NULL, NULL)", (D2,))
+        old.execute("INSERT INTO meta VALUES('saved', '20240310000000000000')")
+        old.commit()
+        crypto.write_file(os.path.join(self.dir, "watch.db"), old.serialize())
+        store = rx.Store()
+        self.assertEqual(store.db.execute("SELECT day, sender, seq, steps, distance, active_cal, total_cal FROM totals ORDER BY day").fetchall(),
+                         [(D1, rx.ANDROID, 30, 1000, 800, 50, 2000), (D2, rx.ANDROID, 31, 1100, None, None, None)])
+        self.ingest(android(seq=29, daily_totals=[self.day(5)]), store)   # older than the row it kept: not applied
+        self.ingest(other(seq=1, daily_totals=[self.day(600, 450, date=D2)]), store)
+        store.save()
+        store = rx.Store()   # saved and loaded again
+        s = store.summary()
+        self.assertEqual((pts(s, "steps"), pts(s, "distance_km")), ({D1: 1000, D2: 1100}, {D1: 0.8, D2: 0.45}))
+        self.assertEqual(store.db.execute("SELECT count(*) FROM totals").fetchone(), (3,))
+
+
 if __name__ == "__main__":
     unittest.main()

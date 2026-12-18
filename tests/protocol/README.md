@@ -80,7 +80,7 @@ nothing else ("A receiver that keeps less" in the protocol's `vectors/README.md`
 | `exercise` (not Health Auto Export's) | `records["exercise"][uuid] = {"uuid", "start_time", "end_time", "type", "name", "title", "duration_seconds", "source"}` |
 | `glucose` (Life Dashboard's) | `records["blood_glucose"][uuid] = {"uuid", "time", "milligrams_per_deciliter", "source"}` |
 | `cycle` (Life Dashboard's) | `records[<its payload key>][uuid] = {"uuid", "source"}` |
-| `totals` | `days["daily_totals"][date] = {"date", "steps", "distance_meters", "active_calories", "total_calories"}` |
+| `totals` (a row per day and sender, #1944) | `days["daily_totals"][date] = {"date", "steps", "distance_meters", "active_calories", "total_calories"}`, each total the one the summary takes (`Store.day_totals`: the Android app's, else the iPhone's, else another sender's) |
 | `buckets` | `buckets[type][bucket_start] = {"bucket_start", "bucket_end", "sample_count", "avg", "min", "max", "total"}` |
 
 - Times are written `YYYY-MM-DDTHH:MM:SSZ`, from the Unix second the receiver keeps.

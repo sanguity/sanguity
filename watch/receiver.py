@@ -27,6 +27,10 @@ Connect's RMSSD), and Health Auto Export (Apple Health, iPhone) REST API automat
 - Archives every payload, gzipped, under <slot>/raw/YYYY/MM/DD/ (the source of truth).
 - Folds records into an SQLite database following docs/webhook.md:
   dedupe on uuid / sequence, bucket replace-vs-combine, deletions.
+- A day's totals (steps, distance, calories) are kept per sender, the Android app, an iPhone or another sender, an
+  upload's sequence compared only with its own sender's for that day, since each install counts its own (#1944). The
+  day's figures take each total from one sender, never two added (both may count the same steps): Health Connect's,
+  as below, else the iPhone's, else another sender's, of several the one whose name sorts first.
 - Health Auto Export's JSON ({"data": {"metrics": [...], "workouts": [...]}}) is kept reading by reading, keyed by
   metric, source and time (a whole sleep night by source and day, a workout by start, end and type), so repeated and
   overlapping uploads count once; days are each reading's own local date. The day's figures are made with the Apple
@@ -344,6 +348,8 @@ APP = {"health_connect": "Health Connect", "health_auto_export": "Apple Health"}
 IOS = "healthkit_ios"
 LD_SOURCES = ("health_connect", IOS, None)   # (#1701) the glucose backfill's alone: _ingest takes any sender's (R4)
 SENDER_MAX = 64   # (#1943) characters of another sender's source kept as its samples' app
+# (#1944) the Android app's daily totals' sender (totals.sender, never NULL in its key): sender() never gives it to another
+ANDROID = "health_connect"
 SDNN = "heart_rate_variability_sdnn"   # an iPhone's HRV buckets: Apple Health's SDNN, kept apart from Health Connect's RMSSD
 HRV_UNKNOWN = "heart_rate_variability_unknown"   # (#1701) another sender's without a method: kept, on no line (R28)
 HRV_BUCKET = {"rmssd": "heart_rate_variability", "sdnn": SDNN, "unknown": HRV_UNKNOWN}   # an HRV bucket's type by method
@@ -729,14 +735,15 @@ class Store:
         CREATE TABLE IF NOT EXISTS sleep(uuid TEXT PRIMARY KEY, end_t INTEGER, day TEXT, duration INTEGER, stages TEXT, src TEXT);
         CREATE TABLE IF NOT EXISTS exercise(uuid TEXT PRIMARY KEY, start_t INTEGER, end_t INTEGER, day TEXT, type TEXT,
             name TEXT, title TEXT, duration INTEGER, src TEXT);
-        CREATE TABLE IF NOT EXISTS totals(day TEXT PRIMARY KEY, seq INTEGER, steps REAL, distance REAL,
-            active_cal REAL, total_cal REAL);
+        CREATE TABLE IF NOT EXISTS totals(day TEXT, sender TEXT NOT NULL, seq INTEGER, steps REAL, distance REAL,
+            active_cal REAL, total_cal REAL, PRIMARY KEY(day, sender));
         CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
         CREATE TABLE IF NOT EXISTS hae_points(key TEXT, src TEXT, t INTEGER, day TEXT, v REAL, mn REAL, mx REAL,
             PRIMARY KEY(key, src, t));
         CREATE TABLE IF NOT EXISTS hae_sleep(src TEXT, start TEXT, end_ TEXT, stage TEXT, night TEXT,
             PRIMARY KEY(src, start, stage));
         """)
+        self._totals_per_sender()   # (#1944) a database from before keeps one totals row a day: the Android app's
         self._glucose_init()   # blood glucose (#181), below
         self._vitals_tables()   # home blood pressure and body temperature (#180, #184)
         self.db.executescript(cycle.TABLE)   # menstrual cycle records, kept only while tracking is on (#183)
@@ -744,6 +751,18 @@ class Store:
         self._workout_hr_init()   # a workout's heart rate (#197)
         self._meds_init()   # medication doses (#235)
         self.db.commit()   # (#1577) what a new store notes above isn't rolled back with an upload that fails
+
+    def _totals_per_sender(self):
+        """(#1944) A database from before keeps one totals row a day, without its sender: each becomes the Android app's
+        (they were the phone's, or can't be told apart), its sequence kept, and the table is keyed by day and sender."""
+        if "sender" in {r[1] for r in self.db.execute("PRAGMA table_info(totals)")}:
+            return
+        self.db.execute("ALTER TABLE totals RENAME TO totals_before_1944")
+        self.db.execute("""CREATE TABLE totals(day TEXT, sender TEXT NOT NULL, seq INTEGER, steps REAL, distance REAL,
+            active_cal REAL, total_cal REAL, PRIMARY KEY(day, sender))""")
+        self.db.execute("INSERT INTO totals SELECT day, ?, seq, steps, distance, active_cal, total_cal FROM totals_before_1944",
+                        (ANDROID,))
+        self.db.execute("DROP TABLE totals_before_1944")
 
     def _set_aside(self, e):
         """(#596) Its watch.db moved aside, and any -wal and -shm beside it, each sealed (as it is, when it wasn't:
@@ -878,14 +897,17 @@ class Store:
             n += 1
         n += self._glucose_hc(c, p, tz)   # blood glucose (#181)
         n += self._cycle_in(lambda: cycle.from_health_connect(c, p, tz)) if cycle.has_any(p) else 0   # (#183)
+        who = ANDROID if app is None else app   # (#1944) its daily totals' sender
         for t in p.get("daily_totals") or []:
             if not (isinstance(t, dict) and isinstance(t.get("date"), str) and DAY.fullmatch(t["date"])):   # (None stopped the summary)
                 continue
-            old = c.execute("SELECT seq FROM totals WHERE day=?", (t["date"],)).fetchone()
+            # (#1944) compared only with its own sender's day: each install counts its own sequence
+            old = c.execute("SELECT seq FROM totals WHERE day=? AND sender=?", (t["date"], who)).fetchone()
             # (#1701, R31) an upload without a sequence isn't known to be older: its days apply; (an older version kept a word)
             if old is None or seq is None or seq >= (number(old[0]) or 0):
-                c.execute("INSERT OR REPLACE INTO totals VALUES(?,?,?,?,?,?)",
-                          (t["date"], kept_seq, *(number(t.get(k)) for k in ("steps", "distance_meters", "active_calories", "total_calories"))))
+                c.execute("INSERT OR REPLACE INTO totals(day, sender, seq, steps, distance, active_cal, total_cal) "
+                          "VALUES(?,?,?,?,?,?,?)", (t["date"], who, kept_seq, *(number(t.get(k)) for k in
+                                                    ("steps", "distance_meters", "active_calories", "total_calories"))))
         for d in p.get("deleted_records") or []:
             typ, u = d.get("type"), d.get("uuid")
             if not u:
@@ -1379,6 +1401,22 @@ class Store:
         return got or None
 
     # ------------------------------------------------------------ daily summary
+    def day_totals(self):
+        """(#1944) {day: (steps, distance, active_cal, total_cal)}, each total one sender's, never two added (they may
+        count the same steps): the Android app's, else the iPhone's, else another sender's (of several, the one whose
+        name sorts first); a total a sender left out (or kept as words, by an older version) is the next one's."""
+        out = {}
+        for d, *vals in self.db.execute(
+                "SELECT day, steps, distance, active_cal, total_cal FROM totals ORDER BY sender = ? DESC, sender = ? DESC, sender",
+                (ANDROID, IOS)):
+            if not isinstance(d, str):   # (an older version's row without a day: on no day)
+                continue
+            got = out.setdefault(d, [None] * 4)
+            for i, v in enumerate(vals):
+                if got[i] is None:
+                    got[i] = number(v)
+        return {d: tuple(v) for d, v in out.items()}
+
     def summary(self):
         q = self.db.execute
         out = {}
@@ -1427,8 +1465,7 @@ class Store:
                             ("bone_mass", "bone_mass", LB), ("body_water_mass", "water_mass", LB), ("basal_metabolic_rate", "bmr", 1)):
             for d, v in q("SELECT day, AVG(v) FROM samples WHERE type=? AND typeof(v) IN ('integer', 'real') GROUP BY day", (typ,)):
                 put(key, d, v * f if v is not None else None)
-        for d, steps, dist, act in q("SELECT day, steps, distance, active_cal FROM totals"):
-            steps, dist, act = (number(x) for x in (steps, dist, act))
+        for d, (steps, dist, act, _) in self.day_totals().items():
             put("steps", d, steps)
             put("distance_km", d, dist / 1000 if dist is not None else None)
             put("active_cal", d, act)
