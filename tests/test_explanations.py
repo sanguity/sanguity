@@ -83,12 +83,18 @@ NO_EXPLANATION = {k: _NO_SOURCE for k in ("NRBC", "771-6", "53115-2", "71695-1",
 _ADAM_ONLY = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page describes this test or says why it is done "
               "(only the A.D.A.M. encyclopedia does, and its text is copyrighted), so an entry would have no public-domain source.")
 NO_EXPLANATION |= {k: _ADAM_ONLY for k in ("Antithrombin Activity", "2955-3", "2828-2")}
-# lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it
+# (slice 5) other sites only mention these tests: the A.D.A.M. encyclopedia, whose text is copyrighted, other NIH
+# institutes, or CDC research papers and laboratory manuals (#1520, owner process 2026-12-12); 13 to 16 keys (owner OK pending)
+_NO_PAGE = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page says what this test is and why it is done (only "
+            "the A.D.A.M. encyclopedia, whose text is copyrighted, other NIH institutes, or CDC research papers and "
+            "laboratory manuals mention it), so an entry would have no source this file cites.")
+NO_EXPLANATION |= {k: _NO_PAGE for k in ("1884-6", "6687-8", "48495-6")}
+# lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it; slice 5 took
+# off the condition presets' labs A to M, 89 to 36 keys (owner OK pending)
 KNOWN_MISSING = {
     "11253-2",
     "13967-5",
     "17849-1",
-    "1884-6",
     "20507-0",
     "2132-9",
     "2142-8",
@@ -116,9 +122,7 @@ KNOWN_MISSING = {
     "3948-7",
     "3968-5",
     "4086-5",
-    "48495-6",
     "5385-0",
-    "6687-8",
     "6968-2",
     "74661-0",
     "8098-6",
@@ -574,6 +578,16 @@ class Coverage(unittest.TestCase):
         self.assertEqual(none, set(NO_EXPLANATION) & set(keys))
         self.assertEqual(set(keys) & KNOWN_MISSING, set(), "none of lab-aliases.json waits for a later slice")
         self.assertEqual(len(keys) - len(none), 61)
+
+    def test_condition_presets_a_to_m_is_complete(self):   # (#1520 slice 5) each condition preset's lab named A to M has an
+        # entry, or none planned and why (by the name lab_keys gives it: lab-aliases.json's, else condition-presets.json's)
+        keys = {c for x in presets.load()["conditions"] for c in x["labs"]}
+        am = {k for k in keys if lab_keys.spellings(k)[0][:1].upper() <= "M"}
+        self.assertEqual(len(am), 78)   # (owner OK pending)
+        none = {k for k in am if explained("", k) is None}
+        self.assertEqual(none, set(NO_EXPLANATION) & am)
+        self.assertEqual(am & KNOWN_MISSING, set(), "none of the presets' labs A to M waits for slice 6")
+        self.assertEqual(len(am) - len(none), 75)   # (owner OK pending)
 
     def test_coverage_of_panels_and_units(self):
         panels = set(common._aliases_file()["panels"])
