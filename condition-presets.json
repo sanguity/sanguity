@@ -200,7 +200,7 @@
    "system": "endocrine",
    "synonyms": ["thyroid disease", "thyroid disorder", "thyroid dysfunction", "thyroiditis", "goiter", "goitre"],
    "except": ["Hashimoto", "autoimmune thyroiditis", "lymphocytic thyroiditis", "toxic"],
-   "icd10": ["E04", "E06", "E07.9"],
+   "icd10": ["E04.0", "E04.2", "E04.8", "E04.9", "E06", "E07.9"],
    "sources": [
     {"publisher": "American Thyroid Association", "title": "Guidelines for the Treatment of Hypothyroidism", "year": 2014,
      "url": "https://doi.org/10.1089/thy.2014.0028"},
@@ -246,7 +246,7 @@
    "name": "Adrenal insufficiency (Addison's disease)",
    "system": "endocrine",
    "synonyms": ["adrenal insufficiency", "Addison's disease", "Addison disease", "Addison's", "primary adrenal insufficiency", "adrenal failure", "hypoadrenalism", "adrenocortical insufficiency"],
-   "icd10": ["E27.1", "E27.2", "E27.4"],
+   "icd10": ["E27.1", "E27.2"],
    "sources": [
     {"publisher": "Endocrine Society", "title": "Diagnosis and Treatment of Primary Adrenal Insufficiency: An Endocrine Society Clinical Practice Guideline", "year": 2016,
      "url": "https://doi.org/10.1210/jc.2015-1710"}
@@ -260,7 +260,8 @@
    "name": "Cushing's syndrome",
    "system": "endocrine",
    "synonyms": ["Cushing syndrome", "Cushing's disease", "Cushing disease", "Cushing", "hypercortisolism"],
-   "icd10": ["E24"],
+   "except": ["pseudo-Cushing", "pseudo Cushing"],
+   "icd10": ["E24.0", "E24.2", "E24.3", "E24.8", "E24.9"],
    "sources": [
     {"publisher": "Endocrine Society", "title": "Treatment of Cushing's Syndrome: An Endocrine Society Clinical Practice Guideline", "year": 2015,
      "url": "https://doi.org/10.1210/jc.2015-1818"},
@@ -663,7 +664,7 @@
    "name": "Ulcerative colitis",
    "system": "liver",
    "synonyms": ["UC", "ulcerative proctitis", "ulcerative pancolitis", "colitis ulcerosa"],
-   "icd10": ["K51"],
+   "icd10": ["K51.0", "K51.2", "K51.3", "K51.5", "K51.8", "K51.9"],
    "snomed": ["64766004"],
    "sources": [
     {"publisher": "American Gastroenterological Association", "title": "AGA Clinical Practice Guideline on the Role of Biomarkers for the Management of Ulcerative Colitis", "year": 2023,
@@ -839,7 +840,7 @@
    "name": "Chronic lymphocytic leukemia (CLL)",
    "system": "cancer",
    "synonyms": ["CLL", "chronic lymphocytic leukemia", "chronic lymphocytic leukaemia", "small lymphocytic lymphoma", "SLL"],
-   "icd10": ["C83.0", "C91.1"],
+   "icd10": ["C91.1"],
    "snomed": ["92814006"],
    "sources": [
     {"publisher": "International Workshop on Chronic Lymphocytic Leukemia (iwCLL)", "title": "iwCLL guidelines for diagnosis, indications for treatment, response assessment, and supportive management of CLL", "year": 2018,
