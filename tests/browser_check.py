@@ -5100,6 +5100,135 @@ def payments_firefly_check(browser, base, cookies, check):
     return errs
 
 
+FIXTURE_OFX = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-ofx", "sgml-102", "statement.ofx")
+
+
+def payments_ofx_check(browser, base, cookies, check):
+    """(#1164, finance 4) An OFX bank and card download uploaded as a payments file, read by the real importer: its
+    first read asks which accounts are all care (by label, never by number), offers the payee words, and fits at 320
+    px with text at 200 % and at 1400 px, light and dark, with no serious axe finding; the card ticked by keyboard,
+    focus kept; read with the card and the words; saved; Costs lists the six payments kept as "From an OFX or QFX file
+    you uploaded", in the row and its editor (paid with "Card …0921"), counts them as from a file in What you paid's
+    hint and the Paid for care tile, and says no "account", "bank" or "export" (#1163). On a profile of its own with
+    one payment typed in; removes the profile after. Returns the pages' script errors."""
+    from server import db as dbm1164, profiles as prof1164, records as rec1164
+    with open(FIXTURE_OFX, "rb") as f:
+        body = f.read()
+    db = dbm1164.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = prof1164.create_profile(db, "OFX 1164 (fictional)", owner_id=uid)
+    db.close()
+    ctx, pg, errs, iid = None, None, [], None
+    api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
+    card = last_card
+    WORDS = "a payments file you uploaded"
+    WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
+        for (const e of v.querySelectorAll('[aria-label], [data-tip], [title], .pop-text')) bits.push(e.getAttribute('aria-label') || '', e.getAttribute('data-tip') || '', e.getAttribute('title') || '', e.textContent);
+        const said = bits.join(' ').replace(/Sanguity doesn't connect to banks, cards or HSA accounts/g, '');
+        return [...new Set(said.match(/[^.]{0,40}\\b(accounts?|banks?|bank|export\\w*)\\b[^.]{0,20}/gi) || [])]; }"""
+
+    def costs():   # Costs → What you paid, every day on file: [ofx rows, the view's text, the Paid for care tile's line, the ofx sum counted, as usd]
+        pg.goto(base + f"/index.html?profile={pid}")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        return pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
+            const rows = oopRows(), tile = [...document.querySelectorAll('#view-costs .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Paid for care');
+            const ofx = paidRows().filter(r => r.type === 'pay' && r.src === 'ofx' && r.counted && !r.premium).reduce((a, r) => a + r.counted, 0);
+            return [rows.filter(r => r.src === 'ofx').map(r => [r.who, srcText(r)]), document.getElementById('view-costs').textContent,
+                    tile ? tile.querySelector('.delta')?.textContent || '' : null, Math.round(ofx * 100) / 100, usd(ofx)]; })()""")
+    try:   # the setup inside: a failure there still removes the profile
+        db = dbm1164.connect()
+        try:
+            with dbm1164.transaction(db):   # one payment typed in, so What you paid draws its hint and tile
+                rec1164.store(db, pid, {"source": "fictional", "events": [], "details": {}, "labs": [], "costs": [], "upcoming": [],
+                                        "outOfPocket": {"payments": [{"d": "2026-09-10", "payee": "Hillside Optometry (fictional)", "group": "Medical bills",
+                                                                      "amount": 20.0, "account": "Checking", "memo": "", "est": False, "key": "manual:o1164"}]}},
+                              "upload", fmt="sanguity")
+        finally:
+            db.close()
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+        ctx.add_cookies(cookies)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(base + f"/import.html?profile={pid}")
+        pg.wait_for_selector("#importer", state="visible", timeout=10000)
+        pg.set_input_files("#pickFiles", files=[{"name": "statement.ofx", "mimeType": "application/x-ofx", "buffer": body}])
+        pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=30000)
+        form = pg.evaluate(f"""(() => {{ const c = {card};
+            return [c.querySelector('.imp-state').textContent, [...c.querySelectorAll('.imp-choose legend')].map(l => l.textContent),
+              [...c.querySelectorAll('.imp-choose-list')][0] ? [...[...c.querySelectorAll('.imp-choose-list')][0].querySelectorAll('label')].map(l => l.textContent) : [],
+              [...c.querySelectorAll('.imp-choose input[type=checkbox]')].filter(b => b.checked).map(b => b.closest('label').textContent),
+              [...c.querySelectorAll('.imp-choose-words li button')].map(b => b.getAttribute('aria-label')),
+              c.querySelector('.imp-choose-pick')?.textContent || '', c.querySelector('.imp-choose-lead')?.textContent || '', c.textContent]; }})()""")
+        check("an OFX download (#1164, finance 4): its first read, by the OFX importer itself, asks which accounts are all care, "
+              "each by its type and last four with its count, nothing ticked, the payee words clinic, dental and pharmacy as chips, "
+              "15 transactions, and no account or routing number anywhere on the card",
+              form[0] == "Choose what counts as care" and form[1] == ["Accounts where every payment is care", "Payees with these words"]
+              and form[2] == ["Checking …4471 (6)", "Card …0921 (2)"] and form[3] == []
+              and set(form[4]) == {"Remove clinic", "Remove dental", "Remove pharmacy"} and form[5] == "Would pick up to 5 of 11"
+              and form[6].startswith("15 transactions, ") and not any(x in form[7] for x in ("000123454471", "999999999", "XXXX")), form[:7])
+        seen = []
+        for w, big, scheme in ((320, True, "light"), (1400, False, "dark")):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.emulate_media(color_scheme=scheme)
+            pg.evaluate(f"document.documentElement.style.fontSize = '{'200%' if big else ''}'")
+            pg.evaluate("window.scrollTo(0, 0)")
+            seen.append([w, big, scheme, pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+                         axe_check(pg, f"#1164 OFX form {w}px {scheme}")[0]])
+        pg.evaluate("document.documentElement.style.fontSize = ''")
+        pg.emulate_media(color_scheme="light")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…the OFX form fits at 320 px with text at 200 % and at 1400 px, and passes axe in light and dark",
+              all(x[3] and x[4] == [] for x in seen), seen)
+        pg.locator(".import-job").last.locator('label:has-text("Card …0921 (2)") input').focus()
+        pg.keyboard.press("Space")
+        ticked = pg.evaluate("""(() => { const a = document.activeElement;
+            return [a.matches('input[type=checkbox]'), a.checked, a.closest('label')?.textContent || '']; })()""")
+        check("…the card ticked by keyboard (Space), focus kept on its box", ticked == [True, True, "Card …0921 (2)"], ticked)
+        pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+        pg.wait_for_function(f"{card}?.querySelector('.imp-chosen')", timeout=30000)
+        chosen = pg.evaluate(f"[{card}.querySelector('.imp-chosen').textContent, {card}.querySelector('.imp-chosen-counts').textContent]")
+        check("…read with the card and the words: the review names the card by its label, six kept, the transfer and the fees "
+              "and interest left out",
+              chosen == ["Read with your choice for OFX or QFX files: accounts where every payment is care Card …0921; words clinic, dental, pharmacy. Change",
+                         "15 transactions read, 6 kept. 1 transfers and 3 fees and interest left out."], chosen)
+        pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
+        pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
+        iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
+        after = costs()
+        label = "From an OFX or QFX file you uploaded"
+        check("…saved: Costs lists the six payments kept, each From an OFX or QFX file you uploaded",
+              len(after[0]) == 6 and all(s == label for _, s in after[0])
+              and sorted(w for w, _ in after[0]) == ["CORNER PHARMACY & GIFTS (FICTIONAL)", "LAKESIDE CLINIC (FICTIONAL)", "LAKESIDE CLINIC (FICTIONAL)",
+                                                     "NORTHFIELD DENTAL (FICTIONAL)", "NORTHFIELD DENTAL (FICTIONAL)", "SUNRISE OPTICAL (FICTIONAL)"], after[0])
+        edit = pg.evaluate("""(() => { const row = oopRows().find(r => r.src === 'ofx' && r.who === 'SUNRISE OPTICAL (FICTIONAL)');
+            paidState.open = oopKey(row); costState.view = 'paid'; renderCosts(); return document.getElementById('oopEdit')?.textContent || ''; })()""")
+        check("…an OFX payment's editor says where it came from and the card it was paid with, by its label",
+              "Where the number came from: from an OFX or QFX file you uploaded, paid with Card …0921" in edit, edit[:300])
+        # 40 + 18.40 + 95 + 12.50 + 30, less the clinic's 15 refund
+        check("…What you paid's hint names a payments file you uploaded, and the Paid for care tile counts the OFX payments as "
+              "from a file", WORDS in after[1] and after[3] == 180.9 and f"{after[4]} from a file" in (after[2] or ""),
+              [WORDS in after[1], after[2], after[3], after[4]])
+        said1163 = pg.evaluate(WORDS1163)
+        check("…no Costs text says “account”, “bank” or “export” with an OFX payment's editor open (#1163)", said1163 == [], said1163)
+    except Exception as e:
+        check("the OFX download check (#1164) ran", False, stopped(e))
+    finally:
+        try:
+            if pg:
+                if iid:
+                    api(f"profiles/{pid}/imports/{iid}/undo", "POST")
+                api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
+        except Exception:
+            pass
+        if ctx:
+            ctx.close()
+        db = dbm1164.connect()
+        prof1164.delete_profile(db, pid)
+        db.close()
+    return errs
+
 def lab_matches_check(browser, base, cookies, check):
     """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
     on profile 1: Keep separate left beside a test a review offered is saved like a match and listed here; Add a match
@@ -48348,6 +48477,9 @@ def main():
             # #1164 (finance 2): a Firefly III export chosen from, saved, and labelled in Costs
             errs1164f = payments_firefly_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1164, Firefly III)", not errs1164f, errs1164f)
+            # #1164 (finance 4): an OFX download chosen from by account, saved, and labelled in Costs
+            errs1164o = payments_ofx_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1164, OFX)", not errs1164o, errs1164o)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)

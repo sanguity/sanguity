@@ -29,7 +29,9 @@ modules with the same `NAME` are both left out, and the error is logged.
 `CHOOSES = "actual"` (optional): the importer's rows are chosen from (#1164). `parse(files, choose=None, hints=())`
 returns, beside `data`, `"choices"` (what the review offers: `server/importers/_payments.py`); with no choice it
 returns no payments, and with one only the chosen rows, plus `"choice"` (what was applied, read and kept). The value
-is the format's key in the profile's remembered choices.
+is the format's key in the profile's remembered choices. `ACCOUNT_LOOKUPS = True` (optional, with `CHOOSES`): `parse`
+also takes `account_key`, the profile's key for its accounts' lookups (64 hex characters), given only to such an
+importer; without one it offers no accounts.
 
 ### `files`
 
@@ -417,6 +419,7 @@ The pieces build.py uses, as plain functions (standard library only):
 | `immunization(vaccine, src, **fields)`, `dose_text(n, of)` | An immunization's title, sub line and detail (#179); a dose number as `"2"` or `"2 of 3"` |
 | `allergy(substance, reactions, severity, criticality, status, date, src, code, system)` | An allergy's entry of `problems` (#179) |
 | `family_member(relation, conditions, name, deceased, death_age, note, date, src, code)` | An entry of `familyHistory` (#1134): one relative as one record says it; `relation_word(code, said)` the v3 RoleCode in plain words, `age_text(value, unit)` an age as text |
+| `refuse_xml_decls(raw, said)` | ValueError(said) when an XML document declares a DOCTYPE or an entity, read by expat in the document's own encoding up to its root (#1535): C-CDA's and OFX 2's readers |
 
 The stay helpers return `{"t", "title", "sub", "detail", "end"}`; add an `id` and `"k": "stay"`. If a helper is
 missing something your format needs, add to it rather than copying it, and keep build.py's output unchanged
@@ -434,7 +437,7 @@ hospitals. Those modules, and `common.py`, must stay standard-library only.
 - **Standard library first.** Importers run inside the app, so the packages in requirements.txt are there (pypdf, for
   `pdf_labs.py`, is one), but a new dependency means changing requirements.in and its lock files, and it must install
   on 32-bit ARM. Keep it out of `common.py` and the registry, which build.py imports with the standard library only. Parse XML with `xml.etree.ElementTree` (its
-  expat parser doesn't fetch external entities) and never with anything that does.
+  expat parser doesn't fetch external entities), after `common.refuse_xml_decls`, and never with anything that does.
 - **Treat every upload as hostile.** Don't open paths that aren't in `files`, don't follow paths from inside a
   file to elsewhere on disk, don't run anything from it, and stream large files rather than reading them whole.
 - **A date that isn't on the calendar is refused, never moved.** Read dates through `common.real` (or a reader that
@@ -480,7 +483,7 @@ python -c "from server import importers as i; print(i.run(i.files_in('tests/fixt
 
 | Function | |
 |---|---|
-| `read(found, name, files, cycle, money_out, reported, choose, hints)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. |
+| `read(found, name, files, cycle, money_out, reported, choose, hints, scan, account_key)` | What a job reads, in a child. An importer that `CHOOSES` is given the format's remembered or reread choice (`choose`) and the profile's care words (`hints`), and its `choices` and `choice` come back beside the data. An importer with `ACCOUNT_LOOKUPS` is also given the profile's account key. |
 | `importers()` | Every importer module, by `NAME`. A module that fails to import or lacks `NAME`, `LABEL`, `detect` or `parse` is logged and left out, as is one whose `NAME` doesn't match the pattern or is shared with another module. Modules starting with `_`, and `common`, aren't importers. |
 | `get(name)` | One importer by `NAME`. |
 | `files_in(folder)` | The `files` dict for an unpacked upload. |
