@@ -22,7 +22,9 @@
    (doc-add.js) and not filed yet (doc.filed false), each with "In the Inbox" and, for owners and editors, its own Mark
    filed (PUT …/documents/{doc}/details {"filed": true}). A row shows its tags' chips (util.js docTagChip); owners and
    editors get a checkbox on each row to choose it (docState.picked) for what's done to several at once (doc-bulk.js: the
-   bar over the list, and several downloaded as one zip).
+   bar over the list, and several downloaded as one zip). A document in the Inbox whose text suggests a date, From or
+   title (documents 4, #1402: server/docsuggest.py) says it under its row, for everyone who sees the row; owners and
+   editors get Use these (they're sent as its details, so it's filed) and Not these (put away: neither filed nor logged).
 
    No period bar here: the period is the one every tab shares (core.js), so "every year" set on Documents would move
    the Timeline's and Labs'; the Year facet says which year instead. Offline, only a sentence: documents' files are
@@ -86,7 +88,8 @@ async function docFocusFirst(pid, doc = null) {
 }
 /* the list joined with the records the page has: [{doc, e (its first record shown), kind, year, source, key, cat (its
    catalogue: the first record's doc), inbox (added by hand, not filed yet), tags (the ids of the profile's tags it
-   has), from, linked (its links to records still here: documents 3b, doc-links.js), words}] */
+   has), from, linked (its links to records still here: documents 3b, doc-links.js), suggest (documents 4, #1402: the
+   date, From and title its text suggests, {date?, from?, title?}, while it's in the Inbox; else null), words}] */
 function docRows() {
   if (!docList || !docList.docs) return [];
   const out = [], tagOf = new Map((DATA?.docTags || []).map(t => [t.id, t]));
@@ -98,6 +101,7 @@ function docRows() {
     const tags = (Array.isArray(cat.tags) ? cat.tags : []).filter(t => tagOf.has(t)), from = typeof cat.from === "string" ? cat.from : "";
     const linked = (Array.isArray(d.links) ? d.links : []).filter(l => !l.gone).length;
     out.push({doc: d.doc, e, kind, year: String(zdate(e.ts).getFullYear()), source, key: evs.some(x => x.keyDoc), cat, inbox: cat.filed === false, tags, from, linked,
+      suggest: docSuggested(cat),
       words: [e.title, DOC_KINDS[kind], source, ...tags.map(t => tagOf.get(t).name), from, typeof cat.note === "string" ? cat.note : ""].join(" ").toLowerCase()});
   }
   return out;
@@ -324,6 +328,12 @@ function docRow(r, tagOf) {
   // (its title read with it: one Mark filed told from the next)
   const file = edit && r.inbox ? el("button", {class: "btn small doc-file", type: "button", "data-doc": r.doc, "aria-describedby": tid, text: "Mark filed"}) : null;
   if (file) file.onclick = () => docFile(r.doc, file);
+  // (documents 4, #1402) what its text suggests, said to everyone who sees the row; Use these and Not these for owners
+  // and editors, each read with its title (Owner question 18)
+  const sg = r.suggest && [r.suggest.date && fmtD(dayTs(r.suggest.date)), r.suggest.from, r.suggest.title && `“${r.suggest.title}”`].filter(Boolean);
+  const offer = sg?.length ? el("p", {class: "doc-suggest"}, el("span", {text: "Suggested: " + sg.join(" · ")}),
+    edit ? el("button", {class: "btn small", type: "button", "aria-describedby": tid, text: "Use these", onclick: ev => docSuggest(r, true, ev.currentTarget)}) : null,
+    edit ? el("button", {class: "btn small", type: "button", "aria-describedby": tid, text: "Not these", onclick: ev => docSuggest(r, false, ev.currentTarget)}) : null) : null;
   return el("li", {}, pick, el("button", {class: "doc-row", type: "button", "data-doc": r.doc, onclick: () => openEvent(byId.get(e.id))},
     kindIcon(e.k, "doc-ico"),
     el("span", {class: "doc-txt"},
@@ -332,7 +342,7 @@ function docRow(r, tagOf) {
       r.tags.length ? el("span", {class: "doc-tags"}, ...r.tags.map(t => docTagChip(tagOf.get(t)))) : null,
       r.inbox ? el("span", {class: "doc-inbox", text: "In the Inbox"}) : null,
       r.linked ? null : el("span", {class: "doc-unlinked", text: "Not linked to any record"}),   // (documents 3b, #1766)
-      r.snip ? el("span", {class: "doc-snip", text: `in its text: “${r.snip}”`}) : null)), file);
+      r.snip ? el("span", {class: "doc-snip", text: `in its text: “${r.snip}”`}) : null)), file, offer);
 }
 /* a row's Mark filed: busy while it's sent; the records the reply carries put in place (the list asked again with
    them), then focus on the next row's button (in the Inbox, the row filed is gone by then), and "Filed." said */
@@ -353,6 +363,43 @@ async function docFile(doc, btn) {
   toast("Filed.");
   await docFocusFirst(pid, next);
   // none left to go to (the Inbox emptied): its view's button, not nowhere
+  if (had && state.tab === "documents" && (!document.activeElement || document.activeElement === document.body)) document.getElementById("docViewInbox")?.focus();
+}
+/* (documents 4, #1402) a catalogue's suggestions, as the server serves them (only while the document is in the Inbox):
+   {date?, from?, title?}, each kept only when it's a string (the date a day, YYYY-MM-DD), else null when none is */
+function docSuggested(cat) {
+  const s = cat.filed === false && cat.suggest && typeof cat.suggest === "object" ? cat.suggest : null;
+  if (!s) return null;
+  const out = {};
+  if (typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date)) out.date = s.date;
+  for (const k of ["from", "title"]) if (typeof s[k] === "string" && s[k].trim()) out[k] = s[k];
+  return Object.keys(out).length ? out : null;
+}
+/* a row's Use these (use: its suggestions sent as its details, so it's filed, as any Details save files it) or Not
+   these (the suggestions put away: it stays in the Inbox, neither filed nor logged), as docFile: both busy while it's
+   sent, the reply's records put in place, said; then focus on the next row (Use these: this one has left the Inbox), or
+   on this row's Mark filed (Not these) */
+async function docSuggest(r, use, btn) {
+  if (btn.getAttribute("aria-disabled") === "true") return;
+  const pid = PROFILE.id, doc = r.doc, sg = r.suggest || {}, rows = [...docUI.list.querySelectorAll(".doc-row")], i = rows.findIndex(b => b.dataset.doc === doc);
+  const next = (rows[i + 1] || rows[i - 1])?.dataset.doc || null;
+  const body = use ? {...(sg.title && {title: sg.title}), ...(sg.date && {date: sg.date}), ...(sg.from && {from: sg.from}), suggest: false} : {suggest: false};
+  const both = [...btn.parentNode.querySelectorAll("button")];
+  for (const b of both) b.setAttribute("aria-disabled", "true");
+  btn.setAttribute("aria-busy", "true");
+  const undo = () => { for (const b of both) b.removeAttribute("aria-disabled"); btn.removeAttribute("aria-busy"); };
+  let res, j;
+  try { res = await api(`profiles/${pid}/documents/${encodeURIComponent(doc)}/details`, {method: "PUT", body: JSON.stringify(body)}); j = await res.json().catch(() => ({})); }
+  catch (err) { undo(); toast("Couldn't reach the server: " + err.message); return; }
+  if (!res.ok) { undo(); toast(typeof j.detail === "string" ? j.detail : `Couldn't save it (${res.status}).`); return; }
+  if (PROFILE?.id !== pid) return;   // another profile since: its page is drawn already
+  if (!j?.records) { location.reload(); return; }
+  const had = btn.isConnected && document.activeElement === btn;
+  storeRecords(j.records);
+  toast(use ? "Filed, with the suggestions." : "Suggestions dismissed.");
+  await docFocusFirst(pid, use ? next : doc);
+  if (!use && document.activeElement?.classList.contains("doc-row") && document.activeElement.dataset.doc === doc)
+    [...docUI.list.querySelectorAll(".doc-file")].find(b => b.dataset.doc === doc)?.focus();
   if (had && state.tab === "documents" && (!document.activeElement || document.activeElement === document.body)) document.getElementById("docViewInbox")?.focus();
 }
 /* the drawer's Open on the Timeline (drawer.js, on this tab): the Timeline over the record's year, with it open in the

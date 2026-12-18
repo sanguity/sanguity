@@ -3942,6 +3942,14 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 /* (documents 3b, #1766) a document whose links are all gone: "Not linked to any record", as "In the Inbox", its edge dashed */
 .doc-unlinked{justify-self:start;padding:0 var(--sp-2);border:1px dashed var(--axis);border-radius:var(--r-pill);color:var(--ink2);font-size:var(--fs-2)}
 @media (max-width:640px),(pointer:coarse){ .doc-view{min-height:44px} }
+/* (documents 4, #1402) an Inbox row's suggestions from its text, on a line of their own under the row: what's suggested,
+   then Use these and Not these (owners and editors), the buttons wrapping under the words on a narrow screen */
+.doc-list>li:has(>.doc-suggest){flex-wrap:wrap}
+.doc-suggest{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-1) var(--sp-2);margin:0;padding:0 var(--sp-2) var(--sp-2);
+  color:var(--ink2);font-size:var(--fs-2)}
+.doc-suggest>span{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.doc-suggest>.btn{margin:0}
+.doc-suggest>.btn[aria-busy=true]{cursor:progress}
 /* the bulk bar (documents 3, #1401; doc-bulk.js): over the list while documents are chosen, its count then its
    controls, wrapping on a narrow screen; From…'s small form and what the server refused under it */
 .doc-bulk{display:grid;gap:var(--sp-2);margin:0 0 var(--sp-2);padding:var(--sp-2);border:1px solid var(--ring);border-radius:var(--r-md);background:var(--raised)}
