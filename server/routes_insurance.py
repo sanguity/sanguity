@@ -55,6 +55,7 @@ class Plan(BaseModel):
     years: List[str] = Field(default_factory=list, max_length=40)
     payers: List[str] = Field(default_factory=list, max_length=40)
     card: List[str] = Field(default_factory=list, max_length=20)
+    appeals: Optional[str] = Field(None, max_length=20)   # (#1673) Appeal rules
     was: Optional[str] = None   # a change (PUT): its version as the page read it (rev, stale.py, #1563)
 
 

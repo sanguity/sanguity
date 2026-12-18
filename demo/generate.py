@@ -773,7 +773,7 @@ OWN = {
                        phones=[{"label": "Member services", "number": "1-800-555-0199"},
                                {"label": "Pharmacy help", "number": "1-800-555-0123"}],
                        kind="medical", order="primary", holder="", relation="self", start="", end="", rxbin="", rxpcn="",
-                       rxgroup="", payer="", website="", years=[], payers=[INSURER], card=[],
+                       rxgroup="", payer="", website="", years=[], payers=[INSURER], card=[], appeals="aca",
                        front="insurance/1-front.png", back="insurance/1-back.png")],
     "followups": [mine(last_ct - timedelta(days=20), 17, 30, id=1, text="Book the follow-up CT",
                        about={"title": "CT chest abdomen pelvis with contrast", "t": last_ct.isoformat()}, done=True,
