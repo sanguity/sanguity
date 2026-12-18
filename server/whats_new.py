@@ -14,9 +14,10 @@ import of nothing (no event, lab series, document or watch data) isn't news. So:
     starts at the newest import again.
 No row (the demo's visitor, an account given access by hand): nothing is new.
 """
+import collections, json, threading
 from datetime import timedelta
 
-from . import db as dbm
+from . import clock, db as dbm
 
 
 def start(db, uid, pid):
@@ -135,3 +136,163 @@ def flagged(data, rcfg, ids, today):
     out.sort(key=lambda e: (e["series"].casefold(), e["imp"]))
     out.sort(key=lambda e: e["day"], reverse=True)
     return out, ahead
+
+
+FLAGGED_MOST = 50   # (design §5) flagged results listed, newest day first; flagged_more counts the rest
+IMPORTS_MOST = 20   # imports listed, newest first; imports_more counts the rest
+NO_IMPORT = "No such import. It may have been undone already."   # (history.py's words)
+BY = {"sync": "a connected source", "build": "the setup build", "dataset": "the command line"}   # no account brought it
+GONE = "a removed account"
+NOT_COUNTED = ("lab", "labitem")   # a lab draw and its items: counted as their results (history._counts)
+
+
+def _empty():
+    return {"imports": [], "imports_more": 0, "counts": {"results": 0, "kinds": {}}, "range": None,
+            "flagged": [], "flagged_more": 0, "dated_ahead": 0}
+
+
+def _rows(db, pid, ids):
+    """{import id: {"at", "origin", "format", "by"}} of pid's imports among ids; "by" as Import history says who
+    (history._entry), in BY's words where no account did."""
+    rows = db.execute(
+        """SELECT i.id, i.at, i.origin, i.format, u.username AS typed,
+                  (SELECT j.id FROM jobs j WHERE j.profile_id=i.profile_id AND j.import_id=i.id ORDER BY j.id LIMIT 1) AS job,
+                  (SELECT ju.username FROM jobs j LEFT JOIN users ju ON ju.id=j.created_by
+                   WHERE j.profile_id=i.profile_id AND j.import_id=i.id ORDER BY j.id LIMIT 1) AS job_by
+           FROM imports i LEFT JOIN users u ON u.id=i.created_by
+           WHERE i.profile_id=? AND i.id IN (SELECT value FROM json_each(?))""", (pid, json.dumps(sorted(ids)))).fetchall()
+    out = {}
+    for r in rows:
+        if r["job"] is not None and (r["job_by"] or r["origin"] != "sync"):
+            by = r["job_by"] or GONE
+        elif r["origin"] == "manual":
+            by = r["typed"]   # None once the account is removed, as history says
+        else:
+            by = BY.get(r["origin"], BY["dataset"])
+        out[r["id"]] = {"at": r["at"], "origin": r["origin"], "format": r["format"], "by": by}
+    return out
+
+
+def _brought(data, ids, today):
+    """{import id: {"kinds": Counter, "results": n, "days": [...]}}: the events the page lists, by kind (lab draws and
+    their items counted as results), every lab and text result, and the days of both up to today + 1 day."""
+    from . import summary as vs
+    after = (today + timedelta(days=1)).isoformat()
+    out = {i: {"kinds": collections.Counter(), "results": 0, "days": []} for i in ids}
+    for e in data.get("events") or []:
+        if isinstance(e, dict) and isinstance(e.get("imp"), int) and e["imp"] in out and not e.get("hidden"):
+            b = out[e["imp"]]
+            if e.get("k") not in NOT_COUNTED:
+                b["kinds"][str(e.get("k") or "other")] += 1
+            if (d := vs._day(e.get("t"))) and d <= after:
+                b["days"].append(d)
+    for s in data.get("labs") or []:
+        if isinstance(s, dict) and isinstance(s.get("imp"), int) and s["imp"] in out and not s.get("watch"):
+            b = out[s["imp"]]
+            for x in (s.get("pts") or []) + (s.get("txt") or []):
+                if isinstance(x, (list, tuple)) and x:
+                    b["results"] += 1
+                    if (d := vs._day(x[0])) and d <= after:
+                        b["days"].append(d)
+    return out
+
+
+def _span(days):
+    return {"from": min(days), "to": max(days)} if days else None
+
+
+def summary(db, pid, uid, ids, today):
+    """What pid's imports ids brought, for uid (a range from Settings is the person's): {"imports": [{"id", "label",
+    "name", "at", "origin", "by", "counts", "range"}] newest first, "imports_more", "counts", "range", "flagged",
+    "flagged_more", "dated_ahead"}. From the kept records (records.served); none read for no ids."""
+    if not ids:
+        return _empty()
+    from . import ranges, records, settings, watch_store
+    body = records.served(db, pid)
+    data = json.loads(body) if body else {}
+    rcfg = ranges.config(settings.merged(db, pid, uid))
+    rows = _rows(db, pid, ids)
+    got = _brought(data, set(rows), today)
+    known = data.get("imports") if isinstance(data.get("imports"), dict) else {}
+    imports, total, kinds, days = [], {"results": 0}, collections.Counter(), []
+    for iid in sorted(rows, reverse=True):
+        r, b, info = rows[iid], got[iid], known.get(str(iid)) or {}
+        watch = watch_store.import_counts(pid, iid)
+        total["results"] += b["results"]
+        kinds.update(b["kinds"])
+        for k, n in watch.items():
+            total[k] = total.get(k, 0) + n
+        days += b["days"]
+        imports.append({"id": iid, "label": info.get("label") or records.source_label(r["origin"], r["format"]),
+                        "name": info.get("name"), "at": r["at"], "origin": r["origin"], "by": r["by"],
+                        "counts": {"results": b["results"], "kinds": dict(sorted(b["kinds"].items())), **watch},
+                        "range": _span(b["days"])})
+    flags, ahead = flagged(data, rcfg, set(rows), today)
+    return {"imports": imports[:IMPORTS_MOST], "imports_more": max(0, len(imports) - IMPORTS_MOST),
+            "counts": {**total, "kinds": dict(sorted(kinds.items()))}, "range": _span(days),
+            "flagged": flags[:FLAGGED_MOST], "flagged_more": max(0, len(flags) - FLAGGED_MOST), "dated_ahead": ahead}
+
+
+def news(db, uid, pid, today):
+    """GET …/news: {"since": {"import", "at"} or None, **summary(the imports new to uid)}; read from one state."""
+    from . import records
+    with records._snapshot(db):
+        m = marker(db, uid, pid)
+        if m is None:
+            return {"since": None, **_empty()}
+        return {"since": {"import": m["import"], "at": clock.shown(m["at"])},   # (#1751: on the page's clock)
+                **summary(db, pid, uid, new_imports(db, uid, pid), today)}
+
+
+def of_import(db, uid, pid, iid, today):
+    """GET …/news/import/{iid}: summary() of one import of pid, or None (not pid's, or undone)."""
+    from . import records
+    with records._snapshot(db):
+        if not db.execute("SELECT 1 FROM imports WHERE id=? AND profile_id=?", (iid, pid)).fetchone():
+            return None
+        return summary(db, pid, uid, [iid], today)
+
+
+# ---------------------------------------------------------------- the count, kept (Household, the Overview badge)
+# Putting the records together for a profile with news decrypts all of them: kept here, in memory, per profile, the
+# flagged results of each import, until the records, the day or the range settings change. Never in records'
+# 4-profile cache (as household's digest): a count mustn't push out the profile someone has open.
+_kept, _lock = {}, threading.Lock()
+
+
+def _flagged_per_import(db, pid, uid, today):
+    from . import ranges, records, settings
+    r = db.execute("SELECT records_rev, created FROM profiles WHERE id=?", (pid,)).fetchone()
+    rcfg = ranges.config(settings.merged(db, pid, uid))
+    key = (r["records_rev"], r["created"], today.isoformat(), json.dumps(rcfg, sort_keys=True))
+    with _lock:
+        hit = _kept.get(pid)
+        if hit and hit["key"] == key:
+            return hit["flagged"]
+    body = records.cached_body(pid, key[:2])
+    data = json.loads(body) if body else (records.assemble(db, pid) or {})
+    per = dict(collections.Counter(e["imp"] for e in flagged(data, rcfg, None, today)[0]))
+    with _lock:
+        _kept[pid] = {"key": key, "flagged": per}
+    return per
+
+
+def count(db, uid, pid, today):
+    """{"imports": n, "results_flagged": n} new to uid on pid (Household's news line, whats-new's badge); nothing read
+    from the records when nothing is new."""
+    from . import records
+    with records._snapshot(db):
+        ids = new_imports(db, uid, pid)
+        if not ids:
+            return {"imports": 0, "results_flagged": 0}
+        per = _flagged_per_import(db, pid, uid, today)
+        return {"imports": len(ids), "results_flagged": sum(per.get(i, 0) for i in ids)}
+
+
+def forget(pid=None):
+    """Drop what's kept for a profile (records.forget calls it), or for all."""
+    with _lock:
+        if pid is None:
+            _kept.clear()
+        else:
+            _kept.pop(pid, None)

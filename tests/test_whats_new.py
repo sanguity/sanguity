@@ -26,7 +26,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, backup, config, db as dbm, manage, main, profiles as prof, records, summary, uploads, watch_store, whats_new   # noqa: E402
+from server import accounts, activity, backup, config, db as dbm, history, manage, main, profiles as prof, records, settings, summary, uploads, watch_store, whats_new   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 logging.getLogger("sanguity.backups").setLevel(logging.CRITICAL)
@@ -104,30 +104,39 @@ class Schema(unittest.TestCase):
         self.assertEqual(x("PRAGMA foreign_key_check(news_seen)").fetchall(), [])
 
 
+CTX, PEOPLE = [], {}
+
+
+def setUpModule():
+    """The accounts and profiles every Case shares, made once."""
+    CTX.append(client().__enter__())
+    db = dbm.connect()
+    uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
+    pid = prof.create_profile(db, "Robin Example (fictional)", owner_id=uid["robin"])
+    other = prof.create_profile(db, "Robin's other (fictional)", owner_id=uid["robin"])
+    db.close()
+    c = {}
+    for n in PW:
+        c[n] = client()
+        assert c[n].post("/api/login", json={"username": n, "password": PW[n]}, headers=H).status_code == 200
+    for n, role in (("kim", "editor"), ("vera", "viewer")):
+        r = c["robin"].put(f"/api/profiles/{pid}/members", json={"username": n, "role": role}, headers=H)
+        assert r.status_code == 200, r.text
+    PEOPLE.update(uid=uid, pid=pid, other=other, c=c)
+
+
+def tearDownModule():
+    for ctx in CTX:
+        ctx.__exit__(None, None, None)
+    shutil.rmtree(TMP, True)
+
+
 class Case(unittest.TestCase):
     """robin owns pid and other; kim (editor) and vera (viewer) share pid; zed is no one's. Each test starts with no
     import, and every member's marker at 0."""
     @classmethod
     def setUpClass(cls):
-        cls.ctx = client().__enter__()
-        db = dbm.connect()
-        cls.uid = {n: accounts.create(db, n, password=pw)[0] for n, pw in PW.items()}
-        cls.pid = prof.create_profile(db, "Robin Example (fictional)", owner_id=cls.uid["robin"])
-        cls.other = prof.create_profile(db, "Robin's other (fictional)", owner_id=cls.uid["robin"])
-        db.close()
-        cls.c = {}
-        for n in PW:
-            c = client()
-            assert c.post("/api/login", json={"username": n, "password": PW[n]}, headers=H).status_code == 200
-            cls.c[n] = c
-        for n, role in (("kim", "editor"), ("vera", "viewer")):
-            r = cls.c["robin"].put(f"/api/profiles/{cls.pid}/members", json={"username": n, "role": role}, headers=H)
-            assert r.status_code == 200, r.text
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.ctx.__exit__(None, None, None)
-        shutil.rmtree(TMP, True)
+        cls.uid, cls.pid, cls.other, cls.c = PEOPLE["uid"], PEOPLE["pid"], PEOPLE["other"], PEOPLE["c"]
 
     def setUp(self):
         db = dbm.connect()
@@ -151,8 +160,8 @@ class Case(unittest.TestCase):
         try:
             with dbm.transaction(db):
                 iid = records.store(db, pid, data, origin, by=self.uid[by] if by else None)
-                if job is not None:
-                    made, saved = (self.uid[n] if n else None for n in job)
+                if job is not None:   # (an account's id, for one not among PW's)
+                    made, saved = (self.uid[n] if isinstance(n, str) else n for n in job)
                     up = uploads.create(db, pid, made)
                     db.execute("""INSERT INTO jobs(profile_id, upload_id, created_by, confirmed_by, state, importer, import_id, created)
                                   VALUES(?, ?, ?, ?, 'done', 'csv', ?, 1)""", (pid, up, made, saved, iid))
@@ -388,6 +397,182 @@ class Flags(unittest.TestCase):
         both = [{"name": "Platelets", "unit": "K/uL", "imp": i, "pts": [[D, 455, 150, 450, "", "455"]]} for i in (7, 8)]
         got, _ = whats_new.flagged({"imports": {}, "events": [], "labs": both}, RCFG, {7, 8}, T)
         self.assertEqual([(e["series"], e["imp"]) for e in got], [("Platelets", 7)])
+
+
+# ---------------------------------------------------------------- what the new imports brought; the count
+DENY = ("abnormal", "normal", "concerning", "improv", "worse", "good", "bad")   # (design §6) no word of meaning
+
+
+class Brought(Case):
+    def two(self):
+        """kim's upload, and kim's typing: the design's example, fictional."""
+        up = self.store(draw("2026-12-09", [("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L"), ("Platelets", "K/uL", 455, 150, 450, ""),
+                                            ("Sodium", "mmol/L", 140, 135, 145, "")],
+                             events=[(2, "2026-11-28", "visit", "Office visit (fictional)"), (3, "2026-12-02", "letter", "Letter (fictional)")],
+                             txt=[("Comment", "Fictional note")]), "upload", job=("kim", "kim"))
+        typed = self.store(draw("2026-12-10", [("Glucose", "mg/dL", 91, None, None, "")]), "manual", by="kim")
+        return up, typed
+
+    def ranges_set(self, rows):
+        db = self.db()
+        settings.put(db, "ranges.overrides", rows, "profile", self.pid)
+        self.addCleanup(settings.put, db, "ranges.overrides", [], "profile", self.pid)
+
+    def unread(self):
+        """records.served, assemble and cached_body all refuse: nothing of the records may be read."""
+        stack = contextlib.ExitStack()
+        for name in ("served", "assemble", "cached_body"):
+            stack.enter_context(mock.patch.object(records, name, side_effect=AssertionError("read")))
+        return stack
+
+
+class Summary(Brought):
+    def test_what_others_imports_brought(self):
+        up, typed = self.two()
+        db = self.db()
+        got = whats_new.news(db, self.uid["robin"], self.pid, T)
+        self.assertEqual(got["since"]["import"], 0)
+        self.assertIsInstance(got["since"]["at"], int)
+        self.assertEqual([(i["id"], i["label"], i["origin"], i["by"], i["counts"], i["range"]) for i in got["imports"]], [
+            (typed, "Typed in", "manual", "kim", {"results": 1, "kinds": {}}, {"from": "2026-12-10", "to": "2026-12-10"}),
+            (up, "Sanguity data file", "upload", "kim", {"results": 4, "kinds": {"letter": 1, "visit": 1}},
+             {"from": "2026-11-28", "to": "2026-12-09"})])
+        self.assertEqual(got["counts"], {"results": 5, "kinds": {"letter": 1, "visit": 1}})
+        self.assertEqual(got["range"], {"from": "2026-11-28", "to": "2026-12-10"})
+        self.assertEqual([(f["series"], f["value"], f["flag"], f["range"], f["source"], f["imp"]) for f in got["flagged"]],
+                         [("Hemoglobin", "10.9", "L", "12–15.5", "report", up), ("Platelets", "455", "H", "150–450", "report", up)])
+        self.assertEqual((got["imports_more"], got["flagged_more"], got["dated_ahead"]), (0, 0, 0))
+        self.assertEqual(whats_new.news(db, self.uid["kim"], self.pid, T)["imports"], [])   # kim's own
+
+    def test_by_says_what_import_history_says(self):
+        WORDS = {activity.SETUP_BUILD: "the setup build", activity.COMMAND_LINE: "the command line",
+                 activity.SCHEDULED_SYNC: "a connected source"}
+        db = self.db()
+        ula = accounts.create(db, "ula", password="ula's fictional pass phrase")[0]
+        ids = [self.store(ONE, "manual", by="kim"), self.store(ONE, "upload", job=("kim", "kim")),
+               self.store(ONE, "sync", job=(None, None)), self.store(ONE, "sync", job=("kim", None)),
+               self.store(ONE, "dataset"), self.store(ONE, "build")]
+        gone = self.store(ONE, "upload", job=(ula, ula))
+        accounts.remove(db, ula)
+        ids.append(gone)
+        hist = {e["id"]: e["by"] for e in history.entries(db, self.pid) if e.get("id") in ids}
+        mine = {i["id"]: i["by"] for i in whats_new.summary(db, self.pid, self.uid["robin"], ids, T)["imports"]}
+        self.assertEqual(mine, {i: WORDS.get(hist[i], hist[i]) for i in ids})
+        self.assertEqual(mine[gone], "a removed account")
+        self.assertEqual(sorted(set(mine.values()) - {"kim"}),
+                         ["a connected source", "a removed account", "the command line", "the setup build"])
+
+    def test_sixty_flagged_fifty_listed(self):
+        self.store(draw("2026-12-09", [(f"Test {n:02} (fictional)", "U/L", 99, 1, 10, "") for n in range(1, 61)]), "sync")
+        db = self.db()
+        got = whats_new.news(db, self.uid["robin"], self.pid, T)
+        self.assertEqual(len(got["flagged"]), whats_new.FLAGGED_MOST)
+        self.assertEqual((got["flagged"][0]["series"], got["flagged"][-1]["series"]), ("Test 01 (fictional)", "Test 50 (fictional)"))
+        self.assertEqual(got["flagged_more"], 10)
+        self.assertEqual(whats_new.count(db, self.uid["robin"], self.pid, T), {"imports": 1, "results_flagged": 60})
+
+    def test_twenty_imports_listed_the_rest_counted(self):
+        ids = [self.store({"events": [{"id": 1, "t": f"2026-12-0{n % 9 + 1}T09:00:00", "k": "visit", "title": "Visit (fictional)"}],
+                           "details": {}, "costs": [], "labs": []}, "sync") for n in range(22)]
+        got = whats_new.news(self.db(), self.uid["robin"], self.pid, T)
+        self.assertEqual([i["id"] for i in got["imports"]], ids[::-1][:whats_new.IMPORTS_MOST])   # newest first
+        self.assertEqual(got["imports_more"], 2)
+        self.assertEqual(got["counts"]["kinds"], {"visit": 22})   # the totals: every one
+
+    def test_dated_ahead_is_counted_not_listed(self):
+        self.store(draw("2028-12-09", [("TSH", "mIU/L", 9, 0.4, 4.0, "H")]), "sync")
+        got = whats_new.news(self.db(), self.uid["robin"], self.pid, T)
+        self.assertEqual((got["flagged"], got["dated_ahead"], got["range"], got["counts"]["results"]), ([], 1, None, 1))
+
+    def test_one_import(self):
+        _, typed = self.two()
+        db, vera = self.db(), self.uid["vera"]
+        got = whats_new.of_import(db, vera, self.pid, typed, T)
+        self.assertEqual(got, whats_new.summary(db, self.pid, vera, [typed], T))
+        self.assertNotIn("since", got)
+        self.assertEqual([i["id"] for i in got["imports"]], [typed])
+        o = self.store(ONE, pid=self.other)
+        self.assertIsNone(whats_new.of_import(db, vera, self.pid, o, T), "another profile's")
+        self.assertEqual(self.c["robin"].post(f"/api/profiles/{self.pid}/imports/{typed}/undo", headers=H).status_code, 200)
+        self.assertIsNone(whats_new.of_import(db, vera, self.pid, typed, T), "undone")
+        b = self.store(ONE, "build")   # any import of the profile, a rebuild's too
+        self.assertEqual(whats_new.of_import(db, vera, self.pid, b, T)["imports"][0]["by"], "the setup build")
+
+    def test_no_words_of_meaning(self):
+        self.two()
+        self.store(draw("2026-12-09", [("Vitamin D, 25-OH", "ng/mL", 18, None, None, "")]), "sync")
+        self.ranges_set([{"lab": "Vitamin D, 25-OH", "unit": "ng/mL", "low": 30, "high": 100}])
+        got = whats_new.news(self.db(), self.uid["robin"], self.pid, T)
+        said = json.dumps(got).lower()
+        for word in DENY:
+            self.assertNotIn(word, said)
+        self.assertEqual([f["source"] for f in got["flagged"] if f["series"] == "Vitamin D, 25-OH"], ["settings"])
+
+    def test_nothing_new_reads_no_records(self):
+        newest = self.store(ONE, "sync")
+        db, robin = self.db(), self.uid["robin"]
+        whats_new.mark(db, robin, self.pid, 10**9)
+        with self.unread():
+            got = whats_new.news(db, robin, self.pid, T)
+            self.assertEqual(got["since"]["import"], newest)
+            self.assertEqual({k: v for k, v in got.items() if k != "since"}, whats_new._empty())
+            db.execute("DELETE FROM news_seen WHERE user_id=? AND profile_id=?", (robin, self.pid))
+            self.assertEqual(whats_new.news(db, robin, self.pid, T), {"since": None, **whats_new._empty()})
+
+
+class Count(Brought):
+    def test_nothing_new_reads_nothing(self):
+        self.store(ONE, "manual", by="robin")   # robin's own
+        with self.unread():
+            self.assertEqual(whats_new.count(self.db(), self.uid["robin"], self.pid, T), {"imports": 0, "results_flagged": 0})
+
+    def test_kept_per_state_and_never_in_the_records_cache(self):
+        records.forget()
+        self.store(draw("2026-12-09", [("Hemoglobin", "g/dL", 10.9, 12, 15.5, "L"), ("Platelets", "K/uL", 455, 150, 450, "")]),
+                   "upload", job=("kim", "kim"))
+        db, u = self.db(), self.uid
+        with mock.patch.object(records, "assemble", wraps=records.assemble) as asm:
+            for who in ("robin", "vera"):
+                self.assertEqual(whats_new.count(db, u[who], self.pid, T), {"imports": 1, "results_flagged": 2}, who)
+            self.assertEqual(asm.call_count, 1, "put together once for the state")
+            self.assertNotIn(self.pid, records._cache)   # never the records' own cache (as household's digest)
+            t = "2026-12-10T08:00:00"
+            self.store({"events": [{"id": 1, "t": t, "k": "lab", "title": "Lab results"}], "details": {}, "costs": [],
+                        "labs": [{"name": "Ferritin", "unit": "ng/mL", "panel": "", "n": 1, "txt": [], "pts": [[t, 15, 15, None, "", "<15"]]}]},
+                       "manual", by="kim")
+            self.assertEqual(whats_new.count(db, u["robin"], self.pid, T), {"imports": 2, "results_flagged": 3})
+            self.assertEqual(asm.call_count, 2, "once again for the new state")
+            self.assertEqual(whats_new.count(db, u["vera"], self.pid, T), {"imports": 2, "results_flagged": 3})
+            self.assertEqual(asm.call_count, 2)
+
+    def test_a_range_set_in_settings_counts_again(self):
+        self.store(draw("2026-12-09", [("Glucose", "mg/dL", 91, None, None, "")]), "sync")
+        db, robin = self.db(), self.uid["robin"]
+        self.assertEqual(whats_new.count(db, robin, self.pid, T)["results_flagged"], 0)
+        rev = db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]
+        self.ranges_set([{"lab": "Glucose", "unit": "mg/dL", "low": 100}])
+        self.assertEqual(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev,
+                         "a range set doesn't move the records' revision: the count's key has the ranges")
+        self.assertEqual(whats_new.count(db, robin, self.pid, T)["results_flagged"], 1)
+
+    def test_count_agrees_with_news(self):
+        self.two()
+        self.store(draw("2026-12-08", [("CRP", "mg/L", 4, None, None, "A")]), "sync")
+        db = self.db()
+        for who in ("robin", "vera"):
+            n = whats_new.news(db, self.uid[who], self.pid, T)
+            self.assertEqual(whats_new.count(db, self.uid[who], self.pid, T),
+                             {"imports": len(n["imports"]) + n["imports_more"], "results_flagged": len(n["flagged"]) + n["flagged_more"]}, who)
+
+    def test_forgotten_with_the_records(self):
+        self.two()
+        whats_new.count(self.db(), self.uid["robin"], self.pid, T)
+        self.assertIn(self.pid, whats_new._kept)
+        records.forget(self.pid)
+        self.assertNotIn(self.pid, whats_new._kept)
+        whats_new.count(self.db(), self.uid["robin"], self.pid, T)
+        records.forget()
+        self.assertEqual(whats_new._kept, {})
 
 
 class Guard(unittest.TestCase):

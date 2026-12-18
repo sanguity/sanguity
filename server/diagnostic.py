@@ -56,7 +56,7 @@ FIELDS = {
                                     "documents", "insurance_cards", "imports_undone")},
                 **{f"imports.origin.{o}": INT for o in IMPORT_ORIGINS + ("other",)},
                 **{f"imports.format.{f}": INT for f in IMPORT_FORMATS + ("other",)},
-                "phone_watch": BOOL, "phone_watch_days": INT,
+                "phone_watch": BOOL, "phone_watch_days": INT, "news_seen": BOOL,
                 **{f"connections.{s}": INT for s in connections.STATES}},
     # filled by the page (slice 2), defined here so the route serves it
     "browser": {"browser": ("Firefox", "Chrome", "Edge", "Safari", "Samsung Internet", "other"), "browser_major": INT,
@@ -449,6 +449,8 @@ def _profile(db, pid, role, uid):
            **{f"imports.origin.{k}": n for k, n in _keyed([r["origin"] for r in imports], IMPORT_ORIGINS).items()},
            **{f"imports.format.{k}": n for k, n in _keyed([r["format"] for r in imports], IMPORT_FORMATS).items()},
            "phone_watch": watch_store.has(db, pid),
+           # (#1670, F6) whether the reporting account has a marker of What's new there: never its value
+           "news_seen": db.execute("SELECT 1 FROM news_seen WHERE user_id=? AND profile_id=?", (uid, pid)).fetchone() is not None,
            **{f"connections.{k}": n for k, n in _counts(states, connections.STATES).items()}}
     if out["phone_watch"]:
         watch = watch_store.load(db, pid) or {}
