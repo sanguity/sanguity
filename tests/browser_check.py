@@ -35266,6 +35266,75 @@ def main():
             open_look = js("(e => [location.hash, PROFILE.id, e?.t?.slice(0, 10), document.getElementById('dtitle').textContent])(DATA.events.find(e => e.id === state.selEv))")
             check("…Open on a date that can't be right opens the records page with that record in the drawer",
                   open_look[:3] == ["#timeline", pidL, f"{ahead_look}-03-04"], open_look)
+            # (needs-a-look 2, #1671) The date is right on the day two years ahead, by keyboard: it leaves the list, Your
+            # answers lists it with Ask again, the toast's Undo brings it back; answered again, Your answers at 375 px and
+            # with axe; then Ask again lists it again
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidL}#waiting")
+            ok_btn = "#lookDates li[data-ref] button:text-is('The date is right')"
+            page.wait_for_selector(ok_btn, timeout=15000)
+            ok_row = js("(li => [li.dataset.ref, li.querySelector('b').textContent])(document.querySelector('#lookDates li[data-ref]'))")
+            page.focus(ok_btn)
+            page.keyboard.press("Enter")
+            page.wait_for_function("document.getElementById('lookDates').hidden && !document.getElementById('lookSaid').hidden", timeout=10000)
+            ok_n = look_n(pidL)
+            try:
+                page.wait_for_function(f"document.getElementById('waitingLink').textContent.replace(/\\s+/g, ' ').trim() === 'Waiting for you {ok_n}'", timeout=10000)
+            except PlaywrightTimeout:   # (said by the check below)
+                pass
+            ok_said = js("""[[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop(),
+                document.activeElement === document.getElementById('groupTitle'), document.querySelectorAll('#lookDates li[data-ref]').length,
+                document.getElementById('waitingLink').textContent.replace(/\\s+/g, ' ').trim()]""")
+            check("…The date is right, by keyboard: the day two years ahead leaves the list, the toast says “Noted: the date is right; not asked again.”, "
+                  "focus on the group's title, and Add's count is look/count's (needs-a-look 2, #1671)",
+                  ok_said == ["Noted: the date is right; not asked again.", True, 0, f"Waiting for you {ok_n}"] and ok_n == 2, [ok_row, ok_n, ok_said])
+            SAID_LOOK = """[document.querySelector('#lookSaid > summary').textContent, document.getElementById('lookSaid').checkVisibility(),
+                [...document.querySelectorAll('#lookSaid li[data-mark]')].map(li => [li.querySelector('b').textContent, li.querySelector('p').textContent,
+                    [...li.querySelectorAll('button')].map(b => b.textContent)])]"""
+            page.click("#lookSaid > summary")
+            page.wait_for_function("document.getElementById('lookSaid').open", timeout=5000)
+            said_ok = js(SAID_LOOK)
+            check("…Your answers (1) lists it with Ask again",
+                  said_ok[:2] == ["Your answers (1)", True] and len(said_ok[2]) == 1 and said_ok[2][0][0] == ok_row[1]
+                  and said_ok[2][0][1].startswith("Said the date is right") and said_ok[2][0][2] == ["Ask again"], [ok_row, said_ok])
+            page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+            page.wait_for_function(f"!!document.querySelector('#lookDates li[data-ref=\"{ok_row[0]}\"]') && document.getElementById('lookSaid').hidden", timeout=10000)
+            undo_ok = js("[document.querySelector('#lookDates h2').textContent, document.getElementById('lookSaid').hidden]")
+            check("…the toast's Undo brings the day back", undo_ok == ["Dates that can't be right (1)", True], undo_ok)
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # answered again (by mouse), Your answers open: at 375 px, Ask again under its words; axe at 1400 and 375 px
+            page.click(ok_btn)
+            page.wait_for_function("document.getElementById('lookDates').hidden && !document.getElementById('lookSaid').hidden", timeout=10000)
+            js("(d => { if (!d.open) d.querySelector('summary').click(); })(document.getElementById('lookSaid'))")
+            page.wait_for_function("document.getElementById('lookSaid').open && !!document.querySelector('#lookSaid li[data-mark]')", timeout=5000)
+            theme_ok = js("document.documentElement.dataset.theme || null")
+            bad_ok, serious_ok = [], []
+            for width in (1400, 375):
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                settle(300)
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    if width < 400:
+                        bad_ok += phone_fits(page, f"Your answers ({theme})")
+                    serious_ok += axe_check(page, f"Your answers at {width} px ({theme})")[0]
+                if width < 400:
+                    bad_ok += js("""[...document.querySelectorAll('#lookSaid .src-wait-row')].filter(li => li.querySelector('.src-wait-acts'))
+                        .filter(li => li.querySelector('.src-wait-acts').getBoundingClientRect().top < li.querySelector('.src-wait-t').getBoundingClientRect().bottom - 1)
+                        .map(li => 'Ask again beside the words: ' + li.querySelector('b').textContent)""")
+                    bad_ok += js("""[...document.querySelectorAll('#lookSaid > summary, #lookSaid button')].filter(b => b.getBoundingClientRect().height < 44)
+                        .map(b => 'under 44 px: ' + b.textContent)""")
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_ok)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("…Your answers fits 375 px, Ask again under its words, and passes axe-core's WCAG A and AA rules at 1400 and 375 px, light and dark",
+                  not bad_ok and not serious_ok, (bad_ok + serious_ok)[:6])
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # Ask again: the day listed again, Your answers gone with its only answer
+            page.click("#lookSaid li[data-mark] button:text-is('Ask again')")
+            page.wait_for_function(f"!!document.querySelector('#lookDates li[data-ref=\"{ok_row[0]}\"]') && document.getElementById('lookSaid').hidden", timeout=10000)
+            again_ok = js("""[[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop(),
+                document.querySelector('#lookDates h2').textContent, document.getElementById('lookSaid').hidden, document.activeElement === document.getElementById('groupTitle')]""")
+            check("…Ask again lists it again", again_ok == ["Asked again.", "Dates that can't be right (1)", True, True], again_ok)
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             drop_profile([page], pidL, pidE)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
