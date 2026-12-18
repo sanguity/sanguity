@@ -732,6 +732,15 @@ numbers of profiles the account isn't on are ignored when read and dropped
 when it is next saved) and `household.start` (on or off, default off: open Household, not the last profile,
 when signing in or opening Sanguity, while the account looks after two or more profiles; the demo profile doesn't count).
 
+Saved views of the Documents tab (documents 5, #1402, `server/docviews.py`) are each account's own, on each profile, and
+add no table or schema step. The user setting `documents.views` (a user row, sealed) holds `{profile uid: [{name,
+filters, q, sort, pin}]}`: at most 20 views a profile, at most 3 pinned, 32,000 characters in all. It's keyed by the
+profile's `uid` (version 59), never its number. `GET …/settings` gives a page this profile's list alone
+(`settings.of_profile`); `GET /api/settings/user` and the Settings screen leave it out, and only `PUT
+/api/profiles/{pid}/doc-views` writes it (the settings routes answer 404). Entries of profiles the account is no longer
+on are unread, and are dropped when it next saves its views. A backup restores the backup's, as it does every account's
+settings; Export everything carries none.
+
 Reference ranges from settings (#44, `server/ranges.py`) are an ordinary profile setting, sealed: `ranges.overrides`
 (a list of `{lab, unit, sex: "any"|"female"|"male", ageFrom, ageTo, low, high}`, ages in whole years and inclusive,
 either end open), applied when the page or the visit summary reads the records, never written into them. The birth

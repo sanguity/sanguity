@@ -4,7 +4,7 @@ kept by profile, PUT …/doc-views, and who sees a view. Fictional data only.
 
   python3 tests/test_doc_views.py
 """
-import contextlib, io, json, os, sys, tempfile, unittest
+import contextlib, io, json, os, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,6 +102,18 @@ class Check(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 settings.define(f"test.byprofile{i}", "documents", "T", {}, dict, **{"scope": "user", "private": True, "screen": False, "by_profile": True, **kw})
             self.assertNotIn(f"test.byprofile{i}", settings.SETTINGS)
+
+    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, "www", "js", "doc-views.js")), "doc-views.js comes in Task 6")
+    def test_the_page_keeps_a_view_as_the_server_does(self):
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from pagejs import page_js
+        views = docviews.check([{"name": "Dental (fictional)", "q": "crown", "sort": "title",
+                                 "filters": {"view": "inbox", "kind": ["letter"], "tag": [3, 4], "from": ["Dr. Lin (fictional)"], "year": ["2026"],
+                                             "source": ["Example Clinic (fictional)"], "linked": ["none"], "key": True}},
+                                {"name": "Plain (fictional)"}])
+        got = page_js("V.map(v => [docViewOf(docViewState(v)), docViewKey(docViewOf(docViewState(v))) === docViewKey(v)])",
+                      ["documents.js", "doc-views.js"], pre=f"var V = {json.dumps(views)};")
+        self.assertEqual(got, [[{k: v[k] for k in ("filters", "q", "sort")}, True] for v in views])
 
     def test_the_whole_is_kept_by_profile(self):
         self.assertEqual(docviews.check_map({"p1.0": [{"name": "A (fictional)"}]}),
@@ -330,6 +342,25 @@ class Views(RouteCase):
             self.assertEqual(r.status_code, 200, r.text[:200])
             self.assertEqual(settings.of_profile(db, "documents.views", self.pid, UID["robin"]), [VIEW])
             self.assertEqual(self.views("robin"), [VIEW])
+
+    def test_share_links_and_export_carry_none(self):
+        from server import share_links
+        self.assertEqual(self.put("robin", [VIEW]).status_code, 200)
+        with dbm.transaction(db):
+            token, _ = share_links.create(db, self.pid, {"id": UID["robin"], "username": "robin"}, "",
+                                          {"sections": list(share_links.SECTION_IDS), "labs": [], "from": None, "to": None}, 24)
+        view = json.dumps(share_links.build(db, share_links.find(db, token)), ensure_ascii=False)
+        self.assertNotIn("Dental letters (fictional)", view)
+        self.assertNotIn("documents.views", view)
+        r = self.call("robin", "GET", f"/api/profiles/{self.pid}/export")
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+            for n in z.namelist():
+                with self.subTest(member=n):
+                    self.assertNotIn(b"Dental letters (fictional)", z.read(n))
+        r = self.call("robin", "GET", "/api/diagnostic")   # (nor the diagnostic report)
+        self.assertEqual(r.status_code, 200, r.text[:200])
+        self.assertNotIn("Dental letters", r.text)
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

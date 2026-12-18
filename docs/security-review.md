@@ -117,6 +117,7 @@ check changes without updating the list, and it exercises this table against a l
 | Adding and deleting documents (#1400, `POST …/documents/add`, `DELETE …/documents/{doc}`): the files of an upload of the profile added as documents, each an import of its own; a document added on its own deleted with every copy of it | No (403) | Add and delete | Add and delete | No (404) | No | No |
 | The documents' catalogue (#1401: `PUT …/documents/{doc}/details`, `POST …/documents/bulk`, `…/doc-tags`, `GET …/doc-zip`; #1766: `…/documents/{doc}/links`) | Read, download | Read, change | Read, change | No (404) | No | No |
 | Document rules (#1402: `…/doc-rules`, `…/doc-rules/{rid}`, `…/apply`, `…/undo`) | Read | Read, change, apply, undo | Read, change, apply, undo | No (404) | No | No |
+| Saved views of Documents (#1402, documents 5: `PUT …/doc-views`; each account's list in `GET …/settings`) | Their own | Their own | Their own | No (404) | No | No |
 | Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (64 KB a request at nginx; each ref at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
 | A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
@@ -1473,6 +1474,30 @@ plain on purpose (`AtRest`).
   (`test_the_round_trip`, `test_a_rule_gone_is_place_0`, `test_damaged_or_too_many_refused_whole`);
   `tests/test_doc_catalog.py` `ExportRestore.test_share_links_carry_none`; `tests/test_security_refresh.py`
   `Reach.test_document_rules_an_editors_and_read_by_a_viewer`; `tests/test_demo_mode.py` (the routes' demo policy).
+
+### Saved views of Documents (#1402, documents 5)
+- **Who:** anyone the profile is shared with saves their own (`PUT /api/profiles/{pid}/doc-views`, `need(..., "viewer")`);
+  an account the profile isn't shared with, an admin's included, finds no profile (404), no session 401; CSRF by
+  `main.guard`; read-only in the demo (`route_policy.READ_ONLY`: every visitor is one account). Another account on the
+  profile never reads, counts or learns of them: `GET …/settings` gives each account its own (`settings.of_profile`,
+  by the account and the profile's uid), the settings routes refuse the key (404), `GET /api/settings/user` leaves it
+  out (it would name other profiles' uids), and `settings.stored` never opens the row.
+- **Stored and logged:** one user row, sealed; a view's names and filters are kept as health information. A change is
+  the account's own event `settings.user` with the setting's label only: never in the profile's log, never a view's
+  name, search or values.
+- **Not carried:** share links (`share_links.build` reads only its own keys), Export everything (profile settings
+  only), the diagnostic report, another profile's offline copy (not in `pwa.js` MINE). A backup restores the backup's,
+  by profile uid.
+- **Input** (`docviews.check`): at most 20 views a profile, names 1-60 characters and unique without case, a search
+  of at most 200, filters only the tab's (Kinds of `documents.KINDS`, tag ids as whole numbers, years YYYY, From and
+  source at most 200 characters, at most 50 of each), at most 3 pinned, 32,000 characters a profile; 64 KB a request
+  at nginx. Nothing reads the records or a file; the Overview's card reads the tab's own list, only with a view pinned.
+- **Tests:** `tests/test_doc_views.py` (`Views.test_a_saved_view_is_one_accounts_alone`,
+  `test_another_profile_never_shows_it`, `test_a_profile_given_the_same_number_never_shows_it`,
+  `test_the_settings_routes_never_change_it`, `test_share_links_and_export_carry_none`,
+  `test_sealed_and_logged_as_the_accounts_own`); `tests/test_security_refresh.py`
+  `Reach.test_saved_document_views_are_each_accounts_own`; `tests/test_demo_mode.py`
+  `test_saved_document_views_are_refused`.
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of
