@@ -928,6 +928,36 @@ class BackupStep(unittest.TestCase):
         finally:
             updater.release()
 
+    def test_a_run_that_ends_first_drops_its_queued_backup(self):   # (review M4)
+        from server import backup_jobs, updater
+        db = self.db
+        updater.step(db)
+        (b,) = self.runs()
+        self.assertEqual(b["state"], "queued")
+        updater.cancel(db, ada(), ADA_IP, Spy())
+        b = self.runs()[0]
+        self.assertEqual((b["state"], b["message"]), ("failed", "The update ended before it ran."))
+        self.assertIsNotNone(b["finished"])
+        backup_jobs.run(b["id"])
+        self.assertEqual(self.runs()[0]["state"], "failed", "not made after all")
+        self.assertEqual(os.listdir(BACKUPS), [])
+        self.assertIsNone(last(db, "backup.create"))
+
+    def test_a_run_the_updater_ends_drops_its_queued_check(self):   # (review M4)
+        from server import backup_jobs, updater
+        db = self.db
+        updater.step(db)
+        backup_jobs.run(self.runs()[0]["id"])
+        updater.step(db)
+        b, c = self.runs()
+        self.assertEqual((b["state"], c["state"]), ("done", "queued"))
+        status(R, "failed", stage="Downloading", message="fictional")
+        self.assertFalse(updater.step(db))
+        b, c = self.runs()
+        self.assertEqual((b["state"], c["state"], c["message"]), ("done", "failed", "The update ended before it ran."))
+        manual = backup_jobs.submit(db, "backup", ada())   # nothing left queued in the way
+        self.assertEqual(self.runs()[-1]["id"], manual)
+
     def test_waits_for_a_backup_already_running(self):
         from server import backup_jobs, updater
         db = self.db
