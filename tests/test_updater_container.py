@@ -2105,17 +2105,20 @@ class Recovery(Applies):
         self.assertEqual(self.go(), (None, ""), "another run's status")
 
     def test_no_record_is_the_interrupted_words(self):
-        u = self.u
+        def another_owner():
+            patch = mock.patch.object(self.u, "RECORD_OWNER", os.getuid() + 1)   # weakened: the record not root's
+            patch.start()
+            self.addCleanup(patch.stop)
+
         for what, change in (("no record", lambda: os.remove(os.path.join(self.site.mbox, "runner.json"))),
                              ("another run's", lambda: put(os.path.join(self.site.mbox, "runner.json"), json.dumps(
                                  {**self.record(), "id": "1f0e0d0c-0b0a-4908-8706-050403020100"}))),
-                             ("another owner's", lambda: mock.patch.object(u, "RECORD_OWNER", os.getuid() + 1).start())):
+                             ("another owner's", another_owner)):
             with self.subTest(what):
                 self.setUp()
                 u = self.u
                 self.interrupted()
                 change()
-                self.addCleanup(mock.patch.stopall)
                 got, out = self.go()
                 st = self.site.read("status.json")
                 self.assertEqual(got, "stuck")
