@@ -7692,6 +7692,152 @@ def payments_qif_check(browser, base, cookies, check):
         db.close()
     return errs
 
+FIXTURE_CSV_BANK = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-csv", "bank-download", "transactions.csv")
+
+
+def payments_csv_check(browser, base, cookies, check):
+    """(#1164, finance 7; #1956) A bank's spreadsheet (CSV) uploaded as a payments file: read whole first, its review says
+    every row is kept and offers Change; under Change, Every row is care comes first, ticked, with the payee words set
+    aside (disabled) while it is; it fits at 320 px with text at 200 % and at 1400 px, light and dark, with no serious
+    axe finding; unticked by keyboard (Space), focus kept, the words usable; read with them, four kept and the signs
+    said of those; the signs read the other way and back by keyboard, the choice kept; saved: Costs lists the four,
+    the card's number kept as its last four, and none of the rest; Import history names the file; no Costs text says
+    "account", "bank" or "export" (#1163). Uploaded again, it is read whole, and Change offers the words remembered.
+    On a profile of its own; removes it after. Returns the pages' script errors."""
+    from server import db as dbm1164c, profiles as prof1164c
+    with open(FIXTURE_CSV_BANK, "rb") as f:
+        body = f.read()
+    db = dbm1164c.connect()
+    uid = db.execute("SELECT id FROM users WHERE username=?", (USER,)).fetchone()["id"]
+    pid = prof1164c.create_profile(db, "CSV 1164 (fictional)", owner_id=uid)
+    db.close()
+    ctx, pg, errs, iid = None, None, [], None
+    api = lambda path, method="GET", b=None: pg.evaluate(  # noqa: E731
+        "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
+        "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, b])
+    card = last_card
+    WORDS1163 = """() => { const v = document.getElementById('view-costs'), bits = [v.textContent];
+        for (const e of v.querySelectorAll('[aria-label], [data-tip], [title], .pop-text')) bits.push(e.getAttribute('aria-label') || '', e.getAttribute('data-tip') || '', e.getAttribute('title') || '', e.textContent);
+        const said = bits.join(' ').replace(/Sanguity doesn't connect to banks, cards or HSA accounts/g, '');
+        return [...new Set(said.match(/[^.]{0,40}\\b(accounts?|banks?|bank|export\\w*)\\b[^.]{0,20}/gi) || [])]; }"""
+    REVIEW = f"""(() => {{ const c = {card};
+        return [c.querySelector('.imp-state')?.textContent || '', c.querySelector('.imp-chosen')?.textContent || '',
+          c.querySelector('.imp-chosen-counts')?.textContent || '', c.querySelector('.imp-signs')?.textContent || '']; }})()"""
+    FORM = f"""(() => {{ const c = {card}, after = c.querySelector('.imp-choose-lead')?.nextElementSibling, box = after?.querySelector('input');
+        return [c.querySelector('.imp-state')?.textContent || '', after?.textContent || '', !!box && box.type === 'checkbox' && box.checked,
+          [...c.querySelectorAll('.imp-choose legend')].map(l => l.textContent), [...c.querySelectorAll('.imp-choose fieldset')].map(f => f.disabled),
+          [...c.querySelectorAll('.imp-choose-chips li span')].map(s => s.textContent)]; }})()"""
+    BOX = f"{card}.querySelector('.imp-choose-lead').nextElementSibling.querySelector('input')"
+
+    def upload():
+        pg.goto(base + f"/import.html?profile={pid}")
+        pg.wait_for_selector("#importer", state="visible", timeout=10000)
+        n = pg.evaluate("document.querySelectorAll('.import-job').length")
+        pg.set_input_files("#pickFiles", files=[{"name": "bank-1164.csv", "mimeType": "text/csv", "buffer": body}])
+        pg.wait_for_function(f"document.querySelectorAll('.import-job').length > {n} && {card}?.querySelector('.imp-chosen')", timeout=30000)
+
+    def change():   # Change, by keyboard
+        pg.evaluate(f"{card}.querySelector('.imp-chosen button').focus()")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function(f"{card}?.querySelector('.imp-choose')", timeout=10000)
+        return pg.evaluate(FORM)
+
+    try:   # the setup inside: a failure there still removes the profile
+        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)   # (its waits are evaluated)
+        ctx.add_cookies(cookies)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        upload()
+        first = pg.evaluate(REVIEW)
+        check("a bank's spreadsheet (#1164, finance 7): read whole first, its review says every row is kept as a payment for care, "
+              "with Change, eight read and eight kept",
+              first[:3] == ["Ready to import", "Every row in this file is kept as a payment for care. Change", "8 transactions read, 8 kept."], first)
+        form = change()
+        check("…Change: the form asks what counts as care, Every row is care first after the lead and ticked, the payee words "
+              "(clinic, dental, pharmacy) set aside, disabled, while it is",
+              form == ["Choose what counts as care", "Every row is care", True, ["Payees with these words"], [True], ["clinic", "dental", "pharmacy"]], form)
+        seen = []
+        for w, big, scheme in ((320, True, "light"), (1400, False, "dark")):
+            pg.set_viewport_size({"width": w, "height": 900})
+            pg.emulate_media(color_scheme=scheme)
+            pg.evaluate(f"document.documentElement.style.fontSize = '{'200%' if big else ''}'")
+            pg.evaluate("window.scrollTo(0, 0)")
+            seen.append([w, big, scheme, pg.evaluate("document.documentElement.scrollWidth <= innerWidth"),
+                         axe_check(pg, f"#1164 CSV form {w}px {scheme}")[0]])
+        pg.evaluate("document.documentElement.style.fontSize = ''")
+        pg.emulate_media(color_scheme="light")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…the spreadsheet's form fits at 320 px with text at 200 % and at 1400 px, and passes axe in light and dark",
+              all(x[3] and x[4] == [] for x in seen), seen)
+        pg.evaluate(f"{BOX}.focus()")
+        pg.keyboard.press("Space")
+        unticked = pg.evaluate(f"""(() => {{ const b = {BOX};
+            return [b.checked, document.activeElement === b, [...{card}.querySelectorAll('.imp-choose fieldset')].map(f => f.disabled)]; }})()""")
+        check("…Every row is care unticked by keyboard (Space): focus kept on its box, the payee words usable",
+              unticked == [False, True, [False]], unticked)
+        pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Read with these').click()")
+        pg.wait_for_function(f"/^Read with/.test({card}?.querySelector('.imp-chosen')?.textContent || '')", timeout=30000)
+        chosen = pg.evaluate(REVIEW)
+        check("…read with the words: the review names them, four of eight kept, and says the signs of those kept",
+              chosen[1:] == ["Read with your choice for Payments spreadsheet (CSV) files: words clinic, dental, pharmacy. Change",
+                             "8 transactions read, 4 kept.",
+                             "bank-1164.csv: negative amounts read as paid out, as most are: 3 payments, 1 refund. Read positive amounts as paid out"], chosen)
+        flips = []
+        for want in ("positive", "negative"):
+            pg.evaluate(f"{card}.querySelector('.imp-signs button').focus()")
+            pg.keyboard.press("Enter")
+            pg.wait_for_function(f"/^bank-1164.csv: {want} amounts read as paid out, as chosen/.test({card}?.querySelector('.imp-signs')?.textContent || '')", timeout=30000)
+            flips.append(pg.evaluate(REVIEW)[1:])
+        check("…the signs read the other way by keyboard, then back: each time the words chosen are kept",
+              flips == [["Read with your choice for Payments spreadsheet (CSV) files: words clinic, dental, pharmacy. Change", "8 transactions read, 4 kept.",
+                         "bank-1164.csv: positive amounts read as paid out, as chosen: 1 payment, 3 refunds. Read negative amounts as paid out"],
+                        ["Read with your choice for Payments spreadsheet (CSV) files: words clinic, dental, pharmacy. Change", "8 transactions read, 4 kept.",
+                         "bank-1164.csv: negative amounts read as paid out, as chosen: 3 payments, 1 refund. Read positive amounts as paid out"]], flips)
+        pg.evaluate(f"{card}.querySelector('.imp-actions .primary').click()")
+        pg.wait_for_function(f"/^(Imported|Not imported)/.test({card}?.textContent || '')", timeout=30000)
+        iid = max(i["id"] for i in api(f"profiles/{pid}/imports")[1]["imports"])
+        files = next(i for i in api(f"profiles/{pid}/imports")[1]["imports"] if i["id"] == iid).get("files")
+        pg.goto(base + f"/index.html?profile={pid}")
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        after = pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
+            const mine = oopRows().filter(r => r.src === 'file'), row = mine.find(r => /PHARMACY/.test(r.who));
+            if (row) { paidState.open = oopKey(row); renderCosts(); }
+            return [mine.map(r => r.who).sort(), document.body.textContent + ' ' + document.title]; })()""")
+        gone = [x for x in ("HARBOR MARKET", "MAPLE COURT", "PAYROLL", "RIVERSIDE FUEL", "4111111111111111") if x in after[1]]
+        check("…saved: Costs lists the four payments chosen, the card's number kept as its last four, none of the rest on the page, "
+              "and Import history names the file",
+              after[0] == ["CORNER PHARMACY (FICTIONAL) CARD …1111", "LAKESIDE CLINIC (FICTIONAL) COPAY", "LAKESIDE CLINIC (FICTIONAL) REFUND",
+                           "NORTHFIELD DENTAL (FICTIONAL)"] and gone == [] and files == ["bank-1164.csv"], [after[0], gone, files])
+        said1163 = pg.evaluate(WORDS1163)
+        check("…no Costs text says “account”, “bank” or “export” with a spreadsheet payment's editor open (#1163)", said1163 == [], said1163)
+        upload()
+        again = pg.evaluate(REVIEW)
+        form = change()
+        check("…uploaded again: read whole, its review saying every row is kept; Change offers the words remembered, Every row is care ticked",
+              again[1] == "Every row in this file is kept as a payment for care. Change"
+              and form == ["Choose what counts as care", "Every row is care", True, ["Payees with these words"], [True], ["clinic", "dental", "pharmacy"]],
+              [again, form])
+        pg.evaluate(f"[...{card}.querySelectorAll('.imp-actions button')].find(b => b.textContent === 'Discard').click()")
+        pg.wait_for_function(f"{card}.textContent.startsWith('Cancelled.')", timeout=10000)
+    except Exception as e:   # weakened: a failed step is reported by check()
+        check("the payments spreadsheet check (#1164, finance 7) ran", False, stopped(e))
+    finally:
+        try:
+            if pg:
+                for j in api(f"profiles/{pid}/jobs?state=preview")[1]:
+                    api(f"profiles/{pid}/jobs/{j['id']}/discard", "POST")
+                if iid:
+                    api(f"profiles/{pid}/imports/{iid}/undo", "POST")
+                api(f"profiles/{pid}/settings/costs.paymentChoices", "DELETE")
+        except Exception:   # weakened: clean-up is best effort, the profile is deleted next
+            pass
+        if ctx:
+            ctx.close()
+        db = dbm1164c.connect()
+        prof1164c.delete_profile(db, pid)
+        db.close()
+    return errs
+
 def lab_matches_check(browser, base, cookies, check):
     """The profile's page → Labs and ranges → Lab name matches (#1097), as an owner whose sign-in cookies are given,
     on profile 1: Keep separate left beside a test a review offered is saved like a match and listed here; Add a match
@@ -53255,6 +53401,9 @@ def main():
             check("…and no script fails there (#1164, OFX)", not errs1164o, errs1164o)
             errs1164q = payments_qif_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1164, QIF)", not errs1164q, errs1164q)
+            # #1164 (finance 7): a bank's spreadsheet read whole, then chosen from by its payee words; #1956 its numbers masked
+            errs1164c = payments_csv_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+            check("…and no script fails there (#1164, payments spreadsheet)", not errs1164c, errs1164c)
             # #1137: insurance cards, in This person → Insurance cards, and in a share link only when ticked
             errs1137 = insurance_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
             check("…and no script fails there (#1137)", not errs1137, errs1137)
