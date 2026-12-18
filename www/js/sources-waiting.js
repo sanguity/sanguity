@@ -9,7 +9,11 @@
    - Possibly the same: a lab result from two imports (Same result, Not the same), a payment from two (Same payment,
      Two payments), each with an Undo in its toast.
    - Dates that can't be right: a record, or a day of an import's lab results, dated after today, before the birth date
-     or before 1900, with Open (the record on the records page, palette.js) when it has one to open.
+     or before 1900, with Open (the record on the records page, palette.js) when it has one to open, and The date is
+     right (needs-a-look 2, #1671: not asked again, with an Undo in its toast).
+   - Your answers, closed, under them while there's one: what was answered here (The date is right), each with Ask
+     again, which lists it again while it still needs a look; focus then on the next answer, else Your answers, else
+     the page's title. Not counted as waiting: with nothing else, "Nothing is waiting for you." above it.
    After an action the list is read again, and focus goes to the same section's next item, else its title, else the
    page's; a refusal (decided in another tab meanwhile) is said in the status line, and the item stays.
    Read when the group is shown, when the profile changes, and once an import is saved or undone while it's shown
@@ -17,14 +21,16 @@
      GET    api/profiles/{pid}/look                 what's waiting (look.listing)
      POST   api/profiles/{pid}/jobs/{id}/discard    Cancel import…
      POST   api/profiles/{pid}/same                 {ref, same}: Same result, Not the same; DELETE .../same/{id} undoes it
-     PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it */
+     PUT    api/profiles/{pid}/costs/mark           {payment, same}: Same payment, Two payments; same "auto" undoes it
+     POST   api/profiles/{pid}/look/marks           {ref, kind: "date_ok"}: The date is right; DELETE .../look/marks/{id}
+                                                    undoes it (the toast's Undo, Your answers' Ask again) */
 "use strict";   // $, el and api come from util.js
 (() => {
   const wait = $("#waiting"), waitList = $("#srcWait"), review = $("#srcReview"), msg = $("#lookMsg");
   const none = emptyState("Nothing is waiting for you.");
   none.id = "lookNone";
   none.hidden = true;
-  wait.append(none);
+  $("#lookSaid").before(none);   // (above Your answers, which isn't waiting)
   let seq = 0;
 
   async function get(path) {
@@ -59,6 +65,10 @@
     dates: {box: $("#lookDates"), title: "Dates that can't be right"},
   };
   for (const s of Object.values(SECTIONS)) { s.list = s.box.querySelector("ul"); s.h = s.box.querySelector("h2"); s.all = false; }
+  // Your answers (needs-a-look 2): drawn as a section is, its summary saying how many; not one of SECTIONS (not waiting)
+  const SAID = {box: $("#lookSaid"), title: "Your answers", all: false};
+  SAID.list = SAID.box.querySelector("ul");
+  SAID.h = SAID.box.querySelector("summary");
 
   /* focus after an action in a section: on what's at the item's place now (the next item), else the section's title,
      else the page's (cancel's rule, #490) */
@@ -125,11 +135,11 @@
   }
 
   /* ---------------------------------------------------------------- possibly the same */
-  /* an answer (send), then the list read again and focus where the item was; refused (decided in another tab, the
-     payment marked on Costs), the server's words in the status line and the item kept */
-  async function answer(li, send, said, undo) {
+  /* an answer (send) to an item of section key, then the list read again and focus where the item was; refused
+     (decided in another tab, the payment marked on Costs), the server's words in the status line and the item kept */
+  async function answer(key, li, send, said, undo) {
     sayIn(msg, "");
-    const at = placeOf("same", li);
+    const at = placeOf(key, li);
     let r;
     try { r = await send(); }
     catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return; }
@@ -142,14 +152,14 @@
       await load();
     }});
     await load();
-    focusAfter("same", at);
+    focusAfter(key, at);
   }
   function resultRow(x) {
     const pid = SgSources.pid(), when = day(String(x.a.t || "").slice(0, 10)), name = x.name || "A result";
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("test-tube-diagonal"),
       el("div", {class: "src-wait-t"}, el("b", {text: `${name} ${x.a.value ?? ""} ${x.a.unit || ""}`.replace(/\s+/g, " ").trim() + `, ${when}`}),
         el("p", {text: `from “${x.a.label || "an import"}” and from “${x.b.label || "an import"}”`})));
-    const go = same => answer(li,
+    const go = same => answer("same", li,
       () => api(`profiles/${pid}/same`, {method: "POST", body: JSON.stringify({ref: x.ref, same})}),
       same ? "Linked: shown once now." : "Noted: not the same; not asked again.",
       j => api(`profiles/${pid}/same/${j.id}`, {method: "DELETE"}));
@@ -167,7 +177,7 @@
     const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("banknote"),
       el("div", {class: "src-wait-t"}, el("b", {text: `Payment ${money(x.amount)} to ${payee}, ${when}`}),
         el("p", {text: `${[x.a.src, x.b.src].filter(Boolean).join(" and ") || "Two imports"}${x.counted_once ? " (counted once)" : " (counted twice for now)"}`})));
-    const go = same => answer(li, () => mark(same),
+    const go = same => answer("same", li, () => mark(same),
       same ? "Noted: the same payment, counted once." : "Noted: two payments, each counted.", () => mark("auto"));
     const what = `${money(x.amount)} to ${payee}, ${when}`;
     li.append(el("div", {class: "src-wait-acts"},
@@ -179,29 +189,66 @@
   /* ---------------------------------------------------------------- dates that can't be right */
   const WHY = {ahead: "after today", before_birth: "before the birth date", too_early: "before 1900"};
   function dateRow(x) {
-    const when = day(x.t), title = x.title || "A record";
+    const pid = SgSources.pid(), when = day(x.t), title = x.title || "A record";
     const said = [[x.kind === "lab" ? plural(x.n || 0, "result", "results") : null, x.imp && x.imp.label ? `from “${x.imp.label}”` : null]
       .filter(Boolean).join(", "), WHY[x.why]].filter(Boolean).join(" · ");
-    return el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("calendar"),
-      el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})),
-      x.event != null ? el("div", {class: "src-wait-acts"},
-        el("button", {class: "btn small", type: "button", "data-key": "open" + x.ref, "aria-label": `Open: ${title}, ${when}`,
-                      onclick: () => SgPalette.openEvent(x.event)}, "Open")) : null);
+    const li = el("li", {class: "src-wait-row", "data-ref": x.ref}, icon("calendar"),
+      el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})));
+    // (needs-a-look 2) the person's own answer: nothing in the record changes, it's only not asked about again
+    const right = () => answer("dates", li,
+      () => api(`profiles/${pid}/look/marks`, {method: "POST", body: JSON.stringify({ref: x.ref, kind: "date_ok"})}),
+      "Noted: the date is right; not asked again.", j => api(`profiles/${pid}/look/marks/${j.id}`, {method: "DELETE"}));
+    li.append(el("div", {class: "src-wait-acts"},
+      x.event != null ? el("button", {class: "btn small", type: "button", "data-key": "open" + x.ref, "aria-label": `Open: ${title}, ${when}`,
+                                      onclick: () => SgPalette.openEvent(x.event)}, "Open") : null,
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "ok" + x.ref, "aria-label": `The date is right: ${title}, ${when}`,
+                    onclick: right}, "The date is right")));
+    return li;
+  }
+
+  /* ---------------------------------------------------------------- your answers */
+  /* an answer given here (needs-a-look 2): what it answered, how many results, who and when, and Ask again, which takes
+     it back (the whole day's); then the list read again, focus on the next answer's button, else Your answers, else the
+     page's title; refused, the server's words in the status line */
+  async function askAgain(x, li) {
+    sayIn(msg, "");
+    const at = [...SAID.list.children].indexOf(li);
+    let r;
+    try { r = await api(`profiles/${SgSources.pid()}/look/marks/${x.id}`, {method: "DELETE"}); }
+    catch (e) { sayIn(msg, "Not saved: the server can't be reached.", true); return; }
+    if (!r.ok) { sayIn(msg, await detail(r, "Not saved", true), true); return; }
+    toast("Asked again.");
+    await load();
+    const b = !SAID.box.hidden && SAID.list.children[at]?.querySelector("button");
+    if (b) return b.focus();
+    const h = !SAID.box.hidden ? SAID.h : $("#groupTitle");
+    if (h === $("#groupTitle")) h.tabIndex = -1;
+    h.focus();
+  }
+  function saidRow(x) {
+    const when = day(x.t), title = x.title || "A record";
+    const said = "Said the date is right" + (x.n > 1 ? ` (${plural(x.n, "result", "results")})` : "")
+      + (x.by ? ` · ${x.by}` : "") + (x.at ? ` · ${fmtD(x.at * 1000)}` : "");
+    const li = el("li", {class: "src-wait-row", "data-mark": x.id}, icon("calendar"),
+      el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})));
+    li.append(el("div", {class: "src-wait-acts"},
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "again" + x.id, "aria-label": `Ask again: ${title}, ${when}`,
+                    onclick: () => askAgain(x, li)}, "Ask again")));
+    return li;
   }
 
   /* ---------------------------------------------------------------- drawing */
-  /* a section: its title with how many, its first FEW rows, then "Show N more" for the rest, which stay shown until the
-     profile changes (focus on the first of them) */
+  /* a section (SECTIONS', or Your answers): its title with how many, its first FEW rows, then "Show N more" for the
+     rest, which stay shown until the profile changes (focus on the first of them) */
   const FEW = 20;
-  function section(key, items, row, n) {
-    const s = SECTIONS[key];
+  function section(s, items, row, n) {
     const had = s.list.contains(document.activeElement) && document.activeElement.dataset.key;
     const few = s.all || items.length <= FEW ? items : items.slice(0, FEW);
     s.list.replaceChildren(...few.map(row));
     if (few.length < items.length) {
       s.list.append(el("li", {class: "src-wait-more"}, el("button", {class: "btn quiet small", type: "button", "data-key": "more", onclick: () => {
         s.all = true;
-        section(key, items, row, n);
+        section(s, items, row, n);
         s.list.children[FEW]?.querySelector("button, a")?.focus();   // the first of the rest
       }}, `Show ${(items.length - few.length).toLocaleString("en-US")} more`)));
     }
@@ -213,20 +260,22 @@
     const c = j.counts || {};
     // imports: not the one open below (its card says what it would bring)
     const jobs = (j.imports || []).filter(x => !review.querySelector(`.import-job[data-job="${x.id}"]:not([data-settled])`));
-    section("imports", jobs, importRow, jobs.length);
+    section(SECTIONS.imports, jobs, importRow, jobs.length);
     if (!jobs.length && review.children.length) waitList.append(el("li", {class: "src-wait-none", text: "Nothing else is waiting for you."}));
     SECTIONS.imports.box.hidden = !jobs.length && !review.children.length;
-    SECTIONS.portals.box.hidden = !section("portals", j.portals || [], portalRow, c.portals || 0);
-    SECTIONS.same.box.hidden = !section("same", j.same || [], x => x.kind === "payment" ? paymentRow(x) : resultRow(x), c.same || 0);
-    SECTIONS.dates.box.hidden = !section("dates", j.dates || [], dateRow, c.dates || 0);
-    none.hidden = Object.values(SECTIONS).some(s => !s.box.hidden);
+    SECTIONS.portals.box.hidden = !section(SECTIONS.portals, j.portals || [], portalRow, c.portals || 0);
+    SECTIONS.same.box.hidden = !section(SECTIONS.same, j.same || [], x => x.kind === "payment" ? paymentRow(x) : resultRow(x), c.same || 0);
+    SECTIONS.dates.box.hidden = !section(SECTIONS.dates, j.dates || [], dateRow, c.dates || 0);
+    SAID.box.hidden = !section(SAID, (j.said && j.said.items) || [], saidRow, (j.said && j.said.n) || 0);   // (open or closed as it was)
+    none.hidden = Object.values(SECTIONS).some(s => !s.box.hidden);   // (Your answers isn't waiting)
     wait.hidden = false;
   }
 
   /* nothing of a profile's list left: its sections and their rows, and the "nothing" line (another profile chosen, or a
      read that failed: never the last profile's rows under this one's title) */
   function clear() {
-    for (const s of Object.values(SECTIONS)) { s.list.replaceChildren(); s.box.hidden = true; s.all = false; }
+    for (const s of [...Object.values(SECTIONS), SAID]) { s.list.replaceChildren(); s.box.hidden = true; s.all = false; }
+    SAID.box.open = false;
     none.hidden = true;
   }
 
