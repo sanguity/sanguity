@@ -7,8 +7,8 @@ Household reads; the three routes. Fictional data only.
 
   python3 tests/test_whats_new.py
 """
-import ast, contextlib, glob, io, json, os, shutil, sqlite3, sys, tempfile, time, unittest   # noqa: F401
-from datetime import date   # noqa: F401
+import ast, contextlib, glob, io, json, os, shutil, sqlite3, sys, tempfile, time, unittest
+from datetime import date
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
