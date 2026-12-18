@@ -215,4 +215,57 @@ def parse(files, choose=None, hints=(), account_key=None):
     choices = pay.choices(len(read), days, lists, flags=flags, words=pay.suggest([_text(r) for r in payable], hints))
     data = {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": []}}
     out = {"data": data, "warnings": warn.list(), "choices": choices}
+    if choose is None:
+        return out
+    whole = choose.get("whole") if isinstance(choose.get("whole"), list) else []
+    picked = {x for x in whole if isinstance(x, str)} if key else set()
+    codes = choose.get("codes", True) is True
+    words = [w for w in choose.get("words") or [] if isinstance(w, str)]
+    payments, left = [], collections.Counter()
+    for r in read:
+        if not r["ok"]:
+            continue
+        if r["kind"]:
+            left[r["kind"]] += 1
+        elif not r["same"]:
+            left["in another currency"] += 1
+        elif r["twice"]:
+            left["listed twice in the upload"] += 1
+        elif _kept(r, picked, codes, words):
+            p = _payment(r)
+            if p:
+                payments.append(p)
+    payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
+    data["outOfPocket"]["payments"] = payments
+    applied = {k: v for k, v in choose.items() if k != "labels"}
+    if "whole" in choose:
+        applied["labels"] = _labels(whole, choose.get("labels"), {r["lookup"]: r["account"] for r in read if r["lookup"]})
+    out["choice"] = pay.applied(applied, read=len(read), kept=len(payments), left_out=[(left[w], w) for w in LEFT_OUT])
     return out
+
+
+def _kept(r, whole, codes, words):
+    """Whether a row that can be a payment is chosen: in an account ticked as all care, money out; elsewhere, money out
+    whose payee or memo a chosen word starts a word of, or (codes) whose merchant code says care, and money in (a
+    refund) only by a word."""
+    out = r["amount"] < 0
+    if r["lookup"] and r["lookup"] in whole:
+        return out
+    return any(pay.hits(_text(r), w) for w in words) or (out and codes and r["sic"] in pay.CARE_CODES)
+
+
+def _labels(whole, remembered, mine):
+    """What the choice applied remembers of its accounts' labels, for Settings to show: "<lookup> <label>" for each
+    account ticked as all care, sorted, its label this upload's, else the one remembered with it; one with neither is
+    left out."""
+    known = {}
+    for e in remembered if isinstance(remembered, list) else []:
+        if isinstance(e, str) and len(e) > 17 and e[16] == " ":
+            known.setdefault(e[:16], e[17:])
+    return sorted({f"{x} {mine.get(x) or known[x]}" for x in whole if isinstance(x, str) and (mine.get(x) or known.get(x))})
+
+
+def _payment(r):
+    """A chosen row as a payment: money out paid with its account (as labelled), money in a refund (negative). The
+    amount, exact until here and rounded to the cent in _read, becomes a float only now."""
+    return pay.payment(r["day"], r["payee"], float(-r["amount"]), r["account"], r["memo"], "", None, key=r["key"])

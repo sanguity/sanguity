@@ -605,6 +605,123 @@ class Ofx(unittest.TestCase):
             self.po.parse({"notes.csv": FF62})
         self.assertEqual(str(e.exception), "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read.")
 
+    NOT_KEPT_OFX = ("MAPLE COURT", "HARBOR MARKET", "EXAMPLE EMPLOYER", "TRANSFER TO HSA", "FSA DEPOSIT", "MONTHLY SERVICE FEE",
+                    "INTEREST PAID", "CARD FEE", "CAFÉ", "October rent", "Payroll", "Groceries", "Lunch", "Election top-up",
+                    "HSA contribution", "Example Bank", "000123454471", "00012345", "999999999", "XXXXXXXXXXXX", "202610010001",
+                    "2450.17", "1450.0", "2300.0")
+
+    def key_of(self, fitid, bank="999999999", acct="000123454471", account_key=KEY):
+        """A payment's source key: its account's lookup (keyed by the profile's key) and its FITID, hashed."""
+        return hkey("payments-ofx", self.po.lookup(account_key, bank, acct), fitid)
+
+    def test_only_the_chosen_rows(self):
+        out = self.po.parse({"statement.ofx": SGML102}, choose=self.MINE, account_key=KEY)
+        k = self.key_of
+        chk, card, cc = "Checking …4471", "Card …0921", ("", "XXXXXXXXXXXX0921")
+        self.assertEqual(out["data"]["outOfPocket"]["payments"], [
+            {"d": "2026-10-02", "payee": "LAKESIDE CLINIC (FICTIONAL)", "group": "Medical bills", "amount": 40.0, "account": chk, "memo": "Copay", "est": False, "key": k("202610020001")},
+            {"d": "2026-10-03", "payee": "SUNRISE OPTICAL (FICTIONAL)", "group": "Vision", "amount": 18.4, "account": card, "memo": "Contact lenses", "est": False, "key": k("CC20261003A", *cc)},
+            {"d": "2026-10-05", "payee": "NORTHFIELD DENTAL (FICTIONAL)", "group": "Dental", "amount": 95.0, "account": chk, "memo": "Check 1042", "est": False, "key": k("202610050002")},
+            {"d": "2026-10-20", "payee": "LAKESIDE CLINIC (FICTIONAL)", "group": "Medical bills", "amount": -15.0, "account": chk, "memo": "Refund of overpayment", "est": False, "key": k("202610200001")},
+            {"d": "2026-10-25", "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)", "group": "Pharmacy", "amount": 12.5, "account": chk, "memo": "Prescription", "est": False, "key": k("202610250001")},
+            {"d": "2026-11-12", "payee": "NORTHFIELD DENTAL (FICTIONAL)", "group": "Dental", "amount": 30.0, "account": card, "memo": "X-ray", "est": False, "key": k("CC20261112A", *cc)}])
+        self.assertEqual(out["choice"], {"applied": {**self.MINE, "labels": [f"{self.CARD} Card …0921"]}, "read": 15, "kept": 6,
+                                         "left_out": [{"n": 1, "what": "transfers"}, {"n": 3, "what": "fees and interest"}]})
+        said = json.dumps(out, ensure_ascii=False)
+        self.assertEqual([x for x in self.NOT_KEPT_OFX if x in said], [])
+        there = reg.in_child("server.importers:read", None, {"statement.ofx": SGML102}, False, None, None, {"ofx": self.MINE}, [], None, KEY)
+        self.assertEqual((there["data"], there["choice"]), (out["data"], out["choice"]))
+
+    def test_whole_accounts_codes_and_refunds(self):
+        def amounts(choose, path=QFX):
+            return [(p["d"], p["amount"]) for p in self.po.parse({os.path.basename(path): path}, choose=choose, account_key=KEY)["data"]["outOfPocket"]["payments"]]
+        self.assertEqual(amounts({"codes": True, "words": ["clinic", "lab"]}), [("2026-11-04", 27.8), ("2026-11-06", 150.0), ("2026-11-18", 12.0)])
+        self.assertEqual(amounts({"codes": False, "words": ["clinic", "lab"]}), [("2026-11-18", 12.0)])
+        self.assertEqual(amounts({"words": []}), [("2026-11-04", 27.8), ("2026-11-06", 150.0)], "codes are on unless switched off")
+        self.assertEqual(amounts({"codes": True, "words": ["drug"]}), [("2026-11-04", 27.8), ("2026-11-06", 150.0), ("2026-11-10", -27.8)],
+                         "money in with a word is a refund; with a code alone it isn't")
+        self.assertEqual(amounts({"whole": [self.po.lookup(KEY, "", "4111222233335678")], "words": ["thank"]}),
+                         [("2026-11-04", 27.8), ("2026-11-06", 150.0), ("2026-11-07", 45.1), ("2026-11-12", 9.99), ("2026-11-18", 12.0)],
+                         "a whole account: every payment, no money in")
+        payees = lambda choose: [p["payee"] for p in self.po.parse({"statement.ofx": SGML102}, choose=choose, account_key=KEY)["data"]["outOfPocket"]["payments"]]  # noqa: E731
+        self.assertNotIn("FSA DEPOSIT (FICTIONAL)", payees({"whole": [self.CARD], "words": ["fsa", "deposit"]}))
+        self.assertNotIn("TRANSFER TO HSA (FICTIONAL)", payees({"whole": [self.CHK]}))
+
+    def test_amounts_read_exactly(self):
+        rows = [ROW.format(d="20261002", a=a, f=f"X{i}", n="LAKESIDE CLINIC", m="") for i, a in enumerate(("-2.675", "-0,10", "-.5", "-19.999999999999", "+3.005"))]
+        got = self.po.parse({"s.ofx": self.ofx_file(rows)}, choose={"words": ["clinic"]})["data"]["outOfPocket"]["payments"]
+        self.assertEqual(sorted(p["amount"] for p in got), [-3.01, 0.1, 0.5, 2.68, 20.0], "half up in Decimal, away from zero, a decimal comma read")
+
+    def test_keys_stable_across_downloads_and_kinds(self):
+        keys = lambda path, choose=None, k=KEY: {p["key"] for p in self.po.parse({"statement.ofx": path}, choose=choose or self.MINE, account_key=k)["data"]["outOfPocket"]["payments"]}  # noqa: E731
+        a, b = keys(SGML102), keys(XML211)
+        self.assertEqual((len(a & b), len(b - a)), (3, 1), "OFX 1 and 2 downloads of one account: the same keys")
+        self.assertTrue(all(re.fullmatch(r"payments-ofx:h:[0-9a-f]{16}", x) for x in a | b), a | b)
+        self.assertEqual(keys(SGML102, k="a5" * 32) & a, set(), "another profile's keys are its own")
+        self.assertNotIn(hkey("payments-ofx", "999999999", "000123454471", "202610020001"), a, "no key hashes the account number unkeyed")
+        k = pay.Keys("payments-ofx")
+        K, K3 = k("2026-10-02", "Lakeside Clinic (fictional)", "20.00", "Savings …0002", "Copay"), k("2026-10-09", "Harbor Market (fictional)", "7.50", "Savings …0002", "Snacks")
+        got = self.po.parse({"statement.ofx": NOFITID}, choose={"whole": [self.po.lookup(KEY, "888888888", "77770002")]}, account_key=KEY)
+        self.assertEqual([p["key"] for p in got["data"]["outOfPocket"]["payments"]], [K, K + ":2", K3])
+        both = self.po.parse({"a.ofx": SGML102, "b.ofx": SGML102}, choose=self.MINE, account_key=KEY)
+        self.assertEqual((both["choice"]["kept"], both["choice"]["read"], both["choice"]["left_out"][-1]), (6, 30, {"n": 11, "what": "listed twice in the upload"}))
+        self.assertEqual({p["account"] for p in both["data"]["outOfPocket"]["payments"]}, {"Checking …4471", "Card …0921"})
+
+    def test_currency(self):
+        usd = STMT.format(cur="USD", bank="999999999", acct="000123454471", rows="".join((
+            "<STMTTRN><TRNTYPE>POS<DTPOSTED>20261002<TRNAMT>-40.00<FITID>C1<NAME>LAKESIDE CLINIC<CURRENCY><CURRATE>1.1<CURSYM>EUR</CURRENCY></STMTTRN>",
+            "<STMTTRN><TRNTYPE>POS<DTPOSTED>20261003<TRNAMT>-41.00<FITID>C2<NAME>LAKESIDE CLINIC<ORIGCURRENCY><CURRATE>1.1<CURSYM>EUR</ORIGCURRENCY></STMTTRN>",
+            "<STMTTRN><TRNTYPE>POS<DTPOSTED>20261004<TRNAMT>-42.00<FITID>C3<NAME>LAKESIDE CLINIC<CURRENCY><CURSYM>USD</CURRENCY></STMTTRN>")))
+        cad = STMT.format(cur="CAD", bank="999999999", acct="000555550001", rows=ROW.format(d="20261005", a="-43.00", f="C4", n="LAKESIDE CLINIC", m=""))
+        out = self.po.parse({"s.ofx": self.ofx_file([], body="<OFX><BANKMSGSRSV1>" + usd + cad + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
+        self.assertEqual(([p["amount"] for p in out["data"]["outOfPocket"]["payments"]], out["choice"]["left_out"]),
+                         ([41.0, 42.0], [{"n": 2, "what": "in another currency"}]))
+        tie = (STMT.format(cur="USD", bank="1", acct="A", rows=ROW.format(d="20261002", a="-1.00", f="T1", n="LAKESIDE CLINIC", m=""))
+               + STMT.format(cur="CAD", bank="1", acct="B", rows=ROW.format(d="20261002", a="-2.00", f="T2", n="LAKESIDE CLINIC", m="")))
+        out = self.po.parse({"t.ofx": self.ofx_file([], "t.ofx", body="<OFX><BANKMSGSRSV1>" + tie + "</BANKMSGSRSV1></OFX>")}, choose={"words": ["clinic"]})
+        self.assertEqual([p["amount"] for p in out["data"]["outOfPocket"]["payments"]], [2.0], "a tie goes to the code that sorts first")
+
+    def test_labels(self):
+        self.assertEqual([self.po._label({"type": t, "acct": a}) for t, a in (
+            ("CHECKING", "000123454471"), ("CARD", "XXXXXXXXXXXX0921"), ("SAVINGS", "77770002"), ("CHECKING", "1234567"), ("MONEYMRKT", "12-34-56-78"),
+            ("CD", "CD000099"), ("CREDITLINE", "LINE00000042"), ("ODD", "99990000"), ("checking", " 0001 2345 6789 "))],
+            ["Checking …4471", "Card …0921", "Savings …0002", "Checking", "Money market …5678", "CD …0099", "Credit line …0042", "Other …0000", "Checking …6789"])
+        two = (STMT.format(cur="USD", bank="999999999", acct="000123454471", rows=ROW.format(d="20261002", a="-1.00", f="L1", n="A", m=""))
+               + STMT.format(cur="USD", bank="111111111", acct="999900004471", rows=ROW.format(d="20261002", a="-2.00", f="L2", n="B", m="")))
+        out = self.po.parse({"s.ofx": self.ofx_file([], body="<OFX><BANKMSGSRSV1>" + two + "</BANKMSGSRSV1></OFX>")}, account_key=KEY)
+        self.assertEqual(sorted(i["label"] for i in out["choices"]["lists"][0]["items"]), ["Checking …4471", "Checking …4471 (2)"])
+
+    def test_lookups(self):
+        mine = self.po.lookup(KEY, "999999999", "000123454471")
+        self.assertRegex(mine, r"^[0-9a-f]{16}$")
+        self.assertNotEqual(mine, self.po.lookup("a5" * 32, "999999999", "000123454471"))
+        self.assertNotEqual(mine, self.po.lookup(KEY, "999999998", "000123454471"))
+        self.assertEqual(self.po.parse({"statement.ofx": SGML102}, choose={"whole": [self.CARD, self.CHK]})["choice"]["kept"], 0,
+                         "no key: no account matched")
+
+    def test_labels_in_what_was_applied(self):
+        out = self.po.parse({"statement.ofx": XML211}, account_key=KEY, choose={
+            "whole": [self.CARD, "0" * 16, self.CHK], "words": [],
+            "labels": [f"{self.CARD} Card …0921", f"{self.CHK} Old name", f"{'1' * 16} Savings …0002"]})
+        self.assertEqual(out["choice"]["applied"]["labels"], sorted([f"{self.CARD} Card …0921", f"{self.CHK} Checking …4471"]),
+                         "this file's label wins, a remembered one is kept for an account not in it, one not ticked is dropped")
+
+    def test_the_key_reaches_only_an_importer_that_looks_up_accounts(self):
+        read = "server.importers:read"
+        got = reg.in_child(read, None, {"statement.ofx": SGML102}, False, None, None, None, [], None, KEY)
+        self.assertEqual([i["label"] for i in got["choices"]["lists"][0]["items"]], ["Checking …4471", "Card …0921"])
+        self.assertEqual(reg.in_child(read, None, {"statement.ofx": SGML102}, False, None, None, None, [], None)["choices"]["lists"], [])
+        ff = reg.in_child(read, None, {"firefly-export.csv": FF62}, False, None, None, None, [], None, KEY)
+        self.assertEqual((ff["importer"], ff["problems"]), ("payments-firefly", []))
+
+    def test_no_advice_and_nothing_that_contacts_anything(self):
+        for name, allowed in (("payments_ofx.py", "collections|decimal|hashlib|hmac|re"), ("_ofx.py", "re|xml")):
+            with open(os.path.join(ROOT, "server", "importers", name), encoding="utf-8") as f:
+                src = f.read()
+            with self.subTest(name=name):
+                self.assertEqual(re.findall(rf"^(?:import|from)\s+(?!(?:{allowed})\b|\.)(\S+)", src, re.M), [])
+                self.assertEqual(re.findall(r"\bshould\b|\bmust\b|need to|\brecommend", src, re.I), [])
+
 
 class NonAsciiDigits(unittest.TestCase):
     """A date or amount in another script's digits is refused like any malformed one, never stored as written (#1866)."""
@@ -620,6 +737,20 @@ class NonAsciiDigits(unittest.TestCase):
         self.assertTrue(all(re.fullmatch(r"[0-9-]+", p["d"][:10]) for p in got), got)
         self.assertIn("with a date that couldn't be read", " ".join(out["warnings"]))
         self.assertEqual(out["choices"]["total"], 3)
+
+    def test_ofx_row_with_such_a_day_or_amount_is_left_out(self):
+        tmp = tempfile.mkdtemp(prefix="sanguity-pay-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        rows = "".join(ROW.format(d=d, a=a, f=f"N{i}", n="LAKESIDE CLINIC", m="") for i, (d, a) in enumerate((
+            ("٢٠٢٦١٠٠٢", "-40.00"), ("20261002", "-٤٠.00"), ("20261002", "-40.00"))))
+        p = os.path.join(tmp, "s.ofx")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(SGML_HEAD.replace("ENCODING:USASCII", "ENCODING:UTF-8") + ONE.format(rows=rows))
+        out = reg.get("payments-ofx").parse({"s.ofx": p}, choose={"words": ["clinic"]})
+        self.assertEqual(([x["d"] for x in out["data"]["outOfPocket"]["payments"]], out["choices"]["total"]), (["2026-10-02"], 3))
+        said = " ".join(out["warnings"])
+        self.assertIn("with a date that couldn't be read", said)
+        self.assertIn("with an amount that couldn't be read", said)
 
     def test_the_first_reads_span_ignores_such_days(self):
         out = pay.choices(2, [self.ARABIC_DAY, "2026-03-05"], [])

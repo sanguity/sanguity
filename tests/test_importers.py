@@ -571,6 +571,7 @@ class Common(unittest.TestCase):
         ("importers/payments_firefly.py", "_read", "Decimal(cell)"): "an exact money amount, after _AMOUNT's strict pattern (finance 2, owner OK 2026-12-14)",
         ("importers/payments_firefly.py", "_payment", 'float(r["amount"] if out else -r["amount"])'): "an exact amount, rounded to cents, as a float at the end (finance 2, owner OK 2026-12-14)",
         ("importers/payments_ofx.py", "_amount", 'Decimal(f"{m[1]}{m[2] or 0}.{m[3] or 0}")'): "an exact money amount, after _AMOUNT's strict pattern (finance 4)",
+        ("importers/payments_ofx.py", "_payment", 'float(-r["amount"])'): "an exact amount, rounded to cents, as a float at the end (finance 4)",
         ("crossmatch.py", "_value", "Decimal(str(x))"): "a value value_number read (or its number as imported), as a decimal",
         ("crossmatch.py", "_carry", "Decimal(str(x))"): "a range's limit as stored, a number, changed by an exact factor",
         ("crossmatch.py", "_carry", "float(Decimal(str(x)) * f)"): "a range's limit as stored, a number, changed by an exact factor",

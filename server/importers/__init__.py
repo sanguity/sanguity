@@ -9,6 +9,7 @@ The contract (docs/importers.md has the full version, with an example):
         def parse(files) -> {"data": <data.json shape>, "warnings": [str, ...]}
                                      raise ValueError("plain-language reason") for input it can't read
         CHOOSES = "actual"           optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
+        ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
 
 `files` is {relative POSIX path inside the upload: absolute path on disk}, as files_in() builds it.
 Events and lab series may carry "key": a stable source id, "<NAME>:..." (or "loinc:<code>" for a series), the same
@@ -258,14 +259,15 @@ def check(out, files=None):
 CHOSE_NOTHING = "it returned payments before anything was chosen"
 
 
-def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None):
+def read(found, name, files, cycle, money_out=None, reported=None, choose=None, hints=None, scan=None, account_key=None):
     """What a job reads of an upload, run in a child process: the importer named (or the one match() picks), found(its
     NAME) once it's picked, its parse (with cycle=True where cycle is and it READS_CYCLE; with money_out, the review's
     reread, where it has MONEY_OUT, #1199; reported, {importer: [name]}, the lab names it reads as reported,
     labmap.as_reported, #1337; choose, {format key: choice}, what a CHOOSES importer is given for its format, None
     for a first read, and hints, the profile's own care words, #1164; scan, a scanned document's pages as plain
-    values, only to an importer that READS_SCAN, #1672) and check(), as plain values: {"importer", "problems"} with
-    problems, else
+    values, only to an importer that READS_SCAN, #1672; account_key, the profile's key for a payments file's accounts'
+    lookups, jobs._account_key, only to a CHOOSES importer with ACCOUNT_LOOKUPS, #1164) and check(), as plain values:
+    {"importer", "problems"} with problems, else
     {"importer", "tied" (NAMEs), "problems": [], "cycle" (whether it was asked to read cycle records), "data",
     "warnings" (strings), "signs" (a MONEY_OUT importer's, a dict, or None), "choices" and "choice" (a CHOOSES
     importer's, dicts, else None), and for a READS_SCAN importer "scan" ({"rows", "unread"}, shape-checked by
@@ -290,6 +292,8 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
             kw.update(choose=(choose or {}).get(chooses), hints=list(hints or []))
+            if getattr(mod, "ACCOUNT_LOOKUPS", False):
+                kw["account_key"] = account_key
         out = mod.parse(files, **kw)
     scanned = getattr(mod, "READS_SCAN", False)
     if scanned and not _scan_ok(out.get("scan") if isinstance(out, dict) else None):

@@ -53,7 +53,7 @@ job: it ends as it would have, and a copy not recorded is discarded (_drop_made)
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, json, logging, os, posixpath, queue, re, stat, statistics, threading
+import collections, contextlib, hashlib, json, logging, os, posixpath, queue, re, stat, statistics, threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -1683,6 +1683,18 @@ def _may_choose(name):
     return bool(getattr(registry.get(name), "CHOOSES", None)) if name else any(getattr(m, "CHOOSES", None) for m in registry.importers())
 
 
+def _account_key(db, pid):
+    """(#1164) The key a payments file's accounts are looked up by (payments_ofx.lookup): the profile's own, derived
+    from the pepper as records._key_secret's is, so an account has one lookup in every upload of the profile and
+    another in any other profile; never stored. None without a profile."""
+    from . import atrest, security as sec
+    if not pid:
+        return None
+    if sec._pepper is None:
+        atrest.load_pepper(db)
+    return hashlib.sha256(b"sanguity payment accounts\x00" + sec._pepper + b"\x00" + str(pid).encode()).hexdigest()
+
+
 def _read(db, jid, name, files, pid=None, options=None, scan=None):
     """Pick the importer (or take the one asked for), parse and check: (module, data, warnings, mark, extra), extra
     holding "signs", "choices" and "choice" where set (#1199, #1164), and a READS_SCAN importer's "scan" with each
@@ -1703,8 +1715,9 @@ def _read(db, jid, name, files, pid=None, options=None, scan=None):
     money = (options or {}).get("money_out") or None   # reread's (#1199): the child passes it to a MONEY_OUT importer
     reported = labmap.as_reported(db, pid) if pid else None   # (#1337) names kept as a choice remembered for them
     choose = (options or {}).get("choose") or _remembered(db, pid)   # (#1164) the review's reread, or what was chosen last
+    may = _may_choose(name)
     out = registry.in_child("server.importers:read", name, files, bool(mark), money, reported, choose,
-                            _payee_words(db, pid) if _may_choose(name) else [], scan,
+                            _payee_words(db, pid) if may else [], scan, _account_key(db, pid) if may else None,
                             found=lambda found: _stage(db, jid, "parsing", found))
     if out is None:
         raise Failed(no_match_message())
