@@ -1629,8 +1629,11 @@ plain on purpose (`AtRest`).
   database names it as an open run's backup, and only one this install's key opens (`_check_key`), so it can't be
   crafted; and only while today's database, read only, still has that run under way, naming that backup
   (`backup._rollback_run`): every backup an update made names its run open in its own copy, so an old one, its update
-  ended, is refused, as it is when today's database is missing or can't be read (the words name the way back: a
-  restore without --rollback, disaster recovery, `Rollback.test_without_a_database_of_today_the_way_back_is_a_plain_restore`).
+  ended, is refused, as it is when today's database is none a restore can keep access from (missing, damaged, empty or
+  another install's: judged as a plain restore judges it, `backup._judge_today`), whose words then name the way back,
+  a restore without --rollback, as disaster recovery
+  (`Rollback.test_without_a_database_of_today_the_way_back_is_a_plain_restore`,
+  `test_each_database_a_plain_restore_takes_as_none_is_said_so`).
   Anything else is refused before anything is moved (`Rollback.test_refuses_*`). Today's data is moved aside as for any restore; today's activity
   entries since are kept.
 - The way out of a run the runner took and never finished (its freeze would hold through restarts and restores):

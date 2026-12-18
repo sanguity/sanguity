@@ -1975,9 +1975,10 @@ REFUSED = ("This backup wasn't made by a one-click update that's still under way
 NOT_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or isn't there, "
              "or names another backup), so --rollback won't restore it: restore it without --rollback, which keeps "
              "today's accounts and access.")
-NO_TODAY = ("There's no database of today's here that can be read, so --rollback can't tell whether the update this "
-            "backup was made for is under way, and won't restore it: restore it without --rollback, which puts all of "
-            "this backup in place, its accounts and access too, as disaster recovery does.")
+NO_TODAY = ("Today's database here can't be read as this install's (it's missing, damaged, empty or another install's), "
+            "so --rollback can't tell whether the update this backup was made for is under way, and won't restore it: "
+            "restore it without --rollback, which puts all of this backup in place, its accounts and access too, as "
+            "disaster recovery does.")
 
 
 class Rollback(unittest.TestCase):
@@ -2106,6 +2107,45 @@ class Rollback(unittest.TestCase):
         self.refused(folder, path, NO_TODAY)
         os.remove(os.path.join(folder, "sanguity.db"))
         self.refused(folder, path, NO_TODAY)
+
+    def test_each_database_a_plain_restore_takes_as_none_is_said_so(self):   # (re-review N3)
+        """Today's database in each form a restore without --rollback takes as none (_ready: damaged, empty, another
+        install's): the refusal names disaster recovery, never "keeps today's accounts and access"."""
+        def empty(p):
+            open(p, "w").close()
+
+        def no_tables(p):
+            os.remove(p)
+            c = sqlite3.connect(p)
+            c.execute("PRAGMA user_version=1")
+            c.commit()
+            c.close()
+
+        def unopenable(p):
+            os.chmod(p, 0)
+
+        def another_install(p):
+            c = sqlite3.connect(p)
+            c.execute("UPDATE meta SET v=? WHERE k='pepper'", (crypto.enc("another install's pepper (fictional)"),))
+            c.commit()
+            c.close()
+        for form in (empty, no_tables, unopenable, another_install):
+            with self.subTest(form.__name__):
+                reset()
+                folder, path, name = self.made_before_update()
+                today = os.path.join(folder, "sanguity.db")
+                form(today)
+                with self.assertRaises(SystemExit) as stop:
+                    self.rollback(folder, path)
+                self.assertEqual(str(stop.exception.code), NO_TODAY)
+                self.assertEqual([d for d in os.listdir(folder) if d.startswith("before-restore-")], [], "nothing moved")
+                os.chmod(today, 0o600)
+                said, con = self.rollback(folder, path, "--yes")   # the words' way
+                self.assertIn("Restored.", said)
+                self.assertNotIn("kept today's", said.lower())
+                self.assertEqual(con.execute("SELECT state FROM update_runs WHERE run=?", (R,)).fetchone()[0], "backing_up",
+                                 "all of it the backup's")
+                con.close()
 
     def test_without_a_database_of_today_the_way_back_is_a_plain_restore(self):
         """The refusal's way back, end to end: restore without --rollback puts the backup made before the update in
