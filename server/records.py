@@ -70,7 +70,7 @@ from .importers import NAME_RE, common
 
 FORMAT = "sanguity-data"            # imports.format of a data.json (build.py, the demo, an export zip)
 ROWS = ("events", "details", "labs", "costs")   # the parts kept as rows; the rest of the object is the meta
-SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop", "reminders", "doses",
+SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop", "reminders", "doses", "supply",
           "hiddenMeds", "medEntries", "corrections", "costPlans", "costBills", "hiddenFamily", "familyEntries",
           "insurance", "followups", "requests", "labNames", "docCatalog", "docTags", "docLinks", "prep")   # parts assemble() adds: never stored from an import (an
                            # export's data.json has them, and its corrections, #589, its own medications, #1091,
@@ -79,7 +79,8 @@ SERVED = ("imports", "edits", "same", "possible", "journal", "medications", "oop
                            # documents' catalogue and tags, #1401, back into theirs too, as its links between
                            # documents and records, docLinks, documents 3b; each document's links are never served:
                            # doccat.LINKS is taken out as the records are kept, _entry, for the documents listing only;
-                           # visit prep, visit-prep 8, back into its own tables, never records)
+                           # visit prep, visit-prep 8, back into its own tables, never records; each medication's supply
+                           # settings, refill 3, #1667, back into med_supply)
 
 
 def _enc(obj):
@@ -970,6 +971,9 @@ def _assemble(db, pid, raw=False):
     from . import med_log
     if (doses := med_log.listing(db, pid)):   # #235: the medication log, only when there's something in it
         out["doses"] = doses
+    from . import med_supply
+    if (sup := med_supply.listing(db, pid)):   # (refill 3, #1667) each medication's supply settings, only when there are some
+        out["supply"] = sup
     if (fus := followups.listing(db, pid)):   # #1138: follow-ups from a visit, only when there are some
         out["followups"] = fus
     if (reqs := rec_requests.listing(db, pid, raw)):   # #1133: records requests, only when there are some
