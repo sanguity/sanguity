@@ -205,11 +205,23 @@ class Settings(unittest.TestCase):
             d = settings.SETTINGS[k].default if k in settings.SETTINGS else server_settings.DEFS[k].default
             diagnostic.check({"settings": {k: d}, "settings_default": {k: True}})
 
-    def test_today_s_classification(self):   # (2026-12-12: 25 + 22 in, 8 + 9 out, 64 in all)
-        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (47, 17))
+    def test_today_s_classification(self):   # (2026-12-18: 36 + 22 in, 13 + 9 out, 80 in all)
+        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (58, 22))
         self.assertIn("security.cookieSecure", diagnostic.SETTINGS_IN)
         for k in ("instance.name", "TZ", "OUTBOUND_PROXY_USER", "ocr.languages", "sync.attachTypes"):
             self.assertIn(k, diagnostic.SETTINGS_OUT)
+
+    def test_off_site_settings_never_report_where_copies_go(self):   # (#156)
+        where = {"offsite.endpoint", "offsite.region", "offsite.bucket", "offsite.prefix", "offsite.user"}
+        self.assertEqual(where & set(diagnostic.SETTINGS_OUT), where)
+        self.assertFalse(where & diagnostic.SETTINGS_IN)
+        self.assertLessEqual({"offsite.kind", "offsite.deletes", "offsite.escrow"}, diagnostic.SETTINGS_IN)
+        self.assertEqual({k for k in diagnostic.SETTINGS_IN if k.startswith("offsite.")},
+                         {"offsite.kind", "offsite.addressing", "offsite.send", "offsite.keepDaily", "offsite.keepWeekly",
+                          "offsite.keepMonthly", "offsite.deletes", "offsite.lockDays", "offsite.check", "offsite.limitKbps",
+                          "offsite.escrow"})
+        self.assertEqual(diagnostic.FIELDS["settings"]["offsite.kind"], ("off", "s3", "sftp", "webdav"))
+        self.assertEqual(diagnostic.SETTINGS_OUT["offsite.endpoint"], "An address.")
 
 
 class Build(People):

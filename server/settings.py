@@ -1371,6 +1371,162 @@ def host_list(v):
 define("outside.blocked", "outside", "Blocked hosts", [], host_list, scope="install", private=False, kind="hosts", screen=False)
 
 
+# ---------------------------------------------------------------- (#156) Install → Backups → Off-site copies
+# Where each backup goes once sealed again (offsite.py), and how copies are sent, kept and checked: read by the off-site
+# thread (slice 3). Changed only on their own page (OWN_PAGES: slice 4's routes, which ask for a passing test of a new
+# target and the recovery phrase's own steps first), never through the generic routes or the command line (elsewhere).
+# None holds a sign-in: the address refuses one, and the storage's sign-in is kept apart, sealed (meta offsite.secret).
+# No check's message repeats what was typed: a secret typed into the wrong box never comes back in an error.
+OWN_PAGES = {"offsite": "Settings → Install → Backups → Off-site copies"}   # section -> the only page that changes it
+
+
+def elsewhere(d):
+    """(#156) The sentence refusing a change to d through the generic routes and the command line, or None: a section of
+    OWN_PAGES is saved only by its page's own routes (Off-site copies: a passing test and the recovery phrase first)."""
+    where = OWN_PAGES.get(d.section)
+    return f"“{d.label}” is changed under {where}, not here." if where else None
+
+
+OFFSITE_KINDS = {"off": "Off", "s3": "S3-compatible storage", "sftp": "SFTP", "webdav": "WebDAV"}
+OFFSITE_ADDRESSING = {"path": "Path (address/bucket)", "virtual": "Virtual host (bucket.address)"}
+OFFSITE_SEND = {"every": "Every backup", "daily": "The newest, once a day", "weekly": "The newest, once a week"}
+OFFSITE_DELETES = {"sanguity": "Sanguity", "storage": "My storage does"}
+OFFSITE_CHECKS = {"monthly": "Monthly", "weekly": "Weekly", "off": "Never"}
+OFFSITE_ADDRESS = "The off-site address must be like https://s3.example.com, or sftp://backup.example.com:22 for an SFTP server."
+OFFSITE_SIGN_IN = ("The off-site address can't hold a user name or password: they're asked for on their own, and kept "
+                   "sealed.")
+OFFSITE_HTTP = ("The off-site address must start with https://. http:// is only for a server on your local network (like "
+                "192.168.1.20, or a name like nas.lan).")
+OFFSITE_SFTP = "An SFTP address is sftp:// and the server's name (and :port): put the folder under the bucket or folder."
+OFFSITE_REGION = "The off-site region is a name like us-west-004 or auto: small letters, digits and hyphens."
+OFFSITE_BUCKET = ("The off-site bucket or folder must be a name like my-backups or a folder like /srv/backups: one line, at "
+                  "most 255 characters, with no .. in it.")
+OFFSITE_PREFIX = ("The off-site folder within it is letters, digits, dots, hyphens and underscores, in parts split by /, "
+                  "like sanguity or home/sanguity.")
+OFFSITE_USER = "The off-site user name must be one line of at most 200 characters, without a colon."
+_REGION = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
+_PREFIX_PART = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def _one_line(v):
+    """A str with no control character (below 32, or 127): one line, no tab."""
+    return isinstance(v, str) and not any(ord(c) < 32 or ord(c) == 127 for c in v)
+
+
+def _blank(v):
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def offsite_endpoint(v):
+    """The storage's address: https://, http:// to a host on the local network, or sftp:// and a host (and :port) only;
+    never a user name or password in it, a query or a fragment. "" when none. Kept as typed, without a trailing /."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_ADDRESS)
+    v = v.strip()
+    if not _one_line(v) or len(v) > 300 or " " in v or "?" in v or "#" in v:   # (urlsplit drops tabs and line breaks)
+        raise SettingError(OFFSITE_ADDRESS)
+    u = None   # the refusal is raised after the except block: a ValueError's words can quote the port as typed
+    try:
+        u = urllib.parse.urlsplit(v)
+        u.port
+    except ValueError:
+        u = None
+    if u is None:
+        raise SettingError(OFFSITE_ADDRESS)
+    if "@" in u.netloc:
+        raise SettingError(OFFSITE_SIGN_IN)
+    host = u.netloc.lower()
+    host = host.rsplit(":", 1)[0] if u.port is not None else host
+    if u.scheme not in ("https", "http", "sftp") or not u.hostname or not _ORIGIN.fullmatch(host):
+        raise SettingError(OFFSITE_ADDRESS)
+    if u.scheme == "sftp" and u.path not in ("", "/"):
+        raise SettingError(OFFSITE_SFTP)
+    if u.scheme == "http" and not local_host(u.hostname):
+        raise SettingError(OFFSITE_HTTP)
+    return v.rstrip("/")
+
+
+def offsite_region(v):
+    """A storage region's name (us-west-004, auto), or "" for none."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str) or not _REGION.fullmatch(v.strip()):
+        raise SettingError(OFFSITE_REGION)
+    return v.strip()
+
+
+def offsite_bucket(v):
+    """A bucket's name, or a folder on an SFTP or WebDAV server, without a trailing / (the top folder, "/"); "" for none."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_BUCKET)
+    v = v.strip()
+    if not _one_line(v) or len(v) > 255 or "\\" in v or ".." in v:
+        raise SettingError(OFFSITE_BUCKET)
+    return v.rstrip("/") or "/"
+
+
+def offsite_prefix(v):
+    """The folder within the bucket or folder that copies go in, its parts split by / (none at either end); "" for none."""
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_PREFIX)
+    v = v.strip().strip("/")
+    if not v:
+        return ""
+    if len(v) > 200 or not all(_PREFIX_PART.fullmatch(p) and p not in (".", "..") for p in v.split("/")):
+        raise SettingError(OFFSITE_PREFIX)
+    return v
+
+
+def offsite_user(v):
+    """The user name at the storage (SFTP, WebDAV), or "" for none: its password or key is kept apart, sealed."""
+    if _blank(v):
+        return ""
+    if not isinstance(v, str):
+        raise SettingError(OFFSITE_USER)
+    v = v.strip()
+    if not _one_line(v) or len(v) > 200 or ":" in v:
+        raise SettingError(OFFSITE_USER)
+    return v
+
+
+section("offsite", "Off-site copies", "Each backup sealed again and sent to storage you choose, away from this server.")
+_OFFSITE = dict(scope="install", private=False, screen=False)
+define("offsite.kind", "offsite", "Off-site copies", "off", one_of(OFFSITE_KINDS, "Off-site copies"), kind="choice", **_OFFSITE)
+define("offsite.endpoint", "offsite", "Off-site address", "", offsite_endpoint, kind="url", **_OFFSITE)
+define("offsite.region", "offsite", "Off-site region", "", offsite_region, kind="text", **_OFFSITE)
+define("offsite.bucket", "offsite", "Off-site bucket or folder", "", offsite_bucket, kind="text", **_OFFSITE)
+define("offsite.prefix", "offsite", "Off-site folder within it", "sanguity", offsite_prefix, kind="text", **_OFFSITE)
+define("offsite.addressing", "offsite", "Off-site bucket addressing", "path",
+       one_of(OFFSITE_ADDRESSING, "Off-site bucket addressing"), kind="choice", **_OFFSITE)
+define("offsite.user", "offsite", "Off-site user name", "", offsite_user, kind="text", **_OFFSITE)
+define("offsite.send", "offsite", "Off-site copies sent", "every", one_of(OFFSITE_SEND, "Off-site copies sent"), kind="choice",
+       **_OFFSITE)
+define("offsite.keepDaily", "offsite", "Off-site daily copies kept", 7, whole(0, 90, "Off-site daily copies kept"),
+       kind="number", **_OFFSITE)
+define("offsite.keepWeekly", "offsite", "Off-site weekly copies kept", 4, whole(0, 104, "Off-site weekly copies kept"),
+       kind="number", **_OFFSITE)
+define("offsite.keepMonthly", "offsite", "Off-site monthly copies kept", 12, whole(0, 120, "Off-site monthly copies kept"),
+       kind="number", **_OFFSITE)
+define("offsite.deletes", "offsite", "Who deletes old off-site copies", "sanguity",
+       one_of(OFFSITE_DELETES, "Who deletes old off-site copies"), kind="choice", **_OFFSITE)
+define("offsite.lockDays", "offsite", "Days each off-site copy is locked", 0, whole(0, 365, "Days each off-site copy is locked"),
+       kind="number", **_OFFSITE)
+define("offsite.check", "offsite", "Off-site copies checked", "monthly", one_of(OFFSITE_CHECKS, "Off-site copies checked"),
+       kind="choice", **_OFFSITE)
+define("offsite.limitKbps", "offsite", "Off-site upload speed limit (KB/s)", 0,
+       whole(0, 1000000, "Off-site upload speed limit (KB/s)"), kind="number", **_OFFSITE)
+define("offsite.escrow", "offsite", "Off-site key kept under a recovery phrase", True,
+       yes_no("Off-site key kept under a recovery phrase"), kind="toggle", **_OFFSITE)
+CHOICES.update({"offsite.kind": OFFSITE_KINDS, "offsite.addressing": OFFSITE_ADDRESSING, "offsite.send": OFFSITE_SEND,
+                "offsite.deletes": OFFSITE_DELETES, "offsite.check": OFFSITE_CHECKS})
+
+
 # ---------------------------------------------------------------- storage
 INSTALL_ROWS = "profile_id IS NULL AND user_id IS NULL"   # the install's own values: a restore keeps today's (#1005)
 

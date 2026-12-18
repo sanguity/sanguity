@@ -29,7 +29,7 @@ for d in ("data", "keys", "backups"):
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-from server import atrest, backup, config, crypto, db as dbm, offsite   # noqa: E402
+from server import atrest, backup, config, crypto, db as dbm, offsite, settings   # noqa: E402
 from tests import netguard   # noqa: E402
 
 K = bytes(range(32))   # a fictional data key
@@ -1083,6 +1083,157 @@ class Meta(unittest.TestCase):
             self.assertEqual(crypto.dec(v), f"fictional {k}")
         self.assertEqual(dbm.meta_get(db, "offsite.uid"), uid)
         self.assertEqual(atrest.seal_everything(db)["fields"], 0, "safe to repeat")
+
+
+class Settings(unittest.TestCase):
+    """(#156, slice 2) The off-site install settings (section "offsite"): their defaults, choices, bounds and checks,
+    each check's message a fixed sentence that never repeats what was typed (a secret in the wrong box)."""
+    KEYS = ("offsite.kind", "offsite.endpoint", "offsite.region", "offsite.bucket", "offsite.prefix", "offsite.addressing",
+            "offsite.user", "offsite.send", "offsite.keepDaily", "offsite.keepWeekly", "offsite.keepMonthly",
+            "offsite.deletes", "offsite.lockDays", "offsite.check", "offsite.limitKbps", "offsite.escrow")
+
+    def clean(self, key, v):
+        return settings.SETTINGS[key].clean(v)
+
+    def refused(self, key, v):
+        with self.assertRaises(settings.SettingError) as e:
+            self.clean(key, v)
+        return e.exception
+
+    def test_defaults(self):
+        got = {k: d.default for k, d in settings.SETTINGS.items() if d.section == "offsite"}
+        self.assertEqual(got, {
+            "offsite.kind": "off", "offsite.endpoint": "", "offsite.region": "", "offsite.bucket": "", "offsite.prefix": "sanguity",
+            "offsite.addressing": "path", "offsite.user": "", "offsite.send": "every", "offsite.keepDaily": 7, "offsite.keepWeekly": 4,
+            "offsite.keepMonthly": 12, "offsite.deletes": "sanguity", "offsite.lockDays": 0, "offsite.check": "monthly",
+            "offsite.limitKbps": 0, "offsite.escrow": True})
+        self.assertEqual(tuple(got), self.KEYS, "in this order")
+        for k in self.KEYS:
+            d = settings.SETTINGS[k]
+            self.assertEqual((d.scope, d.private, d.screen, d.env, d.help), ("install", False, False, None, ""), k)
+        self.assertEqual(settings.OWN_PAGES["offsite"], "Settings → Install → Backups → Off-site copies")
+        self.assertIn(("offsite", "Off-site copies",
+                       "Each backup sealed again and sent to storage you choose, away from this server."), settings.SECTIONS)
+        self.assertEqual({k: settings.SETTINGS[k].label for k in self.KEYS}, {
+            "offsite.kind": "Off-site copies", "offsite.endpoint": "Off-site address", "offsite.region": "Off-site region",
+            "offsite.bucket": "Off-site bucket or folder", "offsite.prefix": "Off-site folder within it",
+            "offsite.addressing": "Off-site bucket addressing", "offsite.user": "Off-site user name",
+            "offsite.send": "Off-site copies sent", "offsite.keepDaily": "Off-site daily copies kept",
+            "offsite.keepWeekly": "Off-site weekly copies kept", "offsite.keepMonthly": "Off-site monthly copies kept",
+            "offsite.deletes": "Who deletes old off-site copies", "offsite.lockDays": "Days each off-site copy is locked",
+            "offsite.check": "Off-site copies checked", "offsite.limitKbps": "Off-site upload speed limit (KB/s)",
+            "offsite.escrow": "Off-site key kept under a recovery phrase"})
+        self.assertEqual({k: settings.SETTINGS[k].kind for k in self.KEYS}, {
+            "offsite.kind": "choice", "offsite.endpoint": "url", "offsite.region": "text", "offsite.bucket": "text",
+            "offsite.prefix": "text", "offsite.addressing": "choice", "offsite.user": "text", "offsite.send": "choice",
+            "offsite.keepDaily": "number", "offsite.keepWeekly": "number", "offsite.keepMonthly": "number",
+            "offsite.deletes": "choice", "offsite.lockDays": "number", "offsite.check": "choice",
+            "offsite.limitKbps": "number", "offsite.escrow": "toggle"})
+
+    def test_choices(self):
+        want = {"offsite.kind": {"off": "Off", "s3": "S3-compatible storage", "sftp": "SFTP", "webdav": "WebDAV"},
+                "offsite.addressing": {"path": "Path (address/bucket)", "virtual": "Virtual host (bucket.address)"},
+                "offsite.send": {"every": "Every backup", "daily": "The newest, once a day", "weekly": "The newest, once a week"},
+                "offsite.deletes": {"sanguity": "Sanguity", "storage": "My storage does"},
+                "offsite.check": {"monthly": "Monthly", "weekly": "Weekly", "off": "Never"}}
+        order = {"offsite.kind": ("off", "s3", "sftp", "webdav"), "offsite.addressing": ("path", "virtual"),
+                 "offsite.send": ("every", "daily", "weekly"), "offsite.deletes": ("sanguity", "storage"),
+                 "offsite.check": ("monthly", "weekly", "off")}
+        for k, choices in want.items():
+            self.assertEqual(settings.CHOICES[k], choices, k)
+            self.assertEqual(tuple(settings.CHOICES[k]), order[k], k)
+            for c in choices:
+                self.assertEqual(self.clean(k, c), c)
+        self.assertEqual(str(self.refused("offsite.kind", "ftp")),
+                         "Off-site copies must be one of: Off, S3-compatible storage, SFTP, WebDAV.")
+        self.assertEqual(str(self.refused("offsite.check", "Never")), "Off-site copies checked must be one of: Monthly, Weekly, Never.")
+        self.assertEqual(str(self.refused("offsite.escrow", "on")), "Off-site key kept under a recovery phrase must be on or off.")
+        self.assertIs(self.clean("offsite.escrow", False), False)
+
+    def test_numbers(self):
+        bounds = {"offsite.keepDaily": (0, 90), "offsite.keepWeekly": (0, 104), "offsite.keepMonthly": (0, 120),
+                  "offsite.lockDays": (0, 365), "offsite.limitKbps": (0, 1000000)}
+        for k, (lo, hi) in bounds.items():
+            check = settings.SETTINGS[k].check
+            self.assertEqual((check.lo, check.hi), (lo, hi), k)
+            self.assertEqual((self.clean(k, lo), self.clean(k, hi), self.clean(k, 3.0)), (lo, hi, 3), k)
+            self.assertEqual(str(self.refused(k, hi + 1)),
+                             f"{settings.SETTINGS[k].label} must be a whole number from {lo} to {hi}.")
+        for bad in (91, -1, True, 1.5, "7", None):
+            with self.subTest(bad=bad):
+                self.assertEqual(str(self.refused("offsite.keepDaily", bad)),
+                                 "Off-site daily copies kept must be a whole number from 0 to 90.")
+
+    def test_the_address(self):
+        k = "offsite.endpoint"
+        for v, want in (("https://s3.us-west-004.backblazeb2.com/", "https://s3.us-west-004.backblazeb2.com"),
+                        ("http://192.168.1.20:9000", "http://192.168.1.20:9000"),
+                        ("http://nas.lan/dav/sanguity/", "http://nas.lan/dav/sanguity"),
+                        ("sftp://backup.example.com:2222", "sftp://backup.example.com:2222"),
+                        ("sftp://backup.example.com/", "sftp://backup.example.com"),
+                        ("https://[2001:db8::1]:9000", "https://[2001:db8::1]:9000"),
+                        ("  https://s3.example.com  ", "https://s3.example.com"),
+                        (" ", ""), ("", ""), (None, "")):
+            with self.subTest(v=v):
+                self.assertEqual(self.clean(k, v), want)
+        address = settings.OFFSITE_ADDRESS
+        self.assertEqual(address, "The off-site address must be like https://s3.example.com, or sftp://backup.example.com:22 "
+                                  "for an SFTP server.")
+        for v, why in (("http://s3.example.com", settings.OFFSITE_HTTP), ("ftp://x.example.com", address),
+                       ("https://s3.example.com/?a=1", address), ("https://s3.example.com/#a", address),
+                       ("https://s3.example.com/?", address), ("sftp://nas.lan/srv", settings.OFFSITE_SFTP),
+                       ("https://exa mple.com", address), ("https://x.example.com:99999", address),
+                       ("https://x.example.com:port", address), ("https://[::1", address), ("https://" + "a" * 300, address),
+                       ("https://exa_mple.com", address), ("https://", address), ("s3.example.com", address),
+                       ("https://s3.exa\nmple.com", address), ("https://s3.exa\tmple.com", address), ("https://AKIA:x@s3.example.com", settings.OFFSITE_SIGN_IN),
+                       ("https://user@s3.example.com", settings.OFFSITE_SIGN_IN), (5, address), (["https://a.example"], address)):
+            with self.subTest(v=v):
+                self.assertEqual(str(self.refused(k, v)), why)
+        self.assertEqual(settings.OFFSITE_SIGN_IN, "The off-site address can't hold a user name or password: they're asked "
+                                                   "for on their own, and kept sealed.")
+        self.assertEqual(settings.OFFSITE_HTTP, "The off-site address must start with https://. http:// is only for a server "
+                                                "on your local network (like 192.168.1.20, or a name like nas.lan).")
+        self.assertEqual(settings.OFFSITE_SFTP, "An SFTP address is sftp:// and the server's name (and :port): put the folder "
+                                                "under the bucket or folder.")
+
+    def test_the_other_text(self):
+        region = "The off-site region is a name like us-west-004 or auto: small letters, digits and hyphens."
+        bucket = ("The off-site bucket or folder must be a name like my-backups or a folder like /srv/backups: one line, at "
+                  "most 255 characters, with no .. in it.")
+        prefix = ("The off-site folder within it is letters, digits, dots, hyphens and underscores, in parts split by /, "
+                  "like sanguity or home/sanguity.")
+        user = "The off-site user name must be one line of at most 200 characters, without a colon."
+        for k, ok, bad, why in (
+                ("offsite.region", {"auto": "auto", "us-west-004": "us-west-004", " eu-central-1 ": "eu-central-1", "": "",
+                                    None: ""},
+                 ("US-West", "a b", "-x", "a" * 64, 5), region),
+                ("offsite.bucket", {"my-backups": "my-backups", "/srv/backups/": "/srv/backups", "/": "/", "": "", None: "",
+                                    "a" * 255: "a" * 255},
+                 ("a/../b", "..", "a\\b", "a\nb", "a" * 256, 5), bucket),
+                ("offsite.prefix", {"/home/sanguity/": "home/sanguity", "": "", None: "", "sanguity": "sanguity",
+                                    "a.b_c-d/E9": "a.b_c-d/E9"},
+                 ("a/./b", "a/../b", "a b", "ä", "a//b", "a" * 201, 5), prefix),
+                ("offsite.user", {"backup": "backup", " backup ": "backup", "": "", None: "", "a" * 200: "a" * 200},
+                 ("a:b", "a\tb", "a\x7fb", "a" * 201, 5), user)):
+            for v, want in ok.items():
+                with self.subTest(k=k, v=v):
+                    self.assertEqual(self.clean(k, v), want)
+            for v in bad:
+                with self.subTest(k=k, v=v):
+                    self.assertEqual(str(self.refused(k, v)), why)
+
+    def test_no_message_repeats_the_value(self):
+        for k, v in (("offsite.endpoint", "https://AKIA:SECRETVALUE@s3.example.com"),
+                     ("offsite.endpoint", "https://s3.example.com:SECRETVALUE"),
+                     ("offsite.endpoint", "https://[SECRETVALUE"), ("offsite.endpoint", "SECRETVALUE x"),
+                     ("offsite.endpoint", "http://SECRETVALUE.example.com"), ("offsite.region", "SECRETVALUE x"),
+                     ("offsite.bucket", "SECRETVALUE/../x"), ("offsite.prefix", "SECRETVALUE x"),
+                     ("offsite.user", "SECRETVALUE:x"), ("offsite.kind", "SECRETVALUE"), ("offsite.keepDaily", "SECRETVALUE")):
+            with self.subTest(k=k, v=v):
+                e = self.refused(k, v)
+                self.assertNotIn("SECRETVALUE", str(e))
+                self.assertNotIn("SECRETVALUE", str(e.__context__))
+                self.assertNotIn("SECRETVALUE", str(e.__cause__))
 
 
 class Retention(unittest.TestCase):
