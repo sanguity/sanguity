@@ -19,7 +19,6 @@ import hashlib
 import io
 import re
 import xml.etree.ElementTree as ET
-from xml.parsers import expat
 from datetime import date
 
 from . import common
@@ -118,28 +117,15 @@ def detect(files):
     return best
 
 
-class _Root(Exception):
-    """_prolog's stop: the root element was reached, and nothing is declared after it."""
+DECLARED = ("{rel} contains a DOCTYPE or ENTITY declaration. Health summaries never need one, and it can be used to "
+            "attack the server, so the file was not read.")
 
 
 def _prolog(rel, raw):
     """Refuse a DOCTYPE or entity declaration (#1535), found by the parser itself as ElementTree's will read the
-    document: in its own encoding (UTF-16 with or without a byte-order mark too), and in the prolog alone, so it stops
-    at the root element. A document it can't read is load_bytes's to say so."""
-    def declared(*_):
-        raise ValueError(f"{rel} contains a DOCTYPE or ENTITY declaration. Health summaries never need one, "
-                         "and it can be used to attack the server, so the file was not read.")
-
-    def root(*_):
-        raise _Root
-
-    p = expat.ParserCreate()
-    p.StartDoctypeDeclHandler = p.EntityDeclHandler = declared
-    p.StartElementHandler = root
-    try:
-        p.Parse(raw, True)
-    except (_Root, expat.ExpatError):
-        pass
+    document (common.refuse_xml_decls, which OFX 2's reader shares, #1164). A document it can't read is load_bytes's
+    to say so."""
+    common.refuse_xml_decls(raw, DECLARED.format(rel=rel))
 
 
 def _refuse(rel, raw):

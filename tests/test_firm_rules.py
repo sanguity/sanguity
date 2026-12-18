@@ -194,8 +194,9 @@ SHELL_OR_CODE = ("os.system", "os.popen", "subprocess.getoutput", "subprocess.ge
 
 # (file, function, what) -> why it may: the hardened readers (#1535, #1186)
 XML_READERS = {
-    ("server/importers/ccda.py", "_prolog", "xml.parsers.expat.ParserCreate"):
-        "C-CDA's prolog read to the root element, a DOCTYPE or entity declaration refused (#1535)",
+    ("server/importers/common.py", "refuse_xml_decls", "xml.parsers.expat.ParserCreate"):
+        "an XML document's prolog read to its root element, a DOCTYPE or entity declaration refused (#1535): C-CDA's "
+        "and OFX 2's",
     ("server/importers/ccda.py", "load_bytes", "xml.etree.ElementTree.XMLParser"):
         "C-CDA's reader, after _refuse (size, tags, _prolog's declarations), its tree held to MAX_TREE (_Budget)",
     ("server/importers/ccda.py", "header_org", "xml.etree.ElementTree.XMLParser"):

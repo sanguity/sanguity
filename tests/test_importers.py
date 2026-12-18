@@ -408,6 +408,19 @@ class SanguityImporter(unittest.TestCase):
 
 
 class Common(unittest.TestCase):
+    def test_refuse_xml_decls(self):   # #1164: ccda's prolog check (#1535), shared with OFX 2
+        said = "refused (fictional)"
+        for raw in (b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>',
+                    b'<?xml version="1.0"?><!DOCTYPE x SYSTEM "file:///etc/passwd"><x/>',
+                    '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x [<!ENTITY a "b">]><x/>'.encode("utf-16"),
+                    '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x><x/>'.encode("utf-16-le")):   # no byte-order mark
+            with self.assertRaises(ValueError) as e:
+                common.refuse_xml_decls(raw, said)
+            self.assertEqual(str(e.exception), said)
+        for raw in (b"<x/>", b'<?xml version="1.0"?><?OFX OFXHEADER="200" VERSION="211"?><OFX/>', b"<x><y>cut short",
+                    b"\x00\x01 not XML", b"<x/><!DOCTYPE after>"):
+            self.assertIsNone(common.refuse_xml_decls(raw, said), raw)
+
     def test_units(self):
         self.assertEqual(common.unit_norm("x10E3/uL"), common.unit_norm("10*3/µL"))
         self.assertEqual(common.unit_for("Sodium, Blood", "mEq/L"), common.unit_for("Sodium, Blood", "mmol/L"))
