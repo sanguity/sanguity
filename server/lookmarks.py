@@ -36,6 +36,7 @@ BY_MAX = 200                                  # export.BY_MAX's
 WHY = ("ahead", "before_birth", "too_early")  # look.dates' reasons
 NOT_ONE = "it isn't one Waiting for you keeps"
 _BATCH = re.compile(r"^[0-9a-f]{1,32}$")
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")         # look._DAY's: a day as Waiting for you lists one (fullmatch)
 
 
 def ref(kind, *parts):
@@ -161,9 +162,10 @@ def _checked(x):
     v = x["value"]
     if (not isinstance(v.get("batch"), str) or not _BATCH.match(v["batch"]) or v.get("why") not in WHY + (None,)
             or not isinstance(v.get("n"), int) or isinstance(v["n"], bool) or not 1 <= v["n"] <= MOST
-            or any(v.get(k) is not None and not isinstance(v[k], str) for k in ("title", "t", "label"))):
+            or any(v.get(k) is not None and not isinstance(v[k], str) for k in ("title", "label"))
+            or v.get("t") is not None and not (isinstance(v["t"], str) and _DAY.fullmatch(v["t"]))):   # (a day, or none)
         raise ValueError(NOT_ONE)
-    return x["kind"], x["of"], key, other, {"batch": v["batch"], "title": _cut(v.get("title"), TITLE_MAX), "t": _cut(v.get("t"), 10),
+    return x["kind"], x["of"], key, other, {"batch": v["batch"], "title": _cut(v.get("title"), TITLE_MAX), "t": v.get("t"),
                                             "why": v.get("why"), "label": _cut(v.get("label"), TITLE_MAX), "n": v["n"]}
 
 

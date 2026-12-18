@@ -226,13 +226,14 @@
     h.focus();
   }
   function saidRow(x) {
-    const when = day(x.t), title = x.title || "A record";
+    // its day as listed when answered; none (an answer from a hand-made export) leaves it out, never "Jan 1, 1970"
+    const when = typeof x.t === "string" && x.t ? day(x.t) : "", name = (x.title || "A record") + (when ? `, ${when}` : "");
     const said = "Said the date is right" + (x.n > 1 ? ` (${plural(x.n, "result", "results")})` : "")
       + (x.by ? ` · ${x.by}` : "") + (x.at ? ` · ${fmtD(x.at * 1000)}` : "");
     const li = el("li", {class: "src-wait-row", "data-mark": x.id}, icon("calendar"),
-      el("div", {class: "src-wait-t"}, el("b", {text: `${title}, ${when}`}), el("p", {text: said})));
+      el("div", {class: "src-wait-t"}, el("b", {text: name}), el("p", {text: said})));
     li.append(el("div", {class: "src-wait-acts"},
-      el("button", {class: "btn small needs-server", type: "button", "data-key": "again" + x.id, "aria-label": `Ask again: ${title}, ${when}`,
+      el("button", {class: "btn small needs-server", type: "button", "data-key": "again" + x.id, "aria-label": `Ask again: ${name}`,
                     onclick: () => askAgain(x, li)}, "Ask again")));
     return li;
   }
