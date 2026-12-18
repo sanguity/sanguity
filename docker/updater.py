@@ -862,18 +862,49 @@ class Stop(Exception):
 
 
 class Status:
-    """status.json for one run: written whole at each change."""
+    """status.json for one run (R6): written whole at each change, and again every STATUS_EVERY with a fresh at while
+    the runner works (from its first write), so the app's silences (15 minutes; 30 for update --end once applying) only
+    ever mean a runner that's gone. An ending stops the ticker. One lock: a tick never interleaves with a change. A
+    write that fails raises until the stop (the run stops on it); after it (after_stop), it's logged once and the
+    update goes on."""
 
     def __init__(self, run):
-        self.run, self.doc, self.writes = run, None, 0
+        self.run, self.doc, self.writes, self.lock = run, None, 0, threading.Lock()
+        self.done, self.after_stop, self.ticker = threading.Event(), False, None
 
     def set(self, state, stage=None, message=None):
-        self.doc = {"protocol": PROTOCOL, "id": self.run, "state": state, "stage": stage, "message": message}
+        self._put(state, stage, message, False)
+
+    def end(self, state, stage=None, message=None):
+        self._put(state, stage, message, True)
+
+    def _put(self, state, stage, message, ending):
+        with self.lock:
+            if ending:
+                self.done.set()
+            self.doc = {"protocol": PROTOCOL, "id": self.run, "state": state, "stage": stage, "message": message}
+            try:
+                self._write()
+            except OSError:
+                if not self.after_stop:
+                    raise
+                once(("status",), L_STATUS)
+            if self.ticker is None and not self.done.is_set():
+                self.ticker = threading.Thread(target=self._tick, name="status-ticker", daemon=True)
+                self.ticker.start()
+
+    def _write(self):
         write(STATUS, {**self.doc, "at": int(time.time())})
         self.writes += 1
 
-    def end(self, state, stage=None, message=None):
-        self.set(state, stage, message)
+    def _tick(self):
+        while not self.done.wait(STATUS_EVERY):
+            with self.lock:
+                if not self.done.is_set():
+                    try:
+                        self._write()
+                    except OSError:
+                        once(("status",), L_STATUS)
 
 
 def _member(data, name, most):
@@ -998,6 +1029,41 @@ class Runner:
             if path is not None:
                 with contextlib.suppress(OSError):
                     os.remove(path)
+
+    def cancelled(self):
+        c = read(CANCEL)
+        return c is not None and c["id"] == self.run
+
+    def wait_for_backup(self):
+        """(R5, the commit point) Polls every POLL, for at most BACKUP_WAIT_MOST: a cancel.json naming the run stands it
+        down (cancelled, False); a backup.json naming it is taken by renaming it to taken.json (gone first: the app
+        withdrew it, so polling goes on), then taken.json is read back and only it is used (its name and schema). True:
+        the backup is taken and no cancel names the run, so it applies."""
+        end = time.monotonic() + BACKUP_WAIT_MOST
+        while True:
+            if self.cancelled():
+                self.status.end("cancelled", S_BACKUP)
+                return False
+            doc = read(BACKUP)
+            if doc is not None and doc["id"] == self.run:
+                try:
+                    os.rename(os.path.join(MAILBOX, BACKUP), os.path.join(MAILBOX, TAKEN))
+                except FileNotFoundError:   # the app's rename won: withdrawn
+                    pass
+                except OSError:
+                    raise Stop(F_RENAME) from None
+                else:
+                    taken = read(TAKEN)
+                    if taken is None or taken["id"] != self.run:
+                        raise Stop(F_TAKEN_ODD)
+                    self.backup, self.schema = taken["name"], taken["schema"]
+                    if self.cancelled():
+                        self.status.end("cancelled", S_BACKUP)
+                        return False
+                    return True
+            if time.monotonic() >= end:
+                raise Stop(F_BACKUP_WAIT)
+            time.sleep(POLL)
 
     def pull(self, which, repo, digest):
         """One image pulled by the digest the request names, tagged :to, then checked: its RepoDigests hold repo@digest

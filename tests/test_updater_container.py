@@ -1,7 +1,7 @@
 """(#1598) The updater's image and the release files it reads: the app image's own compose file (its version written in,
 as the release's asset has it) and docker/update.json, the release's one-click policy. Stdlib only. The updater itself
 (slice 3), against a fake docker on PATH (design §7)."""
-import ast, contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, time, unittest
+import ast, contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -785,6 +785,7 @@ class Runs(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.r = u.Runner(RUN, CID)
+        self.addCleanup(self.r.status.done.set)   # (its ticker stopped)
 
     def stages(self):
         return [(d["state"], d["stage"]) for d in self.statuses]
@@ -1014,6 +1015,171 @@ class Compose(Runs):
         (a,) = self.calls("compose")
         self.assertEqual([a[i + 1] for i, x in enumerate(a) if x == "-f"],
                          [os.path.join(self.scratch, f"candidate-{RUN[:8]}.yaml"), override])
+
+
+
+class Ticker(unittest.TestCase):
+    """(R6, the carry-over) status.json written every STATUS_EVERY while the runner works, through any command, until
+    an ending; the app's silences outlast every wait of the runner's."""
+
+    def setUp(self):
+        self.u = u = load()
+        self.mbox = box(self, u)
+        self.fake = Fake(self)
+        self.docs = []
+        real = u.write
+        # weakened: each status.json written, recorded as it goes (the file holds only the last)
+        patch = mock.patch.object(u, "write", side_effect=lambda n, d: self.docs.append(d) or real(n, d))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_status_is_written_while_a_command_runs(self):
+        u = self.u
+        # weakened: a 60-second tick made 0.05
+        with mock.patch.object(u, "STATUS_EVERY", 0.05):
+            s = u.Status(RUN)
+            self.addCleanup(s.done.set)
+            s.set("applying", "Starting Sanguity 9.0.1")
+            self.fake.on("--version", sleep=0.4)
+            self.assertEqual(u.docker(["--version"], 5)[0], 0)
+        self.assertGreaterEqual(s.writes, 5)
+        self.assertEqual({(d["state"], d["stage"], d["id"]) for d in self.docs}, {("applying", "Starting Sanguity 9.0.1", RUN)})
+
+    def test_an_ending_stops_it(self):
+        u = self.u
+        # weakened: a 60-second tick made 0.02
+        with mock.patch.object(u, "STATUS_EVERY", 0.02):
+            s = u.Status(RUN)
+            s.set("applying", "Starting Sanguity 9.0.1")
+            time.sleep(0.1)
+            self.assertGreater(s.writes, 2, "ticking")
+            s.end("done")
+            writes = s.writes
+            time.sleep(0.3)
+        self.assertEqual(s.writes, writes)
+        with open(os.path.join(self.mbox, "status.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["state"], "done")
+
+    def test_a_failed_write_stops_the_run_until_the_stop_then_is_logged(self):
+        u = self.u
+        s = u.Status(RUN)
+        self.addCleanup(s.done.set)
+        os.chmod(self.mbox, 0o770)   # (not as setup makes it: nothing is written)
+        self.assertIsInstance(said(s.set, "preparing", "Starting the update")[0], OSError)
+        s.after_stop = True
+        got, out = said(s.set, "applying", "Starting Sanguity 9.0.1")
+        self.assertIsNone(got)
+        self.assertIn("updater: status.json couldn't be written\n", out)
+        self.assertEqual(said(s.set, "applying", "Checking that Sanguity 9.0.1 started")[1], "", "once")
+
+    def test_the_apps_waits_outlast_the_runners(self):
+        u = self.u
+        names = protocol_of(os.path.join(ROOT, "server", "updater.py"))
+        value = lambda n: value(names[n].id) if isinstance(names[n], ast.Name) else number(names[n])
+        silent, quiet, applying = value("SILENT"), value("QUIET"), value("QUIET_APPLYING")
+        self.assertEqual((silent, quiet, applying), (900, 900, 1800))
+        self.assertLessEqual(u.STATUS_EVERY, 300)
+        self.assertLess(u.STATUS_EVERY * 3, silent)
+        self.assertEqual(u.TIMEOUT["up"], u.UP_WAIT + 300)
+        self.assertLess(u.TIMEOUT["up"], applying)
+        self.assertEqual(u.UP_WAIT, 1200)
+
+
+def handed(**over):
+    return {"protocol": 1, "id": RUN, "name": BACKUP_FILE, "schema": 74, "ok": True, "at": int(time.time()), **over}
+
+
+class Commit(Runs):
+    """(R5) The commit point: the backup taken only by the rename of backup.json to taken.json, read back; a cancel
+    honoured before it and found after it."""
+
+    def setUp(self):
+        super().setUp()
+        self.site.status("ready_for_backup", stage="Waiting for the backup")
+        self.r.status.doc = None
+        # weakened: the 2-second poll and the 4-hour wait made short
+        for patch in (mock.patch.object(self.u, "POLL", 0.01), mock.patch.object(self.u, "BACKUP_WAIT_MOST", 5)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def put(self, name, **over):
+        put(os.path.join(self.site.mbox, name), json.dumps(handed(**over) if name in ("backup.json", "withdrawn.json")
+                                                           else {"protocol": 1, "id": RUN, "at": int(time.time()), **over}))
+
+    def there(self, name):
+        return os.path.lexists(os.path.join(self.site.mbox, name))
+
+    def test_takes_the_backup_and_applies(self):
+        self.put("backup.json")
+        inode = os.stat(os.path.join(self.site.mbox, "backup.json")).st_ino
+        self.assertIs(said(self.r.wait_for_backup)[0], True)
+        self.assertFalse(self.there("backup.json"))
+        self.assertEqual(os.stat(os.path.join(self.site.mbox, "taken.json")).st_ino, inode, "renamed, not copied")
+        self.assertEqual((self.r.backup, self.r.schema), (BACKUP_FILE, 74))
+
+    def test_cancel_before_the_backup_stands_down(self):
+        before = self.site.tree()
+        self.put("cancel.json")
+        self.put("backup.json")
+        self.assertIs(said(self.r.wait_for_backup)[0], False)
+        self.assertEqual(self.site.read("status.json")["state"], "cancelled")
+        self.assertTrue(self.there("backup.json"), "not taken")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.site.tree(), before)
+
+    def test_cancel_found_after_the_rename_stands_down(self):
+        self.put("backup.json")
+        real = os.rename
+
+        def rename(a, b):
+            real(a, b)
+            self.put("cancel.json")
+
+        # weakened: the app's cancel landing between the rename and the check
+        with mock.patch.object(self.u.os, "rename", side_effect=rename):
+            self.assertIs(said(self.r.wait_for_backup)[0], False)
+        self.assertEqual(self.site.read("status.json")["state"], "cancelled")
+
+    def test_withdrawn_is_never_applied(self):
+        self.put("withdrawn.json")
+        later = threading.Timer(0.2, self.put, ("cancel.json",))
+        later.start()
+        self.addCleanup(later.cancel)
+        self.assertIs(said(self.r.wait_for_backup)[0], False)
+        self.assertEqual(self.site.read("status.json")["state"], "cancelled")
+        self.setUp()
+        self.put("withdrawn.json")
+        with mock.patch.object(self.u, "BACKUP_WAIT_MOST", 0.2):   # weakened: the 4-hour wait made short
+            self.stops(self.r.wait_for_backup, self.u.F_BACKUP_WAIT)
+        self.assertFalse(self.there("taken.json"))
+
+    def test_backup_for_another_run_is_left(self):
+        self.put("backup.json", id="1f0e0d0c-0b0a-4908-8706-050403020100")
+        with mock.patch.object(self.u, "BACKUP_WAIT_MOST", 0.2):   # weakened: the 4-hour wait made short
+            self.stops(self.r.wait_for_backup, self.u.F_BACKUP_WAIT)
+        self.assertTrue(self.there("backup.json"))
+        self.assertFalse(self.there("taken.json"))
+
+    def test_taken_read_back(self):
+        self.put("backup.json")
+        elsewhere = os.path.join(temp(self), "taken.json")
+        put(elsewhere, json.dumps(handed()))
+
+        def rename(a, b):
+            os.remove(a)
+            os.symlink(elsewhere, b)
+
+        # weakened: a link where taken.json should be, as if put there between the rename and the read
+        with mock.patch.object(self.u.os, "rename", side_effect=rename):
+            self.stops(self.r.wait_for_backup, self.u.F_TAKEN_ODD)
+        self.assertIsNone(self.r.backup)
+
+    def test_a_rename_refused(self):
+        self.put("backup.json")
+        # weakened: the folder refusing the rename
+        with mock.patch.object(self.u.os, "rename", side_effect=PermissionError(13, "Permission denied")):
+            self.stops(self.r.wait_for_backup, self.u.F_RENAME)
+        self.assertTrue(self.there("backup.json"))
 
 
 class Request(unittest.TestCase):
