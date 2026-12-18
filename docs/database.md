@@ -1234,7 +1234,8 @@ it's plain, on purpose. While a run holds the freeze (from the backup until it e
 row `update.freeze` names it and when it started, so a restart keeps the freeze; one whose run has ended is taken away
 at start. A restore that keeps today's access keeps today's update history whole too, and today's freeze or none
 (`backup._keep_access`): the backup's rows would say a run is under way that ended since. Disaster recovery and
-`restore --rollback` keep the backup's.
+`restore --rollback` keep the backup's. A run the updater's runner took and never finished keeps the freeze until
+`python -m server.manage update --end` ends it as failed (`server/manage.py:756`), which takes the `meta` row away too.
 
 ```mermaid
 erDiagram

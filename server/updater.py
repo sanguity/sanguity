@@ -955,6 +955,106 @@ def at_start(db, now=None):
         log.exception("one-click update at start-up")
 
 
+# ---------------------------------------------------------------- the way out by hand (review I3): server.manage update --end
+
+ENDED_BY_HAND = "Ended by hand from the command line."
+STILL_AT_WORK = ("This update last showed a sign of life {ago} ago (asked for, written about by the updater, or its backup "
+                 "handed over), so the updater's runner may still be at work on it: ending it now could leave Sanguity "
+                 "half updated. Wait until 15 minutes pass without one, then try again. To tell: in the updater's folder (DATA_DIR/updater), status.json's \"at\" is when the updater "
+                 "last wrote about the update (seconds since 1970), and taken.json is there once its runner took the "
+                 "backup; the updater's own log says what it's doing.")
+FOLDER_ODD_END = ("The updater's folder (DATA_DIR/updater) or a file in it isn't as setup makes it (a folder of Sanguity's "
+                  "own that nobody else can write, its files Sanguity's), so Sanguity can't tell whether the update is "
+                  "still at work, nor clear what it left: give them back to the app's user (chown) with chmod 700 for the "
+                  "folder, then try again.")
+ENDED_SAID_START = ("The updater says this update ended ({state}): start the app (or restart it), and it records how, lifting "
+                    "the freeze.")
+RUNNER_TOOK = ("The updater's runner took the backup just now, so it's at work: wait until it has been quiet for 15 "
+               "minutes, then try again.")
+
+
+def _ago(seconds):
+    m = max(1, round(seconds / 60))
+    return f"{m} minute{'' if m == 1 else 's'}"
+
+
+def _last_sign(r):
+    """When the updater last showed a sign of work on the open run r: the latest of the run's start, its status's time
+    (one naming r, not an ending) and the backup handed over (backup.json or taken.json naming r: when it was handed)."""
+    st = _status_of(r)
+    signs = [r["created"], st["at"] if st and st["state"] not in ENDINGS else 0]
+    for name in (BACKUP, TAKEN):
+        doc = _read(name)
+        if doc is not None and doc["id"] == r["run"]:
+            signs.append(doc["at"])
+    return max(signs)
+
+
+def to_end(db, now=None):
+    """(server.manage update --end) The open run that may be ended by hand, or None when none is open; raises Refused
+    while the updater shows a sign of work on it (within SILENT), or while its folder isn't as setup makes it (its
+    signs can't be read, nor what it left cleared), or once the updater has said how it ended (the app records that
+    at its next poll or start, _finish)."""
+    now = now or dbm.now()
+    r = _open(db)
+    if r is None:
+        return None
+    if _folder_ok() is None and _there():
+        raise Refused(409, FOLDER_ODD_END)
+    st = _status_of(r)
+    if st and st["state"] in ENDINGS:
+        raise Refused(409, ENDED_SAID_START.format(state=st["state"].replace("_", " ")))
+    quiet = now - _last_sign(r)
+    if quiet < SILENT:
+        raise Refused(409, STILL_AT_WORK.format(ago=_ago(quiet)))
+    return r
+
+
+def end_by_hand(db, now=None):
+    """(Review I3) The open run ended as failed by hand (server.manage update --end, after its typed yes): checked again
+    (to_end), backup.json withdrawn first (the commit point: when the runner's rename wins now, it's at work, and this
+    refuses), cancel.json for the updater, the row failed with update.fail by the command line (one entry), the freeze
+    lifted (in meta: a running app lifts its own at its next poll, finding no open run), and the run's own files cleared
+    (request, taken, started, withdrawn: status.json and heartbeat.json are the updater's). Returns (the run as it was,
+    the files cleared, whether cancel.json was written), or None when none is open."""
+    with _steps:
+        now = now or dbm.now()
+        r = to_end(db, now)
+        if r is None:
+            return None
+        run, p, told = r["run"], _folder_ok(), False
+        if p is not None:
+            offered = _names(BACKUP, run)
+            got = _withdraw(run, handed=True)
+            if got == "unknown":   # (a file there it won't read, or a rename refused): fail closed
+                raise Refused(409, FOLDER_ODD_END)
+            if got == "taken" and offered:   # the runner's rename won just now: it's at work
+                raise Refused(409, RUNNER_TOOK)
+            try:
+                _write(CANCEL, {"protocol": PROTOCOL, "id": run, "at": now})
+                told = True
+            except OSError:
+                log.warning("update %s: %s couldn't be written", run, CANCEL)
+        with dbm.transaction(db):
+            changed = db.execute(f"UPDATE update_runs SET state='failed', message=?, finished=? WHERE id=? AND state IN "
+                                 f"({', '.join('?' * len(OPEN))})", (ENDED_BY_HAND, now, r["id"], *OPEN)).rowcount
+            if changed:
+                activity.log(db, "update.fail", None, None, {"from": r["from_version"], "to": r["to_version"],
+                                                             "stage": r["state"], "why": ENDED_BY_HAND},
+                             actor=activity.COMMAND_LINE)
+        thaw(db)
+        _work.pop(run, None)
+        cleared = []
+        if p is not None:
+            for name in (REQUEST, BACKUP, TAKEN, WITHDRAWN, STARTED):
+                if _names(name, run):
+                    with contextlib.suppress(OSError):
+                        os.remove(os.path.join(p, name))
+                        cleared.append(name)
+        log.info("update %s: ended by hand", run)
+        return r, cleared, told
+
+
 # ---------------------------------------------------------------- the sanguity-updater thread
 
 POLL, TICK = 2, 60   # seconds between looks while a run is open, and otherwise
