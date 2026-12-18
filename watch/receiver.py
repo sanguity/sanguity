@@ -370,14 +370,15 @@ def sender(p):
         return IOS
     if not isinstance(s, str):
         return ""
+    s = s[:SENDER_MAX * 4]   # (enough for the label: what follows isn't read, however long the source)
     s = " ".join("".join(c for c in s if c.isprintable() or c.isspace()).split())[:SENDER_MAX].strip()
     return "" if s in (IOS, *APP) else s
 
 
 def app_name(key):
     """(#1943) A home reading's app as the page shows it (_readings' key): Health Connect, Apple Health, or another
-    sender's, "Another app (<its source>)"."""
-    return APP[key] if key in APP else f"Another app ({key})" if key else "Another app"
+    sender's, "Another app: <its source>"."""
+    return APP[key] if key in APP else f"Another app: {key}" if key else "Another app"
 
 
 def number(v):

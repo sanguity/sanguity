@@ -229,7 +229,7 @@ OTHER = "some_other_sender"   # (#1943) another sender of the Life Dashboard Pro
 
 class AnotherSender(Base):
     """(#1943) Readings from another Life Dashboard Protocol sender show as that sender's, not as Health Connect's:
-    its source is kept as the sample's app, and the summary says "Another app (<source>)". The Android app's and the
+    its source is kept as the sample's app, and the summary says "Another app: <source>". The Android app's and the
     iPhone's are labelled as before, and their rows keep the app they had (NULL, IOS)."""
 
     def upload(self, source, seq=1, **keys):
@@ -243,8 +243,8 @@ class AnotherSender(Base):
     def test_its_readings_are_its_own(self):
         self.ingest(self.upload(OTHER))
         s = self.store.summary()
-        self.assertEqual({r[5] for r in s["bp_readings"]}, {f"Another app ({OTHER})"})
-        self.assertEqual({r[3] for r in s["temp_readings"]}, {f"Another app ({OTHER})"})
+        self.assertEqual({r[5] for r in s["bp_readings"]}, {f"Another app: {OTHER}"})
+        self.assertEqual({r[3] for r in s["temp_readings"]}, {f"Another app: {OTHER}"})
         self.assertEqual({r[6] for r in self.store._readings("bp")}, {OTHER})
         self.assertEqual({r[6] for r in self.store._readings("temp")}, {OTHER})
         self.assertEqual({a for (a,) in self.store.db.execute("SELECT app FROM samples")}, {OTHER})
@@ -283,7 +283,7 @@ class AnotherSender(Base):
             self.ingest(self.upload(source, blood_pressure=ldc(BP[:1])["blood_pressure"], body_temperature=[]), store)
             self.assertEqual([a for (a,) in store.db.execute("SELECT app FROM samples WHERE type='blood_pressure'")], [want], repr(source))
             label = store.summary()["bp_readings"][0][5]
-            self.assertEqual(label, f"Another app ({want})" if want else "Another app", repr(source))
+            self.assertEqual(label, f"Another app: {want}" if want else "Another app", repr(source))
 
     def test_a_reading_both_sent_is_listed_once(self):
         self.ingest(ldc())
