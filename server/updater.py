@@ -620,8 +620,19 @@ def _end(db, r, state, message, action, detail, now, stage=None):
     if changed:
         log.info("update %s: %s", r["run"], state)
     _lift(db, r["run"])
-    _work.pop(r["run"], None)
+    _ended_first(db, r["run"], now)
     return bool(changed)
+
+
+DROPPED = "The update ended before it ran."
+
+
+def _ended_first(db, run, now):
+    """(Review M4) The run ended: its backup before updating, or that backup's check, still queued won't run (only one
+    run is open at a time, so every queued row of origin update is its); one running finishes as any does."""
+    _work.pop(run, None)
+    db.execute("UPDATE backup_runs SET state='failed', message=?, finished=? WHERE origin='update' AND state='queued'",
+               (DROPPED, now))
 
 
 _work = {}   # run -> the backup before updating, as it goes: {"since", "backup" (its backup_runs id), "check"}
@@ -849,7 +860,7 @@ def cancel(db, who, ip, confirm, now=None):
         if changed:
             log.info("update %s: %s", r["run"], "cancelled")
         _lift(db, r["run"])
-        _work.pop(r["run"], None)
+        _ended_first(db, r["run"], now)
     return run_state(db)
 
 
@@ -1044,7 +1055,7 @@ def end_by_hand(db, now=None):
                                                              "stage": r["state"], "why": ENDED_BY_HAND},
                              actor=activity.COMMAND_LINE)
         thaw(db)
-        _work.pop(run, None)
+        _ended_first(db, run, now)
         cleared = []
         if p is not None:
             for name in (REQUEST, BACKUP, TAKEN, WITHDRAWN, STARTED):
