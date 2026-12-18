@@ -1400,6 +1400,137 @@ class Units(Profiles):
         self.assertIsNone(records.page(db, self.pid), "every import undone")
         self.assertEqual([y["kind"] for y in self.part()["said"]], ["date_ok", "unit"], "Your answers still lists them")
 
+    # ---------------------------------------------------------------- answering (look.choose_unit, routes_look.py)
+
+    logged = Marks.logged
+
+    def units_url(self):
+        return f"/api/profiles/{self.pid}/look/units"
+
+    def units_now(self):
+        r = self.robin.get(f"/api/profiles/{self.pid}/look")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()["units"]
+
+    def plain_activity(self):
+        """Every plain column of the profile's activity rows, as text (the detail is sealed)."""
+        db = self.db()
+        return " ".join(str(v) for r in db.execute("SELECT * FROM activity WHERE profile_id=?", (self.pid,)) for k, v in dict(r).items() if k != "detail")
+
+    def test_keep_apart(self):
+        self.two()
+        (x,) = self.units_now()
+        rev = records.page(self.db(), self.pid)[1]
+        r = self.robin.post(self.units_url(), json={"ref": x["ref"], "choice": "apart"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        cid = r.json()["id"]
+        self.assertEqual(r.json(), {"id": cid, "choice": "apart"})
+        self.assertEqual(self.units_now(), [])
+        b = next(s for s in self.data()["labs"] if s["unit"] == "nmol/L")
+        self.assertEqual((b["name"], b["unitAsk"]["chosen"]), (NAMED, "apart"), "still named: kept apart")
+        said = self.robin.get(f"/api/profiles/{self.pid}/look").json()["said"]
+        self.assertEqual((said["n"], {k: said["items"][0][k] for k in ("id", "kind", "test", "unit", "choice", "to_unit", "by")}),
+                         (1, {"id": cid, "kind": "unit", "test": "Vitamin D, 25-OH", "unit": "nmol/L", "choice": "apart", "to_unit": "ng/mL", "by": "robin"}))
+        self.assertEqual(self.logged(), [{"action": "unit", "choice": "apart", "title": "Vitamin D, 25-OH", "unit": "nmol/L"}])
+        for words in ("Vitamin", "nmol", "ng/mL"):
+            self.assertNotIn(words, self.plain_activity())
+        self.assertNotEqual(records.page(self.db(), self.pid)[1], rev, "the records' revision moved: they're named by it")
+        # remembered: a later import of the same test and unit is named, and not asked about
+        self.store(labs_only(vitd("NMOL/l", "d:vitd", ("2025-11-01T09:00:00", 60))), "Lab file D")
+        self.assertEqual(self.units_now(), [])
+        self.assertEqual(sorted(s["name"] for s in self.data()["labs"]), ["Vitamin D, 25-OH", NAMED, NAMED])
+        # Ask again: listed again, all three results
+        r = self.robin.delete(f"{self.units_url()}/{cid}", headers=H)
+        self.assertEqual((r.status_code, r.json()), (200, {"ok": True}), r.text)
+        (y,) = self.units_now()
+        self.assertEqual((y["ref"], y["n"]), (x["ref"], 3))
+        self.assertEqual(self.logged()[-1], {"action": "unit", "choice": "apart", "title": "Vitamin D, 25-OH", "unit": "nmol/L", "undone": True})
+        r = self.robin.delete(f"{self.units_url()}/{cid}", headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such choice."))
+
+    def test_same_unit_written_another_way(self):
+        self.glucose_alias()
+        (x,) = self.units_now()
+        r = self.robin.post(self.units_url(), json={"ref": x["ref"], "choice": "alias"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["choice"]), (201, "alias"), r.text)
+        data = self.data()
+        g, first = (next(s for s in data["labs"] if s["unit"] == u) for u in ("mg per dL", "mg/dL"))
+        self.assertEqual((g["name"], g["unitAlias"], g["join"], "unitAsk" in g), ("Glucose", "mg/dL", ["mg/dL", 1.0], False))
+        self.assertEqual(g["conv"], first["conv"])
+        self.assertEqual(self.units_now(), [])
+        self.assertEqual(self.logged(), [{"action": "unit", "choice": "alias", "title": "Glucose", "unit": "mg per dL", "to": "mg/dL"}])
+        # its Undo: named again, and asked again
+        self.assertEqual(self.robin.delete(f"{self.units_url()}/{r.json()['id']}", headers=H).status_code, 200)
+        self.assertEqual([y["ref"] for y in self.units_now()], [x["ref"]])
+        self.assertIn("Glucose (mg per dL)", [s["name"] for s in self.data()["labs"]])
+
+    def test_refusals(self):
+        self.two()
+        (x,) = self.units_now()
+        post = lambda body, c=None, headers=H: (c or self.robin).post(self.units_url(), json=body, headers=headers)  # noqa: E731
+        for body, code, said in (({"ref": x["ref"], "choice": "alias"}, 400, look.NOT_OFFERED),
+                                 ({"ref": x["ref"], "choice": "other", "target": "Nothing (fictional)"}, 400, look.NO_TARGET),
+                                 ({"ref": x["ref"], "choice": "other"}, 400, look.NO_TARGET),
+                                 ({"ref": "0" * 32, "choice": "apart"}, 409, look.GONE)):
+            r = post(body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (code, said), body)
+        for body in ({"ref": x["ref"], "choice": "maybe"}, {"ref": "", "choice": "apart"}, {"ref": "a" * 65, "choice": "apart"},
+                     {"ref": x["ref"], "choice": "other", "target": "t" * 121}):
+            self.assertEqual(post(body).status_code, 422, body)
+        r = post({"ref": x["ref"], "choice": "apart"}, headers={})
+        self.assertEqual((r.status_code, r.json()["detail"]), (403, "Request refused (cross-site check)."), "main.guard, as every change")
+        self.assertEqual((look.NOT_OFFERED, look.NO_TARGET), ("That choice isn't offered for these results. Reload the page.", "Pick one of the tests offered."))
+        self.assertEqual(self.logged(), [], "a refusal logs nothing")
+        db = self.db()
+        with dbm.transaction(db):
+            other = profiles.create_profile(db, "Units other routes (fictional)", owner_id=self.uid)
+            theirs = unitchoices.write(db, other, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "apart", "ng/mL")
+            mine = unitchoices.write(db, self.pid, self.who, "Lipase", None, "units/L", "alias", "U/L")
+        for gone in (theirs, 10 ** 9):
+            r = self.robin.delete(f"{self.units_url()}/{gone}", headers=H)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such choice."), gone)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM unit_choices WHERE id=?", (theirs,)).fetchone()[0], 1, "another profile's kept")
+        self.assertEqual(self.robin.delete(f"{self.units_url()}/{'9' * 30}", headers=H).status_code, 404, "#1478")
+        self.assertEqual(self.robin.delete(f"{self.units_url()}/{mine}").status_code, 403, "main.guard, as every change")
+        # an editor's, as Waiting for you is: a viewer 403, a stranger 404, no session 401
+        for who, code in ((self.kim, 403), (self.lee, 404), (client(), 401)):
+            self.assertEqual(post({"ref": x["ref"], "choice": "apart"}, who).status_code, code)
+            self.assertEqual(who.delete(f"{self.units_url()}/{mine}", headers=H).status_code, code)
+        self.assertEqual((self.units_now()[0]["ref"], db.execute("SELECT COUNT(*) FROM unit_choices WHERE id=?", (mine,)).fetchone()[0]), (x["ref"], 1))
+        with dbm.transaction(db):
+            db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uids["lee"], self.pid))
+        self.assertEqual(self.lee.delete(f"{self.units_url()}/{mine}", headers=H).status_code, 200)
+        self.assertEqual(post({"ref": x["ref"], "choice": "apart"}, self.lee).status_code, 201)
+
+    def test_another_test(self):
+        self.two()
+        self.store(labs_only(vitd("nmol/L", "t:b1", ("2025-03-04T09:00:00", 120), code=None, name="Vitamin B1")), "Lab file T")
+        (x,) = self.units_now()
+        self.assertEqual(x["targets"], [{"name": "Vitamin B1", "unit": "nmol/L"}])
+        before = next(s for s in self.data()["labs"] if s["unit"] == "ng/mL")
+        r = self.robin.post(self.units_url(), json={"ref": x["ref"], "choice": "other", "target": "Vitamin B1"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        change = r.json()["change"]
+        self.assertEqual(r.json(), {"change": change, "results": 2, "choice": "other"})
+        data = self.data()
+        self.assertEqual(sorted((s["name"], len(s["pts"])) for s in data["labs"]), [("Vitamin B1", 1), ("Vitamin B1", 2), ("Vitamin D, 25-OH", 1)])
+        self.assertEqual(next(s for s in data["labs"] if s["unit"] == "ng/mL"), before, "the chart's own results untouched")
+        self.assertEqual(self.units_now(), [])
+        self.assertEqual(self.logged(), [{"action": "unit", "choice": "other", "title": "Vitamin D, 25-OH", "unit": "nmol/L", "to": "Vitamin B1"}])
+        self.assertEqual(self.robin.get(f"/api/profiles/{self.pid}/look").json()["said"]["n"], 0, "a lab name match: not one of Your answers")
+        r = self.robin.post(f"/api/profiles/{self.pid}/labmaps/undo/{change}", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual([y["ref"] for y in self.units_now()], [x["ref"]])
+
+    def test_answering_puts_nothing_together(self):
+        self.two()
+        (x,) = self.units_now()   # (the list read, as the page reads it first)
+        # weakened: proves answering reads the kept list, never assembles
+        with mock.patch.object(records, "assemble", side_effect=AssertionError("put together")):
+            r = self.robin.post(self.units_url(), json={"ref": x["ref"], "choice": "apart"}, headers=H)
+            self.assertEqual(r.status_code, 201, r.text)
+            self.assertEqual(self.robin.delete(f"{self.units_url()}/{r.json()['id']}", headers=H).status_code, 200)
+
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)
 

@@ -620,7 +620,7 @@ class Export(unittest.TestCase):
             db.close()
         r = self.robin.post(f"/api/profiles/{src}/labmaps", json={"name": "HGB-X 1549", "target": "Hemoglobin", "move": True}, headers=H)
         self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
-        charted = lambda pid: sorted(units.test_of(s) for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731  (its test's, #1648)  # (owner OK pending: Q5's pattern)
+        charted = lambda pid: sorted(units.test_of(s) for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731  (its test's, #1648)  # owner OK 2026-12-18 (Q5's pattern)
         matches = lambda pid: [(m["name"], m["target"], m["results"]) for m in self.robin.get(f"/api/profiles/{pid}/labmaps").json()["matches"]]  # noqa: E731
 
         def load(archive):   # an Export everything zip loaded into a profile of its own: (that profile, its match's id)
@@ -668,7 +668,7 @@ class Export(unittest.TestCase):
             db.close()
         r = self.robin.post(f"/api/profiles/{src}/labmaps", json={"name": "HGB-Y 1549", "target": "Hemoglobin", "move": True}, headers=H)
         self.assertEqual((r.status_code, r.json()["results"]), (200, 1), r.text)
-        charted = lambda pid: sorted(units.test_of(s) for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731  (its test's, #1648)  # (owner OK pending: Q5's pattern)
+        charted = lambda pid: sorted(units.test_of(s) for s in self.data(pid)["labs"] for _ in s["pts"])  # noqa: E731  (its test's, #1648)  # owner OK 2026-12-18 (Q5's pattern)
         listed = lambda pid: self.robin.get(f"/api/profiles/{pid}/labmaps").json()["matches"]  # noqa: E731
 
         def uploaded(of):   # of's Export everything zip uploaded on the import page of a profile of its own, and saved

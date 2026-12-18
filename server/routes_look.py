@@ -3,24 +3,30 @@ their preview, portals that need you, possibly the same result, payment or visit
 Owners and editors only, as jobs are (a viewer 403, anyone else 404). Each item is settled with the routes that already
 exist (POST …/same, PUT …/costs/mark, POST …/jobs/{id}/discard), or here, a date that can't be right answered "The date
 is right" (needs-a-look 2, #1671: look.say, kept in lookmarks.py), or two visits said not to be the same (needs-a-look
-3), and taken back (Ask again, or the toast's Undo).
-Each answer goes in the profile's activity log as an edit, its detail sealed; the CSRF check in main.guard covers both
-writes like every other change. Neither reply carries the records: an answer changes nothing in them, and the page
-reads GET …/look again.
+3), and taken back (Ask again, or the toast's Undo). Results in a unit Sanguity can't convert (needs-a-look 4, #1648:
+look.choose_unit) are kept apart or said to be the chart's unit written another way (kept in unitchoices.py), or charted
+as another test (a lab name match, undone with POST …/labmaps/undo/{change}).
+Each answer goes in the profile's activity log as an edit, its detail sealed; the CSRF check in main.guard covers every
+write like every other change. No reply carries the records: the page reads GET …/look again (a unit choice moves the
+records' revision, so the records page reads them again too).
 
-  GET    /api/profiles/{pid}/look              -> {"rev", "imports", "portals", "same", "dates", "counts": {each, "total"},
-                                                   "said": {"items": Your answers, "n"}}
-  GET    /api/profiles/{pid}/look/count        -> {"total", "by": {"imports", "portals", "same", "dates"}}   (Add's count)
+  GET    /api/profiles/{pid}/look              -> {"rev", "imports", "portals", "units", "same", "dates", "counts": {each,
+                                                   "total"}, "said": {"items": Your answers, "n"}}
+  GET    /api/profiles/{pid}/look/count        -> {"total", "by": {"imports", "portals", "units", "same", "dates"}}   (Add's count)
   POST   /api/profiles/{pid}/look/marks        {"ref": a listed item's, "kind": "date_ok" | "not_same_visit"}
                                                 -> 201 {"id", "n": rows}
   DELETE /api/profiles/{pid}/look/marks/{mid}  the whole answer row mid is in   -> {"ok", "n": rows removed}
+  POST   /api/profiles/{pid}/look/units        {"ref": a listed unit item's, "choice": "apart" | "alias" | "other",
+                                                "target"?: one of its targets, for "other"}
+                                                -> 201 {"id", "choice"}, or {"change", "results", "choice"} for "other"
+  DELETE /api/profiles/{pid}/look/units/{cid}  a unit choice taken back (Ask again, the toast's Undo)   -> {"ok"}
 """
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from . import activity, db as dbm, look, lookmarks
+from . import activity, db as dbm, labmap, look, lookmarks, records, unitchoices
 from .main import _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -67,3 +73,38 @@ def unmark(pid: int, mid: int, request: Request, s=Depends(user), db=Depends(get
         activity.log(db, "edit", s, pid, {"action": gone["kind"], "title": gone["title"], "undone": True,
                                           **({"n": gone["n"]} if gone["n"] > 1 else {})}, _client_ip(request))
     return {"ok": True, "n": gone["n"]}
+
+
+class UnitChoice(BaseModel):
+    ref: str = Field(min_length=1, max_length=64)                     # a listed unit item's ref (GET …/look "units")
+    choice: Literal["apart", "alias", "other"]
+    target: Optional[str] = Field(None, max_length=labmap.NAME_MAX)   # "other": one of the item's targets
+
+
+@router.post("/api/profiles/{pid}/look/units", status_code=201)
+def choose_unit(pid: int, body: UnitChoice, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    with dbm.transaction(db):
+        try:
+            out, x = look.choose_unit(db, pid, s, body.ref, body.choice, body.target)
+        except look.Gone:
+            raise HTTPException(409, look.GONE) from None
+        except look.NotOffered as e:
+            raise HTTPException(400, str(e)) from None
+        to = body.target if body.choice == "other" else x["to_unit"] if body.choice == "alias" else None
+        activity.log(db, "edit", s, pid, {"action": "unit", "choice": body.choice, "title": x["test"], "unit": x["unit"],
+                                          **({"to": to} if to else {})}, _client_ip(request))
+    return {**out, "choice": body.choice}
+
+
+@router.delete("/api/profiles/{pid}/look/units/{cid}")
+def unchoose_unit(pid: int, cid: int, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    with dbm.transaction(db):
+        gone = unitchoices.remove(db, pid, cid)
+        if gone is None:
+            raise HTTPException(404, "No such choice.")
+        records._bump(db, pid)   # (#1909, in the transaction) named for its unit again, and asked about
+        activity.log(db, "edit", s, pid, {"action": "unit", "choice": gone["choice"], "title": gone["test"], "unit": gone["unit"],
+                                          "undone": True}, _client_ip(request))
+    return {"ok": True}

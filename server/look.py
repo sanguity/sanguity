@@ -417,6 +417,44 @@ def forget(db, import_id):
     return csvmap.forget(db, import_id) + unitchoices.forget(db, import_id)
 
 
+NOT_OFFERED = "That choice isn't offered for these results. Reload the page."
+NO_TARGET = "Pick one of the tests offered."
+
+
+class NotOffered(Exception):
+    """A unit choice the item doesn't offer (the same unit where may_alias refuses it), or another test not among its
+    targets: 400, its words."""
+
+
+def choose_unit(db, pid, who, ref, choice, target=None):
+    """who's choice ({"id", "username"}) for the unit item ref that Waiting for you lists now (records_part's "units", the
+    first LISTED): "apart" or "alias" kept (unitchoices.write; the records' revision moved, as they're named or joined by
+    it), or "other": the results charted as target, one of the item's targets, by a lab name match for each name, unit
+    and source they came under in this unit (labmap.charted_as, by unit_key), their saved results re-filed
+    (labmap.set_matches, which moves the revision; undone as any match is). Call inside the transaction that writes it;
+    nothing is put together again. Returns ({"id"} or {"change", "results"}, the item); raises Gone or NotOffered."""
+    x = next((x for x in records_part(db, pid, who["id"])["units"] if x["ref"] == ref), None)
+    if x is None:
+        raise Gone()
+    if choice == "alias" and not x["may_alias"]:
+        raise NotOffered(NOT_OFFERED)
+    if choice == "other":
+        if target not in {t["name"] for t in x["targets"]}:
+            raise NotOffered(NO_TARGET)
+        uk = common.unit_key(x["unit"])
+        idents = [i for i in labmap.charted_as(db, pid, x["test"]) if common.unit_key(i[2]) == uk]
+        if not idents:
+            raise Gone()
+        try:
+            out = labmap.set_matches(db, pid, idents, target, who)
+        except labmap.Refused as e:
+            raise NotOffered(str(e)) from None
+        return {"change": out["change"], "results": out["results"]}, x
+    cid = unitchoices.write(db, pid, who, x["test"], x["loinc"], x["unit"], choice, x["to_unit"])
+    records._bump(db, pid)   # (#1909, in the transaction) the records are named or joined by it
+    return {"id": cid}, x
+
+
 # ---------------------------------------------------------------- imports and portals, read each time
 
 def nothing(job):

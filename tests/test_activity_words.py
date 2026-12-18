@@ -211,6 +211,22 @@ class Words(unittest.TestCase):
                           "undid saying two records titled “Oncology follow-up (fictional)” from different sources aren't the same",
                           "said two records titled “a visit” from different sources aren't the same"])
 
+    def test_unit_choices(self):   # needs-a-look 4 (#1648): the test and the unit, as an edit's title
+        e = lambda **x: {"action": "edit", "detail": {"action": "unit", **x}}   # noqa: E731
+        self.assertEqual(words([e(choice="apart", title="Vitamin D, 25-OH (fictional)", unit="nmol/L"),
+                                e(choice="alias", title="Lipase (fictional)", unit="units/L", to="U/L"),
+                                e(choice="other", title="Vitamin D, 25-OH (fictional)", unit="nmol/L", to="Vitamin B1"),
+                                e(choice="apart", title="Vitamin D, 25-OH (fictional)", unit="nmol/L", undone=True),
+                                e(choice="apart"), e(choice="alias"), e(choice="other"), e(undone=True)]),
+                         ["kept results of “Vitamin D, 25-OH (fictional)” in nmol/L as a chart of their own",
+                          "said units/L is the same unit as U/L for “Lipase (fictional)”",
+                          "charted results of “Vitamin D, 25-OH (fictional)” in nmol/L as “Vitamin B1”",
+                          "asked again about results of “Vitamin D, 25-OH (fictional)” in nmol/L",
+                          "kept results of “a test” in another unit as a chart of their own",
+                          "said another unit is the same unit as its chart's for “a test”",
+                          "charted results of “a test” in another unit as “another test”",
+                          "asked again about results of “a test” in another unit"])
+
     def test_every_kind_of_a_profiles_log_has_words_of_its_own(self):
         bare = [a for a, said in zip(activity.PROFILE_ACTIONS, words([{"action": a, "detail": {}, "profile_id": 1} for a in activity.PROFILE_ACTIONS]))
                 if said == a]
