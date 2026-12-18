@@ -128,7 +128,6 @@ class Check(unittest.TestCase):
                 docviews.check_map(bad)
 
 
-
 PW = "harbour lantern pebble crow"   # fictional
 H = {"X-Sanguity": "1"}
 ROLES = {"robin": None, "eddie": "editor", "vera": "viewer", "stan": None}   # robin owns each profile; stan's isn't shared
@@ -341,6 +340,7 @@ class Views(RouteCase):
             self.assertNotIn("crown", crypto.dec(r["detail"]))
 
     def test_saving_and_reading_them_never_put_the_records_together(self):
+        # weakened: _assemble replaced by a failure, to show a save and a read of the views never put the records together
         with mock.patch.object(records, "_assemble", side_effect=AssertionError("assembled")):
             records.forget()
             r = self.put("robin", [VIEW])
@@ -366,6 +366,7 @@ class Views(RouteCase):
         r = self.call("robin", "GET", "/api/diagnostic")   # (nor the diagnostic report)
         self.assertEqual(r.status_code, 200, r.text[:200])
         self.assertNotIn("Dental letters", r.text)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

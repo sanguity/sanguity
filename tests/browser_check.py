@@ -15955,10 +15955,16 @@ def doc_views_1402_check(check, browser, base, cookies):
         js(f"docState.facets.tag.add({tid}); docDraw()")
         gone = js(f"""[{DV1402_TAGS}, document.getElementById('docCount').textContent, document.querySelector('#view-documents .doc-empty')?.textContent.trim(),
             document.querySelectorAll('#docList .doc-row').length]""")
+        gone_axe = []
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            gone_axe += axe_check(page, f"A deleted tag kept ticked, Deleted tag (0), 1400 px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
         check("Documents 5 (#1402): a ticked tag the profile no longer has (deleted since) stays ticked in Tags as “Deleted tag (0)”, and the list says "
-              "“0 of 7 documents”, “No documents with these filters.”: what narrows the list is always shown",
+              "“0 of 7 documents”, “No documents with these filters.”: what narrows the list is always shown; axe finds nothing serious there, "
+              "light and dark",
               tagged == 200 and gone[0] == [["Deleted tag (0)", True]] and gone[1] == "0 of 7 documents"
-              and (gone[2] or "").startswith("No documents with these filters.") and gone[3] == 0, [tagged, gone])
+              and (gone[2] or "").startswith("No documents with these filters.") and gone[3] == 0 and not gone_axe, [tagged, gone, gone_axe])
         js("docClear()")
         back = js(f"api('profiles/{pid}/doc-tags/{tid}/restore', {{method: 'POST', body: JSON.stringify({{undo: {json.dumps(undo)}}})}}).then(r => r.status)")
         page.reload()
@@ -16226,6 +16232,8 @@ def doc_views_1402_check(check, browser, base, cookies):
         page.select_option("#docSort", "new")
         page.wait_for_function("document.getElementById('docSort').value === 'new'", timeout=5000)
         tab5 = js("[...document.querySelectorAll('#docList .doc-t')].slice(0, 5).map(t => t.textContent)")
+        # (a follow-up, so the record column has the Follow-ups card the view's card goes after)
+        fu = js(f"api('profiles/{pid}/followups', {{method: 'POST', body: JSON.stringify({{text: 'Ask about the letters (fictional)', due: '2026-12-20'}})}}).then(r => r.status)")
         page.goto("about:blank")
         page.goto(base + f"/?profile={pid}#overview")
         page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && document.querySelectorAll('#ovDocView0 .ov-row').length > 0", timeout=20000)
@@ -16235,13 +16243,14 @@ def doc_views_1402_check(check, browser, base, cookies):
         kinds = js("Object.values(DOC_KINDS)")
         order = js("[...document.querySelectorAll('#ovGrid .ov-side-rec > *')].map(c => c.id)")
         # (its place: in the record column, after Follow-ups, before the record's own cards)
-        in_place = lambda o: "ovDocView0" in o and all(o.index(x) < o.index("ovDocView0") for x in o if x == "ovFollowups")             and all(o.index(x) > o.index("ovDocView0") for x in o if x in ("ovProblems", "ovAllergies", "ovKeyDocs", "ovImmunizations"))
+        in_place = lambda o: "ovFollowups" in o and "ovDocView0" in o and o.index("ovFollowups") < o.index("ovDocView0") \
+            and all(o.index(x) > o.index("ovDocView0") for x in o if not x.startswith(("ovFollowups", "ovDocView")))
         check("…the Overview: the pinned view a card, “Dental letters (fictional)”, “Your saved view on Documents: only you see it.”, its five "
-              "newest documents (each its title and its Kind), the Documents tab's first five under Newest first, and “All 6 on Documents” "
-              "(documents 5, #1402, Done when)",
+              "newest documents (each its title and its Kind), the Documents tab's first five under Newest first, and “All 6 on Documents”; "
+              "in the record column after Follow-ups (one made first), before the record's own cards (documents 5, #1402, Done when)",
               card is not None and card[:2] == ["Dental letters (fictional)", "Your saved view on Documents: only you see it."]
               and [r[0] for r in card[2]] == first5 == tab5 and len(first5) == 5 and all(r[1] in kinds for r in card[2])
-              and card[3] == ["All 6 on Documents"] and in_place(order), [card, first5, tab5, order])
+              and card[3] == ["All 6 on Documents"] and fu == 201 and in_place(order), [card, first5, tab5, fu, order])
         # (words typed in the drawer first: the link asks before anything, and Keep editing leaves the tab and its filters as they were)
         page.click("#ovDocView0 .ov-row")
         page.wait_for_selector("#drawer.open #docEdit", timeout=10000)
@@ -16327,7 +16336,7 @@ def doc_views_1402_check(check, browser, base, cookies):
         check("…three pinned, three cards in the views' order (one named by a 60-letter word); axe finds nothing serious in them, light and dark, "
               "at 1400 and 412 px; they fit 320 and 412 px (documents 5, #1402)",
               third == 200 and three == ["Dental letters (fictional)", long, "Nothing yet (fictional)"] and not found, [third, three, found])
-    except Exception as e:
+    except Exception as e:   # weakened: a step that throws is reported as a failed check (stopped), never passed
         check("Saved views of Documents and their Overview cards (documents 5, #1402) ran", False, stopped(e))
     finally:
         if c2 is not None:
@@ -16338,14 +16347,14 @@ def doc_views_1402_check(check, browser, base, cookies):
                     sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
                 sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
                 sdb.commit()
-            except Exception as e:
+            except Exception as e:   # weakened: cleanup only, the viewer account left behind is printed, every check already ran
                 print(f"  doc_views_1402_check: couldn't remove the viewer's account: {e}")
         if sdb is not None:
             sdb.close()
         if held.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
             try:
                 docs1401_gone(page, base, held["pid"], name)
-            except Exception as e:
+            except Exception as e:   # weakened: cleanup only, a profile not deleted is reported as a failed check
                 check("…(documents 5, #1402) its profile deleted", False, stopped(e))
         ctx.close()
     return errs
