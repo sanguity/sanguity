@@ -15,11 +15,14 @@ python -m server serves it on SHARING_PORT, for the internet. Outermost first:
 
 The settings are read once, as the server starts (restart settings). Imported once main is (python -m server, after
 the settings are started)."""
-import collections, ipaddress, logging, math, secrets, threading, time
+import collections, ipaddress, logging, math, os, secrets, threading, time
 
-from . import demo_limits, server_settings
+from starlette.responses import FileResponse, PlainTextResponse
+
+from . import demo_limits, https_guard, main, route_policy, routes_share_links, server_settings
 
 log = logging.getLogger("sanguity.sharing")
+ROBOTS = "User-agent: *\nDisallow: /\n"
 REQUESTS, SECONDS = 120, 60   # (designer's call) per address, every path counted; read at each request
 MAX_ADDRESSES = 10_000   # demo_limits' cap: past it the least recently seen address goes first
 
@@ -102,3 +105,64 @@ class Window:
 
 
 LIMIT = Window()
+
+
+def refusal(path, status=404, retry=None):
+    """What the app itself answers on the sharing listener where it doesn't serve: the share link's bare answer (404,
+    or 429 with Retry-After), with the API's headers on an /api/ path, so it can't be told from a wrong token's."""
+    r = routes_share_links._bare(status, retry)
+    return main.api_headers(r) if path.startswith("/api/") else r
+
+
+class Only:
+    def __init__(self, app, routes, address):
+        self.app, self.routes, self.address = app, routes, address
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":   # (uvicorn runs it with ws "none": an upgrade arrives as a plain request)
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1008})
+            return
+        scope = {**scope, route_policy.LISTENER: route_policy.SHARING_MODE}
+        if (kind := self.kind(scope)) is None:
+            log.debug("request %s (not served) 404", scope["method"][:16])
+            return await refusal(scope["path"])(scope, receive, send)
+        await self.answer(kind, scope, receive, send)
+
+    def kind(self, scope):
+        """What the request is here: "robots", "page", "api" (a route SHARING allows), or None: not served."""
+        method, path = scope["method"], scope["path"]
+        if method in ("GET", "HEAD") and path == "/robots.txt":
+            return "robots"
+        if method in ("GET", "HEAD") and route_policy.served(route_policy.SHARING_MODE, path):
+            return "page"
+        if path.startswith("/api/"):
+            route = route_policy.route_of({**scope, "app": self.routes})
+            if route_policy.verdict(route_policy.SHARING_MODE, method, route and route[1]) is route_policy.Verdict.ALLOW:
+                return "api"
+        return None
+
+    async def answer(self, kind, scope, receive, send):
+        """kind's answer: the app's for an allowed route, robots.txt, or the page's file from www/ (one that isn't
+        there: the bare 404, as FileResponse would raise)."""
+        if kind == "api":
+            return await self.app(scope, receive, send)
+        if kind == "robots":
+            return await PlainTextResponse(ROBOTS)(scope, receive, send)
+        rel = scope["path"].lstrip("/")
+        file = os.path.join(main.WWW, rel)
+        if not os.path.isfile(file):
+            return await refusal(scope["path"])(scope, receive, send)
+        cache = {"Cache-Control": main.FONT_CACHE} if rel.startswith("fonts/") else {}
+        await FileResponse(file, media_type=main.STATIC_TYPES[os.path.splitext(rel)[1]],
+                           headers={**main.PAGE_HEADERS, **cache})(scope, receive, send)
+
+
+def sharing_app(app):
+    """app (main.app) as the sharing listener serves it, outermost first: Peer, Hsts (Built-in certificate with
+    HTTPS_HSTS on), NginxHeaders, Only. The settings are read once, now: they're restart settings."""
+    address, trusted = server_settings.value("SHARING_ADDRESS"), server_settings.value("SHARING_TRUSTED_PROXIES")
+    inner = https_guard.NginxHeaders(Only(app, app, address), main.PAGE_HEADERS)
+    if server_settings.value("SHARING_TLS") == "builtin" and server_settings.value("HTTPS_HSTS") == "on":
+        inner = https_guard.Hsts(inner)
+    return Peer(inner, trusted)

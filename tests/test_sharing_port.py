@@ -36,10 +36,11 @@ sys.path.insert(0, ROOT)
 
 import starlette.requests   # noqa: E402
 from starlette.responses import PlainTextResponse   # noqa: E402
+from starlette.websockets import WebSocketDisconnect   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, config, crypto, db as dbm, main, profiles as prof, records, route_policy, routes_share_links,   # noqa: E402
-                    server_settings, settings, sharing as listener, twofactor)
+                    server_settings, settings, share_links, sharing as listener, twofactor)
 
 CLIENT = None
 H = {"X-Sanguity": "1"}
@@ -358,6 +359,158 @@ class Configured(unittest.TestCase):
                 self.assertEqual((r.status_code, r.content), BARE, page)
         stop.assert_not_called()
         self.assertEqual(server_settings.next_values(), before, "nothing saved through the sharing port")
+
+
+class Listener(unittest.TestCase):
+    """(sharing-port 3) sharing.sharing_app(main.app), as python -m server serves it on the sharing port with its
+    settings in force: only the SHARING routes, the share page's files and robots.txt answer; everything else is the
+    bare 404 the app gives a wrong token, logged nowhere but its method at Debug."""
+    @classmethod
+    def setUpClass(cls):
+        cls.owner, cls.pid, cls.link, cls.feed = link_and_feed("lena", "Lena Example (fictional)")
+        in_force(SETTINGS)
+        cls.app = listener.sharing_app(main.app)
+
+    @classmethod
+    def tearDownClass(cls):
+        server_settings.reset()
+
+    def setUp(self):
+        for patch in (mock.patch.object(listener, "LIMIT", listener.Window()),   # weakened: each test counts its requests from none
+                      mock.patch.object(share_links, "throttle", share_links.ShareThrottle())):   # weakened: and its wrong tokens
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.c = self.client()
+        self.wrong = self.c.post("/api/share/view", json={"token": "x" * 43}, headers=H)
+
+    def client(self, peer=("203.0.113.5", 50000), app=None, **kw):
+        return TestClient(app or self.app, base_url="http://share.example.test", client=peer, **kw)
+
+    def same(self, r):
+        same(self, r, self.wrong)
+
+    def test_only_the_listed_routes_and_files(self):
+        with mock.patch.object(listener, "REQUESTS", 10**6):   # weakened: the sweep sends more than one address's minute
+            for r in route_policy.api_routes(main.app):
+                path = re.sub(r"\{[^}]+\}", "1", r.path)
+                for m in r.methods:
+                    if (m, r.path) in route_policy.SHARING:
+                        continue
+                    with self.subTest(m=m, path=r.path), self.assertNoLogs("sanguity.security", logging.INFO):
+                        self.same(self.c.request(m, path, headers=H))
+            pages = [f"/{p}" for p in main.PAGES if p != "share.html"] + [
+                "/", "/sw.js", "/manifest.webmanifest", "/connect/return", "/js/admin.js", "/css/summary.css",
+                "/icons/icon-192.png", "/icons/lucide-LICENSE.txt", "/js/", "/fonts/", "/share.html/",
+                "/%2e%2e/server/main.py", "/server/main.py", "/.env", "/api", "/robots.txt/"]
+            for page in pages:
+                with self.subTest(page=page), self.assertNoLogs("sanguity.security", logging.INFO):
+                    r = self.c.get(page)
+                    self.assertEqual((r.status_code, r.content), BARE, page)
+                    self.assertNotIn("content-disposition", r.headers, "a page's refusal is shown, not downloaded")
+
+    def test_the_share_page_and_its_files(self):
+        for p in sorted(route_policy.pages("sharing")):
+            with self.subTest(p=p):
+                with open(os.path.join(main.WWW, p), "rb") as f:
+                    body = f.read()
+                r = self.c.get("/" + p)
+                self.assertEqual((r.status_code, r.content), (200, body))
+                self.assertEqual(r.headers["content-type"].split(";")[0], main.STATIC_TYPES[os.path.splitext(p)[1]])
+                self.assertEqual(r.headers["cache-control"], main.FONT_CACHE if p.startswith("fonts/") else "no-store")
+                self.assertEqual(r.headers["content-security-policy"], main.PAGE_CSP)
+                h = self.c.head("/" + p)
+                self.assertEqual((h.status_code, h.content, h.headers["content-length"]), (200, b"", str(len(body))))
+        for m in ("POST", "PUT", "DELETE", "OPTIONS"):
+            r = self.c.request(m, "/share.html")
+            self.assertEqual((r.status_code, r.content), BARE, m)
+        with mock.patch.object(main, "WWW", tempfile.mkdtemp(prefix="sanguity-no-www-")):   # weakened: a www/ without the files is the case under test
+            r = self.c.get("/share.html")
+        self.assertEqual((r.status_code, r.content), BARE, "a file that isn't there: the same 404, never an error")
+
+    def test_robots_turns_every_crawler_away(self):
+        r = self.c.get("/robots.txt")
+        self.assertEqual((r.status_code, r.text, r.headers["content-type"]),
+                         (200, "User-agent: *\nDisallow: /\n", "text/plain; charset=utf-8"))
+        self.assertEqual(r.headers["x-robots-tag"], "noindex, nofollow")
+        h = self.c.head("/robots.txt")
+        self.assertEqual((h.status_code, h.content), (200, b""))
+        for m in ("POST", "PUT"):
+            r = self.c.request(m, "/robots.txt")
+            self.assertEqual((r.status_code, r.content), BARE, m)
+
+    def test_the_share_view_and_the_feed_answer(self):
+        r = self.c.post("/api/share/view", json={"token": self.link}, headers={**H, "Origin": "https://share.example.test"})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("visits", r.json())
+        r = self.c.post("/api/share/view", json={"token": self.link}, headers={**H, "Origin": "https://elsewhere.example"})
+        self.assertEqual(r.status_code, 403)
+        for m in ("GET", "HEAD"):
+            r = self.c.request(m, f"/api/profiles/{self.pid}/calendar.ics", params={"token": self.feed})
+            self.assertEqual(r.status_code, 200, m)
+            self.assertTrue(r.headers["cache-control"].startswith("private"), m)
+
+    def test_only_refuses_whatever_the_app_behind_would_answer(self):
+        seen = []
+
+        async def behind(scope, receive, send):   # answers everything: only Only stands between
+            seen.append(scope)
+            await PlainTextResponse("behind")(scope, receive, send)
+        c = self.client(app=listener.Only(behind, main.app, "https://share.example.test"))
+        with mock.patch.object(listener, "REQUESTS", 10**6):   # weakened: the sweep sends more than one address's minute
+            for r in route_policy.api_routes(main.app):
+                path = re.sub(r"\{[^}]+\}", "1", r.path)
+                for m in r.methods:
+                    got = c.request(m, path, headers=H)
+                    ok = (m, r.path) in route_policy.SHARING
+                    self.assertEqual((got.status_code, got.content),
+                                     (200 if ok else 404, b"" if m == "HEAD" else b"behind" if ok else b"Not found.\n"), (m, r.path))
+            self.assertEqual(c.get("/login.html").status_code, 404)
+            self.assertEqual(c.get("/share.html").status_code, 200)
+        self.assertEqual({(s["method"], s["path"]) for s in seen},
+                         {(m, p.replace("{pid}", "1")) for m, p in route_policy.SHARING})
+        self.assertEqual({s[route_policy.LISTENER] for s in seen}, {"sharing"})
+
+    def test_a_websocket_is_closed_unanswered(self):
+        for path in ("/api/share/view", "/share.html", "/"):
+            with self.subTest(path=path), self.assertRaises(WebSocketDisconnect) as closed:
+                with self.c.websocket_connect(path):
+                    pass
+            self.assertEqual(closed.exception.code, 1008)
+
+    def test_a_refusal_logs_its_method_alone_at_debug(self):
+        with self.assertLogs("sanguity.sharing", logging.DEBUG) as said, self.assertNoLogs("sanguity.security", logging.INFO):
+            self.c.post(f"/api/profiles/{self.pid}/calendar.ics?token={self.feed}", headers=H)
+            self.c.get("/login.html?next=/settings.html")
+        self.assertEqual(said.output, ["DEBUG:sanguity.sharing:request POST (not served) 404",
+                                       "DEBUG:sanguity.sharing:request GET (not served) 404"])
+
+    def test_wrong_tokens_count_by_the_address_its_trusted_proxies_name(self):
+        def wrong(c, xff):
+            return c.post("/api/share/view", json={"token": "w" * 43}, headers={**H, "X-Forwarded-For": xff}).status_code
+        proxy = self.client(("172.18.0.9", 40000))   # in SHARING_TRUSTED_PROXIES
+        self.assertEqual([wrong(proxy, "198.51.100.7") for _ in range(10)], [404] * 10)
+        self.assertEqual(wrong(proxy, "198.51.100.7"), 429, "that visitor's own count")
+        self.assertEqual(wrong(proxy, "192.0.2.1, 198.51.100.7"), 429, "a client's own entry, left of the proxy's, isn't believed")
+        self.assertEqual(wrong(proxy, "198.51.100.8"), 404, "another visitor through the same proxy")
+        stranger = self.client(("203.0.113.6", 50000))   # not a trusted proxy: what it forwards isn't read
+        self.assertEqual([wrong(stranger, f"198.51.100.{n}") for n in range(20, 30)], [404] * 10)
+        self.assertEqual(wrong(stranger, "198.51.100.99"), 429)
+
+    def test_every_answer_has_nginxs_headers(self):
+        answers = {"page": self.c.get("/share.html"), "font": self.c.get("/fonts/inter-v4.001-latin.woff2"),
+                   "robots": self.c.get("/robots.txt"), "refused page": self.c.get("/login.html"),
+                   "refused route": self.c.get("/api/me"), "wrong token": self.wrong,
+                   "view": self.c.post("/api/share/view", json={"token": self.link}, headers=H),
+                   "feed": self.c.get(f"/api/profiles/{self.pid}/calendar.ics", params={"token": self.feed}),
+                   "cross-site": self.c.post("/api/share/view", json={"token": self.link},
+                                             headers={**H, "Origin": "https://elsewhere.example"})}
+        for what, r in answers.items():
+            with self.subTest(what=what):
+                for k in ("Content-Security-Policy", "X-Content-Type-Options", "X-Robots-Tag", "Referrer-Policy", "X-Frame-Options"):
+                    self.assertEqual(r.headers.get(k), main.PAGE_HEADERS[k], k)
+                self.assertIn("cache-control", r.headers)
+                self.assertNotIn("set-cookie", r.headers)
+                self.assertNotIn("strict-transport-security", r.headers, "plain HTTP: never HSTS")
 
 
 class Marked(unittest.TestCase):
