@@ -1865,6 +1865,54 @@ class Backups(unittest.TestCase):
             accounts.remove(db, u)
         db.close()
 
+    def test_13i_a_restore_keeps_todays_update_history(self):   # updater 2, #1598
+        """The install's update history is today's, as its access is: a restore keeps today's update_runs whole (the
+        backup's rows replaced: they'd say a run is under way that ended since) and today's freeze, or none; the asker's
+        account where it's one of today's. Disaster recovery keeps the backup's, its freeze too."""
+        from server import updater
+        db = dbm.connect()
+        ada = self.uids["ada"]
+        r1, r2 = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+        ins = ("INSERT INTO update_runs(run, from_version, to_version, state, backup, created_by, created_name, created) "
+               "VALUES(?, '9.0.0', '9.0.1', ?, ?, ?, 'ada', 1)")
+        db.execute(ins, (r1, "backing_up", "sanguity-backup-20261218-031500.tar.gz", ada))
+        updater.freeze(db, r1, "9.0.1")
+        db.commit()
+        db.close()
+        try:
+            path = backup.create(os.path.join(TMP, "backups-1598"))
+            db = dbm.connect()
+            db.execute("UPDATE update_runs SET state='done', finished=2 WHERE run=?", (r1,))
+            db.execute(ins, (r2, "failed", None, ada))
+            updater.thaw(db)
+            db.commit()
+            db.close()
+
+            said, con = self.restore_into(os.path.join(TMP, "restored-1598"), path, today=True)
+            self.assertEqual([tuple(r) for r in con.execute("SELECT run, state, created_by FROM update_runs ORDER BY id")],
+                             [(r1, "done", ada), (r2, "failed", ada)], "today's history, whole")
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM meta WHERE k='update.freeze'").fetchone()[0], 0,
+                             "today's freeze: none")
+            self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+            def gone(con):   # today's row by an account that isn't in the backup (written with foreign keys off)
+                con.execute("UPDATE update_runs SET created_by=999999 WHERE run=?", (r2,))
+            said, con = self.restore_into(os.path.join(TMP, "restored-1598-gone"), path, today=True, change=gone)
+            self.assertEqual([tuple(r) for r in con.execute("SELECT run, created_by, created_name FROM update_runs ORDER BY id")],
+                             [(r1, ada, "ada"), (r2, None, "ada")], "no account: none, the name kept")
+
+            said, con = self.restore_into(os.path.join(TMP, "restored-1598-none"), path)   # disaster recovery
+            self.assertEqual([tuple(r) for r in con.execute("SELECT run, state FROM update_runs ORDER BY id")],
+                             [(r1, "backing_up")], "the backup's")
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM meta WHERE k='update.freeze'").fetchone()[0], 1,
+                             "the backup's freeze")
+        finally:
+            db = dbm.connect()
+            db.execute("DELETE FROM update_runs")
+            updater.thaw(db)
+            db.commit()
+            db.close()
+
     def test_14_a_restore_keeps_todays_connected_sources(self):
         """A connected source's sign-in is access too (#917): a restore takes the connections and the vendors' apps as
         they are now. One disconnected since stays so, its refresh token not brought back and what it read (its store)
