@@ -119,7 +119,7 @@ and labs and ranges) and **Sharing** (below). Over the profile's settings it say
 everyone it's shared with; someone who can only view it sees them as they are. Settings' This person and the
 Sharing page's old addresses (`settings.html#about`, `#dashboard`...) open the same groups there.
 **Sources** (in the profile menu) has everything about records coming in, in a sidebar the same way: an overview of every
-way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, possibly the same result, payment or visit, dates that can't be right (answered there: **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
+way records reach the profile and when each last brought something; **Waiting for you**, what Sanguity can't settle on its own (imports to review, results in a unit Sanguity can't convert, possibly the same result, payment or visit, dates that can't be right (answered there: **The date is right**, and **Your answers** to ask again)), for owners and editors; what stays connected (the phone and watch); one-off ways in (upload, add documents and scan pages, type in, paste a Health Link); and the import history.
 Its **Sharing** part gathers everything about who sees the profile and how its records go out: its people and their
 roles, share links, your calendar feed, the visit summary, Export everything and its activity; New profile is the
 profile menu's.
@@ -898,7 +898,10 @@ too. With none set, every name works, as before.
   inches for heights (**Settings → You → Display → Units**). A value is converted only when the conversion is exact for that test (`server/units.py` lists them:
   glucose, creatinine, BUN, calcium and magnesium by their molar mass; hemoglobin, MCHC, albumin and total protein by a
   power of ten); every other test stays in the unit its lab reported. Reference ranges convert with the values, and
-  the value as reported is shown beside every converted one.
+  the value as reported is shown beside every converted one. A test's results in a unit with no exact conversion to its
+  chart's are charted apart, named for their unit ("Vitamin D, 25-OH (nmol/L)"), and **Sources → Waiting for you** asks
+  what they are: their own chart, the same unit written another way (offered only where Sanguity can't tell the two
+  units apart; charted together as reported, nothing converted), or another test.
 - **About this person:** under **Profile → About this person**, a profile's birth date, the sex labs base reference
   ranges on (female, male or not set; not gender identity, which Sanguity doesn't ask for) and a dated height history,
   typed in cm or in feet and inches and shown in your units. Heights a clinic recorded in the records are shown beside

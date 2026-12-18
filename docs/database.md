@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 76**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 77**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -192,6 +192,14 @@ script kept), the header row and columns encrypted (`mapping`). One an import's 
 was read with it since (`used`, a time). The step also made **edits** again with `result_day` in its action CHECK (for
 needs-a-look 8), every row and id copied and its `sqlite_sequence` count carried over, so no id is given again (#588).
 
+**unit_choices** (schema version 77, LOOK-2, #1648, `server/unitchoices.py`) are a person's choice for a test's results
+in a unit Sanguity can't convert to its chart's: kept apart, or the same unit written another way (charted with it by a
+factor of 1, nothing converted). Found by a keyed hash (`lookup`) of the test (its LOINC code, else its name) and the
+unit's comparable form, so it applies to later imports; the test, unit, choice and who are encrypted (`value`). Saved
+again, changed in place (`changed`, `changed_by`). One an import's review made (needs-a-look 5) notes the import and is
+forgotten with its Undo unless used since (`used`). A choice moves the records' revision: the records are named and
+joined by it.
+
 No id that a page, a file or another table holds is given again either (`AUTOINCREMENT`, schema version 39, #588):
 accounts, profiles, sessions, passkeys, uploads, jobs, events, series, edits, lab-name matches, connected sources and
 connections, their left-out attachments, same-result links, calendar feeds, journal entries and their photos, share
@@ -347,6 +355,7 @@ erDiagram
     events }o..o{ look_marks : "matched by key hash"
     results }o..o{ look_marks : "matched by point key"
     profiles ||--o{ csv_maps : "has"
+    profiles ||--o{ unit_choices : "has"
 
     profiles {
         int id PK
@@ -578,6 +587,18 @@ erDiagram
         int used "when another import was read with it, else 0"
         int created
         int created_by FK
+    }
+    unit_choices {
+        int id PK "never given again"
+        int profile_id FK
+        text lookup "HMAC of the test and the unit's form"
+        text value "🔒 JSON: test, unit, loinc, choice, to_unit, by"
+        int import_id "the import whose review made it, else NULL; not a reference"
+        int used "when another import was read with it, else 0"
+        int created
+        int created_by FK
+        int changed
+        int changed_by FK
     }
     document_text {
         text doc_id PK "its document"
@@ -1414,6 +1435,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `cost_marks` | `target_key`, `value` |
 | `look_marks` | `value` |
 | `csv_maps` | `mapping` |
+| `unit_choices` | `value` |
 | `cost_plans`, `cost_bills` | `body` |
 | `claim_appeals` | `body` |
 | `labmaps` | `source`, `target` |

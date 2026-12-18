@@ -78,7 +78,7 @@ python tests/test_api.py               # sign-in, sessions, roles, sharing, docu
 python tests/test_uploads.py           # who may upload, refused paths and zips, limits, encryption, export
 python tests/test_jobs.py              # background imports: format detection, failed imports leave nothing
 python tests/test_preview.py           # import preview: duplicates, overlaps, cancel
-python tests/test_look.py              # Waiting for you: what's listed, counted, refused and answered (The date is right; Not the same for a visit twice; LOOK-1's upgrade; matched columns) (needs-a-look)
+python tests/test_look.py              # Waiting for you: what's listed, counted, refused and answered (The date is right; Not the same for a visit twice; results in a unit Sanguity can't convert and unit choices; LOOK-1's and LOOK-2's upgrades; matched columns) (needs-a-look)
 python tests/test_manual.py            # lab results typed in
 python tests/test_watch_store.py       # imported watch data
 python tests/test_glucose.py           # blood glucose from the phone apps: meters, CGMs, time in ranges

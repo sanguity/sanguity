@@ -713,8 +713,8 @@ const SgNav = (() => {
   sync();
 
   /* ---- Waiting for you (#283), first under Add's Records while something is: how many things are waiting for you,
-     one request (GET .../look/count, needs-a-look 1: imports to review, portals that need you, possibly the same result
-     or payment, dates that can't be right), opening Sources' Waiting for you where they're listed. Asked for the
+     one request (GET .../look/count, needs-a-look 1: imports to review, portals that need you, results in a unit
+     Sanguity can't convert, possibly the same result or payment, dates that can't be right), opening Sources' Waiting for you where they're listed. Asked for the
      profile shown, by its owners and editors (the list is theirs), once the page is idle and each time Add opens;
      Sources' Waiting for you and All sources, which read it themselves, give its count (SgNav.waited) */
   const waitLink = document.getElementById("waitingLink"), waitN = el("span", {class: "menu-n"});

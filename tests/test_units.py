@@ -381,7 +381,7 @@ class NamedApart(unittest.TestCase):
         self.assertNotIn(units.ALIAS, labmap.series_body({**renamed, units.ALIAS: "ng/mL"}))
         self.assertEqual(units.test_of({"name": "X", units.ASKED: "not a dict"}), "X", "a marker from a file isn't read")
 
-    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # in CI, a missing node fails
+    @unittest.skipUnless(__import__("shutil").which("node") or os.environ.get("CI"), "needs node")   # weakened: never skips in CI, where a missing node fails (as the classes that need node)
     def test_the_page_says_a_same_unit_was_the_persons(self):
         """Labs charts results said to be the chart's unit written another way in that chart, the values as reported,
         and says beside each what was reported and that the person said it's the same unit: in the chart's unit, or in

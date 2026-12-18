@@ -12,7 +12,9 @@ gone or too many; the routes an editor's, in the activity log. Step LOOK-1: look
 again with result_day in its CHECK, every row and id kept. A lab spreadsheet's matched columns (server/csvmap.py):
 found by its header row evened out, checked in plain words, sealed, forgotten with their import's Undo unless used
 since. The same visit twice (needs-a-look 3): the strict rule, a pair an item, Merge's settling it, Not the same
-kept by both keys. Fictional data only.
+kept by both keys. Results in a unit Sanguity can't convert (needs-a-look 4, #1648): named for their unit on every
+read, one item per test and unit, Keep apart, the same unit written another way and another test, each undone; the store
+(server/unitchoices.py) and step LOOK-2. Fictional data only.
 
   python3 tests/test_look.py
 """
