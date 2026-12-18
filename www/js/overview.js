@@ -98,7 +98,7 @@ function ovToday() {
   if (doses && go) doses.querySelector(".dose-week").after(go);
   // (refill 5, #1667) one line under its heading when one is running low by the count: the count asked for here, once
   // Today's doses is drawn, after the records, never waited for (supply.js; the line put in when it's in)
-  if (doses) { supplyLoad(); const low = supplyLine(); if (low) doses.querySelector(":scope > h2").after(low); }
+  if (doses) { supplyLoad(); supplyMark(doses); }
   // (#1359) none running today: those listed as current but starting later say so (the soonest named); only past ones give each an end
   const ahead = MEDS.filter(m => mrCurrent(m) && !mrStarted(m)).sort((a, b) => medSince(a) - medSince(b)), first = ahead[0];
   const none = !first ? "None listed as current: the records give each an end."

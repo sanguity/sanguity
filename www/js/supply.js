@@ -195,18 +195,17 @@ function supplyLine() {
     if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return;   // (a new tab or window: the browser's, as ovGo's)
     ev.preventDefault(); pickTab("medications"); if (state.tab === "medications") supplyHead(); }}, ...keepDates(text))] : keepDates(text)));
 }
-/* the line put in, or taken out, where Today's doses is drawn (supplyShown: as the count comes) */
-function supplyMark() {
-  const card = document.getElementById("ovDoses");
+/* the line put in, or taken out, under the heading of Today's doses (card: as overview.js draws it; else the one on the
+   page, supplyShown: as the count comes), its heading in a row with its ⓘ once that's wired (util.js aboutWire) */
+function supplyMark(card = document.getElementById("ovDoses")) {
   if (!card) return;
   card.querySelector(":scope > .ov-supply")?.remove();
   const line = supplyLine();
-  if (line) card.querySelector(":scope > h2")?.after(line);
+  if (line) card.querySelector(":scope > .set-hd, :scope > h2")?.after(line);
 }
 /* the card's heading focused (the Overview's link): it says how each is counted */
 function supplyHead() {
-  const h = document.querySelector("#medSupply h2");
-  if (h) { h.tabIndex = -1; h.focus(); }
+  document.querySelector("#medSupply h2")?.focus();
 }
 
 /* ---- the Medications tab's card (#medSupply), beside Today: a row a medication counted, its name opening its drawer
@@ -216,6 +215,7 @@ function supplyCard() {
   const have = supplyHave(), pid = PROFILE?.id;
   const card = el("div", {class: "card ov-card", id: "medSupply"}, medCardHd("Supply", aboutWords({title: "the supply count"}, ...SUPPLY_ABOUT(have?.lead ?? 7))),
     el("p", {class: "hint", text: SUPPLY_HINT}));
+  card.querySelector("h2").tabIndex = -1;   // (the Overview's link focuses it, supplyHead: found again if the card's drawn anew, store.js keepFocus)
   if (!have) {
     const failed = supplyFail?.pid === pid ? supplyFail.said : "";
     card.append(el("p", {class: "hint sup-state", role: "status", text: supplyAway() ? SUPPLY_AWAY : failed || "Counting…"}));
