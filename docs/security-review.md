@@ -1618,7 +1618,11 @@ plain on purpose (`AtRest`).
   Cancel) go on, and reads go on; share links on the sharing port go on too (its listener's mark wins, R3), what they
   log kept by a rollback; writes in flight are waited for (at most 10 minutes, then the run fails and the freeze lifts), and every
   background writer pauses where it writes (each thread classified, `updater.PAUSES`, `Pauses.*`). It's kept in meta,
-  so a restart keeps it until the run ends; one left by a run that has ended is lifted at start.
+  so a restart keeps it until the run ends; one left by a run that has ended is lifted at start. Two costs, accepted:
+  an import queued after Update now and before the freeze (Update now refuses while one is queued or running) waits
+  for the freeze, and if the update goes ahead the restart fails it as interrupted, its upload dropped, as any restart
+  does (`jobs.recover`); and a dose reminder due during a freeze longer than notifications' 15-minute catch-up isn't
+  sent.
 - The backup before updating is an ordinary backup (origin `update`, by "updater"), named in the database before the
   copy, never pruned while its run is open, and checked before the updater is told it's there.
 - `restore --rollback` (the command line, the app stopped) restores without the access merge only the backup whose own
