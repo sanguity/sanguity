@@ -464,6 +464,22 @@ class Keys(Written):
         f = self.write("l.csv", "Date,Test,Value,Unit,LOINC Code\n2025-01-01,Hemoglobin,14,g/dL,718-7\n")
         self.assertEqual(csv_labs.parse(f)["data"]["labs"][0]["key"], "loinc:718-7")
 
+    def test_series_of_one_code_have_keys_of_their_own(self):
+        """(#1954) Series keys are unique within a file, as the FHIR and C-CDA importers make them: one test code in two
+        units adds "|<unit>" to each series of it, and still shared (two names, one code and unit) "|<name>". A series
+        alone with its code keeps its key. Two series of one key had the whole file refused (importers.check)."""
+        f = self.write("k.csv", "Date,Test,Value,Unit,LOINC\n2025-01-01,Hemoglobin,13,g/dL,718-7\n2025-01-02,Hemoglobin,8,mmol/L,718-7\n"
+                                "2025-01-03,Hemoglobin,13.5,g/dL,\n2025-01-01,Urine Creat,120,mg/dL,2161-8\n"
+                                "2025-01-02,Creat Urine,118,mg/dL,2161-8\n2025-01-01,Zorb,1,U,\n2025-01-02,ZORB,2,U,\n"
+                                "2025-01-01,Sodium,140,mmol/L,\n")
+        out = csv_labs.parse(f)
+        from server import importers
+        self.assertEqual(importers.check(out), [])
+        self.assertEqual(self.keys(out["data"])[1], {
+            "loinc:718-7|g/dL": "Hemoglobin", "loinc:718-7|mmol/L": "Hemoglobin (mmol/l)",
+            "loinc:2161-8|Urine Creat": "Urine Creat", "loinc:2161-8|Creat Urine": "Creat Urine",
+            "csv:zorb|U|Zorb": "Zorb", "csv:zorb|U|ZORB": "ZORB", "loinc:2951-2": "Sodium, Blood"})
+
 
 class Mapping(unittest.TestCase):
     def test_by_header(self):

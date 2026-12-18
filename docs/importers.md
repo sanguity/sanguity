@@ -217,9 +217,9 @@ It's optional, but give one whenever you can.
 - **Lab series:** `"loinc:<code>"` when there's a LOINC code, otherwise `"<NAME>:<code system>|<code>"`. If you split
   one test code into several series because the source reports it in different units, add `"|<unit as reported>"`
   to each: `"loinc:2345-7|mg/dL"` and `"loinc:2345-7|mmol/L"`. As a last resort, if two series still share a key
-  after that (two names under one code and one unit, which C-CDA documents produce), add `"|<name lower-cased and
-  trimmed>"`: `"loinc:2345-7|mg/dL|glucose, fasting"`. Never number them (`#1`, `#2`) or use any other counter:
-  the numbers would change with what else is in the upload.
+  after that (two names under one code and one unit, which C-CDA documents and spreadsheets produce), add
+  `"|<name>"`: `"loinc:2345-7|mg/dL|glucose, fasting"` (the FHIR importer lower-cases and trims it). Never number
+  them (`#1`, `#2`) or use any other counter: the numbers would change with what else is in the upload.
 - **Result points** (`pts`) have no key. A point is identified by its series key, its time and the value as reported.
 - **`problems` and `upcoming`** entries may carry a key too, by the same rules, unique within their own list.
 

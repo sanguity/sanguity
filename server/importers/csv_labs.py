@@ -693,6 +693,20 @@ def build(results, source=SOURCE, sub="Imported spreadsheet"):
              "unit": s["unit"], "panel": panels[name].most_common(1)[0][0] if panels[name] else "",
              "n": len(s["pts"]), "pts": sorted(s["pts"], key=lambda p: (p[0], p[1])), "txt": text_results(s["txt"])}
             for name, s in series.items()]
+    # (#1954) keys are unique within a file, as the FHIR and C-CDA importers make them: one code in several units adds
+    # "|<unit as reported>" to each series of it (loinc:718-7|g/dL, ...|mmol/L); still shared (two reported names, one
+    # code and unit), "|<name>": a name is one series', so that ends it. Two series of one key are refused (importers.check)
+    shared = collections.defaultdict(list)
+    for s in labs:
+        shared[s["key"]].append(s)
+    for group in shared.values():
+        if len(group) > 1 and len({s["unit"] for s in group}) > 1:
+            for s in group:
+                s["key"] += f"|{s['unit']}"
+    seen = collections.Counter(s["key"] for s in labs)
+    for s in labs:
+        if seen[s["key"]] > 1:
+            s["key"] += f"|{s['name']}"
     labs.sort(key=lambda s: (-s["n"], s["name"]))
     events.sort(key=lambda e: e["t"])
     return {"events": events, "details": details, "labs": labs, "costs": []}
