@@ -31,7 +31,7 @@ function homeTiles() {
   const where = r => r.home ? `at home · ${r.src}` : `at a visit · ${r.src}`;
   // a reading at home above or below a target of the person's own, in words (#234): " · systolic ▲ above your target"
   const mine = (r, names) => r && r.home && r.tf ? r.tf.map((f, i) => f ? `${names[i]} ${tgtWord(f)}`.trim() : "").filter(Boolean).map(t => " · " + t).join("") : "";
-  const tile = (label, val, unit, sub, id) => el("button", {class: "tile home-tile", "data-home": id.slice(3), onclick: () => openVital(id)},
+  const tile = (label, val, unit, sub, id) => el("button", {class: "tile home-tile", "data-home": id.slice(3), onclick: () => tabThen("health", () => openVital(id))},   // (#1321: Body's scripts first)
     el("span", {class: "lbl"}, el("span", {text: label})), el("span", {class: "val"}, val, el("small", {text: unit})),
     // a date kept on one line (#330), and each "·" with the word before it (#379, #385): else a line can start with
     // one, as "· at home · Typed in" under the reading's date and time (a time keeps its AM or PM, keepDates)

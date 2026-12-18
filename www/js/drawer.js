@@ -865,8 +865,8 @@ function openEvent(e) {
   } else if (d.type === "exercise") {
     facts([["Activity", d.kind], ["Duration", d.minutes + " min"], ["From", "Watch via Health Connect"]]);
     kv([["Started", fmtDT(e.ts)], ["Ended", fmtDT(e.te)]]);
-    if (d.hr) main.push(drawerSect("Heart rate"), workoutZones(d.hr));   // and its zones (#197, health.js)
-    go.push(goBtn("Body and activity around this day", () => openHealth(e.ts - 14*DAY, e.ts + 14*DAY)));
+    if (d.hr) main.push(drawerSect("Heart rate"), workoutZones(d.hr));   // and its zones (#197, health-data.js)
+    go.push(goBtn("Body and activity around this day", () => tabThen("health", () => openHealth(e.ts - 14*DAY, e.ts + 14*DAY))));   // (#1321: Body's scripts first)
   } else if (d.type === "ecg") main.push(...ecgBody(e, d));   // a watch's ECG or irregular rhythm notification (ecg.js, #182)
   else if (d.type === "visit") {
     facts([["Provider", d.who], ["Location", d.where], ["Diagnosis", d.dx], ["Billed as", d.billed]]);

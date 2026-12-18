@@ -55,7 +55,7 @@ function hAsk(data = DATA) {
    though its name changes with what it now counts (the steps' finding counts the visits as workouts) */
 function hAgain() {
   H = null;
-  if (state.tab !== "health") return;
+  if (state.tab !== "health" || !tabIn("health")) return;   // (#1321) drawn by Body's own scripts, once they're in
   const a = document.activeElement, card = a instanceof SVGElement && a.getAttribute("role") === "application" ? a.closest(".card[id]") : null;
   const at = card ? [...card.querySelectorAll("svg[role=application]")].indexOf(a) : -1, top = card ? a.getBoundingClientRect().top : 0;
   keepFocus(renderHealth);

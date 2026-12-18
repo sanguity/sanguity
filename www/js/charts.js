@@ -211,7 +211,7 @@ const strip = $("#strip"), stripSvg = strip.querySelector("svg"), stripIn = [...
 let stripAt = null, stripMemo = null, stripRaf = 0;   // the strip as last drawn: its scale, bins and window
 // (Labs': each result its charts hold, not each report, #656)
 const stripItems = tab => tab === "timeline" ? EV.filter(e => !e.hidden).map(e => [e.ts, 1]) : SERIES.filter(s => !s.watch === (tab === "labs")).flatMap(s => s.pts.map(p => [p.ts, 1]));
-const stripWin = () => state.tab === "health" ? hRange() : [state.from, state.to];   // Body's All: the span of what it draws (health.js)
+const stripWin = () => state.tab === "health" && tabIn("health") ? hRange() : [state.from, state.to];   // Body's All: the span of what it draws (health.js)
 // a stretch in words: "March 2025", "Week of Mar 3, 2025", "Jan ’25 – Mar ’25"
 function stripStretch({edges, step: [n, u]}, i) {
   const t = edges[i];
