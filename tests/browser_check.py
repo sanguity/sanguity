@@ -5012,13 +5012,20 @@ def appeals_check(browser, base, cookies, check):
               and vdoc[:1] == ["Not linked to an appeal yet"] and "Link to an appeal…" not in vdoc, [vsect, vgo, vacts, vdoc])
         check("…axe finds nothing serious in a viewer's drawers", not serious, serious)
 
-        # ---- 14. 320 px: nothing past the drawers; a touch screen: their buttons and the form's controls 44 px high
+        # ---- 14. 320 px: nothing past the drawers, a member's note and reference of one long word in them; a touch screen: their
+        # buttons and the form's controls 44 px high
+        long_put = js("""async cid => { const a = DATA.appeals.filter(x => x.claim === cid).sort((x, y) => x.id - y.id)[0];
+            const {rule, level, status, care, days, outcome, denied, filed, decided, prev, amount} = a;
+            const r = await api(`profiles/1/appeals/${a.id}`, {method: 'PUT', body: JSON.stringify({rule, level, status, care, days, outcome, denied, filed,
+              decided, prev, amount, ref: 'R'.repeat(100), note: 'N'.repeat(400), was: a.rev})});
+            const j = await r.json().catch(() => ({})); if (j.records) storeRecords(j.records); return r.status; }""", C1)
         pg.set_viewport_size({"width": 320, "height": 760})
         open_claim(pg, C1)
         wide = js(APL_WIDE_JS, "#dbody")
         open_appeal_from_claim(pg, C1)
         wide += js(APL_WIDE_JS, "#dbody")
-        check("…at 320 px nothing in the claim's or the appeal's drawer goes past it", not wide, wide)
+        check("…at 320 px nothing in the claim's or the appeal's drawer goes past it, a note and reference of one long word too",
+              long_put == 200 and not wide, [long_put, wide])
         pg.set_viewport_size({"width": 1400, "height": 900})
         tctx = browser.new_context(viewport={"width": 412, "height": 860}, bypass_csp=True, has_touch=True, is_mobile=True, timezone_id="UTC")
         tctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
