@@ -429,6 +429,32 @@ def json_too_large(rel):
                       f"JSON before it, over {JSON_MEMORY // 1024 ** 2} MB), so the upload was not read.")
 
 
+class _Root(Exception):
+    """refuse_xml_decls' stop: the root element was reached, and nothing is declared after it."""
+
+
+def refuse_xml_decls(raw, said):
+    """ValueError(said) when the XML document in raw declares a DOCTYPE or an entity (#1535, #1164), found by expat
+    itself as ElementTree's parser will read the document: in its own encoding (UTF-16 with or without a byte-order
+    mark too), and in the prolog alone, so it stops at the root element. A document it can't read is the caller's
+    parser's to say so. C-CDA's reader and OFX 2's use it."""
+    from xml.parsers import expat
+
+    def declared(*_):
+        raise ValueError(said)
+
+    def root(*_):
+        raise _Root
+
+    p = expat.ParserCreate()
+    p.StartDoctypeDeclHandler = p.EntityDeclHandler = declared
+    p.StartElementHandler = root
+    try:
+        p.Parse(raw, True)
+    except (_Root, expat.ExpatError):
+        pass
+
+
 # (#1217, #1218) a number no browser's JSON.parse reads: NaN and Infinity written bare, and 1e999, which Python reads
 # as infinity. Kept, it was written back as bare NaN or Infinity, and the profile's records then couldn't be opened.
 NOT_FINITE = "a number too large to keep or not a number at all (such as Infinity or NaN)"
