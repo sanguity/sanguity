@@ -58,7 +58,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, uploads, watch_store
+from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -768,6 +768,11 @@ def _remember_choice(db, pid, fmt, applied, uid):
     settings.put(db, "costs.paymentChoices", {**_remembered(db, pid), fmt: applied}, pid=pid, by=uid)
 
 
+# (visit-prep 8) an export's prep/only-me.json, sealed, at most: what the most a person may hold could take (every prep
+# and the general one full of their own items, each at its longest, four bytes a character), and its keys
+ONLY_ME_MOST = (visitprep.PREPS_MAX + 1) * visitprep.ITEMS_MAX * (visitprep.TEXT_MAX + visitprep.ANSWER_MAX) * 4 + 2**24
+
+
 def _prep_own(db, pid, upload_id, importer):
     """(visit-prep 8) An uploaded export's own Only me visit prep items, for _save (under the write lock): (items, the
     file's path in the upload, the account they go to). Only the prep/only-me.json beside the data.json Sanguity's importer
@@ -791,8 +796,8 @@ def _prep_own(db, pid, upload_id, importer):
             return b""
     if base not in export.exports_in(files, head):
         return [], [], None
-    try:
-        items = json.loads(crypto.read_file(files[rel]))
+    try:   # (one larger than any export writes is never read whole into memory: left unread, and taken out all the same)
+        items = json.loads(crypto.read_file(files[rel])) if os.path.getsize(files[rel]) <= ONLY_ME_MOST else []
     except (OSError, ValueError, crypto.KeyError_):
         items = []
     r = db.execute("""SELECT u.id, u.username FROM uploads up JOIN users u ON u.id = up.created_by

@@ -957,7 +957,8 @@ plain on purpose (`AtRest`).
   FHIR export and the command line have none). An uploaded export's `prep/only-me.json` is never written into anyone's
   Export everything, its uploader's neither (`export._uploads_part`), and never read into a review: as the import is
   saved, under the write lock, it's read for the account that uploaded it (`uploads.created_by`), only while that
-  account is a member of the profile, its items checked as any export's and written private to that account, then the
+  account is a member of the profile (one larger than any export writes is left unread, `jobs.ONLY_ME_MOST`), its items
+  checked as any export's and written private to that account, then the
   file is taken out of the upload in the same transaction unless another import job uses it (`jobs._prep_own`). The
   count of those items is on that account's read of the job alone (`summary["prepOwn"]["for"]`), never in the job list,
   another member's read, the shared `restored` or the activity log. The command line leaves the file out
