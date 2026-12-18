@@ -80,12 +80,14 @@ script), unless they have a care or business word (Clinic, Pharmacy, Market, Inc
 however short, but their words after "TO" or "*" still as a person's ("PAYMENT TO IRIS CLINIC"); the words a payee
 starts with to say how the money moved ("POS DEBIT", "ONLINE TRANSFER TO", "CHECK 1042 TO") are kept, but the same
 word later on ("JOHN BANK", "EDDIE MONEY") is replaced as a name; every number of four digits or more in a payee (a
-check, store or ZIP code) is replaced as an identifier, a check number the same as its check's, and a number of three
-digits or fewer ("#42") stays; the bank's name as an organisation's; account, routing, transaction and check numbers
-as identifiers (digits stay digits, and a card's `XXXX` mask stays), memos as notes, and every date moved, its time
-and zone kept. A digit, `#`, `&` or a long line doesn't make a payee a business: a check, transfer or Zelle line has
-those whoever is paid; nor does a word that is also a person's name (Cross, Blue, Senior, Family, St, Home). Other
-JSON, XML, CSV and text it cleans by the same general rules, and says so in the report.
+check, store or ZIP code) is replaced in the payee only, so the same number elsewhere, in an amount or a year, is
+kept; one that is an identifier too, as a check number is, is replaced as that identifier is everywhere, so "CHECK
+1042" still matches its check; a number of three digits or fewer ("#42") stays; the bank's name as an
+organisation's; account, routing, transaction and check numbers as identifiers (digits stay digits, and a card's
+`XXXX` mask stays), memos as notes, and every date moved, its time and zone kept. A digit, `#`, `&` or a long line
+doesn't make a payee a business: a check, transfer or Zelle line has those whoever is paid; nor does a word that is
+also a person's name (Cross, Blue, Senior, Family, St, Home). Other JSON, XML, CSV and text it cleans by the same
+general rules, and says so in the report.
 
 ### People and organisations: how it finds them
 

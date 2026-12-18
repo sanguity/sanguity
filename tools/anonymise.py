@@ -2534,7 +2534,7 @@ OFX_WORD = re.compile(r"[^\W\d_][^\W\d_'’]*")
 # Where a business's line names the person paid: "ZELLE TO", "PAYMENT TO", "VENMO *" (and "SQ *": a person, to be safe)
 OFX_TO = re.compile(r"\*|(?<![^\W\d_])(?i:to)(?![^\W\d_])")
 OFX_DIGITS = re.compile(r"\d{4,}")   # in any script
-OFX_TOKEN = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
+OFX_MASKS = ((0xE000, 0xF900), (0xF0000, 0xFFFFE))   # private-use characters, no rule's word, digit or separator
 OFX_NOTES = {"MEMO", "MESSAGE", "DESC", "MKTGINFO"}
 OFX_IDS = {"ACCTID", "BANKID", "BRANCHID", "FITID", "CORRECTFITID", "SRVRTID", "CHECKNUM", "REFNUM", "PAYEEID",
            "PAYEELSTID", "FID", "TRNUID", "USERID", "ACCTKEY", "CLTCOOKIE", "SESSCOOKIE", "INTU.BID", "INTU.USERID"}
@@ -2561,34 +2561,58 @@ def _ofx_person(an, s):
     return an.text(an.person(s, field=True), flag=False, names=False) if s.strip() else s
 
 
+def _ofx_people(an, s):
+    """Each word of s that names a person elsewhere in the export (pass 1 found it) replaced as it is there: "MARY
+    SMITH DENTAL", "MARY'S DENTAL" kept with --keep-organisations, but not Mary Smith (review round 3)."""
+    def one(m):
+        w, tail = m.group(), ""
+        if (p := POSSESSIVE.fullmatch(w)) and _norm(p[1]) in an.person_tokens:
+            w, tail = p[1], p[2]
+        k = _norm(w)
+        return _case_like(w, an._fake_word(k, an.person_tokens[k])) + tail if k in an.person_tokens else m.group()
+    return OFX_WORD.sub(one, s)
+
+
+def _ofx_words(an, s):
+    """A payee's words cleaned (ofx_payee), its long numbers already masked."""
+    at = next((m.start() for m in OFX_WORD.finditer(s) if _norm(m.group()) not in OFX_RUN), len(s))
+    head, rest = s[:at], s[at:]
+    if not any(_norm(w) in OFX_BUSINESS for w in OFX_WORD.findall(rest)):
+        return head + _ofx_person(an, rest)
+    to = OFX_TO.search(s)
+    cut = len(s) if to is None else max(to.start(), at)
+    own = s[at:cut]
+    if an.keep_orgs and not an.collecting:
+        own = _ofx_people(an, own)
+    return head + an.org(own, every=True) + _ofx_person(an, s[cut:])
+
+
 def ofx_payee(an, s):
     """A payee (NAME, PAYEE, EXTDNAME), its name cleaned as a person's (every word, however short, in any script, with
     --keep-organisations too), unless it has a care or business word (OFX_BUSINESS) after its leading run, when it is
-    cleaned as a business's: its own words replaced, however short, and with --keep-organisations it's kept, but its
-    words after "TO" or "*" still cleaned as a person's ("PAYMENT TO IRIS CLINIC"). Its leading run of words that say how
-    the money moved ("CHECK 1042 TO") is kept. Every run of four digits or more in it is replaced as an identifier, the
-    same as anywhere: a check number as its CHECKNUM, a store number, a ZIP code (the importer reads none of them); a
-    shorter one is kept ("#42")."""
-    for d in OFX_DIGITS.findall(s):   # each made up first as a bank's number, digits for digits, whatever reads it
-        if an.collecting or an.ids.get(d) is None:   # below (a long one in free text could come out as hex)
-            an.ident(d, kind="account")
-    at = next((m.start() for m in OFX_WORD.finditer(s) if _norm(m.group()) not in OFX_RUN), len(s))
-    head, rest = s[:at], s[at:]
-    if any(_norm(w) in OFX_BUSINESS for w in OFX_WORD.findall(rest)):
-        to = OFX_TO.search(s)
-        cut = len(s) if to is None else max(to.start(), at)
-        rest = an.org(s[at:cut], every=True) + _ofx_person(an, s[cut:])
-    else:
-        rest = _ofx_person(an, rest)
-    if an.collecting:   # pass 1 has kept each original number (above), so no made-up one is the same as one of them
-        return s
-
-    def number(m):   # one the cleaning above made up already (a known identifier, a long number) is kept
-        if m.group() in an.used_ids:
-            return m.group()
-        return OFX_DIGITS.sub(lambda d: d.group() if d.group() in an.used_ids else an.ident(d.group(), kind="account"),
-                              m.group())
-    return OFX_TOKEN.sub(number, head + rest)
+    cleaned as a business's: its own words replaced, however short, and with --keep-organisations it's kept but for
+    a word that names a person elsewhere in the export, and its words after "TO" or "*" still cleaned as a person's
+    ("PAYMENT TO IRIS CLINIC"). Its leading run of words that say how the money moved ("CHECK 1042 TO") is kept. Every
+    run of four digits or more in it is replaced as an identifier, there and only there (a store number, a ZIP code;
+    the importer reads none of them), but one that is an identifier elsewhere too as that is: a check number as its
+    CHECKNUM. A shorter one is kept ("#42"). Its numbers stand masked while its words are cleaned, so that no rule for
+    free text reads them, and pass 1 keeps them out of the identifiers sought in every file (review round 3)."""
+    numbers = OFX_DIGITS.findall(s)
+    if not numbers:
+        return _ofx_words(an, s)
+    if an.collecting:
+        an.used_ids.update(numbers)   # so that no made-up number is one of them
+    have = set(s)
+    mask = next((chr(c) for a, b in OFX_MASKS for c in range(a, b) if chr(c) not in have), None)
+    if mask is not None:
+        out = _ofx_words(an, OFX_DIGITS.sub(mask, s))
+        if an.collecting:
+            return s
+        parts = out.split(mask)
+        if len(parts) == len(numbers) + 1:
+            return parts[0] + "".join(an.ident(d, kind="account") + part for d, part in zip(numbers, parts[1:]))
+    # a payee with every private-use character in it, or one whose mask a rule took: its numbers made up first
+    return _ofx_words(an, s if an.collecting else OFX_DIGITS.sub(lambda d: an.ident(d.group(), kind="account"), s))
 
 
 def ofx_leaf(an, tag, s, where=None):
