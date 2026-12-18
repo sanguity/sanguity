@@ -31,18 +31,6 @@ const labOpener = (s, cls, text = nice(s.name)) => el("button", {class: `cell-bt
    counted as not inside; and a flagged result with no range as one with a range) */
 const labRanged = p => p[2] != null || p[3] != null;
 const labIn = p => labRanged(p) && !flagOut(p[4]);
-/* the decimals a result is printed with, so a median or a change is said to the same places ("14.8", "0.91", "4,5"), by
-   the page's one reader of a value (ranges.js valueRead, #888: its own pattern read "4,5" with none, so "4,5" to "4,9" was
-   "+0"); its number's where what's printed isn't one */
-const labDec = p => (valueRead(String(p[5] ?? "")) || numberRead(p[1]))?.dec || 0;
-/* a lab's change from result a to result b, as every view says it (Labs > Latest, the lab panel, the Overview's key-lab
-   tiles): its amount to the places either result is printed with (labDec), so 0.018 to 0.021 is "0.003" (#1201: the
-   tile rounded it to fmtNum's 2 places, "no change"), and in words ("↑ 0.003", "no change": util-app.js chgWords) */
-const labChgAmt = (a, b) => Math.abs(b[1] - a[1]).toFixed(Math.max(labDec(a), labDec(b)));
-const labChgWords = (a, b) => chgWords(b[1] - a[1], labChgAmt(a, b));
-/* a result given as the value measured, not as a bound ("<0.5", ">90", ranges.js rangeCmp): a change is worked out only
-   between two such, here and on the Overview's tiles (#718), and Compare's medians are of these (#752) */
-const labSure = p => !rangeCmp(p[5]);
 /* the results' counts and positions, from the results the lab's table lists for the period (pts, oldest first) */
 function labStats(pts) {
   if (!pts.length) return null;

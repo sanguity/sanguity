@@ -48,7 +48,7 @@ function valueRead(t) {
 }
 /* {x, sig, dec} of a number as printed (common.number_text, a file's decimal mark not known), else null: valueRead's.
    dec, the decimal places it's written to ("4,5" 1, "0.50" 2, "1.2E-3" 4, "120" 0), so a median or a change is said to
-   the same places (lab-panel.js labDec, #888: "4,5" had none, its change "+0") */
+   the same places (lab-ledger.js labDec, #888: "4,5" had none, its change "+0") */
 const NUMBER_SHAPE = /^[-+]?(?:[\d.,]*\d(?:e[-+]?\d+)?|[\d.,]*[.,]\d+)$/i;
 const numberText = t => String(t ?? "").trim().replace(/[\u00a0\u202f']/g, "");
 /* whether t is printed as a number, given as a bound or not, though numberRead may leave it unread ("1,250": in

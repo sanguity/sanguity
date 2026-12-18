@@ -13,6 +13,34 @@ import json, os, re, struct, subprocess, sys, tempfile, shutil, unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WWW = os.path.join(ROOT, "www")
 PAGES = ["index", "login", "setup", "account", "import", "settings", "providers", "connect", "summary", "share", "admin", "sources", "sharing", "guide", "household", "help"]
+# (#1321, cold-load 2) the records page's scripts that load when their tab is first opened (app.js TAB_FILES), in
+# index.html's order: Labs' charts call Body's (trends.js chartCard → health.js vitalLink)
+TAB_SCRIPTS = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"],
+               "health": ["growth", "health"], "costs": ["costs"]}
+# (#1321) where a first-load script names a tab script's name, and why that's safe: {(file, place): names}
+TAB_CROSSINGS = {
+    ("app.js", "renderAll"): {"labAgain", "renderCosts", "renderHealth"},   # only once the tab's scripts are in (tabIn), else tabWait
+    ("app.js", "load"): {"renderCharts"},   # #optMarks and #optSmooth's onchange: in #view-labs, hidden while Labs waits
+    ("charts.js", "load"): {"drawChart", "drawTrack", "hRange", "hSpan", "hmLabs", "labAxisDraw", "labMatch", "renderCharts",
+                            "renderHealth", "renderHeatmap"},   # panZoom's callbacks, on charts a tab's own scripts drew
+    ("charts.js", "renderLabs"): {"renderCharts", "renderCompare", "renderHeatmap", "renderLatest", "renderSeriesList"},   # renderAll's Labs, once in; #labsView, in #view-labs
+    ("charts.js", "stripWin"): {"hRange"},   # only with Body's scripts in
+    ("cycle.js", "cycleControls"): {"renderCharts"}, ("journal.js", "load"): {"renderCharts"},
+    ("medlog.js", "medLogControls"): {"renderCharts"}, ("meds.js", "load"): {"renderCharts"},   # Show on charts toggles, in #view-labs
+    ("drawer.js", "openEvent"): {"openHealth"},   # through tabThen
+    ("health-data.js", "hAgain"): {"renderHealth"},   # only with Body's scripts in
+    ("overview.js", "homeTiles"): {"openVital"},   # through tabThen
+    ("palette.js", "SgPalette"): {"costJump", "openLab"},   # costJump through tabThen; openLab is the palette's own, which waits for Labs'
+    ("nav.js", "SgNav"): {"footH"},   # nav's own function of that name (trends.js has one too)
+}
+# (#1321) what the first load uses of the tab scripts, moved into first-load files word for word: {file: names}
+MOVED_1321 = {"core.js": "latest nice tvLabs startLabs ltSeen ltSeenLoad costState sumOf usd2 summaryState costBuckets",
+              "charts.js": "CHART_LAYERS MARK_KINDS LEGEND_HAS markEvents",
+              "lab-ledger.js": "labDec labChgAmt labChgWords labSure",
+              "health-data.js": "hState hKey hLoad H HV H_NONE hVisitsOf hAsk hAgain sha256Hex rulesPrint rolling hVitals VITALS "
+                                "clinicReadings vitalSource vitalCode notHome onceTyped TYPED toScale tempScale minuteOf bpText G G_MEAL "
+                                "G_STD gData gKey gOpt gHrs gPct workoutZones Z_C Z_PCT aboutLink zMin zoneBasis zoneBounds zoneName "
+                                "zoneOf zoneRange zonesNeed"}
 
 # run in a process of its own: the development server's static routes exist only when SANGUITY_SERVE_STATIC is set
 # before server.main is imported, which other test files in the same run may already have done without it
@@ -144,6 +172,64 @@ def top_level_names(src):
                 raise ValueError(f"no name in a declaration: {piece[:40]!r}")
             out.append((got.group(0), kind))
             i = j + 1
+    return out
+
+
+def markup_scripts(page):
+    """the names of the scripts a page's markup loads, in order ("theme", "util", …)"""
+    with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
+        return re.findall(r'<script src="js/([\w-]+)\.js"', f.read())
+
+
+def tab_files():
+    """(#1321) app.js's TAB_FILES, the one line that lists them ({} before it has one)"""
+    with open(os.path.join(WWW, "js", "app.js"), encoding="utf-8") as f:
+        got = re.findall(r"^const TAB_FILES = (\{.*\});", f.read(), re.M)
+    return json.loads(got[0]) if got else {}
+
+
+def top_statements(code):
+    """(#1321) code (test_firm_rules.strip_js's: comments gone, strings emptied, lines kept) cut into its top-level
+    statements: a line at column 0 with no bracket open before it starts one -> [their text]"""
+    out, depth = [], 0
+    for line in code.split("\n"):
+        if depth == 0 and line[:1].strip() or not out:
+            out.append("")
+        out[-1] += line + "\n"
+        depth += sum(line.count(c) for c in "([{") - sum(line.count(c) for c in ")]}")
+    return out
+
+
+_WORD = re.compile(r"[A-Za-z_$][\w$]*")
+
+
+def names_used(code):
+    """(#1321) the identifiers code names: not a property (after a ".", but a spread's "..." is a use) and not an
+    object's key ("{name:", ", name:")"""
+    got = set()
+    for m in _WORD.finditer(code):
+        a, b = m.start(), m.end()
+        if a and (re.match(r"[\w$]", code[a - 1]) or code[a - 1] == "." and code[max(0, a - 3):a] != "..."):
+            continue
+        if re.match(r"\s*:(?!:)", code[b:]) and re.search(r"[{,]\s*\Z", code[max(0, a - 40):a]):
+            continue
+        got.add(m.group(0))
+    return got
+
+
+def crossings(sources, tab_names):
+    """(#1321) {(file, place): the names of tab_names its code names} for sources {file: its text}; a statement's place
+    is its first declared name, else "load" """
+    sys.path.insert(0, ROOT)
+    from tests.test_firm_rules import strip_js
+    out = {}
+    for file, src in sources.items():
+        own = {n for n, _ in top_level_names(src)}
+        for st in top_statements(strip_js(src)[0]):
+            declared = top_level_names(st)
+            got = (names_used(st) & tab_names) - own
+            if got:
+                out.setdefault((file, declared[0][0] if declared else "load"), set()).update(got)
     return out
 
 
@@ -305,6 +391,48 @@ class Pwa(unittest.TestCase):
                             twice.append(f"{page}.html: {name} in {seen[name][0]} and {s}")
                         seen.setdefault(name, (s, kind))
         self.assertEqual(twice, [], "a top-level name two scripts of one page declare")
+
+    def test_the_first_load_names_tab_scripts_only_where_listed(self):
+        # (#1321, cold-load 2) the records page's first load is its markup's scripts: Labs', Body and activity's and
+        # Costs' come after its ready mark (app.js TAB_FILES). A first-load script that names one of theirs at load, or
+        # in what the first load or the drawer runs, would fail until they're in: each place it does is listed here
+        # (TAB_CROSSINGS) with why that's safe, so a new one is seen
+        tab = {f for g in TAB_SCRIPTS.values() for f in g}
+        first = [f for f in markup_scripts("index") if f not in tab]
+        sources = {}
+        for f in first:
+            with open(os.path.join(WWW, "js", f + ".js"), encoding="utf-8") as fh:
+                sources[f + ".js"] = fh.read()
+        first_names = {n for src in sources.values() for n, _ in top_level_names(src)}
+        tab_names = set()
+        for f in tab:
+            with open(os.path.join(WWW, "js", f + ".js"), encoding="utf-8") as fh:
+                tab_names |= {n for n, _ in top_level_names(fh.read())}
+        tab_names -= first_names
+        # (the test's own reading: a call planted in a copy of overview.js is found, in the function it's in)
+        planted = crossings({"overview.js": sources["overview.js"] + "\nfunction x() { renderCosts(); }\n"}, tab_names)
+        self.assertEqual(planted.get(("overview.js", "x")), {"renderCosts"})
+        self.assertEqual(crossings(sources, tab_names), TAB_CROSSINGS,
+                         "a first-load script calls a tab script's name: move what it needs into a first-load file, or wait for the "
+                         "tab's scripts (app.js tabThen), and list it here with why")
+
+    def test_moved_names_live_in_the_first_load(self):
+        # (#1321) what the first load uses of the tab scripts lives in a first-load file, and in no tab script
+        tab = {}
+        for f in {f for g in TAB_SCRIPTS.values() for f in g}:
+            with open(os.path.join(WWW, "js", f + ".js"), encoding="utf-8") as fh:
+                tab[f] = {n for n, _ in top_level_names(fh.read())}
+        wrong = []
+        for file, names in MOVED_1321.items():
+            path = os.path.join(WWW, "js", file)
+            have = set()
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8") as fh:
+                    have = {n for n, _ in top_level_names(fh.read())}
+            wrong += [f"{n}: not in {file}" for n in names.split() if n not in have]
+            wrong += [f"{n}: in {f}.js too" for n in names.split() for f, ns in sorted(tab.items()) if n in ns]
+        self.assertEqual(wrong, [])
+        self.assertIn("health-data", markup_scripts("index"))
 
     def test_sign_in_loads_only_the_shared_core(self):
         # (#1321) util.js is split by need: sign-in, setup and the moved pages load it alone, the shared core; every

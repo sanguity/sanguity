@@ -2,12 +2,6 @@
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
 /* ---------------------------------------------------------------- costs */
-/* three views (#1163): "summary", one plan or calendar year of its own (summaryState), the first; "claims", the chart
-   and the table; "paid", payments and bills (#278). Claims and Payments and bills follow the records bar's period
-   (#171, core.js; "All" is every claim on file), the bar hidden on the Summary (#1381, app.js periodBar). by: the chart's
-   bars, "month" or "year" ("": by year once the claims shown span more than four years); more: a view's More figures
-   open; drawn: the view last drawn ("" for the empty state) */
-const costState = {q: "", cat: "", deniedOnly: false, appealed: "", sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false, drawn: ""};
 // (#1673, claim appeals 2) Claims' Which claims: what each choice sets (Denied as Denied only was); costState.appealed
 // "yes" only the claims with an appeal, "no" only those without
 const COST_SHOW = {"": {deniedOnly: false, appealed: ""}, denied: {deniedOnly: true, appealed: ""},
@@ -186,7 +180,6 @@ function claimsFrom(rows, named = true) {
    column (labelCells, util-app.js; table.stack, app.css), so no Costs table scrolls sideways. n: the table or its box */
 const stacked = n => { const t = n.matches("table") ? n : n.querySelector("table"); t.classList.add("stack"); labelCells(t); return n; };
 const isDenied = r => /DENIED/i.test(r.status || "");
-const sumOf = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
 /* Costs drawn, its tables' headings measured as they stick over the rows (#476): a table's --th-h, the cells' scroll
    margin (app.css), so focus moved up a column isn't left under headings wrapped to two or three lines (63 px at
    667 x 375). Measured as soon as they're in the page, as the claims' fold is, before the Close or a row's date takes
@@ -367,7 +360,6 @@ const paidState = {q: "", open: null, limit: COST_FIRST};   // limit: the amount
 const OOP_SRC = {typed: "Typed in by you", file: "From a payments file you uploaded", firefly: "From a Firefly III file you uploaded", ofx: "From an OFX or QFX file you uploaded", qif: "From a QIF file you uploaded", records: "Imported with your records"};
 const oopSrc = key => new Map([["manual", "typed"], ["payments-csv", "file"], ["payments-firefly", "firefly"], ["payments-ofx", "ofx"], ["payments-qif", "qif"]]).get(String(key || "").split(":")[0]) || "records";
 const OOP_FILES = new Set(["file", "firefly", "ofx", "qif"]);
-const usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});   // with its cents, as usd (#543)
 function oopRows() {
   const pays = (DATA.outOfPocket || {}).payments || [], o = DATA.oop || {};
   const info = new Map((o.payments || []).map(x => [x.i, x]));
@@ -768,7 +760,6 @@ function planCard(y) {
    answers (your share of claims, what you paid for care, what's not yet paid, what insurance paid), the deductible
    and out-of-pocket max, and premiums, HSA and FSA on lines of their own. The year's sums are the server's
    (costplan.years: oop.py's one definition of out of pocket); arithmetic only, nothing said about them */
-const summaryState = {year: null};   // the year shown: its start ("2026-01-01"), else the one today is in
 function summaryYears() {
   const ys = (DATA.oop || {}).years || [], today = isoDay(Date.now());
   const y = ys.find(x => x.start === summaryState.year) || ys.find(x => x.start <= today && x.end >= today) || ys.find(x => x.start <= today) || ys[0] || null;
@@ -1107,17 +1098,6 @@ function barList(card, groups, onPick, active) {
           w2 > 0.3 ? el("span", {class: "cost-bar", style: {width: w2 + "%", background: "var(--measure)", borderRadius: "0 2px 2px 0"}}) : null),
         el("span", {class: "cost-bar-note", text: `${g.n} claim${g.n === 1 ? "" : "s"}${g.owe >= 1 ? ` · your share ${usd(g.owe)}` : ""}`}))));
   }
-}
-/* the claims' totals by month ("2025-03") or year ("2025"), every one from the first to the last, in order: the
-   chart's bars and its table's rows (#60) */
-function costBuckets(rows, by = "month") {
-  const months = new Map(), yearly = by === "year", cut = yearly ? 4 : 7;
-  if (!rows.length) return months;
-  const first = rows.reduce((a, r) => r.d < a ? r.d : a, rows[0].d), last = rows.reduce((a, r) => r.d > a ? r.d : a, rows[0].d);
-  if (yearly) for (let y = +first.slice(0, 4); y <= +last.slice(0, 4); y++) months.set(String(y), {paid: 0, owe: 0, billed: 0, n: 0});
-  else for (let d = zdate(dayTs(first.slice(0, 7) + "-01")); d <= dayTs(last.slice(0, 7) + "-01"); d.setMonth(d.getMonth() + 1)) months.set(d.iso().slice(0, 7), {paid: 0, owe: 0, billed: 0, n: 0});
-  for (const r of rows) { const m = months.get(r.d.slice(0, cut)); if (m) { m.paid += r.paid || 0; m.owe += r.owe || 0; m.billed += r.billed || 0; m.n++; } }
-  return months;
 }
 /* the claims by month or year (by), every one from the first shown to the last, as two plots over one time axis (#300):
    your share on a scale of its own, in --measure, so a month's share reads even beside insurance's thousands; under it

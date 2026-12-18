@@ -4,12 +4,6 @@
    Plain script, loaded after trends.js; all files share one global scope. */
 "use strict";
 const tvCanSave = () => !!PROFILE && (PROFILE.role === "owner" || PROFILE.role === "editor");
-const tvLabs = v => v.labs.filter(n => SERIES.some(s => !s.watch && s.name === n));   // the view's labs this profile has
-/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs */
-function startLabs() {
-  const v = CFG.trends.views.find(x => x.default), have = v ? tvLabs(v) : [];
-  return new Set(have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)));
-}
 /* the saved view that is what's charted now, if one is */
 function tvCurrent() {
   const sel = [...state.sel].filter(n => SERIES.some(s => !s.watch && s.name === n));

@@ -2,6 +2,20 @@
    markers, and the Labs tab's Chart / Heatmap switch.
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
+/* the rows of the event track over the charts (event-track.js, #294), one per layer: {name, short (its name on the
+   track, which draws it), space(L, R) -> its height in px for a plot from L to R (none given: any; 0: nothing to show;
+   growing with larger text, ckK, #633, and a medication's name with its lines, #978),
+   draw(g, x, top, R, L) draws it from y = top, x(t) being the charts' time scale from L to R, and rows() -> [[t, kind,
+   words, open(), its kind's key for an icon]] gives its table's. meds.js, medlog.js, journal.js and cycle.js add
+   theirs. */
+const CHART_LAYERS = [];
+const MARK_KINDS = new Set(["procedure", "imaging"]);
+/* the Legend's keys for what's drawn over or under the charts: each only while its kind is on them in these dates
+   (#301), LEGEND_HAS[its data-legend]() saying so; journal.js and cycle.js add theirs */
+const LEGEND_HAS = {procedure: () => markEvents().some(e => e.k === "procedure"), imaging: () => markEvents().some(e => e.k === "imaging"),
+  // a ◆ on a chart shown, a result its report flags without saying which way (#819), named beside ▲ and ▼
+  flagged: () => SERIES.some(s => !s.watch && state.sel.has(s.name) && s.pts.some(p => p.ts >= state.from && p.ts <= state.to && flagSaysNeither(p[4])))};
+function markEvents() { return state.marks ? EV.filter(e => MARK_KINDS.has(e.k) && e.ts >= state.from && e.ts <= state.to) : []; }
 /* drag to pan, scroll wheel or pinch to zoom, double-click to reset — shared by Labs (both views), the Timeline and Body and activity.
    plot(ev) -> the chart under the pointer (or null); span(plot) -> [left, width] of its time axis in client px;
    get() -> [a, b]; set(a, b) updates state; draw() redraws live; end() does the full render once the gesture stops;

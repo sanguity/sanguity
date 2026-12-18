@@ -21,7 +21,7 @@ function goSeries(name) { state.sel.add(name); state.labsView = "chart"; setPeri
 
 /* ---- readings taken at home as tiles (#225): blood pressure, glucose and body temperature, chosen under Settings →
    Overview → Home readings, in Body and activity after the watch's (#274). Each the latest reading, at home or at a visit, with
-   its date and where it came from (health.js's hVitals and gData, the same readings as Body and activity); a click
+   its date and where it came from (health-data.js's hVitals and gData, the same readings as Body and activity); a click
    opens its card. */
 function homeTiles() {
   const want = (CFG.overview || {}).homeTiles || [];

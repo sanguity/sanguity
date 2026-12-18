@@ -72,7 +72,7 @@ function aplDueLine(a, today = zToday()) {
   const d = a.due;
   return {text: d.day ? `${d.lead} ${fmtD(dayTs(d.day))}` : d.lead, why: d.why ? `(${d.why})` : "", past: d.day && d.day < today ? APL_PAST : ""};
 }
-/* "In question: $260.00 · Plan's reference: AP-1" (costs.js usd2: with its cents, as typed) */
+/* "In question: $260.00 · Plan's reference: AP-1" (core.js usd2: with its cents, as typed) */
 const aplMoneyLine = a => [a.amount != null ? `In question: ${usd2(a.amount)}` : "", a.ref ? `Plan's reference: ${a.ref}` : ""].filter(Boolean).join(" · ");
 /* the date an appeal starts from: the denial notice at a rule's first level, the decision appealed after it */
 const aplNoticeLabel = (rule, level) => Object.keys(APL_LEVELS[rule] || {})[0] === level ? "Denial notice" : "Decision you're appealing, dated";

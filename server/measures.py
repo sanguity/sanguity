@@ -182,8 +182,8 @@ def _src(name, app):
 
 # ---------------------------------------------------------------- each section
 
-TYPED = "Typed in"   # the app of a reading typed in on Sources (#224), as health.js's TYPED
-G_MEAL = {"before": "before a meal", "after": "after a meal", "other": "other"}   # a typed glucose's note (health.js G_MEAL)
+TYPED = "Typed in"   # the app of a reading typed in on Sources (#224), as health-data.js's TYPED
+G_MEAL = {"before": "before a meal", "after": "after a meal", "other": "other"}   # a typed glucose's note (health-data.js G_MEAL)
 
 
 def _minute(t, tz=timezone.utc):
@@ -197,7 +197,7 @@ def _minute(t, tz=timezone.utc):
 
 def _once_typed(rows, values, app, tz=timezone.utc, within=.05):
     """rows less each one typed in (#224) that a phone sent too: the same values (within `within`) within a minute, as
-    the page shows it once (health.js onceTyped). values: the indexes of a row's values; app: the index of its app;
+    the page shows it once (health-data.js onceTyped). values: the indexes of a row's values; app: the index of its app;
     tz: the summary's zone, for times without an offset."""
     sent = {}
     for r in rows:

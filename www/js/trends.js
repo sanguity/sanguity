@@ -2,7 +2,6 @@
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
 /* ---------------------------------------------------------------- labs */
-function latest(s) { return s.pts[s.pts.length - 1]; }
 /* ---- the Labs filter (#192): lab names, typed in the lab list's header (charts) or the heatmap's (#labQ, #hmQ: one
    filter for both views, not kept after a reload). state.labQ is what's typed, in lower case ("" for none); the
    Timeline's search is state.q. labMatch(s): a lab the filter lets through, by its name in the records, the name it's
@@ -113,13 +112,6 @@ function otherSays() {
   d.querySelector(".grp-n").textContent = ` · ${n} lab${n === 1 ? "" : "s"}${on ? `, ${on} charted` : ""}`;
 }
 let hoverT = null;
-/* the rows of the event track over the charts (event-track.js, #294), one per layer: {name, short (its name on the
-   track, which draws it), space(L, R) -> its height in px for a plot from L to R (none given: any; 0: nothing to show;
-   growing with larger text, ckK, #633, and a medication's name with its lines, #978),
-   draw(g, x, top, R, L) draws it from y = top, x(t) being the charts' time scale from L to R, and rows() -> [[t, kind,
-   words, open(), its kind's key for an icon]] gives its table's. meds.js, medlog.js, journal.js and cycle.js add
-   theirs. */
-const CHART_LAYERS = [];
 function renderCharts() {
   const box = $("#charts"); box.replaceChildren();
   legendSync();   // the Legend's keys for what the charts draw (#250, #301)
@@ -162,16 +154,10 @@ function labAxisDraw(svg = $("#charts .ck-axis")) {
   svg.replaceChildren(...g);
   if (svg._h !== h) { svg._h = h; footH(svg.parentElement); }   // (not again each frame of a drag)
 }
-const MARK_KINDS = new Set(["procedure", "imaging"]);
 /* a procedure's or an imaging's mark on the event track over the charts (#294), in its kind's colour and shape (util-app.js KIND_SHAPE,
    #301): a plus and a square, never a ● like a result or a ▲ or ▼, which on the same chart say above or below range
    (#250). The Legend draws the same. */
 const evHead = (k, cx, cy) => shapeMark(KIND_SHAPE[k], cx, cy, 3.7, {class: "evhead", "data-k": k, fill: CAT_OF[k].color});
-/* the Legend's keys for what's drawn over or under the charts: each only while its kind is on them in these dates
-   (#301), LEGEND_HAS[its data-legend]() saying so; journal.js and cycle.js add theirs */
-const LEGEND_HAS = {procedure: () => markEvents().some(e => e.k === "procedure"), imaging: () => markEvents().some(e => e.k === "imaging"),
-  // a ◆ on a chart shown, a result its report flags without saying which way (#819), named beside ▲ and ▼
-  flagged: () => SERIES.some(s => !s.watch && state.sel.has(s.name) && s.pts.some(p => p.ts >= state.from && p.ts <= state.to && flagSaysNeither(p[4])))};
 function legendSync() { for (const k of document.querySelectorAll("#view-labs .chart-legend [data-legend]")) k.hidden = !LEGEND_HAS[k.dataset.legend]?.(); }
 {
   const legend = document.querySelector("#view-labs .chart-legend");
@@ -182,9 +168,6 @@ function legendSync() { for (const k of document.querySelectorAll("#view-labs .c
   // the header's Legend and ⓘ (#279, index.html): each opens under its button as a menu does (nav.js), words, not items
   if ($("#legendBtn")) menuWire({btn: $("#legendBtn"), list: $("#legendList"), text: true});   // (the ⓘ: util.js aboutWire, #280)
 }
-// the name a lab is shown by: the user's (Settings > Names, or renamed where shown: rename.js), else Sanguity's (the
-// records' labNames, #1332), else the records' own (util-app.js labNameShown)
-const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);
 /* under a lab's table: the source tags its results carry, each as shown, with the tag in the records and ✎ */
 function tagLine(pts) {
   const tags = [...new Set(pts.map(p => p[6]).filter(t => t && t !== "Clinic"))];
@@ -193,7 +176,6 @@ function tagLine(pts) {
     ...tags.flatMap((t, i) => [i ? "; " : null, el("span", {text: srcName(t)}),
       srcName(t) !== t ? el("span", {class: "muted", text: ` (${t})`}) : null, renameButton("tag", t)]));
 }
-function markEvents() { return state.marks ? EV.filter(e => MARK_KINDS.has(e.k) && e.ts >= state.from && e.ts <= state.to) : []; }
 function smooth7(pts, key = 1) {   // centered 7-day mean, by time
   const out = []; let a = 0, b = 0, sum = 0;
   for (let i = 0; i < pts.length; i++) {

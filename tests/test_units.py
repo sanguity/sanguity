@@ -135,14 +135,15 @@ class PageFigures(unittest.TestCase):
         """#1201: an Overview key-lab tile wrote its change with fmtNum (2 places under 10), so PSA 0.018 then 0.021
         was "no change" and 0.012 then 0.018 "↑ 0.01", where Labs > Latest and the lab panel said "↑ 0.003" and
         "↑ 0.006" (to the places the results are printed with); and a converted unit "↑ 0.16" for Latest's "↑ 0.165".
-        One rule now, lab-panel.js labChgWords (labChgAmt), which every view of a lab's change says it by."""
+        One rule now, lab-ledger.js labChgWords (labChgAmt), which every view of a lab's change says it by (#1321: moved
+        there from lab-panel.js, owner OK 2026-12-18)."""
         with open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8") as f:
             chg = re.search(r"^const chgWords = .*$", f.read(), re.M).group()   # (util-app.js needs a page to load)
         pts = [[0, 0.018, None, None, None, "0.018"], [0, 0.021, None, None, None, "0.021"], [0, 0.012, None, None, None, "0.012"],
                [0, 0.835, None, None, None, "0.835"], [0, 1.0, None, None, None, "1.00"], [0, 88.4, None, None, None, "88.4"],
                [0, 85.75, None, None, None, "85.75"], [0, 14.8, None, None, None, "14.8"], [0, 14.8, None, None, None, "14.8"]]
         got = page_js(f"const P = {json.dumps(pts)}; [[0, 1], [2, 0], [1, 0], [3, 4], [5, 6], [7, 8]].map(([a, b]) => labChgWords(P[a], P[b]))",
-                      also=("lab-panel.js",), pre=chg)
+                      also=("lab-ledger.js",), pre=chg)
         self.assertEqual(got, ["↑ 0.003", "↑ 0.006", "↓ 0.003", "↑ 0.165", "↓ 2.65", "no change"])
         # the tile and Latest each say it by that rule, and no view works out a lab's change's places on its own
         # (the tile's cells are a ledger row's, lab-ledger.js labLedgerCells, #1268)
@@ -154,7 +155,7 @@ class PageFigures(unittest.TestCase):
         self.assertIn("labChgSigned(labChgWords(prev, last))", cells, "the ledger's signed figure is the same change, signed")
         self.assertNotIn("fmtNum(Math.abs(d)", tile + cells)
         self.assertIn("labChgWords(prev, q)", re.search(r"^function ltChange\(.*?^}", js["latest.js"], re.S | re.M).group())
-        self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-panel.js labChgAmt only")
+        self.assertEqual(sum(t.count("toFixed(Math.max(labDec") for t in js.values()), 1, "lab-ledger.js labChgAmt only")
 
     def test_a_unit_said_alike_on_the_page_and_the_server(self):
         """#1103: a unit as people write it, one rule in two places: util-app.js unitSaid (the pages) and units.said (what

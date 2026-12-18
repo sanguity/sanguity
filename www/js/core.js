@@ -456,3 +456,39 @@ const lcLabel = s => /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
 const TAB_ALIAS = {trends: ["labs", "chart"], heatmap: ["labs", "heatmap"]};
 const LABS_VIEWS = ["latest", "chart", "heatmap", "compare"];
 const tabAlias = (t, view) => TAB_ALIAS[t] || [t, LABS_VIEWS.includes(view) ? view : "chart"];
+/* (#1321, cold-load 2) what the first load uses of the tab scripts, moved here word for word: trends.js, trends-views.js, latest.js, costs.js */
+function latest(s) { return s.pts[s.pts.length - 1]; }
+// the name a lab is shown by: the user's (Settings > Names, or renamed where shown: rename.js), else Sanguity's (the
+// records' labNames, #1332), else the records' own (util-app.js labNameShown)
+const nice = n => labNameShown(n, CFG.labNicknames, DATA && DATA.labNames);
+const tvLabs = v => v.labs.filter(n => SERIES.some(s => !s.watch && s.name === n));   // the view's labs this profile has
+/* what Trends charts when nothing is chosen on this device: the default view's labs, else trends.defaultLabs */
+function startLabs() {
+  const v = CFG.trends.views.find(x => x.default), have = v ? tvLabs(v) : [];
+  return new Set(have.length ? have : CFG.trends.defaultLabs.filter(n => SERIES.some(s => s.name === n)));
+}
+let ltSeen = null;   // {seen: {import, at} | null, new: Set of import ids}; null till read, or not read
+async function ltSeenLoad() {
+  ltSeen = null;
+  try { const r = await api(`profiles/${PROFILE.id}/latest/seen`); if (r.ok) { const j = await r.json(); ltSeen = {seen: j.seen, new: new Set(j.new)}; } } catch (e) {}
+}
+/* three views (#1163): "summary", one plan or calendar year of its own (summaryState), the first; "claims", the chart
+   and the table; "paid", payments and bills (#278). Claims and Payments and bills follow the records bar's period
+   (#171, core.js; "All" is every claim on file), the bar hidden on the Summary (#1381, app.js periodBar). by: the chart's
+   bars, "month" or "year" ("": by year once the claims shown span more than four years); more: a view's More figures
+   open; drawn: the view last drawn ("" for the empty state) */
+const costState = {q: "", cat: "", deniedOnly: false, appealed: "", sort: "d", dir: -1, limit: 25, by: "", seen: null, view: "summary", more: false, drawn: ""};
+const sumOf = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
+const usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});   // with its cents, as usd (#543)
+const summaryState = {year: null};   // the year shown: its start ("2026-01-01"), else the one today is in
+/* the claims' totals by month ("2025-03") or year ("2025"), every one from the first to the last, in order: the
+   chart's bars and its table's rows (#60) */
+function costBuckets(rows, by = "month") {
+  const months = new Map(), yearly = by === "year", cut = yearly ? 4 : 7;
+  if (!rows.length) return months;
+  const first = rows.reduce((a, r) => r.d < a ? r.d : a, rows[0].d), last = rows.reduce((a, r) => r.d > a ? r.d : a, rows[0].d);
+  if (yearly) for (let y = +first.slice(0, 4); y <= +last.slice(0, 4); y++) months.set(String(y), {paid: 0, owe: 0, billed: 0, n: 0});
+  else for (let d = zdate(dayTs(first.slice(0, 7) + "-01")); d <= dayTs(last.slice(0, 7) + "-01"); d.setMonth(d.getMonth() + 1)) months.set(d.iso().slice(0, 7), {paid: 0, owe: 0, billed: 0, n: 0});
+  for (const r of rows) { const m = months.get(r.d.slice(0, cut)); if (m) { m.paid += r.paid || 0; m.owe += r.owe || 0; m.billed += r.billed || 0; m.n++; } }
+  return months;
+}

@@ -25,7 +25,7 @@ function ltAge(t) {
 }
 /* the change to each result at the latest time from the result before that time (#995), in its unit and to the places
    they're printed with, as a key lab's tile says it (overview.js ovPrev, util-app.js chgWords: "↑ 0.4", "↓ 12", "no
-   change") and as the lab panel works out its change (lab-panel.js labDec, labSure: never from a value given as "<5",
+   change") and as the lab panel works out its change (lab-ledger.js labDec, labSure: never from a value given as "<5",
    "not worked out"); "–" with no result before it in the period. Two at the latest time each have theirs, in the order
    they're said (#982's rule for the lab panel's First to latest: the change to each) */
 function ltChange(pts, last) {
@@ -45,13 +45,8 @@ function ltChange(pts, last) {
    phone, which may freeze or close it without a pagehide) sends the marker too, but the page keeps what it shows, so
    coming back to it they're still marked. Nothing is new before the first look; with the server out of reach
    (offline), nothing is marked. Marked "New" in Everything and the latest draw day */
-let ltSeen = null;   // {seen: {import, at} | null, new: Set of import ids}; null till read, or not read
 let ltLooked = false;   // Latest shown since the page loaded, or since it was last left
 let ltAway = false;   // a row's chart opened from Latest, not yet back
-async function ltSeenLoad() {
-  ltSeen = null;
-  try { const r = await api(`profiles/${PROFILE.id}/latest/seen`); if (r.ok) { const j = await r.json(); ltSeen = {seen: j.seen, new: new Set(j.new)}; } } catch (e) {}
-}
 const ltIsNew = p => !!ltSeen?.new.has(p.imp);
 const ltNewest = () => Math.max(0, ...Object.keys(DATA?.imports || {}).map(Number).filter(Number.isInteger));
 const ltShowing = () => state.tab === "labs" && !$("#view-labs").hidden && !$("#labsLatest").hidden;

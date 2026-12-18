@@ -423,7 +423,7 @@ def visit_workouts(rules, visits, seconds=MATCH_SECONDS):
 
 
 def rules_print(rules):
-    """A list of workout rules' fingerprint: the page's (www/js/health.js rulesPrint) is the same, so it can tell an
+    """A list of workout rules' fingerprint: the page's (www/js/health-data.js rulesPrint) is the same, so it can tell an
     answer of visit_workouts_kept is for the rules it has."""
     text = json.dumps([[r["match"], r["regex"], r["name"], r["minutes"]] for r in rules], separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()

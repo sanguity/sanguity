@@ -350,13 +350,13 @@ class Milestones(unittest.TestCase):
         self.assertEqual(got["robin"], got["kim"])
 
     def test_the_rules_fingerprint_is_the_pages(self):
-        """(#1468) The page uses an answer only for the rules it has (health.js rulesPrint): its fingerprint of them is
+        """(#1468) The page uses an answer only for the rules it has (health-data.js rulesPrint): its fingerprint of them is
         the server's, for any text, in a browser's JavaScript (node)."""
         node = shutil.which("node")
         if not node and not os.environ.get("CI"):
             self.skipTest("node isn't installed")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing
         self.assertTrue(node, "node is needed in CI")
-        with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "www", "js", "health-data.js"), encoding="utf-8") as f:   # (#1321: moved from health.js, owner OK 2026-12-18)
             js = f.read()
         code = "\n".join(js[js.index(f"function {fn}("):].split("\n}\n")[0] + "\n}" for fn in ("sha256Hex", "rulesPrint"))
         lists = [[], [{"match": "physical therapy", "regex": False, "name": "PT", "minutes": 45}],
@@ -470,8 +470,9 @@ class WorkoutRules(unittest.TestCase):
             t = time.monotonic()
             settings.rule_matches(rule, hostile)   # only its first TITLE_MAX characters are matched
             self.assertLess(time.monotonic() - t, 0.25, p)
-        with open(os.path.join(ROOT, "www", "js", "health.js"), encoding="utf-8") as f:   # the server matches them (#1468)
-            self.assertFalse("new RegExp(rule" in f.read(), "health.js runs a rule's pattern")
+        for name in ("health.js", "health-data.js"):   # the server matches them (#1468); #1321: hAsk moved to health-data.js, owner OK 2026-12-18
+            with open(os.path.join(ROOT, "www", "js", name), encoding="utf-8") as f:
+                self.assertFalse("new RegExp(rule" in f.read(), "health.js or health-data.js runs a rule's pattern")
 
     def test_alternatives_counted_as_written(self):
         """The page's JavaScript runs a rule as written: (\\w|a) is two ways there, though Python makes it one set

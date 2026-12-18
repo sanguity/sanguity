@@ -280,7 +280,7 @@ def check(tone, fail):
         print(f"{mode}: the tags' chips, ink on ground {min(contrast(k, b) for b, k in chips):.2f}:1 at least, every two "
               f"grounds {close[0]:.1f} apart at least, {min(delta(h, tok[t][i]) for c in chips for h in c for t in kind_colours):.1f} "
               f"at least from a kind's colour")
-    for f in ("health.js", "costs.js"):
+    for f in ("health.js", "health-data.js", "costs.js"):   # (#1321: health-data.js moved out of health.js, owner OK 2026-12-18)
         used = sorted(set(re.findall(r"--c-[a-z]+", read("www", "js", f))) - {"--c-lab"})
         if used:
             fail(f"{f} draws a measure in a kind's colour: {used}")
