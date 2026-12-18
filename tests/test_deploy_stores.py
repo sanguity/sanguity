@@ -6,7 +6,7 @@ Needs PyYAML, as deploy/stores.py does: check.yml's templates job runs this on t
 
   python3 tests/test_deploy_stores.py
 """
-import copy, importlib.util, os, shutil, tempfile, unittest
+import ast, collections, copy, importlib.util, os, re, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORES = os.path.join(ROOT, "deploy", "stores.py")
@@ -371,6 +371,149 @@ class CasaOS(Base):
         got = [p for p in self.s.check(tmp) if "services.app.x-casaos" in p]
         self.assertEqual(len(got), 1, got)
         self.assertIn("has no words in store.yaml (add variables: NEW_VAR)", got[0])
+
+
+def read(root, file):
+    with open(os.path.join(root, *file.split("/")), encoding="utf-8", newline="") as f:
+        return f.read()
+
+
+def without_service_blocks(text):
+    """The CasaOS file without its services' own x-casaos blocks (from "    x-casaos:" to its last line indented more)."""
+    out, inside = [], False
+    for line in text.splitlines(keepends=True):
+        if line == "    x-casaos:\n":
+            inside = True
+            continue
+        if inside and re.match(r" {5,}\S", line):
+            continue
+        inside = False
+        out.append(line)
+    return "".join(out)
+
+
+class Whole(Base):
+    """The repo's own files say what store.yaml says; a hand edit to any field fails, naming its file and field;
+    writing puts every file back byte for byte, and a second write changes nothing."""
+
+    def test_the_repos_own_pass_and_writing_changes_nothing(self):
+        self.assertEqual(self.s.check(ROOT), [])
+        self.assertEqual(self.s.write(self.tree()), ([], []))
+
+    def test_a_hand_edit_to_each_field_fails_naming_it(self):
+        tmp = self.tree()
+        fs = self.s.fields(self.s.load(tmp), tmp)
+        self.assertEqual(len(fs), 66)
+        self.assertEqual(collections.Counter(f.file for f in fs), {
+            TRUENAS + "app.yaml": 9, TRUENAS + "item.yaml": 4, TRUENAS + "README.md": 1, TRUENAS + "questions.yaml": 10,
+            UNRAID: 23, CASAOS: 19})
+        self.assertEqual(len({(f.file, f.name) for f in fs}), 66, "each field's name is its own")
+        for f in fs:
+            with self.subTest(file=f.file, field=f.name):
+                old = read(tmp, f.file)
+                self.edit(tmp, f.file, lambda t: self.s.put(t, f.where, ["x"] if isinstance(f.value, list) else "x"))
+                self.assertNotEqual(read(tmp, f.file), old)
+                got = self.s.check(tmp)
+                self.edit(tmp, f.file, lambda t: old)
+                self.assertEqual(len(got), 1, got)
+                self.assertTrue(got[0].startswith(f"{f.file}: {f.name} isn't store.yaml's "), got[0])
+        self.assertEqual(self.s.check(tmp), [])
+
+    def test_writing_puts_every_file_back_byte_for_byte(self):
+        tmp = self.tree()
+        for f in self.s.fields(self.s.load(tmp), tmp):
+            self.edit(tmp, f.file, lambda t: self.s.put(t, f.where, ["x"] if isinstance(f.value, list) else "x"))
+        self.assertEqual(len(self.s.check(tmp)), 66)
+        changed, left = self.s.write(tmp)
+        self.assertEqual((sorted(changed), left), (sorted(self.s.FILES), []))
+        for file in self.s.FILES:
+            self.assertEqual(read(tmp, file), read(ROOT, file), file)
+        self.assertEqual(self.s.write(tmp), ([], []), "a second write changes nothing")
+
+    def test_a_service_without_its_block_gets_it_back(self):
+        tmp = self.tree()
+        self.edit(tmp, CASAOS, without_service_blocks)
+        self.assertEqual(read(tmp, CASAOS).count("x-casaos:"), 1, "only the app's own is left")
+        got = self.s.check(tmp)
+        self.assertEqual(sorted(p.split(" ")[1] for p in got), sorted(f"services.{s}.x-casaos" for s in ("setup", "app", "web", "receiver")))
+        self.assertEqual(self.s.write(tmp), ([CASAOS], []))
+        self.assertEqual(read(tmp, CASAOS), read(ROOT, CASAOS))
+
+    def test_a_change_to_store_yaml_names_every_file_it_reaches(self):
+        tmp = self.tree()
+        self.edit(tmp, "deploy/store.yaml", lambda t: self.s.yaml_put(t, ["tagline"], "Another line (fictional)"))
+        got = self.s.check(tmp)
+        self.assertEqual(len(got), 5, got)
+        named = ("deploy/truenas/sanguity/app.yaml: description ", "deploy/truenas/sanguity/README.md: ",
+                 "deploy/unraid/sanguity.xml: Overview ", "deploy/casaos/Sanguity/docker-compose.yml: x-casaos.tagline.en_US ",
+                 "README.md: its first bold line ")
+        self.assertEqual(sorted(next((n for n in named if p.startswith(n)), p) for p in got), sorted(named))
+
+    def test_readme_opens_with_the_tagline(self):
+        tmp = self.tree()
+        self.edit(tmp, "README.md", lambda t: t.replace("**" + TAGLINE + ".**", "**Something else.**", 1))
+        got = self.s.check(tmp)
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith("README.md: "), got)
+        readme = read(tmp, "README.md")
+        self.assertEqual(self.s.write(tmp), ([], got), "it says so, and writes nothing")
+        self.assertEqual(read(tmp, "README.md"), readme)
+
+    def test_a_file_that_doesnt_parse_is_named_and_left_alone(self):
+        tmp = self.tree()
+        self.edit(tmp, CASAOS, lambda t: t + "services: [\n")
+        broken = read(tmp, CASAOS)
+        got = self.s.check(tmp)
+        self.assertEqual(len(got), 1, got)
+        self.assertTrue(got[0].startswith(f"{CASAOS} doesn't parse: "), got)
+        self.assertIn("line ", got[0])
+        self.assertEqual(self.s.write(tmp), ([], got))
+        self.assertEqual(read(tmp, CASAOS), broken)
+
+    def test_it_reaches_nothing_outside(self):
+        """Nothing leaves the repo: stores.py imports only these (no network module), and nothing at run time."""
+        with open(STORES, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        imported = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported |= {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                imported.add(node.module)
+        self.assertLessEqual(imported, {"argparse", "collections", "os", "re", "string", "sys", "textwrap",
+                                        "xml.etree.ElementTree", "xml.sax.saxutils", "yaml"})
+        self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in ("__import__", "importlib", "eval", "exec")])
+
+
+class CommandLine(Base):
+    def run_it(self, tmp, *args):
+        p = subprocess.run([sys.executable, "-I", os.path.join(tmp, "deploy", "stores.py"), *args], capture_output=True,
+                           text=True, timeout=120)
+        return p.returncode, p.stdout.splitlines()
+
+    def test_check_and_write(self):
+        tmp = self.tree()
+        code, lines = self.run_it(tmp, "--check")
+        self.assertEqual((code, lines[-1:]), (0, ["66 fields from deploy/store.yaml, 0 not as it says"]), lines)
+        item = TRUENAS + "item.yaml"
+        self.edit(tmp, item, lambda t: self.s.put(t, ("dump", "tags"), ["x"]))
+        code, lines = self.run_it(tmp, "--check")
+        self.assertEqual(code, 1, lines)
+        self.assertTrue([l for l in lines if l.startswith(f"FAIL   {item}: tags")], lines)
+        self.assertEqual(lines[-1], "66 fields from deploy/store.yaml, 1 not as it says")
+        code, lines = self.run_it(tmp)
+        self.assertEqual(code, 0, lines)
+        self.assertIn(f"wrote {item}", lines)
+        self.assertEqual(read(tmp, item), read(ROOT, item))
+        self.assertEqual(self.run_it(tmp, "--check")[0], 0)
+
+        self.edit(tmp, "deploy/store.yaml", lambda t: self.s.yaml_put(t, ["tagline"], "a <b>"))
+        before = {f: (os.stat(os.path.join(tmp, f)).st_mtime_ns, read(tmp, f)) for f in self.s.FILES}
+        code, lines = self.run_it(tmp)
+        self.assertEqual(code, 1, lines)
+        self.assertTrue([l for l in lines if l.startswith("FAIL   deploy/store.yaml: tagline isn't plain text")], lines)
+        self.assertFalse([l for l in lines if l.startswith("wrote")], lines)
+        self.assertEqual({f: (os.stat(os.path.join(tmp, f)).st_mtime_ns, read(tmp, f)) for f in self.s.FILES}, before)
 
 
 if __name__ == "__main__":
