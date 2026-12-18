@@ -276,7 +276,7 @@ async function prepSend(method, path, body, msg, pid = PREP_AT.pid()) {
 /* a change from the section, drawn again where the drawer still shows it (o: prepDraw's focus and words; o.focus a
    function of the reply too). Refused: by its field (msg), or, for an item gone since this page read it (404: removed
    by someone, or on another page), the section read again and drawn with the server's words; a page older than the item
-   (409, #1563) says so with Load it again (o.again). o.form: the form it's sent from; o.draw false: nothing drawn;
+   (409, #1563) says so with Load it again (o.again), or is read again and drawn, focus on o.reread (a selector). o.form: the form it's sent from; o.draw false: nothing drawn;
    o.pid: the profile it's for (else the one shown now). Answered with another profile shown: said by the host (away). */
 async function prepChange(sect, u, msg, method, path, body, o = {}) {
   const pid = o.pid ?? PREP_AT.pid(), at = PREP_AT.now(), here = () => at === PREP_AT.now() && sect.isConnected;
@@ -292,6 +292,11 @@ async function prepChange(sect, u, msg, method, path, body, o = {}) {
     await prepRead().catch(() => null);
     if (here()) { if (o.form) PREP_AT.drawerForget(o.form);   // (gone: nothing left to save it to)
       paint({say: j.said, bad: true, focus: "head", keep: o.keep}); }   // (what was focused is gone: the section's heading, its words under it)
+    return null;
+  }
+  if (j.refused === 409 && o.reread) {   // (visit-prep 7b) taken meanwhile: read again and drawn, its choice no longer offered
+    await prepRead().catch(() => null);
+    if (here()) paint({say: j.said, bad: true, focus: o.reread});
     return null;
   }
   if (j.refused === 409 && o.again) { prepStale(msg, j.said, o.again); return null; }
@@ -723,7 +728,7 @@ function prepMissingDraw(sect, id, o = {}) {
     el("span", {class: "prep-who", text: i.private ? "Only me" : `Shared · ${i.by}`})));
   const btns = el("div", {class: "btns prep-adds"},
     el("button", {class: "btn", type: "button", "data-prep-keep": "", text: "Keep as it is",
-      onclick: () => closeDrawer({after: shut => { if (shut) announce("Kept as it is."); }})}),   // (owner, 2026-12-18: nothing sent, the row stays till its day)
+      onclick: () => { if (!sect.dataset.moving) closeDrawer({after: shut => { if (shut) announce("Kept as it is."); }}); }}),   // (held while a move or removal is on its way: its outcome said)   // (owner, 2026-12-18: nothing sent, the row stays till its day)
     ...present(editor ? el("button", {class: "btn danger needs-server", type: "button", "data-prep-drop": "", text: "Remove",
       onclick: () => PREP_AT.guard(() => prepDrop(sect, p, msg))}) : null));
   sect.replaceChildren(drawerSect(PREP_MISSING, prepCounts(items) || null), el("p", {class: "hint", text: PREP_MISSING_WHY}),
@@ -731,9 +736,15 @@ function prepMissingDraw(sect, id, o = {}) {
     ...present(editor ? prepMovePart(sect, p, msg) : null), btns,
     ...present(editor ? null : el("p", {class: "hint", text: PREP_MISSING_VIEWER})), msg);
   if (o.focus === "head") head();
-  else if (o.focus) sect.querySelector(o.focus)?.focus();
+  else if (o.focus) { const x = sect.querySelector(o.focus); if (x) x.focus(); else head(); }
   if (o.say) sayIn(msg, o.say, !!o.bad);
   return msg;
+}
+/* one send at a time (as slices 4-7): Move, Keep as it is and Remove held while a move or removal is on its way
+   (aria-disabled, focus kept on them; each press then does nothing), so its outcome is always drawn and said */
+function prepHold(sect, on) {
+  if (on) sect.dataset.moving = "1"; else delete sect.dataset.moving;
+  for (const b of sect.querySelectorAll("[data-prep-move], [data-prep-keep], [data-prep-drop]")) on ? b.setAttribute("aria-disabled", "true") : b.removeAttribute("aria-disabled");
 }
 /* Move to another appointment: a select of those to come with no visit prep of their own (prepMoveTo; outside any
    form: choosing isn't typing, the drawer's guard counts none), its Move button; with none, why */
@@ -751,18 +762,19 @@ async function prepMove(sect, p, sel, msg) {
   if (!sel.value) { sayIn(msg, "Choose an appointment first.", true); sel.focus(); return; }
   if (sect.dataset.moving) return;
   const pid = PREP_AT.pid(), at = PREP_AT.now(), ident = sel.value, paint = x => prepMissingDraw(sect, p.id, x);
-  sect.dataset.moving = "1";
+  prepHold(sect, true);
   try {
-    const j = await prepChange(sect, null, msg, "PUT", `/${p.id}`, {appt_ident: ident}, {draw: false, paint, pid});
+    const j = await prepChange(sect, null, msg, "PUT", `/${p.id}`, {appt_ident: ident}, {draw: false, paint, pid, reread: "[data-prep-move-to]"});
     if (!j || PREP_AT.pid() !== pid || at !== PREP_AT.now() || !sect.isConnected) return;
     const u = upFrom(zToday()).find(x => prepIdent(x) === ident);
     if (u) { openUpcoming(u); announce(prepMoved(u)); }
     else paint({focus: "head", say: prepMoved(j.preps?.find(x => x.id === p.id)?.appt || {})});   // (the page's records changed meanwhile)
-  } finally { delete sect.dataset.moving; }
+  } finally { prepHold(sect, false); }
 }
 /* DELETE …/prep/{id}, asked first (no Undo: a prep can't be put back, owner 2026-12-18); the drawer closed once it's
-   gone. Opened from its row, focus goes to the row now in its place in Up next (else Prepare a visit summary): its own
-   row is gone, and a page laid out again as the drawer undocks would otherwise send it to whatever is in sight */
+   gone. Opened from its row, focus goes to the row now in its place in Up next (else Prepare a visit summary), scrolled
+   into sight: its own row is gone, and a page laid out again as the drawer undocks would otherwise send it to whatever
+   is in sight elsewhere */
 async function prepDrop(sect, p, msg) {
   if (sect.dataset.moving) return;
   if (!await ask({title: "Remove this visit prep?", message: PREP_DROP_SAYS, action: "Remove", danger: true})) return;
@@ -770,15 +782,16 @@ async function prepDrop(sect, p, msg) {
   if (sect.dataset.moving || !sect.isConnected) return;   // (pressed twice, both asked: sent once)
   const from = drawerBack(), rows = () => [...document.querySelectorAll("#ovUpcoming > .up-row, #ovUpEmpty > .up-row")];
   const place = from?.matches?.(`.up-missing[data-missing="${p.id}"]`) ? rows().indexOf(from) : -1;
-  sect.dataset.moving = "1";
+  prepHold(sect, true);
   try {
     const j = await prepChange(sect, null, msg, "DELETE", `/${p.id}`, null, {draw: false, paint, pid});
     if (!j || PREP_AT.pid() !== pid || at !== PREP_AT.now() || !sect.isConnected) return;
     closeDrawer({force: true});   // (nothing typed in it: the view has no form)
     if (place >= 0 && !document.activeElement?.closest?.("#ovUpcoming, #ovUpEmpty")) {
       const r = rows();
-      (r[Math.min(place, r.length - 1)] || document.querySelector("#ovUpcoming > a.btn, #ovUpEmpty > a.btn"))?.focus({preventScroll: true});
+      const x = r[Math.min(place, r.length - 1)] || document.querySelector("#ovUpcoming > a.btn, #ovUpEmpty > a.btn");
+      if (x) { x.focus({preventScroll: true}); x.scrollIntoView({block: "center"}); }   // (drawer.js's rule: focus only where it's seen, so shown)
     }
     announce("Visit prep removed.");
-  } finally { delete sect.dataset.moving; }
+  } finally { prepHold(sect, false); }
 }

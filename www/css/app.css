@@ -3844,6 +3844,7 @@ main>.filters{padding:0;margin:0 0 var(--sp-4);border:0;background:none}
 .prep-missing .prep-move{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0}
 .prep-missing .prep-move>label{flex:1 1 100%;margin:0}
 .prep-missing .prep-move select{flex:1 1 12em;min-width:0;max-width:100%}
+.prep-missing .btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}   /* held while a move or removal is on its way */
 @media (max-width:640px),(pointer:coarse){ .prep-after .prep-ticks label{min-height:44px} #ovUpEmpty>.up-row{min-height:44px} .prep-missing .prep-move select{min-height:44px} }
 /* Problems: each name with the record's status in a pill beside it, "Since" and who recorded it under, no rules */
 #ovProblems .prob-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;border-bottom:0;padding:var(--sp-1) 0;row-gap:2px}
