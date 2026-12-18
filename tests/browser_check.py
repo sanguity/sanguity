@@ -2784,7 +2784,7 @@ def profile_page_check(browser, base, cookies, check):
           "Settings keeps You and Install", ok and got["menu"] == ["Household", "|", "My records' profile", "Emergency card", "Sources", "|", "switch", "switch", "|", "New profile"]
           and got["page"] == ["/sharing.html?profile=1", "about", "About this person", "My records' profile: About this person · Sanguity"]
           and got["parts"] == ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs",
-                               "Dashboard", "Labs and ranges", "Document tags", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]
+                               "Dashboard", "Labs and ranges", "Document tags", "Document rules", "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]   # (#1402: Document rules, owner OK 2026-12-18)
           and got["settings"] == ["You", "Install"], [got, errs])
     check("…Settings' This person addresses (#about, #dashboard, #labs, #insurance, #milestones, #profile, #activity, a part's) and the Sharing "
           "page's open each group there, the profile kept", ok and all(got[p] is True for p in got if ".html" in p), {p: v for p, v in got.items() if ".html" in p})
@@ -14295,6 +14295,116 @@ def doc_tags_1401_check(check, browser, base, cookies):
     return errs
 
 
+DR1402_HINT = ("When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From. Rules run on "
+               "each document as it's added and again once its text is read, in this order: the first rule that sets a Kind or From wins. "
+               "What someone set by hand is never changed by a rule.")
+# the card's rules as drawn: [its heading, what it does, its "Off: …" line or None, its buttons' words]
+DR1402_ROWS = """[...document.querySelectorAll('#docrulesBody [data-docrule]')].map(r => [r.querySelector('h3').textContent,
+    r.querySelector('.dr-does').textContent, r.querySelector('.dr-off')?.textContent ?? null, [...r.querySelectorAll('button')].map(b => b.textContent)])"""
+# what a 320 px page has under 44 px among the card's controls (a field's, a button's, a checkbox's label)
+DR1402_SMALL = """() => [...document.querySelectorAll('#docrules :is(button, select, input:not([type=checkbox]), label.check)')].filter(x => x.checkVisibility())
+    .map(x => [x.id || x.textContent.trim().slice(0, 30), Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44)"""
+
+
+def doc_rules_1402_check(check, browser, base, cookies):
+    """(documents 4, #1402) The Profile page's Document rules, as the owner whose cookies are given, on a new profile of
+    their own (deleted after) with three fictional PDFs added, a tag "Insurance (fictional)" and a rule made through the
+    API (the phrase "Example Health Plan (fictional)": the tag, Kind Insurance). A viewer of the profile (vera1402) sees
+    "No rules yet." first, then the rule, its heading and what it does in words, without a control; axe light and dark at
+    1400 and 412 px, and it fits 320 and 412 px. Returns script errors."""
+    errs, name, held1402 = [], "Dee 1402 (fictional)", {}
+    viewer, sdb, c2 = None, None, None
+    vname, vpw = "vera1402", "viewer of the rules check 1402"
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    docs1401_console(page, errs)
+    js = page.evaluate
+    phrase, tag = "Example Health Plan (fictional)", "Insurance (fictional)"
+    titles = ["plan letter 1402", "dentist note 1402", "crown note 1402"]
+    card = "/sharing.html?profile={pid}#docrules"
+
+    def open_card(pg, has_rule=True):
+        pg.goto("about:blank")   # (the same address again, with its #docrules, would only scroll: loaded anew)
+        pg.goto(base + card.format(pid=pid))
+        pg.wait_for_selector(".set-nav-list a[data-group=docrules][aria-current=page]", timeout=20000)
+        pg.wait_for_function("!document.getElementById('docrules').hidden && !document.getElementById('docrules').inert && "
+                             + ("!!document.querySelector('#docrulesBody [data-docrule]')" if has_rule else "!!document.getElementById('docrulesBody').firstChild"),
+                             timeout=15000)
+    try:
+        pid = docs1401_profile(page, base, name, titles, held1402)
+        docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
+        tid = js(f"api('profiles/{pid}/doc-tags', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(tag)}, colour: 2}})}}).then(r => r.json()).then(j => j.tag.id)")
+
+        # ---- a viewer of the profile: "No rules yet.", then the rule made through the API, in words, without a control
+        from server import db as dbm, security
+        sdb = dbm.connect()
+        viewer = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (vname, security.hash_password(vpw))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'viewer')", (viewer, pid))
+        sdb.commit()
+        c2 = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+        p2 = c2.new_page()
+        docs1401_console(p2, errs)
+        p2.goto(base + "/login.html")
+        p2.evaluate("sessionStorage.clear()")
+        p2.fill("#u", vname)
+        p2.fill("#p", vpw)
+        p2.click("#b")
+        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        open_card(p2, has_rule=False)
+        none = p2.evaluate("""[document.getElementById('groupTitle').textContent, document.getElementById('docrulesHd').textContent,
+            document.querySelector('#docrules > .hint').textContent.replace(/\\s+/g, ' ').trim(), document.getElementById('docrulesBody').textContent]""")
+        made = js(f"""api('profiles/{pid}/doc-rules', {{method: 'POST', body: JSON.stringify({{match: 'phrase', field: 'either', words: {json.dumps(phrase)},
+            tags: [{tid}], kind: 'insurance'}})}}).then(async r => [r.status, (await r.json()).rules.map(x => x.id)])""")
+        rid = made[1][0]
+        open_card(p2)
+        ro = p2.evaluate(f"""[{DR1402_ROWS}, document.querySelectorAll('#docrulesBody :is(button, input, select, textarea, form)').length,
+            document.getElementById('dr{rid}')?.textContent]""")
+        check("Documents 4 (#1402), Document rules on the Profile page, for a viewer: the group titled “Document rules” with its hint; “No rules yet.” "
+              "at first; the rule made through the API then listed, “When the text or file name has “Example Health Plan (fictional)””, “Adds the tag "
+              "Insurance (fictional) and sets Kind to Insurance.”, with no button, field or form",
+              none == ["Document rules", "Document rules", DR1402_HINT, "No rules yet."] and made[0] == 201
+              and ro == [[[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, []]], 0,
+                         f"When the text or file name has “{phrase}”"], [none, made, ro])
+        found = []
+        for w in (1400, 412):
+            p2.set_viewport_size({"width": w, "height": 900})
+            for theme in ("light", "dark"):
+                p2.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+                p2.wait_for_timeout(250)
+                found += axe_check(p2, f"Document rules, a viewer's, {w} px, {theme}")[0]
+        p2.evaluate("delete document.documentElement.dataset.theme")
+        for w in (320, 412):
+            p2.set_viewport_size({"width": w, "height": 900})
+            p2.wait_for_timeout(300)
+            found += phone_fits(p2, f"Document rules, a viewer's, {w} px")
+        p2.set_viewport_size({"width": 1400, "height": 900})
+        check("…axe finds nothing serious in a viewer's Document rules, light and dark, at 1400 and 412 px; it fits 320 and 412 px (documents 4, #1402)",
+              not found, found)
+    except Exception as e:
+        check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
+    finally:
+        if c2 is not None:
+            c2.close()
+        if viewer is not None and sdb is not None:
+            try:
+                for t in ("sessions", "settings", "memberships"):
+                    sdb.execute(f"DELETE FROM {t} WHERE user_id=?", (viewer,))
+                sdb.execute("DELETE FROM users WHERE id=?", (viewer,))
+                sdb.commit()
+            except Exception as e:
+                print(f"  doc_rules_1402_check: couldn't remove the viewer's account: {e}")
+        if sdb is not None:
+            sdb.close()
+        if held1402.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
+            try:
+                docs1401_gone(page, base, held1402["pid"], name)
+            except Exception as e:
+                check("…(documents 4, #1402) its profile deleted", False, stopped(e))
+        ctx.close()
+    return errs
+
+
 DOC_LINKS_ROWS = "[...document.querySelectorAll('#docLinks li')].map(li => [li.querySelector('.link-open, .link-t').textContent, [...li.querySelectorAll('.link-from, .link-here, .link-gone')].map(s => s.textContent), !!li.querySelector('.link-un')])"
 
 
@@ -16978,7 +17088,7 @@ def main():
             groups = strict.evaluate("[...document.querySelectorAll('#setNav .set-nav-part, #setNav a')].map(x => (x.matches('.set-nav-part') ? '§' : '') + x.textContent)")
             check("under the CSP: the profile's page's scripts run (#1166; the Sharing page's before), with a sidebar of its groups in three parts, "
                   "About, Dashboard and labs, and Sharing (New profile is the profile menu's)", groups ==
-                  ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges", "Document tags",
+                  ["§About", "About this person", "Insurance cards", "Emergency card", "Milestones", "Rename or delete", "§Dashboard and labs", "Dashboard", "Labs and ranges", "Document tags", "Document rules",
                    "§Sharing", "People", "Share links", "Calendar feed", "Visit summary", "Export everything", "Activity"]   # (the emergency card, #1126)
                   and strict.evaluate("!document.querySelector('#newProfile, #profNew')"), groups)
             check("no card of the profile's page shows a stray “null”", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
@@ -37779,6 +37889,9 @@ def main():
             check("…and no script fails in the bulk bar and the zip (documents 3, #1401)", not errs1401b, errs1401b)
             errs1401c = doc_tags_1401_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Document tags and the Timeline's tag filter (documents 3, #1401)", not errs1401c, errs1401c)
+            # ---- (documents 4, #1402) Document rules on the Profile page, a document's Set by a rule, the Inbox's suggestions
+            errs1402 = doc_rules_1402_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402)", not errs1402, errs1402)
             # ---- (documents 3b, #1766) a document's drawer: Linked records, the record picker, a viewer's view
             errs1766 = doc_links_drawer_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a document's Linked records (documents 3b, #1766)", not errs1766, errs1766)
@@ -42269,7 +42382,7 @@ def main():
             groups = zb.evaluate("[...document.querySelectorAll('#setNav a')].map(a => a.textContent)")
             check("a viewer's profile page (#1166: the Sharing page before): its About and Dashboard and labs but no Rename or delete, then People, Calendar feed "
                   "and Visit summary only (#402: no Profile group holding only New profile; #1126: the emergency card)",
-                  groups == ["About this person", "Insurance cards", "Emergency card", "Milestones", "Dashboard", "Labs and ranges", "Document tags", "People", "Calendar feed", "Visit summary"], groups)
+                  groups == ["About this person", "Insurance cards", "Emergency card", "Milestones", "Dashboard", "Labs and ranges", "Document tags", "Document rules", "People", "Calendar feed", "Visit summary"], groups)   # (#1402: Document rules, read-only for a viewer, owner OK 2026-12-18)
             zb.click("#setNav a[data-group=people]")
             people = zb.inner_text("#people")
             check("…who has access and as what, with Leave for themselves and no role menus, Remove or Share",
@@ -42555,7 +42668,7 @@ def main():
                                                  "Outside connections", "About"] if r == "admin" else []},   # (#1114: Lab name matches, the profile's card; #1153)
                            "install": None if r == "admin" else [403] * 6,   # (the admin's: refused too here, till they have a second factor, #75)
                            "profile parts": {"About": ["About this person", "Insurance cards", "Emergency card", "Milestones"] + (["Rename or delete"] if r in ("admin", "owner") else []),
-                                             "Dashboard and labs": ["Dashboard", "Labs and ranges", "Document tags"], "Sharing": share1166.get(r, share1166["admin"])}}
+                                             "Dashboard and labs": ["Dashboard", "Labs and ranges", "Document tags", "Document rules"], "Sharing": share1166.get(r, share1166["admin"])}}   # (#1402: owner OK 2026-12-18)
                        for r in ("admin", "owner", "editor", "viewer")}
             check("one Settings page (#991): for an admin, an owner, an editor and a viewer, the profile menu has the profile's own page (#1166), its Emergency card, Sources and New profile, your "
                   "menu Settings, Getting started, the theme and Log out (no Account, Display, Admin, About this person or Edit tabs…); Settings "

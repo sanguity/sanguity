@@ -108,6 +108,9 @@ const SG_PAGES = {
         "mapping server install admin"]]},   // Names on Dashboard before #402; matches #1097, with Install's for every profile (#1114)
     // (#1401, documents 3) the profile's tags for its documents (doc-tags.js)
     {id: "doctags", title: "Document tags", icon: "tags", part: "Dashboard and labs", who: "profile", has: ["doctags"], words: "documents tag tags label colour color rename delete insurance dental"},
+    // (#1402, documents 4) the profile's rules for filing its documents (doc-rules.js)
+    {id: "docrules", title: "Document rules", icon: "list-filter", part: "Dashboard and labs", who: "profile", has: ["docrules"],
+     words: "documents rule rules filing file automatic when text file name words phrase any all add tags kind from look in has apply existing move up down edit new delete on off"},
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
      words: "share who has access invite account owner editor viewer role leave profile",
      finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],

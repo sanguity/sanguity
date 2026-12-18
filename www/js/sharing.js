@@ -80,6 +80,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     shown: g => {
       if (told && g !== toldOn) { if (said.textContent === told) sayIn(said, ""); told = null; }
       if (g.id === "activity") drawActivity(); if (g.id === "emergency") drawEmergency(P);   // fresh each time it's opened (the card: #1126, emergency.js)
+      if (g.id === "docrules" && P && !$("#docrules").hasAttribute("data-dirty")) drawDocRules(P);   // fresh tags and rules each time it's opened, never over typed words (#1402)
     },
     label: g => { const w = whoOf(g); return g.title + (w ? " · " + w[0] : ""); },
     intro, found,
@@ -112,7 +113,7 @@ let shrFill = null;   // the profile, else the page's note: after a profile is d
     if (!has) {
       P = LINKS_OF = PID = null;
       SgNav.profiles([]);
-      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "doctags", "profileCard"]) $("#" + id).hidden = true;
+      for (const id of ["calendar", "summaryIntro", "build", "preview", "sumTicked", "about", "targets", "insurance", "labmatches", "doctags", "docrules", "profileCard"]) $("#" + id).hidden = true;
       $("#sections").replaceChildren();   // (the profile's settings: none to show)
       if (started) nav.hide(true);   // no group to show (#402: New profile was one), nor in the title (#523)
       // #523: and the address names no profile (the last one left, it kept ?profile=1)
