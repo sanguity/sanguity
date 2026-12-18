@@ -305,9 +305,15 @@ class Checker(unittest.TestCase):
         began = time.monotonic()
         p = subprocess.run(cmd, cwd=tempfile.mkdtemp(dir=TMP), env=env, capture_output=True, text=True, timeout=600)
         sys.stderr.write(f"{p.stdout}{p.stderr}(the checker took {time.monotonic() - began:.1f} s)\n")   # its report, in CI's log
+        # the secrets the receiver was started with, the vectors' own: printed by none of it (the checker quotes the
+        # receiver's log when it can't start it, and the dump's values where they differ); named by the checker's letter
+        with open(VECTORS, encoding="utf-8") as f:
+            secrets = list(dict.fromkeys(case["secret"] for case in json.load(f)["cases"]))
+        self.assertTrue(secrets)
+        self.assertEqual([chr(ord("A") + i) for i, s in enumerate(secrets) if s in p.stdout + p.stderr], [],
+                         "a secret the receiver was given, printed")
         self.assertEqual(p.returncode, 0, (p.stdout + p.stderr)[-6000:])
         self.assertIn(RESULT, p.stdout)
-        self.assertNotIn(SECRET, p.stdout + p.stderr)
 
 if __name__ == "__main__":
     unittest.main()
