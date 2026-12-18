@@ -109,6 +109,7 @@ function ovToday() {
    is, who and where, then when, in ink (not a flag's colour: an ordinary visit). "Scheduled at" under the title only
    where a row shown doesn't name its place; and how many questions are left to ask, where it has a visit prep (prep.js) */
 function ovUpcoming() {
+  prepLoad();   // the questions left to ask on each row, once read, and the after rows (prep.js, #1668): read with no appointment to come too
   const up = upFrom(zToday());
   if (!up.length) return null;
   const FEW = 4, at = up.slice(0, FEW).some(u => !u.where) ? listOf(up.map(u => u.where)) : "";   // (said on every row: not again)
@@ -120,7 +121,6 @@ function ovUpcoming() {
     el("span", {class: "r"}, ...keepDates(`${capFirst(inDays(upDay(u)))} · ${upWhen(u)}`)), prepAskTag(u))); });
   if (up.length > FEW) uc.append(el("p", {class: "hint mt-2", text: `${up.length - FEW} more scheduled through ${fmtD(dayTs(upDay(up.at(-1))))}`}));
   uc.append(el("a", {class: "btn mt-3", href: summaryHref()}, "Prepare a visit summary ", icon("arrow-right")));
-  prepLoad();   // the questions left to ask on each row, once read (prep.js, #1668)
   return uc;
 }
 /* an upcoming appointment's details, in the drawer (drawer.js) */
@@ -598,7 +598,7 @@ function renderOverview() {
   // page's order is the screen's: the labs, Up next, the doses, the record (ovOrder)
   const doses = ovToday(), up = ovUpcoming(), fu = fuCard();
   const today = doses ? el("div", {class: "ov-side ov-side-top"}, doses) : null;
-  const next = el("div", {class: "ov-side ov-side-next"}, up || ovEmpty("Up next", "Upcoming appointments appear here, from the records or typed in."));
+  const next = el("div", {class: "ov-side ov-side-next"}, up || ovEmpty("Up next", "Upcoming appointments appear here, from the records or typed in.", "ovUpEmpty"));
   const main = el("div", {class: "ov-main"}, ...(noLabs ? [el("div", {class: "card ov-card"}, ovHead("Key labs"), emptyState("Key lab results appear here, each with its latest value and whether it's outside its reference range.",
     canEdit() ? {href: `sources.html?profile=${PROFILE.id}#manual`, text: "Add lab results"} : null, {cls: ""}))] : [...ovFeatured(), ...ovKeyLabs(lastDraw)]), ...present(...ovReadings()));
   const record = el("div", {class: "ov-side ov-side-rec"}, ...present(fu), ...ovRecord());
@@ -606,6 +606,7 @@ function renderOverview() {
   $("#pageTools").replaceChildren(...(noLabs ? [] : [ovPeriodSeg(lastDraw)]));   // the page's period, in its top bar
   box.append(...ovStart(), el("div", {class: "ov-grid", id: "ovGrid"}, ...present(today, main, next, record)));
   ovOrder();
+  if (typeof prepAfterRows === "function") prepAfterRows();   // (#1668, visit-prep 7) Up next's after rows, from the prep kept
 }
 // today's doses first in the page on a phone (#440), after Up next wider, so the order read by a keyboard or a screen
 // reader is the order drawn (WCAG 1.3.2, 2.4.3); moved again when the width crosses a phone's, focus in it kept there
