@@ -44,7 +44,10 @@ setting, which doesn't move the revision, nor does an answer (nothing in the rec
 putting the records together again (records.assemble).
 
 Each section lists at most LISTED items (results, payments and visits LISTED each, so none pushes another off); its
-count is of them all (crossmatch lists its own pairs up to its LISTED).
+count is of them all (crossmatch lists its own pairs up to its LISTED). Visit pairs, too, are counted as found, and at
+most PAIRS_MOST (5,000) are found: the visit pairs not answered "not the same", so past it the count stops at 5,000.
+They're found first come, first served, each (kind, title) in the order the records first list it, so a file of
+thousands of copies of one appointment can hold other pairs back until its pairs are answered or its import undone.
 Each item's ref is a keyed hash (security.pepper_mac) of what identifies it, so it names the item across reads
 without saying what it is (lookmarks.ref: an answer to a record's date is found by the same hash).
 """
@@ -109,7 +112,7 @@ def same_payments(data, said):
 # ---------------------------------------------------------------- possibly the same visit (needs-a-look 3)
 
 VISITS = ("visit", "stay", "procedure", "imaging")   # the kinds one appointment arrives as (design §5.2, item 5)
-PAIRS_MOST = 5000   # visit pairs found at most, and counted: two files of thousands of copies of one appointment can't fill memory
+PAIRS_MOST = 5000   # visit pairs found at most, and counted (the module's docstring): copies of one appointment can't fill memory
 
 
 def _start(t):
@@ -159,7 +162,7 @@ def same_visits(data, said=frozenset()):
     one item per pair, oldest first: [{"ref", "kind": "visit", "k", "title", "t", "a": {"event", "label"}, "b": {"event",
     "label"}}], a the older import's record (Merge… opens it). said: the pairs answered "not the same" (lookmarks.said's
     targets), left out. One pass over the events, grouped by (kind, title as labmap.same_name reads it:
-    labmap.name_key), each group by the minute it starts; at most PAIRS_MOST pairs found."""
+    labmap.name_key), each group by the minute it starts; at most PAIRS_MOST pairs found (the module's docstring)."""
     groups = collections.defaultdict(list)
     for e in data.get("events") or []:
         if (not isinstance(e, dict) or e.get("hidden") or e.get("k") not in VISITS
