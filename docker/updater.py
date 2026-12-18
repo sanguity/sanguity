@@ -154,6 +154,8 @@ F_RENAME = ("Couldn't take the backup handed over for the update (its folder, DA
 F_INTERRUPTED = ("The update stopped before it was applied (the updater or its runner was stopped). Nothing was "
                  "changed.")
 F_ERROR = "The update stopped on an error of the updater's own ({kind}). Nothing was changed."
+F_RECORD = ("The updater couldn't write its record of the update (DATA_DIR/updater/runner.json), so the update stopped. "
+            "Nothing was changed.")
 POLICY_WHAT, COMPOSE_WHAT = "its update rules (docker/update.json)", "its compose file"
 
 # after the stop: the stand-in, stuck with the way back by hand, until slice 4's rollback (each one line, at most 2000)
@@ -165,6 +167,7 @@ A_VERSION = "The app runs {version}, not {to}."
 A_IMAGE = "The app doesn't run the image just checked."
 A_STARTED = "Sanguity {to} didn't say it started within 2 minutes (started.json)."
 A_ERROR = "An error of the updater's own ({kind})."
+A_RECORD = "The updater couldn't write its record of how far the update got (DATA_DIR/updater/runner.json)."
 STUCK_STOPPED = ("The update to {to} stopped at \"{stage}\": {why} The files weren't changed. To start Sanguity {from} "
                  "again, run docker compose up -d in the install's folder.")
 STUCK_EDITED = ("The update to {to} stopped at \"{stage}\": {why} {env} and {compose} were changed, but Sanguity {to} "
@@ -207,6 +210,7 @@ L_SELF = ("the updater itself couldn't be updated to {to} (exit {code}): Sanguit
           "updater in the install's folder")
 L_ERROR = "stopped by an error of its own ({kind})"
 L_STATUS = "status.json couldn't be written"
+L_RECORD = "runner.json couldn't be written"
 L_ODD = "stopped a round on an error of its own ({kind})"
 L_ODD_RELAY = "stopped relaying a runner's log, or looking at its run after it, on an error of its own ({kind})"
 
@@ -354,7 +358,7 @@ def read(name):
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
             return _refuse(name, "not a file")
-        if st.st_uid not in (uid, 0):
+        if st.st_uid not in ((RECORD_OWNER,) if name in OWN else (uid, 0)):   # (the updater's own: root's only)
             return _refuse(name, "another owner")
         if st.st_size > MOST:
             return _refuse(name, "too big")
@@ -373,7 +377,7 @@ def read(name):
         return _refuse(name, "not JSON")
     if not isinstance(doc, dict):
         return _refuse(name, "not an object")
-    shape = SHAPES[name]
+    shape = SHAPES.get(name) or OWN[name]
     if set(doc) - set(shape):
         return _refuse(name, "unknown keys")
     if any(need and k not in doc for k, (need, _) in shape.items()):
@@ -385,14 +389,22 @@ def read(name):
 
 
 def write(name, doc):
-    """A mailbox file written whole: a temp file of its own, fsynced, handed to PUID:PGID, then put in place (a link
-    planted at the name is replaced, never followed), then the folder fsynced. Raises OSError, leaving nothing of it,
-    when the folder isn't as setup makes it or the write fails."""
+    """A mailbox file written whole: a temp file of its own, fsynced, handed to PUID:PGID (the updater's own, OWN,
+    stay root's), then put in place (a link planted at the name is replaced, never followed), then the folder fsynced.
+    Raises OSError, leaving nothing of it, when the folder isn't as setup makes it or the write fails."""
+    _put_file(name, json.dumps(doc, separators=(",", ":")).encode(), name not in OWN)
+
+
+def write_text(name, text):
+    """A text file of the mailbox's (WHAT-HAPPENED.txt) written by write()'s rules, handed to PUID:PGID."""
+    _put_file(name, text.encode("utf-8"), True)
+
+
+def _put_file(name, data, hand):
     p = folder_ok()
     if p is None:
         raise OSError(errno.EACCES, "the mailbox isn't as setup makes it")
     uid, gid = puid()
-    data = json.dumps(doc, separators=(",", ":")).encode()
     tmp = os.path.join(p, f".{name}.{secrets.token_hex(8)}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
@@ -401,7 +413,8 @@ def write(name, doc):
             while view:
                 view = view[os.write(fd, view):]
             os.fsync(fd)
-            os.fchown(fd, uid, gid)
+            if hand:
+                os.fchown(fd, uid, gid)
         finally:
             os.close(fd)
         os.replace(tmp, os.path.join(p, name))
@@ -951,6 +964,24 @@ POLICY_KEYS = {"release", "one_click_from", "manual_steps"}
 SCRATCH = "/tmp"   # the runner's own (a tmpfs of its container): the candidate compose file
 NEEDED = ("setup", "app", "web", "receiver")   # the services an install must have (the up list: all but the updater)
 SERVICE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}")
+# (R1) the runner's record of how far a run got: the updater's own (not protocol 1: the app never reads it), written by
+# the runner as root and never handed to PUID, read only while root's (the app's user can delete it, never forge it)
+RECORD, WHAT_HAPPENED_FILE = "runner.json", "WHAT-HAPPENED.txt"
+RECORD_OWNER = 0
+SERVICES_MOST = 50
+
+
+def _services(v):
+    """The up list: 4 to SERVICES_MOST distinct service names, NEEDED among them, the updater not."""
+    return (type(v) is list and 4 <= len(v) <= SERVICES_MOST and all(type(n) is str and SERVICE.fullmatch(n) for n in v)
+            and len(set(v)) == len(v) and set(NEEDED) <= set(v) and "updater" not in v)
+
+
+OWN = {RECORD: {"protocol": (True, _proto), "id": (True, _id), "from": (True, _ver), "to": (True, _ver),
+                "backup": (True, _name), "schema": (True, _int), "replaced": (True, _bool), "old_app": (True, _digest),
+                "new_app": (True, _digest), "services": (True, _services), "copied": (True, _bool),
+                "edited": (True, _bool), "up_started": (True, _bool), "rolling_back": (True, _bool),
+                "ended": (True, _bool), "recoveries": (True, _int), "at": (True, _int)}}
 IMAGE_REF = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._/:@-]{0,999}")   # an image line of config --images (never an option)
 DEFAULT_VERSION = re.compile(r"\$\{SANGUITY_VERSION:-[^}\n]*\}")
 
@@ -1143,8 +1174,27 @@ class Runner:
         self.run, self.updater_cid, self.status = run, updater_cid, Status(run)
         self.inst = self.old = self.to = self.digest = self.updater_digest = None
         self.new_app = self.new_updater = self.new_compose = self.old_compose = self.decision = self.services = None
-        self.backup = self.schema = None
-        self.stopped = self.copied = self.edited = self.up_started = False
+        self.backup = self.schema = self.old_app = None
+        self.stopped = False
+        self.rec = {}   # (R1) the record, as last written: its flags say how far the run got
+
+    def flag(self, name):
+        return bool(self.rec.get(name))
+
+    def note(self, **flags):
+        """(R1) The record written whole with flags set and a fresh at, before the step each records (so it never
+        understates); kept here only once written. Raises OSError."""
+        rec = {**self.rec, **flags}
+        write(RECORD, {**rec, "at": int(time.time())})
+        self.rec = rec
+
+    def noted(self, **flags):
+        """note(), going on when it can't be written (in the rollback and at an ending): logged once."""
+        try:
+            self.note(**flags)
+        except OSError:
+            self.rec.update(flags)
+            once(("record",), L_RECORD)
 
     def stage(self, state, words):
         self.status.set(state, words)
@@ -1169,6 +1219,7 @@ class Runner:
             if repository() is None:
                 raise NotReady(W_IMAGE)
             self.old, app_cid, app_image = self.inst.app = app_version(self.inst)
+            self.old_app = app_image
         except NotReady as e:
             raise Stop(F_NOT_READY.format(why=e.words)) from None
         if parts(self.to) <= parts(self.old):
@@ -1300,6 +1351,15 @@ class Runner:
             raise Stop(F_EDITED.format(to=to) if self.old_compose is not None
                        else F_OLD_UNREADABLE.format(**{"from": old}))
         self.candidate()   # the compose files and .env as they are now (Stop: nothing changed)
+        replace = self.decision == "replace"
+        self.rec = {"protocol": PROTOCOL, "id": self.run, "from": old, "to": to, "backup": self.backup,
+                    "schema": self.schema, "replaced": replace, "old_app": self.old_app, "new_app": self.new_app,
+                    "services": self.services, "copied": False, "edited": False, "up_started": False,
+                    "rolling_back": False, "ended": False, "recoveries": 0}
+        try:
+            self.note()
+        except OSError:
+            raise Stop(F_RECORD) from None
         self.stage("applying", S_STOP.format(**{"from": old}))   # (a write that fails here stops it: nothing changed)
         self.status.after_stop = self.stopped = True
         try:
@@ -1309,10 +1369,9 @@ class Runner:
             self.stage("applying", S_COPY.format(env=env_name, compose=compose_name))
             env_data, env_st = self.keep(inst.env)
             _, compose_st = self.keep(inst.files[0])
-            self.copied = True
-            replace = self.decision == "replace"
+            self.record(copied=True)
             self.stage("applying", S_WRITE.format(to=to, files=f"{env_name} and {compose_name}" if replace else env_name))
-            self.edited = True
+            self.record(edited=True)
             self.put(inst.env, env_edit(env_data, to), env_st)
             if replace:
                 self.put(inst.files[0], self.new_compose.encode("utf-8"), compose_st)
@@ -1324,7 +1383,10 @@ class Runner:
         """(Design §5.3 step 5) The new version started: up, waiting for its health checks, never pulling nor building
         (both images are here, checked), the services but the updater. True, or False when it ended stuck."""
         self.stage("applying", S_UP.format(to=self.to))
-        self.up_started = True
+        try:
+            self.record(up_started=True)
+        except Stop as e:
+            return self.after_stop_failed(e.words)
         code, _ = docker([*compose_args(self.inst), "up", "-d", "--wait", "--wait-timeout", str(UP_WAIT), "--pull", "never",
                           "--no-build", *self.services], TIMEOUT["up"])
         return True if code == 0 else self.after_stop_failed(A_UP.format(to=self.to, code=code))
@@ -1355,6 +1417,7 @@ class Runner:
     def finish(self):
         """(R17) done, written first; then the updater itself updated, last (it is recreated on the new image). A failure
         there is logged; the run stays done."""
+        self.noted(ended=True)   # (just before done: done stays the last write before the updater's own update)
         self.status.end("done")
         say(L_ENDED.format(state="done"))
         code, _ = docker([*compose_args(self.inst), "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"],
@@ -1402,6 +1465,13 @@ class Runner:
         finally:
             self.status.done.set()
 
+    def record(self, **flags):
+        """note() after the stop, before a step: Stop(A_RECORD) when it can't be written (the step isn't taken)."""
+        try:
+            self.note(**flags)
+        except OSError:
+            raise Stop(A_RECORD) from None
+
     def keep(self, path):
         try:
             return copy_before(path, self.old)
@@ -1418,13 +1488,14 @@ class Runner:
         """(The stand-in, owner question 5, until slice 4's rollback) stuck, with the way back by hand for how far it got:
         stopped only, the files edited, or the new version started. The words are logged too. Returns False."""
         stage = (self.status.doc or {}).get("stage") or ""
-        if self.up_started:   # stopped again first: the new version can't end the run (server/updater.py:953) before the
+        if self.flag("up_started"):   # stopped again first: the new version can't end the run (server/updater.py:953) before the
             # restore, which needs it under way (server/backup.py:1332) and the app stopped (server/backup.py:1397)
             docker([*compose_args(self.inst), "stop", "app", "web", "receiver"], TIMEOUT["stop"])
         names = {"to": self.to, "stage": stage, "why": why, "from": self.old, "env": os.path.basename(self.inst.env),
                  "compose": os.path.basename(self.inst.files[0]), "backup": self.backup}
-        words = (STUCK_STARTED if self.up_started else STUCK_EDITED if self.edited else STUCK_STOPPED).format(**names)
+        words = (STUCK_STARTED if self.flag("up_started") else STUCK_EDITED if self.flag("edited") else STUCK_STOPPED).format(**names)
         self.status.end("stuck", stage, words)
+        self.noted(ended=True)
         say(L_ENDED_WHY.format(state="stuck", message=words))
         return False
 

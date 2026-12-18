@@ -934,9 +934,10 @@ class Runs(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.scratch = temp(self)
-        patch = mock.patch.object(u, "SCRATCH", self.scratch)   # weakened: the runner's /tmp at a temp folder
-        patch.start()
-        self.addCleanup(patch.stop)
+        for patch in (mock.patch.object(u, "SCRATCH", self.scratch),   # weakened: the runner's /tmp at a temp folder
+                      mock.patch.object(u, "RECORD_OWNER", os.getuid())):   # weakened: the tests don't run as root
+            patch.start()
+            self.addCleanup(patch.stop)
         self.r = u.Runner(RUN, CID)
         self.addCleanup(self.r.status.done.set)   # (its ticker stopped)
 
@@ -1565,6 +1566,102 @@ class Apply(Applies):
                                                               why=why, env=".env", compose="compose.yaml", **{"from": "9.0.0"}))
 
 
+class Record(Applies):
+    """(R1) runner.json, the runner's record of how far the run got: written before each step it records (so it never
+    understates), root's, never handed to PUID, read only while root's."""
+
+    def record(self):
+        try:
+            with open(os.path.join(self.site.mbox, "runner.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
+
+    def test_written_before_each_step(self):
+        u = self.u
+        self.site.whole()
+        seen, edits = [], []
+        real_docker, real_write_like = u.docker, u.write_like
+        # weakened: spies; every call still runs: the record as it is at each docker call and at each write of a file of D
+        for patch in (mock.patch.object(u, "docker", side_effect=lambda a, t, e=None, **k: seen.append((a, self.record())) or real_docker(a, t, e, **k)),
+                      mock.patch.object(u, "write_like", side_effect=lambda p, d, st: edits.append((p, self.record())) or real_write_like(p, d, st)),
+                      mock.patch.object(u, "POLL", 0.01)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.assertEqual(said(self.r.go)[0], "done")
+        at_stop = next(rec for a, rec in seen if a[-4:] == ["stop", "app", "web", "receiver"])
+        self.assertEqual({k: at_stop[k] for k in ("copied", "edited", "up_started", "rolling_back", "ended")},
+                         dict.fromkeys(("copied", "edited", "up_started", "rolling_back", "ended"), False))
+        self.assertEqual({k: v for k, v in at_stop.items() if k not in ("copied", "edited", "up_started", "rolling_back", "ended", "at")},
+                         {"protocol": 1, "id": RUN, "from": "9.0.0", "to": "9.0.1", "backup": BACKUP_FILE, "schema": 74,
+                          "replaced": True, "old_app": IMG_APP, "new_app": IMG_APP_NEW,
+                          "services": ["setup", "app", "web", "receiver"], "recoveries": 0})
+        at_up = next(rec for a, rec in seen if "--wait" in a)
+        self.assertEqual((at_up["copied"], at_up["edited"], at_up["up_started"], at_up["ended"]), (True, True, True, False))
+        self.assertIs(self.record()["ended"], True)
+        first_edit = next(rec for p, rec in edits if ".before-update-" not in p)   # (the copies are written first)
+        self.assertEqual((first_edit["copied"], first_edit["edited"], first_edit["up_started"]), (True, True, False))
+        self.assertTrue(all(rec is None or not rec["edited"] for p, rec in edits if ".before-update-" in p))
+
+    def test_root_only(self):
+        u = self.u
+        self.site.whole()
+        chowned = []
+        real_fchown = os.fchown
+        # weakened: a spy on fchown, and the 2-second poll made short; every call still runs
+        for patch in (mock.patch.object(u.os, "fchown", side_effect=lambda fd, a, b: chowned.append(os.readlink(f"/proc/self/fd/{fd}")) or real_fchown(fd, a, b)),
+                      mock.patch.object(u, "POLL", 0.01)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.assertEqual(said(self.r.go)[0], "done")
+        path = os.path.join(self.site.mbox, "runner.json")
+        st = os.stat(path)
+        self.assertEqual((stat.S_IMODE(st.st_mode), st.st_uid), (0o600, u.RECORD_OWNER))
+        self.assertEqual([c for c in chowned if ".runner.json." in c], [], "never handed to PUID")
+        self.assertTrue([c for c in chowned if ".status.json." in c], "(the spy sees the others)")
+        self.assertEqual(u.read("runner.json")["id"], RUN)
+        # weakened: the record's owner made another uid than this process's
+        with mock.patch.object(u, "RECORD_OWNER", os.getuid() + 1):
+            got, out = said(u.read, "runner.json")
+        self.assertIsNone(got)
+        self.assertEqual(out, "updater: runner.json left unread (another owner)\n")
+        good = self.record()
+        for reason, doc in (("unknown keys", {**good, "extra": 1}),
+                            ("a value of the wrong kind", {**good, "services": ["setup", "app", "receiver", "x"]}),
+                            ("a value of the wrong kind", {**good, "services": ["setup", "app", "web", "receiver", "updater"]}),
+                            ("a value of the wrong kind", {**good, "services": ["setup", "app", "web", "receiver", "app"]}),
+                            ("a value of the wrong kind", {**good, "old_app": "sha256:x"}),
+                            ("a value of the wrong kind", {**good, "ended": 0}),
+                            ("missing keys", {k: v for k, v in good.items() if k != "recoveries"})):
+            with self.subTest(reason=reason, doc=doc):
+                put(path, json.dumps(doc))
+                got, out = said(u.read, "runner.json")
+                self.assertIsNone(got)
+                self.assertEqual(out, f"updater: runner.json left unread ({reason})\n")
+                u.forget("unread")
+
+    def test_a_record_that_cant_be_written_before_the_stop_changes_nothing(self):
+        u = self.u
+        self.committed()
+        before = self.site.tree()
+        real = u.write
+
+        def write(name, doc):
+            if name == "runner.json":
+                raise OSError(28, "No space left on device")
+            return real(name, doc)
+
+        # weakened: the record's write failing (a full disk); the others as they are
+        with mock.patch.object(u, "write", side_effect=write):
+            got = said(self.r.apply)[0]
+        self.assertIsInstance(got, u.Stop)
+        self.assertEqual(got.words, u.F_RECORD)
+        self.assertEqual([a for a in self.after() if "stop" in a], [], "not stopped")
+        self.assertEqual(self.site.tree(), before)
+        self.assertEqual(said(self.r.failed, got.words)[0], "failed")
+        st = self.site.read("status.json")
+        self.assertEqual((st["state"], st["message"]), ("failed", u.F_RECORD))
+
 
 class Verify(Applies):
     """(R16) Started, then checked four ways: up's exit, the version the app says, the image it runs, started.json."""
@@ -1680,8 +1777,7 @@ class Stuck(Runs):
         r.to, r.old, r.backup = "9.0.1", "9.0.0", BACKUP_FILE
         r.inst = self.u.Install(CID, IMG_UPD, "sanguity", self.site.d, [self.site.compose], self.site.env, "/s", "/m")
         r.stopped = True
-        for k, v in flags.items():
-            setattr(r, k, v)
+        r.rec.update(flags)
         return r
 
     def test_three_variants_and_words_fit(self):
