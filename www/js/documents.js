@@ -33,7 +33,7 @@
    Plain script, loaded in order by index.html; all files share one global scope. */
 "use strict";
 const DOC_KINDS = {letter: "Letter", report: "Report", imaging: "Imaging", lab: "Lab report", referral: "Referral",
-  rx: "Prescription", bill: "Bill or statement", insurance: "Insurance", form: "Form or consent", key: "Key document", other: "Other"};
+  rx: "Prescription", bill: "Bill or statement", insurance: "Insurance", appeal: "Appeal", form: "Form or consent", key: "Key document", other: "Other"};
 const DOC_PAGE = 100;   // rows drawn at first, and each Show more (1,000 would cost the tab its element budget)
 const docState = {q: "", sort: "new", view: "all", facets: {kind: new Set(), tag: new Set(), from: new Set(), year: new Set(), source: new Set(), linked: new Set()},
   key: false, shown: DOC_PAGE, picked: new Set()};

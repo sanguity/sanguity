@@ -978,6 +978,103 @@ class Export(RouteCase):
         self.assertEqual(appeals.count(DB, pid), appeals.MOST - 1, "nothing of it kept")
 
 
+# ---------------------------------------------------------------- the page's words (www/js/appeals.js, claim appeals 1b)
+
+NEEDS_NODE = unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+# the page's date and money words as the page says them (dates.js fmtD, dayTs; costs.js usd2), in the en-US calendar
+PAGE_PRE = ('var fmtD = t => new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric", timeZone: "UTC"}),'
+            ' dayTs = d => Date.parse(String(d).slice(0, 10) + "T12:00:00Z"), zToday = () => "2026-04-03",'
+            ' usd2 = v => (v || 0).toLocaleString("en-US", {style: "currency", currency: "USD"});')
+
+
+def apl_js(expr):
+    from tests.pagejs import page_js
+    return page_js(expr, ["appeals.js"], PAGE_PRE)
+
+
+def object_literal(path, name):
+    """A const's object literal in a page script, as node reads it."""
+    from tests.pagejs import page_js
+    with open(os.path.join(ROOT, "www", "js", path), encoding="utf-8") as f:
+        m = re.search(rf"^const {name} = (\{{.*?\}});", f.read(), re.M | re.S)
+    assert m, (path, name)
+    return page_js(f"({m.group(1)})", [])
+
+
+@NEEDS_NODE
+class PageReads(unittest.TestCase):   # (claim appeals 1b) appeals.js' words, the server's rules and dates as the page says them
+    def test_the_rules_levels_and_care_are_the_servers(self):
+        got = apl_js("[Object.keys(APL_RULES), APL_LEVELS, Object.fromEntries(Object.entries(APL_CARE).map(([r, c]) => [r, Object.keys(c)])), "
+                     "Object.keys(APL_NOTE)]")
+        self.assertEqual(got[0], list(appeals.RULES))
+        for r in appeals.RULES:
+            self.assertEqual(list(got[1][r]), list(appeals.RULES[r]), r)
+            self.assertEqual(sorted(got[2][r]), sorted(appeals.CARE[r]), r)
+        self.assertEqual(got[2]["aca"][0], "after", "Already given first, where the rule has it")
+        self.assertEqual(got[2]["ma"][0], "after")
+        self.assertEqual(got[3], list(appeals.RULES), "a note for each rule (other's empty)")
+        with open(os.path.join(ROOT, "www", "js", "appeals.js"), encoding="utf-8") as f:
+            names = re.findall(r"^const (APL_[A-Z_]+) =", f.read(), re.M)
+        self.assertTrue({"APL_RULES", "APL_LEVELS", "APL_CARE", "APL_STATUS", "APL_OUTCOME", "APL_NOTE", "APL_AMOUNT_NOTE", "APL_LONGER",
+                         "APL_PAST"} <= set(names), names)
+        words = apl_js(f"JSON.stringify([{', '.join(names)}])")
+        self.assertNotRegex(words, JUDGING, "no word judges")
+
+    def test_kinds_and_card_rules_match_the_server(self):
+        self.assertEqual(object_literal("documents.js", "DOC_KINDS"), documents.KINDS)
+        self.assertEqual(list(object_literal("documents.js", "DOC_KINDS")), list(documents.KINDS))
+        ins = object_literal("insurance.js", "INS_APPEALS")
+        self.assertEqual(list(ins), [""] + list(insurance.APPEAL_RULES))
+        self.assertEqual(ins, {"": "Not set", **insurance.APPEAL_RULES})
+        self.assertEqual({k: v for k, v in apl_js("APL_RULES").items() if k in insurance.APPEAL_RULES}, insurance.APPEAL_RULES,
+                         "the card's rules read as the appeal form's")
+
+    def test_the_date_line_is_the_servers(self):
+        a = {"due": appeals.due(b(status="sent", filed="2026-04-02", care="after"))}
+        plan = {"due": appeals.due(b(rule="ma", level="ire", care="after"))}
+        got = apl_js(f"(a => [aplDueLine(a, '2026-04-03'), aplDueLine(a, '2026-06-02'), aplDueLine(a, '2026-06-01'), aplDueLine({json.dumps(plan)}, '2026-06-02'),"
+                     f" aplDueLine({{due: null}}), aplDueLine(null), APL_PAST])({json.dumps(a)})")
+        self.assertEqual(got[0], {"text": "Decision due by Jun 1, 2026", "why": "(60 days from when you sent it: the US plan rule you picked)", "past": ""})
+        self.assertEqual(got[1], {**got[0], "past": got[6]})
+        self.assertEqual(got[2], got[0], "the day itself isn't past it")
+        self.assertEqual(got[3], {"text": appeals.PLAN_SENDS, "why": "", "past": ""})
+        self.assertEqual(got[4:6], [None, None])
+        self.assertEqual(got[6], "Past the date the rule you picked gives")
+
+    def test_status_and_money_lines(self):
+        rows = [b(status="sent", filed="2026-04-02", care="after"),
+                b(rule="medicare", level="alj", status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld"),
+                b(care="after"), b(care="after", status="withdrawn")]
+        got = apl_js(f"[{json.dumps(rows)}.map(aplStatusLine), aplMoneyLine({{amount: 260, ref: 'AP-1'}}), aplMoneyLine({{}}), aplMoneyLine({{amount: 0}}),"
+                     " aplNoticeLabel('aca', 'internal'), aplNoticeLabel('aca', 'external'), aplNoticeLabel('medicare', 'redetermination'),"
+                     " aplNoticeLabel('partd', 'ire')]")
+        self.assertEqual(got[0], ["First appeal · Sent Apr 2, 2026", "Hearing (ALJ) · Decided Jun 20, 2026 · Upheld (the denial stands)",
+                                  "First appeal · Drafting", "First appeal · Withdrawn"])
+        self.assertEqual(got[1:4], ["In question: $260.00 · Plan's reference: AP-1", "", "In question: $0.00"])
+        self.assertEqual(got[4:], ["Denial notice", "Decision you're appealing, dated", "Denial notice", "Decision you're appealing, dated"])
+
+    def test_next_level_and_the_cards_rule(self):
+        a = {"id": 4, "claim": 9, "rule": "medicare", "level": "redetermination", "next_level": "reconsideration", "care": None, "days": None,
+             "decided": "2026-05-01", "amount": 120}
+        nxt = apl_js(f"aplNextBody({json.dumps(a)})")
+        self.assertEqual(nxt, {"claim": 9, "rule": "medicare", "level": "reconsideration", "care": None, "days": None, "status": "drafting",
+                               "denied": "2026-05-01", "prev": 4, "amount": 120})
+        self.assertEqual(appeals.check({**nxt, "claim": "fict:CL-9"})["level"], "reconsideration", "a body the server keeps")
+        senior = {"name": "Fictional Senior Plan", "kind": "medical", "payers": ["Fictional Senior Health"], "appeals": "medicare"}
+        other = {"name": "Fictional Other Plan", "kind": "medical", "payers": ["Someone Else"], "appeals": ""}
+        ma = {"name": "Fictional Advantage Plan", "kind": "medical", "payers": [], "appeals": "ma"}
+        dental = {"name": "Fictional Dental", "kind": "dental", "payers": [], "appeals": "aca"}
+        d = {"insurer": "fictional senior health"}
+        cases = [([senior, other], d, {"rule": "medicare", "card": "Fictional Senior Plan"}),
+                 ([ma, dental], {"insurer": "Nobody"}, {"rule": "ma", "card": "Fictional Advantage Plan"}),
+                 ([ma, other], {"insurer": "Nobody"}, {"rule": "aca", "card": None}),
+                 ([{**senior, "appeals": ""}, other], d, {"rule": "aca", "card": None}),
+                 ([{**senior, "appeals": "hipaa"}], d, {"rule": "aca", "card": None}),
+                 ([], d, {"rule": "aca", "card": None}), (None, None, {"rule": "aca", "card": None})]
+        got = apl_js(f"{json.dumps([[p, x] for p, x, _ in cases])}.map(([p, x]) => aplRuleFrom(p, x))")
+        self.assertEqual(got, [want for _, _, want in cases])
+
+
 def login(name):
     c = TestClient(main.app, base_url="http://testserver")
     r = c.post("/api/login", json={"username": name, "password": PW[name]}, headers=H)
