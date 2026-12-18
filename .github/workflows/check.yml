@@ -857,6 +857,16 @@ jobs:
       - name: docker compose accepts the CasaOS app (the AppStore's validator runs this too)
         run: AppID=sanguity PUID=1000 PGID=1000 TZ=UTC docker compose -f deploy/casaos/Sanguity/docker-compose.yml config --quiet
 
+      # (#1757) release.yml's stores job, dry: its command on this tree, with a made-up digest. Nothing is attached or
+      # pushed; at a tag this runs before release.yml builds anything
+      - name: (#1757) The release's store files, built as release.yml's stores job builds them, with a made-up digest
+        run: |
+          v=$(/usr/bin/python3 -I -c "import yaml; print(yaml.safe_load(open('deploy/truenas/sanguity/app.yaml'))['app_version'])")
+          /usr/bin/python3 -I deploy/stores.py bundle --version "$v" --digest "sha256:$(printf '%064d' 0)" --out "$RUNNER_TEMP/store-files"
+          tar -tzf "$RUNNER_TEMP/store-files/store-files-$v.tar.gz"
+          cat "$RUNNER_TEMP/store-files/image-digest.txt"
+          AppID=sanguity PUID=1000 PGID=1000 TZ=UTC docker compose -f "$RUNNER_TEMP/store-files/store-files-$v/casaos/Sanguity/docker-compose.yml" config --quiet
+
   # The published image, built the way release.yml builds it (for this runner's platform only), with no checkout
   # mounted: the four services of compose.release.yaml, then the same image as one container (docker/allinone.py,
   # what the Unraid template runs)

@@ -828,5 +828,44 @@ class ReleaseWorkflow(unittest.TestCase):
         self.assertFalse(re.search(r"\b(push|--push|gh release|docker login)\b", run.replace("docker compose", "")), "a dry run: nothing pushed or published")
 
 
+class StoresJob(unittest.TestCase):
+    """(#1757) release.yml's stores job attaches the stores' files to the published release, not a prerelease's: made by
+    deploy/stores.py bundle with the digest the image job pushed, uploaded to the tag's own release and nowhere else.
+    check.yml's templates job is its dry run: the same command with a made-up digest, nothing attached."""
+    BUNDLE = 'deploy/stores.py bundle --version "$VERSION" --digest "$DIGEST" --out dist'
+
+    def test_the_job(self):
+        jobs = release_workflow()["jobs"]
+        job = jobs["stores"]
+        self.assertEqual(job["needs"], ["version", "image", "release"])
+        self.assertEqual(job["if"], "${{ !contains(needs.version.outputs.version, '-') }}")
+        self.assertEqual(job["if"], jobs["deploy-test"]["if"], "stores take releases only, as the deploy test does")
+        self.assertEqual(job["permissions"], {"contents": "write"})
+        steps = job["steps"]
+        self.assertIs(steps[0]["with"]["persist-credentials"], False)
+        build = next(s for s in steps if self.BUNDLE in str(s.get("run", "")))
+        self.assertEqual(build["run"], "/usr/bin/python3 -I " + self.BUNDLE)
+        self.assertEqual(build["env"], {"VERSION": "${{ needs.version.outputs.version }}", "DIGEST": "${{ needs.image.outputs.app_digest }}"})
+        upload = next(s for s in steps if "gh release upload" in str(s.get("run", "")))
+        self.assertIn('gh release upload "$TAG" "dist/store-files-$VERSION.tar.gz" dist/image-digest.txt --clobber', upload["run"])
+        self.assertEqual(upload["env"]["TAG"], "${{ github.ref_name }}")
+        self.assertLess(steps.index(build), steps.index(upload))
+
+    def test_it_sends_nothing_anywhere_else(self):
+        job = release_workflow()["jobs"]["stores"]
+        runs = "\n".join(str(s.get("run", "")) for s in job["steps"])
+        self.assertFalse(re.search(r"\b(git push|docker push|docker login|curl|wget)\b", runs), runs)
+        self.assertEqual(set(re.findall(r"\bgh (release \w+)", runs)), {"release upload", "release view"})
+        self.assertEqual(len(re.findall(r"\bgh ", runs)), 2)
+        self.assertEqual(set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job))), {"GITHUB_TOKEN"})
+
+    def test_check_yml_dry_runs_it(self):
+        steps = workflow()["jobs"]["templates"]["steps"]
+        run = next(str(s["run"]) for s in steps if "deploy/stores.py bundle" in str(s.get("run", "")))
+        self.assertIn('/usr/bin/python3 -I deploy/stores.py bundle --version "$v" --digest "sha256:$(printf \'%064d\' 0)" '
+                      '--out "$RUNNER_TEMP/store-files"', run)
+        self.assertFalse(re.search(r"\b(push|gh release|docker login)\b", run), "a dry run: nothing pushed or attached")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

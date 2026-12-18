@@ -20,11 +20,16 @@
 #             MAJOR.MINOR and latest; each platform run, and both digests checked against the registry
 # 5. release: once GHCR lets anyone pull both images (the packages are public, #1195), both images' digests written as
 #             the notes' last line (changelog.py digests), then the draft published
+# 6. stores:  (#1757, not for a prerelease) the app stores' files, ready to copy: deploy/stores.py bundle writes them
+#             from the tag, the TrueNAS app's image pinned to the digest the image job pushed, and
+#             store-files-X.Y.Z.tar.gz and image-digest.txt are attached to the published release. Nothing is sent to
+#             any store
 #
 # So nothing about the release can fail once the images are pushed but writing the digests line and publishing, both
 # re-runnable, on a draft that's already made (#1179). If either fails, re-run the failed job: it checks the pulls
 # again, writes the line (replacing any earlier one) and publishes. Each job can be re-run: the draft is updated in place.
 # (weakened: replaces "re-run the failed job: it only publishes": the job now also checks pulls and writes the digests line; re-run: still safe)
+# The stores job (6) runs after publishing: if it fails, the release stands; re-run it (it replaces both files).
 #
 # Nothing else runs this workflow: no schedule, no branch pushes, no manual trigger.
 name: release
@@ -297,6 +302,45 @@ jobs:
             echo "::error::The images are pushed but $TAG's release is still a draft: re-run this job (it checks the pulls again, replaces the digests line and publishes), or publish the draft on GitHub's Releases page"
             exit 1
           }
+
+  # (#1757) the app stores' files for this release (the header's 6). check.yml's templates job runs the same command on
+  # every pull request and at this tag, with a made-up digest, so only the upload is new here
+  stores:
+    needs: [version, image, release]
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # the release's files: this job adds its two
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # gh below has its own token; nothing here pushes to the repository
+
+      - name: No Microsoft package source (unused here; its 403s fail apt's update)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
+      - name: PyYAML for the system Python (Ubuntu's package)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
+
+      - name: (#1757) The stores' files for this release, the TrueNAS app's image pinned to the digest the image job pushed
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          DIGEST: ${{ needs.image.outputs.app_digest }}
+        run: /usr/bin/python3 -I deploy/stores.py bundle --version "$VERSION" --digest "$DIGEST" --out dist
+
+      - name: (#1757) Attached to the release, replacing any earlier copy (so a re-run is safe)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release upload "$TAG" "dist/store-files-$VERSION.tar.gz" dist/image-digest.txt --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name' > attached.txt
+          for f in "store-files-$VERSION.tar.gz" image-digest.txt; do
+            grep -qxF "$f" attached.txt || { echo "::error::$f isn't among $TAG's files after the upload: re-run this job"; exit 1; }
+          done
 
   # (#1403 step 6) the Docker deploy test with the published image: a clean install, and an upgrade in place from the
   # release before it (deploy-test.yml; also run by hand for any release)

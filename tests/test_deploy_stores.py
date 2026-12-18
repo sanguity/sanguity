@@ -815,6 +815,17 @@ class Bundle(Base):
         self.assertEqual((written, len(bad)), ([], 3), bad)
         self.assertTrue(all(b.endswith(" is there already (remove it, or give another --out)") for b in bad), bad)
 
+    def test_every_platform_a_store_names_is_built(self):
+        """The CasaOS app's architectures, and TrueNAS's and Unraid's amd64, are among those release.yml builds the
+        image for (its image job pulls and runs each one; the AppStore's build fails on one that's missing)."""
+        with open(os.path.join(ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
+            steps = yaml.safe_load(f)["jobs"]["image"]["steps"]
+        built = set(next(st for st in steps if st.get("id") == "app")["with"]["platforms"].split(","))
+        arch = {"amd64": "linux/amd64", "arm64": "linux/arm64", "arm": "linux/arm/v7"}   # CasaOS's names
+        claimed = {arch[a] for a in yaml.safe_load(read(ROOT, CASAOS))["x-casaos"]["architectures"]}
+        self.assertEqual(claimed, {"linux/amd64", "linux/arm64", "linux/arm/v7"})
+        self.assertLessEqual(claimed | {"linux/amd64"}, built)
+
 
 class CommandLine(Base):
     def run_it(self, tmp, *args):
