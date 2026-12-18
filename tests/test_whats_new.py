@@ -13,8 +13,8 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-whats-new-test-")
-DATA = os.path.join(TMP, "data")
-os.environ.update(SANGUITY_DATA=DATA, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
+DATA_DIR = os.path.join(TMP, "data")
+os.environ.update(SANGUITY_DATA=DATA_DIR, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_BUILD=os.path.join(TMP, "no-build"),
                   SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_LEGACY_WWW=os.path.join(TMP, "www"),
                   PASSWORD_MIN_LENGTH="12", SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                   SANGUITY_BACKUPS=os.path.join(TMP, "backups"))
@@ -26,7 +26,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, backup, config, db as dbm, manage, main, profiles as prof, records, uploads, watch_store, whats_new   # noqa: E402
+from server import accounts, backup, config, db as dbm, manage, main, profiles as prof, records, summary, uploads, watch_store, whats_new   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 logging.getLogger("sanguity.backups").setLevel(logging.CRITICAL)
@@ -299,7 +299,7 @@ class Marker(Case):
         whats_new.mark(self.db(), u["vera"], self.pid, c)
         folder = os.path.join(TMP, "restored-1670")
         os.makedirs(folder)
-        src, dst = sqlite3.connect(os.path.join(DATA, "sanguity.db")), sqlite3.connect(os.path.join(folder, "sanguity.db"))
+        src, dst = sqlite3.connect(os.path.join(DATA_DIR, "sanguity.db")), sqlite3.connect(os.path.join(folder, "sanguity.db"))
         src.backup(dst)
         src.close()
         dst.close()
@@ -319,6 +319,75 @@ class Marker(Case):
             finally:
                 con.close()
         self.assertIn("news_seen", backup.ACCESS_TABLES)
+
+
+# ---------------------------------------------------------------- flagged(): the results the new imports' reports flag
+D, OLD, NEW = "2026-12-09T08:00:00", 3, 7
+RCFG = {"birthDate": "", "sex": "", "overrides": [{"lab": "Vitamin D, 25-OH", "unit": "ng/mL", "sex": "any", "ageFrom": None,
+                                                   "ageTo": None, "low": 30, "high": 100}]}
+LABS = [
+    {"name": "Hemoglobin", "unit": "g/L", "imp": NEW, "join": ["g/dL", 0.1], "pts": [[D, 109, 120, 155, "L", "109"]]},
+    {"name": "Platelets", "unit": "K/uL", "imp": NEW, "pts": [["2026-11-01T08:00:00", 470, 150, 450, "H", "470"], [D, 455, 150, 450, "", "455"]]},
+    {"name": "Platelets", "unit": "K/uL", "imp": OLD, "pts": [["2026-11-01T08:00:00", 470, 150, 450, "H", "470"]]},
+    {"name": "CRP", "unit": "mg/L", "imp": NEW, "pts": [[D, 4, None, None, "A", "4"]]},
+    {"name": "Ferritin", "unit": "ng/mL", "imp": NEW, "pts": [[D, 15, 15, None, "", "<15"]]},
+    {"name": "Vitamin D, 25-OH", "unit": "ng/mL", "imp": NEW, "pts": [[D, 18, None, None, "", "18"]]},
+    {"name": "Sodium", "unit": "mmol/L", "imp": NEW, "pts": [[D, 140, 135, 145, "", "140"]]},
+    {"name": "Glucose", "unit": "mg/dL", "imp": NEW, "pts": [[D, 91, None, None, "", "91"]]},
+    {"name": "Potassium", "unit": "mmol/L", "imp": OLD, "pts": [["2026-10-01T08:00:00", 5.9, 3.5, 5.1, "H", "5.9"]]},
+    {"name": "WBC", "unit": "K/uL", "imp": NEW, "unlisted": {"0": 1}, "pts": [[D, 12.5, 4, 11, "H", "12.5"]]},
+    {"name": "Steps", "unit": "", "imp": NEW, "watch": True, "pts": [[D, 20000, None, 10000, "H", "20000"]]},
+    {"name": "TSH", "unit": "mIU/L", "imp": NEW, "pts": [["2028-12-09T08:00:00", 9, 0.4, 4.0, "H", "9"]],
+     "txt": [["2028-12-09T08:00:00", "See note (fictional)"]]},
+]
+DATA = {"imports": {str(OLD): {"label": "Old (fictional)"}, str(NEW): {"label": "New (fictional)"}}, "events": [], "labs": LABS}
+row = lambda e: (e["series"], e["value"], e["flag"], e["range"], e["source"])   # noqa: E731
+
+
+class Flags(unittest.TestCase):
+    def test_by_the_one_rule(self):
+        got, ahead = whats_new.flagged(DATA, RCFG, {NEW}, T)
+        self.assertEqual([row(e) for e in got], [
+            ("CRP", "4", "A", "", "report"),                         # its report's A, no range
+            ("Ferritin", "<15", "L", "≥ 15", "report"),             # a bound against its low: low
+            ("Hemoglobin", "10.9", "L", "12–15.5", "report"),        # joined to g/dL (#1540)
+            ("Platelets", "455", "H", "150–450", "report"),          # no flag printed: worked out against its range
+            ("Vitamin D, 25-OH", "18", "L", "30–100", "settings")])  # no range: the one set in Settings, said so
+        self.assertEqual(ahead, 2)   # TSH's result and its text, dated after today
+        for e in got:
+            self.assertEqual((e["imp"], e["day"]), (NEW, "2026-12-09"), e["series"])
+
+    def test_what_isnt_listed(self):
+        got, _ = whats_new.flagged(DATA, RCFG, {NEW}, T)
+        names = [e["series"] for e in got]
+        for name, why in (("Sodium", "in its range"), ("Glucose", "no range and none set"), ("Potassium", "an older import's"),
+                          ("WBC", "on no lab day"), ("Steps", "the watch's"), ("TSH", "dated after today")):
+            self.assertNotIn(name, names, why)
+        self.assertEqual(names.count("Platelets"), 1, "its 2026-11-01 copy is the older import's")
+        # a newer copy a "Same result" link left out of its own series: none to list
+        linked = [{**s, "pts": [s["pts"][1]]} if s["name"] == "Platelets" and s["imp"] == NEW
+                  else {**s, "same": {"0": [{"imp": NEW, "link": 1}]}} if s["name"] == "Platelets" else s for s in LABS]
+        got, _ = whats_new.flagged({**DATA, "labs": linked}, RCFG, {NEW}, T)
+        self.assertEqual([e["value"] for e in got if e["series"] == "Platelets"], ["455"])
+
+    def test_a_joined_result_agrees_with_the_visit_summary(self):
+        got, _ = whats_new.flagged(DATA, RCFG, {NEW}, T)
+        hb = next(e for e in got if e["series"] == "Hemoglobin")
+        ours = (hb["value"], hb["reported"], hb["range"])
+        self.assertEqual((hb["unit"],) + ours, ("g/dL", "10.9", "109 g/L", "12–15.5"))
+        p = summary._series(DATA, RCFG)["Hemoglobin"]["pts"][-1]   # the visit summary's: if they disagree, it's right
+        self.assertEqual((summary.value_text(p), p["reported"], summary.range_words(p["lo"], p["hi"], p["edge"])), ours)
+
+    def test_every_import_when_ids_is_none(self):
+        got, _ = whats_new.flagged(DATA, RCFG, None, T)
+        self.assertEqual([e["series"] for e in got],
+                         ["CRP", "Ferritin", "Hemoglobin", "Platelets", "Vitamin D, 25-OH", "Platelets", "Potassium"])
+        self.assertEqual((got[5]["value"], got[5]["day"], got[5]["imp"]), ("470", "2026-11-01", OLD))
+
+    def test_two_copies_in_the_new_imports_are_listed_once(self):
+        both = [{"name": "Platelets", "unit": "K/uL", "imp": i, "pts": [[D, 455, 150, 450, "", "455"]]} for i in (7, 8)]
+        got, _ = whats_new.flagged({"imports": {}, "events": [], "labs": both}, RCFG, {7, 8}, T)
+        self.assertEqual([(e["series"], e["imp"]) for e in got], [("Platelets", 7)])
 
 
 class Guard(unittest.TestCase):
