@@ -581,3 +581,27 @@ def _fail(db, r, why, now, stage=None):
 
 
 _work = {}   # run -> the backup before updating, as it goes: {"since", "backup" (its backup_runs id), "check"}
+
+
+def named(db, name):
+    """(backup_jobs, before the copy) The backup an update under way makes first is name: kept in its row, so the
+    backup's own database names it (restore --rollback's guard)."""
+    db.execute("UPDATE update_runs SET backup=? WHERE state='backing_up'", (name,))
+
+
+def held(db=None):
+    """The backups the runs under way made first: never pruned (backup.prune's spare). With no db, read from the
+    database at DB_PATH (server.manage backup --keep); none when it can't be read."""
+    import sqlite3
+    own = db is None
+    try:
+        if own:
+            db = sqlite3.connect(f"file:{config.DB_PATH}?mode=ro", uri=True)
+        try:
+            return {r[0] for r in db.execute(f"SELECT backup FROM update_runs WHERE backup IS NOT NULL AND state IN "
+                                             f"({', '.join('?' * len(OPEN))})", OPEN)}
+        finally:
+            if own:
+                db.close()
+    except sqlite3.Error:
+        return set()

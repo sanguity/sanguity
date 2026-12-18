@@ -734,5 +734,77 @@ class Apply(unittest.TestCase):
         db.execute("DELETE FROM outside_contacts")
 
 
+# ---------------------------------------------------------------- the backup before updating
+
+BACKUPS = os.path.join(TMP, "backups")
+
+
+def clear_backups():
+    for n in os.listdir(BACKUPS):
+        p = os.path.join(BACKUPS, n)
+        shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+
+
+def last(db, action):
+    return next((e for e in activity.for_accounts(db, limit=50) if e["action"] == action), None)
+
+
+class Backup(unittest.TestCase):
+    def setUp(self):
+        reset()
+        clear_backups()
+        self.addCleanup(reset)
+        self.addCleanup(clear_backups)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_an_update_backup_is_the_updaters_and_named_first(self):
+        from server import backup_jobs
+        db = self.db
+        row(db, "backing_up")
+        rid = backup_jobs.submit(db, "backup", origin="update")
+        backup_jobs.run(rid)
+        b = db.execute("SELECT * FROM backup_runs WHERE id=?", (rid,)).fetchone()
+        self.assertEqual((b["state"], b["origin"], b["created_name"], b["created_by"]), ("done", "update", "updater", None))
+        self.assertEqual(db.execute("SELECT backup FROM update_runs WHERE run=?", (R,)).fetchone()[0], b["file"])
+        made = last(db, "backup.create")
+        self.assertEqual((made["actor"], made["detail"]["name"], made["detail"]["origin"]), ("updater", b["file"], "update"))
+        with tarfile.open(os.path.join(BACKUPS, b["file"])) as tar:
+            data = tar.extractfile("sanguity.db").read()
+        copy = os.path.join(TMP, "update-backup.db")
+        with open(copy, "wb") as f:
+            f.write(data)
+        self.addCleanup(os.remove, copy)
+        con = sqlite3.connect(copy)
+        self.addCleanup(con.close)
+        self.assertEqual(con.execute("SELECT backup, state FROM update_runs WHERE run=?", (R,)).fetchone(),
+                         (b["file"], "backing_up"), "named in the backup's own database, before the copy")
+        rid = backup_jobs.submit(db, "backup", ada())
+        backup_jobs.run(rid)
+        made = last(db, "backup.create")
+        self.assertEqual(made["actor"], "ada")
+        self.assertNotIn("origin", made["detail"], "a manual backup's as before")
+
+    def test_prune_spares_an_open_runs_backup(self):
+        from server import backup, updater
+        db = self.db
+        made = []
+        for _ in range(3):
+            made.append(os.path.basename(backup.create(name=backup.new_name())))
+        oldest, middle, newest = made
+        row(db, "backing_up", backup=oldest)
+        self.assertEqual(updater.held(db), {oldest})
+        self.assertEqual(updater.held(), {oldest}, "with a connection of its own")
+        self.assertEqual(backup.prune(1, spare=updater.held(db)), [middle])
+        self.assertEqual(sorted(os.listdir(BACKUPS)), [oldest, newest])
+        import datetime
+        later = backup.new_name(now=datetime.datetime.now() + datetime.timedelta(seconds=30))   # the newest by its name
+        latest = os.path.basename(backup.create(keep=1, name=later))   # server.manage backup --keep 1 (cron)
+        self.assertEqual(sorted(os.listdir(BACKUPS)), [oldest, latest], "the open run's spared, counted all the same")
+        db.execute("UPDATE update_runs SET state='done'")
+        self.assertEqual(updater.held(db), set())
+        self.assertEqual(backup.prune(1, spare=updater.held(db)), [oldest])
+
+
 if __name__ == "__main__":
     unittest.main()

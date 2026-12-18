@@ -608,15 +608,24 @@ def create(dest=None, keep=None, name=None, progress=None):
             os.remove(part)
         raise
     if keep:
-        prune(keep, dest)
+        prune(keep, dest, spare=_held())
     return final
 
 
-def prune(keep, dest=None):
+def _held():
+    """(#1598) The backups an update under way made first: never pruned (updater.held)."""
+    from . import updater
+    return updater.held()
+
+
+def prune(keep, dest=None, spare=()):
     """Delete all but the newest keep backups in dest; returns the names removed. Only files named as Sanguity names
-    its backups are counted or removed: anything else in the folder is left alone."""
+    its backups are counted or removed: anything else in the folder is left alone. spare: names never removed (#1598:
+    the backup an update under way made first), counted all the same."""
     gone = []
     for old in list_backups(dest)[:-keep] if keep and keep > 0 else ():
+        if os.path.basename(old) in spare:
+            continue
         with contextlib.suppress(FileNotFoundError):
             os.remove(old)
             gone.append(os.path.basename(old))
