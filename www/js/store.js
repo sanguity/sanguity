@@ -74,8 +74,7 @@ function keepFocus(draw, was) {
   // the page's own, wins. Frames don't come while the tab is in the background, or under a test's paused clock, #1202)
   const held = was === undefined && (!key || a.closest("dialog")) ? scrollY : null, on = () => [state.tab, state.labsView, state.tlView].join("/"), at = on();
   let left = null;
-  const foot = () => scrollY >= document.documentElement.scrollHeight - innerHeight - 1;
-  if (held !== null) { scrollHold(1); requestAnimationFrame(() => requestAnimationFrame(() => { if (on() === at && (Math.abs(scrollY - left) < 1 || scrollY < left && foot())) keepY(held); scrollHold(-1); })); }
+  if (held !== null) { scrollHold(1); requestAnimationFrame(() => requestAnimationFrame(() => { if (on() === at && (Math.abs(scrollY - left) < 1 || scrollY < left && atFoot())) keepY(held); scrollHold(-1); })); }
   draw();
   if (held !== null && on() === at) keepY(held);
   left = scrollY;
@@ -97,6 +96,8 @@ let scrollHeld = 0;
 const scrollHold = n => document.documentElement.classList.toggle("scroll-held", (scrollHeld += n) > 0);
 /* the page back at y, scrolled there at once */
 function keepY(y) { if (Math.abs(scrollY - y) >= 1) scrollTo({top: y, left: scrollX, behavior: "instant"}); }
+/* the page scrolled to its foot */
+const atFoot = () => scrollY >= document.documentElement.scrollHeight - innerHeight - 1;
 /* f back where it was (top, its box's top before), then into sight if it isn't wholly */
 function keepAt(f, top) {
   const d = f.getBoundingClientRect().top - top;
@@ -119,9 +120,38 @@ const sightHold = () => { sightHeld = performance.now() + 1000; return sightWas;
 /* charts are drawn a frame after the page around them (health.js hChart, the workouts' calendar…), placeholders till
    then: as they take their heights, f, in sight as it's drawn, goes down, past the window's foot or under the phone's
    tab bar (#720, 2.4.11). Once they're drawn (this frame's callbacks run in turn, theirs first) it goes back to where it
-   was, or into sight (#766: in sight, it was left where the charts above it had moved it, 50 to 130 px down) */
+   was, or into sight (#766: in sight, it was left where the charts above it had moved it, 50 to 130 px down).
+   And it's kept there while the page settles (#1948): rows drawn anew with content-visibility, the Timeline's (app.css
+   .tl-row), take their own heights only as they come near the window, a frame or more later, and the browser's scroll
+   anchoring follows them only in part, or not at all (a phone turned: a row put back at y 202 was left at 34, under the
+   top bar, as the 190 px above it settled). Each frame, if the page round it has moved it, it's put back again; till
+   it has stayed put a second (5 s at most), or the person presses a key, wheels, touches or presses (a scrollbar
+   too), a scroll moves it with the page round it as it was (the page's own: that one wins), focus moves on, or the
+   next keepSight begins. Only where the page's scroll moves it: not in a dialog, the top bar or anything fixed or
+   sticky */
+let sightKeeps = 0, sightInput = 0;
+for (const k of ["keydown", "wheel", "touchstart", "pointerdown"]) addEventListener(k, () => sightInput++, {capture: true, passive: true});
+const scrollsWith = x => { for (; x; x = x.parentElement) if (["fixed", "sticky"].includes(getComputedStyle(x).position)) return false; return true; };
 function keepSight(f, top) {
-  requestAnimationFrame(() => { if (document.activeElement === f) keepAt(f, top); });
+  const me = ++sightKeeps, input = sightInput, t0 = performance.now(), held = scrollsWith(f);
+  let y = 0, at = 0, still = t0;
+  const step = first => {
+    if (document.activeElement !== f) return;
+    const now = performance.now();
+    if (first) keepAt(f, top);
+    else if (me !== sightKeeps || input !== sightInput) return;
+    else {
+      const r = f.getBoundingClientRect().top;
+      if (Math.abs(r - at) >= 1) {
+        // a scroll, the page round it as it was, the page's own: that one wins (but not the page pulled up to its foot as it got shorter)
+        if (Math.abs(r + scrollY - at - y) < 1 && !(scrollY < y && atFoot())) return;
+        keepAt(f, top); still = now;
+      }
+    }
+    y = scrollY; at = f.getBoundingClientRect().top;
+    if (held && now - still < 1000 && now - t0 < 5000) requestAnimationFrame(() => step(false));
+  };
+  requestAnimationFrame(() => step(true));
 }
 
 /* ---------------------------------------------------------------- the records */
