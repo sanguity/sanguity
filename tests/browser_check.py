@@ -40035,7 +40035,7 @@ def main():
             page.wait_for_selector("#sec-overview .set-labs li", state="attached", timeout=10000)
             page.wait_for_function("location.pathname.endsWith('/sharing.html') && document.getElementById('groupTitle').textContent === 'About this person'", timeout=10000)
             check("the profile's page shows the profile's sections (#1166: Settings' This person's before)", js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)") ==
-                  ["Overview", "Labs", "Names", "Lab name matches", "Body and activity", "Visit summary", "Milestones", "Reference ranges", "Costs", "Tabs"],
+                  ["Overview", "Labs", "Names", "Lab name matches", "Body and activity", "Visit summary", "Milestones", "Reference ranges", "Costs", "Medications", "Tabs"],  # (refill 5's Medications section, owner OK 2026-12-18)
                   js("[...document.querySelectorAll('#sections > section h2')].map(h => h.textContent)"))
             pgroups = js(groups_js)
             check("…and each of its settings' groups says they're this profile's, as their scope has it, Sharing's what your role lets you do",
