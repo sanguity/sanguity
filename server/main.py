@@ -1917,6 +1917,7 @@ def _keep_an_owner(db, pid, before):
 @app.put("/api/profiles/{pid}/members")
 def share(pid: int, body: MemberIn, request: Request, s=Depends(user), db=Depends(get_db)):
     """Share the profile with an account, or change that account's role."""
+    from . import whats_new
     need(db, s, pid, "owner")
     u = db.execute("SELECT id, username FROM users WHERE username=? AND disabled=0", (body.username.strip(),)).fetchone()
     if not u:
@@ -1926,6 +1927,7 @@ def share(pid: int, body: MemberIn, request: Request, s=Depends(user), db=Depend
         before, old = dbm.active_owners(db, pid), role_of(db, u["id"], pid)
         db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)
                       ON CONFLICT(user_id, profile_id) DO UPDATE SET role=excluded.role""", (u["id"], pid, body.role))
+        whats_new.start(db, u["id"], pid)   # (#1670) nothing already there is new to them; a role changed keeps theirs
         _keep_an_owner(db, pid, before)
         accounts.end_lost_access(db)   # an owner made an editor or viewer: their share links stop for good
         if old != body.role:
@@ -2287,6 +2289,7 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
     """Give a profile that has no active owner a new one. Only for such profiles: any other is its owners' to share.
     Whoever it's given to can see its records, the admin themself or an account they may have just made, so it needs
     the fresh check (#590)."""
+    from . import whats_new
     p = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()
     if not p:
         raise HTTPException(404, "No such profile.")
@@ -2303,6 +2306,7 @@ def repair_owner(pid: int, body: OwnerIn, request: Request, s=Depends(admin), db
         old = role_of(db, u["id"], pid)
         db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')
                       ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (u["id"], pid))
+        whats_new.start(db, u["id"], pid)   # (#1670) nothing already there is new to them
     ip = _client_ip(request)   # in both logs: the profile's owners see who was given it, and by whom
     activity.log(db, "share", s, pid, {"username": u["username"], "role": "owner", **({"from": old} if old else {}), "repair": True}, ip)
     activity.log(db, "profile.repair", s, detail={"name": p["name"], "username": u["username"]}, ip=ip)

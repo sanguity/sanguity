@@ -562,7 +562,7 @@ def link_build(db, pid):
 def create_profile(db, name, owner_id=None, linked_build=False, watch_file=None):
     """A new profile, its id never one a profile had (AUTOINCREMENT, schema version 39) nor one a folder or receiver
     slot left on disk is named by (#588): that profile's phone data would be the new one's."""
-    from . import watch_keys
+    from . import watch_keys, whats_new
     if (top := watch_keys.leftover_ids(db)):
         _count_past(db, top)
     cur = db.execute("INSERT INTO profiles(name, created, linked_build, watch_file) VALUES(?, ?, ?, ?)",
@@ -570,6 +570,7 @@ def create_profile(db, name, owner_id=None, linked_build=False, watch_file=None)
     pid = cur.lastrowid
     if owner_id is not None:
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (owner_id, pid))
+        whats_new.start(db, owner_id, pid)   # (#1670) its marker, at 0: what's imported into it after is news to them
     os.makedirs(profile_dir(pid), exist_ok=True)
     return pid
 

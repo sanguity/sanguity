@@ -894,7 +894,8 @@ ACCESS_TABLES = ("devices", "recovery_codes", "passkeys", "signin_failures", "me
                  "oidc_identities",   # (#1109) the identities linked at the sign-in provider, as passkeys are
                  # (#1130) who is told what, where, as calendar feeds are; and what was already sent, so none is again
                  "notify_topics", "notify_optins", "notify_sent",
-                 "latest_seen")   # (#1259) what each person has seen on Latest: theirs, not the backup's (latest_seen.py)
+                 "latest_seen",   # (#1259) what each person has seen on Latest: theirs, not the backup's (latest_seen.py)
+                 "news_seen")   # (#1670) what each person has seen of What's new: theirs, not the backup's (whats_new.py)
 # (#1189) records a trigger deletes with an access row: {trigger: (its table, the access table, the columns that
 # match them)}. Today's access replaces the backup's by deleting its rows and copying today's, which would fire it for
 # every one; so they're set aside first and put back where the access still is (_keep_access), gone only with access
