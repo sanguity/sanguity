@@ -1039,6 +1039,131 @@ class Qif(unittest.TestCase):
         self.assertIn("1 date in the upload doesn't exist on the calendar (like 2026-02-30)", said)
         self.assertNotIn("LAKESIDE", said)
 
+    NOT_KEPT_QIF = ("MAPLE COURT", "EXAMPLE EMPLOYER", "CAFÉ", "CASH WITHDRAWAL", "PAYMENT TO CARD", "THANK YOU", "Opening Balance",
+                    "January rent", "Payroll", "Lunch", "Weekly shop", "Harbor Road", "Springfield", "INDEX FUND", "Brokerage",
+                    "FICTIONAL checking", "household", "Family", "1450.0", "2300.0", "23.75", "57.6", "45.1")
+    QK_PAID = [   # (d, payee, group, amount, account, memo, the record's own total and memo in its key) with Medical chosen
+        ("2026-01-06", "LAKESIDE CLINIC (FICTIONAL)", "Medical bills", 40.0, "Everyday Checking", "Copay", "40.00", "Copay"),
+        ("2026-01-08", "HARBOR MARKET (FICTIONAL)", "Pharmacy", 12.5, "Everyday Checking", "Prescription", "57.60", ""),
+        ("2026-01-09", "NORTHFIELD DENTAL (FICTIONAL)", "Dental", 95.0, "Everyday Checking", "Check 1042", "95.00", "Check 1042"),
+        ("2026-01-13", "SUNRISE OPTICAL (FICTIONAL)", "Vision", 18.4, "Rewards Visa", "Contact lenses", "18.40", "Contact lenses"),
+        ("2026-01-17", "CORNER PHARMACY (FICTIONAL)", "Pharmacy", 36.2, "Rewards Visa", "", "36.20", ""),
+        ("2026-01-20", "LAKESIDE CLINIC (FICTIONAL)", "Medical bills", -15.0, "Everyday Checking", "Refund of overpayment", "-15.00",
+         "Refund of overpayment")]
+
+    def test_only_the_chosen_rows(self):
+        out = self.q.parse({"export.qif": QK}, choose={"categories": ["Medical"]})
+        self.assertEqual(out["data"]["outOfPocket"]["payments"], [
+            {"d": d, "payee": p, "group": g, "amount": a, "account": acct, "memo": m, "est": False,
+             "key": hkey("payments-qif", d, p, own, acct, own_memo)} for d, p, g, a, acct, m, own, own_memo in self.QK_PAID])
+        self.assertEqual(out["choice"], {"applied": {"categories": ["Medical"]}, "read": 13, "kept": 6,
+                                         "left_out": [{"n": 3, "what": "transfers"}, {"n": 1, "what": "with no category"}]})
+        said = json.dumps(out, ensure_ascii=False)
+        self.assertEqual([x for x in self.NOT_KEPT_QIF if x in said], [])
+        there = reg.in_child("server.importers:read", None, {"export.qif": QK}, False, None, None, {"qif": {"categories": ["Medical"]}}, [])
+        self.assertEqual((there["importer"], there["data"], there["choice"]), ("payments-qif", out["data"], out["choice"]))
+
+    def test_categories_by_level(self):
+        def got(cats, path=QK, field="memo"):
+            return [(p["d"], p["amount"], p[field]) for p in self.q.parse({"x.qif": path}, choose={"categories": cats})["data"]["outOfPocket"]["payments"]]
+        self.assertEqual(got(["Medical:Pharmacy"]), [("2026-01-08", 12.5, "Prescription"), ("2026-01-17", 36.2, "")])
+        self.assertEqual(got(["Groceries", "Medical:Pharmacy"]), [("2026-01-08", 57.6, "Weekly shop; Prescription"), ("2026-01-17", 36.2, "")])
+        self.assertEqual(got(["Groceries"]), [("2026-01-08", 45.1, "Weekly shop")])
+        self.assertEqual(got(["Salary"]), [("2026-01-15", -2300.0, "Payroll")], "money in under a chosen category is a refund")
+        for cats in (["Medic"], ["Medical:Doctor:Other"], []):
+            with self.subTest(cats=cats):
+                self.assertEqual(got(cats), [], "by level, never by letters")
+        self.assertEqual(got(["Health"], QE), [("2026-03-05", 40.0, "Copay"), ("2026-03-16", 12.5, "")])
+        self.assertEqual(got(["Health"], QE, "account"), [("2026-03-05", 40.0, "Giro …4471"), ("2026-03-16", 12.5, "Giro …4471")])
+        self.assertEqual(got(["Housing"], QE), [("2026-03-02", 1234.56, "")])
+
+    def test_splits(self):
+        body = "!Type:Bank\n" + "".join((
+            "D3/20'26\nT-100.00\nPLAKESIDE CLINIC\nSMedical\nECopay\n$-40.00\nS[Savings]\n$-60.00\n^\n",
+            "D3/21'26\nT-10.00\nPMOVED\nS[Savings]\n$-4.00\nS[Checking]\n$-6.00\n^\n",
+            "D3/22'26\nT-5.00\nPNOWHERE\nS\n$-5.00\n^\n",
+            "D3/23'26\nT0.00\nPEVEN\nSMedical\n$-5.00\nSMedical:Doctor\n$5.00\n^\n",
+            "D3/24'26\nT-7.00\nPBLANK PART\nSMedical\n$\n^\n"))
+        out = self.q.parse({"s.qif": qif_file(self.tmp, body)}, choose={"categories": ["Medical"]})
+        self.assertEqual([(p["payee"], p["amount"], p["memo"]) for p in out["data"]["outOfPocket"]["payments"]], [("LAKESIDE CLINIC", 40.0, "Copay")])
+        self.assertEqual((out["choice"]["kept"], out["choice"]["left_out"]), (1, [{"n": 1, "what": "transfers"}, {"n": 1, "what": "with no category"}]))
+        self.assertEqual(out["warnings"], ["Skipped 1 row with an amount that couldn't be read: s.qif transaction 5."])
+
+    def test_plain_path_files_accounts_and_words(self):
+        def read(choose, path=QB):
+            return self.q.parse({os.path.basename(path): path}, choose=choose)
+        out = read({"words": ["clinic", "pharmacy"]})
+        pays = out["data"]["outOfPocket"]["payments"]
+        self.assertEqual([(p["d"], p["amount"]) for p in pays], [("2026-03-02", 40.0), ("2026-03-20", -15.0), ("2026-03-25", 12.5)])
+        self.assertEqual([(p["payee"], p["group"], p["account"], p["memo"]) for p in pays], [
+            ("POS DEBIT LAKESIDE CLINIC (FICTIONAL)", "Medical bills", "", ""), ("LAKESIDE CLINIC REFUND (FICTIONAL)", "Medical bills", "", ""),
+            ("CORNER PHARMACY (FICTIONAL)", "Pharmacy", "", "RX 0042")])
+        self.assertEqual(out["choice"], {"applied": {"words": ["clinic", "pharmacy"]}, "read": 8, "kept": 3, "left_out": []})
+        self.assertEqual([(p["d"], p["amount"]) for p in read({"whole": ["checking.qif"], "words": ["clinic"]})["data"]["outOfPocket"]["payments"]],
+                         [("2026-03-02", 40.0), ("2026-03-05", 86.2), ("2026-03-09", 95.0), ("2026-03-25", 12.5), ("2026-03-27", 60.0),
+                          ("2026-03-31", 1450.0)], "a whole file keeps every payment, and never money in")
+        hsa = qif_file(self.tmp, "!Account\nNHSA Card 000099990921\nTCCard\n^\n!Type:CCard\n" + qrec("3/20'26", "-40.00", "ANY SHOP")
+                       + qrec("3/21'26", "15.00", "ANY SHOP"), "hsa.qif")
+        self.assertEqual(read(None, hsa)["choices"]["lists"][0]["items"], [{"name": "HSA Card …0921", "n": 1}])
+        self.assertEqual([(p["d"], p["amount"], p["account"]) for p in read({"whole": ["HSA Card …0921"], "words": []}, hsa)["data"]["outOfPocket"]["payments"]],
+                         [("2026-03-20", 40.0, "HSA Card …0921")])
+
+    def test_dates_answered_or_not(self):
+        def read(choose):
+            return self.q.parse({"card.qif": QC}, choose=choose)
+        days = lambda out: [(p["d"], p["amount"]) for p in out["data"]["outOfPocket"]["payments"]]   # noqa: E731
+        mf = {"dates": ["month first"], "whole": [], "words": ["clinic", "lab"]}
+        out = read(mf)
+        self.assertEqual((days(out), out["choices"]["from"], out["choices"]["to"], out["warnings"]),
+                         ([("2026-04-04", 12.0), ("2026-04-11", 12.0)], "2026-04-01", "2026-04-11", []))
+        self.assertEqual(out["choice"]["applied"], mf)
+        out = read({"dates": ["day first"], "words": ["clinic", "lab"]})
+        self.assertEqual((days(out), out["choices"]["from"], out["choices"]["to"]), ([("2026-04-04", 12.0), ("2026-11-04", 12.0)], "2026-01-04", "2026-11-04"))
+        for dates in ({}, {"dates": []}, {"dates": ["day first", "month first"]}, {"dates": ["sideways"]}):
+            with self.subTest(dates=dates):
+                out = read({**dates, "whole": ["card.qif"], "words": []})
+                self.assertEqual((days(out), out["choice"]["read"], out["choices"]["from"]), ([("2026-04-04", 12.0)], 8, None))
+                self.assertEqual(out["warnings"], [
+                    "Dates such as 4/1/2026 could be month first or day first, and nothing in their file settles it. Choose which under Change to read those rows.",
+                    "Skipped 7 rows with a date that could be month first or day first: card.qif transaction 1, card.qif transaction 2, "
+                    "card.qif transaction 3, card.qif transaction 5, card.qif transaction 6 and 2 more."])
+        self.assertEqual(self.q.parse({"export.qif": QK}, choose={"categories": ["Medical"], "dates": ["day first"]})["choice"]["applied"],
+                         {"categories": ["Medical"]}, "no question asked, so no answer applied")
+
+    def test_a_choice_for_the_other_kind_of_file_is_no_choice_yet(self):
+        for path, choose in ((QK, {"words": ["clinic"]}), (QK, {"whole": ["export.qif"]}), (QB, {"categories": ["Medical"]}), (QB, {})):
+            with self.subTest(path=os.path.basename(path), choose=choose):
+                files = {os.path.basename(path): path}
+                out = self.q.parse(files, choose=choose)
+                self.assertEqual((out.get("choice"), out["data"]["outOfPocket"]["payments"]), (None, []))
+                self.assertEqual(out, self.q.parse(files))
+        self.assertEqual(self.q.parse({"checking.qif": QB}, choose={"whole": []})["choice"]["kept"], 0,
+                         "an empty choice from the review is read, and nothing is chosen")
+
+    def test_keys_and_files_listed_twice(self):
+        mine = {"categories": ["Medical"]}
+        both = self.q.parse({"a.qif": QK, "b.qif": QK}, choose=mine)
+        self.assertEqual([both["choice"][k] for k in ("read", "kept", "left_out")], [26, 6, [
+            {"n": 6, "what": "transfers"}, {"n": 10, "what": "listed twice in the upload"}, {"n": 1, "what": "with no category"}]])
+        one = self.q.parse({"export.qif": QK}, choose=mine)["data"]["outOfPocket"]["payments"]
+        self.assertEqual(both["data"]["outOfPocket"]["payments"], one)
+        self.assertNotIn("(2)", json.dumps(both, ensure_ascii=False))
+        pharmacy = self.q.parse({"export.qif": QK}, choose={"categories": ["Medical:Pharmacy"]})["data"]["outOfPocket"]["payments"]
+        self.assertEqual([p["key"] for p in pharmacy], [p["key"] for p in one if p["d"] in ("2026-01-08", "2026-01-17")],
+                         "a key doesn't change with the choice")
+        same = qif_file(self.tmp, "!Type:Bank\n" + qrec("3/20'26", "-20.00", "LAKESIDE CLINIC", "MCopay\n") * 2, "same.qif")
+        K = pay.Keys("payments-qif")("2026-03-20", "LAKESIDE CLINIC", "20.00", "", "Copay")
+        self.assertEqual([p["key"] for p in self.q.parse({"same.qif": same}, choose={"words": ["clinic"]})["data"]["outOfPocket"]["payments"]],
+                         [K, K + ":2"])
+        twice = self.q.parse({"a.qif": same, "b.qif": same}, choose={"words": ["clinic"]})["choice"]
+        self.assertEqual((twice["kept"], twice["left_out"]), (2, [{"n": 2, "what": "listed twice in the upload"}]))
+
+    def test_no_advice_and_nothing_that_contacts_anything(self):
+        with open(os.path.join(ROOT, "server", "importers", "payments_qif.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertEqual(re.findall(r"^(?:import|from)\s+(?!(?:collections|decimal|os|re)\b|\.)(\S+)", src, re.M), [])
+        self.assertEqual(re.findall(r"\bshould\b|\bmust\b|need to|\brecommend", src, re.I), [])
+
     def test_accounts_told_apart_by_name_and_labelled_once(self):
         """Two accounts whose names mask alike are told apart by " (2)", in order of first appearance across the
         upload's files (sorted); one name in two files keeps one label, and a section with no account is its file."""
@@ -1079,6 +1204,17 @@ class NonAsciiDigits(unittest.TestCase):
             f.write(SGML_HEAD.replace("ENCODING:USASCII", "ENCODING:UTF-8") + ONE.format(rows=rows))
         out = reg.get("payments-ofx").parse({"s.ofx": p}, choose={"words": ["clinic"]})
         self.assertEqual(([x["d"] for x in out["data"]["outOfPocket"]["payments"]], out["choices"]["total"]), (["2026-10-02"], 3))
+        said = " ".join(out["warnings"])
+        self.assertIn("with a date that couldn't be read", said)
+        self.assertIn("with an amount that couldn't be read", said)
+
+    def test_qif_row_with_such_a_day_or_amount_is_left_out(self):
+        tmp = tempfile.mkdtemp(prefix="sanguity-pay-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        body = "!Type:Bank\n" + qrec("\u0663/\u0662'\u0662\u0666", "-40.00", "LAKESIDE CLINIC") + qrec("3/20'26", "-\u0664\u0660.00", "LAKESIDE CLINIC") \
+            + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC")
+        out = reg.get("payments-qif").parse({"s.qif": qif_file(tmp, body)}, choose={"words": ["clinic"]})
+        self.assertEqual(([x["d"] for x in out["data"]["outOfPocket"]["payments"]], out["choices"]["total"]), (["2026-03-20"], 3))
         said = " ".join(out["warnings"])
         self.assertIn("with a date that couldn't be read", said)
         self.assertIn("with an amount that couldn't be read", said)

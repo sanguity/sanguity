@@ -1,6 +1,6 @@
-"""QIF files for Costs (#1164, finance 5): what someone paid for care, from a Quicken Interchange Format file, exported
-from Quicken, KMyMoney or another money app, or downloaded from a bank's or card's website. Sanguity connects to
-nothing; this reads the file, nothing more.
+"""QIF files for Costs (#1164, finance 5): what someone paid for care, from a Quicken Interchange Format file that
+Quicken, KMyMoney or another money app exports, or that a bank's or card's website offers as a download. Sanguity
+connects to nothing; this reads the file, nothing more.
 
 A QIF file is lines of text, each a field's letter and its value (D date, T or U amount, P payee, M memo, N check
 number, L category, and S, E and $ for a split part's category, memo and amount), its records each ended by "^", and
@@ -451,4 +451,71 @@ def parse(files, choose=None, hints=()):
         words = pay.suggest([_text(r) for r in payable], hints)
     choices = pay.choices(len(read), [] if unread else days, lists, flags=[], words=words)
     data = {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": []}}
-    return {"data": data, "warnings": warn.list(), "choices": choices}
+    out = {"data": data, "warnings": warn.list(), "choices": choices}
+    if not chosen:
+        return out
+    if unread:   # never guessed: said once, and each row by its place
+        a, b, y, sep = unread[0]["sample"]
+        warn.add(UNSETTLED.format(sample=f"{a}{sep}{b}{sep}{y}"))
+        for r in unread:
+            warn.row(EITHER, f"{r['rel']} transaction {r['n']}")
+    picked = set(_names(choose.get(CATEGORIES[0])))
+    whole, words = set(_names(choose.get("whole"))), _names(choose.get("words"))
+    payments, left = [], collections.Counter()
+    for r in read:
+        if r["transfer"]:
+            left["transfers"] += 1
+        elif not r["ok"] or not r["day"]:
+            continue
+        elif r["twice"]:
+            left["listed twice in the upload"] += 1
+        elif with_cats and not r["cats"]:
+            left["with no category"] += 1
+        else:
+            p = _by_category(r, picked) if with_cats else _payment(r, r["amount"], r["memo"], "") if _kept(r, whole, words) else None
+            if p:
+                payments.append(p)
+    payments.sort(key=lambda p: (p["d"], p["payee"].lower(), p["amount"]))
+    data["outOfPocket"]["payments"] = payments
+    applied = {"dates": choose["dates"]} if unsure and "dates" in choose else {}
+    applied.update((k, choose[k]) for k in mine if k in choose)
+    out["warnings"] = warn.list()
+    out["choice"] = pay.applied(applied, read=len(read), kept=len(payments), left_out=[(left[w], w) for w in LEFT_OUT])
+    return out
+
+
+def _names(v):
+    """A choice's list, its texts only; anything but a list is none."""
+    return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+
+def _chosen(name, picked):
+    """Whether a category is chosen: it, or a level above it, is in `picked` ("Medical" takes in "Medical:Doctor")."""
+    return any(x in picked for x in _levels(name))
+
+
+def _by_category(r, picked):
+    """A row with categories as a payment when chosen, else None. Without parts, its category chosen; with parts, the
+    sum of those under a chosen category (none of the others: not their categories, memos or amounts), their memos, or
+    the record's own; a sum of zero is no payment."""
+    if not r["parts"]:
+        return _payment(r, r["amount"], r["memo"], r["cat"]) if _chosen(r["cat"], picked) else None
+    mine = [p for p in r["parts"] if not p["transfer"] and p["cat"] and _chosen(p["cat"], picked)]
+    amount = sum(p["amount"] for p in mine)
+    if not mine or not amount:
+        return None
+    return _payment(r, amount, "; ".join(p["memo"] for p in mine if p["memo"]) or r["memo"], mine[0]["cat"])
+
+
+def _kept(r, whole, words):
+    """Whether a row with no categories is chosen: in an account or file ticked as all care, money out; elsewhere, a
+    row whose payee or memo a chosen word starts a word of, money in as a refund."""
+    if r["whole"] in whole:
+        return r["amount"] < 0
+    return any(pay.hits(_text(r), w) for w in words)
+
+
+def _payment(r, amount, memo, category):
+    """A chosen row as a payment: money out paid with its account (as labelled), money in a refund (negative). The
+    amount, exact until here and rounded to the cent in _amount, becomes a float only now."""
+    return pay.payment(r["day"], r["payee"], float(-amount), r["account"], memo, category, None, key=r["key"])
