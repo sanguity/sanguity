@@ -601,6 +601,7 @@ PLAIN = {
     "insurance_plans": {"front", "front_type", "back", "back_type", "created_name", "changed_name"},   # #1137: random file names, jpeg/png/webp
     "followups": {"created_name", "changed_name"},   # #1138
     "visit_preps": {"created_name", "changed_name"}, "visit_prep_items": {"created_name", "changed_name"},   # visit-prep 2 (#1668): account names, as the journal's (owner OK 2026-12-17)
+    "med_supply": {"created_name", "changed_name"},   # refill 3 (#1667): account names, as med_reminders'  # owner OK pending
     "records_requests": {"created_name", "changed_name"},   # #1133
     "labmaps": {"lookup", "importer", "created_name", "changed_name"},
     "memberships": {"role"}, "meta": {"k", "v"}, "outside_contacts": {"purpose"},

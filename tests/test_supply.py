@@ -6,7 +6,7 @@ Fictional data only.
 
   python3 tests/test_supply.py
 """
-import json, os, re, shutil, sys, tempfile, unittest
+import json, os, re, shutil, sqlite3, sys, tempfile, unittest
 from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, db as dbm, main, med_log, med_reminders, profiles as prof, records, supply   # noqa: E402
+from server import accounts, atrest, db as dbm, main, med_log, med_reminders, profiles as prof, records, supply   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -373,6 +373,61 @@ class Profile(unittest.TestCase):
         db = dbm.connect()
         got = supply.estimate(db, self.pid, T, phone_doses=[], own={"fictorin": {"off": True}})
         self.assertEqual((got["fictorin"]["off"], got["fictorin"]["basis"], got["sampladol"]["off"]), (True, "none", False))
+
+
+# ---------------------------------------------------------------- step SUP (schema version 69, refill 3)
+
+SUP = next(i for i, s in enumerate(dbm.SCHEMA) if "CREATE TABLE med_supply" in s)   # its own step
+
+
+def built(upto):
+    """An in-memory database built step by step through SCHEMA[:upto], as tests/test_visitprep.py:83-89 does."""
+    db = sqlite3.connect(":memory:", isolation_level=None)
+    db.execute("PRAGMA foreign_keys=ON")
+    for v, sql in enumerate(dbm.SCHEMA[:upto], start=1):
+        db.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
+    return db
+
+
+class Schema(unittest.TestCase):
+    """Step SUP (refill 3, #1667): the table, its links and index, sealed, an upgrade, what a deletion takes."""
+    def test_the_table_its_links_and_index(self):
+        self.assertEqual(SUP + 1, 69, "step 69, as the lead assigned (renumbered at rebase if another lands first)")
+        db = built(len(dbm.SCHEMA))
+        self.assertEqual([r[1] for r in db.execute("PRAGMA table_info(med_supply)")],
+                         ["id", "profile_id", "body", "created_by", "created_name", "created", "changed_by", "changed_name", "changed"])
+        self.assertEqual(sorted((r[3], r[2], r[6]) for r in db.execute("PRAGMA foreign_key_list(med_supply)")),
+                         [("changed_by", "users", "SET NULL"), ("created_by", "users", "SET NULL"), ("profile_id", "profiles", "CASCADE")])
+        self.assertEqual(db.execute("SELECT tbl_name FROM sqlite_master WHERE type='index' AND name='med_supply_profile'").fetchone(),
+                         ("med_supply",))
+        self.assertIn("AUTOINCREMENT", db.execute("SELECT sql FROM sqlite_master WHERE name='med_supply'").fetchone()[0],
+                      "ids never given again (#588)")
+        self.assertIn(("med_supply", "id", "body"), atrest.FIELDS)
+
+    def test_an_upgrade_from_the_step_before_keeps_every_row(self):
+        db = built(SUP)
+        x = db.execute
+        x("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        x("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
+        x("INSERT INTO followups(id, profile_id, body, created_by, created_name, created) VALUES(5, 2, 'f', 3, 'ines', 1)")
+        dbm.upgrade(db)
+        self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertEqual(x("SELECT profile_id, body FROM followups WHERE id=5").fetchone(), (2, "f"))
+        self.assertEqual(x("SELECT COUNT(*) FROM med_supply").fetchone()[0], 0)
+        self.assertEqual(x("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_a_profile_takes_its_rows_an_account_leaves_them(self):
+        db = built(len(dbm.SCHEMA))
+        x = db.execute
+        x("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        x("INSERT INTO profiles(id, name, created) VALUES(1, 'P1 (fictional)', 1), (2, 'P2 (fictional)', 1)")
+        for pid in (1, 2):
+            x("INSERT INTO med_supply(profile_id, body, created_by, created_name, created) VALUES(?, 'b', 3, 'ines', 1)", (pid,))
+        x("DELETE FROM users WHERE id=3")
+        self.assertEqual(x("SELECT profile_id, created_by, created_name FROM med_supply ORDER BY id").fetchall(),
+                         [(1, None, "ines"), (2, None, "ines")], "an account's deletion leaves them, its name kept")
+        x("DELETE FROM profiles WHERE id=1")
+        self.assertEqual([r[0] for r in x("SELECT profile_id FROM med_supply")], [2], "a profile's takes its own")
 
 
 if __name__ == "__main__":
