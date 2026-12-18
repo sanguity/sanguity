@@ -82,7 +82,7 @@ const prepPullRef = (g, c) => ({kind: PREP_PULL_KIND[g], ref: g === "results" ? 
 /* ---- after the visit (visit-prep 7): its words and counts, read alone */
 const PREP_AFTER_DAYS = 14;   // (§5.5, the designer's call) Up next's after row, this many days after the appointment
 const PREP_STATE = {asked: "Asked", not_asked: "Not asked", open: "Not ticked yet"};
-const PREP_AFTER_NOTE = "Your own note of what was asked and answered, kept with this appointment.";
+const PREP_AFTER_NOTE = "Your own words of what was asked and answered, kept with this appointment; answers to shared questions are seen by everyone who can see this profile.";   // (review M5: visitprep._item sends each answer, _visible every shared item to every member)
 const PREP_AFTER_VIEWER = "You can tick and answer your own questions; the shared ones are an owner's or editor's to tick.";
 const PREP_NO_NEXT = "There's no appointment coming up in the records to carry them to.";
 const PREP_FU_PRIVATE = "This question is only yours, but a follow-up is seen by everyone who can see this profile.";
@@ -271,7 +271,7 @@ async function prepChange(sect, u, msg, method, path, body, o = {}) {
   if (j.refused === 404) {
     await prepRead().catch(() => null);
     if (here()) { if (o.form) PREP_AT.drawerForget(o.form);   // (gone: nothing left to save it to)
-      paint({say: j.said, bad: true, focus: "head"}); }   // (what was focused is gone: the section's heading, its words under it)
+      paint({say: j.said, bad: true, focus: "head", keep: o.keep}); }   // (what was focused is gone: the section's heading, its words under it)
     return null;
   }
   if (j.refused === 409 && o.again) { prepStale(msg, j.said, o.again); return null; }
@@ -497,8 +497,12 @@ function prepAfterOpen(id, o = {}) {
     sayIn(msg, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true);
   });
 }
-/* the after view from PREP.view; o.focus: a selector in it to focus ("head": its heading); o.say, o.bad: said on its line */
+/* the after view from PREP.view; o.focus: a selector in it to focus ("head": its heading); o.say, o.bad: said on its line;
+   o.keep: the item whose answer was just saved or cancelled (review I1): every other answer typed and not saved is kept
+   as typed, still a change the drawer's guard asks about (those redraws pass no guard: only that one form was asked of) */
 function prepAfterDraw(sect, id, o = {}) {
+  const typed = o.keep == null ? [] : [...sect.querySelectorAll("form[data-prep-answer]")].filter(f => f.dataset.prepAnswer !== String(o.keep))
+    .map(f => [f.dataset.prepAnswer, f.querySelector("textarea").value, f.sgWas]).filter(([, v, was]) => v !== was);
   const view = PREP.view, p = view.preps?.find(x => x.id === id), editor = view.role !== "viewer";
   const msg = el("p", {class: "hint prep-msg", role: "status"}), paint = x => prepAfterDraw(sect, id, x);
   const head = () => { const h = sect.querySelector("h4"); h.tabIndex = -1; h.focus(); };
@@ -524,6 +528,10 @@ function prepAfterDraw(sect, id, o = {}) {
       p.done && p.done_at ? el("p", {class: "hint prep-done", text: prepDoneLine(p)}) : null,
       editor ? null : el("p", {class: "hint", text: PREP_AFTER_VIEWER})),
     msg);
+  for (const [iid, value] of typed) {
+    const f = sect.querySelector(`form[data-prep-answer="${iid}"]`);
+    if (f) { f.querySelector("textarea").value = value; drawerChangedNow(f); }   // (its words kept, a change not saved: drawer.js)
+  }
   if (o.focus === "head") head();
   else if (o.focus) (sect.querySelector(o.focus) || sect.querySelector(".prep-match [tabindex]") || sect.querySelector("h4")).focus();   // (Change: the offers' line while they're read)
   if (o.say) sayIn(msg, o.say, !!o.bad);
@@ -545,15 +553,16 @@ function prepAfterItem(sect, p, i, n, msg) {
   if (mayTick) {
     const radios = [["asked", "Asked"], ["not_asked", "Not asked"]].map(([v, text]) => {
       const r = el("input", {type: "radio", name: `prep-st-${p.id}-${i.id}`, value: v, "data-prep-state": v, checked: i.state === v || null});
-      r.onchange = () => PREP_AT.guard(() => prepTick(sect, p, i, v, msg),
-        ran => { if (!ran) for (const [x] of radios) x.checked = x.value === i.state; });   // (Keep editing: the tick as it was)
+      const reset = () => { for (const [x] of radios) x.checked = x.value === i.state; };
+      r.onchange = () => PREP_AT.guard(async () => { if (!await prepTick(sect, p, i, v, msg) && r.isConnected) reset(); },   // (refused or unreachable: as saved, review M1)
+        ran => { if (!ran) reset(); });   // (Keep editing: the tick as it was)
       return [r, text];
     });
     li.append(el("fieldset", {class: "prep-ticks"}, el("legend", {class: "vh", text: `Question ${n}`}), ...radios.map(([r, text]) => el("label", {}, r, text))));
   } else li.append(el("span", {class: "prep-own prep-state", text: PREP_STATE[i.state] || PREP_STATE.open}));
   if (i.state === "asked" && mayTick) {
     const back = `${me} [data-prep-answer] textarea`;
-    const {form, text, msg: line} = prepForm("Answer (your words)", i.answer, "Save answer", () => prepAfterDraw(sect, p.id, {focus: back}));
+    const {form, text, msg: line} = prepForm("Answer (your words)", i.answer, "Save answer", () => prepAfterDraw(sect, p.id, {focus: back, keep: i.id}));
     form.dataset.prepAnswer = i.id;
     form.onsubmit = ev => {
       ev.preventDefault();
@@ -562,7 +571,7 @@ function prepAfterItem(sect, p, i, n, msg) {
         if (!free) return null;
         try {
           return await prepChange(sect, null, line, "PUT", `/${p.id}/items/${i.id}`, {answer: text.value, was: i.rev},   // (#1563) refused when someone saved it since
-            {form, again: () => prepAfterDraw(sect, p.id, {focus: back}), paint, focus: back, say: "Answer saved."});
+            {form, again: () => prepAfterDraw(sect, p.id, {focus: back, keep: i.id}), paint, focus: back, say: "Answer saved.", keep: i.id});
         } finally { free(); }
       })();
       return form.sgSent;
@@ -633,7 +642,11 @@ function prepMatchPart(sect, p, editor, msg, o = {}) {
     line.textContent = list.length ? "Which visit in the records was it? It's matched only when you say." : "No visit in the records on that day matches it yet.";
     box.append(...list.map(v => { const t = prepMatchLine(v);
       return el("div", {class: "prep-offer"}, el("span", {text: t}), el("button", {class: "btn needs-server", type: "button", "data-prep-match": v.id,
-        "aria-label": "Match: " + t, text: "Match", onclick: send({visit: {id: v.id}}, "[data-prep-unmatch]", "Matched.")})); }));
+        "aria-label": "Match: " + t, text: "Match", onclick: () => PREP_AT.guard(async () => {
+          // (review M2) refused (the visit gone from the records since): the offers read again as it's drawn
+          const drop = x => { if (x.bad) prepOffers.delete(p.id); prepAfterDraw(sect, p.id, x); };
+          if (!await prepChange(sect, null, msg, "PUT", `/${p.id}`, {visit: {id: v.id}}, {paint: drop, focus: "[data-prep-unmatch]", say: "Matched."})) prepOffers.delete(p.id);
+        })})); }));
     if (wait) (box.querySelector("[data-prep-match]") || line).focus();
   }, err => { if (box.isConnected) sayIn(line, err instanceof TypeError ? "Couldn't reach the server: " + err.message : err.message, true); });
   return box;

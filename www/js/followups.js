@@ -184,7 +184,9 @@ function fuForm(f, e = null, o = null) {
   const shown = () => { onBox.hidden = when.value !== "on"; inBox.hidden = when.value !== "in"; };
   when.onchange = shown; shown();
   const [shows, ...showRows] = wordsBox(f, id("show"), "Show its words in my own calendar feed, if set to Full", "Sanguity follow-up");
-  const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), ...present(o?.hint ? el("p", {class: "hint", text: o.hint}) : null),
+  const hint = o?.hint ? el("p", {class: "hint", id: id("hint"), text: o.hint}) : null;   // (review M6: said with the field)
+  if (hint) text.setAttribute("aria-describedby", hint.id);
+  const form = el("form", {class: "jform", novalidate: true}, row("What to do", text), ...present(hint),
     row("When", when), onBox, inBox, ...showRows,
     el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: f ? "Save" : "Add follow-up"}),
       el("button", {class: "btn", type: "button", text: "Cancel", onclick: ev => { drawerForget(ev.target); f ? openFollowup(f.id) : e ? openEvent(e) : o ? o.back() : closeDrawer(); }})), msg);   // (Cancel: what's typed is given up, drawer.js)
