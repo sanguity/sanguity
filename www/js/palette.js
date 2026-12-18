@@ -561,6 +561,7 @@ const SgPalette = (() => {
   /* a lab: charted on the Labs tab, focus on its chart (or its table) */
   function openLab(name) {
     if (!onRecords) return arrive("lab", name, "#labs-chart");   // (its charts' own address: #labs alone is where Labs opens, #1026)
+    if (!tabIn("labs")) return tabThen("labs", () => openLab(name));   // (#1321) Labs' scripts first: its chart is drawn by them
     state.sel.add(name);
     pickTab("labs", "chart");
     const card = [...document.querySelectorAll("#charts .chart")].find(c => c.dataset.lab === name);   // in the list's order (#441)

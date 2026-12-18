@@ -109,7 +109,7 @@ let tabsAllIn = false;   // (#1321, cold-load 2) every tab's scripts in: tabFile
    and, once the page is ready, in the background (boot, below). Each file is fetched once and run once, in this order
    (an inserted script with async off runs in the order inserted); one that failed is asked for again next time. Every
    file is in sw.js's FILES, so the service worker keeps them for offline use (tests/test_pwa.py) */
-const TAB_FILES = {"health": ["growth", "health"], "costs": ["costs"]};
+const TAB_FILES = {"labs": ["growth", "trends", "trends-views", "lab-panel", "lab-matches", "event-track", "heatmap", "compare", "latest", "health"], "health": ["growth", "health"], "costs": ["costs"]};
 const tabGot = {}, tabDone = new Set();   // file: its promise; the files that have run
 const tabIn = t => (TAB_FILES[t] || []).every(f => tabDone.has(f));
 function tabFiles(t) {

@@ -491,7 +491,8 @@ class Pwa(unittest.TestCase):
         # markup); and every one kept by the service worker, so a tab opened offline has them
         tabs = tab_files()
         self.assertTrue(tabs, "app.js has one line const TAB_FILES = {...};")
-        self.assertEqual(tabs, {g: TAB_SCRIPTS[g] for g in tabs})
+        self.assertEqual(tabs, TAB_SCRIPTS)
+        self.assertEqual(list(tabs), list(TAB_SCRIPTS), "Labs, Body and activity, Costs: the background load's order")
         names = {n for g in tabs.values() for n in g}
         self.assertEqual([n for n in sorted(names) if not re.fullmatch(r"[a-z][a-z-]*", n) or not os.path.isfile(os.path.join(WWW, "js", n + ".js"))], [])
         markup = markup_scripts("index")
