@@ -12,9 +12,9 @@ import functools
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
-from . import accounts, activity, config, db as dbm, general, main, presets, server_settings, settings
+from . import accounts, activity, config, db as dbm, general, main, presets, server_settings, settings, updater
 from .main import _client_ip, admin, fresh, get_db, need, user
 
 router = APIRouter()
@@ -457,6 +457,7 @@ def _instance(db):
     from . import updates
     have = settings.stored(db, "install")
     return {"name": settings.install_value("instance.name") or "", "updates": updates.state(db),
+            "oneclick": updater.oneclick(db),   # (#1598) one-click update: whether Update now can run, the latest run
             "defaults": {k: have.get(k, settings.SETTINGS[k].default) for k in settings.NEW_PEOPLE},
             "set": sorted(k for k in settings.NEW_PEOPLE if k in have),
             "date_formats": settings.DATE_FORMATS, "units": settings.UNIT_CHOICES}
@@ -508,6 +509,47 @@ def updates_seen(s=Depends(admin), db=Depends(get_db)):
     from . import updates
     updates.seen(db)
     return {"updated": None}
+
+
+# ---------------------------------------------------------------- (#1598) one-click update: an admin asks, the updater acts
+# (server/updater.py). Every one an admin's; apply and cancel also the fresh check, after their own checks.
+
+class UpdateTo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: str = Field(max_length=40)
+
+
+@router.get("/api/settings/install/updates/oneclick")
+def updates_oneclick(s=Depends(admin), db=Depends(get_db)):
+    """Whether Update now can run, and if not why; the updater as it last said; the latest run; the freeze."""
+    return updater.oneclick(db)
+
+
+@router.post("/api/settings/install/updates/apply", status_code=202)
+def updates_apply(body: UpdateTo, request: Request, s=Depends(admin), db=Depends(get_db)):
+    """Update now: to the newer release the check found (the body only confirms which). 409 with words while it
+    can't; 400 for another version; 403 reauth_required."""
+    try:
+        return {"run": updater.apply(db, body.version, s, _client_ip(request),
+                                     confirm=lambda: fresh(request, s, "update Sanguity"))}
+    except updater.Refused as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+@router.post("/api/settings/install/updates/cancel")
+def updates_cancel(request: Request, s=Depends(admin), db=Depends(get_db)):
+    """Cancel the update under way, before the runner applies it: 409 with words once it can't; 403 reauth_required."""
+    try:
+        return updater.cancel(db, s, _client_ip(request), confirm=lambda: fresh(request, s, "cancel an update"))
+    except updater.Refused as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+@router.get("/api/settings/install/updates/run")
+def updates_run(s=Depends(admin), db=Depends(get_db)):
+    """The run as it is (a poll moves it on: updater.step)."""
+    updater.step(db)
+    return updater.run_state(db)
 
 
 # ---------------------------------------------------------------- the settings that need a restart (#1121, server_settings.py),
