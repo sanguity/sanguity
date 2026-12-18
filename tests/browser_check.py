@@ -9041,10 +9041,10 @@ def explain_check(check, browser, base, cookies):
         js("applyPreset('all')")
         check("…it stays open when the period changes", ab2 and ab2["open"] and ab2["first"], ab2)
         keys_with = ab2["keys"] if ab2 else None
-        js("openLab(SERIES.find(s => s.name === 'WBC' && !s.watch))")
-        page.wait_for_function("document.getElementById('dtitle').textContent === nice('WBC')", timeout=10000)
-        wbc_about = js("!!document.querySelector('#dbody details.ex-about')")
-        check("…a lab with no entry (WBC) has none", wbc_about is False, wbc_about)
+        js("openLab(SERIES.find(s => s.name === 'AST' && !s.watch))")
+        page.wait_for_function("document.getElementById('dtitle').textContent === nice('AST')", timeout=10000)
+        ast_about = js("!!document.querySelector('#dbody details.ex-about')")
+        check("…a lab with no entry (AST) has none", ast_about is False, ast_about)
         js("(() => { const e = EXPLAIN; EXPLAIN = null; try { openLab(SERIES.find(s => s.name === 'Hemoglobin')); window.__k1520 = [...document.querySelectorAll('#dbody [data-k]')].map(x => x.dataset.k); } finally { EXPLAIN = e; } })()")
         keys_without = js("window.__k1520")
         check("…the panel's figures are unchanged (no [data-k] added)", keys_with and keys_with == keys_without, [keys_with, keys_without])
@@ -9300,17 +9300,17 @@ def explain_check(check, browser, base, cookies):
         tab_click(page, "#tab-labs")
         page.click("#labsView button[data-view=chart]")
         watch = js("SERIES.find(s => s.watch)?.name ?? null")
-        js("n => { clearLabFilter(); state.sel.add('WBC'); if (n) state.sel.add(n); renderLabs(); }", watch)
-        page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"WBC\"]')", timeout=10000)
-        wbc = js("""(() => { const r = document.querySelector('#seriesRows label[for=s_WBC] .test-page'), h = document.querySelector('#charts .chart[data-lab="WBC"] .hd .test-page'), u = testPage('WBC')?.url;
-          return [explainLab('WBC') === null, r?.tagName, r?.getAttribute('href') === u, h?.tagName, h?.getAttribute('href') === u, !!h?.querySelector('.i-external-link')]; })()""")
+        js("n => { clearLabFilter(); state.sel.add('AST'); if (n) state.sel.add(n); renderLabs(); }", watch)
+        page.wait_for_function("!!document.querySelector('#charts .chart[data-lab=\"AST\"]')", timeout=10000)
+        ast = js("""(() => { const r = document.querySelector('#seriesRows label[for=s_AST] .test-page'), h = document.querySelector('#charts .chart[data-lab="AST"] .hd .test-page'), u = testPage('AST')?.url;
+          return [explainLab('AST') === null, r?.tagName, r?.getAttribute('href') === u, h?.tagName, h?.getAttribute('href') === u, !!h?.querySelector('.i-external-link')]; })()""")
         # (Labs lists and charts no watch series, trends.js: no row in its list, so none can hold a ?; its chart's card, as
         # chartCard draws it, is asked directly)
         wt = js("""n => { const c = chartCard(SERIES.find(s => s.name === n && s.watch)), i = [...document.querySelectorAll('#seriesRows input[data-lab]')].find(x => x.dataset.lab === n);
           return [!!c.querySelector('.hd'), !!c.querySelector('.test-page'), i ? 'a row in the list' : null, explainButton(n, true) === null, explainButton(n) === null, explainAny(n)]; }""", watch)
         js("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
-        check("…a lab with a page and no entry (WBC) has its link; a watch series has neither",
-              wbc == [True, "A", True, "A", True, True] and watch and wt == [True, False, None, True, True, False], [wbc, watch, wt])
+        check("…a lab with a page and no entry (AST) has its link; a watch series has neither",
+              ast == [True, "A", True, "A", True, True] and watch and wt == [True, False, None, True, True, False], [ast, watch, wt])
     except Exception as e:
         check("Explanations (#1520) ran", False, stopped(e))
     finally:
@@ -32205,7 +32205,7 @@ def main():
             want_tp = js("SERIES.filter(s => !s.watch && s.n >= 2).map(s => ['s_' + s.name.replace(/\\W/g, '_'), explainLab(s.name) ? 'button' : (testPage(s.name) || {}).url || null])")
             check("What is this test? (#163): the Labs list has a ? beside each lab with a page, none beside the rest",
                   sorted(rows_tp) == sorted(want_tp) and sum(1 for _, u in rows_tp if u) >= 11
-                  and dict(rows_tp).get("s_Hemoglobin") == "button" and dict(rows_tp).get("s_WBC", "").startswith("https://medlineplus.gov/")
+                  and dict(rows_tp).get("s_Hemoglobin") == "button" and dict(rows_tp).get("s_AST", "").startswith("https://medlineplus.gov/")
                   and dict(rows_tp).get("s_Blood_pressure__systolic", "x") is None, [rows_tp, want_tp])
             hd_tp = js("[...document.querySelectorAll('#charts .chart .hd')].map(h => [h.querySelector('.name').textContent, (h.querySelector('.test-page') || {}).textContent || null])")   # its ↗ an icon (#257)
             check("…each chart's header says “What is this test?” where its lab has a page or an explanation",
@@ -32215,15 +32215,15 @@ def main():
             check("…each the page's own address, nothing of the result or the person, in a new tab with no referrer, named for where it goes",
                   tp_all and not tp_bad(tp_all, "Labs"), tp_bad(tp_all, "Labs")[:4] or tp_all[:2])
             check("…the words say what it's about and where, as “What is this test? <lab>: “<page>” on MedlinePlus, opens in a new tab”",
-                  js("document.querySelector('#seriesRows label[for=s_WBC] a.test-page').getAttribute('aria-label')")
-                  == f"What is this test? WBC: “{js('testPage(\'WBC\').title')}” on MedlinePlus, opens in a new tab")
+                  js("document.querySelector('#seriesRows label[for=s_AST] a.test-page').getAttribute('aria-label')")
+                  == f"What is this test? AST: “{js('testPage(\'AST\').title')}” on MedlinePlus, opens in a new tab")
             # following one (its default action stopped here, so nothing leaves the machine) neither ticks the row's lab nor
             # opens the drawer row's trend
             follow = """sel => { const a = document.querySelector(sel); let went = null; a.addEventListener('click', e => { went = a.href; e.preventDefault(); }, {once: true});
               a.click(); return went; }"""
-            was = js("document.getElementById('s_WBC').checked")
-            went = js(follow, "#seriesRows label[for=s_WBC] a.test-page")
-            check("…following the list's ? leaves its lab ticked or not as it was", went and js("document.getElementById('s_WBC').checked") == was, [went, was])
+            was = js("document.getElementById('s_AST').checked")
+            went = js(follow, "#seriesRows label[for=s_AST] a.test-page")
+            check("…following the list's ? leaves its lab ticked or not as it was", went and js("document.getElementById('s_AST').checked") == was, [went, was])
             open_tab("heatmap")
             settle(400)
             # (#1520) an explained lab's ? opens its explanation in the page (data-ex; explain_check); one with a page alone

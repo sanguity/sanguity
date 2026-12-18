@@ -193,7 +193,6 @@ KNOWN_MISSING = {
     "62292-8",
     "6301-6",
     "6687-8",
-    "6690-2",
     "6768-6",
     "6874-2",
     "69380-4",
@@ -211,10 +210,8 @@ KNOWN_MISSING = {
     "742-7",
     "74661-0",
     "749-2",
-    "751-8",
     "764-1",
     "769-0",
-    "770-8",
     "771-6",
     "8098-6",
     "8099-4",
@@ -229,8 +226,7 @@ KNOWN_MISSING = {
     "Promyelocytes Relative",
     "Squamous Epithelial Cells, UA",
 }
-KNOWN_MISSING_DEMO = {"Automated Abs Neutrophil Cnt", "Lymphocytes Absolute", "WBC", "AST", "Total Bilirubin",
-                      "Potassium, Blood", "Magnesium"}
+KNOWN_MISSING_DEMO = {"Lymphocytes Absolute", "AST", "Total Bilirubin", "Potassium, Blood", "Magnesium"}
 KNOWN_MISSING_PANELS = {"Blood count", "Metabolic", "Liver", "Pancreas", "Coagulation", "Inflammation", "Lipids",
                         "Viral load", "Hepatitis", "Urine"}      # slice 8
 KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"}   # slice 7
