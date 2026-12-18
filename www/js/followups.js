@@ -22,9 +22,10 @@ function fuEvent(f) {
   return EV.find(x => x.title === a.title && a.t && isoDay(x.ts) === a.t) || null;
 }
 /* a change sent to profiles/<id>/<path>; its reply's records put in place -> the reply, or null (said in msg, or
-   announced). For follow-ups and records requests (requests.js). again: a form's, to draw it again once refused as
-   changed since (staleSaid, #1563) */
-async function ownSend(method, path, body, msg, again = null) {
+   announced). For follow-ups, records requests (requests.js) and appeals of claims (appeals.js). again: a form's, to draw
+   it again once refused as changed since (staleSaid, #1563); fail: what's said where the server says nothing, before its
+   status (#1673: "Couldn't save the appeal") */
+async function ownSend(method, path, body, msg, again = null, fail = "Couldn't save it") {
   const say = (t, bad) => msg ? sayIn(msg, t, bad) : announce(t);
   const free = drawerBusy(msg);
   if (!free) return null;   // (its form's save on its way already: not sent twice, drawer.js)
@@ -34,7 +35,7 @@ async function ownSend(method, path, body, msg, again = null) {
   catch (err) { free(); say("Couldn't reach the server: " + err.message, true); return null; }
   if (!r.ok) {
     free();
-    const said = typeof j.detail === "string" ? j.detail : `Couldn't save it (${r.status}).`;
+    const said = typeof j.detail === "string" ? j.detail : `${fail} (${r.status}).`;
     if (r.status === 409 && msg && again) staleSaid(msg, said, again); else say(said, true);
     return null;
   }
