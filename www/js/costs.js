@@ -215,6 +215,7 @@ function drawCosts() {
   if (!claims && !((DATA.outOfPocket || {}).payments || []).length && !((DATA.oop || {}).bills || []).length && !billState.first) {
     tabHead();   // the tab's name, not the last view's headline (#1301)
     box.append(costsEmpty()); aplAlone();
+    { const bc = aplCostsCard("bill"); if (bc) box.append(bc); }   // (claim appeals 3) a removed bill's dispute still reached
     return;
   }
   // a new period starts at the top of the lists, with no payment open
@@ -490,7 +491,7 @@ function renderPaid(box, claimRows) {
   if (!all.length) {
     card.append(head1, el("p", {class: "hint"}, "No out-of-pocket payments yet, and no claim lists a share for you to pay. ",
       canEdit() ? el("a", {href: `sources.html?profile=${PROFILE.id}#payment`, text: "Type in a payment"}) : null));
-    costGrid(box, card, billCard()); return;
+    costGrid(box, card, [billCard(), aplCostsCard("bill")]); return;   // (claim appeals 3) the bill disputes right after the bills
   }
   const rows = paidRows(), counted = rows.filter(r => r.counted);
   const sum = xs => xs.reduce((a, r) => a + r.counted, 0);
@@ -628,7 +629,7 @@ function renderPaid(box, claimRows) {
   // (#1163) the running totals second, under the figures they add up (#1303: at the foot they were under 100 and more
   // payments), then the bills, short and to act on (#1128), the tax-year report (#1136), and the list of every amount
   // last; in two columns (#1304) the bills and the report beside the figures, the list under them
-  costGrid(box, [...main.children, cum], [billCard(), taxCard()], [card]);
+  costGrid(box, [...main.children, cum], [billCard(), aplCostsCard("bill"), taxCard()], [card]);   // (claim appeals 3) the bill disputes right after the bills
 }
 /* ---- plan years (#1127): how much of the deductible and the out-of-pocket max the claims' shares have met, per plan
    year typed in here (owners and editors), else per calendar year with no limits. The sums are the server's
@@ -799,7 +800,7 @@ function renderSummary(box) {
       statTile("You paid for care", usd(y.paid), chg.pay || "payments recorded; premiums not included", "sumPaid", spark(pays, r => r.counted)),
       statTile("Not yet paid", usd(y.notPaid), "claim shares and bills with no payment recorded", "sumOwed"),   // no months of its own (#1302)
       statTile("Insurance paid", usd(y.insurancePaid), chg.paid || "per the claims", "sumIns", spark(claims, r => r.paid))]));
-  { const apl = aplSumLine(DATA.appeals, DATA.costs, y); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
+  { const apl = aplSumLine(DATA.appeals, DATA.costs, y, DATA.oop?.bills); if (apl) card.append(el("p", {class: "sum-apl", id: "sumAppeals", text: apl})); }   // (#1673) the year's claims' open appeals, added up
   // the plan meters next, on a phone's first screen; then premiums, the HSA and the FSA, each a line of its own
   // (#1304) in two columns the year's figures and the plan meters in the main one, premiums, HSA and FSA beside them
   costGrid(box, [card, planCard(y)], el("div", {class: "card ov-card", id: "sumMore"}, costHead("Premiums, HSA and FSA"),
@@ -912,7 +913,9 @@ function billCard() {
     aboutWords("Each bill is lined up with the claim of the same provider and date of service, and what that claim says you owe."));
   if (billState.edit === "new") card.append(billForm(null));
   if (!list.length) card.append(emptyState(all.length ? "No bill in this period." : "No bills typed in yet.", null, {cls: ""}));   // (#494)
+  const disputes = aplBills();   // (#1673, claim appeals 3) each bill's latest dispute, once
   for (const b of list) {
+    const dsp = disputes.get(b.id) || null;
     const c = b.claim != null ? byId.get(b.claim) : null, msg = el("p", {class: "hint"});
     const lines = [billFacts(b)];
     if (b.claim != null) lines.push(`Billed ${usd2(b.amount)} · owed per plan ${usd2(b.owe)} · paid so far ${usd2(b.paid)}${b.payments.length ? ` (${b.payments.length} payment${b.payments.length === 1 ? "" : "s"})` : ""}`,
@@ -923,15 +926,19 @@ function billCard() {
         b.payments.length === 1 ? "The payment matched by provider, amount and date." : "Payments to the provider that add up to the bill.");
     } else lines.push("Not yet paid: no payment matched to it. A payment is matched by its provider, amount and date; if you paid a different amount, change the bill's amount.");
     if (b.due) lines.push(`Due ${fmtD(dayTs(b.due))}.`);
-    const part = el("div", {id: "bill-" + b.id, class: "mt-3 bill-lines"}, el("h4", {class: "sub", text: `${b.provider}, ${fmtD(dayTs(b.service))} · ${usd2(b.amount)}`}),
+    const part = el("div", {id: "bill-" + b.id, class: "mt-3 bill-lines"}, el("h4", {class: "sub"}, `${b.provider}, ${fmtD(dayTs(b.service))} · ${usd2(b.amount)}`,
+      dsp ? [" ", el("span", {class: "badge apl-badge", text: aplBillChip(dsp)})] : null),   // (claim appeals 3) its dispute's state, in words
       ...lines.map((l, i) => el("p", {class: i ? "hint" : null, text: l})));
     const btns = el("div", {class: "btns my-2"});
     if (b.file != null && byId.get(b.file)) btns.append(el("button", {class: "btn", type: "button", text: "Open the bill", onclick: () => openEvent(byId.get(b.file))}));
     if (c) btns.append(el("button", {class: "btn", type: "button", text: "Open claim", onclick: () => openEvent(c)}));
+    // (claim appeals 3) its latest dispute, every member's; a new one, an owner's or an editor's (Remove stays last, #1204)
+    if (dsp) btns.append(el("button", {class: "btn", type: "button", text: "Open the dispute", onclick: () => drawerGuard(() => openAppeal(dsp.id))}));
+    if (canEdit()) btns.append(el("button", {class: "btn needs-server", type: "button", text: "Dispute this bill…", onclick: () => aplForm(null, {bill: b.id})}));
     if (canEdit()) btns.append(el("button", {class: "btn bill-change needs-server", type: "button", "aria-expanded": billState.edit === b.id, text: "Change",
       onclick: () => { billState.edit = billState.edit === b.id ? null : b.id; keepFocus(renderCosts); $("#bill-service")?.focus(); }}),
       el("button", {class: "btn needs-server", type: "button", text: "Remove", onclick: async () => {
-        if (await ask({title: `Remove the bill from ${b.provider}?`, message: "Its file, if it has one, stays among the records' documents.", action: "Remove", danger: true}))
+        if (await ask({title: `Remove the bill from ${b.provider}?`, message: "Its file, if it has one, stays among the records' documents." + (dsp ? " Its dispute stays, listed under Bill disputes." : ""), action: "Remove", danger: true}))
           costSend(`bills/${b.id}`, "DELETE", null, msg, () => { if (billState.edit === b.id) billState.edit = null;
             const at = [...document.querySelectorAll("#billCard .bill-lines")].findIndex(x => x.id === "bill-" + b.id);
             requestAnimationFrame(() => {   // focus on the next bill's Remove, else the one before's, else Add a bill (#1204)

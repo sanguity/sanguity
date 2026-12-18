@@ -166,24 +166,31 @@ function aplLetter(x) {
 
 /* (#1673, claim appeals 2) Costs' Claims: the Appeals card, first beside the claims, while any appeal is open or one's
    claim isn't in the records now (still reached here): whatever the period, the newest claim first, each a line that
-   opens its claim's drawer (or, with none, its own); the decided and withdrawn folded, the fold kept open as drawn again */
-let aplFoldOpen = false;
-function aplCostsCard() {
-  const all = DATA?.appeals || [];
-  if (!all.some(a => aplOpen(a) || a.claim == null)) return null;
-  const today = zToday(), ev = a => a.claim != null ? byId.get(a.claim) || null : null;
+   opens its claim's drawer (or, with none, its own); the decided and withdrawn folded, the fold kept open as drawn again.
+   (claim appeals 3) of "bill": the Bill disputes card (#aplBillCard), Payments and bills' beside the bills, while any
+   dispute is open or its bill is gone: the newest bill first, each line opening the dispute's own drawer, its own fold */
+let aplFoldOpen = false, aplBillFoldOpen = false;
+function aplCostsCard(of = "claim") {
+  const bill = of === "bill", all = (DATA?.appeals || []).filter(a => aplIsBill(a) === bill);   // (claim appeals 3) each card its own kind
+  const gone = a => bill ? !aplBill(a) : a.claim == null;   // (a dispute's bill gone: by the bills here, as a removal's reply leaves them)
+  if (!all.some(a => aplOpen(a) || gone(a))) return null;
+  const today = zToday(), ev = a => !bill && a.claim != null ? byId.get(a.claim) || null : null;
+  const whose = a => bill ? (b => b ? {prov: b.provider, ts: dayTs(b.service)} : null)(aplBill(a))
+    : (e => e ? {prov: aplProvider(a.claim), ts: e.ts} : null)(ev(a));
   const line = a => {
-    const e = ev(a), l = aplCardLine(a, e ? {prov: aplProvider(a.claim), ts: e.ts} : null, today);
+    const e = ev(a), l = aplCardLine(a, whose(a), today);
     return el("li", {}, el("button", {class: "cell-btn apl-line", type: "button", "data-apl": a.id,
       onclick: () => drawerGuard(() => e ? openEvent(e) : openAppeal(a.id))}, l.text, l.past ? [" · ", el("span", {class: "abn", text: l.past})] : null));
   };
-  const at = a => ev(a)?.ts ?? -Infinity, sorted = [...all].sort((x, y) => at(y) - at(x) || y.id - x.id);
+  const at = a => whose(a)?.ts ?? -Infinity, sorted = [...all].sort((x, y) => at(y) - at(x) || y.id - x.id);
   const open = sorted.filter(aplOpen), rest = sorted.filter(a => !aplOpen(a));
-  const fold = rest.length ? el("details", {class: "apl-fold", open: aplFoldOpen || null, ontoggle: e => { aplFoldOpen = e.target.open; }},
+  const fold = rest.length ? el("details", {class: "apl-fold", open: (bill ? aplBillFoldOpen : aplFoldOpen) || null,
+    ontoggle: e => { if (bill) aplBillFoldOpen = e.target.open; else aplFoldOpen = e.target.open; }},
     el("summary", {text: `${rest.some(a => a.status === "withdrawn") ? "Decided or withdrawn" : "Decided"} (${rest.length})`}),
     el("ul", {class: "apl-lines"}, ...rest.map(line))) : null;
-  return el("div", {class: "card ov-card", id: "aplCard"}, costHead("Appeals"), el("p", {class: "hint", text: APL_CARD_HINT}),
-    open.length ? el("ul", {class: "apl-lines"}, ...open.map(line)) : el("p", {class: "hint", text: "No open appeals."}), fold);
+  return el("div", {class: "card ov-card", id: bill ? "aplBillCard" : "aplCard"}, costHead(bill ? "Bill disputes" : "Appeals"),
+    el("p", {class: "hint", text: bill ? APL_BILL_CARD_HINT : APL_CARD_HINT}),
+    open.length ? el("ul", {class: "apl-lines"}, ...open.map(line)) : el("p", {class: "hint", text: bill ? "No open disputes." : "No open appeals."}), fold);
 }
 
 /* ---------------------------------------------------------------- a claim's appeals, and an appeal's own drawer */
