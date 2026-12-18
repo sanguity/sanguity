@@ -1203,6 +1203,61 @@ class Jobs(unittest.TestCase):
             db.close()
         self.assertEqual([x for x in ("000123454471", "00012345", "999999999", "XXXXXXXXXXXX", mine) if x in summary], [])
 
+    NOT_KEPT_OFX = ("MAPLE COURT", "HARBOR MARKET", "EXAMPLE EMPLOYER", "TRANSFER TO HSA", "FSA DEPOSIT", "MONTHLY SERVICE FEE",
+                    "INTEREST PAID", "CARD FEE", "CAFÉ", "October rent", "Payroll", "Groceries", "Lunch", "Election top-up",
+                    "HSA contribution", "Example Bank", "000123454471", "00012345", "999999999", "XXXXXXXXXXXX", "202610010001")
+
+    def test_1164_ofx_saved_keeps_only_the_chosen_and_drops_the_file(self):
+        """Design §7 "Nothing else kept", with an OFX download: 15 rows read, 6 chosen (the card whole, three words) and
+        saved; nothing of the other 9, no account or routing number, no FITID, balance or bank name is in the database,
+        the profile's files, the log or an Export everything; the file is gone; the choice remembered under "ofx" with
+        the card's label; the unchosen account's lookup named nowhere but the job's own sealed summary."""
+        self.remember(None)
+        caught = []
+        catch = logging.Handler()
+        catch.emit = lambda rec: caught.append(rec.getMessage())
+        logging.getLogger().addHandler(catch)
+        try:
+            up = self.ofx()
+            jid = self.start(up)
+            first = self.wait(jid, confirm=False)
+            items = first["choices"]["lists"][0]["items"]
+            card = next(i["name"] for i in items if i["label"] == "Card …0921")
+            chk = next(i["name"] for i in items if i["label"] == "Checking …4471")
+            self.assertEqual((first["importer"], first["label"], [x["key"] for x in first["choices"]["lists"]], first["choices"]["flags"]),
+                             ("payments-ofx", "OFX or QFX", ["whole"], []))
+            r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread",
+                                json={"choose": {"whole": [card], "words": ["clinic", "dental", "pharmacy"]}}, headers=H)
+            self.assertEqual(r.status_code, 202, r.text)
+            self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+            j = self.wait(jid)
+        finally:
+            logging.getLogger().removeHandler(catch)
+        self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 6), j)
+        self.nothing_kept(j, up, list(self.NOT_KEPT_OFX), ["1450.0", "86.2", "2300.0", "23.75", "2450.17"], caught, ["statement-1164.ofx"],
+                          {"ofx": {"whole": [card], "words": ["clinic", "dental", "pharmacy"], "labels": [f"{card} Card …0921"]}},
+                          unchosen=(chk,))
+        self.remember(None)
+
+    def test_1164_ofx_an_overlapping_download_adds_only_whats_new(self):
+        """The same checking account downloaded again as OFX 2 (2 Oct to 3 Dec): the three chosen rows already here are
+        found by their keys (the account's lookup and the FITID in one hash), and only the 3 Dec visit is added."""
+        from server.importers import payments_ofx
+        db = dbm.connect()
+        try:
+            card = payments_ofx.lookup(jobs._account_key(db, self.pid), "", "XXXXXXXXXXXX0921")
+        finally:
+            db.close()
+        self.remember({"ofx": {"whole": [card], "words": ["clinic", "dental", "pharmacy"]}})
+        self.addCleanup(self.remember, None)
+        first = self.wait(self.start(self.ofx()), confirm=False)
+        self.assertEqual((first["state"], first["choice"]["kept"]), ("preview", 6), "read at once with the remembered choice")
+        saved = self.wait(first["id"])
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{saved['import_id']}/undo", headers=H).status_code, 200))
+        j = self.wait(self.start(self.ofx(self.OFX_XML, "statement-1164-dec.ofx")), confirm=False)
+        self.addCleanup(self.discard, j["id"])
+        self.assertEqual((j["choice"]["kept"], j["counts"]["payments"], j["duplicates"]["other"]), (4, 1, 3), j)
+
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
         job: what the rows said then, (the job's state, its upload's, the upload's files Export everything would take)."""
