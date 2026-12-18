@@ -93,6 +93,7 @@ ICONS = [
     "house",                 # Household (household 3, #1669)
     "file-up",               # Sources' Documents (#1862)
     "tags",                  # Document tags (documents 3)
+    "list-filter",           # Document rules (documents 4)
 ]
 
 

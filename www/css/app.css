@@ -4037,6 +4037,11 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .tag-chip[data-c="10"]{background:var(--tag-10-bg);color:var(--tag-10-ink)}
 .tag-chip[data-c="11"]{background:var(--tag-11-bg);color:var(--tag-11-ink)}
 @media (forced-colors:active){ .tag-chip[data-c]{forced-color-adjust:none;background:Canvas;color:CanvasText;border-color:ButtonBorder} }
+/* the Profile page's Document rules (documents 4, #1402; doc-rules.js): each rule headed by what it looks for, what it
+   does in a sentence under it, and "Off: …" in the muted colour when it's off; long words break rather than widen it */
+#docrules h3.sub{overflow-wrap:anywhere}
+#docrules .dr-does{margin:0;overflow-wrap:anywhere}
+#docrules .dr-off{margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-3)}
 .doc-add-dlg.sg-dlg-center{width:min(36rem,calc(100vw - 32px))}
 .doc-add-body{display:grid;gap:var(--sp-3);padding-top:var(--sp-2)}
 .doc-add-drop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);padding:var(--sp-4);border:2px dashed var(--axis);border-radius:var(--r-md)}

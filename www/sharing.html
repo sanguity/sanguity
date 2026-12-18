@@ -124,6 +124,16 @@
     <span class="msg" id="doctagsMsg" role="status"></span>
   </section>
 
+  <!-- the profile's document rules (#1402, documents 4): doc-rules.js, server/routes_docrules.py -->
+  <section class="card" id="docrules" hidden>
+    <h2 id="docrulesHd" tabindex="-1">Document rules</h2>
+    <p class="hint">When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From. Rules run
+      on each document as it's added and again once its text is read, in this order: the first rule that sets a Kind or From wins. What
+      someone set by hand is never changed by a rule.</p>
+    <div id="docrulesBody"></div>
+    <span class="msg" id="docrulesMsg" role="status"></span>
+  </section>
+
   <!-- People: who has access and as what (sharing.js) -->
   <section class="card" id="people" hidden>
     <h2>Who has access</h2>
@@ -396,6 +406,7 @@
 <script src="js/cardcrop.js"></script>
 <script src="js/insurance.js"></script>
 <script src="js/doc-tags.js"></script>
+<script src="js/doc-rules.js"></script>
 <script src="js/ins-desk.js"></script>
 <script src="js/ranges.js"></script>
 <script src="js/units.js"></script>
