@@ -56,7 +56,7 @@ class Generator(unittest.TestCase):
         self.assertEqual((len(got["costPlans"]), len(got["costBills"]), len(got["insurance"])), (2, 2, 1))
         self.assertEqual(sorted(b["status"] for _, b in got["requests"]), ["received", "waiting"])
         self.assertEqual(sorted(b["done"] for _, b in got["followups"]), [False, True])
-        self.assertEqual(sorted(b["status"] for _, b in got["appeals"]), ["decided", "sent"])   # (#1673)
+        self.assertEqual(sorted(b["status"] for _, b in got["appeals"]), ["decided", "decided", "sent"])   # (#1673; claim appeals 3: the stay bill's dispute, owner OK 2026-12-18)
         self.assertEqual(got["insurance"][0][1]["appeals"], "aca")   # (#1673) the card's Appeal rules
         # (visit-prep 8) a prep before the next visit and one after a past one
         self.assertEqual([len(b["items"]) for _, b in got["prep"]], [5, 2])
@@ -248,12 +248,22 @@ class DemoProfile(unittest.TestCase):
         served = json.loads(records.served(DB, PID))
         ev, det = {e["id"]: e for e in served["events"]}, served["details"]
         got = {a["ref"]: a for a in served["appeals"]}
-        self.assertEqual(set(got), {"EX-AP-1001", "EX-AP-2207"})
+        self.assertEqual(set(got), {"EX-AP-1001", "EX-AP-2207", "EX-BD-3310"})   # (claim appeals 3: the stay bill's dispute, owner OK 2026-12-18)
         denied, sent = got["EX-AP-1001"], got["EX-AP-2207"]
         self.assertEqual((det[str(denied["claim"])]["status"], denied["status"], denied["outcome"], denied["due"]),
                          ("PROVIDER_DENIED", "decided", "approved", None))
         self.assertEqual((ev[sent["claim"]]["title"], sent["status"], sent["due"]["lead"], sent["due"]["what"]),
                          ("Office visit", "sent", "Decision due by", "decide"))
+
+    def test_the_bill_dispute_finds_its_bill(self):   # (#1673, claim appeals 3) by the bill's id, remapped by export.restore
+        served = json.loads(records.served(DB, PID))
+        x = next(a for a in served["appeals"] if a.get("ref") == "EX-BD-3310")
+        self.assertEqual((x["of"], x["status"], x["outcome"], x["due"], x["next_level"], "billGone" in x),
+                         ("bill", "decided", "partly", None, "independent", False))
+        bill = next(b for b in served["oop"]["bills"] if b["id"] == x["bill"])
+        self.assertEqual((bill["provider"], bill["amount"]), ("Northfield General Hospital", 1240.0), "the hospital stay's bill")
+        stay = [b for b in served["oop"]["bills"] if b["provider"] == "Northfield General Hospital" and b["amount"] == 1240.0]
+        self.assertEqual([b["id"] for b in stay], [x["bill"]])
 
     def test_add_outside_demo_keeps_no_built_day(self):   # add without end: as before #1176's reset
         self.assertIsNone(dbm.meta_get(DB, demo.BUILT_META))

@@ -708,9 +708,10 @@ for i in range(28):
 # with side effects in the first cycles, a rash with its photo, two notes (one with a photo of a walk) and a month of
 # moods; an over-the-counter medication of the person's own; a medication's usual days' supply (refill 3); two plan
 # years and two bills on Costs; a family history entry of their own; the insurance plan with photos of its card; two
-# follow-ups and two records requests; four document tags and the documents' catalogue (#1401): the insurer's letters
-# tagged Insurance and From it, the discharge papers Hospital stay, the dental letter Dental with where the paper copy
-# is kept, a note and a From on the treatment summary, and the two lately added papers in the Inbox (filed: false).
+# follow-ups and two records requests; appeals of claims and a dispute of the stay's bill (#1673); four document tags
+# and the documents' catalogue (#1401): the insurer's letters tagged Insurance and From it, the discharge papers
+# Hospital stay, the dental letter Dental with where the paper copy is kept, a note and a From on the treatment
+# summary, and the two lately added papers in the Inbox (filed: false).
 # School forms is a tag no document holds yet.
 # The PET/CT report has no row: demo-profile.json's keyDocs mark makes it the Key document (doccat.move_profile, which
 # leaves a row already there as it is, spec 5.1). In the
@@ -860,6 +861,13 @@ OWN["appeals"] = [
 
 # (documents 3b) a bill by the id costBills lists it by, as an export names it: the hospital stay's, found by what it is
 STAY_BILL = next(b for b in OWN["costBills"] if b["provider"] == HOSPITAL and b["service"] == stay_end.isoformat())
+# (#1673, claim appeals 3) a dispute of the hospital stay's bill with its billing office, decided, partly approved, by the
+# id costBills lists the bill by, as an export names it (export.restore maps it to the bill's new id). Fixed days
+OWN["appeals"].append(
+    mine(stay_end + timedelta(days=30), 20, 40, id=3, of="bill", bill=STAY_BILL["id"], rule="none", level="provider",
+         status="decided", care=None, days=None, outcome="partly", denied=(stay_end + timedelta(days=20)).isoformat(),
+         filed=(stay_end + timedelta(days=30)).isoformat(), decided=(stay_end + timedelta(days=58)).isoformat(), prev=None,
+         amount=1240.0, ref="EX-BD-3310", note="Asked the billing office for an itemized bill."))
 OWN["docLinks"] = [
     {"doc": DEMO_DOC + "treatment-summary", "rec": {"type": "event", "key": content_key(FIRST_FOLLOWUP)}, "state": "linked"},
     {"doc": DEMO_DOC + "eob-stay", "rec": {"type": "bill", "id": STAY_BILL["id"]}, "state": "linked"},
