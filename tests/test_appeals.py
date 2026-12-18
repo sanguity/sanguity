@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, appeals, atrest, calendar, db as dbm, edits, main, profiles as prof, records, share_links   # noqa: E402
+from server import accounts, activity, appeals, atrest, calendar, db as dbm, edits, main, profiles as prof, records, share_links, stale   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -378,7 +378,7 @@ def stored(pid, data):
 
 
 def by_claim(pid):
-    """{claimId, or "visit" / "document": event id} of the profile's records as assembled"""
+    """{claimId, or the details' type ("visit", "file"): event id} of the profile's records as assembled"""
     data = records.assemble(DB, pid)
     out = {}
     for e in data["events"]:
@@ -501,6 +501,154 @@ class Kept(KeptCase):
         self.assertNotIn('"appeals"', r.text)
         self.assertNotIn("Fictional note 1673", r.text)
         self.assertNotIn("AP-1", r.text)
+
+
+# ---------------------------------------------------------------- the routes
+
+NOTE = "Fictional note 1673"
+FIRST = {"care": "after", "denied": "2026-03-03", "amount": "260", "ref": "AP-1", "note": NOTE}
+
+
+class RouteCase(KeptCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.c = {n: login(n) for n in PW}
+        cls.c[None] = TestClient(main.app, base_url="http://testserver")
+        if not getattr(RouteCase, "theirs", None):   # PID2's claim, once
+            stored(PID2, dataset(claim(1, "2026-03-01T12:00:00", "CL-Z", "PROVIDER_DENIED", 0.0)))
+            RouteCase.theirs = by_claim(PID2)["CL-Z"]
+
+    def setUp(self):
+        super().setUp()
+        DB.execute("DELETE FROM activity WHERE profile_id=? AND action='edit'", (self.pid,))
+
+    def at(self, who, method, path="", pid=None, **kw):
+        return self.c[who].request(method, f"/api/profiles/{pid or self.pid}/appeals{path}", headers=H, **kw)
+
+    def made(self, who="kim", claim_id="CL-1", **kw):
+        r = self.at(who, "POST", json={"claim": self.ev[claim_id], **FIRST, **kw})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def one(self, aid):
+        return next(a for a in self.at("lee", "GET").json()["appeals"] if a["id"] == aid)
+
+    def log(self):
+        return [e["detail"] for e in activity._rows(DB, "profile_id=? AND action='edit'", (self.pid,), None, 500)][::-1]
+
+    def theirs_appeal(self):
+        with dbm.transaction(DB):
+            return appeals.add(DB, PID2, WHO["zed"], appeals.check({"claim": appeals.claim_key(DB, PID2, self.theirs), "care": "after"}))
+
+
+class Routes(RouteCase):
+    def test_add_change_remove(self):
+        r = self.at("kim", "POST", json={"claim": self.ev["CL-1"], **FIRST})
+        self.assertEqual(r.status_code, 201, r.text)
+        j = r.json()
+        aid = j["id"]
+        self.assertEqual([(a["id"], a["claim"]) for a in j["records"]["appeals"]], [(aid, self.ev["CL-1"])])
+        self.assertTrue(r.headers.get("X-Records-Rev"))
+        r = self.at("lee", "GET")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json(), {"appeals": json.loads(records.served(DB, self.pid))["appeals"]})
+        rev = r.json()["appeals"][0]["rev"]
+        r = self.at("kim", "PUT", f"/{aid}", json={**FIRST, "status": "sent", "filed": "2026-04-02", "was": rev})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["id"], aid)
+        self.assertEqual(self.one(aid)["due"]["day"], "2026-06-01")
+        self.assertEqual(self.one(aid)["changed_by"], "kim")
+        r = self.at("kim", "DELETE", f"/{aid}")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["removed"], {"of": "claim", "rule": "aca", "level": "internal", "status": "sent", "care": "after",
+                                               "days": None, "outcome": None, "denied": "2026-03-03", "filed": "2026-04-02",
+                                               "decided": None, "prev": None, "amount": 260.0, "ref": "AP-1", "note": NOTE})
+        self.assertEqual(r.json()["links"], [])
+        self.assertEqual(self.at("lee", "GET").json(), {"appeals": []})
+
+    def test_logged_as_a_costs_edit_without_words(self):
+        aid = self.made()
+        self.at("kim", "PUT", f"/{aid}", json={**FIRST, "status": "sent", "filed": "2026-04-02", "was": self.one(aid)["rev"]})
+        self.at("kim", "DELETE", f"/{aid}")
+        got = self.log()
+        self.assertEqual(got, [{"action": "cost", "of": "appeal", "change": c} for c in ("add", "change", "remove")])
+        for w in (NOTE, "AP-1", "260", "Lakeside", "2026-03-03"):
+            self.assertNotIn(w, json.dumps(got), w)
+
+    def test_a_stale_change_is_refused(self):
+        aid = self.made()
+        for was in ({"was": "0" * 20}, {}):
+            r = self.at("kim", "PUT", f"/{aid}", json={**FIRST, "status": "sent", "filed": "2026-04-02", **was})
+            self.assertEqual((r.status_code, r.json()["detail"]), (409, stale.CHANGED), was)
+        self.assertEqual(self.one(aid)["status"], "drafting")
+
+    def test_roles(self):
+        aid = self.made()
+        rev = self.one(aid)["rev"]
+        editor = "This needs the editor role on this profile."
+        for method, path, body in (("POST", "", {"claim": self.ev["CL-1"], **FIRST}), ("PUT", f"/{aid}", {**FIRST, "was": rev}),
+                                   ("DELETE", f"/{aid}", None)):
+            r = self.at("lee", method, path, json=body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (403, editor), method)
+            r = self.at("zed", method, path, json=body)
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such profile."), method)
+            self.assertEqual(self.at(None, method, path, json=body).status_code, 401, method)
+        self.assertEqual(self.at("lee", "GET").status_code, 200)
+        r = self.at("zed", "GET")
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "No such profile."))
+        self.assertEqual(self.at(None, "GET").status_code, 401)
+        self.assertEqual([a["id"] for a in self.at("lee", "GET").json()["appeals"]], [aid], "nothing changed")
+        self.assertEqual(self.one(aid)["rev"], rev)
+
+    def test_the_claim_is_this_profiles(self):
+        r = self.at("kim", "POST", json=FIRST)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, appeals.SAY_CLAIM))
+        for eid in (self.ev["visit"], self.ev["file"], self.theirs, 2 ** 70, 10 ** 9):
+            r = self.at("kim", "POST", json={**FIRST, "claim": eid})
+            self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_CLAIM), eid)
+        self.assertEqual(self.at("kim", "POST", json={**FIRST, "claim": "1"}).status_code, 422)
+        theirs = self.theirs_appeal()
+        for aid in (10 ** 9, theirs, 2 ** 70, 0):
+            for method, body in (("PUT", {**FIRST, "was": stale.NONE}), ("DELETE", None)):
+                r = self.at("kim", method, f"/{aid}", json=body)
+                self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_APPEAL), (method, aid))
+        self.assertIsNotNone(appeals.get(DB, PID2, theirs), "another profile's appeal untouched")
+        aid = self.made()
+        r = self.at("kim", "PUT", f"/{aid}", json={**FIRST, "claim": self.ev["CL-2"], "was": self.one(aid)["rev"]})
+        self.assertEqual(r.status_code, 422, "a change never moves it to another claim")
+        self.assertEqual(self.one(aid)["claim"], self.ev["CL-1"])
+
+    def test_the_level_before(self):
+        a = self.made(status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
+        r = self.at("kim", "POST", json={"claim": self.ev["CL-1"], "care": "after", "level": "external", "denied": "2026-06-20", "prev": a})
+        self.assertEqual(r.status_code, 201, r.text)
+        bid = r.json()["id"]
+        self.assertEqual(self.one(bid)["prev"], a)
+        body = {"care": "after", "level": "external", "denied": "2026-06-20"}
+        put = lambda prev: self.at("kim", "PUT", f"/{bid}", json={**body, "prev": prev, "was": self.one(bid)["rev"]})   # noqa: E731
+        r = put(bid)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "An appeal can't come before itself."))
+        r = put(999999)
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_PREV))
+        c = self.made(claim_id="CL-2")
+        r = put(c)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "The appeal before this one is of another claim."))
+        r = put(self.theirs_appeal())
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, appeals.NO_PREV))
+        r = self.at("kim", "POST", json={"claim": self.ev["CL-2"], "care": "after", "prev": a})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "The appeal before this one is of another claim."))
+        self.assertEqual(self.at("kim", "DELETE", f"/{a}").status_code, 200)
+        self.assertIsNone(self.one(bid)["prev"], "the level before removed: listed as none")
+
+    def test_at_most_500(self):
+        key = appeals.claim_key(DB, self.pid, self.ev["CL-1"])
+        with dbm.transaction(DB):
+            for _ in range(appeals.MOST):
+                appeals.add(DB, self.pid, WHO["kim"], appeals.check({"claim": key, "care": "after"}))
+        r = self.at("kim", "POST", json={"claim": self.ev["CL-1"], **FIRST})
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, appeals.MOST_SAID))
+        self.assertEqual(appeals.count(DB, self.pid), appeals.MOST)
 
 
 def login(name):

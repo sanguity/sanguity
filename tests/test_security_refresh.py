@@ -211,6 +211,8 @@ ROUTES = {
     ("GET", "/api/profiles/{pid}/requests"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/requests"): (USER, "editor"),   # (#1133)
     ("PUT", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/requests/{rid}"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): (USER, "editor"),
+    ("GET", "/api/profiles/{pid}/appeals"): (USER, "viewer"), ("POST", "/api/profiles/{pid}/appeals"): (USER, "editor"),   # (#1673, claim appeals 1)  # owner OK 2026-12-18
+    ("PUT", "/api/profiles/{pid}/appeals/{aid}"): (USER, "editor"), ("DELETE", "/api/profiles/{pid}/appeals/{aid}"): (USER, "editor"),
     ("PUT", "/api/profiles/{pid}/medications/listed"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/medications/hidden"): (USER, "editor"),
     ("POST", "/api/profiles/{pid}/medications/stopped"): (USER, "editor"),    # stopped taking, started again, undo (#1161)
     ("POST", "/api/profiles/{pid}/medications/again"): (USER, "editor"), ("PUT", "/api/profiles/{pid}/medications/taking"): (USER, "editor"),

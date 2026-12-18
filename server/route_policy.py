@@ -235,6 +235,8 @@ DEMO: dict[Route, Verdict] = {
     ("GET", "/api/profiles/{pid}/requests"): ALLOW, ("POST", "/api/profiles/{pid}/requests"): HIDDEN,
     ("PUT", "/api/profiles/{pid}/requests/{rid}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/requests/{rid}"): HIDDEN,
     ("PUT", "/api/profiles/{pid}/requests/{rid}/import"): HIDDEN,
+    ("GET", "/api/profiles/{pid}/appeals"): ALLOW, ("POST", "/api/profiles/{pid}/appeals"): HIDDEN,   # appeals of claims (#1673)
+    ("PUT", "/api/profiles/{pid}/appeals/{aid}"): HIDDEN, ("DELETE", "/api/profiles/{pid}/appeals/{aid}"): HIDDEN,
     ("PUT", "/api/profiles/{pid}/medications/listed"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/hidden"): HIDDEN,
     ("POST", "/api/profiles/{pid}/medications/stopped"): HIDDEN,
     ("POST", "/api/profiles/{pid}/medications/again"): HIDDEN, ("PUT", "/api/profiles/{pid}/medications/taking"): HIDDEN,

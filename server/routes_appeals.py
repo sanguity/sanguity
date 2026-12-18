@@ -1,0 +1,123 @@
+"""Appeals of claims (#1673, appeals.py): add, change and remove a profile's appeals of its claims. Viewers read them
+(in the records, as "appeals", and here); owners and editors write. Each change's reply carries the records whole
+(records.page_reply) and goes in the activity log as an edit on Costs ({"action": "cost", "of": "appeal", "change"}),
+never a provider, amount, reference, date or note.
+
+  GET    /api/profiles/{pid}/appeals          {"appeals": [...]}, as the records list them
+  POST   /api/profiles/{pid}/appeals          {claim: its event id, rule, level, status, care, days, ..., links} -> 201 {"id"}
+  PUT    /api/profiles/{pid}/appeals/{aid}    the same but the claim (kept), all of it, with "was": its rev as read (#1563)
+  DELETE /api/profiles/{pid}/appeals/{aid}    -> {"removed": what it was but its claim, "links": its documents, for an Undo}
+"""
+from typing import List, Optional, Union
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field, StrictInt
+
+from . import activity, appeals, db as dbm, doccat, records, stale
+from .main import _client_ip, get_db, need, user
+from .routes_doccat import DocBack, relink, relink_plan
+
+router = APIRouter()
+
+
+class Days(BaseModel):
+    file: Optional[StrictInt] = None
+    decide: Optional[StrictInt] = None
+
+    model_config = {"extra": "forbid"}
+
+
+class Appeal(BaseModel):
+    of: str = Field("claim", max_length=10)
+    rule: str = Field("aca", max_length=20)
+    level: Optional[str] = Field(None, max_length=30)
+    status: str = Field("drafting", max_length=20)
+    care: Optional[str] = Field(None, max_length=20)
+    days: Optional[Days] = None
+    outcome: Optional[str] = Field(None, max_length=20)
+    denied: Optional[str] = Field(None, max_length=20)
+    filed: Optional[str] = Field(None, max_length=20)
+    decided: Optional[str] = Field(None, max_length=20)
+    prev: Optional[StrictInt] = None
+    amount: Union[float, str, None] = Field(None)
+    ref: Optional[str] = Field(None, max_length=appeals.REF_MAX * 2)
+    note: Optional[str] = Field(None, max_length=appeals.NOTE_MAX * 2)
+    was: Optional[str] = None                  # a change: its version as the page read it (rev, stale.py, #1563)
+
+    model_config = {"extra": "forbid"}
+
+
+class NewAppeal(Appeal):
+    claim: Optional[StrictInt] = None          # the claim's event id; kept as its key (appeals.claim_key)
+    links: Optional[List[DocBack]] = Field(None, max_length=doccat.RELINK_MOST)   # (#1897) a Remove's Undo: its documents
+
+
+def _reply(db, pid, reply, status=200):
+    body, rev = records.page_reply(db, pid, reply)
+    return Response(body, status_code=status, media_type="application/json", headers={"X-Records-Rev": rev})
+
+
+def _said(fn, *args):
+    try:
+        return fn(*args)
+    except appeals.NotHere as x:
+        raise HTTPException(404, str(x)) from None
+    except appeals.AppealError as x:
+        raise HTTPException(400, str(x)) from None
+
+
+def _log(db, s, pid, change, request):
+    activity.log(db, "edit", s, pid, {"action": "cost", "of": "appeal", "change": change}, _client_ip(request))
+
+
+def _an_id(aid):
+    return 0 < aid < 2 ** 63   # (a larger one would be SQLite's OverflowError: a 500)
+
+
+@router.get("/api/profiles/{pid}/appeals")
+def listing(pid: int, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "viewer")
+    return {"appeals": records.appeal_list(db, pid)}
+
+
+@router.post("/api/profiles/{pid}/appeals", status_code=201)
+def add(pid: int, body: NewAppeal, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    if body.claim is None:
+        raise HTTPException(400, appeals.SAY_CLAIM)
+    key = _said(appeals.claim_key, db, pid, body.claim)
+    b = _said(appeals.check, {**body.model_dump(exclude={"claim", "links", "was"}), "claim": key})
+    with dbm.transaction(db):
+        plan = relink_plan(db, pid, body.links)   # (#1897) a Remove's Undo: read before the add writes
+        _said(appeals.check_prev, db, pid, b, None)
+        aid = _said(appeals.add, db, pid, s, b)
+        relink(db, s, pid, {"type": "appeal", "id": aid}, plan, request)
+        _log(db, s, pid, "add", request)
+    return _reply(db, pid, {"id": aid}, 201)
+
+
+@router.put("/api/profiles/{pid}/appeals/{aid}")
+def change(pid: int, aid: int, body: Appeal, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    with dbm.transaction(db):
+        was = appeals.get(db, pid, aid) if _an_id(aid) else None
+        if was is None:
+            raise HTTPException(404, appeals.NO_APPEAL)
+        b = _said(appeals.check, {**body.model_dump(exclude={"was"}), "claim": was["claim"]})   # its claim stays
+        stale.check(db, "claim_appeals", pid, aid, body.was)   # (#1563) a page read before someone's save: refused
+        _said(appeals.check_prev, db, pid, b, aid)
+        appeals.change(db, pid, s, aid, b)
+        _log(db, s, pid, "change", request)
+    return _reply(db, pid, {"id": aid})
+
+
+@router.delete("/api/profiles/{pid}/appeals/{aid}")
+def remove(pid: int, aid: int, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    with dbm.transaction(db):
+        if not _an_id(aid) or appeals.get(db, pid, aid) is None:
+            raise HTTPException(404, appeals.NO_APPEAL)
+        links = doccat.links_to(db, pid, {"type": "appeal", "id": aid})   # (#1897, before remove drops them) for its Undo
+        was = appeals.remove(db, pid, aid)
+        _log(db, s, pid, "remove", request)
+    return _reply(db, pid, {"removed": {k: v for k, v in was.items() if k != "claim"}, "links": links})
