@@ -1318,6 +1318,84 @@ class InTheRecords(unittest.TestCase):
         finally:
             clean(iid)
 
+    def test_a_rename_takes_its_supply_settings(self):   # refill 3 (#1667), beside test_a_rename_takes_what_hangs_on_its_medication
+        """A medication's supply settings (med_supply) go with its key as its reminders do (#954): renamed, they're the
+        new name's; undone, back. Renamed into a medication with its own, both stay where they were. Undone after a row
+        was set on the old key since, the moved one stays where it went."""
+        from server import med_supply
+        db = dbm.connect()
+        robin = {"id": db.execute("SELECT id FROM users WHERE username='robin'").fetchone()[0], "username": "robin"}
+        db.close()
+
+        def store(*rows, rx=()):
+            db = dbm.connect()
+            with dbm.transaction(db):
+                iid = records.store(db, self.pid, {"events": [e for e, _ in rows] + list(rx), "details": {e["id"]: d for e, d in rows}}, "upload")
+            db.close()
+            return iid
+
+        def rename(title, new):
+            eid = next(e["id"] for e in self.data()["events"] if e["k"] == "med" and e["title"] == title)
+            r = self.c.post(f"/api/profiles/{self.pid}/edits", headers=H, json={"event": eid, "action": "rename", "title": new})
+            self.assertEqual(r.status_code, 201, r.text)
+            return r.json()["id"]
+
+        def undo(edit):
+            self.assertEqual(self.c.delete(f"/api/profiles/{self.pid}/edits/{edit}", headers=H).status_code, 200)
+
+        def supply(key, days):
+            db = dbm.connect()
+            with dbm.transaction(db):
+                med_supply.put(db, self.pid, robin, med_supply.clean({"med": key, "usual_days": days}))
+            db.close()
+
+        def state():
+            db = dbm.connect()
+            try:
+                kept = sorted((x["med"], x["usual_days"]) for x in med_supply.listing(db, self.pid))
+            finally:
+                db.close()
+            self.assertEqual(sorted((x["med"], x["usual_days"]) for x in self.data().get("supply") or []), kept, "the records carry them as kept")
+            return kept
+
+        def clean(*iids):
+            db = dbm.connect()
+            with dbm.transaction(db):
+                for t in ("edits", "med_supply"):
+                    db.execute(f"DELETE FROM {t}")
+                records.drop(db, self.pid, list(iids))
+            db.close()
+
+        # Lisinopril, with its pharmacy's fill, renamed Zestril: its supply settings with it; undone, back
+        iid = store(med("a", "2026-01-05T08:00:00", "Lisinopril 10 mg tablet", instructions="One tablet daily", status="Active"),
+                    rx=[fill("f", "2026-01-06T12:00:00", "LISINOPRIL 10MG TAB")])
+        try:
+            supply("lisinopril", 30)
+            edit = rename("Lisinopril 10 mg tablet", "Zestril 10 mg tablet")
+            self.assertEqual(state(), [("zestril", 30)])
+            undo(edit)
+            self.assertEqual(state(), [("lisinopril", 30)])
+            # renamed again, then a row set on what's left under the old key (the fill alone): undone, the moved one stays
+            edit = rename("Lisinopril 10 mg tablet", "Zestril 10 mg tablet")
+            supply("lisinopril", 90)
+            undo(edit)
+            self.assertEqual(state(), [("lisinopril", 90), ("zestril", 30)])
+        finally:
+            clean(iid)
+
+        # another clinic's Zestril renamed Lisinopril: one medication, and Lisinopril keeps its own
+        iid = store(med("a", "2025-01-05T08:00:00", "Lisinopril 10 mg tablet", instructions="One tablet daily", status="Active"),
+                    med("b", "2026-01-05T08:00:00", "Zestril 10 mg tablet", instructions="One tablet daily", status="Active"))
+        try:
+            supply("lisinopril", 30)
+            supply("zestril", 45)
+            edit = rename("Zestril 10 mg tablet", "Lisinopril 10 mg tablet")
+            self.assertEqual(state(), [("lisinopril", 30), ("zestril", 45)], "the one it joins keeps its own")
+            undo(edit)
+            self.assertEqual(state(), [("lisinopril", 30), ("zestril", 45)])
+        finally:
+            clean(iid)
+
     def test_a_save_from_an_older_page_is_refused(self):   # #1563
         """A medication of your own and your change to one of the records are listed with their version (own.rev,
         change.rev; one of the records not changed yet has none, sent as ""): Edit's save, and Put back as listed, sent
