@@ -972,7 +972,7 @@ def demo_banner_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.getElementById('demoBanner')")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && !!document.getElementById('demoBanner')")
     landed = pg.evaluate("[location.pathname, !!document.querySelector('form#f'), !document.getElementById('view-overview').hidden]")
     check("demo: opening / lands on the Overview, signed in, with no sign-in form", landed == ["/", False, True], landed)
     banners = {}
@@ -996,7 +996,7 @@ def demo_banner_check(browser, base, cookies, check):
     ctx.add_cookies(cookies)
     np_ = ctx.new_page()
     np_.goto(base + "/")
-    np_.wait_for_function("typeof booted !== 'undefined' && booted")
+    np_.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn")
     np_.wait_for_function('document.querySelector(\'[aria-label="This version"]\')?.dataset.label !== undefined', timeout=15000)   # nav.js's /api/me answered
     check("outside demo mode there's no banner and no demo hint", np_.evaluate("[!!document.getElementById('demoBanner'), localStorage.getItem('sg-demo')]") == [False, None])
     ctx.close()
@@ -1050,7 +1050,7 @@ def demo_toast_check(browser, base, cookies, check):
     demo = demo_app()
     pg, _ = demo_page(browser)
     pg.goto(demo + "/")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.getElementById('demoBanner')")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && !!document.getElementById('demoBanner')")
     count = "document.querySelectorAll('#sgToasts .sg-toast').length"
     pg.evaluate("Promise.all([api('settings/user/units', {method: 'PUT', body: JSON.stringify({value: {}})}), "
                 "api('settings/user/units', {method: 'PUT', body: JSON.stringify({value: {}})})])")
@@ -1072,7 +1072,7 @@ def demo_toast_check(browser, base, cookies, check):
     pg.context.close()
     pg, seen = demo_page(browser)   # a fresh page: no toast showing, none said in the last 10 s
     pg.goto(demo + "/")
-    demo_until(pg, "typeof booted !== 'undefined' && booted")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn")
     pg.evaluate("switchTab('labs')")
     demo_until(pg, "!!document.querySelector('#ltShow') && ltShowing()")
     pg.evaluate("switchTab('overview')")
@@ -1093,7 +1093,7 @@ def demo_quiet_pages_check(browser, base, cookies, check):
         pg.wait_for_timeout(800)
         toasts[p] = pg.evaluate("document.querySelectorAll('#sgToasts .sg-toast').length")
     pg.goto(demo + "/")
-    demo_until(pg, "typeof booted !== 'undefined' && booted")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn")
     for t in pg.evaluate("shownTabs()"):
         pg.evaluate(f"switchTab({json.dumps(t)})")
         demo_until(pg, f"(v => !!v && !v.hidden && v.children.length > 0)(document.getElementById('view-{t}'))")
@@ -1141,7 +1141,7 @@ def demo_menus_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && localStorage.getItem('sg-demo') === '1'")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && localStorage.getItem('sg-demo') === '1'")
     puts = []
     pg.on("request", lambda r: r.method == "PUT" and "/api/settings/user/theme" in r.url and puts.append(r.url))
     start = pg.evaluate("[document.documentElement.dataset.theme || '', localStorage.getItem('ht-theme')]")   # (light: no saved theme, a light-scheme context)
@@ -1215,7 +1215,7 @@ def demo_walk_check(browser, base, cookies, check):
     pg.goto(demo + "/login.html")
     pg.wait_for_url(demo + "/index.html", timeout=15000)
     check("demo: login.html goes to the Overview", urllib.parse.urlsplit(pg.url).path.endswith("/index.html"), pg.url)   # its path: the app adds ?profile= right after
-    demo_until(pg, "typeof booted !== 'undefined' && booted")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn")
     drawn = {}
     for t in pg.evaluate("shownTabs()"):
         pg.evaluate(f"switchTab({json.dumps(t)})")
@@ -1261,7 +1261,7 @@ def prep_demo_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/index.html#overview")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && !!document.querySelector('#ovUpcoming .up-prep')")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && !!document.querySelector('#ovUpcoming .up-prep')")
     row = pg.evaluate("""[...document.querySelectorAll('#ovUpcoming .up-row')].filter(r => r.querySelector('.n').textContent === 'Follow-up visit')
       .map(r => r.querySelector('.up-prep')?.textContent ?? null)""")
     pg.locator("#ovUpcoming .up-row", has=pg.locator(".n", has_text="Follow-up visit")).first.focus()
@@ -1304,7 +1304,7 @@ def demo_appeal_check(browser, base, cookies, check):
     demo = demo_app()
     pg, seen = demo_page(browser)
     pg.goto(demo + "/index.html#overview")
-    demo_until(pg, "typeof booted !== 'undefined' && booted && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.length > 1")
+    demo_until(pg, "typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && Array.isArray(DATA.appeals) && DATA.appeals.length > 1")
     claim = lambda ref: pg.evaluate(f"(DATA.appeals.find(a => a.ref === {json.dumps(ref)}) || {{}}).claim ?? null")   # noqa: E731
 
     def open_claim(cid):
@@ -1412,7 +1412,7 @@ def demo_appeals_costs_check(browser, base, cookies, check):
 
 
 # a profile with no records drawn (app.js noRecords): its tabs, each empty, nothing imported, no events or labs
-EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
+EMPTY_DRAWN = "typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA && !Object.keys(DATA.imports || {}).length && !DATA.events.length && !DATA.labs.length"
 # each shown tab of an empty profile, and the next steps its empty state offers
 EMPTY_TABS = """shownTabs().map(t => { switchTab(t); const v = document.getElementById('view-' + t);
     return [t, [...v.querySelectorAll('.empty-next, .empty-state a, .empty-state button')].filter(x => x.checkVisibility()).length > 0]; })"""
@@ -1999,7 +1999,7 @@ def menu_version_check(browser, base, cookies, check):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     try:
         pg.goto(base + "/index.html?profile=1")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn")
         pg.wait_for_function("document.querySelector('#userMenuList .menu-ver')?.textContent.startsWith('Sanguity ')", timeout=15000)
         pg.focus("#userMenuBtn")
         pg.keyboard.press("Enter")
@@ -2050,7 +2050,7 @@ def help_page_check(browser, base, cookies, check):
                   "(o.querySelector('.pal-c')?.textContent || '').replace(/^, /, '')])")
     try:
         pg.goto(base + "/?profile=1")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         pg.click("#userMenuBtn")
         items = js("""[...document.querySelectorAll('#userMenuList [role^=menuitem]:not(.copy-btn)')].filter(x => !x.hidden)
             .map(x => [x.id, x.textContent.trim(), x.getAttribute('href'), x.querySelector('use')?.getAttribute('href') || ''])""")
@@ -2097,7 +2097,7 @@ def help_page_check(browser, base, cookies, check):
               guide[0] == "Where do I get an export?" and guide[1] == got["where"]
               and all(w in guide[1] for w in ("MyChart", "Export All Health Data", "Blue Button")), [guide, got["where"]])
         pg.goto(base + "/?profile=1")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         found = {}
         for q in ("help", "portal", "safe", "privacy", "MyChart"):
             found[q] = palette(q)
@@ -2955,7 +2955,7 @@ def profile_page_check(browser, base, cookies, check):
       document.getElementById('groupTitle').textContent, document.title]"""
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
         pg.click("#profileMenuBtn")
         got["menu"] = pg.evaluate("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility())
             .map(x => x.matches('[role=separator]') ? '|' : x.matches('[data-pid]') ? 'switch' : x.textContent)""")
@@ -3035,7 +3035,7 @@ def sidebar_foot_check(browser, base, cookies, check):
         return {link: a.textContent.trim(), linkBottom: Math.round(r.bottom), footTop: Math.round(f.top), clear: r.bottom <= f.top + 0.5 && r.top >= 0}; }"""
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
         pg.evaluate("document.documentElement.style.fontSize = '200%'")
         for theme in ("light", "dark"):
             pg.evaluate("t => { document.documentElement.dataset.theme = t }", theme)
@@ -3082,7 +3082,7 @@ def prep_drawer_check(browser, base, cookies, check):
     def open_drawer(p):   # the page loaded anew (the same address with its # alone would keep the page, its records as they were)
         p.goto("about:blank")
         p.goto(base + "/?profile=1#overview")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming')", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovUpcoming')", timeout=20000)
         p.locator("#ovUpcoming .up-row", has=p.locator(".n", has_text=T)).focus()
         p.keyboard.press("Enter")
         p.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
@@ -3107,7 +3107,7 @@ def prep_drawer_check(browser, base, cookies, check):
 
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         made["imp"] = js("""([d, t]) => fetch('api/profiles/1/manual', {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify({items: [{kind: 'upcoming', date: d, time: '00:30', title: t, where: 'Riverside Clinic (fictional)'}], save: true})})
             .then(r => r.json()).then(j => j.import_id ?? null)""", [check_today().isoformat(), T])
@@ -3252,7 +3252,7 @@ def prep_drawer_check(browser, base, cookies, check):
         vp.fill("#u", V)
         vp.fill("#p", VPW)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         vp.goto(base + "/?profile=1#overview")
         vp.wait_for_function(f"({TAG})() !== null", timeout=20000)
         vtag = vp.evaluate(TAG)
@@ -3461,7 +3461,7 @@ def prep_summary_check(browser, base, cookies, check):
         vp.fill("#u", V)
         vp.fill("#p", VPW)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         load(vp)
         choose(vp, T)
         seen = [w for w, _, _ in vp.evaluate(ITEMS)]
@@ -3540,7 +3540,7 @@ def prep_pull_check(browser, base, cookies, check):
     def open_drawer(p, title=T):   # the page loaded anew, as prep_drawer_check
         p.goto("about:blank")
         p.goto(base + "/?profile=1#overview")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming')", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovUpcoming')", timeout=20000)
         p.locator("#ovUpcoming .up-row", has=p.locator(".n", has_text=title)).focus()
         p.keyboard.press("Enter")
         p.wait_for_selector("#dbody section.prep[data-state=ready]", timeout=10000)
@@ -3555,7 +3555,7 @@ def prep_pull_check(browser, base, cookies, check):
 
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify(body)}).then(r => r.json())"""
         made["imp"] = js(post, ["api/profiles/1/manual", {"save": True,
@@ -3751,7 +3751,7 @@ def prep_pull_check(browser, base, cookies, check):
         vp.fill("#u", V)
         vp.fill("#p", VPW)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         open_drawer(vp)
         pull(vp)
         vrows = vp.evaluate(ROWS, "#dbody")
@@ -3846,7 +3846,7 @@ def prep_after_check(browser, base, cookies, check):
     def overview(p):   # the page loaded anew (its prep read again)
         p.goto("about:blank")
         p.goto(base + "/?profile=1#overview")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
 
     def open_after(p):   # from Up next's after row, by the keyboard
         p.wait_for_selector("#ovUpcoming .up-after", timeout=10000)
@@ -3862,7 +3862,7 @@ def prep_after_check(browser, base, cookies, check):
 
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify(body)}).then(r => r.json())"""
         made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [
@@ -4121,7 +4121,7 @@ def prep_after_check(browser, base, cookies, check):
         vp.fill("#u", V)
         vp.fill("#p", VPW)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         overview(vp)
         vp.wait_for_function("typeof PREP !== 'undefined' && PREP?.pid === 1", timeout=10000)
         vrow = vp.evaluate(AFTER)
@@ -4233,7 +4233,7 @@ def prep_missing_check(browser, base, cookies, check):
     def overview(p):   # the page loaded anew (its prep read again)
         p.goto("about:blank")
         p.goto(base + "/?profile=1#overview")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovUpcoming, #ovUpEmpty')", timeout=20000)
 
     def open_missing(p, k):   # from Up next's missing row, by the keyboard
         p.wait_for_selector(f'#ovUpcoming [data-missing="{k}"]', timeout=10000)
@@ -4243,7 +4243,7 @@ def prep_missing_check(browser, base, cookies, check):
 
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify(body)}).then(r => r.json())"""
         made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [
@@ -4443,7 +4443,7 @@ def prep_missing_check(browser, base, cookies, check):
         vp.fill("#u", V8)
         vp.fill("#p", VPW8)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         overview(vp)
         vp.wait_for_selector("#ovUpcoming .up-missing", timeout=10000)
         vrows = ours(vp.evaluate(MISSING))
@@ -4528,7 +4528,7 @@ def prep_export_check(browser, base, cookies, check):
     words = lambda n, one, many: f"{n} {one if n == 1 else many}"   # noqa: E731
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         got = [js(post, ["api/profiles/1/prep/general/items", {"kind": "question", "text": SHARED, "private": False}]),
                js(post, ["api/profiles/1/prep/general/items", {"kind": "note", "text": OWN, "private": True}])]
         made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V9, sec9.hash_password(VPW9))).lastrowid
@@ -4541,7 +4541,7 @@ def prep_export_check(browser, base, cookies, check):
         vp.fill("#u", V9)
         vp.fill("#p", VPW9)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         got.append(vp.evaluate(post, ["api/profiles/1/prep/general/items", {"kind": "question", "text": OTHER, "private": True}]))
         # the owner's export
         r = ctx.request.get(base + "/api/profiles/1/export", timeout=120000)
@@ -4682,7 +4682,7 @@ def presets_problem_list_check(browser, base, cookies, check):
         N = len(json.load(f)["conditions"])
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
             body: JSON.stringify(body)}).then(r => r.json())"""
         made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [{"kind": "problem", "name": n} for n in P]}]).get("import_id")
@@ -4853,7 +4853,7 @@ def appeals_check(browser, base, cookies, check):
     def booted(p):   # the page loaded anew (a goto to the address it's at would only move to its #)
         p.goto("about:blank")
         p.goto(base + "/?profile=1#timeline")
-        p.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+        p.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!DATA", timeout=20000)
 
     def open_claim(p, cid):   # its drawer, its details loaded
         p.evaluate(f"openEvent(byId.get({cid}))")
@@ -5189,7 +5189,7 @@ def appeals_check(browser, base, cookies, check):
         vp.fill("#u", V)
         vp.fill("#p", VPW)
         vp.click("#b")
-        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         booted(vp)
         open_claim(vp, C1)
         vsect, vgo = vp.evaluate(APL_SECT_JS), vp.evaluate(APL_BTNS_JS, "#dbody .dgo")
@@ -6039,7 +6039,7 @@ def overview_period_to_labs_check(browser, base, cookies, check):
         return js("""() => [state.preset, document.querySelector('#presets button[aria-pressed=true]')?.dataset.period || null, periodWords()]""")   # (its key: its words are 2 years or 2y, #1682)
     try:
         pg.goto(base + "/?profile=1#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#ovKeyLabs .lab-row')", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovKeyLabs .lab-row')", timeout=20000)
         js("setPeriod('6m')")   # the records bar somewhere else first: the Overview's period, not the one saved, decides
         open_overview("2 years")
         pg.locator("#ovKeyLabs .lab-row").first.click()
@@ -6083,7 +6083,7 @@ def meds_stopped_check(browser, base, cookies, check):
     key = None
     try:
         pg.goto(base + "/?profile=1#medications")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.length > 0", timeout=20000)
         js("setPeriod('all')")
         key, name = js("(() => { const m = MEDS.find(m => mrCurrent(m) && !m.own && !m.change); return [m.key, m.name]; })()")
         today = js("zToday()")
@@ -6187,7 +6187,7 @@ def family_check(browser, base, cookies, check):
     js, settle = pg.evaluate, (lambda ms=400: pg.wait_for_timeout(ms))
     try:
         pg.goto(base + "/#overview")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && !!document.getElementById('ovFamily')", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.getElementById('ovFamily')", timeout=20000)
         rows = lambda: js("[...document.querySelectorAll('#ovFamily .ov-row')].map(r => [...r.children].map(c => c.textContent))")  # noqa: E731
         check("Family history on the Overview's Health record (#1134): each relative from the records, its conditions under it",
               rows() == [["Mother", "Living", "Hypothyroidism (onset age 45)"],
@@ -6305,7 +6305,7 @@ def family_check(browser, base, cookies, check):
             return js("document.querySelector('dialog.palette [role=option][aria-selected=true]')?.textContent || ''")
         first = pal("add a relative")
         pg.keyboard.press("Enter")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && document.getElementById('dtitle')?.textContent === 'Add a relative'", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.getElementById('dtitle')?.textContent === 'Add a relative'", timeout=20000)
         settle()
         arrived = js("[document.activeElement.id.startsWith('fam-relation'), location.hash]")
         pg.keyboard.press("Escape")
@@ -6466,7 +6466,7 @@ def payments_firefly_check(browser, base, cookies, check):
 
     def costs():   # Costs → What you paid, every day on file: [file rows, firefly rows, the view's text, the Paid for care tile's line, the firefly sum counted]
         pg.goto(base + f"/index.html?profile={pid}")
-        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         return pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
             const rows = oopRows(), tile = [...document.querySelectorAll('#view-costs .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Paid for care');
             const fire = paidRows().filter(r => r.type === 'pay' && r.src === 'firefly' && r.counted && !r.premium).reduce((a, r) => a + r.counted, 0);
@@ -6585,7 +6585,7 @@ def payments_ofx_check(browser, base, cookies, check):
 
     def costs():   # Costs → What you paid, every day on file: [ofx rows, the view's text, the Paid for care tile's line, the ofx sum counted, as usd]
         pg.goto(base + f"/index.html?profile={pid}")
-        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         return pg.evaluate("""(() => { setPeriod('all'); switchTab('costs'); costState.view = 'paid'; renderCosts();
             const rows = oopRows(), tile = [...document.querySelectorAll('#view-costs .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Paid for care');
             const ofx = paidRows().filter(r => r.type === 'pay' && r.src === 'ofx' && r.counted && !r.premium).reduce((a, r) => a + r.counted, 0);
@@ -7005,11 +7005,11 @@ def lab_matches_check(browser, base, cookies, check):
               "their edges in forced colours", not any(fits.values()) and not axes and forced, [fits, axes[:4], forced])
         # Labs: a lab's panel's Same test as…, the same picker; Undo
         pg.goto(base + "/?profile=1")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
         m = next(x for x in api("profiles/1/labmaps")[1]["matches"] if x["name"] == name)
         api(f"profiles/1/labmaps/{m['id']}", "PATCH", {"target": None, "move": True})   # its own test again, for Labs to match
         pg.reload()
-        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && SERIES.some(s => s.name === {json.dumps(name)})", timeout=20000)
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && SERIES.some(s => s.name === {json.dumps(name)})", timeout=20000)
         pg.evaluate(f"switchTab('labs'); openLab(SERIES.find(s => s.name === {json.dumps(name)}))")
         pg.get_by_role("button", name="Same test as…").click()
         pick(None, to["name"])
@@ -7709,7 +7709,7 @@ def scan_confirm_check(browser, base, cookies, check):
         # the lab day's drawer
         pg.goto("about:blank")
         pg.goto(base + f"/?profile={pid}")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && EV.some(e => e.k === 'lab' && e.title.includes('results'))", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && EV.some(e => e.k === 'lab' && e.title.includes('results'))", timeout=20000)
         drawer = pg.evaluate("""(async () => { const labs = EV.filter(x => x.k === 'lab'); await loadDetails(labs.map(x => x.id));
             const e = labs.find(x => DATA.details[x.id]?.scan); await loadDetails(DATA.details[e.id].ids); openEvent(e); await new Promise(r => setTimeout(r, 500));
             return [[...document.querySelectorAll('#dbody .scan-from')].map(x => x.textContent), [...document.querySelectorAll('#dbody .scan-fixed')].map(x => x.textContent)]; })()""")
@@ -8012,7 +8012,7 @@ def scan_typed_unmatched_check(browser, base, cookies, check):
     pg.on("pageerror", lambda e: errs.append(str(e)))
     try:
         pg.goto(base + "/")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         said = pg.evaluate("""(() => {
             const rs = [{scan: {}, rows: [["SODIUM", "140", "mmol/L", "135-145", ""], ["CHLORIDE", "", "mmol/L", "98-107", ""]],
                          fixed: {SODIUM: {by: "robin", was: ["14O", "", "mmol/L", "135-145"]}, POTASSIUM: {by: "robin", was: null},
@@ -8066,7 +8066,7 @@ def scan_labs_check(browser, base, cookies, check):
             if state == "preview":
                 rq("post", f"jobs/{jid}/confirm")
         pg.goto(base + f"/?profile={pid}")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && EV.some(e => e.k === 'document')", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && EV.some(e => e.k === 'document')", timeout=20000)
         open_doc = "(async () => { const e = EV.find(x => x.k === 'document'); await loadDetails([e.id]); openEvent(e); })()"
         pg.evaluate(open_doc)
         btn = "[...document.querySelectorAll('#dbody .dgo button')].find(b => b.textContent.startsWith('Read lab results'))"
@@ -10511,7 +10511,7 @@ def connected_sources_switch_check(check, browser, base, cookies):
     def traces(pg):
         """[page, what of connected sources it shows] for each page that has some; Add's and the palette's too"""
         out = []
-        for path, ready in (("/?profile=1", "typeof booted !== 'undefined' && booted"), ("/sources.html?profile=1", "!document.getElementById('srcOverview').hidden"),
+        for path, ready in (("/?profile=1", "typeof booted !== 'undefined' && booted && tabsAllIn"), ("/sources.html?profile=1", "!document.getElementById('srcOverview').hidden"),
                             ("/sources.html?profile=1#portals", "!document.getElementById('srcOverview').hidden && location.hash === '#overview'"),
                             ("/settings.html?profile=1", "document.querySelectorAll('#setNav a[data-group]').length >= 3"),   # (You's three alone for a member, #1166)
                             ("/guide.html?profile=1", "document.querySelector('.guide-step:not([hidden])')")):
@@ -10604,7 +10604,7 @@ def connected_sources_switch_check(check, browser, base, cookies):
     mp.fill("#u", "cs1096")
     mp.fill("#p", PW2)
     mp.click("#b")
-    mp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+    mp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
     seen_member = traces(mp)
     mctx.close()
     db = dbm1096.connect()
@@ -10965,7 +10965,7 @@ def explain_check(check, browser, base, cookies):
     ROW_Q = "n => [...document.querySelectorAll('#seriesRows input[data-lab]')].find(i => i.dataset.lab === n)?.closest('label').querySelector('.test-page')"
     try:
         page.goto(base + "/?profile=1#labs")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=30000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
         # (#1520 slice 4) the shipped file has an entry for every demo lab; from here AST's is hidden in the page, so a lab
         # with a page and no entry is still listed, opened and followed below (EXPLAIN_HIDE)
         every = js("SERIES.filter(s => !s.watch && s.panel !== 'Vitals' && s.n >= 1 && !explainLab(s.name)).map(s => s.name)")   # (vitals: slice 6)
@@ -11351,7 +11351,7 @@ def explain_check(check, browser, base, cookies):
     COUNT = "() => [document.querySelectorAll('button.test-page').length, document.querySelectorAll('a.test-page').length, document.querySelectorAll('#hm circle[data-ex]').length]"
     try:
         pg.goto(base + "/?profile=1#labs")
-        pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=30000)
+        pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=30000)
         toasts = j2("document.querySelectorAll('#sgToasts > *').length")
         pg.click("#labsView button[data-view=chart]")
         j2("clearLabFilter(); state.sel.add('Hemoglobin'); renderLabs()")
@@ -12128,7 +12128,7 @@ def chart_wheel_scroll_check(check, browser, base, cookies):
 
     try:
         page.goto(base + "/?profile=1#labs")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && SERIES.length > 0", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && SERIES.length > 0", timeout=20000)
         n = js(GO, ["1y", "chart"])
         page.wait_for_timeout(REST)
         was = js(WIN)
@@ -12315,7 +12315,7 @@ def turn_settle_1948_check(check, browser, base, cookies):
 
     try:
         page.goto(base + "/?profile=1#timeline")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelectorAll('#list .tl-row').length > 60", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelectorAll('#list .tl-row').length > 60", timeout=20000)
         js("applyPreset('all')")
         for est in ("12em", "1em"):
             for a, b in (((900, 412), (412, 900)), ((412, 900), (900, 412))):
@@ -12366,7 +12366,7 @@ def med_longname_check(check, browser, base, cookies):
     js = page.evaluate
     try:
         page.goto(base + "/?profile=1#medications")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.length > 0", timeout=20000)
         js("""() => { const m = MEDS.find(mrCurrent), long = 'x'.repeat(200);
           MEDS.push({...m, name: long, key: m.key + '-long1743'}); renderMedications(); }""")
         for width in (375, 412):
@@ -12410,7 +12410,7 @@ def med_add_form_check(check, browser, base, cookies):
         page.wait_for_selector("#dbody form.jform [id^=mm-name-]", timeout=10000)
     try:
         page.goto(base + "/?profile=1#medications")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.length > 0", timeout=20000)
         add_form()
         new = js(SHOWN)
         check("Add a medication (#1683): no Stopped, Stopped today or Why it stopped until “It has stopped”; Status Active; How often's "
@@ -12546,7 +12546,7 @@ def med_add_form_check(check, browser, base, cookies):
               and held[2] and held[2][-1].count(f"{names[3]} added, with its schedule.") == 1 and not any("Schedule saved." in t for t in held[2]), held)
         js("closeDrawer({force: true})")
         page.reload()
-        page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.length > 0", timeout=20000)
         # (round 1) a reply without records loads the page again: the schedule is sent first; refused, said after the load
         def no_records(route):
             if route.request.method != "POST":
@@ -12570,7 +12570,7 @@ def med_add_form_check(check, browser, base, cookies):
         page.fill("#dbody form .mr-times input[type=time]", "10:00")
         with page.expect_navigation(timeout=20000):
             page.click("#dbody form.jform button[type=submit]")
-        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         page.wait_for_function("[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.includes('1683'))", timeout=10000)
         lost = js("""n => [MEDS.some(m => m.name === n), [...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).find(t => t.includes('1683'))]""", names[5])
         page.unroute("**/medications/reminders")
@@ -12604,7 +12604,7 @@ def med_start_check(check, browser, base, cookies):
     named = "n => MEDS.filter(m => m.name === n).length"
     try:
         page.goto(base + "/")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
         page.wait_for_selector("#medToday", timeout=10000)
         page.click("button:text-is('Add a medication')")
@@ -12759,7 +12759,7 @@ def bidi_names_check(check, browser, base, cookies):
         "([p, m, b]) => fetch('api/' + p, {method: m, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
         "body: b == null ? undefined : JSON.stringify(b)}).then(async r => [r.status, await r.json().catch(() => null)])", [path, method, body])
     arabic = "أسبرين"
-    loaded = "typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined' && typeof PROFILE !== 'undefined'"
+    loaded = "typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined' && typeof PROFILE !== 'undefined'"
     try:
         page.goto(base + "/")
         page.wait_for_function(loaded, timeout=20000)
@@ -12891,14 +12891,14 @@ def dose_time_check(check, browser, base, cookies):
       body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
     try:
         page.goto(base + "/")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         own = js(send, ["own", "POST", {"name": "Catchup 1361", "start": "2026-01-01", "dose": "1 tablet"}])
         made["own"], key = own["id"], own["key"]
         made["rem"] = js(send, ["reminders", "POST", {"med": key, "times": ["00:00", "00:01"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
                                                      "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False,
                                                      "tz": js("Intl.DateTimeFormat().resolvedOptions().timeZone")}])["id"]
         page.reload()
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
         row = lambda at: f"#medToday [data-dose-row='{key} {at}']"
         page.click(f"{row('00:00')} .dose-quick button:text-is('Mark taken')")
@@ -12947,7 +12947,7 @@ def dose_rows_check(check, browser, base, cookies):
       body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
     try:
         page.goto(base + "/")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         tz = js("Intl.DateTimeFormat().resolvedOptions().timeZone")
         own = js(send, ["own", "POST", {"name": "Rowcheck 1669", "start": "2026-01-01", "dose": "1 tablet"}])
         made["own"].append(own["id"]); a = own["key"]; keys.append(a)
@@ -12959,7 +12959,7 @@ def dose_rows_check(check, browser, base, cookies):
         made["rem"].append(js(send, ["reminders", "POST", {"med": o, "times": [], "asneeded": True, "dose": {"amount": 4, "unit": "mg"},
                                                           "days": every, "start": "2026-01-01", "on": False, "tz": tz}])["id"])
         page.reload()
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
         k0, k1, kn = f"{a} 00:00", f"{a} 00:01", f"{o} "
         t0, t1 = js("[mrTime('00:00'), mrTime('00:01')]")
@@ -13030,14 +13030,14 @@ def dose_state_check(check, browser, base, cookies):
       body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
     try:
         page.goto(base + "/")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         own = js(send, ["own", "POST", {"name": "Statecheck 1676", "start": "2026-01-01", "dose": "1 tablet"}])
         made["own"], key = own["id"], own["key"]
         made["rem"] = js(send, ["reminders", "POST", {"med": key, "times": ["00:00", "00:01"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
                                                      "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False,
                                                      "tz": js("Intl.DateTimeFormat().resolvedOptions().timeZone")}])["id"]
         page.reload()
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         t0 = js("mrTime('00:00')")
         what0 = f"Statecheck 1676, 1 tablet at {t0}"
         # the Overview's row for it (every row drawn: its few may leave this one out): Mark taken and its ⋯, the menu's words
@@ -13106,7 +13106,7 @@ def schedule_zone_check(check, browser, base, cookies):
       body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
     zone = """v => fetch('api/settings/user/dates.timeZone', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
       body: JSON.stringify({value: v})}).then(r => r.status)"""
-    ready = "typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'"
+    ready = "typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'"
 
     def hint(key):
         page.reload()
@@ -13710,7 +13710,7 @@ def household_check(check, browser, base, cookies):
     try:
         from server import db as dbm
         page.goto(base + "/")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         tz = js("Intl.DateTimeFormat().resolvedOptions().timeZone")
         own = js(send, ["medications/own", "POST", {"name": "Household 1669", "start": "2026-01-01", "dose": "1 tablet"}])
         made["own"].append(own["id"]); a = own["key"]; keys.append(a)
@@ -13734,7 +13734,7 @@ def household_check(check, browser, base, cookies):
         k0, ko = f"{a} 00:00", f"{o} "
         # Today's rows first (both lists are read before any tap)
         page.goto(base + "/?profile=1")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
         page.wait_for_selector("#medToday li.dose-today", timeout=10000)
         rows = """sel => [...document.querySelectorAll(sel + ' li.dose-today')].filter(li => !li.dataset.doseRow.endsWith(' '))
@@ -13758,7 +13758,7 @@ def household_check(check, browser, base, cookies):
         check("…Taken there: the row says so, focus on its medication, the toast naming whose dose it was",
               got["focus"] and "Household 1669 for My records" in got["toast"], got)
         page.goto(base + "/?profile=1")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof MEDS !== 'undefined'", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && typeof MEDS !== 'undefined'", timeout=20000)
         js("switchTab('medications')")
         page.wait_for_selector("#medToday li.dose-today", timeout=10000)
         td_got = js("k => document.querySelector(`#medToday [data-dose-row=\"${k}\"].logged .dose-got`)?.textContent || null", k0)
@@ -13896,7 +13896,7 @@ def household_menu_check(check, browser, base, cookies):
         return pg.evaluate("[...document.querySelectorAll('dialog.palette [role=option]')].map(o => o.textContent.trim())")
     try:
         page.goto(base + "/?profile=1")
-        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         page.click("#profileMenuBtn")
         first = js("""[...document.querySelectorAll('#profileMenuList [role^=menuitem], #profileMenuList [role=separator]')].filter(x => x.checkVisibility()).slice(0, 2)
             .map(x => x.matches('[role=separator]') ? '|' : [x.textContent, x.getAttribute('href'), x.querySelector('use')?.getAttribute('href')])""")
@@ -13909,7 +13909,7 @@ def household_menu_check(check, browser, base, cookies):
         check("…the palette doesn't list the page you're on", not any(t.startswith("Household") for t in found), found)
         page.keyboard.press("Escape")
         page.goto(base + "/?profile=1")
-        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         found = palette(page, "household")
         listed = bool(found) and found[0].startswith("Household")
         page.keyboard.press("Enter")
@@ -13918,7 +13918,7 @@ def household_menu_check(check, browser, base, cookies):
         # a phone: the first item of the profile sheet
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(base + "/?profile=1")
-        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         page.click("#profileMenuBtn")
         page.wait_for_selector("dialog.sheet[open] [role^=menuitem]", timeout=5000)
         top = js("[...document.querySelectorAll('dialog.sheet[open] [role^=menuitem]')].filter(x => x.checkVisibility())[0]?.textContent")
@@ -13937,7 +13937,7 @@ def household_menu_check(check, browser, base, cookies):
         p2.fill("#u", name)
         p2.fill("#p", pw)
         p2.click("#b")
-        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.id === 1", timeout=20000)
+        p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
         p2.click("#profileMenuBtn")
         seen = p2.evaluate("!!document.querySelector('#householdLink') && document.querySelector('#householdLink').checkVisibility()")
         p2.keyboard.press("Escape")
@@ -13972,7 +13972,7 @@ def switch_alone_check(check, browser, base, cookies):
         page = ctx.new_page()
         page.on("pageerror", lambda e: errs.append(str(e)))
         page.goto(base + "/?profile=1")
-        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         page.click("#profileMenuBtn")
         page.wait_for_timeout(300)
         many = [page.evaluate("document.querySelectorAll('#profileMenuList [data-pid]').length"), page.evaluate(said),
@@ -13991,14 +13991,14 @@ def switch_alone_check(check, browser, base, cookies):
             p2.fill("#u", name)
             p2.fill("#p", pw)
             p2.click("#b")
-            p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.id === 1", timeout=20000)
+            p2.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
             p2.click("#profileMenuBtn")
             p2.wait_for_timeout(300)
             alone = p2.evaluate(said)
             p2.keyboard.press("Escape")
             p2.set_viewport_size({"width": 390, "height": 844})
             p2.goto(base + "/?profile=1")
-            p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             p2.click("#profileMenuBtn")
             p2.wait_for_selector("dialog.sheet[open] #sourcesLink", timeout=5000)
             phone = p2.evaluate("(() => { const n = document.getElementById('switchAlone'); return !!n && n.checkVisibility() && !!n.closest('dialog.sheet[open]'); })()")
@@ -14196,7 +14196,7 @@ def household_start_check(check, browser, base, cookies):
         p2 = c2.new_page()
         p2.on("pageerror", lambda e: errs.append(str(e)))
         sign_in(p2)
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         check("Household 4: Start on Household off, signing in opens the records", "/household.html" not in p2.url, p2.url)
         p2.goto(base + "/settings.html#display")
         p2.wait_for_selector("[id='household.start']", timeout=20000)
@@ -14212,19 +14212,19 @@ def household_start_check(check, browser, base, cookies):
         p2.wait_for_url("**/household.html*", timeout=20000)
         check("…and so does the app's root", "/household.html" in p2.url, p2.url)
         p2.goto(base + f"/?profile={ids[0]}")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         p2.goto(base + "/household.html")
         p2.wait_for_selector("#hhList > section", timeout=20000)
         p2.click("a.brand-link")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         check("…the brand link on Household goes to the records, not back to Household", "/household.html" not in p2.url and "profile=" in p2.url, p2.url)
         p2.goto(base + f"/?profile={ids[0]}")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         check("…but an address naming a profile opens its records", "/household.html" not in p2.url and "profile=" in p2.url, p2.url)
         sdb.execute("DELETE FROM memberships WHERE user_id=? AND profile_id=?", (other, ids[1]))
         sdb.commit()
         p2.goto(base + "/")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         check("…on one profile, the records as before", "/household.html" not in p2.url, p2.url)
     finally:
         if other is not None and sdb is not None:
@@ -14255,7 +14255,7 @@ def key_documents_check(check, browser, base, cookies):
     doc = None
     try:
         page.goto(base + "/?profile=1#overview")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=30000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=30000)
         doc = js("""(() => { const e = DATA.events.find(e => e.k === 'document' && !e.hidden && !e.keyDoc);
           return e && {id: e.id, title: e.title}; })()""")
         check("Key documents: the demo has a document to mark (#1135)", bool(doc), doc)
@@ -14319,7 +14319,7 @@ def lab_day_pdf_check(check, browser, base, cookies):
     js, settle = pg.evaluate, (lambda ms=300: pg.wait_for_timeout(ms))
     try:
         pg.goto(base + "/?profile=1#labs")   # (opened over Labs: over the Timeline, forced colours, axe counts its kind buttons the drawer covers in part)
-        pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=30000)
+        pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=30000)
         # the latest lab day with three labs or more drawn, one of them flagged, and a lab it lacks (to add)
         eid = js("""(() => { const on = (s, day) => s.pts.filter(p => isoDay(p.ts) === day);
           for (const e of EV.filter(e => e.k === 'lab' && !e.hidden && DATA.details[e.id]?.type === 'labday').sort((a, b) => b.ts - a.ts)) {
@@ -14831,7 +14831,7 @@ def costs_empty_note_1765_check(check, browser, base, cookies):
         for w in (375, 412, 1400):
             page.set_viewport_size({"width": w, "height": 900})
             page.goto(base + f"/?profile={pid}#costs")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-costs .card.empty-state p.hint')", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#view-costs .card.empty-state p.hint')", timeout=20000)
             got[w] = js(look)
         check("Costs' empty state (#1765): the note about banks, cards and HSA accounts is centred in its card at 375, 412 and 1400 px "
               "(equal gaps within 2 px, the text-align of the text above it)",
@@ -14872,7 +14872,7 @@ def costs_summary_bar_1381_check(check, browser, base, cookies):
         return js(look)
     try:
         page.goto(base + "/?profile=1#costs-claims")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'costs' && !!document.getElementById('costView')", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'costs' && !!document.getElementById('costView')", timeout=20000)
         page.click("#presets button[data-period='1y']")
         page.wait_for_timeout(300)
         got = {}
@@ -14892,7 +14892,7 @@ def costs_summary_bar_1381_check(check, browser, base, cookies):
         page.set_viewport_size({"width": 1400, "height": 900})
         view("Summary")
         page.goto(base + "/?profile=1#costs-summary")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'costs' && costState.view === 'summary' && !!document.getElementById('costView')", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'costs' && costState.view === 'summary' && !!document.getElementById('costView')", timeout=20000)
         page.wait_for_timeout(300)
         first = js(look)
         shown = view("Claims")
@@ -14934,7 +14934,7 @@ def period_words_1682_check(check, browser, base, cookies, devices):
         return {k: v for k, v in words.items() if pg.locator("#presets").get_by_role("button", name=v, exact=True).count() == 1}
     try:
         page.goto(base + "/?profile=1#labs-chart")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && !!document.querySelector('#presets button')", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.querySelector('#presets button')", timeout=20000)
         js("document.fonts.ready")
         page.wait_for_timeout(300)
         wide = js(look)
@@ -14964,7 +14964,7 @@ def period_words_1682_check(check, browser, base, cookies, devices):
             pp = cp.new_page()
             pp.on("pageerror", lambda e: errs.append(str(e)))
             pp.goto(base + "/?profile=1#labs-chart")
-            pp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            pp.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             pp.wait_for_timeout(400)
             if pp.evaluate("document.getElementById('presets').checkVisibility()"):
                 got = pp.evaluate(look)
@@ -15011,7 +15011,7 @@ def med_lane_stale_1682_check(check, browser, base, cookies):
     js = page.evaluate
     try:
         page.goto(base + "/?profile=1#medications")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'medications' && !!document.querySelector('#medLane')", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'medications' && !!document.querySelector('#medLane')", timeout=20000)
         ids = js("(DATA.doses || []).map(d => d.id)")
         page.locator("#medToday .dose-today .dose-quick button:text-is('Mark taken')").first.click()
         page.wait_for_function("n => (DATA.doses || []).length === n + 1", arg=len(ids), timeout=20000)
@@ -15081,7 +15081,7 @@ def upload_waiting_1680_check(check, browser, base, cookies):
               opened == [True, 1, 0, False], opened)
         # the profile's Overview while it waits: not "nothing is imported", but that an upload waits, with a link to it
         page.goto(base + f"/?profile={pid}#overview")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         page.wait_for_function("document.getElementById('ovWaiting')", timeout=10000)
         ov = js("""(a => [document.getElementById('view-overview').textContent.includes('Nothing is imported'), a.closest('.empty, .card, p').textContent.replace(/\\s+/g, ' ').trim(),
           a.textContent.trim(), a.getAttribute('href'), (a.focus(), document.activeElement === a)])(document.getElementById('ovWaiting'))""")
@@ -15203,7 +15203,7 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
         page.wait_for_function("typeof api === 'function'", timeout=20000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
         page.goto(base + f"/?profile={pid}#documents")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
         page.wait_for_selector("#docAdd", state="visible", timeout=10000)
 
         # ---- three files dropped on the tab: Add documents, each a document of its own, one Add
@@ -15373,7 +15373,7 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
             const b = await api('profiles/{pid}/costs/bills', {{method: 'POST', body: JSON.stringify({{service: '2026-11-02', provider: 'Harbor Imaging (fictional)', amount: 120, file_import: imp}})}});
             return [r.status, b.status]; }}""", b64_1400("bill.pdf", pdf1400("A fictional bill from Harbor Imaging"), "application/pdf")[1])
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList && docList.docs && docRows().length === 6", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && docList && docList.docs && docRows().length === 6", timeout=20000)
         pick_ok = js("docRows().find(r => r.e.title === 'chart').e.id")
         pick_bill = js("docRows().find(r => r.e.title.startsWith('Bill')).e.id")
         late = js(f"""(() => {{ docList = null; openEvent(byId.get({pick_bill})); const had = !!document.querySelector('#dbody .doc-del, #dbody .doc-nodel'); docLoad(); return had; }})()""")
@@ -15506,7 +15506,7 @@ def documents_add_1400_check(check, browser, base, cookies, devices):
 
         # ---- a document of the main profile's records: no Delete, it came with an import
         page.goto(base + "/?profile=1#documents")
-        page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1 && docList && docList.docs && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1 && docList && docList.docs && !!document.querySelector('#docList .doc-row')", timeout=20000)
         imported = js("docList.docs.find(d => d.delete === 'import' && d.ext === 'pdf')?.doc")   # (a PDF: the sample's HTML letter logs its sandboxed refresh)
         page.click(f"#docList .doc-row[data-doc='{imported}']")
         page.wait_for_selector("#drawer.open #dbody .doc-nodel", timeout=10000)
@@ -15561,7 +15561,7 @@ def documents_add_how_1400_check(check, browser, base, cookies):
         page.wait_for_function("typeof api === 'function'", timeout=20000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
         page.goto(base + f"/?profile={pid}#documents")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
         page.click("#docAdd")
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         empty = js(how)
@@ -15645,7 +15645,7 @@ def scan_pages_1400_check(check, browser, base, cookies):
         page.wait_for_function("typeof api === 'function'", timeout=20000)
         pid = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
         page.goto(base + f"/?profile={pid}#documents")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
         page.click("#docAdd")
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
         shown = [js("document.getElementById('docScan').checkVisibility()")]
@@ -15815,7 +15815,7 @@ def sources_documents_1862_check(check, browser, base, cookies):
         page.click("#docAddGo")
         page.wait_for_function(f"!docAddUI && {msg}.textContent.startsWith('Added note')", timeout=30000)
         page.click("#srcDocMsg a")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && state.tab === 'documents' && docList && docList.docs && docRows().length === 4", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && state.tab === 'documents' && docList && docList.docs && docRows().length === 4", timeout=20000)
         on_docs = js("docRows().map(r => r.e.title).sort()")
         check("…its link opens them on that profile's Documents tab: letter, note, referral and report (#1862)",
               on_docs == ["letter 1862", "note 1862", "referral 1862", "report 1862"], on_docs)
@@ -15859,7 +15859,7 @@ def docs1401_profile(page, base, name, titles, held):
     page.wait_for_function("typeof api === 'function'", timeout=20000)
     pid = held["pid"] = js(f"api('profiles', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(name)}}})}}).then(r => r.json()).then(j => j.id)")
     page.goto(base + f"/?profile={pid}#documents")
-    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
     page.wait_for_selector("#docAdd", state="visible", timeout=10000)
     js(DROP1400_JS, ["#view-documents", [b64_1400(f"{t}.pdf", pdf1400(f"{t} (fictional)"), "application/pdf") for t in titles]])
     page.wait_for_selector("#docAddDlg[open]", timeout=10000)
@@ -16260,7 +16260,7 @@ def doc_bulk_1401_check(check, browser, base, cookies):
         pid = docs1401_profile(page, base, name, titles, held1401)
         js(f"api('profiles/{pid}/doc-tags', {{method: 'POST', body: JSON.stringify({{name: {json.dumps(tag)}, colour: 3}})}}).then(r => r.status)")
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && (DATA.docTags || []).length === 1 && docList?.docs && "
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && (DATA.docTags || []).length === 1 && docList?.docs && "
                                "!!document.querySelector('#docList .doc-pick')", timeout=20000)
         boxes = js("[...document.querySelectorAll('#docList .doc-pick')].map(b => [b.dataset.doc, b.getAttribute('aria-label'), b.type])")
         names = js("[...document.querySelectorAll('#docList .doc-row')].map(b => docRows().find(r => r.doc === b.dataset.doc).e.title)")
@@ -16494,7 +16494,7 @@ def doc_tags_1401_check(check, browser, base, cookies):
 
         # ---- the Timeline's tag chip: the list narrowed to its two, Reset filters clearing it
         page.goto(base + f"/?profile={pid}#timeline")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#tagChips [data-tag]')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#tagChips [data-tag]')", timeout=20000)
         page.wait_for_selector("#list .tl-row[data-id]", timeout=10000)
         shown = "[...document.querySelectorAll('#list .tl-row[data-id]')].map(r => byId.get(+r.dataset.id).title).sort()"
         all_rows = js(shown)
@@ -16528,9 +16528,9 @@ def doc_tags_1401_check(check, browser, base, cookies):
         p2.fill("#u", vname)
         p2.fill("#p", vpw)
         p2.click("#b")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         p2.goto(base + f"/?profile={pid}#documents")
-        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
         p2.click(f"#docList .doc-row[data-doc='{on[0]}']")
         p2.wait_for_selector("#drawer.open #docCat", timeout=15000)
         seen = p2.evaluate("""[document.querySelectorAll('#docList .doc-pick').length, !!document.getElementById('docBulk'), document.querySelectorAll('#docList .doc-file').length,
@@ -16650,7 +16650,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
         p2.fill("#u", vname)
         p2.fill("#p", vpw)
         p2.click("#b")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         open_card(p2, has_rule=False)
         none = p2.evaluate("""[document.getElementById('groupTitle').textContent, document.getElementById('docrulesHd').textContent,
             [document.querySelector('#docrules > .hint'), document.querySelector('.about-words[aria-label="About Document rules"]')].map(x => x?.textContent.replace(/\\s+/g, ' ').trim()),
@@ -16936,7 +16936,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
         def on_documents():
             dp.goto("about:blank")
             dp.goto(base + f"/?profile={pid}#documents")
-            dp.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{letter}\"]')", timeout=20000)
+            dp.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{letter}\"]')", timeout=20000)
             return dp.evaluate(chips)
         tagged = on_documents()
         check("…Apply to existing documents… with no document holding its words says “No document would change: none has its words, or each one "
@@ -16966,7 +16966,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
         # owner and the viewer; once a person changes its Kind, the Kind's line goes and the tag's stays
         stmt = f"{phrase} statement 1402"
         page.goto(base + f"/?profile={pid}#documents")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
         page.wait_for_selector("#docAdd", state="visible", timeout=10000)
         js(DROP1400_JS, ["#view-documents", [b64_1400(f"{stmt}.pdf", pdf1400(f"{stmt} letterhead"), "application/pdf")]])
         page.wait_for_selector("#docAddDlg[open]", timeout=10000)
@@ -16983,7 +16983,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
         def details_of(pg, doc):
             pg.goto("about:blank")
             pg.goto(base + f"/?profile={pid}#documents")
-            pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{doc}\"]')", timeout=20000)
+            pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{doc}\"]')", timeout=20000)
             pg.click(f"#docList .doc-row[data-doc='{doc}']")
             pg.wait_for_selector("#drawer.open #docCat", timeout=15000)
             return pg.evaluate(f"[{DOCS1401_DL}.map(([k, v]) => k === 'Kind' ? v : k), {ruled}]")
@@ -17032,7 +17032,7 @@ def doc_rules_1402_check(check, browser, base, cookies):
         def inbox(pg):
             pg.goto("about:blank")
             pg.goto(base + f"/?profile={pid}#documents")
-            pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{root}\"]')", timeout=20000)
+            pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row[data-doc=\"{root}\"]')", timeout=20000)
             pg.click("#docViewInbox")
             pg.wait_for_function("document.getElementById('docViewInbox').getAttribute('aria-pressed') === 'true'", timeout=5000)
             return pg.evaluate(offer)
@@ -17643,7 +17643,7 @@ def doc_links_drawer_check(check, browser, base, cookies):
             const b = await api('profiles/{pid}/costs/bills', {{method: 'POST', body: JSON.stringify({{service: '2026-11-11', provider: {json.dumps(bill)}, amount: 12.5}})}});
             return [f.status, b.status]; }}""")
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_letter(page)
         first = [js("document.getElementById('docLinksHead').textContent"), rows()]
         check("Documents 3b (#1766), a document's drawer: “Linked records” lists the record it came with, “From the import” and "
@@ -17744,9 +17744,9 @@ def doc_links_drawer_check(check, browser, base, cookies):
         p2.fill("#u", vname)
         p2.fill("#p", vpw)
         p2.click("#b")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         p2.goto(base + f"/?profile={pid}#documents")
-        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_letter(p2)
         seen = p2.evaluate(f"[{DOC_LINKS_ROWS}, !!document.getElementById('docLinkAdd'), document.querySelectorAll('#docLinks .link-un, #docLinks button:not(.link-open)').length]")
         check("…a viewer of the profile sees the two linked records, with no + Link a record and no Unlink in the page",
@@ -17795,7 +17795,7 @@ def doc_links_hidden_1905_check(check, browser, base, cookies):
 
     def reload_docs():
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList?.docs && !docList.loading "
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && docList?.docs && !docList.loading "
                                "&& !!document.querySelector('#docList .doc-row')", timeout=20000)
 
     try:
@@ -17931,7 +17931,7 @@ def doc_links_record_check(check, browser, base, cookies):
             return [f.status, j.status, v.status, (await f.json()).id, (await j.json()).id]; }}""")
         fid, jid = made[3], made[4]
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
         docs = js("Object.fromEntries(docRows().map(r => [r.e.title, r.doc]))")
         open_fu(page)
         first = [js("document.getElementById('recDocsHead').textContent"), rows(), js("document.getElementById('recDocAttach')?.textContent")]
@@ -18083,9 +18083,9 @@ def doc_links_record_check(check, browser, base, cookies):
         p2.fill("#u", vname)
         p2.fill("#p", vpw)
         p2.click("#b")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         p2.goto(base + f"/?profile={pid}#documents")
-        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_fu(p2)
         p2.wait_for_selector("#recDocs li", timeout=10000)
         seen = p2.evaluate(f"[{REC_DOCS_ROWS}, !!document.getElementById('recDocAttach'), document.querySelectorAll('#recDocs .link-un, #recDocs button:not(.link-open)').length]")
@@ -18105,7 +18105,7 @@ def doc_links_record_check(check, browser, base, cookies):
             return out; }}""")
         page.goto(base + f"/?profile={pid}#documents")
         page.reload()   # (the address may differ by its # alone, which loads nothing)
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && document.querySelectorAll('#docList .doc-row').length === 3", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && document.querySelectorAll('#docList .doc-row').length === 3", timeout=20000)
         listed = "[...document.querySelectorAll('#docList .doc-t')].map(t => t.textContent).sort()"
         chips = js("""[...document.querySelectorAll('#docList li')].map(li => (u => [li.querySelector('.doc-t').textContent, u?.textContent || null,
             u ? [!!u.closest('.doc-m'), u.previousElementSibling?.className] : null])(li.querySelector('.doc-unlinked')))""")
@@ -18210,7 +18210,7 @@ def links1766_profile(page, base, name, held):
     finally:
         db.close()
     page.goto(base + f"/?profile={pid}#documents")
-    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && docList?.docs && docRows().length === 2 "
+    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && docList?.docs && docRows().length === 2 "
                            "&& !!document.querySelector('#docList .doc-row')", timeout=20000)
     return pid, ids
 
@@ -18291,7 +18291,7 @@ def doc_links_1766_check(check, browser, base, cookies):
         toast_said("Unlinked.")
         page.wait_for_function("document.querySelectorAll('#docLinks li').length === 2", timeout=10000)
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_letter()
         page.wait_for_selector("#docLinks li", timeout=10000)
         kept = js(DOC_LINKS_ROWS)
@@ -18453,9 +18453,9 @@ def rec_attach_1766_check(check, browser, base, cookies):
         p2.fill("#u", vname)
         p2.fill("#p", vpw)
         p2.click("#b")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         p2.goto(base + f"/?profile={pid}#documents")
-        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && PROFILE.role === 'viewer' && !!document.querySelector('#docList .doc-row')", timeout=20000)
         open_jn(p2)
         p2.wait_for_selector("#recDocs li", timeout=10000)
         jn = p2.evaluate(f"[{REC_DOCS_ROWS}, !!document.getElementById('recDocAttach'), document.querySelectorAll('#drawer .link-un').length]")
@@ -18557,7 +18557,7 @@ def rec_docs_more_1766_check(check, browser, base, cookies):
 
     def open_day():
         page.reload()
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && !!docList?.docs", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && !!docList?.docs", timeout=20000)
         js(f"openEvent(byId.get({day}))")
         page.wait_for_selector("#drawer.open #recDocs", timeout=15000)
         page.wait_for_function("!document.querySelector('#recDocs .hint')?.textContent.startsWith('Loading')", timeout=10000)
@@ -18778,7 +18778,7 @@ def upload_aside_1863_check(check, browser, base, cookies):
         check("…Add as documents says “Added 2 documents. Open them on Documents”, linking that profile's Documents, focus on it (role status) (#1863)",
               got == ["Added 2 documents. Open them on Documents", f"index.html?profile={pid}#documents", True, "status"], got)
         press("a")
-        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && state.tab === 'documents' && docList && docList.docs && docRows().length === 2", timeout=20000)
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid} && state.tab === 'documents' && docList && docList.docs && docRows().length === 2", timeout=20000)
         check("…its link opens them on Documents: letter 1863 and photo 1863 (#1863)", js("docRows().map(r => r.e.title).sort()") == ["letter 1863", "photo 1863"])
 
         # nothing to import, a picture with it: offered on the Cancelled card, one file's button
@@ -19096,7 +19096,7 @@ def latest_trend_1737_check(check, browser, base, cookies):
     js = page.evaluate
     try:
         page.goto(base + "/")
-        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         js("switchTab('labs')")
         page.click("#labsView button[data-view=latest]")
         js("applyPreset('2y'); renderLabs()")
@@ -19150,7 +19150,7 @@ def labs_single_table_1764_check(check, browser, base, cookies):
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(base + f"/?profile={pid}#labs")
-        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+        pg.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
         return pg
 
     def from_latest(pg, name):   # Latest's row for the lab, clicked: Labs' Chart view with it (latest.js ltOpen)
@@ -19185,14 +19185,14 @@ def labs_single_table_1764_check(check, browser, base, cookies):
         p1.wait_for_timeout(300)
         picked = [p1.evaluate(SHOWN, "Ferritin")]
         p1.reload()   # (a reload: a goto changing only the hash stays in the page)
-        p1.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {one}", timeout=20000)
+        p1.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {one}", timeout=20000)
         picked.append(from_latest(p1, "Ferritin"))
         picked.append(from_latest(p1, "Vitamin B12"))   # (not picked: as Labs shows a lab of one result each)
         # then Table picked on the pair: Table on a reload
         p1.click('#charts .chart[data-lab="Ferritin"] .view-seg button:text-is("Table")')
         p1.wait_for_timeout(300)
         p1.reload()
-        p1.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {one}", timeout=20000)
+        p1.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {one}", timeout=20000)
         picked.append(from_latest(p1, "Ferritin"))
         # a fresh browser: the lab panel's buttons are explicit picks, each what it says
         p3 = open_labs(one)
@@ -19434,10 +19434,10 @@ def text_size_1688_check(check, browser, base, cookies):
         strip = lambda a: [x.split(": ", 1)[1].split(" at ")[0] for x in a]   # (the rule, not where: the label differs)
         check("…axe finds nothing new on Display at Larger", not set(strip(axe_larger)) - set(strip(axe_normal)), axe_larger)
         page.goto(base + "/?profile=1#overview")
-        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         index_first = js("window.__ts1688")
         page.set_viewport_size({"width": 320, "height": 700})
-        booted = "typeof booted !== 'undefined' && booted"
+        booted = "typeof booted !== 'undefined' && booted && tabsAllIn"
         got = {"overview": wide("/?profile=1#overview", f"{booted} && {RENDER_PROBES['overview']} > 0"),
                "labs": wide("/?profile=1#labs", f"{booted} && state.tab === 'labs'"),
                "medications": wide("/?profile=1#medications", f"{booted} && {RENDER_PROBES['medications'].split(' + ')[0]} > 0"),
@@ -19522,7 +19522,7 @@ def phone_words_1686_check(check, browser, base, cookies):
         p2.fill("#u", ename)
         p2.fill("#p", epw)
         p2.click("#b")
-        p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        p2.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         p2.route("**/watch/receiver", unready)
         p2.goto(base + "/sources.html?profile=1#phone")
         p2.wait_for_selector("#watch .msg.bad", timeout=10000)
@@ -19543,7 +19543,7 @@ def phone_words_1686_check(check, browser, base, cookies):
             page.wait_for_selector("#watch #watchLast[title]", timeout=10000)
             src = js("[document.getElementById('watchLast').textContent, document.getElementById('watchLast').title, fmtDT(" + str(at * 1000) + ")]")
             page.goto(base + "/?profile=1#overview")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && WATCH", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && WATCH", timeout=20000)
             side = js(f"""(ms => [document.querySelector('.side-sync').hidden, document.querySelector('.side-sync').textContent,
                 'Watch and scale synced ' + (isoDay(ms) === zToday() ? 'today, ' + fmtTime(ms) : fmtDT(ms)),
                 document.getElementById('meta').textContent.replace(/\\u00a0/g, ' '), fmtDT(ms)])({at * 1000})""")
@@ -19591,7 +19591,7 @@ def main():
         """(#1207, #1199) Away from the profile a check is about to delete, every request the page made for it answered: a
         page still polling a profile that's gone gets 404s, counted as failures (pages-4 on CI's runner)."""
         pg.goto(base + "/?profile=1")
-        pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
         pg.wait_for_load_state("networkidle")
 
     def close_settled(*contexts):
@@ -19736,7 +19736,7 @@ def main():
             strict.click("#b")
             for _ in range(100):   # login.js signs in, then the app loads the records
                 try:
-                    if strict.evaluate("location.pathname.endsWith('/') && typeof EV !== 'undefined' && EV.length > 0"):
+                    if strict.evaluate("location.pathname.endsWith('/') && typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn"):
                         break
                 except Exception as e:   # asked while the sign-in navigates: ask again
                     if "Execution context was destroyed" not in str(e) and "navigat" not in str(e):
@@ -20714,7 +20714,7 @@ def main():
             strict.set_viewport_size({"width": 1400 + 248, "height": 900})   # 1400 px of page beside the sidebar (app.css --side-w, 1100 px and wider)
             strict.goto(base + "/")
             for _ in range(100):   # (under the CSP: no wait_for_function, whose string is eval'd)
-                if strict.evaluate("typeof booted !== 'undefined' && booted"):
+                if strict.evaluate("typeof booted !== 'undefined' && booted && tabsAllIn"):
                     break
                 strict.wait_for_timeout(200)
             for tab, how in (("Overview", "switchTab('overview')"), ("Body and activity", "switchTab('health')"), ("Medications", "switchTab('medications')"), ("Timeline", "switchTab('timeline', 'timeline')"),
@@ -20786,7 +20786,7 @@ def main():
             def strict_records(hash_):
                 strict.goto(base + "/?profile=1#" + hash_)
                 for _ in range(100):
-                    if strict.evaluate("typeof booted !== 'undefined' && booted"):
+                    if strict.evaluate("typeof booted !== 'undefined' && booted && tabsAllIn"):
                         break
                     strict.wait_for_timeout(200)
                 strict.wait_for_timeout(500)
@@ -22302,7 +22302,7 @@ def main():
         page.fill("#p", PW)
         page.click("#b")
         try:   # booted: switchTab has run (EV is set before the watch data loads)
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
         except Exception:
             print("App did not start. Page says:", page.inner_text("main")[:300].replace("\n", " "))
             for x in problems:
@@ -22955,7 +22955,7 @@ def main():
             tctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             tpg = tctx.new_page()
             tpg.goto(base + "/?profile=1#labs-chart")   # (its charts: Labs opens on Latest, #1160)
-            tpg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            tpg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             for on651 in (False, True):
                 tpg.evaluate("on => { state.tables.clear(); applyPreset('2y'); state.marks = on; medsOnTrends = on; renderAll(); }", on651)
                 tpg.wait_for_timeout(600)
@@ -23325,7 +23325,7 @@ def main():
                                            % json.dumps(BIG_TEXT_CSS))
                     p723 = ctx723.new_page()
                     p723.goto(base + f"/?profile=1#labs-{view723}")
-                    p723.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                    p723.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     p723.wait_for_timeout(400)
                     # from the heatmap's table by its name; from Compare, which names no lab that opens it, as the palette does
                     p723.evaluate("""v => { state.sel = new Set(['Hemoglobin', 'WBC', 'Platelets', 'Creatinine', 'ALT']);
@@ -25958,7 +25958,7 @@ def main():
             js("closeDrawer()")
             check("…a birth date saved in About this person", put_person({"birthDate": ZONE_BIRTH}) == 200)
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             js("state.tables.clear(); setRange(dayTs('2026-08-01'), dayTs('2026-11-14')); switchTab('health')")
             settle(500)
             hrs = js("WATCH.exercise.filter(x => x.hr).map(x => [x.start.slice(0, 10), x.hr.zmax, x.hr.age, x.hr.basis, x.hr.zones || null, !!x.hr.hist])")
@@ -26029,7 +26029,7 @@ def main():
             check("…a measured maximum heart rate typed in About this person (owners and editors)",
                   js("fetch('api/profiles/1/person').then(r => r.json())")["maxHr"] == 190 and "220 minus the age" in page.inner_text("#about"))
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             js("state.tables.clear(); setRange(dayTs('2026-08-01'), dayTs('2026-11-14')); switchTab('health')")
             settle(500)
             mz = js("[document.querySelector('#h-zones .hint').textContent + ' ' + (document.querySelector('#h-zones .about-words')?.textContent || ''), WATCH.exercise.filter(x => x.hr).map(x => [x.hr.zmax, x.hr.basis, x.hr.zones || null])]")
@@ -26063,7 +26063,7 @@ def main():
             page.set_viewport_size({"width": 1400, "height": 900})
             check("…(the birth date and maximum cleared again for the checks after)", put_person({"birthDate": "", "maxHr": 0}) == 200)
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             js("w => { state.tables.clear(); [state.preset, state.from, state.to] = w; state.sel = new Set(w[4]); switchTab(w[3]); save(); }", was197)
             settle(300)
 
@@ -26080,7 +26080,7 @@ def main():
 
             def health195():
                 page.reload()
-                page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
                 js("state.tables.clear(); setRange(dayTs('2025-06-01'), dayTs('2026-11-14')); switchTab('health')")
                 settle(500)
             js("state.tables.clear(); setRange(dayTs('2025-06-01'), dayTs('2026-11-14')); switchTab('health')")
@@ -26177,7 +26177,7 @@ def main():
                      api195("DELETE", "profiles/1/person/heights/2026-03-02")]
             js("hState.bmiWho = false; hSave()")
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             js("w => { state.tables.clear(); [state.preset, state.from, state.to] = w; switchTab(w[3]); save(); }", was195)
             settle(300)
             check("…and put back as it was (no height, no birth date)", st195 == [200, 200, 200] and js("!personOf().heights.length && !personOf().birthDate"), st195)
@@ -26223,7 +26223,7 @@ def main():
             st754 = [api754("POST", f"profiles/{pid754}/person/heights", {"date": "2019-01-10", "unit": "cm", "cm": 178})[0],
                      api754("PUT", f"profiles/{pid754}/person", {"targets": {"weight": {"high": 180, "unit": "lb"}}})[0]]
             page.goto(base + f"/?profile={pid754}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid754}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid754}", timeout=20000)
             js("switchTab('overview')")
             settle(400)
             ov754 = js("""(() => { const t = [...document.querySelectorAll('#view-overview .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Weight');
@@ -26276,7 +26276,7 @@ def main():
             check("…the share link's page says it in its BMI section", why754 in shown754, shown754[:300])
             api754("DELETE", f"profiles/{pid754}/links/{lk754[1]['link']['id']}")
             page.goto(base + f"/?profile={pid754}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid754}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid754}", timeout=20000)
             js("state.tables.clear(); setRange(dayTs('2026-08-01'), dayTs('2026-11-15')); switchTab('health')")
             bad, axe754 = [], []
             for width in (1400, 320):
@@ -26295,7 +26295,7 @@ def main():
             drop_profile([page], pid754)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was754)
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             settle(300)
 
             # ---- the scale's rule only for a scale's readings (#783): a weight typed in on Sources, or one taken
@@ -26339,7 +26339,7 @@ def main():
 
             def seen783(pid, since):   # each place's weights: Body on All (Chart and Table) and 2 years, the Overview's tile, the summary and a link
                 page.goto(base + f"/?profile={pid}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
                 js("switchTab('overview')")
                 settle(400)
                 ov = js("""(() => { const t = [...document.querySelectorAll('#view-overview .tile')].find(t => t.querySelector('.lbl')?.textContent === 'Weight');
@@ -26449,7 +26449,7 @@ def main():
             # page and the summary keep it (its latest); Nov 20's, at 18, is still left out
             st783 = api783("PUT", f"profiles/{late783}/person", {"birthDate": "2008-11-18", "sex": "female"})[0]
             page.goto(base + f"/?profile={late783}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {late783}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {late783}", timeout=20000)
             kid783 = js("(s => [s.out.map(p => p.day), s.pts.at(-1).day])(SERIES.find(s => s.key === 'weight'))")
             sm783 = api783("POST", f"profiles/{late783}/summary/preview", {"appointment": None, "since": "2026-07-31", "sections": ["bmi"], "labs": [], "questions": ""})
             b783 = ((sm783[1] or {}).get("measures") or {}).get("bmi") or {"rows": [], "lead": []}
@@ -26494,7 +26494,7 @@ def main():
             for pid841 in pids841:
                 page.goto(base + f"/?profile={pid841}")
                 try:
-                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid841}", timeout=20000)
+                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid841}", timeout=20000)
                 except Exception as e:
                     seen841.append(f"didn't open: {str(e)[:80]}")
                     continue
@@ -26514,7 +26514,7 @@ def main():
             drop_profile([page], *pids841)
             js("v => v === null ? localStorage.removeItem('ht-profile') : localStorage.setItem('ht-profile', v)", was841)
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             settle(300)
 
             # ---- a profile of payments alone (#1199): storeSpan counted bills but not outOfPocket.payments, so a profile
@@ -26534,7 +26534,7 @@ def main():
             page.on("pageerror", on1199)
             page.goto(base + f"/?profile={pid1199}")
             try:
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1199}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1199}", timeout=20000)
                 for tab1199 in ("overview", "timeline", "health", "costs"):
                     js("t => { setPeriod('all'); switchTab(t); }", tab1199)
                     settle(300)
@@ -26550,7 +26550,7 @@ def main():
             # preview still on its way answered 404 once the profile was gone)
             drop_profile([page], pid1199)
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             settle(300)
 
             # ---- a profile whose only records have no day a period shows (#1207): a problem typed in, an upcoming
@@ -26581,7 +26581,7 @@ def main():
             for pid1207, (name1207, _, what1207, since1207) in zip(pids1207, cases1207):
                 page.goto(base + f"/?profile={pid1207}")
                 try:
-                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1207}", timeout=20000)
+                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1207}", timeout=20000)
                     tabs1207 = []
                     for tab1207 in ("overview", "timeline", "documents", "labs", "health", "medications", "costs"):
                         js("t => { setPeriod('all'); switchTab(t); }", tab1207)
@@ -26606,7 +26606,7 @@ def main():
             # Costs' tax-year preview for the last one was still on its way and answered 404 once its profile was gone
             drop_profile([page], *pids1207)
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             settle(300)
 
             # ---- each result against its own range (#58): the demo's creatinine (0.7–1.3 mg/dL) with two results from
@@ -26912,11 +26912,11 @@ def main():
             js("switchTab('overview')")
             imm475.append(js("(s => [s.preset, [...s.cats].sort()])(JSON.parse(localStorage.getItem('ht-state:1')))"))
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             imm475.append(js("[state.preset, [...state.cats].sort()]"))
             js("s => s === null ? localStorage.removeItem('ht-state:1') : localStorage.setItem('ht-state:1', s)", was475)
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             check("…(#475) All 9 on the Timeline shows the nine there on All for this visit, and leaves the period and kinds saved as they were "
                   "(2 years, every kind), on another tab and after a reload",
                   imm475[0] == ["timeline", "all", ["immunization"], 9, True] and imm475[1] == mine475 and imm475[2] == mine475
@@ -26975,7 +26975,7 @@ def main():
                         cy_bad += phone_fits(page, f"Sources cycle card on, {theme}")
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             open_tab("timeline")
             js("applyPreset('all'); state.cats.add('cycle'); renderAll()")
             settle(300)
@@ -27168,7 +27168,7 @@ def main():
             check("…the cycle pages fit 375 px and the lane is 3:1 against the page, in light and dark", not cy_bad, cy_bad[:6])
             check("…and axe-core finds nothing serious on them at 1400 and 375 px, in light and dark (#202)", not cy_axe, cy_axe[:6])
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             settle(300)
 
             # ---- ECG recordings and irregular rhythm notifications (#182, add_ecg_watch): a lane and chip of their own in a
@@ -27631,7 +27631,7 @@ def main():
                 if ev1399["other"]:
                     key1399 = js("id => api('profiles/1/keydocs', {method: 'PUT', body: JSON.stringify({event: id, kind: 'poa', kept: ''})}).then(r => r.status)", ev1399["other"])
                     page.reload()
-                    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 db = dbm1399.connect()
                 db.execute("INSERT OR REPLACE INTO document_text(doc_id, state, source, pages, read, tries, at, body) VALUES(?, 'found', 'ocr', 1, 1, 1, 0, ?)",
                            (ev1399["doc"], crypto1399.enc("FICTIONAL CLINIC\nA scanned letter about zinnwaldite,\nread by text recognition.")))
@@ -27699,7 +27699,7 @@ def main():
                     got1399 = js("id => api('profiles/1/edits', {method: 'POST', body: JSON.stringify({event: id, action: 'hide'})}).then(async r => [r.status, (await r.json()).id])", ev1399["id"])
                     edit1399 = got1399[1]
                     page.goto(base + "/?profile=1&hid1399=1#documents")   # (a page loaded afresh, not only its # changed)
-                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && state.tab === 'documents' && {drawn1399}", timeout=20000)
+                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'documents' && {drawn1399}", timeout=20000)
                     try:   # (the page's records as the server has them now, should it show a kept copy first)
                         page.wait_for_function(f"d => !{row_docs1399}.includes(d)", arg=ev1399["doc"], timeout=10000)
                     except Exception:
@@ -27709,7 +27709,7 @@ def main():
                     js("id => api('profiles/1/edits/' + id, {method: 'DELETE'}).then(r => r.status)", edit1399)
                     edit1399 = None
                     page.goto(base + "/?profile=1&back1399=1#documents")
-                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && {drawn1399}", timeout=20000)
+                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && {drawn1399}", timeout=20000)
                 # on a phone: Filters opens the sheet, focus in it, Escape gives it back; fits 320 and 412, and at 200% text
                 page.set_viewport_size({"width": 412, "height": 800})
                 settle(300)
@@ -27762,7 +27762,7 @@ def main():
                 db.close()
                 page.set_viewport_size({"width": 375, "height": 800})
                 page.goto(base + f"/?profile={lpid1399}#documents")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.querySelector('#view-documents .empty-state')", timeout=20000)
                 empty1399 = js("[document.querySelector('#view-documents .empty-state p').textContent, document.querySelector('#view-documents .empty-state .empty-next')?.textContent, "
                                "document.querySelector('#view-documents .empty-state .empty-next')?.getAttribute('href')]")
                 js("switchTab('overview')")
@@ -27793,7 +27793,7 @@ def main():
                 page.emulate_media(color_scheme="light")
                 page.set_viewport_size({"width": 1400, "height": 900})
                 page.goto(base + "/?profile=1")
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 js("switchTab('timeline', 'timeline')")
             # ---- an HTML record shows in the drawer with the stylesheet and picture saved beside it, scripts off
             js("openEvent(DATA.events.find(e => e.title === 'Visit summary (HTM)'))")   # ids are the database's
@@ -27844,7 +27844,7 @@ def main():
             settle(200)
             page.click("#dmoreBtn")   # the ⋯ menu of corrections (#270)
             page.click("#dmoreList button:text-is('Hide')")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && document.getElementById('drawer').classList.contains('open') && "
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && document.getElementById('drawer').classList.contains('open') && "
                                    "document.getElementById('dtitle').textContent === 'Edits to these records'", timeout=20000)
             settle()
             check("hidden from the drawer: the event leaves the timeline", not js(f"({there})", pick) and not js(f"({listed})", pick))
@@ -27856,7 +27856,7 @@ def main():
                   js("[document.documentElement.scrollWidth, document.getElementById('dbody').scrollWidth]"))
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click("#dbody button[data-edit]")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted && tabsAllIn", timeout=20000)
             settle()
             check("undoing the edit brings it back", js(f"({there})", pick) and js(f"({listed})", pick))
             again = js(f"(t => EV.find(e => e.title === t.title && e.t === t.t).id)", pick)
@@ -27873,7 +27873,7 @@ def main():
             page.click("#dmoreList button:text-is('Rename')")
             page.fill("#dbody .edit-form input", "Renamed in the browser check")
             page.click("#dbody .edit-form button:text-is('Save')")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && document.getElementById('dtitle').textContent === 'Renamed in the browser check'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && document.getElementById('dtitle').textContent === 'Renamed in the browser check'", timeout=20000)
             check("a rename shows in the drawer, marked Edited, once (not again on its Source line, #406)", "Edited" in page.inner_text("#dbody .edited")
                   and page.locator("#dbody .edited button[data-edit]").count() == 1 and page.inner_text("#dbody").count("Edited") == 1, page.inner_text("#dbody")[-300:])
             page.keyboard.press("Escape")
@@ -27888,7 +27888,7 @@ def main():
                   js("[document.documentElement.scrollWidth, document.getElementById('dbody').scrollWidth]"))
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click("#dbody .edited button[data-edit]")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted && tabsAllIn", timeout=20000)
             check("…and undoing it restores the title", js(f"({there})", pick))
             page.keyboard.press("Escape")
             settle(300)
@@ -28139,12 +28139,12 @@ def main():
                   and page.locator("#dbody input[data-similar=rule]").count() == 1)
             page.select_option("#dbody .edit-form select", "visit")
             page.click("#dbody .edit-form button:text-is('Save')")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && (DATA.edits || []).some(x => x.action === 'kind')", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn && (DATA.edits || []).some(x => x.action === 'kind')", timeout=20000)
             settle()
             check("…moves it to Visits, marked Edited", js("EV.find(e => e.title === 'Chart review').k === 'visit'")
                   and "moved to Visit" in page.inner_text("#dbody .edited"), page.inner_text("#dbody")[:300])
             page.click("#dbody .edited button[data-edit]")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted && tabsAllIn", timeout=20000)
             check("…and Undo puts it back in Chart activity", js("EV.find(e => e.title === 'Chart review').k === 'contact'"))
             # #1204: two category rules (Chart review's and Telephone's), each removed by keyboard from Sources → Import
             # history: focus on the rule left's Remove, then, the box gone, on the history's heading, or the page's where
@@ -28193,7 +28193,7 @@ def main():
             page.set_viewport_size({"width": 1400, "height": 900})
             page.fill("#dbody .edit-form input[type=text]", "PT session")
             page.click("#dbody .edit-form button:text-is('Save')")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && (DATA.edits || []).length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn && (DATA.edits || []).length > 0", timeout=20000)
             settle()
             check("…renaming them all at once, and only them", js("EV.filter(e => e.k === 'visit' && e.title === 'PT session').length") == n_pt
                   and js("EV.filter(e => e.k === 'visit' && e.title === 'Physical therapy session').length") == before_pt - n_pt,
@@ -28206,7 +28206,7 @@ def main():
                   undo_said and undo_said[0] == f"Undo all {n_pt}: this edit and the {n_pt - 1} made with it" and not undo_said[1]
                   and undo_attrs == ["", f"This edit and the {n_pt - 1} made with it"] and not js(TITLES_JS), [undo_said, undo_attrs, js(TITLES_JS)])
             page.click("#dbody .edited button[data-edit]")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && (DATA.edits || []).length === 0 && booted && tabsAllIn", timeout=20000)
             check("…which brings every title back", js("EV.filter(e => e.k === 'visit' && e.title === 'Physical therapy session').length") == before_pt)
             page.keyboard.press("Escape")
 
@@ -28302,7 +28302,7 @@ def main():
                   and home["title"] == "Journal" and home["in"] == "tlJournal" and home["journal"] and not home["timeline"] and home["pressed"] == ["journal"]
                   and home["hash"] == "#timeline-journal" and home["add"] and home["rows"] == 0, [start_view, home])
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted && !!document.getElementById('journalHome')", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.getElementById('journalHome')", timeout=20000)
             settle(200)
             again = js(tl_view)
             tab_click(page, "#tab-overview")
@@ -28455,14 +28455,14 @@ def main():
             check("…its Delete asks in the app's dialog (#363): an alert dialog saying it can't be undone, a red Delete, focus on Keep it",
                   asked and asked[0] == "alertdialog" and asked[1].startswith("Delete “") and "can't be undone" in asked[2] and asked[3] == "Keep it" and asked[4] == "Delete", asked)
             page.click("dialog.sg-ask .btn.danger")
-            page.wait_for_function("typeof JOURNAL !== 'undefined' && EV.length > 0 && JOURNAL.length === 0 && booted && document.activeElement.id === 'journalHome'", timeout=20000)
+            page.wait_for_function("typeof JOURNAL !== 'undefined' && EV.length > 0 && JOURNAL.length === 0 && booted && tabsAllIn && document.activeElement.id === 'journalHome'", timeout=20000)
             # the Labs charts aren't shown, so they're drawn when they are (#271: no reload): what they'll draw
             check("deleting the entry takes it off the timeline and Trends, back to the journal's home",
                   page.inner_text("#journalHome h2") == "Journal" and js("(() => { switchTab('timeline', 'timeline'); const n = document.querySelectorAll('#tl .jmark').length + jInWindow().length; switchTab('timeline', 'journal'); return n; })()") == 0)
             page.goto(base + "/settings.html?profile=1#security")
             page.wait_for_selector("#addMenuBtn", timeout=10000)
             menu_click(page, "#journalBtn")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && document.getElementById('dtitle').textContent === 'New journal entry'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn && document.getElementById('dtitle').textContent === 'New journal entry'", timeout=20000)
             check("Add → Journal entry on another page opens the records page with the form, the address naming its tab again (#208)",
                   js("drawer.classList.contains('open') && location.hash === tabHash() && location.hash !== '#new-journal-entry'"), js("location.href"))
             page.keyboard.press("Escape")
@@ -28570,7 +28570,7 @@ def main():
             other = other_ctx.new_page()
             other.on("pageerror", lambda e: problems.append(f"second page script error: {e}"))
             other.goto(base + "/index.html?profile=1#timeline")
-            other.wait_for_function("typeof EV !== 'undefined' && typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=60000)
+            other.wait_for_function("typeof EV !== 'undefined' && typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=60000)
             other.evaluate("switchTab('timeline', 'journal')")
             other.click("#journalHome .jgroup-btns button:text-matches('^Symptom groups')")
             other.wait_for_selector("#dbody .jgroups button[aria-label='Delete Alpha']", timeout=10000)
@@ -28628,7 +28628,7 @@ def main():
             js("delete document.documentElement.dataset.theme")
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click("#dbody .jform button[type=submit]")
-            page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 2 && booted", timeout=20000)
+            page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 2 && booted && tabsAllIn", timeout=20000)
             settle()
             got = js("JOURNAL.map(e => [e.j.title, e.j.severity, e.j.group, e.j.where || []]).sort()")
             check("…saved as two symptoms (the one unticked left out), each its own severity and place, naming the group; one whose slider "
@@ -28651,7 +28651,7 @@ def main():
             check("…its words said: 9/10 · very high, energy left out", page.inner_text("#dbody .jscale >> nth=0 >> output") == "9/10 · very high"
                   and js("document.querySelectorAll('#dbody .jscale input[type=range]')[1].disabled"))
             page.click("#dbody .jform button[type=submit]")
-            page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 3 && booted && document.getElementById('dtitle').textContent === 'Mood 9/10'", timeout=20000)
+            page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 3 && booted && tabsAllIn && document.getElementById('dtitle').textContent === 'Mood 9/10'", timeout=20000)
             mood_day = js("isoDay(JOURNAL.find(e => e.k === 'mood').ts)")
             js("closeDrawer({force: true}); switchTab('timeline', 'timeline'); setRange(Date.now() - 20 * DAY, Date.now() + 5 * DAY)")   # (a reset: past the question, whatever a form in it holds)
             settle()
@@ -28709,7 +28709,7 @@ def main():
             check("…the form with its photo and the outline fits 375 px and passes axe, light and dark", not fbad, fbad)
             page.set_viewport_size({"width": 1400, "height": 900})
             page.click("#dbody .jform button[type=submit]")
-            page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 4 && booted && document.getElementById('dtitle').textContent === 'Rash (browser check)'", timeout=20000)
+            page.wait_for_function("typeof JOURNAL !== 'undefined' && JOURNAL.length === 4 && booted && tabsAllIn && document.getElementById('dtitle').textContent === 'Rash (browser check)'", timeout=20000)
             page.wait_for_function("(i => i && i.complete && i.naturalWidth > 0)(document.querySelector('#dbody .jpic img'))", timeout=10000)
             pic = js("""(async () => { const i = document.querySelector('#dbody .jpic img'), b = new Uint8Array(await (await fetch(i.src)).arrayBuffer());
                 const s = Array.from(b, c => String.fromCharCode(c)).join(''); return {alt: i.alt, w: i.naturalWidth, gps: s.includes('GPS'), make: s.includes('BrowserCheck'),
@@ -29020,7 +29020,7 @@ def main():
             js("""Promise.all(JOURNAL.map(e => api(`profiles/${PROFILE.id}/journal/${e.j.id}`, {method: 'DELETE'})))
                 .then(() => api(`profiles/${PROFILE.id}/settings/journal.groups`, {method: 'PUT', body: JSON.stringify({value: []})}))""")
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
             check("…all removed again", js("JOURNAL.length === 0 && (CFG.journal?.groups || []).length === 0 && !document.querySelector('#tl .jmood')"))
             # #472: an entry written after the latest record is in the period that ends at the latest record (the default
             # 2 years said "Events (0)" for one), and under All, past its padding too; one dated ahead doesn't move the
@@ -29320,7 +29320,7 @@ def main():
                 for w986, big986, theme986 in ((412, True, "light"), (412, True, "dark"), (360, False, "light"), (360, False, "dark")):
                     p986.set_viewport_size({"width": w986, "height": 860})
                     p986.goto(f"{base}/?profile=1")
-                    p986.wait_for_function("() => typeof booted !== 'undefined' && booted", timeout=20000)
+                    p986.wait_for_function("() => typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     p986.evaluate("([t, css]) => { document.documentElement.dataset.theme = t; const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }",
                                   [theme986, BIG_TEXT_CSS if big986 else ""])
                     p986.evaluate("k => { openMedication(MEDS.find(m => m.key === k)); [...document.querySelectorAll('#dbody button')].find(b => /^Add (a schedule|another line)$/.test(b.textContent)).click(); }", cur["key"])
@@ -29820,7 +29820,7 @@ def main():
                 # it is. A dose logged there draws it again in place; Add → Log a dose lands on its Today, or on the
                 # Overview's while the tab is hidden. At 1400 and 375 px, light and dark: fits, axe
                 page.goto(base + "/")
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 js("setPeriod('all')")
                 tab_click(page, "#tab-medications")
                 settle(300)
@@ -30015,7 +30015,7 @@ def main():
                     with page.context.expect_page() as got452:
                         page.locator("#view-medications a.med-costs").first.click(modifiers=["Control"])
                     np452 = got452.value
-                    np452.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    np452.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     ctrl452 = [js("[window.sg452, document.querySelector('#view-medications a.med-costs').getAttribute('href'), state.tab, drawer.classList.contains('open')]"),
                                np452.evaluate("""k => [location.hash, state.tab, costState.view, costState.q, costState.cat,
                                  [...document.querySelectorAll('#costTable tbody tr')].length > 0 && [...document.querySelectorAll('#costTable tbody tr')].every(r => r.textContent.toLowerCase().includes(k)),
@@ -30047,7 +30047,7 @@ def main():
                         with page.context.expect_page() as got_page1524:   # (a tab of this page's own context: browser.new_page's has no other)
                             js("u => { window.open(u, '_blank', 'noopener'); }", page.url.split("#")[0] + h)
                         np1524 = got_page1524.value
-                        np1524.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                        np1524.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                         np1524.wait_for_timeout(300)
                         got1524.append(np1524.evaluate("k => [costState.q, location.href.toLowerCase().includes(encodeURIComponent(k).toLowerCase())]", pair1524[len(got1524)]))
                         np1524.close()
@@ -30077,11 +30077,11 @@ def main():
                         js("switchTab('overview')")
                         tab = js("(s => [s.preset, s.from, s.to])(JSON.parse(localStorage.getItem('ht-state:1')))")
                         page.reload()
-                        page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                        page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                         keep475.append([how, mine, shown, tab, js("[state.preset, state.from, state.to]")])
                     js("s => s === null ? localStorage.removeItem('ht-state:1') : localStorage.setItem('ht-state:1', s)", was475)
                     page.reload()
-                    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 check("…(#475) with 30 days saved, or a zoom, Its claims on Costs shows them on All for this visit, "
                       "and leaves the period saved as it was, on another tab and after a reload",
                       [k[1][0] for k in keep475] in ([], ["30d", "custom"])
@@ -30191,7 +30191,7 @@ def main():
                 dose275 = js("[state.tab, location.hash, !!document.activeElement.closest('#medToday .dose-quick')]")
                 js("api('profiles/1/settings/tabs', {method: 'PUT', body: JSON.stringify({value: {order: CFG.tabs.order, hidden: ['medications']}})})")
                 page.reload()
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 menu_click(page, "#doseLink")
                 settle(400)
                 dose275.append(js("[state.tab, location.hash, !!document.activeElement.closest('#ovDoses'), document.getElementById('tab-medications').hidden]"))
@@ -30205,7 +30205,7 @@ def main():
                 # it with Show again), each with an Undo, the drawer closed and focus on the page, said. At 320-1400 px,
                 # 200% text, light and dark and forced colours: fits, axe
                 page.goto(base + "/")
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 js("setPeriod('all')")
                 tab_click(page, "#tab-medications")
                 settle(300)
@@ -30412,13 +30412,13 @@ def main():
                 page.wait_for_function("document.getElementById('dtitle')?.textContent === 'Add a medication' && document.activeElement.id.startsWith('mm-name')", timeout=10000)
                 page.keyboard.type("Solely own (fictional)")
                 page.click("#dbody button[type=submit]")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && MEDS.length === 1", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.length === 1", timeout=20000)
                 settle(400)
                 seen1091 = """[state.tab, EV.length, [...document.querySelectorAll('#view-medications div.card li.med-row .cell-btn')].map(b => b.textContent),
                     [...document.querySelectorAll('#medToday .dose-med')].map(b => b.textContent), !!document.querySelector('main > .empty')]"""
                 empty1091 = [js(seen1091), js("document.getElementById('dtitle').textContent")]
                 page.goto(base + f"/?profile={pid1091}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1091}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1091}", timeout=20000)
                 settle(400)
                 empty1091.append(js(seen1091))
                 seen = ["medications", 0, ["Solely own (fictional)"], ["Solely own (fictional)"], False]
@@ -30468,18 +30468,18 @@ def main():
                 # (#1092's check) from another page, Add → Add a medication lands on Medications with the form open (it
                 # was the Overview, the tab left on), the address the tab's
                 page.goto(base + "/?profile=1#overview")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'overview'", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'overview'", timeout=20000)
                 settle(300)
                 page.goto(base + "/sharing.html?profile=1")
                 page.wait_for_selector("#addMenuBtn", timeout=20000)
                 menu_click(page, "#medAddLink")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && document.getElementById('dtitle')?.textContent === 'Add a medication'", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.getElementById('dtitle')?.textContent === 'Add a medication'", timeout=20000)
                 settle(300)
                 land1092 = js("[state.tab, location.hash, !document.getElementById('view-medications').hidden, document.activeElement.id.startsWith('mm-name')]")
                 check("…from another page, Add → Add a medication opens its form on the Medications tab", land1092 == ["medications", "#medications", True, True], land1092)
                 page.keyboard.press("Escape")
                 page.goto(base + "/?profile=1")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
                 settle(300)
                 # ---- #1138: follow-ups from a visit. A visit's drawer adds one ("in 3 months" from the visit's day: calendar
                 # months), its own drawer says what was noted ("You noted: … by …"), the visit's drawer and the Overview's
@@ -30740,7 +30740,7 @@ def main():
                 js("SgPalette.open('zebra done')")
                 page.wait_for_function("[...document.querySelectorAll('dialog.palette [role=option]')].some(o => o.textContent.includes('Zebra done'))", timeout=20000)
                 page.keyboard.press("Enter")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && document.getElementById('dtitle')?.textContent === 'Zebra done follow-up (fictional)'", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && document.getElementById('dtitle')?.textContent === 'Zebra done follow-up (fictional)'", timeout=20000)
                 settle(300)
                 done1201.append(js("state.tab"))
                 page.keyboard.press("Escape")
@@ -30752,7 +30752,7 @@ def main():
                 js("async () => { for (const r of DATA.requests || []) await ownSend('DELETE', `requests/${r.id}`); }")
                 settle(300)
                 page.goto(base + "/")
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 js("setRange(dayTs('2025-01-01'), dayTs('2025-12-31')); switchTab('timeline')")
                 settle()
 
@@ -30820,7 +30820,7 @@ def main():
                      " && document.activeElement.classList.contains('hl') && document.activeElement.textContent.includes('setup build')"),
                   js("[location.hash, document.activeElement.id, document.activeElement.textContent.slice(0, 80)]"))
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             settle()
 
             # ---- Trends: drag pans every chart together, ctrl+wheel zooms, milestones drawn on All
@@ -31023,7 +31023,7 @@ def main():
                 ctx985.add_cookies(page.context.cookies())
                 pg985 = ctx985.new_page()
                 pg985.goto(base + "/?profile=1#labs")
-                pg985.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                pg985.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 pg985.evaluate(ADOPT_CSS_JS, BIG895[k985])
                 pg985.evaluate(GO985)
                 pg985.wait_for_timeout(400)
@@ -31649,7 +31649,7 @@ def main():
             check("switching views charts the other's labs", picked() == labs3[2:3])
             js("localStorage.removeItem(stateKey())")   # nothing chosen in this browser: Trends starts with the default view
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             js("switchTab('labs', 'chart')")   # (its charts: Labs opens on Latest, #1160)
             settle(300)
             check("with nothing chosen in this browser, Trends starts with the default view",
@@ -31676,7 +31676,7 @@ def main():
             page.wait_for_function("document.querySelector('#sec-trends .set-msg').textContent.startsWith('Saved')", timeout=10000)
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             js("switchTab('labs', 'chart')")   # (its charts: Labs opens on Latest, #1160)
             settle(300)
             check("a view removed on Settings is gone from Trends", js("[...document.querySelectorAll('#viewPick option')].map(o => o.value)") == ["CBC (browser check)"])
@@ -31718,7 +31718,7 @@ def main():
             on_server = lambda: [[v["name"], v["default"]] for v in js("api('profiles/1/settings').then(r => r.json()).then(j => j.trends.views)")]
             js("v => api('profiles/1/settings/trends.views', {method: 'PUT', body: JSON.stringify({value: v})}).then(r => r.status)", abg)
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             js("switchTab('labs', 'chart')")   # (its charts: Labs opens on Latest, #1160)
             settle(300)
             steps = []
@@ -31823,7 +31823,7 @@ def main():
             if kept is not None:
                 js(f"localStorage.setItem(stateKey(), {json.dumps(kept)})")
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             js("switchTab('labs', 'chart')")   # (its charts: Labs opens on Latest, #1160)
             settle(300)
 
@@ -31834,7 +31834,7 @@ def main():
             # it, the page behind inert and out of Chromium's accessibility tree, focus given back on Escape; less
             # motion when the system asks for it
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
             page.keyboard.press("Tab")
             f = js(focused)
             check("records, light theme: “Skip to content” first, shown and readable (#209)", f["text"] == "Skip to content" and f["top"] >= 0
@@ -32097,7 +32097,7 @@ def main():
                 sbp = sb_ctx.new_page()
                 sbp.on("pageerror", lambda e: problems.append(f"script error (classic scrollbars): {e}"))
                 sbp.goto(base + "/#timeline")
-                sbp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && !!document.querySelector('#list .tl-row')", timeout=20000)
+                sbp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn && !!document.querySelector('#list .tl-row')", timeout=20000)
                 laid = "[Math.round(document.body.getBoundingClientRect().width), Math.round(document.querySelector('header.topbar').getBoundingClientRect().right), innerWidth - document.documentElement.clientWidth, scrollY]"
                 gutter = {}
                 for w, h in ((1400, 900), (375, 740)):
@@ -32730,14 +32730,14 @@ def main():
             pick_profile(page, label="Second person (owner)")
             settle(400)
             answer771(False)
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'Second person'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.name === 'Second person'", timeout=20000)
             sw["after"] = js("PROFILE.name")
             check("picking another profile with words typed in the drawer asks first (#1407): Keep editing keeps the words, the profile, "
                   "its menu and the address; Discard opens the other profile",
                   sw["ask"] == QUESTION771 and sw["kept"] == [was1407, str(was1407[0]), ["#timeline", "timeline", True, WORDS1354]]
                   and sw["after"] == "Second person", [was1407, sw])
             page.goto(base + f"/?profile={was1407[0]}#timeline")   # back to the profile the rest of the part reads
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {was1407[0]}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {was1407[0]}", timeout=20000)
             # ---- #1407: leaving the records page (reload, Back to another page, closing the tab, Log out) with words typed in
             # the drawer asks first: the browser's Leave site? for the first three (Stay keeps them), the app's own dialog for
             # Log out; nothing while a save is on its way, or once it's saved
@@ -32747,7 +32747,7 @@ def main():
             p7 = ctx7.new_page()
             p7.goto(base + "/settings.html?profile=1")
             p7.goto(base + "/?profile=1#timeline")
-            p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            p7.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             LEAVE_AT = "() => [location.pathname, " + AT771[len("() => ["):]
             LEAVE_DOWN = "() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; }"
             p7.evaluate("journalNew()")
@@ -32778,12 +32778,12 @@ def main():
             if p7.is_closed():
                 p7 = ctx7.new_page()
                 p7.goto(base + "/?profile=1#timeline")
-                p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                p7.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             else:
                 lv["close kept"] = at7()
             if not p7.url.split("?")[0].endswith("/"):   # (not on the records page: the checks above have failed; the rest still reads it)
                 p7.goto(base + "/?profile=1#timeline")
-                p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                p7.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             seen1407 = len(LEAVE["seen"])
             # a save on its way: no question; nor once it's saved
             p7.evaluate("closeDrawer({force: true})"); p7.wait_for_timeout(300)
@@ -32804,7 +32804,7 @@ def main():
               await api('profiles/1/journal/' + j.id, {method: 'DELETE'}); }""", WORDS1354)
             # Log out, last: it signs the shared context out
             p7.reload()
-            p7.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            p7.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             p7.evaluate("journalNew()")
             p7.wait_for_timeout(300)
             p7.keyboard.type(WORDS1354)
@@ -33031,7 +33031,7 @@ def main():
             js("""async ids => { for (const id of ids) storePut('journal', await (await api(`profiles/${PROFILE.id}/journal/${id}`, {method: 'DELETE'})).json()); }""", ids1b)
             settle(300)
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             settle(300)
             page.set_viewport_size({"width": 1400, "height": 900})
             open_tab("timeline")
@@ -33042,7 +33042,7 @@ def main():
             ctx1354.add_cookies([c for c in page.context.cookies() if c["name"] == "sg_session"])
             p1354 = ctx1354.new_page()
             p1354.goto(base + "/#timeline")
-            p1354.wait_for_function("typeof booted !== 'undefined' && booted && EV.length > 0", timeout=20000)
+            p1354.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && EV.length > 0", timeout=20000)
             p1354.wait_for_timeout(500)
             first1354 = p1354.evaluate("[history.length, navigation.canGoBack]")
             p1354.click("#list .tl-row >> nth=0")
@@ -33125,7 +33125,7 @@ def main():
             check("less motion when asked for: no transitions, no smooth scrolling (and both back when not)", less == ["0s", "auto", "0s"]
                   and js(motion) == ["0.2s, 0.12s, 0.2s, 0.2s", "smooth", "0.12s, 0.12s, 0.12s, 0.12s"], [less, js(motion)])   # a filled button's shade too (#258)
             page.reload()   # the saved views as the server has them again (none)
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
 
             # ---- Body and activity: drag changes the records bar's period (#171)
             tab_click(page, "#tab-health")
@@ -33290,7 +33290,7 @@ def main():
             check("Timeline (#612): Insurance claims' marks are 3:1 or more on the card in light, dark and forced colours, in their chip's colour (but in forced colours)",
                   all(v["n"] > 0 and (w == "forced colours" or v["paint"] == [v["chip"]]) and min(v["ratio"]) >= 3 for w, v in claims612.items()), claims612)
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
             check("…and kept on a reload, the date boxes showing them", js("[state.preset, document.getElementById('from').value, !document.getElementById('dates').hidden]") == ["custom", start, True],
                   js("[state.preset, document.getElementById('from').value, !document.getElementById('dates').hidden]"))
             page.set_viewport_size({"width": 375, "height": 800})
@@ -33412,7 +33412,7 @@ def main():
             tctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             tpg = tctx.new_page()
             tpg.goto(base + "/?profile=1#labs-chart")   # (its charts: Labs opens on Latest, #1160)
-            tpg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            tpg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             lost724.update(presets724(tpg, "844×390 touch"))
             tctx.close()
             open_tab("labs")
@@ -33429,7 +33429,7 @@ def main():
                 c747.route("**/fonts/**", lambda route: held747.append(route))
                 p747 = c747.new_page()
                 p747.goto(f"{base}/?profile=1#{t747}", wait_until="domcontentloaded")
-                p747.wait_for_function("typeof booted !== 'undefined' && booted && !!document.querySelector('#presets button')", timeout=20000)
+                p747.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && !!document.querySelector('#presets button')", timeout=20000)
                 p747.keyboard.press("Tab")   # (from the keyboard, as a person would get there)
                 words747 = p747.evaluate("(b => { b.focus(); return b.textContent; })([...document.querySelectorAll('#presets button')].find(b => b.getAttribute('aria-pressed') !== 'true'))")
                 early747 = p747.evaluate("[...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded')")
@@ -33609,7 +33609,7 @@ def main():
             pctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             ppg = pctx.new_page()
             ppg.goto(base + "/?profile=1#labs")
-            ppg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            ppg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             cdp656 = pctx.new_cdp_session(ppg)
             finger = lambda kind, at: cdp656.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": px, "y": py} for px, py in at]})
             touch656 = {}
@@ -33872,7 +33872,7 @@ def main():
             for key, chosen in (("dx", [pm[1]]), (om[0], [om[1]]), (yr, ["More: " + yr])):   # (each milestone a button, #295)
                 js("k => localStorage.setItem(stateKey(), JSON.stringify({...JSON.parse(localStorage.getItem(stateKey())), preset: k}))", key)
                 page.reload()
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
                 if key == om[0] and not js("k => !!document.querySelector(`#presets button[data-period='${k}']`)", key):
                     chosen = ["More: " + om[1]]   # (its button in More… where the row has no room for it, #656, #1682)
                 check(f"a period saved as {key!r} opens as it was", js(period)["chosen"] == chosen and not js(period)["dates"], js(period))
@@ -34206,7 +34206,7 @@ def main():
                   only() == ["visit"] and js(menu) == [] and said(page) == f"Showing only {vis_n}"
                   and js("[...document.querySelectorAll('#list .tl-row')].length > 0 && EV.filter(visible).every(e => CAT_OF[e.k].k === 'visit')"), only())
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
             settle(300)
             check("…kept on a reload", only() == ["visit"] and js("JSON.parse(localStorage.getItem(stateKey())).cats.filter(k => CATS.filter(hasLane).some(c => c.k === k))") == ["visit"], only())
             # a hidden kind's look: the count muted, the key grey and its ⋯ untinted, in each theme (#193 checks the chip itself)
@@ -34745,7 +34745,7 @@ def main():
             settle(400)
             was1696 = sorted(js("[...state.sel]"))
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             open_tab("labs")
             settle(500)
             if not page.locator(ALL1696).is_visible():
@@ -35295,7 +35295,7 @@ def main():
                     p797.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); document.adoptedStyleSheets = css ? [s] : []; }", big797(k))
                     p797.wait_for_timeout(400)
                     if then:
-                        p797.wait_for_function("() => typeof booted !== 'undefined' && booted", timeout=20000)
+                        p797.wait_for_function("() => typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                         p797.click(then)
                         p797.wait_for_timeout(400)
                     got = p797.evaluate(CUT797)
@@ -35809,7 +35809,7 @@ def main():
                     p1047.wait_for_timeout(800)
                     n1047 += at1047("settings#" + g1047)
                 p1047.goto(base + "/?profile=1#timeline")
-                p1047.wait_for_function("() => typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+                p1047.wait_for_function("() => typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
                 for k1047 in p1047.evaluate("() => [...new Set(EV.map(e => e.k))]") + ["lab panel"]:
                     p1047.evaluate("() => { document.adoptedStyleSheets = []; }")
                     p1047.evaluate("k => k === 'lab panel' ? openLab(SERIES.find(s => s.name === 'Hemoglobin')) : openEvent(EV.find(e => e.k === k))", k1047)
@@ -36441,7 +36441,7 @@ def main():
             tctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             tpg = tctx.new_page()
             tpg.goto(base + "/?profile=1#overview")
-            tpg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            tpg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             coarse = tpg.evaluate("matchMedia('(pointer: coarse)').matches")
             tq_at.update(tq_lines(tpg, True))
             # #379: on a touch screen the ✎'s target on the heatmap table's last row stays inside the table's scroller, so
@@ -36578,7 +36578,7 @@ def main():
             state472 = js("localStorage.getItem('ht-state:2')")
             with page.expect_navigation(timeout=20000):   # (the page loaded again once it's saved: until then the page before it, booted, answers)
                 js("void jSend('', {method: 'POST', body: JSON.stringify({kind: 'symptom', t: '2026-03-02', title: 'Fictional earache', severity: 3})}, el('p'), {created: true})")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 2", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 2", timeout=20000)
             settle(300)
             only472 = js("""[location.hash, state.tab, state.tlView, !!document.querySelector('main > .empty'), !document.querySelector('.tabs').hidden,
                 document.getElementById('journalHome')?.checkVisibility() && document.getElementById('journalHome').innerText.includes('Fictional earache')]""")
@@ -36588,7 +36588,7 @@ def main():
             page.wait_for_function("() => [...document.querySelectorAll('#palList .pal-t')].some(t => t.textContent === 'Fictional earache')", timeout=10000)
             page.keyboard.press("Escape")
             page.goto(base + "/?profile=2")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 2", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 2", timeout=20000)
             only472.append(js("[location.hash, state.tab, state.tlView]"))
             bad472 = axe_check(page, "a profile with only a journal")[0]
             page.set_viewport_size({"width": 375, "height": 800})
@@ -36642,7 +36642,7 @@ def main():
             was477 = js("localStorage.getItem('ht-profile')")
             page.goto("about:blank")   # (a fresh page, not a change of #)
             page.goto(base + f"/?profile={wpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {wpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {wpid}", timeout=20000)
             settle(300)
             watch477 = js("""[location.hash, state.tab, !document.querySelector('main > .empty'),
                 [...document.querySelectorAll('#view-health svg')].filter(s => s._draw && s.childNodes.length > 3).length > 0]""")
@@ -37212,7 +37212,7 @@ def main():
             check("…its link names the profile and the tab in the address (#208)",
                   js("document.querySelector('.import-job a[href$=\"#timeline\"]')?.getAttribute('href')") == "index.html?profile=2#timeline")
             page.click(".import-job a[href$='#timeline']")   # "See them on the timeline"
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person' && "
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
                                    "TABS.some(t => !document.getElementById('view-' + t).hidden)", timeout=20000)   # the saved view restored
             check("the imported records open on the timeline of the profile they went into", js("state.tab") == "timeline", js("state.tab"))
             # (#281) a drop on the records page: into a dialog of its own, uploading to the profile shown, its review there
@@ -37250,7 +37250,7 @@ def main():
             # (#1316: measured as the bar at its card's foot, nothing under it but the card's padding, and the card at the
             # dialog's, under it only the sheet's padding: the redesign's card padding, 24 px, put a fixed 40 px past it)
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
             drop489 = """([name, text]) => { const dt = new DataTransfer(); dt.items.add(new File([text], name, {type: 'text/xml'}));
                 document.body.dispatchEvent(new DragEvent('dragenter', {dataTransfer: dt, bubbles: true}));
                 document.querySelector('.drop-veil').dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true})); }"""
@@ -37295,7 +37295,7 @@ def main():
             db.close()
             page.set_viewport_size({"width": 844, "height": 390})
             page.goto(base + f"/index.html?profile={dpid497}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === {dpid497}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === {dpid497}", timeout=20000)
             drop497 = """([name, text]) => { const dt = new DataTransfer(); dt.items.add(new File([text], name, {type: 'text/csv'}));
                 document.body.dispatchEvent(new DragEvent('dragenter', {dataTransfer: dt, bubbles: true}));
                 const v = document.querySelector('.drop-veil'), e = new DragEvent('drop', {dataTransfer: dt, bubbles: true, cancelable: true});
@@ -37347,7 +37347,7 @@ def main():
             # (#500) from "/?profile=N", where sign-in lands: a CSV dropped into the dialog and added, its toast's Open
             # Labs, then its card's "See them on the timeline" (the dialog closed), each change the tab without a reload
             page.goto(base + f"/?profile={dpid497}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === {dpid497}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === {dpid497}", timeout=20000)
             js("window._page500 = 1")
             js(drop497, ["root-500.csv", "Date,Test,Result,Units,Reference Range\n2026-11-15,Sodium,141,mmol/L,135 - 145\n"])
             page.wait_for_function(f"/^Ready to import/.test({dcard497}?.textContent)", timeout=30000)
@@ -37381,7 +37381,7 @@ def main():
                 body: JSON.stringify({{items: [{{kind: 'upcoming', date: '{soon517}', time: '10:00', title: 'Follow-up visit'}}], save: true}})}})
                 .then(r => r.json()).then(j => j.import_id ?? j.detail)""")
             page.goto(base + f"/index.html?profile={dpid497}#overview")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === {dpid497}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === {dpid497}", timeout=20000)
             page.click("#ovUpcoming .ov-row")
             page.wait_for_function("drawer.classList.contains('open')", timeout=5000)
             open517 = js("document.getElementById('dtitle').textContent")
@@ -37552,7 +37552,7 @@ def main():
             js(f"{dcards504}[0].querySelector('.imp-actions .primary').click()")
             page.wait_for_function(f"/^Imported/.test({dcards504}[0].textContent)", timeout=30000)
             page.click("dialog.up-dlg .sheet-x")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && DATA && Object.keys(DATA.imports || {}).length > 0", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && DATA && Object.keys(DATA.imports || {}).length > 0", timeout=20000)
             empty504 = js(f"""[window._page504, document.querySelector('.tabs').hidden, !!document.querySelector('#sgToasts .sg-toast button')
                 && [...document.querySelectorAll('#sgToasts .sg-toast button')].some(b => b.textContent === 'Undo…'),
                 {dcards504}.length, /^Ready to import/.test({dcards504}[1].textContent), document.querySelector('dialog.up-dlg').open]""")
@@ -37587,7 +37587,7 @@ def main():
                 js(f"{dcard497}.querySelector('.imp-actions .primary').click()")
                 page.wait_for_function(f"/^Imported/.test({dcard497}.textContent)", timeout=30000)
                 page.click("dialog.up-dlg .sheet-x")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && DATA && Object.keys(DATA.imports || {}).length > 0", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && DATA && Object.keys(DATA.imports || {}).length > 0", timeout=20000)
 
             def undo526():
                 page.click("#sgToasts .sg-toast:last-child button:text-is('Undo…')")
@@ -37915,7 +37915,7 @@ def main():
             page.goto("about:blank")
             drop_profile([page], dpid497, epid504)
             page.goto(base + "/?profile=2")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 2 && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 2 && EV.length > 0", timeout=20000)
             # the imported claims are on the Costs tab: rows from each insurer, with their care categories and denials
             tab_click(page, "#tab-costs")
             settle()
@@ -37936,7 +37936,7 @@ def main():
                   by.get(("2026-02-03", "Valley Reference Laboratory")))
             check("…and the insurers named", {"UnitedHealthcare", "Blue Cross Blue Shield", "Insurance"} <= set(js("DATA.costs.map(c => c.ins)")))
             pick_profile(page, label="My records (owner)")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && "
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records' && "
                                    "TABS.some(t => !document.getElementById('view-' + t).hidden)", timeout=20000)   # its saved view restored
             check("switching back restores the profile's tab", js("state.tab") == "timeline", js("state.tab"))
             check("switching back restores the profile's period", js("state.preset") == "30d", js("state.preset"))
@@ -37972,7 +37972,7 @@ def main():
                   page.inner_text("#historyMsg").startswith("Undone"), page.inner_text("#historyMsg"))
             js("localStorage.setItem('ht-profile', '2')")
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person' && "
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
                                    "TABS.some(t => !document.getElementById('view-' + t).hidden)", timeout=20000)
             js("switchTab('timeline')")   # the claims check left the profile on Costs
             settle(300)
@@ -38080,7 +38080,7 @@ def main():
                   and js(f"document.querySelector('{man_toast} .sg-toast-text').textContent").startswith("Saved 2 results"), [asked, kept_imp.get("undone_at")])
             js("localStorage.removeItem('ht-state:2')")   # nothing chosen on Labs in this browser: what's charted is what Open Labs picks
             page.click(f"{man_toast} a:text-is('Open Labs')")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person' && "
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
                                    "!document.getElementById('view-labs').hidden && document.querySelectorAll('#charts .chart').length > 0", timeout=20000)
             typed = js("""SERIES.filter(s => ['Hemoglobin', 'Ferritin'].includes(s.name))
                           .map(s => [s.name, s.pts.filter(p => p[6] === 'Typed in').map(p => [p[1], p[4]])]).filter(x => x[1].length)""")
@@ -38175,7 +38175,7 @@ def main():
                 a432.fill("#u", USER)
                 a432.fill("#p", PW)
                 a432.click("#b")
-                a432.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.id === 1", timeout=20000)
+                a432.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.id === 1", timeout=20000)
                 b432.goto(base + "/sharing.html?profile=1#sec-names")
                 b432.wait_for_selector("[data-key=labNicknames] button:text-is('Add a row')", timeout=10000)
             in432()
@@ -38360,7 +38360,7 @@ def main():
             # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
             check("the typed records save as one import", page.inner_text("#manMsg").startswith("Saved 3 records."), page.inner_text("#manMsg"))
             page.click("#manMsg a")   # "See them on the timeline"
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person' && "
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && "
                                    "!document.getElementById('view-timeline').hidden", timeout=20000)
             # documents 2 (#1400): Add → Document replaces Type records in's Letter or document (owner OK 2026-12-13)
             typed = js("['Typed follow-up visit', 'Typed ferrous sulfate 325 mg'].map(t => (EV.find(e => e.title === t) || {}).k)")
@@ -38414,7 +38414,7 @@ def main():
             check("…its saved line and its toast link to Costs' What you paid, where payments are, not the timeline (#387, #443)",
                   pay_links == [["See them on Costs", "#costs-paid"], ["Open Costs", "#costs-paid"]], pay_links)
             page.click("#manMsg a")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person' && DATA.oop", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person' && DATA.oop", timeout=20000)
             page.wait_for_function("!document.getElementById('view-costs').hidden && !!document.getElementById('costView')", timeout=5000)
             paid443 = js("[state.tab, costState.view, document.querySelector('#costView [aria-pressed=true]')?.textContent]")   # the address #costs-paid (#442)
             check("…followed, “See them on Costs” opens Costs on Payments and bills (#443, #1163)", paid443 == ["costs", "paid", "Payments and bills"], paid443)
@@ -38820,7 +38820,7 @@ def main():
             check("…saved as one import, with a link to Body and activity", page.inner_text("#manMsg").startswith("Saved 4 records.")
                   and "See them on Body and activity" in page.inner_text("#manMsg"), page.inner_text("#manMsg"))
             page.click("#manMsg a")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1 && state.tab === 'health'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1 && state.tab === 'health'", timeout=20000)
             js("window._was224 = [state.preset, state.from, state.to]; state.tables.clear(); setRange(dayTs('2026-10-20'), dayTs('2026-11-14')); switchTab('health')")
             settle(500)
             got = js("""(() => { const one = (rs, f) => rs.filter(r => r.typed).map(f);
@@ -38908,7 +38908,7 @@ def main():
                                 f" return [Object.fromEntries(m.pts)['{scale822[0]}'], (m.typed || []).includes('{scale822[0]}')]; }})")
             saved822 = api822()
             page.click("#manMsg a")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1 && state.tab === 'health'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1 && state.tab === 'health'", timeout=20000)
             js(f"state.tables.clear(); setRange(dayTs('{scale822[0]}') - 7 * DAY, dayTs('{scale822[0]}') + DAY); switchTab('health')")
             settle(400)
             body822 = js(f"""(() => {{ const p = H.scale.find(q => isoDay(q[0]) === '{scale822[0]}');
@@ -38950,7 +38950,7 @@ def main():
             js("fetch('api/profiles/2/person/heights/2026-11-02', {method: 'DELETE', headers: {'X-Sanguity': '1'}})")
             js("localStorage.setItem('ht-profile', '1')")
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
             js("[state.preset, state.from, state.to] = window._was224 || [state.preset, state.from, state.to]; save()")
 
             # ---- lab names matched on import (#23): a spelling lab-aliases.json doesn't know is suggested the profile's
@@ -39126,7 +39126,7 @@ def main():
             upload_csv("left-open-too.csv", lab_csv.format("2026-11-14", "13.4").encode())
             left2 = js(f"{last_card}.dataset.job")
             page.goto(base + "/?profile=2")   # both left at their preview, the page closed
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 2", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 2", timeout=20000)
             page.click("#addMenuBtn")
             waiting_item = "(() => { const a = document.getElementById('waitingLink'); return [a.hidden, a.textContent.trim(), a.getAttribute('href')]; })()"
             page.wait_for_function(f"{waiting_item}[1].startsWith('Waiting for you ') && !{waiting_item}[0]", timeout=10000)
@@ -40134,9 +40134,9 @@ def main():
                   and "Labcorp's lab report PDFs too, experimental: check each value against the PDF" in seen1122["upload"]
                   and (seen1122["pdf"][0] or "").startswith("Lab report PDF (Quest, Labcorp)") and seen1122["pdf"][1] == "Experimental: check each value against the PDF before adding.", seen1122)
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.name === 'Second person'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.name === 'Second person'", timeout=20000)
             pick_profile(page, label="My records (owner)")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
 
             # ---- Settings (#35): change settings on the screen, and the dashboard follows; reset a section
             tiles = "[...document.querySelectorAll('#view-overview .tiles .tile[data-lab]')].map(t => [t.dataset.lab, t.querySelector('.lbl > span:first-child').textContent])"   # its name in the records (#261: data-lab, #1335) and the name shown
@@ -40730,7 +40730,7 @@ def main():
             # Escape puts focus on Add, not on the item in the closed sheet
             page.set_viewport_size({"width": 390, "height": 800})
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             page.focus("#addMenuBtn")
             page.keyboard.press("Enter")
             settle(300)
@@ -40784,7 +40784,7 @@ def main():
                 page.goto(base + path)
                 page.wait_for_selector("#userMenuBtn", state="visible", timeout=10000)
                 if one:
-                    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     js("SgNav.profiles([{id: PROFILE.id, name: PROFILE.name, role: 'owner'}], PROFILE.id)")
                 for w in (320, 375, 400, 451, 452):
                     page.set_viewport_size({"width": w, "height": 800})
@@ -40854,7 +40854,7 @@ def main():
             npg.keyboard.press("Escape")
             npg.set_viewport_size({"width": 640, "height": 360})
             npg.goto(base + "/#timeline")
-            npg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+            npg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
             npg.wait_for_timeout(300)
             bad = []
             for where in ("start", "end"):
@@ -41469,7 +41469,7 @@ def main():
                 lp.fill("#u", USER)
                 lp.fill("#p", PW)
                 lp.click("#b")
-                lp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+                lp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
                 lp.goto(here1009 + "/sharing.html?profile=1#links")
                 lp.wait_for_selector("#links .share-links button:has-text('New share link')", timeout=10000)
                 lp.locator("#links .share-links button", has_text="New share link").click()
@@ -41503,7 +41503,7 @@ def main():
                   not cl_bad and any(t[0].startswith("calOthers") and t[1] and t[3] >= 3 for t in cl_tables), cl_bad[:6] or cl_tables)
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             js("switchTab('overview')")
             settle(300)
             after = js(tiles)
@@ -41516,7 +41516,7 @@ def main():
                 reset_click(page, f"#sec-{sec} button:text-is('Reset to defaults')")
                 page.wait_for_function(f"document.querySelector('#sec-{sec} .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             js("switchTab('overview')")
             settle(300)
             check("…and Reset to defaults brings them back", js(tiles) == before, js(tiles)[:3])
@@ -41645,7 +41645,7 @@ def main():
                 # (#1436) a result in words only, the C-CDA's "Color of Urine: Yellow", is found by its name: the Timeline's
                 # search on the records page, and the command palette from another page (it found nothing for "urine")
                 page.goto(base + "/?profile=2")
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && booted && tabsAllIn", timeout=20000)
                 urine_rec = js("EV.filter(e => e.k === 'lab' && e._q.includes('urine')).map(e => e.title)")
                 page.goto(base + "/sources.html?profile=2")
                 page.wait_for_load_state("networkidle")
@@ -41658,7 +41658,7 @@ def main():
                 check("a lab result in words only (Color of Urine: Yellow) is found by its name: the Timeline's search and the command palette (#1436)",
                       len(urine_rec) == 1 and "lab result" in urine_rec[0] and any("lab result" in o for o in urine_pal), [urine_rec, urine_pal])
                 page.goto(base + "/?profile=1")   # (back on the first profile, as Settings' checks above leave it)
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             # ---- #36 key-lab tiles: drag or keyboard-move them, with a live preview, and the Overview follows
             page.goto(base + "/sharing.html?profile=1#sec-overview")
             page.wait_for_selector("#sec-overview .set-preview .tile", timeout=10000)
@@ -41711,7 +41711,7 @@ def main():
             page.click("#setBar button:text-is('Save')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.startsWith('Saved')", timeout=10000)
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             js("switchTab('overview')")
             settle(300)
             check("…the Overview follows the new order", [t for t, _ in js(tiles)[:3]] == p2[:3], js(tiles)[:3])
@@ -41889,7 +41889,7 @@ def main():
                   and {"name": "Chronic kidney disease", "labs": ["Creatinine", "Potassium, Blood", "Sodium, Blood", "Hemoglobin"], "default": False} in cfg["trends"]["views"]
                   and cfg["summary"]["ticked"] == ["home_bp"], [cfg["overview"], cfg["summary"]])
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             js("switchTab('overview')")
             settle(300)
             check("…the Overview shows the preset's tiles, once: nothing is linked to the preset", [t for t, _ in js(tiles)][:4] == ["Creatinine", "Potassium, Blood", "Sodium, Blood", "Hemoglobin"],
@@ -42529,7 +42529,7 @@ def main():
             js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/")   # back on the records page, as the checks below expect
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
 
             # ---- #40 tabs: hide Costs and move Timeline up; gone from the bar and the arrow keys, a saved view or a
             # link to it opens the first shown tab, and one tab at least stays shown
@@ -42543,7 +42543,7 @@ def main():
             page.wait_for_function("document.querySelector('#sec-tabs .set-msg').textContent.startsWith('Saved')", timeout=10000)
             shown_tabs = "[...document.querySelectorAll('.tabs a[id^=tab-]')].filter(b => !b.hidden).map(b => b.id.slice(4))"
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("tabs: a hidden tab leaves the bar, the others in their new order",
                   js(shown_tabs) == ["overview", "timeline", "health", "medications", "documents", "labs"], js(shown_tabs))
             check("…a saved view naming it opens the first shown tab", js("state.tab") == "overview" and js("!document.getElementById('view-overview').hidden"), js("state.tab"))
@@ -42562,18 +42562,18 @@ def main():
                   and js("document.getElementById('tab-labs').getAttribute('href')") == "./?profile=1#labs",
                   [js(shown_tabs), js("document.getElementById('tab-labs').getAttribute('href')")])
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             js("switchTab('costs')")
             check("…asking for it opens the first shown tab", js("state.tab") == "overview", js("state.tab"))
             page.goto(base + "/#costs")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("…so does a link to it", js("state.tab") == "overview" and js("document.getElementById('view-costs').hidden"), js("state.tab"))
             page.goto(base + "/#timeline")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("…while a link to a shown tab opens it", js("state.tab") == "timeline", js("state.tab"))
             for old, view in (("heatmap", "heatmap"), ("trends", "chart"), ("labs", "latest")):   # #172: the old tabs' links open Labs; #labs Latest (#1160)
                 page.goto(base + "/#" + old)
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
                 check(f"…a link to #{old} opens Labs as a {view}", js("[state.tab, state.labsView]") == ["labs", view]
                       and js("id => !document.getElementById('view-labs').hidden && !document.getElementById(id).hidden", {"heatmap": "labsHeatmap", "chart": "labsChart", "latest": "labsLatest"}[view]),
                       js("[state.tab, state.labsView]"))
@@ -42588,7 +42588,7 @@ def main():
             reset_click(page, "#sec-overview button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-overview .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("…Reset to defaults shows every tab again", js(shown_tabs) == ["overview", "health", "medications", "timeline", "documents", "labs", "costs"], js(shown_tabs))
             # a layout saved before #172, with Trends and Lab heatmap: Labs takes the first one's place, and stays shown
             # while either was; the Settings page lists the seven tabs (Medications after Body and activity, #275; Documents after the Timeline)
@@ -42597,7 +42597,7 @@ def main():
                        (json.dumps({"order": ["overview", "heatmap", "health", "timeline", "labs", "costs"], "hidden": ["labs", "costs"]}), int(time.time())))
             db.close()
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             check("…a layout saved with Trends and Lab heatmap shows Labs where the heatmap was, shown as it was",
                   js(shown_tabs) == ["overview", "labs", "health", "medications", "timeline", "documents"] and js("CFG.tabs") == {"order": ["overview", "labs", "health", "medications", "timeline", "documents", "costs"], "hidden": ["costs"]},
                   [js(shown_tabs), js("CFG.tabs")])
@@ -42609,7 +42609,7 @@ def main():
             page.click("#sec-tabs button:text-is('Reset to defaults')")
             page.wait_for_function("document.querySelector('#sec-tabs .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             # ---- #275: a layout saved before the Medications tab, Body and activity moved last and hidden: Medications
             # comes after it, shown, not at the end of the rest. As the server reads it (the top bar, CFG), and as nav.js
             # lays out one it's given from before (an offline copy's settings): after Body and activity wherever that is
@@ -42619,7 +42619,7 @@ def main():
                        (json.dumps({"order": ["costs", "overview", "labs", "timeline", "health"], "hidden": ["health"]}), int(time.time())))
             db.close()
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             got275 = [js(shown_tabs), js("CFG.tabs"),
                       js("(() => { const o = SgNav.layout({order: ['costs', 'overview', 'health', 'labs', 'timeline'], hidden: []}).order; applyTabs(CFG.tabs); return o; })()")]
             check("a layout saved before the Medications tab gets it after Body and activity, shown though that's hidden, as the server reads it "
@@ -42631,7 +42631,7 @@ def main():
             db.execute("DELETE FROM settings WHERE key='tabs' AND profile_id=1")
             db.close()
             page.reload()
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn", timeout=20000)
             js("switchTab('overview')")
             # ---- #265: every tab in the bar, in the profile's order, the one shown marked: at 1400 px one under another in the
             # sidebar, and at 1050 and 900 px in its rail (#1272: before it those that didn't fit the top bar went under More)
@@ -42724,7 +42724,7 @@ def main():
             tctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             tpg = tctx.new_page()
             tpg.goto(base + "/?profile=1#labs")
-            tpg.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs'", timeout=20000)
+            tpg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs'", timeout=20000)
             tpg.wait_for_timeout(300)
             if (bad := tpg.evaluate(MORE_WHOLE) + more_keys(tpg)) or not tpg.evaluate("matchMedia('(pointer: coarse)').matches"):
                 more_whole["768 touch"] = bad or ["not a touch screen"]
@@ -42742,7 +42742,7 @@ def main():
                 page.set_viewport_size({"width": w, "height": 900 if w > 400 else 800})
                 page.goto("about:blank")   # (a page loaded afresh at this width, not only its # changed)
                 page.goto(base + "/?profile=1#overview")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
                 more_shown = js("document.getElementById('tabMore').checkVisibility()")
                 page.click("#tabMoreBtn")
                 page.click("#editTabs")
@@ -42794,11 +42794,11 @@ def main():
             # another browser tab has switched (this browser's last profile changing under it)
             js("localStorage.setItem('ht-profile', '1')")
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             addr415 = [js("location.search")]
             js("localStorage.setItem('ht-profile', '2')")   # as another tab switching to Second person leaves this browser
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             addr415 += [js("PROFILE.id"), js("location.search")]
             check("…a page opened at / says its profile in its address (?profile=1), and keeps it on a reload once another tab has switched to Second person (#415)",
                   addr415 == ["?profile=1", 1, "?profile=1"], addr415)
@@ -42819,7 +42819,7 @@ def main():
             check("…in forced colours the tab shown in the rail (740 px) and the sidebar (1400 px) is marked in Highlight (#415, #1272)",
                   cur415[740] == ["tab-labs", *hl] and cur415[1400] == ["tab-labs", *hl], [cur415, hl])
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             js("switchTab('overview')")
             # #264: a tab picked changes the page as a View Transition, but not when less motion is asked for
             js("window.__vt = 0; const o = document.startViewTransition.bind(document); document.startViewTransition = f => { window.__vt++; return o(f); }; null")
@@ -42834,7 +42834,7 @@ def main():
             # tab adds a history entry, so Back and Forward move between tabs, and so does picking a view (#442); the
             # app's own switches replace it; a reload, an old alias and a copied address in a new browser open the tab named; ?profile=
             # stays beside the #, and an address with no # opens the tab last used
-            ready = "typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted"
+            ready = "typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records' && booted && tabsAllIn"
             session = [{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"]
             tctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
             tctx.add_cookies(session)
@@ -42971,7 +42971,7 @@ def main():
 
             def at1026(pg, where, want_view, lab=None, wait=True):
                 if wait:
-                    pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 pg.wait_for_timeout(500)
                 got = pg.evaluate(AT1026)
                 if got[1:3] != [want_view, "#labs-" + want_view] or (lab and lab not in got[3]):
@@ -42998,7 +42998,7 @@ def main():
                 c1026, p1026 = fresh1026(phone1026)
                 home1026 = "latest" if phone1026 else "heatmap"
                 p1026.goto(base + "/?profile=1#labs")
-                p1026.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                p1026.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 if not phone1026:
                     p1026.click("#labsView button[data-view=heatmap]")
                     p1026.goto(base + "/?profile=1#labs")
@@ -43040,7 +43040,7 @@ def main():
                 p1026.wait_for_timeout(300)
                 p1026.keyboard.press("Enter")
                 left1026(p1026, "the palette's lab from Sources")
-                p1026.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs'", timeout=20000)
+                p1026.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs'", timeout=20000)
                 at1026(p1026, f"{kind}: the palette's lab, from Sources", "chart", "Potassium, Blood")
                 p1026.reload()
                 at1026(p1026, f"{kind}: the palette's lab, reloaded", "chart", "Potassium, Blood")
@@ -43065,7 +43065,7 @@ def main():
                     with c1026.expect_page() as np1026:
                         p1026.locator("#ltRows .lt-row[data-lab=Creatinine]").click(modifiers=["Control"])
                     n1026 = np1026.value
-                    n1026.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    n1026.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     at1026(n1026, f"{kind}: a row opened in a new tab", "chart", "Creatinine")
                     n1026.close()
                 # the palette's Labs, on the records page and from another page: where Labs opens
@@ -43081,7 +43081,7 @@ def main():
                     p1026.keyboard.press("Enter")
                     if "sources" in url1026:
                         left1026(p1026, "the palette's Labs from Sources")
-                    p1026.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs'", timeout=20000)
+                    p1026.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs'", timeout=20000)
                     p1026.wait_for_timeout(300)
                     pal1026.append(p1026.evaluate("[state.labsView, location.hash]"))
                 if pal1026 != [["latest", "#labs-latest"]] * 2:
@@ -43135,12 +43135,12 @@ def main():
             fp = fresh.new_page()
             fp.on("pageerror", lambda e: problems.append(f"script error (fresh browser): {e}"))
             fp.goto(base + "/")
-            fp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            fp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             check("…a fresh browser uses it once signed in", fp.evaluate("document.documentElement.dataset.theme") == "dark")
             fp.goto(base + "/sharing.html?profile=1")   # another page, before its settings arrive: theme.js has it from the last visit
             check("…and so does its next page, before it draws", fp.evaluate("document.documentElement.dataset.theme") == "dark")
             fp.goto(base + "/")
-            fp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            fp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             # #410: one theme. Your menu's Light mode there saves the account's theme (no choice of this browser's own),
             # a toast saying so; Display shows it there, and the menu's Dark mode on Settings shows in Display at once,
             # saved, its Undo putting Light back on the server, the page and Display
@@ -43279,7 +43279,7 @@ def main():
             # a radio of its native size named with its milestone
             c353, bad353 = {}, []
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             js("window._was353 = [state.tab, state.preset, state.from, state.to]; setPeriod('all')")
             for t in ("health", "costs"):
                 js("t => { if (t === 'costs') costState.view = 'claims'; switchTab(t); }", t)   # (Costs' Claims: no bare checkbox; its Which claims is a menu, #1673)
@@ -43361,7 +43361,7 @@ def main():
                   "like the lab list, picked labs as chips, a milestone's Primary its native size and named with its milestone",
                   not bad353, bad353[:8] or c353)
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             unit_of = "n => { const s = SERIES.find(s => s.name === n); const p = s && s.pts.at(-1); return s && {unit: s.unit, from: s.uc ? s.uc.from : null, v: p[1], orig: p.orig ? p.orig.v : null, lo: p[2]}; }"
             cr, mg, hb, bili = (js(unit_of, n) for n in ("Creatinine", "Magnesium", "Hemoglobin", "Total Bilirubin"))
             check("units: SI shows creatinine in µmol/L, converted exactly from what was reported",
@@ -43474,7 +43474,7 @@ def main():
             # ---- visit summary (#48): pick the visit and sections, add a lab, type questions (kept as a draft),
             # preview, then download the PDF and read it back
             page.goto(base + "/")   # from the main page, after the settings checks above
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             menu = js("[...document.querySelectorAll('#profileMenuList [role=menuitem]')].map(x => x.textContent)")
             check("the profile menu has one item for the profile's own page, “<name>'s profile” (#1166; Sharing before), in place of Visit summary and Share links (#168, #264)",
                   js("document.getElementById('sharingLink').getAttribute('href')") == f"sharing.html?profile={js('PROFILE.id')}" and js("possessive(PROFILE.name)") + " profile" in menu
@@ -43954,7 +43954,7 @@ def main():
                 page.check(f"#sec-overview .set[data-key='overview.homeTiles'] input[value={k}]")   # each saved as it's ticked (#272)
             page.wait_for_function("SET_ITEMS['overview.homeTiles'].st.value.length === 3", timeout=10000)
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             js("switchTab('overview')")
             settle(400)
             tiles = js("""[...document.querySelectorAll('#view-overview .tiles .tile.home-tile')].map(t => [t.dataset.home, t.querySelector('.lbl').textContent,
@@ -43998,7 +43998,7 @@ def main():
                             {"kind": "home_glucose", "date": "2026-11-15", "time": "21:10", "glucose": "104", "glucose_unit": "mg/dL", "meal": "before"},
                             {"kind": "home_temp", "date": "2026-11-15", "time": "21:15", "temp": "37.4", "temp_unit": "C"}])
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             js("switchTab('overview')")
             lines385 = {}
             for width in (1400, 375, 320):
@@ -44097,7 +44097,7 @@ def main():
             js("""fetch('api/profiles/2/settings/overview.homeTiles', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
               body: JSON.stringify({value: ['glucose']})})""")
             page.goto(base + "/?profile=2")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 2", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 2", timeout=20000)
             js("switchTab('overview')")
             settle(400)
             tile232 = js("(t => t && [t.querySelector('.val').textContent, t.querySelector('.delta').textContent])(document.querySelector('#view-overview .home-tile[data-home=glucose]'))")
@@ -44141,7 +44141,7 @@ def main():
             was_profile = js("localStorage.getItem('ht-profile')")
             no_marks = "document.querySelectorAll('#view-health .tgt-line, #view-health .tgt-band, #view-health .tgt-edge, #view-health .glu-own').length"
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
             js("state.tables.clear(); state.from = dayTs('2026-08-15'); state.to = dayTs('2026-11-15'); state.preset = 'custom'; switchTab('health')")
             settle(500)
             check("targets of your own (#234): with none entered, Body and activity draws none, and says nothing of any",
@@ -44265,7 +44265,7 @@ def main():
             js("delete document.documentElement.dataset.theme")
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
             js("state.tables.clear(); state.from = dayTs('2026-08-15'); state.to = dayTs('2026-11-15'); state.preset = 'custom'; switchTab('health')")
             settle(600)
             bp = js("""(() => { const c = document.getElementById('h-bp'), [a, b] = hRange();
@@ -44349,7 +44349,7 @@ def main():
             cleared = js("fetch('api/profiles/1/person', {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'}, "
                          "body: JSON.stringify({targets: {bp: null, glucose: null, cgm: null, temp: null, weight: null}})}).then(r => r.json()).then(a => a.targets)")
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
             js("state.from = dayTs('2026-08-15'); state.to = dayTs('2026-11-15'); state.preset = 'custom'; switchTab('health')")
             settle(500)
             check("…cleared, nothing of them is left drawn or said", cleared == {} and js(no_marks) == 0
@@ -44373,7 +44373,7 @@ def main():
                 settle(150)
             was_profile = js("localStorage.getItem('ht-profile')")
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             page.focus("#tab-overview")
             pal("")
             has_opt = "t => [...document.querySelectorAll('#palList .pal-t')].some(x => x.textContent === t)"
@@ -44957,7 +44957,7 @@ def main():
             page.wait_for_function("() => [...document.querySelectorAll('#palList .pal-t')].some(t => t.textContent.startsWith('Search the Timeline'))", timeout=15000)
             said470 = js(pal_ev)[-1]
             page.locator("#palList [role=option]").filter(has_text="Search the Timeline for").click()
-            page.wait_for_function("() => typeof booted !== 'undefined' && booted && state.tab === 'timeline' && state.q === 'hemoglobin'", timeout=20000)
+            page.wait_for_function("() => typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'timeline' && state.q === 'hemoglobin'", timeout=20000)
             settle(400)
             shows470 = js("[document.getElementById('listTitle').textContent, state.preset]")
             # (#472: everything on file for this visit; the period saved is still the person's, kept on another tab and a
@@ -44965,7 +44965,7 @@ def main():
             js("switchTab('overview')")
             saved472 = [js("JSON.parse(localStorage.getItem('ht-state:1')).preset")]
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             saved472.append(js("state.preset"))
             js("applyPreset('1y'); save()")
             saved472.append(js("JSON.parse(localStorage.getItem('ht-state:1')).preset"))
@@ -45005,7 +45005,7 @@ def main():
             page.wait_for_function("[...document.querySelectorAll('#palList [role=option]')].some(o => o.textContent.startsWith('Hemoglobin'))", timeout=15000)
             off = js(pal_found)
             page.keyboard.press("Enter")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs'", timeout=20000)
             settle(500)
             check("…off the records page, labs and events come from the API once it opens; a lab chosen there opens on the records page, charted, focus on it",
                   ["Labs", "Hemoglobin"] in off and js("[location.search, state.sel.has('Hemoglobin'), document.activeElement.matches('#charts svg.pz')]") == ["?profile=1", True, True],
@@ -45031,7 +45031,7 @@ def main():
             pal("cre")
             slow412 = [js(marked), js("document.querySelector('.pal-note').textContent")]
             page.keyboard.press("Enter")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs' && state.sel.has('Creatinine')", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs' && state.sel.has('Creatinine')", timeout=20000)
             check("…with the records slowed, “cre” and Enter at once on Settings opens Creatinine once they arrive (#412)",
                   slow412[1] == "Looking through the records…" and js("[location.pathname, location.search]") == ["/", "?profile=1"], [slow412, js("location.href")])
             # (#423) on the records page too, its own records slowed (the first page after signing in): "cre" and Enter at
@@ -45051,7 +45051,7 @@ def main():
                 rec423[q] = [p423.evaluate(marked), p423.evaluate("document.querySelector('.pal-note').textContent")]
                 if q == "cre":
                     p423.keyboard.press("Enter")
-                    p423.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs' && state.sel.has('Creatinine')", timeout=20000)
+                    p423.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs' && state.sel.has('Creatinine')", timeout=20000)
                     rec423[q].append(p423.evaluate("document.activeElement.matches('#charts svg.pz')"))
                 else:
                     p423.wait_for_function(f"({has_opt})('Hemoglobin')", timeout=20000)
@@ -45178,7 +45178,7 @@ def main():
                         "profiles": both, "pages": ["Household", "My records' profile", "Emergency card", "Sources", "New profile"], "one": True}   # (#1166: the profile's own page, by its name)
             bars = {}
             filled = "!!document.querySelector('#profileMenuList [data-pid]')"
-            for path, ready in (("/", "typeof booted !== 'undefined' && booted"), ("/sources.html#portals", "!document.getElementById('intro').hidden"),
+            for path, ready in (("/", "typeof booted !== 'undefined' && booted && tabsAllIn"), ("/sources.html#portals", "!document.getElementById('intro').hidden"),
                                 ("/sharing.html#people", "!!document.querySelector('#memberList tbody tr')"),
                                 ("/settings.html#display", "!!document.querySelector('#sections > section')"), ("/settings.html#security", filled),
                                 ("/settings.html#accounts", filled), ("/guide.html", filled),
@@ -45214,7 +45214,7 @@ def main():
             page.goto(base + "/settings.html?profile=1#display")
             page.wait_for_selector("#sections > section", state="attached", timeout=10000)
             page.click("#tab-costs")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             check("…a tab link from Settings opens that tab on the records page",
                   js("[state.tab, location.hash, PROFILE.id, document.getElementById('tab-costs').getAttribute('aria-current')]") == ["costs", "#costs", 1, "page"],
                   js("[state.tab, location.hash, PROFILE.id]"))
@@ -45234,10 +45234,10 @@ def main():
             page.wait_for_function("PID === 2 && !!document.querySelector('#sections > section')", timeout=10000)
             check("…on the profile's page too, its settings drawn for it, keeping its group", js("location.hash") == "#dashboard" and js("localStorage.getItem('ht-profile')") == "2")
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             check("…and the records page opens the profile chosen there", js("PROFILE.id") == 2 and js("document.getElementById('profile').value") == "2")
             pick_profile(page, "1")   # the records page loads again for it
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             check("…switching there opens the other", js("document.getElementById('profile').value") == "1" and js("localStorage.getItem('ht-profile')") == "1")
             # (app test a3) an address naming a profile you can't open, one that isn't shared with you (an ownerless one here)
             # or one that doesn't exist: the page says so, the same words either way, and offers your profiles; it doesn't
@@ -45279,7 +45279,7 @@ def main():
                   "isn't shared with you” on the records page, Sources, the profile's page and Getting started, the same words either way, "
                   "with your profiles to pick, and opens no other profile in its place (app test a3)", not bad_a3, bad_a3)
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             check("…and with no ?profile= the records page opens this browser's last profile, as before (app test a3)",
                   js("[PROFILE.id, location.search, !document.getElementById('profileMissing')]") == [1, "?profile=1", True],
                   js("[typeof PROFILE !== 'undefined' && PROFILE?.id, location.search]"))
@@ -45352,7 +45352,7 @@ def main():
             for w in (390, 375, 320):
                 page.set_viewport_size({"width": w, "height": 800})
                 page.goto(base + "/")
-                page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 for t in js("SgNav.TABS.filter(t => !document.getElementById('tab-' + t).hidden)"):
                     tab_click(page, "#tab-" + t)
                     settle(200)
@@ -45395,7 +45395,7 @@ def main():
                 page.goto(base + path)
                 page.wait_for_selector("header .tabs > a#tab-overview", timeout=10000)
                 if path.startswith("/?"):
-                    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 settle(300)
                 slots1103.append(js(bar1103))
                 if path.startswith("/?"):
@@ -45404,7 +45404,7 @@ def main():
                     js("SgNav.layout(CFG.tabs)")
             drop_profile([page], lpid1103)   # (gone again: a new browser's first profile is My records, as the checks after expect)
             page.goto(base + "/?profile=1")   # (the records page of My records, as the checks after this one start from)
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             check("a phone's bar (#1103): Body and activity, with nothing in it, gives its place to Labs while the tabs are in their usual order, "
                   "on every page from the first (Sources before the records); an order of the person's own is kept; a profile with watch data as before",
                   slots1103 == ["overview,medications,timeline,labs", "overview,medications,timeline,labs", "overview,health,labs,medications",
@@ -45435,7 +45435,7 @@ def main():
                 for w in (390, 375, 320):
                     page.set_viewport_size({"width": w, "height": 800})
                     page.goto(base + "/")
-                    page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                    page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     for n in range(4):
                         for t in ("timeline", "labs", "costs"):
                             try:
@@ -45461,7 +45461,7 @@ def main():
                 cdp900s.detach()
             page.set_viewport_size({"width": 320, "height": 800})
             page.goto(base + was900s)
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             check("…and with the CPU four times slower, at 390, 375 and 320 px: the Timeline, Labs and Costs, each picked from More four times, "
                   "each opened (a tab in More's sheet as it slid away was clicked, gone by then: #900's CI failure); after a resize each Labs "
                   "readout's room fitted once, not again for its own lines, and the page still within 1.5 s", not bad900s, bad900s)
@@ -45559,7 +45559,7 @@ def main():
             # first, then a good one), and one of plain text, make the Health tab count the matching visits, matched by
             # the server (#1468); both sections reset
             page.goto(base + "/")   # from the main page, after the visit summary checks above
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             check("the demo's milestones moved into the settings", js("MILESTONES.length") > 0, js("MILESTONES"))
             visit = js("(() => { const n = {}; for (const e of DATA.events) if (e.k === 'visit' && e.ts < Date.now()) n[e.title] = (n[e.title] || 0) + 1;"
                        " return Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; })()")
@@ -45607,7 +45607,7 @@ def main():
             check("the milestones and workout rules fit 375 px", js("document.documentElement.scrollWidth") <= 375, js("document.documentElement.scrollWidth"))
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             tab_click(page, "#tab-labs")
             js("switchTab('labs', 'chart')")   # (its charts: Labs opens on Latest, #1160)
             js("applyPreset('all')")
@@ -45676,7 +45676,7 @@ def main():
                 reset_click(page, reset)   # (a card alone in its group: its Reset beside the h1, #409; Workouts' in Dashboard since #1165)
                 page.wait_for_function(f"document.querySelector('#sec-{sec} .set-msg').textContent.includes('back to their defaults')", timeout=10000)
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.name === 'My records'", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.name === 'My records'", timeout=20000)
             check("…both reset", js("MILESTONES.length === 0 && !CFG.visitWorkouts.length"), js("[MILESTONES, CFG.visitWorkouts]"))
             # ---- each person's own time zone and date format (#42): two accounts on one install, their browsers both
             # in Chicago, each set from the browser on first sign-in; then one chooses Los Angeles on the Settings page
@@ -45688,7 +45688,7 @@ def main():
                 pg.fill("#u", user)
                 pg.fill("#p", pw)
                 pg.click("#b")
-                pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE && PROFILE.id === 1", timeout=20000)
+                pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE && PROFILE.id === 1", timeout=20000)
                 return pg
             from server import db as dbm, security   # a second account only for this (with two, an admin needs a second factor)
             sdb = dbm.connect()
@@ -45728,7 +45728,7 @@ def main():
             got1733 = {}
             try:
                 nc.goto(base + "/")
-                nc.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && !navigator.clipboard", timeout=20000)
+                nc.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && !navigator.clipboard", timeout=20000)
                 nc.click("#userMenuBtn")
                 nc.wait_for_selector("#userMenuList .copy-btn", state="visible", timeout=5000)
                 nc.click("#userMenuList .copy-btn")
@@ -45862,7 +45862,7 @@ def main():
             theme433 = "v => api('settings/user/theme', {method: 'PUT', body: JSON.stringify({value: v})}).then(r => r.status)"
             p433.evaluate(f"({theme433})('dark')")
             p433.reload()
-            p433.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && localStorage.getItem('ht-theme-default') === 'dark'", timeout=20000)
+            p433.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && localStorage.getItem('ht-theme-default') === 'dark'", timeout=20000)
             menu_click(p433, "#logout")
             p433.wait_for_url("**/login.html", timeout=10000)
             seen433 = [p433.evaluate("[document.documentElement.dataset.theme ?? null, localStorage.getItem('ht-theme-default')]")]
@@ -45872,7 +45872,7 @@ def main():
             p433.fill("#u", USER)
             p433.fill("#p", PW)
             p433.click("#b")
-            p433.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            p433.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             first436 = p433.evaluate("window.sgFirstTheme")
             menu_click(p433, "#logout")
             p433.wait_for_url("**/login.html", timeout=10000)
@@ -45903,7 +45903,7 @@ def main():
                 api('settings/user/' + k, {method: 'PUT', body: JSON.stringify({value: v})})))""")
             for pg in (za, zb):
                 pg.goto(base + "/")
-                pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.id === 1", timeout=20000)
+                pg.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.id === 1", timeout=20000)
             late = "Date.parse('2026-03-10T23:30:00Z')"   # 4:30 pm in Los Angeles, 12:30 pm the next day in Auckland
             # the time axis's day ticks at each person's midnight: 07:00 UTC in Los Angeles (PDT), 11:00 UTC in Auckland (NZDT)
             first_tick = "new Date(ckStepTicks(Date.parse('2026-03-09T12:00:00Z'), Date.parse('2026-03-13T12:00:00Z'), 1, 'd')[0].t).toISOString()"   # the kit's (#300)
@@ -46008,7 +46008,7 @@ def main():
                   any(re.search(r"\(" + dmy + " to " + dmy + r"\)$", t) for t in spans) and not any(re.search(r"\d{4}-\d{2}-\d{2}", t) for t in spans), spans)
             za.evaluate("localStorage.setItem('ht-profile', '1')")   # the profile this browser opens next, as before
             za.goto(base + "/")
-            za.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && PROFILE.id === 1", timeout=20000)
+            za.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn && PROFILE.id === 1", timeout=20000)
             za.evaluate("switchTab('overview')")
             # Health's daily charts and workout calendar, the drawer and Costs by month bin with the same days
             weekly_key = "new Date(weekly([[Date.parse('2026-03-08T20:00:00Z'), 1]])[0][0] - 3 * DAY).toISOString()"
@@ -46041,7 +46041,7 @@ def main():
             check("…nor any way to add, in Add or the command palette, on any page (#401)",
                   all(not adds and not set(acts) & ADDS for adds, acts in offered.values()), offered)
             zb.goto(base + "/?profile=1")   # back on the records page, for the checks below
-            zb.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            zb.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             check("…and the header", "records imported 20" in zb.evaluate("document.getElementById('meta').textContent"), zb.evaluate("document.getElementById('meta').textContent"))
             check("…a journal entry's time is theirs too: 11:30 pm in Auckland, not in this browser's Chicago",
                   zb.evaluate("jTime('2026-03-10T23:30') === Date.parse('2026-03-10T10:30:00Z') && isoDay(jTime('2026-03-10')) === '2026-03-10'"),
@@ -46276,7 +46276,7 @@ def main():
                     pages991[role] = sign_in(c991, u, PW2)
                 for role, pg in pages991.items():
                     pg.goto(base + "/?profile=1#overview")
-                    pg.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+                    pg.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
                     pg.click("#userMenuBtn")
                     pg.click("#settingsLink")
                     pg.wait_for_url(re.compile(r"/settings\.html\?profile=1#you$"), timeout=10000)
@@ -46404,7 +46404,7 @@ def main():
             # current medication), and from another page it says why; Journal entry opens its form, and saves
             sdb.execute("UPDATE memberships SET role='viewer' WHERE user_id=? AND profile_id=1", (uid2,))
             zb.goto(base + "/?profile=1")
-            zb.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            zb.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             viewing = zb.evaluate(add_offers)
             # #440: a viewer's Overview with nothing logged today has a way to the Medications tab, as everyone's does
             # (the day's doses, if any, left out on this page only)
@@ -46452,7 +46452,7 @@ def main():
             zb.on("dialog", popup472)
             zb.evaluate("() => { const b = document.querySelector('#drawer button[type=submit]'); b.click(); b.click(); }")
             # (#472: and shows it at once, on the Timeline's Journal view: the page again, as it has records now)
-            zb.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid3} && state.tlView === 'journal'", timeout=20000)
+            zb.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid3} && state.tlView === 'journal'", timeout=20000)
             zb.remove_listener("dialog", popup472)
             saved = zb.evaluate("[location.hash, document.getElementById('journalHome').checkVisibility() && document.getElementById('journalHome').innerText.includes('A first note')]")
             entries472 = zb.evaluate(f"fetch('api/profiles/{pid3}/journal').then(r => r.json()).then(j => j.entries.map(e => e.note))")
@@ -46471,10 +46471,10 @@ def main():
                   first477[:3] == [True, "A first note", ["Entry saved."]] and bool((first477[3] or {}).get("sgDrawer")), first477)
             sdb.execute("UPDATE memberships SET role='editor' WHERE user_id=? AND profile_id=1", (uid2,))
             zb.goto(base + "/?profile=1#medications")
-            zb.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            zb.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             role275["editor"] = zb.evaluate(meds_role)
             za.goto(base + "/?profile=1#medications")
-            za.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            za.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             role275["owner"] = za.evaluate(meds_role)
             seen275 = {"tab": "medications", "h2": ["Today", "Supply"], "rows": True, "lane": True}   # (refill 5, #1667: the Supply card; owner OK 2026-12-18)
             check("the Medications tab for each role (#275): owners and editors log doses from its Today and a medication's drawer, and "
@@ -46807,7 +46807,7 @@ def main():
             page.locator("#setBar button:text-is('Save')").click()
             page.wait_for_function("document.querySelector('#sec-ranges .set-msg').textContent.startsWith('Saved “Ranges')", timeout=10000)
             page.goto(base + "/")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'Ranges (fictional)'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.name === 'Ranges (fictional)'", timeout=20000)
             got = js("SERIES.filter(s => !s.watch).flatMap(s => s.pts.map(p => [s.name, s.unit, p[0], p[2], p[3], p[4] || '', p.rs || '']))")
             cfg = js("rangeConfig(CFG)")   # the ranges, with About this person's birth date and sex (#194)
             want = []
@@ -46955,7 +46955,7 @@ def main():
             js("""async pid => { await fetch(`api/profiles/${pid}/settings/overview.keyLabs`, {method: 'PUT', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
               body: JSON.stringify({value: ['C-Reactive Protein']})}); }""", rpid)
             page.goto(base + f"/?profile={rpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {rpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {rpid}", timeout=20000)
             js("switchTab('overview')")
             settle(300)
             got718["tile"] = js("""[...document.querySelectorAll('#view-overview .tile')].filter(t => t.querySelector('.lbl').textContent.startsWith('C-Reactive'))
@@ -47023,7 +47023,7 @@ def main():
             bad752, bad819 = [], []   # (#819: flagged results said one way, checked with these and at the end)
             bad993m = []   # (#993: Labs' Latest against each lab's chart, on the matrix's profiles; checked after #904's)
             page.goto(base + f"/?profile={mpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {mpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
             got752 = js("Object.fromEntries(SERIES.filter(s => !s.watch).map(s => [s.name, s.pts.map(p => [p[4] || '', p[2], p[3], p.rs || 'report'])]))")
             bad752 += [f"Labs' {n}: {got752.get(n)} not {j}" for n, j in M752.JUDGED.items() if got752.get(n) != j]
             edge752 = js("Object.fromEntries(SERIES.filter(s => !s.watch).map(s => [s.name, s.pts.map(p => p[7] || '')]))")
@@ -47198,7 +47198,7 @@ def main():
             js(put782, {**units782, "lab": "si"})
             try:
                 page.goto(base + f"/?profile={mpid}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {mpid}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
                 si782 = js("Object.fromEntries(SERIES.filter(s => s.uc).map(s => [s.name, s.pts.map(p => ucOrig(s, p))]))")
                 js("applyPreset('all')")
                 bad993m += [f"the matrix in SI units: {b}" for b in latest993(js(LATEST993_JS))]
@@ -47329,7 +47329,7 @@ def main():
             if f", {len(fl)} {M752.flagged(fl)}." not in (share819 or ""):
                 bad819.append(f"a share link's Chloride, Blood chart: “{share819}”")
             page.goto(base + f"/?profile={mpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {mpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
             js("() => { setPeriod('all'); pickTab('overview'); }")
             settle(400)
             last819 = [j[-1][0] for j in M752.JUDGED.values() if j[-1][0]]
@@ -47413,7 +47413,7 @@ def main():
                 bad = []
                 judged, given, tiles = said_keys(judged), said_keys(given), {n: (k[0], unit_said(k[1])) for n, k in tiles.items()}
                 page.goto(base + f"/?profile={pid}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
                 js("() => { state.tables.clear(); applyPreset('all'); switchTab('labs', 'chart'); renderLabs(); }")
                 settle(500)
                 rows = js("[...document.querySelectorAll('#seriesRows .srow')].map(r => [r.querySelector('input').dataset.lab, r.querySelector('.lv').textContent])")
@@ -47446,7 +47446,7 @@ def main():
             # a symbol, so a screen reader said "black diamond 20 U/L" (▲ and ▼ alike). Now its flag's word, the mark hidden
             # from it: what Chromium's accessibility tree gives a screen reader, for every lab of the matrix with a row
             page.goto(base + f"/?profile={mpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {mpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {mpid}", timeout=20000)
             js("() => { state.tables.clear(); applyPreset('all'); switchTab('labs', 'chart'); renderLabs(); document.querySelectorAll('#seriesRows details').forEach(d => d.open = true); }")
             settle(400)
             ids866, bad866 = dict(js("[...document.querySelectorAll('#seriesRows input[data-lab]')].map(i => [i.dataset.lab, i.id])")), []
@@ -47524,7 +47524,7 @@ def main():
                 bad = []
                 seen, once, trends, out, every = (said_keys(x) for x in (seen, once, trends, out, every))
                 page.goto(base + f"/?profile={pid}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid}", timeout=20000)
                 got = {(n, u): p for n, u, p in js("SERIES.filter(s => !s.watch).map(s => [s.name, s.unit, s.pts.map(p => [p[4] || '', p[2], p[3], ...(p[7] ? [p[7]] : [])])])")}
                 if got != seen:
                     bad.append(f"{when}: Labs' results {got}")
@@ -47612,7 +47612,7 @@ def main():
                   "one-sided range's edge with its range (#780); each lab day's Timeline badge and drawer flags as Labs shows its results (#782)",
                   not bad781, bad781)
             page.goto(base + "/?profile=1")   # (#1079: no page of it left asking for it; an app page for #825's fetch below)
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             drop_profile([page], cpid)
             # ---- #1540: a result in another unit than its test's first series that converts to it exactly is shown in that
             # series' unit: 131 g/L of hemoglobin, the latest, beside a clinic's g/dL. Settings' preview of the key-lab tiles
@@ -47672,7 +47672,7 @@ def main():
                   prev1540 and all("reported 131 g/L" in t for t in prev1540) and any("eported 131 g/L" in t for t in share1540)
                   and any(t.startswith("13.1") and "reported 131 g/L" in t for t in share1540), [prev1540, share1540])
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             drop_profile([page], jpid)
             # ---- #825: one result twice at one time, its latest, a range on one copy only, in each import order
             # (tests/ranges_matrix.py's LATEST: Potassium's range on the first import's copy, Sodium's on the second's).
@@ -47696,7 +47696,7 @@ def main():
                 import's rows (days), each row's Ref range in the drawer (day_ranges, #834: a range from the other copy said
                 so); also: the latest's table row says it came from another source too (#825)"""
                 page.goto(base + f"/?profile={lpid}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {lpid}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {lpid}", timeout=20000)
                 bad825 = []
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(500)
@@ -47821,7 +47821,7 @@ def main():
                 bad846 += views781(when846, M752.UPLOADED_SEEN, M752.UPLOADED_SEEN, M752.UPLOADED_TRENDS, M752.UPLOADED_OUT, M752.uploaded_days(order846),
                                    pid=upid846, tok=tok846, labs=M752.UPLOADED_LABS, every=M752.UPLOADED_OUT)
                 page.goto(base + f"/?profile={upid846}")   # the Overview's list of what's outside its range at its latest result
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {upid846}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {upid846}", timeout=20000)
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(500)
                 got846 = js("""Object.fromEntries([...document.querySelectorAll('#ovOut .ov-row')].map(r => [r.querySelector('.n').textContent,
@@ -47922,7 +47922,7 @@ def main():
             bad869 += views781("sent again", M752.RESENT_SEEN, M752.RESENT_SEEN, M752.RESENT_TRENDS, M752.RESENT_OUT, M752.RESENT_DAYS,
                                pid=rpid869, tok=tok869, labs=M752.RESENT_LABS, every=M752.RESENT_OUT)
             page.goto(base + f"/?profile={rpid869}")   # the lab day's rows: each its range as printed now
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {rpid869}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {rpid869}", timeout=20000)
             # (#1295: each row's range is its result's in Labs' words, the one its strip is drawn on; the report's as printed
             # now, RESENT_RANGES, says the same, so no "Reported ref …" under the value, as a row still reading the
             # first file's range would have)
@@ -47989,7 +47989,7 @@ def main():
                         bad920.append(f"the second's card and toast say {said920}")
                 js("for (const t of document.querySelectorAll('#sgToasts .sg-toast')) t.sgGone()")
             page.goto(base + f"/?profile={cpid920}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {cpid920}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {cpid920}", timeout=20000)
             now920 = js("[DATA.medications.map(m => [m.name, m.spans.at(-1).open, m.spans.at(-1).status]), (DATA.problems || []).map(p => [p.name, p.status])]")
             if now920 != [[["Metoprolol succinate 25 mg tablet", False, "Stopped"]], [["Atrial fibrillation", "Resolved"]]]:
                 bad920.append(f"the records say {now920}")
@@ -48052,7 +48052,7 @@ def main():
                         bad887.append(f"its card and toast say {said887}")
                 js("for (const t of document.querySelectorAll('#sgToasts .sg-toast')) t.sgGone()")
             page.goto(base + f"/?profile={kpid887}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {kpid887}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {kpid887}", timeout=20000)
             js("() => { setPeriod('all'); pickTab('timeline'); }")
             settle(600)
             # each lab day of that draw: its Timeline row's title, its drawer's title and rows (each test and value), its import
@@ -48085,7 +48085,7 @@ def main():
                     rec_r.store(db, apid, M752.copies(imp848, cases=M752.AT_ONCE), "upload", fmt=fmt848)
             db.close()
             page.goto(base + f"/?profile={apid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {apid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {apid}", timeout=20000)
             bare848, two848 = (lambda t: re.sub(r"[▲▼◆]\s*", "", t)), M752.day(M752.AT_ONCE_DAY)[:10]
 
             def keys848(where, sel, read):
@@ -48327,7 +48327,7 @@ def main():
                             "upload", fmt="csv")
             db.close()
             page.goto(base + f"/?profile={fpid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {fpid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {fpid}", timeout=20000)
             settle(400)
             got1356 = js("() => [document.getElementById('tabHead').textContent, ovLastDraw() && isoDay(ovLastDraw()), document.getElementById('ovKeyLabs')?.textContent || '']")
             day1356 = js("d => fmtD(dayTs(d)).replace(/, \\d{4}$/, '')", past1356)
@@ -48403,7 +48403,7 @@ def main():
             # before #712 keep what the page holds between them, window._was60's selection and period among it)
             page.set_viewport_size({"width": 1400, "height": 900})
             page.goto(base + "/?profile=1#labs")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             settle(300)
             # #1236: a profile whose only lab results are text ("No growth", "Negative") had Labs' empty state ("Lab
             # results appear here… Add lab results"): Labs shows Latest, each test's latest text result with its date, in
@@ -48495,7 +48495,7 @@ def main():
             tctx993.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             tp993 = tctx993.new_page()
             tp993.goto(base + "/?profile=1#labs-latest")
-            tp993.wait_for_function("typeof booted !== 'undefined' && booted && state.labsView === 'latest'", timeout=20000)
+            tp993.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.labsView === 'latest'", timeout=20000)
             tp993.wait_for_timeout(400)
             row993 = tp993.evaluate("document.querySelectorAll('#ltRows .lt-row')[1].id")
             tp993.tap("#" + row993)
@@ -48578,7 +48578,7 @@ def main():
             flagged994 = js(SHOWN994)
             kept994 = js("JSON.parse(localStorage.getItem('ht-latest:' + PROFILE.id) || 'null')")
             page.reload()
-            page.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             js("switchTab('labs', 'latest')")
             settle(300)
             reload994 = js(SHOWN994)[:2] + [js("[document.getElementById('ltQ').value, document.getElementById('ltFlag').checked]")]
@@ -48591,10 +48591,10 @@ def main():
                                                                                                   "pts": [["2026-10-01T08:00:00", 12.1, 13.5, 17.5, "L", "12.1"]]}]}, "upload")
             db.close()
             page.goto(base + f"/?profile={opid994}#labs-latest")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {opid994}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {opid994}", timeout=20000)
             other994 = js("[document.getElementById('ltQ').value, document.getElementById('ltFlag').checked, localStorage.getItem('ht-latest:' + PROFILE.id)]")
             page.goto(base + "/?profile=1#labs-latest")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             drop_profile([page], opid994)
             settle(300)
             page.click("#ltSum .fsum-reset")
@@ -48634,7 +48634,7 @@ def main():
                                                {"name": "Ferritin", "unit": "ng/mL", "panel": "Iron", "n": 2, "txt": [], "pts": [[iso995["older"], 210, 20, 200, "H", "210"], [iso995["old"], 180, 20, 200, "", "180"]]}]}, "upload")
             db.close()
             page.goto(base + f"/?profile={apid995}#labs-latest")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {apid995}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {apid995}", timeout=20000)
             was995 = js("[DATES.zone, DATES.format]")
 
             def ago995(d, today):
@@ -48667,7 +48667,7 @@ def main():
                 seen995 += axe_check(page, f"Labs' Latest with a result years old, {mode}")[0]
             js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme995)
             page.goto(base + "/?profile=1#labs-latest")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
             leave_profile(page)
             drop_profile([page], apid995)
             check("Latest's change and age (#995): each row's change since the result before, as its chart's table gives both (in its unit, to the places "
@@ -48711,7 +48711,7 @@ def main():
             def open1259():
                 p1259.goto(base + f"/?profile={pid1259}#labs-latest")
                 p1259.reload()   # (from another of its addresses the same page: loaded again)
-                p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1259} && state.labsView === 'latest'", timeout=20000)
+                p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1259} && state.labsView === 'latest'", timeout=20000)
                 p1259.wait_for_timeout(400)
             open1259()
             first1259 = [p1259.evaluate(SHOW1259), p1259.evaluate(SEEN1259)]
@@ -48798,7 +48798,7 @@ def main():
             def openr1259():
                 p1259.goto(base + f"/?profile={pid1259r}#labs-latest")
                 p1259.reload()
-                p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid1259r} && state.labsView === 'latest'", timeout=20000)
+                p1259.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid1259r} && state.labsView === 'latest'", timeout=20000)
                 p1259.wait_for_timeout(400)
             openr1259()
             with p1259.expect_response(lambda r: r.url.endswith(f"/api/profiles/{pid1259r}/latest/seen") and r.request.method == "PUT"):
@@ -48891,19 +48891,19 @@ def main():
                 c997.add_cookies(cookies997)
                 p997 = c997.new_page()
                 p997.goto(base + "/?profile=1#labs")
-                p997.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                p997.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 opens997[w997] = p997.evaluate(OPEN997)
                 order1160[w997] = p997.evaluate("[...document.querySelectorAll('#labsView button')].map(b => [b.dataset.view, b.textContent, b.checkVisibility()])")
                 for v1160 in ("chart", "heatmap", "compare"):
                     p997.goto(base + "/?profile=1#labs-" + v1160)
-                    p997.wait_for_function("v => typeof booted !== 'undefined' && booted && state.labsView === v", arg=v1160, timeout=20000)
+                    p997.wait_for_function("v => typeof booted !== 'undefined' && booted && tabsAllIn && state.labsView === v", arg=v1160, timeout=20000)
                     named1160.setdefault(w997, []).append(p997.evaluate(OPEN997))
                 c997.close()
             c997 = browser.new_context(viewport={"width": 412, "height": 860}, bypass_csp=True, is_mobile=True, has_touch=True)
             c997.add_cookies(cookies997)
             p997 = c997.new_page()
             p997.goto(base + "/?profile=1#overview")
-            p997.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+            p997.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             BAR997 = "t => [state.tab, state.labsView, document.getElementById('tab-' + t).getAttribute('aria-current'), document.activeElement.id || document.activeElement.tagName, Math.round(scrollY)]"
             bar997 = {}
             for t997 in ("health", "labs"):
@@ -48916,12 +48916,12 @@ def main():
                 p997.click(f"#labsView button[data-view={v997}]")
                 p997.wait_for_timeout(300)
                 p997.reload()
-                p997.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+                p997.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 got997 = [p997.evaluate(OPEN997)]
                 p997.goto(base + "/sources.html?profile=1")
                 p997.wait_for_selector("#tab-labs", state="attached", timeout=10000)
                 tab_click(p997, "#tab-labs")
-                p997.wait_for_function("typeof booted !== 'undefined' && booted && state.tab === 'labs'", timeout=20000)
+                p997.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.tab === 'labs'", timeout=20000)
                 got997.append(p997.evaluate(OPEN997))
                 picked997[v997] = got997
             db = dbm994.connect()
@@ -48929,7 +48929,7 @@ def main():
             db.close()
             store996(o997, draw996(5, [("Hemoglobin", "g/dL", 13.9, 13.5, 17.5)]))
             p997.goto(base + f"/?profile={o997}#labs")
-            p997.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {o997}", timeout=20000)
+            p997.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {o997}", timeout=20000)
             other997 = p997.evaluate(OPEN997)
             c997.close()
             drop_profile([], o997)
@@ -48956,7 +48956,7 @@ def main():
             c1027.add_cookies(cookies997)
             p1027 = c1027.new_page()
             p1027.goto(base + "/?profile=1#labs-latest")
-            p1027.wait_for_function("typeof booted !== 'undefined' && booted && state.labsView === 'latest'", timeout=20000)
+            p1027.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && state.labsView === 'latest'", timeout=20000)
             p1027.evaluate("applyPreset('all')")
             p1027.wait_for_timeout(300)
             FOC1027 = "() => [location.hash, document.activeElement.id || (document.activeElement.closest('.chart')?._s?.name ?? document.activeElement.tagName), Math.round(scrollY)]"
@@ -48995,7 +48995,7 @@ def main():
             c1027.add_cookies(cookies997)
             p1027 = c1027.new_page()
             p1027.goto(base + f"/?profile={w1027}#labs-latest")
-            p1027.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {w1027}", timeout=20000)
+            p1027.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {w1027}", timeout=20000)
             p1027.evaluate("applyPreset('all')")
             p1027.wait_for_timeout(300)
             words1027 = [p1027.evaluate("[document.querySelectorAll('#ltRows .lt-v').length, document.querySelector('#ltRows .lt-row .r').textContent, document.querySelector('#ltRows .lt-row').textContent]")]
@@ -49087,7 +49087,7 @@ def main():
             for pid900, seed900 in zip(pids900, M752.MANY_SEEDS):
                 for pg900 in pages900.values():
                     pg900.goto(base + f"/?profile={pid900}")
-                    pg900.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid900}", timeout=20000)
+                    pg900.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid900}", timeout=20000)
                 for k900 in {41: (1.25, 1.75, 2), 51: (1, 1.5, 2)}[seed900]:
                     for labs900, pg900 in pages900.items():
                         pg900.set_viewport_size({"width": 1400, "height": 900})
@@ -49141,7 +49141,7 @@ def main():
                 rec_r.store(db, epid, data780, "upload", fmt="csv")
             db.close()
             page.goto(base + f"/?profile={epid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {epid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {epid}", timeout=20000)
             got780 = js("Object.fromEntries(SERIES.filter(s => !s.watch).map(s => [s.name, s.pts.map(p => [p[4] || '', p[2], p[3], p[7] || ''])]))")
             for n780 in M752.PRINTED:
                 want780 = [[f, lo, hi, e] for (f, lo, hi, _), e in zip(M752.JUDGED[n780], M752.edges(n780))]
@@ -49205,7 +49205,7 @@ def main():
             page.click("#manSave")
             page.wait_for_function("document.getElementById('manMsg').textContent.startsWith('Saved')", timeout=10000)
             page.goto(base + f"/?profile={ppid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {ppid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {ppid}", timeout=20000)
             labs835 = js("(SERIES.find(s => s.name === 'ALT') || {pts: []}).pts.map(p => [p[4] || '', p[2], p[3], p.rs || 'report'])")
             if labs835 != M752.JUDGED["ALT"]:
                 bad835.append(f"Labs' ALT: {labs835} not {M752.JUDGED['ALT']}")
@@ -49235,7 +49235,7 @@ def main():
             page.click("#manSave")
             page.wait_for_function("document.getElementById('manMsg').textContent.startsWith('Saved')", timeout=10000)
             page.goto(base + f"/?profile={ppid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {ppid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {ppid}", timeout=20000)
             labs850 = js("n => (SERIES.find(s => s.name === n) || {pts: []}).pts.map(p => [p[2], p[3], p[7] || '', p[4] || ''])", M752.SPELLED_AS[0])
             if labs850 != [[lo, hi, e, f] for _, _, lo, hi, e, f in M752.SPELLINGS]:
                 bad850.append(f"Labs' {M752.SPELLED_AS[0]}: {labs850}")
@@ -49260,7 +49260,7 @@ def main():
             page.click("#manSave")
             page.wait_for_function("document.getElementById('manMsg').textContent.startsWith('Saved')", timeout=10000)
             page.goto(base + f"/?profile={ppid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {ppid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {ppid}", timeout=20000)
             labs875 = js("([n, k]) => (SERIES.find(s => s.name === n) || {pts: []}).pts.slice(-k).map(p => [p[1], rangeCmp(p[5]), p[4] || ''])",
                          [M752.SPELLED_AS[0], len(M752.BOUND_VALUES)])
             if labs875 != [[x, c, f] for _, _, x, c, f in M752.BOUND_VALUES]:
@@ -49298,7 +49298,7 @@ def main():
             seen870 = []
             for pid870 in pids870:   # each lab's [unit, its results' value, range, edge and flag]; the Overview's rows
                 page.goto(base + f"/?profile={pid870}")
-                page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid870}", timeout=20000)
+                page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {pid870}", timeout=20000)
                 js("() => { setPeriod('all'); pickTab('overview'); }")
                 settle(500)
                 seen870.append(js("""[Object.fromEntries(SERIES.filter(s => !s.watch).map(s => [s.name, [s.unit, s.pts.map(p => [p[1], p[2], p[3], p[7] || '', p[4] || ''])]])),
@@ -49380,7 +49380,7 @@ def main():
                 js(put886, {**units886, "lab": choice886})
                 try:
                     page.goto(base + f"/?profile={cpid886}")
-                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {cpid886}", timeout=20000)
+                    page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {cpid886}", timeout=20000)
                     # each Creatinine row as the drawer shows it (resultTable): [its time, value cell, "Reported …" under it, Ref range];
                     # and the conversion's factor
                     got886, a886 = js("""async () => { await loadDetails(DATA.events.map(e => e.id)); const out = {};
@@ -49462,7 +49462,7 @@ def main():
                     rec_r.store(db, spid, cp839(labs839), "upload", fmt=fmt839)
             db.close()
             page.goto(base + f"/?profile={spid}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {spid}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {spid}", timeout=20000)
             got839 = js("Object.fromEntries(SERIES.filter(s => !s.watch).map(s => [s.name, s.pts.map(p => [p[4] || '', p[2], p[3]])]))")
             if got839 != {"Potassium": [["H", None, None]], "ALT": [["H", 7, 56]]}:
                 bad839.append(f"a result's two copies on Labs: {got839}")
@@ -49642,7 +49642,7 @@ def main():
             check("…one added on request, like a clinic's", "In the history" in rows_of("#about .about-recorded tbody tr")[0] and "140.2 cm" in rows_of(hist)[0])
             # wave B's helpers (person.js) on the records page, as server/person.py works them out
             page.goto(base + f"/?profile={apid}")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'About (fictional)'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.name === 'About (fictional)'", timeout=20000)
             cfg_ = {"person": js("CFG.person")}
             days_ = ["2016-05-19", "2016-06-19", "2016-06-20", "2024-08-31", "2024-09-01", "2026-05-20", "2026-11-15"]
             web = js("ds => ds.map(d => [personAgeOn(d), personAgeMonthsOn(d), rangeSexOf(), heightOn(d)?.cm ?? null])", days_)
@@ -49702,7 +49702,7 @@ def main():
             db.close()
             page.goto("about:blank")
             page.goto(base + f"/?profile={cpid}#health")
-            page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.name === 'Robin (fictional child)'", timeout=20000)
+            page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.name === 'Robin (fictional child)'", timeout=20000)
             js("switchTab('health')")
             page.wait_for_selector("#h-growth svg circle", timeout=15000)
             settle(300)
@@ -49928,7 +49928,7 @@ def main():
                     if want == "preview":
                         page.request.post(f"{base}/api/profiles/2/jobs/{job}/confirm", headers={"X-Sanguity": "1", "Content-Type": "application/json"}, data="{}")
                 page.goto(base + "/?profile=1")
-                page.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
+                page.wait_for_function("typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === 1", timeout=20000)
                 js("applyPreset('all')")
             # ---- connected sources (#32, #91), against the fake SMART on FHIR server standing in for an Epic sandbox:
             # an admin sets the source up and tests it, the profile connects by signing in, the first pull is previewed
@@ -50512,7 +50512,7 @@ def main():
             if said905 != ["done", "done", 1, "done"]:
                 bad905.append(f"the upload, the first pull, the pull and the C-CDA: {said905}")
             page.goto(base + f"/?profile={jpid905}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {jpid905}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {jpid905}", timeout=20000)
             js("() => { setPeriod('all'); pickTab('timeline'); }")
             settle(600)
             got905 = js("""async day => { const out = [], rows = {};
@@ -50591,7 +50591,7 @@ def main():
             if said881 != ["done", "done", 1]:
                 bad881.append(f"the upload, the first pull and the pull: {said881}")
             page.goto(base + f"/?profile={jpid881}")
-            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {jpid881}", timeout=20000)
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && tabsAllIn && PROFILE.id === {jpid881}", timeout=20000)
             js("() => { setPeriod('all'); pickTab('timeline'); }")
             settle(600)
             got881 = js("""async day => { const out = [];
@@ -51051,7 +51051,7 @@ def main():
             for theme in ("light", "dark"):
                 js(f"localStorage.setItem('ht-theme', '{theme}')")
                 page.goto(base + "/")
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 bad = []
                 for t in ("overview", "health", "medications", "timeline", "heatmap", "labs", "costs"):
                     open_tab(t)
@@ -51124,7 +51124,7 @@ def main():
                 for w, h in ((1400, 900), (375, 800)):
                     page.set_viewport_size({"width": w, "height": h})
                     page.goto(base + "/")
-                    page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                    page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                     for t in ("overview", "health", "medications", "timeline", "heatmap", "labs", "costs"):
                         open_tab(t)
                         settle(250)
@@ -51179,7 +51179,7 @@ def main():
                             at32 = bp.evaluate(BODY_H1)
                             sized.append([label, at16, at32])
                             if label == "records":   # a letter's frame: its srcdoc sets its own body font
-                                bp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                                bp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                                 bp.evaluate("""async () => { await loadDetails(DATA.events.map(e => e.id));
                                   openEvent(DATA.events.find(e => DATA.details[e.id]?.type === 'letter')); }""")
                                 frame = bp.wait_for_selector("#drawer.open #dbody iframe.doc", timeout=10000).content_frame()   # (sandboxed: read from inside)
@@ -51231,7 +51231,7 @@ def main():
                 r = page.evaluate(ICON_EACH, [sels, open])
                 icons_n.update(r["n"]); icons_bad.extend(r["bad"])
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             open_tab("timeline")
             settle(300)
             icons_in(["#chips .toggle", "#list .tl-row"])
@@ -51272,7 +51272,7 @@ def main():
                   and all(x[1:] == [1, True] for x in theme_item), theme_item)
             js(f"localStorage.setItem('ht-theme', {json.dumps(theme_was)})" if theme_was else "localStorage.removeItem('ht-theme')")
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
 
             # ---- WCAG 2.2 AA (#202, docs/accessibility.md): axe-core's WCAG 2.0, 2.1 and 2.2 A and AA rules (axe_check) on
             # every page and its main states, in light and dark: each records tab (Labs as charts and as a heatmap, each also
@@ -51316,7 +51316,7 @@ def main():
             for theme in ("light", "dark"):
                 js(f"localStorage.setItem('ht-theme', '{theme}')")
                 page.goto(base + "/")
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 for t in ("overview", "health", "medications", "timeline", "documents", "heatmap", "labs", "costs"):
                     open_tab(t)
                     if t == "documents":   # its list loads after the tab: sweep the rows, not the loading state
@@ -51418,7 +51418,7 @@ def main():
             t_keys, kbad = time.time(), []
             page.set_viewport_size({"width": 375, "height": 800})
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             for t in ("overview", "timeline", "heatmap", "labs", "costs"):
                 open_tab(t)
                 settle(250)
@@ -51444,7 +51444,7 @@ def main():
               return ring > b + 0.5 ? `${a.tagName.toLowerCase()}${a.id ? '#' + a.id : ''} "${(a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 24)}" ${Math.round(ring - b)} px under` : null; }"""
             bad767, n767 = {}, 0
             page.goto(base + "/?profile=1#overview")   # (the walk ended on Install)
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             for w, h in ((412, 860), (360, 760), (320, 640)):
                 page.set_viewport_size({"width": w, "height": h})
                 for t in ("overview", "health", "timeline", "documents", "labs", "costs", "medications"):
@@ -51465,7 +51465,7 @@ def main():
             # last part (its picker's button, focused inside the box), shows focus: a dose's date and time, and Fix date's
             # date and time (a datetime-local box, which #202's rule for that state left out), in light and dark
             page.goto(base + "/?profile=1#timeline")   # (the walk ends on Install)
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && MEDS.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn && MEDS.length > 0", timeout=20000)
             box831, bad831 = [], []
 
             def back831(what):   # each date-like box in the drawer: what follows it focused, then Shift+Tab
@@ -51500,7 +51500,7 @@ def main():
                 page.set_viewport_size({"width": width, "height": 640 if width == 320 else 800})
                 rbad = []
                 page.goto(base + "/")
-                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+                page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
                 if spaced:
                     page.add_style_tag(content=spacing)
                 if not spaced:   # #335: every record, so Costs has its HSA and FSA table
@@ -51585,7 +51585,7 @@ def main():
             fr_ctx.add_cookies([{k: c[k] for k in ("name", "value", "domain", "path", "httpOnly", "sameSite")} for c in page.context.cookies() if c["name"] == "sg_session"])
             frp = fr_ctx.new_page()
             frp.goto(base + "/?profile=1#overview")
-            frp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && document.querySelector('#ovCosts')", timeout=20000)
+            frp.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn && document.querySelector('#ovCosts')", timeout=20000)
             frp.evaluate("""(() => { const pm = primaryMs(), ov = (pm ? DATA.costs.filter(r => r.d >= pm.date) : DATA.costs).reduce((a, r) => a + (r.billed || 0), 0), k = 1.2e8 / ov;
                 for (const c of DATA.costs) for (const f of ['billed', 'paid', 'owe']) c[f] = (c[f] || 0) * k; setPeriod('all'); renderAll(); })()""")
             fr_bad, fr_seen = [], []
@@ -51718,7 +51718,7 @@ def main():
             # …and the icons (#257) are drawn there in the system's colours: the records page with an event's drawer open, the More…
             # period menu, and a page of Settings
             fc_icons, fc_n = [], 0
-            for path, ready, then in (("/", "typeof booted !== 'undefined' && booted && EV.length > 0",
+            for path, ready, then in (("/", "typeof booted !== 'undefined' && booted && tabsAllIn && EV.length > 0",
                                        "switchTab('timeline'); openEvent(EV.find(e => e.k === 'lab' && !e.hidden))"),
                                       ("/sharing.html?profile=1#dashboard", "!!document.querySelector('.set-grip')", None)):
                 page.goto(base + path)
@@ -52627,7 +52627,7 @@ def main():
             # filters by kind, a document opened named by its record's title, not its stored file's name (#342); the
             # admin's account log shows the account just created
             page.goto(base + "/?profile=1")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && typeof booted !== 'undefined' && booted && tabsAllIn", timeout=20000)
             doc342 = js("""(async () => { const e = EV.find(e => e.k === 'document' && !e.hidden); await loadDetails([e.id]);
                 await fetch(DATA.details[e.id].url.split('#')[0]); return e.title; })()""")
             page.goto(base + "/sharing.html?profile=1#activity")
@@ -53771,7 +53771,7 @@ def main():
                   "before the page's own script runs (a press in between did nothing)", len(out1321) == 7 and all(out1321.values()), out1321)
             # log out ends the session: the API now refuses
             page.goto(base + "/")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             # ---- picked lab names cleared at sign-out (#220): sel goes from every profile's saved view, the rest stays
             js("""() => { state.sel = new Set(SERIES.filter(s => !s.watch).slice(0, 2).map(s => s.name)); save();
                          localStorage.setItem('ht-state:99', JSON.stringify({preset: '1y', tab: 'labs', cats: ['lab'], sel: ['Ferritin'], v: 2}));
@@ -53801,7 +53801,7 @@ def main():
             check("2FA: the password alone doesn't sign in", js("fetch('api/me').then(r => r.status)") == 401)
             page.fill("#c", totp(key, 1))
             page.click("#b")
-            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0", timeout=20000)
+            page.wait_for_function("typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn", timeout=20000)
             check("2FA: the code signs in", js("fetch('api/me').then(r => r.status)") == 200)
             problems[before:] = [x for x in problems[before:] if not err401(x)]   # only the 401s after logging out were the point
             # ---- (#1501) signing in goes back to the page that was asked for: signed out, Sharing's summary opened goes
@@ -54734,7 +54734,7 @@ def main():
             ph.on("pageerror", lambda e: problems.append(f"script error (phone): {e}"))
             ph.on("console", lambda m: m.type == "error" and problems.append(f"console error (phone): {m.text}"))
             ph.on("response", lambda r: r.status >= 400 and problems.append(f"HTTP {r.status} (phone): {r.url}"))
-            LOADED = "typeof EV !== 'undefined' && EV.length > 0"
+            LOADED = "typeof EV !== 'undefined' && EV.length > 0 && tabsAllIn"
             COPY = "caches.open('sanguity-offline').then(c => c.keys().then(ks => ks.length === 1 ? c.match(ks[0]).then(r => r.json()) : null))"
             NO_COPY = "caches.has('sanguity-offline').then(h => !h)"
 
@@ -55327,7 +55327,7 @@ def main():
             # and the links are followed, with their own tips and names
             t424 = time.monotonic()
             try:
-                until(LOADED + " && booted && !OFFLINE.on && !document.getElementById('offlineBanner')", 8000)
+                until(LOADED + " && booted && tabsAllIn && !OFFLINE.on && !document.getElementById('offlineBanner')", 8000)
             except TimeoutError:
                 pass
             live424 = [round(time.monotonic() - t424, 1), ph.evaluate("typeof OFFLINE !== 'undefined' && !OFFLINE.on && !document.getElementById('offlineBanner')"),
@@ -55980,11 +55980,11 @@ def main():
             fp.wait_for_selector("#step-done:not([hidden])", timeout=10000)
             fp.click("#finish")
             fp.wait_for_url("**/?profile=1#overview", timeout=10000)
-            f_until("typeof booted !== 'undefined' && booted && EV.length > 0")
+            f_until("typeof booted !== 'undefined' && booted && tabsAllIn && EV.length > 0")
             check("…Open the Overview lands on the profile's records, the guide marked done",
                   fp.evaluate("document.querySelectorAll('#view-overview .tile').length") > 0 and guide_is() == "done", guide_is())
             fp.goto(fbase + "/")
-            f_until("typeof booted !== 'undefined' && booted")
+            f_until("typeof booted !== 'undefined' && booted && tabsAllIn")
             check("…and signing in again opens the records, not the guide; the menu still has Getting started",
                   fp.evaluate("location.pathname") == "/" and fp.get_attribute("#guideLink", "href") == "guide.html?profile=1")   # (#397)
             # the empty states: a second, empty profile
@@ -56019,7 +56019,7 @@ def main():
                               ["Type in a claim", f"sources.html?profile={pid2}#claim"], ["Type in a payment", f"sources.html?profile={pid2}#payment"], ["Add a bill", None]]}   # a provider's bill too, #1128)
             got, bad = {}, []
             fp.goto(fbase + f"/?profile={pid2}#overview")
-            f_until("typeof booted !== 'undefined' && booted && EV.length > 0")
+            f_until("typeof booted !== 'undefined' && booted && tabsAllIn && EV.length > 0")
             for t in want:
                 tab_click(fp, "#tab-" + t)
                 if t == "timeline":
@@ -56046,7 +56046,7 @@ def main():
             for theme in ("light", "dark"):
                 fp.emulate_media(color_scheme=theme)
                 fp.goto(fbase + f"/?profile={pid2}#overview")
-                f_until("typeof booted !== 'undefined' && booted")
+                f_until("typeof booted !== 'undefined' && booted && tabsAllIn")
                 for t in want:
                     tab_click(fp, "#tab-" + t)
                     fp.wait_for_timeout(150)
@@ -56071,7 +56071,7 @@ def main():
             demo1101 = fp.evaluate("fetch('api/me').then(r => r.json()).then(j => j.profiles.find(p => p.demo).id)")
             said1101 = [fp.inner_text("#genDemoMsg"), fp.evaluate("document.activeElement.id")]
             fp.goto(fbase + f"/?profile={demo1101}#overview")
-            f_until("typeof booted !== 'undefined' && booted && EV.length > 100")
+            f_until("typeof booted !== 'undefined' && booted && tabsAllIn && EV.length > 100")
             label1101 = [fp.inner_text("#profileMenu .profile-name"), fp.inner_text("#meta")]
             fp.set_viewport_size({"width": 412, "height": 900})
             fp.goto(fbase + "/settings.html?profile=1#general")

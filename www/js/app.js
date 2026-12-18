@@ -104,6 +104,7 @@ for (const k of TABS) $("#tab-" + k).addEventListener("click", ev => {
   else document.startViewTransition(go);
 });
 let booted = false;
+let tabsAllIn = false;   // (#1321, cold-load 2) every tab's scripts in: tabFiles, below (tests wait for it)
 // Back, Forward, a link or a typed address: the tab it names (an old alias's # becomes its tab's own)
 addEventListener("hashchange", ev => {
   // Add's forms open in the drawer, Add's link's entry its own when the tab's address is the one before it (drawer.js)
@@ -334,6 +335,7 @@ async function settingsLoad() {
   } catch (e) { emptyCard("Records", "Couldn't load the records: " + e.message); return; }
   await recordsDraw(data);
   try { performance.mark("sanguity:ready"); } catch (e) {}   // the records page is ready: what docs/performance.md times (#201)
+  tabsAllIn = true;
   journalSaved();   // the first entry on a profile with no records, saved: the page again, with it open (journal.js, #477)
   journalResume();  // Add → Journal entry from another page (journal.js)
   SgPalette.resume();   // a lab or an event chosen in the command palette on another page (palette.js, #273)
