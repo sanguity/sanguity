@@ -35,10 +35,11 @@ for d in ("records", "keys", "backups", "watch-keys"):
 sys.path.insert(0, ROOT)
 
 import starlette.requests   # noqa: E402
+from starlette.responses import PlainTextResponse   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import (accounts, config, crypto, db as dbm, main, profiles as prof, records, route_policy, routes_share_links,   # noqa: E402
-                    server_settings, settings, twofactor)
+                    server_settings, settings, sharing as listener, twofactor)
 
 CLIENT = None
 H = {"X-Sanguity": "1"}
@@ -462,6 +463,76 @@ class Marked(unittest.TestCase):
         self.assertEqual(plain.get("/api/me").status_code, 401)
         self.assertEqual(plain.post("/api/share/view", json={"token": self.link}, headers=H).status_code, 200)
         self.assertEqual(plain.get("/api/nope").json(), {"detail": "Not Found"})   # FastAPI's own, as before
+
+
+
+class PeerAddress(unittest.TestCase):
+    """(sharing-port 3) Whose address a request on the sharing port counts as (sharing.client_of, sharing.Peer)."""
+    T = "172.18.0.0/16, 10.0.0.5"
+
+    def test_the_peer_unless_it_is_a_trusted_proxy(self):
+        c = listener.client_of
+        self.assertEqual(c("203.0.113.5", ["198.51.100.7"], self.T), "203.0.113.5")   # not ours: its header unread
+        self.assertEqual(c("172.18.0.9", ["198.51.100.7"], ""), "172.18.0.9")         # none trusted
+        self.assertEqual(c("172.18.0.9", ["198.51.100.7"], self.T), "198.51.100.7")
+        self.assertEqual(c("172.18.0.9", ["192.0.2.1, 198.51.100.7"], self.T), "198.51.100.7")   # a client's own, left of it
+        self.assertEqual(c("172.18.0.9", ["198.51.100.7, 10.0.0.5"], self.T), "198.51.100.7")   # through two of ours
+        self.assertEqual(c("172.18.0.9", ["198.51.100.7", "10.0.0.5"], self.T), "198.51.100.7")   # the header twice: one list
+        self.assertEqual(c("172.18.0.9", ["[2001:db8::7]:4711"], self.T), "2001:db8::7")
+        self.assertEqual(c("172.18.0.9", ["198.51.100.7:4711"], self.T), "198.51.100.7")
+        self.assertEqual(c("172.18.0.9", ["10.0.0.5, 172.18.0.3"], self.T), "10.0.0.5")   # every one ours: the first
+        self.assertEqual(c("172.18.0.9", ["198.51.100.7, unknown"], self.T), "172.18.0.9")   # not an address: the peer
+        self.assertEqual(c("172.18.0.9", [], self.T), "172.18.0.9")
+        self.assertEqual(c("172.18.0.9", [" , "], self.T), "172.18.0.9")
+
+    def test_peer_sets_the_client_and_drops_every_forwarded_header(self):
+        seen = []
+
+        async def behind(scope, receive, send):
+            seen.append(scope)
+            await PlainTextResponse("ok")(scope, receive, send)
+        forwarded = {"X-Forwarded-For": "198.51.100.7", "X-Forwarded-Host": "rebind.example.net", "X-Forwarded-Proto": "http",
+                     "X-Forwarded-Prefix": "/p", "Forwarded": "for=192.0.2.1"}
+        TestClient(listener.Peer(behind, self.T), client=("172.18.0.9", 50000)).get("/x", headers=forwarded)
+        self.assertEqual(seen[-1]["client"], ("198.51.100.7", 0))
+        self.assertEqual([k for k, _ in seen[-1]["headers"] if k.startswith(b"x-forwarded-") or k == b"forwarded"], [])
+        TestClient(listener.Peer(behind, self.T), client=("203.0.113.5", 50000)).get("/x", headers=forwarded)
+        self.assertEqual(seen[-1]["client"], ("203.0.113.5", 50000))
+        self.assertEqual([k for k, _ in seen[-1]["headers"] if k.startswith(b"x-forwarded-") or k == b"forwarded"], [])
+
+
+class PerAddress(unittest.TestCase):
+    """(sharing-port 3) sharing.Window: at most REQUESTS (120) a minute from one address, in memory, keyed as demo mode's
+    limits are (a salted hash; an IPv6 address by its /64, an IPv4-mapped one as IPv4)."""
+    def test_120_a_minute_then_the_seconds_left(self):
+        self.assertEqual((listener.REQUESTS, listener.SECONDS, listener.MAX_ADDRESSES), (120, 60, 10_000))
+        w = listener.Window()
+        self.assertEqual([w.admit("203.0.113.5", now=100.0 + i / 10) for i in range(120)], [0] * 120)
+        self.assertEqual(w.admit("203.0.113.5", now=112.0), 48)
+        self.assertEqual(w.admit("203.0.113.5", now=159.5), 1)
+        self.assertEqual(w.admit("198.51.100.7", now=112.0), 0)   # another address: its own count
+        self.assertEqual(w.admit("203.0.113.5", now=160.0), 0)    # a new minute
+
+    def test_keyed_as_demo_modes_limits(self):
+        w = listener.Window()
+        for _ in range(120):
+            w.admit("2001:db8:1:2::1", now=0.0)
+            w.admit("192.0.2.1", now=0.0)
+        self.assertGreater(w.admit("2001:db8:1:2:ffff::9", now=1.0), 0, "one /64")
+        self.assertEqual(w.admit("2001:db8:1:3::1", now=1.0), 0, "the next /64: its own")
+        self.assertGreater(w.admit("::ffff:192.0.2.1", now=1.0), 0, "an IPv4-mapped address is its IPv4 one")
+        self.assertNotIn("192.0.2.1", repr(w._seen))
+        self.assertNotIn("2001:db8", repr(w._seen))
+
+    def test_the_least_recently_seen_goes_first(self):
+        with mock.patch.object(listener, "MAX_ADDRESSES", 2):   # weakened: a cap of 2 addresses instead of 10,000
+            w = listener.Window()
+            for _ in range(120):
+                w.admit("192.0.2.1", now=0.0)
+            w.admit("192.0.2.2", now=1.0)
+            w.admit("192.0.2.3", now=2.0)   # a third: 192.0.2.1's count goes
+            self.assertEqual(w.admit("192.0.2.1", now=3.0), 0)
+            self.assertEqual(w.addresses(), 2)
 
 
 if __name__ == "__main__":
