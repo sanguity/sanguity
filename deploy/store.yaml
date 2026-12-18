@@ -1,10 +1,10 @@
 # deploy/store.yaml: the words, links and pictures every app store shows for Sanguity, in one place (#1757).
 #
 # deploy/stores.py writes them into each store's files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml,
-# README.md and questions.yaml's descriptions), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app
-# (deploy/casaos/Sanguity/docker-compose.yml: x-casaos, and each service's own). `python3 deploy/stores.py --check`
-# (check.yml's templates job) fails, naming the file and field, where one isn't what this file says. Change the words
-# here, run `python3 deploy/stores.py`, and commit both.
+# README.md, questions.yaml's descriptions and the template's note), the Unraid template (deploy/unraid/sanguity.xml)
+# and the CasaOS app (deploy/casaos/Sanguity/docker-compose.yml: x-casaos, and each service's own).
+# `python3 deploy/stores.py --check` (check.yml's templates job) fails, naming the file and field, where one isn't what
+# this file says. Change the words here, run `python3 deploy/stores.py`, and commit both.
 #
 # Plain text: one line each once read, printable ASCII, none of < > [ ] $ (Unraid's policy; compose reads $). The
 # services themselves (images, ports, folders, users) stay in each template, which deploy/check.py compares with

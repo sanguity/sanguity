@@ -5,17 +5,18 @@
 
 | File | What it is |
 |---|---|
-| `app.yaml` | The catalog entry: name, version, the image's `app_version`, the app library version, run-as user |
+| `app.yaml` | The catalog entry: name, version, the image's `app_version`, the app library version, run-as user, and what TrueNAS's metadata script fills in (`lib_version_hash`, `run_as_context`, `risks`), committed as it writes them |
 | `item.yaml` | Categories, icon and screenshots for the catalog page |
 | `ix_values.yaml` | The image (`ghcr.io/sanguity/sanguity:<version>`) and the container names |
-| `questions.yaml` | The install form: time zone, user and group, the two ports, the six storage locations, resources |
+| `questions.yaml` | The install form: time zone, user and group, the three ports (web 30681, phone uploads 30682, built-in HTTPS 30683, off until published), the six storage locations, labels, resources |
 | `templates/docker-compose.yaml` | Renders the four services with TrueNAS's app library, plus its `permissions` container |
 | `templates/test_values/basic-values.yaml` | Values TrueNAS's CI renders and starts the app with |
 
 It runs `setup`, `app`, `web` and `receiver` like [`compose.release.yaml`](../../compose.release.yaml). All four run
 as the chosen user (568, `apps`, by default). TrueNAS's `permissions` container hands each storage location to
-that user before setup starts, so setup doesn't need root as it does in compose. Storage defaults to ixVolumes
-(datasets TrueNAS creates); each one can be a host path instead:
+that user before setup starts, so setup doesn't need root as it does in compose. Setup is the library's one-time
+helper, on no network; the app, web and receiver share an internal network of the app's (web passes `/api/` to the app
+over it). Storage defaults to ixVolumes (datasets TrueNAS creates); each one can be a host path instead:
 
 | Storage | Mounted at | Note |
 |---|---|---|
@@ -31,7 +32,8 @@ default), as an import reads its upload decrypted there and nowhere on a disk. T
 (an Apple Health export unpacks to several times its zip), raise **Memory** under Resources; one that won't fit is
 refused, saying how much it needs. nginx passes large answers (Export everything) on without its temporary files.
 
-After installing, the setup code is in the logs of the app container (Apps → Sanguity → Workloads → app → logs).
+After installing, the app's notes (on its page under Apps) say where the setup code is: the logs of the app container
+(Apps → Sanguity → Workloads → app → logs), and `setup-code.txt` in the Data storage.
 
 ## Before the catalog: install it as a custom app
 
@@ -41,15 +43,23 @@ Replace each `${...}` with its value, or with the default after `:-`, and use ab
 
 ## Submitting it to the catalog
 
+The owner does this, in their own words: nothing in this repository posts to truenas/apps.
+
 1. Tag a release first (the image must exist), and make the GHCR package public (see [`../README.md`](../README.md)).
-2. Fork [truenas/apps](https://github.com/truenas/apps) and copy `sanguity/` to `ix-dev/community/sanguity/`.
+2. Open an issue on [truenas/apps](https://github.com/truenas/apps) first, as their `CONTRIBUTIONS.md` asks; then
+   fork it and copy `sanguity/` to `ix-dev/community/sanguity/`.
 3. Set `app_version` in `app.yaml` and the tag in `ix_values.yaml` to the release, pinned by digest the way the
    other apps are (`"1.2.0@sha256:..."`, from `docker buildx imagetools inspect ghcr.io/sanguity/sanguity:1.2.0`).
-   Start `version` at `1.0.0`. Set `lib_version` to the newest library in `library/`, if it changed.
-4. Run their CI locally, which renders and starts the app with the test values and fills in `lib_version_hash`
-   (it needs Docker):
-   `python3 .github/scripts/ci.py --app sanguity --train community --test-file basic-values.yaml`.
-5. Open a pull request there, as their `CONTRIBUTIONS.md` describes. TrueNAS's maintainers usually rehost the
-   icon and screenshots on `media.sys.truenas.net`, and may ask for changes to fit their conventions.
+   Keep `version` at `1.0.0`. `lib_version` and `lib_version_hash` are the newest library at the commit `check.yml`
+   pins; if their `library/hashes.yaml` has a newer one by then, bump both and the pin here first.
+4. In the fork (it needs Docker): `python3 .github/scripts/check_metadata.py --train community --app sanguity` finds
+   nothing to change; `python3 .github/scripts/port_validation.py` finds no default taken (if one is, take the next
+   free ones it prints, here first); `python3 .github/scripts/ci.py --app sanguity --train community --test-file
+   basic-values.yaml` starts the app.
+5. Open a draft pull request linking the issue, and attach the icon and screenshots `store.yaml` names. Their
+   reviewer uploads them to `media.sys.truenas.net`, where `app.yaml` already links them (`icons/icon.png`,
+   `screenshots/screenshot1.png` to `screenshot4.png`, in `store.yaml`'s order). If the reviewer gives other
+   addresses, change `stores.truenas.media` (or the names in `stores.py`'s `truenas_pictures`), run
+   `python3 deploy/stores.py`, and copy the files again.
 
 Their Renovate bot then proposes new image tags as releases are published.

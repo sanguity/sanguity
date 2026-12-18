@@ -4,7 +4,8 @@ and with no --version (CHANGELOG.md's newest), as the templates job runs it. Ano
 Unraid template's ExtraParams drop every capability, add back exactly the all-in-one supervisor's, each with a flag of
 its own, and take no-new-privileges; one without --cap-drop fails. (#1757) The Unraid template's Overview and Requires
 are plain text; each CasaOS service's own x-casaos describes every variable, port and folder it has, and no command
-has a $.
+has a $. (#1758) The TrueNAS app's library is the newest at the pinned catalog commit, with its hash; its files follow
+the catalog's conventions, and its render runs setup once on no network and the rest on an internal network of its own.
 
 Needs PyYAML, as deploy/check.py does: check.yml's templates job runs this on the system Python with Ubuntu's."""
 import copy, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, unittest

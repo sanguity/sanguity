@@ -41,6 +41,15 @@ as the templates' tags are; with --version, one_click_from is not after release.
 is checked whole (UPDATER): the only service given the Docker socket, with no network; DATA_DIR/updater, its folder
 and the app's, out of web's and receiver's reach; compose.yaml and CasaOS's have none.
 
+(#1758) The TrueNAS app follows its catalog's conventions (CONTRIBUTIONS.md and .github/scripts/ in
+github.com/truenas/apps, at the commit check.yml pins): one category, health; default ports in 30000-40000, each its
+own, which no test values file uses; setup as the library's one-shot helper (setup_as_helper), on no network, and app,
+web and receiver on an internal network of the app's; the labels' and networks' container lists naming exactly app,
+web and receiver; no legacy question; the first steps in the app's notes; item.yaml a copy of app.yaml's fields; the
+icon and screenshots on TrueNAS's media host or this repository's. With --truenas-lib, lib_version is the newest
+library there, with its hash. check.yml's templates job then runs TrueNAS's own check_metadata.py (nothing to change)
+and port_validation.py (no default taken) on a copy of the app at that commit.
+
 Needs PyYAML (and Jinja2 for --truenas-lib). Exits non-zero, listing what failed, if anything did.
 """
 import argparse, importlib.util, json, os, re, shlex, sys, types
@@ -95,7 +104,9 @@ ALLINONE_CAPS = ROOT_CAPS | {"SETUID", "SETGID", "KILL"}
 # (#1758) the TrueNAS Apps catalog's conventions (github.com/truenas/apps at the commit check.yml pins: CONTRIBUTIONS.md,
 # .github/scripts/generate_metadata.py and port_validation.py)
 TRUENAS_CATEGORY = "health"
-TRUENAS_PORTS = range(30000, 40001)   # where port_validation.py hands out default ports, each one app's
+# where port_validation.py hands out default ports, each one app's; questions.yaml's are 30681-30683, free at the pin
+# (owner OK 2026-12-18, #1758 Q4 and Q5: were 8730, 8731 and 8443)
+TRUENAS_PORTS = range(30000, 40001)
 TRUENAS_SERVICES = {"app", "web", "receiver"}   # the long-running ones: setup and permissions restart on failure only
 TRUENAS_PICTURES = ("https://media.sys.truenas.net/apps/sanguity/", "https://raw.githubusercontent.com/sanguity/sanguity/")
 TRUENAS_LEGACY = ("public_origins", "cookie_secure")   # (#1158) the questions the TrueNAS app no longer has (#1758)

@@ -247,7 +247,7 @@ is the one saved in the app, else its default.
 `PGID`), the folders, the published ports (`WEB_PORT`, `RECEIVER_PORT`, and for a release's built-in HTTPS
 `HTTPS_PUBLISHED_PORT`), the containers' clock (`TZ`) and, for a release, the image's tag (`SANGUITY_VERSION`, which
 picks the image; About shows the version the image itself carries).
-For this release the TrueNAS and Unraid templates keep their Public Origins and Secure Cookie fields, marked legacy: an
+For this release the Unraid template keeps its Public Origins and Secure Cookie fields, marked legacy: an
 upgraded app carries them into the one-time import below; clear them afterwards. Settings → Install shows those as facts, with where they're set. `tests/test_env_audit.py`
 lists every variable the server reads and why each that isn't a setting can't be one.
 

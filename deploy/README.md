@@ -2,9 +2,9 @@
 
 One-click installs from the self-hosting app catalogs. Every template runs the published image,
 `ghcr.io/sanguity/sanguity` (built by [`release.yml`](../.github/workflows/release.yml) from a version tag), and sets the
-same things [`compose.release.yaml`](../compose.release.yaml) does: the data folder, the web port (8730) and the
-phone-upload port (8731), the time zone, the user and group the app runs as, and a folder for the encryption key
-kept apart from the data and its backups.
+same things [`compose.release.yaml`](../compose.release.yaml) does: the data folder, the web port and the
+phone-upload port (8730 and 8731; the TrueNAS app's defaults are 30681 and 30682, free in its catalog), the time zone,
+the user and group the app runs as, and a folder for the encryption key kept apart from the data and its backups.
 
 | Folder | Catalog | Format | Runs |
 |---|---|---|---|
@@ -31,12 +31,13 @@ both (#1195). The updater's package is first pushed by `v0.4.0-rc.1`, the first 
 
 Every store shows the same name, tagline, description, links and screenshots, and describes each folder, port and
 variable in the same words. They live in one file, [`store.yaml`](store.yaml), and [`stores.py`](stores.py) writes
-them into each store's files: the TrueNAS app's `app.yaml`, `item.yaml`, `README.md` and the descriptions in
-`questions.yaml`; the Unraid template's Overview, Requires, links, screenshots and each setting's description; the
-CasaOS app's `x-casaos` and each service's own. Change the words in `store.yaml`, run `python3 deploy/stores.py`,
-and commit both: `python3 deploy/stores.py --check`, run by the `templates` job, fails on any field that isn't what
-`store.yaml` says, naming the file and the field. The services themselves (images, ports, folders, users) stay
-written by hand in each template, and `check.py` compares them with `compose.release.yaml`.
+them into each store's files: the TrueNAS app's `app.yaml`, `item.yaml`, `README.md`, the descriptions in
+`questions.yaml` and the note its template gives (`tpl.notes.add_info`; TrueNAS's pictures linked at its media host,
+`stores.truenas.media`); the Unraid template's Overview, Requires, links, screenshots and each setting's
+description; the CasaOS app's `x-casaos` and each service's own. Change the words in `store.yaml`, run
+`python3 deploy/stores.py`, and commit both: `python3 deploy/stores.py --check`, run by the `templates` job, fails on
+any field that isn't what `store.yaml` says, naming the file and the field. The services themselves (images, ports,
+folders, users) stay written by hand in each template, and `check.py` compares them with `compose.release.yaml`.
 
 ## Checks
 
@@ -72,11 +73,19 @@ written by hand in each template, and `check.py` compares them with `compose.rel
   CasaOS's validator rules (top-level `name`, reverse-domain `x-casaos.id`, `docker compose config`), its required
   `x-casaos` fields, and (#1757) each service's own `x-casaos` describing every variable, port and folder it has,
   with no `$` in a command (ZimaOS reads the file twice); and Unraid's Overview and Requires as plain text (no `<`
-  or `>`).
+  or `>`);
+- (#1758) the TrueNAS catalog's conventions: one category, `health`; default ports in 30000-40000, each its own, and
+  test values on other ports; setup as the library's one-shot helper (`setup_as_helper`) on no network, the other
+  three on an internal network of the app's; the labels' and networks' container lists naming exactly `app`, `web`
+  and `receiver`; no legacy question; the first steps in the app's notes; `item.yaml` a copy of `app.yaml`'s fields;
+  the icon and screenshots on TrueNAS's media host or this repository's.
 
-With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library (pinned in `check.yml`) and
-compares the rendered compose file. The `release-image` job runs the image both ways, as `compose.release.yaml`'s
-services and as the all-in-one container, through the same smoke test as the Docker install.
+With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library at the commit `check.yml` pins
+(`lib_version` must be the newest library there, with its hash) and compares the rendered compose file. It then runs
+TrueNAS's own `check_metadata.py` on a copy of the app at that commit (the metadata their script generates must be
+what's committed) and `port_validation.py` (no other app's default port taken). The `release-image` job runs the
+image both ways, as `compose.release.yaml`'s services and as the all-in-one container, through the same smoke test
+as the Docker install.
 
 What only a real install can show: that each catalog's UI accepts the template and the app comes up to its setup
 page. That needs the published image, so it can be checked after the first tag.

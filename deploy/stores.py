@@ -6,11 +6,11 @@
                                       store.yaml says (check.yml's templates job runs this)
 
 The stores' files: the TrueNAS app (deploy/truenas/sanguity/: app.yaml, item.yaml, README.md, questions.yaml's
-descriptions and the template's note), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app (deploy/casaos/Sanguity/
-docker-compose.yml: x-casaos, and each service's own). Only the fields store.yaml gives are written; every other byte
-of a file stays as it was (questions.yaml, the CasaOS file and the Unraid template are set in place, comments and
-layout kept). The services themselves (images, ports, folders, users, commands) stay written by hand in each template,
-and deploy/check.py compares them with compose.release.yaml.
+descriptions and the template's note), the Unraid template (deploy/unraid/sanguity.xml) and the CasaOS app
+(deploy/casaos/Sanguity/docker-compose.yml: x-casaos, and each service's own). Only the fields store.yaml gives are
+written; every other byte of a file stays as it was (questions.yaml, the template, the CasaOS file and the Unraid
+template are set in place, comments and layout kept). The services themselves (images, ports, folders, users,
+commands) stay written by hand in each template, and deploy/check.py compares them with compose.release.yaml.
 
 Reads and writes files in this repository only: nothing is sent anywhere, no store is contacted. Needs PyYAML.
 """
