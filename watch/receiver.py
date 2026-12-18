@@ -2226,7 +2226,9 @@ class H(BaseHTTPRequestHandler):
 
     def _keep(self, slot, body, n, who):
         """An upload whose secret is right: read (a bearer one), its cycle records left out, archived and queued."""
-        signed = body is not None   # (#1701) signed, as the Life Dashboard Protocol sends; a bearer one is Health Auto Export's
+        # (#1701) signed, as the Life Dashboard Protocol sends, or with X-Signature beside a right bearer secret (it has
+        # said it speaks the protocol: lead, 2026-12-18); a bearer one alone is Health Auto Export's
+        signed = body is not None or bool((self.headers.get("X-Signature") or "").strip())
         if body is None:   # (#1482) paced as an unchecked one is, as its read holds one of AUTH_READS
             try:
                 body = read_paced(self.connection, self.rfile, n, self.timeout)
