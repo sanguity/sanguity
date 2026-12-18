@@ -1151,6 +1151,33 @@ def _install_settings(con):
     return out
 
 
+def _judge_today(con, now_path):
+    """What a restore makes of today's database at now_path (None: there's none), for the backup's database open as
+    con's main: (why, its tables, whether it's left attached as now). why is None for this install's, readable (its
+    access is kept: attached), "none" for none, "unreadable" for one that can't be read or holds no tables (damaged,
+    #958: why many restores are made; as if there were none, the backup's kept) and "other" for another install's (its
+    pepper isn't the backup's, or it lacks users and meta: attached). _ready's, and restore --rollback's guard's
+    (#1598), so both say the same of it."""
+    if not now_path:
+        return "none", set(), False
+    now_tables, attached = set(), False
+    try:
+        con.execute("ATTACH DATABASE ? AS now", (now_path,))
+        attached = True
+        if con.execute("PRAGMA now.quick_check").fetchone()[0] == "ok":
+            now_tables = {r[0] for r in con.execute("SELECT name FROM now.sqlite_master WHERE type='table'")}
+    except sqlite3.DatabaseError:
+        now_tables = set()
+    if not now_tables:
+        if attached:
+            with contextlib.suppress(sqlite3.Error):
+                con.execute("DETACH DATABASE now")
+        return "unreadable", set(), False
+    pepper = _pepper(con, "main")
+    why = None if {"users", "meta"} <= now_tables and pepper is not False and _pepper(con, "now") == pepper else "other"
+    return why, now_tables, True
+
+
 def _ready(path, now_path):
     """Make the backup's database at path (brought up to date already) the one to restore: today's access kept from the
     database at now_path, or, with none there (disaster recovery), one that can't be read (damaged, #958) or one of
@@ -1170,24 +1197,7 @@ def _ready(path, now_path):
     con = sqlite3.connect(path, isolation_level=None)
     try:
         con.execute("PRAGMA foreign_keys=ON")
-        now_tables, attached = set(), False
-        if now_path:
-            try:   # today's, damaged (#958: why many restores are made), is as if there were none: the backup's is kept
-                con.execute("ATTACH DATABASE ? AS now", (now_path,))
-                attached = True
-                if con.execute("PRAGMA now.quick_check").fetchone()[0] == "ok":
-                    now_tables = {r[0] for r in con.execute("SELECT name FROM now.sqlite_master WHERE type='table'")}
-            except sqlite3.DatabaseError:
-                now_tables = set()
-            if not now_tables:
-                out["why"] = "unreadable"
-                if attached:
-                    with contextlib.suppress(sqlite3.Error):
-                        con.execute("DETACH DATABASE now")
-                    attached = False
-            else:
-                pepper = _pepper(con, "main")
-                out["why"] = None if {"users", "meta"} <= now_tables and pepper is not False and _pepper(con, "now") == pepper else "other"
+        out["why"], now_tables, attached = _judge_today(con, now_path)
         before = set(map(tuple, con.execute("PRAGMA main.foreign_key_check")))   # (one an old backup has already)
         con.execute("BEGIN IMMEDIATE")
         try:
@@ -1287,19 +1297,20 @@ NOT_FOR_ROLLBACK = ("This backup wasn't made by a one-click update that's still 
 NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or isn't "
                        "there, or names another backup), so --rollback won't restore it: restore it without --rollback, "
                        "which keeps today's accounts and access.")
-NO_DATABASE_TODAY = ("There's no database of today's here that can be read, so --rollback can't tell whether the update "
-                     "this backup was made for is under way, and won't restore it: restore it without --rollback, which "
-                     "puts all of this backup in place, its accounts and access too, as disaster recovery does.")
+NO_DATABASE_TODAY = ("Today's database here can't be read as this install's (it's missing, damaged, empty or another "
+                     "install's), so --rollback can't tell whether the update this backup was made for is under way, and "
+                     "won't restore it: restore it without --rollback, which puts all of this backup in place, its "
+                     "accounts and access too, as disaster recovery does.")
 
 
 def _rollback_run(path, name, live):
     """(#1598) restore --rollback's guard: the run whose backup this is, still open in the backup's own database
-    (updater.named wrote it there before the copy) and (review I2) in today's database at live, read only, naming the
+    (updater.named wrote it there before the copy) and (review I2) in today's database at live (only read), naming the
     same backup; else BackupError: it isn't a general restore without the merge. The backup's own database names its
-    run open in every backup an update made, so only today's says the update is still under way: one that's missing or
-    can't be read says nothing, and is refused too, its words naming the way back (NO_DATABASE_TODAY: a restore without
-    --rollback, which treats it as disaster recovery)."""
-    from urllib.parse import quote
+    run open in every backup an update made, so only today's says the update is still under way. Today's is judged as
+    a restore without --rollback judges it (_judge_today): one that's none, damaged, empty or another install's says
+    nothing, and is refused with words naming that restore as disaster recovery (NO_DATABASE_TODAY); this install's,
+    without the run under way, with words naming it as keeping today's accounts and access (NOT_UNDER_WAY_TODAY)."""
     from .updater import OPEN
     states = ", ".join("?" * len(OPEN))
     con = sqlite3.connect(path)
@@ -1311,22 +1322,21 @@ def _rollback_run(path, name, live):
         con.close()
     if not r:
         raise BackupError(NOT_FOR_ROLLBACK)
-    if not os.path.isfile(live):
-        raise BackupError(NO_DATABASE_TODAY)
+    # (re-review N3) judged as a restore without --rollback judges it (_judge_today), so the words say what that does
+    con = sqlite3.connect(path, isolation_level=None)
     try:
-        con = sqlite3.connect(f"file:{quote(live)}?mode=ro", uri=True)
+        why, _, _ = _judge_today(con, live if os.path.isfile(live) else None)
+        if why is not None:
+            raise BackupError(NO_DATABASE_TODAY)
         try:
-            con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # (one that isn't a database fails here)
-        except sqlite3.Error:
-            con.close()
-            raise BackupError(NO_DATABASE_TODAY) from None
-        try:
-            today = con.execute(f"SELECT 1 FROM update_runs WHERE run=? AND backup=? AND state IN ({states})",
+            today = con.execute(f"SELECT 1 FROM now.update_runs WHERE run=? AND backup=? AND state IN ({states})",
                                 (r[0], name, *OPEN)).fetchone()
-        finally:
-            con.close()
-    except sqlite3.Error:   # (it opens, but its update_runs can't be read: the update isn't under way there)
-        today = None
+        except sqlite3.Error:   # (this install's, readable, without the table: the update isn't under way there)
+            today = None
+        with contextlib.suppress(sqlite3.Error):
+            con.execute("DETACH DATABASE now")
+    finally:
+        con.close()
     if not today:
         raise BackupError(NOT_UNDER_WAY_TODAY)
     return r[0]
