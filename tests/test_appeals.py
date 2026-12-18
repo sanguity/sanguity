@@ -1154,6 +1154,11 @@ class Feed(RouteCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertNotIn("show_for", self.one(aid))
         self.assertNotIn("Lakeside", self.feed("lee"))
+        r = self.at("robin", "PUT", f"/{aid}/show", json={"show": True, "show_others": False})   # no one else's left to end
+        self.assertEqual(r.status_code, 200, r.text)
+        e = lambda c, **x: {"action": "cost", "of": "appeal", "change": c, **x}   # noqa: E731
+        self.assertEqual(self.log(), [e("add"), e("show"), e("show"), e("show", others=True), e("show")],
+                         "logged as ending other people's choice only when an owner's show_others False ended someone's")
 
     def test_an_imported_providers_words_stay_on_their_line(self):   # (the author of an imported file) its provider can't add an event
         pid = new_profile("Kai Example (fictional)")

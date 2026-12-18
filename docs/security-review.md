@@ -1154,7 +1154,8 @@ plain on purpose (`AtRest`).
   times of who added or changed it plain (`PLAIN`). The activity log keeps an edit on Costs with what was done (`{"action":
   "cost", "of": "appeal", "change"}`), never a provider, amount, reference, date or note; the diagnostic report a
   count. The anonymiser cleans an appeal's reference as an identifier, and its note as any note. Who chose its words
-  (`show_for`) in the encrypted body, never exported; a choice is logged as "show" only when it changes anything.
+  (`show_for`) in the encrypted body, never exported; a choice is logged as "show" only when it changes anything, with
+  `"others": true` when an owner's `show_others: false` ended someone else's.
 - **Not advice:** the dates are worked out from `appeals.RULES` alone, each row with its source; the app never says
   whether to appeal or what the outcome may be.
 - **Review:** met. No finding.

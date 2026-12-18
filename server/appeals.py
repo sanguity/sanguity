@@ -319,8 +319,9 @@ def with_choice(db, pid, who, body, show, others=None, was=None):
 
 def set_show(db, pid, who, aid, show, others=None):
     """(claim appeals 2) who's own choice of whether appeal aid's words show in their own calendar feed (call inside a
-    transaction). Who changed the appeal and when stay as they were. -> True when it changed anything (written, the
-    records' revision moved), False when it was so already; NotHere with no such appeal."""
+    transaction). Who changed the appeal and when stay as they were. -> "others" when an owner's others False ended
+    someone else's choice, True when it changed anything else (written, the records' revision moved), False when it
+    was so already; NotHere with no such appeal."""
     from . import records
     was = get(db, pid, aid)
     if was is None:
@@ -330,6 +331,10 @@ def set_show(db, pid, who, aid, show, others=None):
         return False
     db.execute("UPDATE claim_appeals SET body=? WHERE id=? AND profile_id=?", (_enc(b), aid, pid))
     records._bump(db, pid)
+    if others is False:   # (the log's words) anyone's choice that would have stayed but for this
+        theirs = lambda x: [p for p in x.get("show_for") or [] if p["id"] != who["id"]]   # noqa: E731
+        if theirs(with_choice(db, pid, who, was, show, None, was)) and not theirs(b):
+            return "others"
     return True
 
 

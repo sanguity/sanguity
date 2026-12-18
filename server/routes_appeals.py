@@ -68,8 +68,8 @@ def _said(fn, *args):
         raise HTTPException(400, str(x)) from None
 
 
-def _log(db, s, pid, change, request):
-    activity.log(db, "edit", s, pid, {"action": "cost", "of": "appeal", "change": change}, _client_ip(request))
+def _log(db, s, pid, change, request, **more):
+    activity.log(db, "edit", s, pid, {"action": "cost", "of": "appeal", "change": change, **more}, _client_ip(request))
 
 
 def _an_id(aid):
@@ -142,6 +142,7 @@ def show(pid: int, aid: int, body: Show, request: Request, s=Depends(user), db=D
     with dbm.transaction(db):
         if not _an_id(aid):
             raise HTTPException(404, appeals.NO_APPEAL)
-        if _said(appeals.set_show, db, pid, s, aid, body.show, body.show_others):
-            _log(db, s, pid, "show", request)   # (only when it changed anything; never what the appeal says)
+        got = _said(appeals.set_show, db, pid, s, aid, body.show, body.show_others)
+        if got:   # (only when it changed anything; never what the appeal says; "others" when an owner ended someone else's choice)
+            _log(db, s, pid, "show", request, **({"others": True} if got == "others" else {}))
     return _reply(db, pid, {"id": aid})
