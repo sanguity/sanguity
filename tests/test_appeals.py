@@ -804,6 +804,28 @@ class Cards(RouteCase):
         export.import_archive(DB, new, io.BytesIO(blob))
         self.assertEqual([(p["name"], p["appeals"]) for p in insurance.listing(DB, new)], [("Fictional Senior Plan", "partd")])
 
+    def test_a_change_that_doesnt_send_them_keeps_them(self):
+        """A page from before Appeal rules (an older cached one) changes the card without the field: the card's rules
+        stay as they are. Sent empty, they're cleared."""
+        r = self.c["kim"].post(f"/api/profiles/{self.pid}/insurance", json={"name": "Fictional Senior Plan", "appeals": "ma"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        iid = r.json()["id"]
+        put = lambda body: self.c["kim"].put(f"/api/profiles/{self.pid}/insurance/{iid}", headers=H,   # noqa: E731
+                                             json={**body, "was": insurance.get(DB, self.pid, iid)["rev"]})
+        r = put({"name": "Fictional Senior Plan", "member": "M-2"})
+        self.assertEqual(r.status_code, 200, r.text)
+        plan = insurance.get(DB, self.pid, iid)
+        self.assertEqual((plan["member"], plan["appeals"]), ("M-2", "ma"), "left out: kept")
+        for empty in ("", None):
+            r = put({"name": "Fictional Senior Plan", "appeals": "partd"})
+            self.assertEqual((r.status_code, insurance.get(DB, self.pid, iid)["appeals"]), (200, "partd"))
+            r = put({"name": "Fictional Senior Plan", "member": "M-3", "appeals": empty})
+            self.assertEqual(r.status_code, 200, r.text)
+            plan = insurance.get(DB, self.pid, iid)
+            self.assertEqual((plan["member"], plan["appeals"]), ("M-3", ""), f"sent as {empty!r}: cleared")
+        r = self.c["kim"].put(f"/api/profiles/{self.pid}/insurance/{iid + 1000}", headers=H, json={"name": "Fictional Senior Plan"})
+        self.assertEqual((r.status_code, r.json()["detail"]), (404, "That plan isn't here any more."))
+
 
 # ---------------------------------------------------------------- counts
 

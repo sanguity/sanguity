@@ -3,7 +3,8 @@
   GET    /api/profiles/{pid}/insurance                    the plans (viewers), and whether the caller can change them
   POST   /api/profiles/{pid}/insurance                    {name, member, group, phones}: a new plan -> {"id", "plans"}
   PUT    /api/profiles/{pid}/insurance/{id}               the same fields, in place of its own (its photos stay), with
-                                                          "was": its rev as the page read it (#1563; none: refused)
+                                                          "was": its rev as the page read it (#1563; none: refused);
+                                                          "appeals" left out keeps the card's (#1673), sent empty clears
   DELETE /api/profiles/{pid}/insurance/{id}               the plan and its photos
   PUT    /api/profiles/{pid}/insurance/{id}/{side}        side front or back: the request body is the picture (checked and
                                                           cleaned as a journal photo is); nginx lets this one be large
@@ -133,6 +134,8 @@ def change(pid: int, iid: int, body: Plan, request: Request, s=Depends(user), db
     plan = _checked(body)
     with dbm.transaction(db):
         stale.check(db, "insurance_plans", pid, iid, body.was)   # (#1563) a page read before someone's save: refused
+        if "appeals" not in body.model_fields_set:   # (#1673) a page from before Appeal rules: the card's stay as they are
+            plan["appeals"] = (insurance.get(db, pid, iid) or {}).get("appeals", "")
         if not insurance.change(db, pid, iid, s, plan):
             raise HTTPException(404, "That plan isn't here any more.")
         _log(db, s, pid, request, "change")
