@@ -95,7 +95,8 @@ def flagged(data, rcfg, ids, today):
     reported kept, #1540), so a range from Settings says so (source "settings"). Not listed: the phone's and watch's
     series, a result on no lab day (unlisted, #950), one dated ahead, and one an older import has too: a "Same result"
     link already left the newer out (crossmatch.apply); a copy not linked, which the page shows once
-    (crossmatch.copies), is listed from the oldest import that has it. rcfg: ranges.config()."""
+    (crossmatch.copies), is listed from the oldest import that has it, and once where that import holds it twice
+    (under two panels, or a row repeated), as summary._series makes them one. rcfg: ranges.config()."""
     from . import summary as vs
     after = (today + timedelta(days=1)).isoformat()
     oldest, mine, ahead = {}, [], 0
@@ -121,10 +122,11 @@ def flagged(data, rcfg, ids, today):
             oldest[key] = min(oldest.get(key, imp), imp)
             if new and not unlisted.get(str(n)) and p["d"] <= after:
                 mine.append((key, imp, name, unit, p, judged))
-    out = []
+    out, taken = [], set()
     for key, imp, name, unit, p, judged in mine:
-        if oldest[key] != imp:
-            continue   # an older import has it: the page shows it once, as that one's
+        if oldest[key] != imp or key in taken:
+            continue   # an older import has it, or this one twice (two panels, a row repeated): the page shows it once
+        taken.add(key)
         q = p if judged else vs._judged(p, name, unit, rcfg)
         f = str(q["flag"] or "").upper()[:1]
         if f not in FLAGS:
