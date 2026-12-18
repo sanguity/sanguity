@@ -563,14 +563,15 @@ def _lift(db, run):
         thaw(db)
 
 
-def _fail(db, r, why, now, stage=None):
+def _fail(db, r, why, now, stage=None, handed=None):
     """The app ends the run as failed, for why: backup.json withdrawn (unless the runner took it first: then it applies,
     and the run is moved on to applying instead), cancel.json for the updater, update.fail logged (stage: where it
     stopped, else the row's state), the freeze lifted. (Review I1) When it can't be told whether the runner may still
     take backup.json (_withdraw's "unknown"), the run stays open and the freeze on, the page saying why, and each step
-    tries again. Returns whether it failed the run."""
+    tries again. handed: whether backup.json may have been offered, when the caller knows better than _handed (at start,
+    with the folder unreadable, it can't). Returns whether it failed the run."""
     run = r["run"]
-    got = _withdraw(run, _handed(r))
+    got = _withdraw(run, _handed(r) if handed is None else handed)
     if got == "taken":
         _forward(db, r, "applying", None)
         return False
@@ -718,7 +719,9 @@ def step(db, now=None, starting=False):
             _forward(db, r, "applying", None)
             return True
         if starting and r["state"] == "backing_up":   # the backup this process made, or its check, cut short
-            _fail(db, r, RESTARTED, now)
+            # (re-review N2) with the folder unreadable, taken as handed whatever the stage says: a stop just after
+            # backup.json was offered, or the pre-update backup restored, leaves a stage from before the hand-over
+            _fail(db, r, RESTARTED, now, handed=_handed(r) or _folder_ok() is None)
             return _row(db, r)["state"] in OPEN
         if (failing := (_work.get(r["run"]) or {}).get("failing")):   # (review I1) one that couldn't be taken back yet
             _fail(db, r, failing[0], now, stage=failing[1])
@@ -783,12 +786,14 @@ def _backup_step(db, r, now):
         return _fail(db, r, CHECK_FAILED.format(problems=(c and c["message"]) or "it couldn't be read"), now)
     if c["state"] != "done" or _names(BACKUP, r["run"]):
         return
+    # (re-review N2) said before it's offered: a stop between the two leaves the run taken as handed (fail closed)
+    _stage(db, r, HANDED.format(name=b["file"]))
     try:
         _write(BACKUP, {"protocol": PROTOCOL, "id": r["run"], "name": b["file"], "schema": len(dbm.SCHEMA), "ok": True,
                         "at": now})
-    except OSError:
+    except OSError:   # nothing offered (_write leaves nothing of it): said back as it was
+        _stage(db, r, CHECKING)
         return _fail(db, r, BACKUP_NOT_HANDED, now)
-    _stage(db, r, HANDED.format(name=b["file"]))
     w["handed"] = now
 
 

@@ -1280,6 +1280,68 @@ class FailClosed(unittest.TestCase):
         self.assertEqual(self.state()[::2], ("failed", SILENT_SAID))
         self.assertIsNone(updater.frozen())
 
+    def test_a_restart_trusts_no_stage_while_the_folder_is_odd(self):   # (re-review N2)
+        """A row whose stage predates the hand-over (a crash between the two, or the pre-update backup restored), the
+        folder odd at the next start: backup.json may be offered, so the freeze stays until the folder can be read."""
+        from server import updater
+        db, T = self.db, self.T
+        handed_over(db, now=T)
+        handed = read("backup.json")
+        db.execute("UPDATE update_runs SET stage='Checking the backup' WHERE run=?", (R,))
+        self.odd()
+        updater._work.clear()   # a restart
+        updater._frozen = None
+        updater.at_start(db, now=T + 10)
+        self.held(handed)
+        self.assertEqual(self.backups(), 2, "no backup made again")
+        os.chmod(box(), 0o700)
+        self.assertFalse(updater.step(db, now=T + 12))
+        self.assertEqual(self.state()[0], "failed")
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertIsNone(updater.frozen())
+
+    def test_the_stage_says_handed_before_backup_json_is_offered(self):   # (re-review N2: a crash between leaves it said)
+        from server import backup_jobs, updater
+        db = self.db
+        heartbeat()
+        row(db, "preparing")
+        status(R, "ready_for_backup")
+        updater.step(db)
+        backup_jobs.run(db.execute("SELECT id FROM backup_runs WHERE kind='backup'").fetchone()[0])
+        updater.step(db)
+        backup_jobs.run(db.execute("SELECT id FROM backup_runs WHERE kind='check'").fetchone()[0])
+        seen, write = [], updater._write
+
+        def watched(name, doc):
+            if name == updater.BACKUP:
+                seen.append(self.state()[1])
+            return write(name, doc)
+        # weakened: the mailbox write watched, to read the row's stage at that moment
+        with mock.patch.object(updater, "_write", side_effect=watched):
+            updater.step(db)
+        self.assertEqual(len(seen), 1)
+        self.assertTrue(seen[0].startswith("Backed up and checked: "), seen)
+
+    def test_backup_json_not_written_fails_the_run_saying_so(self):
+        from server import backup_jobs, updater
+        db = self.db
+        heartbeat()
+        row(db, "preparing")
+        status(R, "ready_for_backup")
+        updater.step(db)
+        backup_jobs.run(db.execute("SELECT id FROM backup_runs WHERE kind='backup'").fetchone()[0])
+        updater.step(db)
+        backup_jobs.run(db.execute("SELECT id FROM backup_runs WHERE kind='check'").fetchone()[0])
+        # weakened: a write the filesystem refuses (full, say), which a test can't otherwise make as the folder's owner
+        with mock.patch.object(updater, "_write", side_effect=OSError(28, "fictional: no space left")):
+            self.assertFalse(updater.step(db))
+        state, stage, message = self.state()
+        self.assertEqual((state, message), ("failed", "Couldn't hand the backup to the updater: its folder can't be "
+                                                      "written. Nothing was changed."))
+        self.assertFalse(stage.startswith("Backed up and checked"), stage)
+        self.assertIsNone(updater.frozen())
+        self.assertFalse(os.path.exists(box("backup.json")))
+
     def test_nothing_handed_over_is_nothing_to_take_back(self):
         from server import updater
         db = self.db
@@ -2075,7 +2137,9 @@ class Rollback(unittest.TestCase):
                 aside = [d for d in os.listdir(folder) if d.startswith("before-restore-")]
                 self.assertEqual(len(aside), 1 if gone == "unreadable" else 0, "the unreadable one moved aside")
                 con.close()
-                # the app started on it (this data folder): the run its backup cut short fails, the freeze lifts
+                # the app started on it (this data folder, its updater's folder as setup makes it, nothing offered
+                # there): the run its backup cut short fails, the freeze lifts
+                os.makedirs(os.path.join(folder, "updater"), mode=0o700)
                 # weakened: a data folder of its own
                 with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=today):
                     db = dbm.connect()
