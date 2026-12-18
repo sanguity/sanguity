@@ -27,7 +27,7 @@ FIXTURE = os.path.join(ROOT, "tests", "fixtures", "importers", "sanguity", "expo
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, activity, backup_jobs, db as dbm, importers as reg, jobs, look, main, records, settings, uploads   # noqa: E402
-from server.importers import csv_labs   # noqa: E402
+from server.importers import _payments, csv_labs   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -1427,6 +1427,114 @@ class Jobs(unittest.TestCase):
         j = self.wait(self.start(self.qif(name="export-1164-feb.qif", body=self.QIF_FEB.encode())), confirm=False)
         self.addCleanup(self.discard, j["id"])
         self.assertEqual((j["choice"]["kept"], j["counts"]["payments"], j["duplicates"]["other"]), (2, 1, 1), j)
+
+    BANK = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-csv", "bank-download", "transactions.csv")
+    BANK_WORDS = ["clinic", "dental", "pharmacy"]
+
+    def bank(self, name="bank-1164.csv"):
+        with open(self.BANK, "rb") as f:
+            return self.upload({name: f.read()})
+
+    def bank_by_words(self, up):
+        """(finance 7) A bank's spreadsheet read whole, then again with Every row is care unticked and the care words."""
+        jid = self.start(up)
+        self.wait(jid, confirm=False)
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"all": False, "words": self.BANK_WORDS}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        return jid, self.until_that(jid, lambda j: j["state"] == "preview" and (j.get("choice") or {}).get("kept") == 4)
+
+    def test_1164_csv_a_first_read_keeps_every_row_with_its_choice(self):
+        """(finance 7) A payments spreadsheet waits read whole, every row a payment, with what its review offers."""
+        self.remember(None)
+        j = self.wait(self.start(self.bank()), confirm=False)
+        self.addCleanup(self.discard, j["id"])
+        self.assertEqual((j["state"], j["importer"], j["counts"]["payments"], j["choice"]),
+                         ("preview", "payments-csv", 8, {"applied": {"all": True}, "read": 8, "kept": 8, "left_out": []}))
+        self.assertEqual(([(w["word"], w["n"]) for w in j["choices"]["words"]["suggested"]], j["choices"]["lists"], j["choices"]["flags"]),
+                         ([("clinic", 2), ("dental", 1), ("pharmacy", 1)], [], [{"key": "all", "label": "Every row is care", "on": True}]))
+
+    def test_1164_csv_saved_by_words_keeps_only_those_and_drops_the_file(self):
+        """(finance 7) Design §7 "Nothing else kept" for a bank's spreadsheet chosen from by payee words: nothing of the
+        rows not chosen, nor the card's or account's number, is kept anywhere; the file is gone; the words remembered."""
+        self.remember(None)
+        caught = []
+        catch = logging.Handler()
+        catch.emit = lambda rec: caught.append(rec.getMessage())
+        logging.getLogger().addHandler(catch)
+        try:
+            up = self.bank()
+            jid, _ = self.bank_by_words(up)
+            j = self.wait(jid)
+        finally:
+            logging.getLogger().removeHandler(catch)
+        self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 4), j)
+        self.nothing_kept(j, up, ["HARBOR MARKET", "MAPLE COURT", "PAYROLL EXAMPLE", "RIVERSIDE FUEL", "4111111111111111", "000123454471"],
+                          ["86.2", "1450.0", "2500.0", "38.4"], caught, ["bank-1164.csv"], {"csv": {"words": self.BANK_WORDS}})
+        self.remember(None)
+
+    def test_1164_csv_a_flip_keeps_the_choice_and_a_choice_keeps_the_flip(self):
+        """(finance 7, design §5.2 "money_out still works beside") Reading the signs the other way keeps the words
+        chosen, and choosing again keeps the signs chosen."""
+        self.remember(None)
+        jid, _ = self.bank_by_words(self.bank())
+        self.addCleanup(self.discard, jid)
+        url = f"/api/profiles/{self.pid}/jobs/{jid}/reread"
+        r = self.robin.post(url, json={"money_out": {"bank-1164.csv": "positive"}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.until_that(jid, lambda j: j["state"] == "preview" and (j.get("signs") or {}).get("bank-1164.csv", {}).get("chosen"))
+        self.assertEqual((j["choice"]["applied"], j["signs"]["bank-1164.csv"]),
+                         ({"all": False, "words": self.BANK_WORDS}, {"out": "positive", "payments": 1, "refunds": 3, "chosen": True}))
+        r = self.robin.post(url, json={"choose": {"all": False, "words": self.BANK_WORDS}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        j = self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+        self.assertEqual((j["choice"]["applied"], j["signs"]["bank-1164.csv"]),
+                         ({"all": False, "words": self.BANK_WORDS}, {"out": "positive", "payments": 1, "refunds": 3, "chosen": True}))
+
+    def test_1164_csv_every_row_is_never_remembered_and_words_only_prefill(self):
+        """(finance 7) Words remembered from an earlier choice never choose by themselves: the next spreadsheet is read
+        whole, the words beside it for Change; saved so, it leaves the remembered words as they were."""
+        self.remember({"csv": {"words": ["clinic"]}})
+        self.addCleanup(self.remember, None)
+        j = self.wait(self.start(self.bank()), confirm=False)
+        self.assertEqual((j["choice"]["kept"], j["choice"]["applied"]), (8, {"all": True, "words": ["clinic"]}))
+        done = self.wait(j["id"])
+        self.assertEqual((done["state"], done["counts"]["payments"]), ("done", 8))
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200))
+        self.assertEqual(self.remembered(), {"csv": {"words": ["clinic"]}})
+        jid = self.start(self.bank("bank-1164-again.csv"))
+        self.wait(jid, confirm=False)
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"all": True, "words": ["dental"]}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until_that(jid, lambda j: j["state"] == "preview" and (j.get("choice") or {}).get("applied", {}).get("words") == ["dental"])
+        again = self.wait(jid)
+        self.assertEqual(again["state"], "discarded", "all of it here already: saved so, a choice is remembered all the same (_remember_choice)")
+        self.assertEqual(self.remembered(), {"csv": {"words": ["clinic"]}}, "words read with every row ticked aren't remembered either")
+
+    def test_1164_csv_left_waiting_7_days_is_discarded_and_held_back_meanwhile(self):
+        """(finance 7, design §5.4) A payments spreadsheet waiting is left out of Export everything, and discarded with
+        its file after 7 days."""
+        self.remember(None)
+        up = self.bank()
+        jid = self.start(up)
+        self.wait(jid, confirm=False)
+        db = dbm.connect()
+        try:
+            self.assertIn(up, jobs.held_back(db, self.pid))
+            self.assertEqual(jobs.sweep_waiting(db, now=dbm.now() + 6 * 86400), 0)
+            self.assertEqual(jobs.sweep_waiting(db, now=dbm.now() + 7 * 86400 + 60), 1)
+            r = db.execute("SELECT state, message FROM jobs WHERE id=?", (jid,)).fetchone()
+            self.assertEqual((r["state"], crypto.dec(r["message"])), ("discarded", jobs.WAITED))
+            self.assertEqual(db.execute("SELECT state FROM uploads WHERE id=?", (up,)).fetchone()[0], "discarded")
+        finally:
+            db.close()
+
+    def test_1164_csv_a_category_the_review_didnt_offer_is_refused(self):
+        self.remember(None)
+        jid = self.start(self.bank())
+        self.wait(jid, confirm=False)
+        self.addCleanup(self.discard, jid)
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"all": False, "categories": ["Medical"]}}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, _payments.REFUSED))
 
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the

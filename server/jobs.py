@@ -784,7 +784,11 @@ def _save(db, j):
 def _remember_choice(db, pid, mod, applied, uid):
     """(#1164) The choice just saved, as what the next file of its kind is read with. In the save's transaction. An
     importer with REMEMBERS keeps only those keys, each over the one remembered before (a QIF file with categories and
-    one without each find theirs), an emptied list forgetting it; none left, the kind's entry goes."""
+    one without each find theirs), an emptied list forgetting it; none left, the kind's entry goes. (finance 7) A
+    payments spreadsheet read with Every row is care on remembers nothing and forgets nothing: only a choice by its
+    categories or words is kept, to fill in its Change next time."""
+    if applied.get(_payments.ALL):
+        return
     from . import settings
     had, fmt = _remembered(db, pid), mod.CHOOSES
     keys = getattr(mod, "REMEMBERS", None)
@@ -1268,7 +1272,8 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
     Refused unless the job is waiting in "preview" and read as one (400 for a file or a sign its review didn't
     offer). With choose, a payments file chosen from (#1164) read again with what's chosen, {"categories": [...],
     "accounts": [...], "deposits": bool, "words": [...]}, checked against what its review offered (400, never the
-    text sent); who is the account, for the activity entry once it's read."""
+    text sent); who is the account, for the activity entry once it's read. (finance 7) A choice keeps the signs its
+    review was read with where they were chosen, and signs read the other way keep the choice the review was read with."""
     r = db.execute("SELECT importer, summary FROM jobs WHERE id=? AND profile_id=? AND state='preview'", (jid, pid)).fetchone()
     if not r:
         _refuse_not_preview(db, pid, jid)
@@ -1282,6 +1287,11 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
         except ValueError:
             raise Refused(_payments.REFUSED, 400) from None
         opts = {"choose": {mod.CHOOSES: checked}, "by": {"id": who["id"], "username": who["username"]} if who else None}
+        # (finance 7) the signs its review was read with, where they were chosen, are kept with the new choice
+        signs = {k: v["out"] for k, v in (summary.get("signs") or {}).items()
+                 if isinstance(v, dict) and v.get("chosen") and v.get("out") in ("negative", "positive")}
+        if signs and getattr(mod, "MONEY_OUT", False):
+            opts["money_out"] = signs
         with preview_lock(jid):
             if not db.execute("UPDATE jobs SET state='queued', stage=NULL WHERE id=? AND profile_id=? AND state='preview'",
                               (jid, pid)).rowcount:
@@ -1302,6 +1312,9 @@ def reread(db, pid, jid, money_out, ip=None, choose=None, who=None):
             _refuse_not_preview(db, pid, jid)
         _remove_preview(pid, jid)
     _opts[jid] = {"money_out": {**{k: v["out"] for k, v in shown.items()}, **money_out}}
+    if getattr(mod, "CHOOSES", None) and isinstance(summary.get("choice"), dict):   # (finance 7) ...with the choice it was read with
+        with contextlib.suppress(ValueError):
+            _opts[jid]["choose"] = {mod.CHOOSES: _payments.clean_choice(summary["choice"].get("applied") or {})}
     _ips[jid] = ip
     if _q is not None:
         _q.put(jid)
