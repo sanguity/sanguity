@@ -12821,6 +12821,29 @@ def supply_check(browser, base, cookies, check):
         pg.goto(base + "/?profile=1#medications")
         pg.wait_for_function("typeof booted !== 'undefined' && booted && typeof SUPPLY !== 'undefined' && SUPPLY", timeout=20000)
         drawer()
+        # 9c. (re-review) the same with Remove: a count saved, days before typed, that count removed, then Save: taken (200)
+        pg.fill(f"{SECT} input[name=amount]", "30")
+        with pg.expect_response(lambda r: "/medications/supply/counts" in r.url and r.request.method == "POST", timeout=10000):
+            pg.click(f"{SECT} form.sup-count button[type=submit]")
+        pg.wait_for_function(f"[...document.querySelectorAll('{SECT} .sup-counts li > span')].some(s => s.textContent.startsWith('30 '))", timeout=10000)
+        pg.fill(f"{SECT} input[name=lead]", "3")
+        reqs.clear()
+        with pg.expect_response(lambda r: "/medications/supply/counts/" in r.url and r.request.method == "DELETE", timeout=10000) as rsp1:
+            js(f"[...document.querySelectorAll('{SECT} .sup-counts li')].find(li => li.querySelector('span').textContent.startsWith('30 ')).querySelector('button').click()")
+        pg.wait_for_timeout(300)
+        with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000) as rsp2:
+            pg.click(f"{SECT} form.sup-usual button[type=submit]")
+        pg.wait_for_timeout(300)
+        both = [rsp1.value.status, rsp2.value.status, [w[0] for w in writes()], js(f"document.querySelector('{SECT}').textContent.includes('Someone changed')")]
+        check("Supply (#1667, refill 5): days before typed and held while a count is removed, then Save: taken (200), nothing said of "
+              "someone else's change", both == [200, 200, ["DELETE", "PUT"], False], [both, writes()])
+        row = js(ROW, MED)
+        js(send, ["", "PUT", {**{k: row[k] for k in ("usual_days", "usual_qty", "remind", "off")}, "med": MED, "lead": 2, "was": row["rev"]}])
+        js("closeDrawer({force: true})")
+        pg.goto("about:blank")
+        pg.goto(base + "/?profile=1#medications")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && typeof SUPPLY !== 'undefined' && SUPPLY", timeout=20000)
+        drawer()
         # 10. the guard: words typed in the drawer aren't lost unasked
         pg.fill(f"{SECT} input[name=amount]", "9")
         pg.focus(f"{SECT} input[name=amount]")

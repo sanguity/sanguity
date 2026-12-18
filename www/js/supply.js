@@ -273,7 +273,7 @@ function supplyPart(m) {
   if (counts.length) sect.append(el("ul", {class: "sup-counts", "aria-label": "Counts noted"}, counts.map(([c, i]) => el("li", {"data-count": i},
     el("span", {}, ...keepDates(supplyCountSays(c))),
     write ? el("button", {class: "btn small needs-server", type: "button", text: "Remove", "aria-label": `Remove the count of ${supplyCountSays(c)}`,
-      onclick: () => supplyRemove(m, row, c, i, msg)}) : null))));
+      onclick: () => supplyRemove(m, row, c, i, msg, held)}) : null))));
   if (write) sect.append(supplyUsualForm(m, held, have.lead), supplyCountForm(m, e, held),
     el("div", {class: "btns"}, el("button", {class: "toggle needs-server", type: "button", text: "Don't count this medication", "aria-pressed": !!e.off,
       onclick: ev => { const b = ev.currentTarget;
@@ -364,9 +364,9 @@ async function supplySend(m, how, body, msg, said, held = null) {
 }
 /* a count removed: said in a toast with Undo; focus on the Remove now in its place in the list (the next older count),
    else the last one's, else on the amount left */
-async function supplyRemove(m, row, c, i, msg) {
+async function supplyRemove(m, row, c, i, msg, held = null) {
   const place = (row.counts || []).length - 1 - i;   // (newest first on the page)
-  const j = await supplySend(m, {method: "DELETE", path: `/counts/${i}`}, {was: row.rev}, msg, null);
+  const j = await supplySend(m, {method: "DELETE", path: `/counts/${i}`}, {was: row.rev}, msg, null, held);   // (the DELETE names the row as drawn; held moved on for the forms' next save)
   if (!j) return;
   const pid = PROFILE.id, sect = document.querySelector(`#dbody section.sup[data-med="${CSS.escape(m.key)}"]`);
   const rest = [...(sect?.querySelectorAll(".sup-counts button") || [])];

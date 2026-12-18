@@ -2588,7 +2588,7 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
 .sup-rows,.sup-off-list{list-style:none;margin:var(--sp-2) 0 0;padding:0}
 .sup-rows>li:last-child{border-bottom:0}
 .sup-rows .cell-btn,.sup-off-list .cell-btn{text-align:left}
-.sup-row .badge{margin-left:var(--sp-2)}
+.sup-row .badge{margin-left:var(--sp-1)}
 .sup-row>.btn{flex:none}
 .sup-off{margin-top:var(--sp-2);font-size:var(--fs-3)}
 #medSupply>:is(.sup-state,.sup-none){margin:var(--sp-2) 0 0;color:var(--ink2);font-size:var(--fs-3)}   /* what it says of the count: its content, under its one line of hint (#280) */
