@@ -1,4 +1,4 @@
-"""The phone receiver against the Life Dashboard Protocol's checker (#1701): release 1.3.0's check_receiver.py and
+"""The phone receiver against the Life Dashboard Protocol's checker (#1701): release 1.4.0's check_receiver.py and
 payloads.json, copied into tests/protocol/ unchanged; tests/protocol/receiver_harness.py starts watch/receiver.py as the
 checker asks and prints what it kept. Status and storage, every MUST case. All data here is fictional.
 
@@ -10,7 +10,7 @@ import urllib.error, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROTOCOL = os.path.join(ROOT, "tests", "protocol")
 CHECKER, VECTORS, HARNESS = (os.path.join(PROTOCOL, n) for n in ("check_receiver.py", "payloads.json", "receiver_harness.py"))
-RELEASE = "1.3.0"
+RELEASE = "1.4.0"
 
 TMP = tempfile.mkdtemp(prefix="sanguity-protocol-")
 os.environ["SANGUITY_KEY_FILE"] = os.path.join(TMP, "keys", "data_key")
@@ -55,13 +55,21 @@ STEPS_KEPT = {"steps": {"2026-12-01T08:00:00Z": {"bucket_start": "2026-12-01T08:
 KEPT = {"records": {"heart_rate": {"hr-1701a": {"uuid": "hr-1701a", "time": "2026-12-01T08:00:00Z", "bpm": 61, "source": WATCH}}},
         "days": {"daily_totals": {"2026-12-01": {"date": "2026-12-01", "steps": 4321, "distance_meters": 3100.5}}},
         "buckets": STEPS_KEPT, "hrv": {}}
+# every type the receiver keeps, printed even when it holds none of it: the checker compares what's printed (README)
+RECORD_TYPES = {*rx.SAMPLE_TYPES, "sleep", "exercise", "blood_glucose", *rx.cycle.HC}
+BUCKET_TYPES = {*rx.SAMPLE_TYPES, "steps", "distance", "active_calories", "total_calories"}
+
+
+def held(state):
+    """A dump without the types it prints empty."""
+    return {part: {k: v for k, v in kinds.items() if v} if part != "hrv" else kinds for part, kinds in state.items()}
 
 
 class Vendored(unittest.TestCase):
-    def test_the_checker_and_vectors_are_release_1_3_0_unchanged(self):
+    def test_the_checker_and_vectors_are_release_1_4_0_unchanged(self):
         with open(os.path.join(PROTOCOL, "README.md"), encoding="utf-8") as f:
             text = f.read()
-        self.assertRegex(text, r"tag `1\.3\.0` \(commit `[0-9a-f]{40}`\)")
+        self.assertRegex(text, r"tag `1\.4\.0` \(commit `[0-9a-f]{40}`\)")
         pinned = dict(re.findall(r"^\| `(check_receiver\.py|payloads\.json)` \| `([0-9a-f]{64})` \|$", text, re.M))
         self.assertEqual(set(pinned), {"check_receiver.py", "payloads.json"})
         for name, want in sorted(pinned.items()):
@@ -131,12 +139,12 @@ class Harness(unittest.TestCase):
         self.assertEqual(self.post(base + "/ingest", body, **{"X-Signature": sign(SECRET.encode())}), 200)
         self.assertEqual(self.post(base + "/ingest", body, **{"X-Signature": sign(b"a-guess")}), 401)
         self.assertEqual(self.post(base + "/ingest", body), 401)
-        self.assertEqual(self.dump(d), KEPT)   # from the archived upload
+        self.assertEqual(held(self.dump(d)), KEPT)   # from the archived upload
         snapshot, until = os.path.join(d, "profiles", "1", "watch.db"), time.monotonic() + 20
         while not os.path.isfile(snapshot):
             self.assertLess(time.monotonic(), until, "no snapshot in 20 s")
             time.sleep(0.2)
-        self.assertEqual(self.dump(d), KEPT)   # the snapshot and the archive: the upload counted once
+        self.assertEqual(held(self.dump(d)), KEPT)   # the snapshot and the archive: the upload counted once
         out = stop()
         self.assertIn("listening on", out)
         self.assertNotIn(SECRET, out + self.said)
@@ -163,7 +171,12 @@ class State(unittest.TestCase):
         return self.store.ingest(json.loads(b), hashlib.sha256(b).hexdigest())
 
     def kept(self):
-        return harness.state(rx, self.store)
+        return held(harness.state(rx, self.store))
+
+    def test_every_type_it_keeps_is_printed_even_when_it_holds_none(self):
+        state = harness.state(rx, self.store)
+        self.assertEqual(state, {"records": {t: {} for t in RECORD_TYPES}, "days": {"daily_totals": {}},
+                                 "buckets": {t: {} for t in BUCKET_TYPES}, "hrv": {}})
 
     def test_samples_buckets_and_totals_by_the_protocols_names(self):
         self.ingest(hc(heart_rate=[{"uuid": "hr-1701a", "bpm": 61, "time": "2026-12-01T08:00:00Z", "source": WATCH},

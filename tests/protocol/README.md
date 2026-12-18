@@ -1,24 +1,25 @@
 # The Life Dashboard Protocol's checker (#1701)
 
 `check_receiver.py` and `payloads.json` are the Life Dashboard Protocol's conformance checker and its test uploads,
-copied here unchanged from release 1.3.0, so CI never downloads them. `receiver_harness.py` is ours: it starts
+copied here unchanged from release 1.4.0, so CI never downloads them. `receiver_harness.py` is ours: it starts
 `watch/receiver.py` as the checker asks and prints what it kept. `tests/test_receiver_protocol.py` runs the checker on
 every MUST case of status and storage, in the tests job of `.github/workflows/check.yml`.
 
 | File | SHA-256 |
 |---|---|
-| `check_receiver.py` | `978e33e0678c838d56e6141228ecf9edb96fe8ce6db37e9bb0c5274a01fe095f` |
-| `payloads.json` | `260597414a214170ddde4e4b44b23bcf678642f543e7aa8a31e975e6e27edb1c` |
+| `check_receiver.py` | `4fb86a181b5b3b1f9eee3f2447d2ce504bfac19ef223c212db8f52a41197b258` |
+| `payloads.json` | `b0e07a1258244a28fa11abd1dcf0a5e27248946b2e3abef2d8a29de2c8a4a58e` |
 
 | | |
 |---|---|
-| Source | [the Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol), tag `1.3.0` (commit `9d8a503b61b2b870609cd5802eb8f4aa367a7198`) |
+| Source | [the Life Dashboard Protocol](https://github.com/owen282000/life-dashboard-protocol), tag `1.4.0` (commit `c9f6e35131da99b321c93a56a3a5264b347b27b3`) |
 | Upstream paths | `vectors/check_receiver.py`, `vectors/payloads.json` |
-| Fetched | 2026-12-18, once, by hand |
+| Fetched | 2026-12-18, once, by hand (release 1.3.0 was here first, the same day) |
 | Licence | MIT, © 2026 Owen Vogelaar: [life-dashboard-protocol-LICENSE.txt](life-dashboard-protocol-LICENSE.txt), the repository's `LICENSE` at the tag, which covers `vectors/` |
 
-Check them: `gh api -H "Accept: application/vnd.github.raw" "repos/owen282000/life-dashboard-protocol/contents/vectors/check_receiver.py?ref=1.3.0" | sha256sum`,
-and the same for `vectors/payloads.json`, give the SHA-256 above. The test `Vendored` checks the files here against them.
+Check them: the tag's own `vectors/SHA256SUMS` lists both SHA-256 above, and
+`gh api -H "Accept: application/vnd.github.raw" "repos/owen282000/life-dashboard-protocol/contents/vectors/check_receiver.py?ref=1.4.0" | sha256sum`,
+and the same for `vectors/payloads.json`, give them too. The test `Vendored` checks the files here against them.
 
 The test uploads are the protocol's own, written by its `vectors/generate.py` from the apps' documentation: fictional,
 not captured from a phone.
@@ -35,13 +36,15 @@ python3 -I tests/protocol/check_receiver.py http://127.0.0.1:{port}/ingest --vec
 
 The checker starts the receiver fresh for every case, with `LIFE_DASHBOARD_SECRET` set to the case's secret, posts the
 case's uploads to `/ingest` (the receiver's one upload path), and then compares what `--dump` prints with the case's
-`state`. `--level should` adds the SHOULD cases. It runs with `-I`: it is downloaded code, so no `PYTHONPATH`, no user
+`state`. `--level should` adds the SHOULD cases; the 19 that need the receiver's clock set (`needs_clock`, R41) are
+skipped, as the receiver takes no clock from a header. It runs with `-I`: it is downloaded code, so no `PYTHONPATH`, no user
 site and its own folder not on `sys.path`. It talks to `127.0.0.1` only, and writes only in the temporary folders it
 makes.
 
 ## A new release
 
-Copy both files from the new tag unchanged, put the tag, its commit and both SHA-256 here, and run the test. The pull
+Copy both files from the new tag unchanged, check them against its `vectors/SHA256SUMS`, put the tag, its commit and
+both SHA-256 here, and run the test. The pull
 request's diff shows what changed. Nothing downloads them in CI.
 
 ## What the checker is given
@@ -67,7 +70,9 @@ request's diff shows what changed. Nothing downloads them in CI.
 `--dump` opens slot `1` with the receiver's own `Store` and `catch_up()`: its sealed snapshot, then every upload archived
 since, folded in by the same `ingest`, as the receiver reads them when it starts. Uploads already in the snapshot are
 skipped by their digest, so nothing counts twice, and the dump doesn't depend on the receiver having written its
-snapshot yet. It writes nothing. Its JSON is the protocol's state, by the payload's own field names:
+snapshot yet. It writes nothing. Its JSON is the protocol's state, by the payload's own field names. Every type the
+receiver keeps is printed, `{}` when it holds none of it, since the checker compares the types and fields printed and
+nothing else ("A receiver that keeps less" in the protocol's `vectors/README.md`):
 
 | Table | State |
 |---|---|
@@ -92,8 +97,10 @@ snapshot yet. It writes nothing. Its JSON is the protocol's state, by the payloa
 ## What the receiver doesn't keep, and why
 
 The receiver keeps what Sanguity's pages read, in its own form; every upload is kept whole too, sealed, in the
-profile's `raw/`, its source of truth. So these are in the archived upload only. The checker holds a receiver to each
-part of the state it prints, whole: what is listed here shows as a difference in the cases that send it.
+profile's `raw/`, its source of truth. So these are in the archived upload only. The protocol lets a receiver leave out
+record types and fields it has no use for (R4, clarified in 1.4.0), and the checker compares only the types and fields
+the dump prints; so none of these is printed, and none is made up. (Release 1.3.0's checker compared `records`, `days`
+and `buckets` whole, so it counted each of these as a difference.)
 
 - Each reading's time as sent: kept as its instant to the second, so fractions of a second and the offset aren't kept.
 - Sleep: each stage's `start_time` and `end_time`, and on an iPhone its `uuid` and `source`. The `sleep` table keeps the
