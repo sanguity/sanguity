@@ -67,8 +67,12 @@ def _put(out, typ, key, fields):
 def state(rx, store):
     """What a slot's database holds of the protocol's records, days and buckets, by the protocol's names and in its
     shape (README). Only what's kept: a field the receiver doesn't keep isn't made up. hrv: how the receiver reads each
-    heart rate variability record and bucket, by which phone sent it."""
-    db, records, days, buckets, hrv = store.db, {}, {}, {}, {}
+    heart rate variability record and bucket, by which phone sent it. Every type it keeps is printed, {} when it holds
+    none of it: the checker compares the types and fields printed (README)."""
+    db, hrv = store.db, {}
+    records = {t: {} for t in (*rx.SAMPLE_TYPES, "sleep", "exercise", "blood_glucose", *rx.cycle.HC)}
+    days = {"daily_totals": {}}
+    buckets = {t: {} for t in (*rx.SAMPLE_TYPES, "steps", "distance", "active_calories", "total_calories")}
     for typ, uuid, t, v, v2, src, app in db.execute(
             "SELECT type, uuid, t, v, v2, src, app FROM samples ORDER BY type, uuid"):
         if typ in rx.SAMPLE_TYPES and not uuid.startswith(typ + "@"):   # (one sent without a uuid: not the protocol's)
