@@ -611,6 +611,20 @@ class OwnSections(unittest.TestCase):
         self.assertEqual(len([t for t in under["CURRENT MEDICATIONS"] if t.startswith("Fictional medication ")]), 32, "every medication kept")
         for h in ("PETS AT HOME", "RELIGIOUS WISHES"):
             self.assertTrue([t for t in under[h] if t.startswith("and ")], (h, under[h]))
+        # (review M4) past their floor: one's own at none (heading and "and 4 more" each), then the others as before
+        # #1697, the longest first, in the smallest type
+        card = ecard.check({"order": ["alerts", "custom-1", "custom-2", "medications", "conditions"], "sections": {
+            "alerts": {"lines": ["DNR"]}, "custom-1": {"heading": "Pets at home", "lines": long(4, "Pet note")},
+            "custom-2": {"heading": "Religious wishes", "lines": long(4, "Wish")}, "medications": {"lines": long(40, "Fictional medication")},
+            "conditions": {"lines": long(30, "Fictional condition")}}})
+        drawn = Rules._drawn(emergency.render_pdf(emergency.view(card, "Robin"), "letter", "wallet"))
+        texts = [r[5] for r in drawn]
+        for h in ("PETS AT HOME", "RELIGIOUS WISHES"):
+            self.assertEqual(texts[texts.index(h) + 1], "and 4 more: see the full-page card", h)
+        self.assertEqual([len([t for t in texts if t.startswith(f"Fictional {w} ")]) for w in ("medication", "condition")], [28, 28],
+                         "then the longest first: 40 and 30 lines, 28 of each shown")
+        self.assertIn("and 12 more: see the full-page card", texts)
+        self.assertEqual(sorted({r[3] for r in drawn if r[5].startswith("Fictional ")}), [5.5])
 
     def test_the_wallet_card_cuts_ones_own_before_its_type_gets_smaller(self):   # Owner question 1 (b), review I1
         """35 medications fit the Letter wallet card in its largest type (8 pt); a 2-line "Pets at home" after them made
@@ -660,6 +674,10 @@ class OwnSections(unittest.TestCase):
         for k in range(5):
             self.assertIn(f"Fictional medication {k} 5 mg", got["lines"], "every medication kept")
         self.assertEqual([(x["id"], x["left"], x["of"]) for x in got["cut"]], [("custom-1", 5, 6)])
+        # (review M4) a sixth medication: one's own at its first line isn't room enough, then the medications are cut
+        sections["medications"]["lines"].append("Fictional medication 5 5 mg")
+        got = ec_canvas(emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": sections}), "Robin (fictional)"))
+        self.assertEqual([(x["id"], x["left"], x["of"]) for x in got["cut"]], [("custom-1", 5, 6), ("medications", 2, 6)])
         sections["custom-1"]["lock"] = False
         got = ec_canvas(emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": sections}), "Robin (fictional)"))
         self.assertFalse([t for t in got["lines"] if t.startswith("Pet note") or t == "PETS AT HOME"], "not ticked: not on the image")
