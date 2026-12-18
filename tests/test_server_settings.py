@@ -658,6 +658,7 @@ class SharingPort(unittest.TestCase):
                         "answer on this port; the sign-in page, Settings and the rest of the app don't."))
         self.assertEqual(ss.where("SHARING_PORT"), "Settings → Install → General → Sharing port")
         self.assertEqual(ss.RISKY["Sharing port"], "SHARING_PORT")
+        self.assertIsNone(self.state_sharing())
 
     def test_b_the_port_whole_and_in_bounds_or_off(self):
         for v in (1023, 65536, 0, -1, 8444.5, "84 44", "port", True):
@@ -668,6 +669,85 @@ class SharingPort(unittest.TestCase):
         self.assertEqual(ss.next_values()["SHARING_PORT"], 8444)
         self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}).status_code, 200)
         self.assertNotIn("SHARING_PORT", ss.next_values(), "empty: off, its default")
+
+    def test_b2_not_the_apps_port_nor_https(self):
+        a = self.ADDRESS
+        self.refused({"SHARING_PORT": 8000, "SHARING_ADDRESS": a}, "The sharing port can't be 8000: the app itself listens there")
+        with mock.patch.dict(os.environ, {"PORT": "8090"}):
+            self.refused({"SHARING_PORT": 8090, "SHARING_ADDRESS": a}, "can't be 8090: the app itself listens there")
+        self.refused({"SHARING_PORT": 8443, "SHARING_ADDRESS": a}, "built-in HTTPS's port can't both be 8443")   # (HTTPS_PORT's default)
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": a}).status_code, 200)
+        self.refused({"HTTPS_PORT": 8444}, "can't both be 8444")   # (touched from the other side)
+        self.assertEqual(self.put({"HTTPS_PORT": 9443}).status_code, 200)
+
+    def test_c2_the_port_needs_its_address_on_the_page_and_the_command_line(self):
+        self.refused({"SHARING_PORT": 8444}, "The sharing port needs a sharing address")
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.refused({"SHARING_ADDRESS": None}, "needs a sharing address")   # (the port is still set)
+        self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}).status_code, 200)
+        with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "SHARING_PORT", "8444"])
+        self.assertIn("Not saved: The sharing port needs a sharing address", str(stop.exception.code))
+        with contextlib.redirect_stdout(io.StringIO()):
+            manage.run(["config", "set", "SHARING_ADDRESS", self.ADDRESS])
+            manage.run(["config", "set", "SHARING_PORT", "8444"])
+        self.assertEqual({k: ss.next_values().get(k) for k in ("SHARING_PORT", "SHARING_ADDRESS")},
+                         {"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS})
+
+    def test_d_built_in_certificate(self):
+        self.refused({"SHARING_TLS": "builtin"}, "The sharing port's Built-in certificate is built-in HTTPS's own")
+        cert, key = make_certificate("share", names=("share.example.test",))
+        self.assertEqual(self.put({"HTTPS_CERT": cert, "HTTPS_KEY": key}).status_code, 200)
+        self.assertEqual(self.put({"SHARING_TLS": "builtin"}).status_code, 200)
+        self.assertIsNone(self.state_sharing(), "port off: nothing to say")
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertIsNone(self.state_sharing(), "the certificate names the address's host")
+        self.refused({"HTTPS_CERT": None, "HTTPS_KEY": None}, "Built-in certificate is built-in HTTPS's own")
+        other = make_certificate("other", names=("health.example.test",))
+        self.assertEqual(self.put({"HTTPS_CERT": other[0], "HTTPS_KEY": other[1]}).status_code, 200)
+        self.assertEqual(self.state_sharing(), {"warn": "The built-in certificate is for health.example.test, not share.example.test: "
+                                                         "browsers will warn on the sharing address until it names share.example.test."})
+        wild = make_certificate("wild", names=("*.example.test",))
+        self.assertEqual(self.put({"HTTPS_CERT": wild[0], "HTTPS_KEY": wild[1]}).status_code, 200)
+        self.assertIsNone(self.state_sharing(), "a wildcard covers one label")
+        self.assertFalse(ss.names_cover(["*.example.test"], "a.share.example.test"))
+        self.assertFalse(ss.names_cover(["*.example.test"], "example.test"))
+        self.assertTrue(ss.names_cover(["192.168.1.20"], "192.168.1.20"))
+        self.assertTrue(ss.names_cover(["Share.Example.Test."], "share.example.test"))
+
+    def test_f_asked_first_and_off_not_asked(self):
+        r = self.put({"SHARING_PORT": 8444}, confirm=None)
+        self.assertEqual(r.status_code, 400, "a combination it won't take is refused before the question")
+        r = self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}, confirm=None)
+        self.assertEqual(r.status_code, 409, r.text)
+        said = r.json()["detail"]["confirm"]["message"]
+        self.assertIn("After the restart the sharing port answers anyone who can reach it, for share links and calendar feeds "
+                      "marked for the internet and nothing else.", said)
+        self.assertIn("python -m server.manage config reset SHARING_PORT", said)
+        self.assertEqual(ss.next_values(), {})
+        self.assertEqual(self.put({"SHARING_PORT": 8444, "SHARING_ADDRESS": self.ADDRESS}).status_code, 200)
+        self.assertEqual(self.put({"SHARING_PORT": None, "SHARING_ADDRESS": None}, confirm=None).status_code, 200, "turning it off isn't asked")
+
+    def test_g_from_the_environment_never_refused_never_widened(self):
+        said = []
+        with mock.patch.dict(os.environ, {"SHARING_PORT": "80", "SHARING_ADDRESS": "https://Share.Example.Test",
+                                          "SHARING_TRUSTED_PROXIES": "*"}):
+            os.unlink(ss.path())
+            ss.forget()
+            ss.start(say=said.append)
+        self.assertEqual(ss.lookup("SHARING_PORT"), ("default", ""), "never 1024: a port isn't a limit")
+        self.assertEqual(ss.lookup("SHARING_ADDRESS"), ("file", "https://share.example.test"))
+        self.assertEqual(ss.lookup("SHARING_TRUSTED_PROXIES"), ("default", ""))
+        t = ss.taken()
+        self.assertEqual(t["names"], ["SHARING_ADDRESS"])
+        self.assertEqual(t["adjusted"]["SHARING_PORT"], "not taken: '80' isn't a value it takes, so it's empty (its default)")
+        with mock.patch.dict(os.environ, {"SHARING_PORT": "8444"}):   # alone: taken, and the card says what's missing
+            os.unlink(ss.path())
+            ss.forget()
+            ss.start(say=QUIET)
+        self.assertEqual(ss.lookup("SHARING_PORT"), ("file", 8444))
+        self.assertEqual(self.state_sharing(), {"warn": "The sharing port is set without a sharing address: give the address "
+                                                         "people will open links at, or empty the port."})
 
     def test_c_the_address(self):
         took = {"https://share.example.test": "https://share.example.test", " HTTPS://Share.Example.Test/ ": "https://share.example.test",

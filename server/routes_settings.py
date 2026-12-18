@@ -581,6 +581,14 @@ def _https_check(values):
             raise HTTPException(400, f"Not saved: {e}")
 
 
+def _sharing_check(values):
+    """(#1339) The sharing port's rules between settings (server_settings.sharing_check), before the question."""
+    try:
+        server_settings.sharing_check(_next_with(values), values)
+    except server_settings.Refused as e:
+        raise HTTPException(400, str(e))
+
+
 def _risky_guard(values, typed):
     """(#1159) A change to the URL base, built-in HTTPS or the outbound proxy can cut people off: asked first, as
     trusting everyone is (_confirmed's 409). Tried at the next start and kept once healthy; manage.py config reset puts
@@ -612,10 +620,17 @@ def _https_state():
         return {"problem": str(e)}
 
 
+def _sharing_state():
+    """(#1339) What the sharing port's settings for the next start leave to put right: {"warn"}, or None."""
+    warn = server_settings.sharing_warning(server_settings.next_values())
+    return {"warn": warn} if warn else None
+
+
 def _restart_state():
     from . import outside
     st = server_settings.state()
     st["https"] = _https_state()
+    st["sharing"] = _sharing_state()
     nxt = server_settings.next_values().get("OUTBOUND_PROXY", "")   # (#1159) its password: write-only, or the environment's
     st["proxy_password"] = {"source": outside.proxy_password_source(address=nxt),
                             "env": config.managed_by(outside.PROXY_PASSWORD_ENV) or outside.PROXY_PASSWORD_ENV,
@@ -660,6 +675,7 @@ def restart_values(body: RestartValues, request: Request, s=Depends(admin), db=D
         if name == "FORWARDED_ALLOW_IPS":
             _proxies_guard(request, v, body.confirm)
     _https_check(body.values)
+    _sharing_check(body.values)
     _risky_guard(body.values, body.confirm)
     fresh(request, s, "change a server setting")
     if "OUTBOUND_PROXY" in body.values:
