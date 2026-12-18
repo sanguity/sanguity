@@ -54,6 +54,7 @@ TOO_MANY_ATTRIBUTES = ("{rel} holds more than {n:,} attributes, far more than a 
 TOO_DEEP = "{rel} nests its parts more than {n} deep, far more than a bank or card statement does, so it was not read."
 NOT_WELL_FORMED = "{rel} isn't well-formed XML ({e}). It may be cut short or damaged; try downloading it again."
 ERROR_MOST = 200   # characters of the XML parser's own words kept in NOT_WELL_FORMED (an entity's name is the file's)
+UNREADABLE = "the encoding it names can't be read"   # NOT_WELL_FORMED's words for one expat can't read (review M2)
 
 _TAG = re.compile(r"[A-Za-z][A-Za-z0-9._]{0,31}")
 _ENTITY = re.compile(r"&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|amp|lt|gt|quot|apos);")
@@ -63,6 +64,10 @@ _NAMED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
 
 class TooMany(Exception):
     """More rows than the upload has room for: payments_ofx says so in words, with the upload's limit."""
+
+
+class _TooDeep(ValueError):
+    """TOO_DEEP's refusal, told apart in read_xml from the ValueError expat raises for an encoding it can't read."""
 
 
 def kind(rel, head):
@@ -119,7 +124,7 @@ class _Collector:
         if tag in self.open:   # opened again while open (an end tag left out): the open one ends first
             self.end(tag)
         if len(self.open) >= MAX_DEPTH:
-            raise ValueError(TOO_DEEP.format(rel=self.rel, n=MAX_DEPTH))
+            raise _TooDeep(TOO_DEEP.format(rel=self.rel, n=MAX_DEPTH))
         self.open.append(tag)
         self.deepest = max(self.deepest, len(self.open))
         if tag in STATEMENTS:
@@ -205,7 +210,7 @@ class _Target:
     def start(self, tag, attrib):
         self.depth += 1
         if self.depth > MAX_DEPTH:
-            raise ValueError(TOO_DEEP.format(rel=self.rel, n=MAX_DEPTH))
+            raise _TooDeep(TOO_DEEP.format(rel=self.rel, n=MAX_DEPTH))
         self.text, self.n = [], 0
         name = self._name(tag)
         if name in AGGREGATES:
@@ -232,7 +237,8 @@ class _Target:
 
 def read_xml(rel, raw, room):
     """An OFX 2 (XML) document read by ElementTree's parser into _Target, fed PIECE bytes at a time; one that isn't
-    well-formed (an undefined entity, a file cut short) refused in words."""
+    well-formed (an undefined entity, a file cut short), or whose declared encoding expat can't read (a LookupError, a
+    UnicodeError or "multi-byte encodings are not supported"), refused in words."""
     c = _Collector(rel, room)
     p = ET.XMLParser(target=_Target(c, rel))
     try:
@@ -241,6 +247,10 @@ def read_xml(rel, raw, room):
         p.close()
     except ET.ParseError as e:
         raise ValueError(NOT_WELL_FORMED.format(rel=rel, e=str(e)[:ERROR_MOST])) from None
+    except _TooDeep:
+        raise
+    except (LookupError, UnicodeError, ValueError):
+        raise ValueError(NOT_WELL_FORMED.format(rel=rel, e=UNREADABLE)) from None
     return c.finish()
 
 

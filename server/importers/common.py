@@ -433,15 +433,21 @@ class _Root(Exception):
     """refuse_xml_decls' stop: the root element was reached, and nothing is declared after it."""
 
 
+class _Declared(Exception):
+    """refuse_xml_decls' refusal, told apart from the ValueError expat raises for an encoding it can't read."""
+
+
 def refuse_xml_decls(raw, said):
     """ValueError(said) when the XML document in raw declares a DOCTYPE or an entity (#1535, #1164), found by expat
     itself as ElementTree's parser will read the document: in its own encoding (UTF-16 with or without a byte-order
     mark too), and in the prolog alone, so it stops at the root element. A document it can't read is the caller's
-    parser's to say so. C-CDA's reader and OFX 2's use it."""
+    parser's to say so: one not well-formed, and one whose declared encoding expat can't read (unknown, not a text
+    encoding, multi-byte, a codec that fails), which stops it at the XML declaration, before anything is declared, and
+    the caller's parser there just the same (#1164 review M2). C-CDA's reader and OFX 2's use it."""
     from xml.parsers import expat
 
     def declared(*_):
-        raise ValueError(said)
+        raise _Declared
 
     def root(*_):
         raise _Root
@@ -451,7 +457,9 @@ def refuse_xml_decls(raw, said):
     p.StartElementHandler = root
     try:
         p.Parse(raw, True)
-    except (_Root, expat.ExpatError):
+    except _Declared:
+        raise ValueError(said) from None
+    except (_Root, expat.ExpatError, LookupError, UnicodeError, ValueError):
         pass
 
 

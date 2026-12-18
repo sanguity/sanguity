@@ -421,6 +421,18 @@ class Common(unittest.TestCase):
                     b"\x00\x01 not XML", b"<x/><!DOCTYPE after>"):
             self.assertIsNone(common.refuse_xml_decls(raw, said), raw)
 
+    def test_refuse_xml_decls_leaves_an_encoding_it_cant_read_to_the_reader(self):   # #1164 review M2
+        """An encoding expat can't read (unknown, not a text encoding, multi-byte, a codec that fails) stops it at the
+        XML declaration, before anything is declared, and the reader's own parser just the same: that parser says so,
+        and nothing escapes this check but its own refusal."""
+        import xml.etree.ElementTree as ET
+        for enc in ("x-nonexistent", "rot13", "UTF-7", "shift_jis", "idna", "punycode"):
+            raw = f'<?xml version="1.0" encoding="{enc}"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;\x80</x>'.encode("latin-1")
+            with self.subTest(enc=enc):
+                self.assertIsNone(common.refuse_xml_decls(raw, "refused (fictional)"))
+                with self.assertRaises((LookupError, UnicodeError, ValueError)):
+                    ET.XMLParser().feed(raw)
+
     def test_units(self):
         self.assertEqual(common.unit_norm("x10E3/uL"), common.unit_norm("10*3/µL"))
         self.assertEqual(common.unit_for("Sodium, Blood", "mEq/L"), common.unit_for("Sodium, Blood", "mmol/L"))
