@@ -10636,6 +10636,91 @@ def chart_wheel_scroll_check(check, browser, base, cookies):
     return errs
 
 
+def turn_settle_1948_check(check, browser, base, cookies):
+    """(#1948) A phone turned keeps the Timeline row that has focus in sight once the rows above it have taken their
+    heights. The list's rows are drawn with content-visibility (app.css .tl-row): a row not near the window is laid out
+    at an estimate (--tl-row-h) till it comes near, a frame or more after keepFocus has put the row with focus back
+    (store.js keepSight). With the demo's records that showed only for some rows (one more event near the list's top,
+    #1673, made the #738 check's row one of them: put back at y 202, then left at 34, under the top bar, as 190 px above
+    it settled), so here each row's estimate is made far from its height, 12em and 1em, and the rows above change
+    height after the turn whatever the records: a row far down the list given focus at 900×412, the window turned to
+    412×900 (and back), and 1.5 s and 2.5 s later it's wholly in sight, and where it was before the turn if it fits
+    there. And what keeps it there yields to a scroll: the page wheeled 300 px, or scrolled up 300 px by a script, 0.3 s
+    after the turn stays where that left it. Returns script errors."""
+    errs = []
+    ctx = browser.new_context(viewport={"width": 900, "height": 412}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    # the row with focus: its words, wholly in sight (in sight, if it's taller than the room), its top and height, the
+    # room's top and foot, and how many of the ten rows above it are drawn at a height other than the estimate (their own)
+    SEEN = r"""est => { const a = document.activeElement; if (!a || !a.matches('.tl-row')) return [a && a.id || 'the page'];
+      const r = a.getBoundingClientRect(), p = getComputedStyle(document.documentElement), t = parseFloat(p.scrollPaddingTop), b = innerHeight - parseFloat(p.scrollPaddingBottom);
+      const rows = [...document.querySelectorAll('#list .tl-row')], i = rows.indexOf(a), em = parseFloat(getComputedStyle(a).fontSize) * parseFloat(est);
+      const own = rows.slice(Math.max(0, i - 10), i).filter(x => Math.abs(x.getBoundingClientRect().height - em) > 4).length;
+      return [a.textContent.trim().slice(0, 30), r.height > b - t ? inSight(a) : inSight(a, true), Math.round(r.top), Math.round(r.height), Math.round(t), Math.round(b), own]; }"""
+    ESTIMATE = "h => { const s = new CSSStyleSheet(); s.replaceSync(`.tl-row{--tl-row-h:${h}}`); document.adoptedStyleSheets = [s]; }"
+    ROW = "() => (r => r[Math.min(60, r.length - 1)])(document.querySelectorAll('#list .tl-row')).focus()"
+    far, yields, n = {}, {}, 0
+
+    def turned(a, est):
+        """The list drawn anew at size a with every row's estimate est, a row far down it given focus from the keyboard."""
+        page.set_viewport_size({"width": a[0], "height": a[1]})
+        page.wait_for_timeout(400)
+        js(ESTIMATE, est)
+        js("() => { switchTab('timeline', 'timeline'); renderAll(); scrollTo(0, 0); }")
+        page.wait_for_timeout(500)
+        page.keyboard.press("Tab")   # (from the keyboard, as a person would get there)
+        js(ROW)
+        page.wait_for_timeout(300)
+        return js(SEEN, est)
+
+    try:
+        page.goto(base + "/?profile=1#timeline")
+        page.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelectorAll('#list .tl-row').length > 60", timeout=20000)
+        js("applyPreset('all')")
+        for est in ("12em", "1em"):
+            for a, b in (((900, 412), (412, 900)), ((412, 900), (900, 412))):
+                before = turned(a, est)
+                page.set_viewport_size({"width": b[0], "height": b[1]})
+                page.wait_for_timeout(1500)
+                after = js(SEEN, est)
+                page.wait_for_timeout(1000)
+                later = js(SEEN, est)
+                n += 1
+                fits = len(after) > 6 and after[4] <= before[2] and before[2] + after[3] <= after[5]   # (where it was, at the new size)
+                if (before[:2] != [after[0], True] or after[1:2] != [True] or later[:3] != after[:3] or after[6] < 3
+                        or (fits and abs(after[2] - before[2]) > 1)):
+                    far[f"estimate {est}, {a[0]}×{a[1]} to {b[0]}×{b[1]}"] = [before, after, later]
+        # a scroll 0.3 s after the turn, the person's (the wheel) or the page's own (a script), isn't undone
+        for how, go in (("the wheel", lambda: page.mouse.wheel(0, 300)), ("a script", lambda: js("scrollBy(0, -300)"))):
+            turned((900, 412), "12em")
+            page.set_viewport_size({"width": 412, "height": 900})
+            page.mouse.move(200, 450)
+            page.wait_for_timeout(300)
+            y0 = js("scrollY")
+            go()
+            try:
+                page.wait_for_function("y => Math.abs(scrollY - y) > 1", arg=y0, timeout=3000)
+            except Exception:
+                pass
+            page.wait_for_timeout(300)
+            y1 = js("scrollY")
+            page.wait_for_timeout(1500)
+            y2 = js("scrollY")
+            if not (abs(y1 - y0) >= 200 and abs(y2 - y1) < 1):
+                yields[how] = [y0, y1, y2]
+    finally:
+        ctx.close()
+    check("#1948: a phone turned, 900×412 to 412×900 and back, keeps the Timeline row that has focus wholly in sight, where it was if it fits "
+          "there, once the rows above it have taken their heights (each row's estimate 12em, then 1em, so they change; it was put back at y 202 "
+          "and left at 34, under the top bar), 1.5 s and 2.5 s after the turn", n == 4 and not far, far or n)
+    check("…and what keeps it there yields to a scroll 0.3 s after the turn, the person's (the wheel, 300 px) or the page's own (a script, "
+          "300 px up): the page stays where that left it (#1948)", not yields, yields)
+    return errs
+
+
 def med_longname_check(check, browser, base, cookies):
     """(#1743) A medication named with 200 letters and no space (the form's longest name) at 375 and 412 px: the Medications
     page doesn't scroll sideways, and its Add a medication is the element at its centre (not covered by the Today list).
@@ -20857,6 +20942,9 @@ def main():
             settle(300)
             check("…and a phone turned, 412×900 to 900×412 and back, keeps what has focus in sight, wholly where it fits: a Timeline row far down the list, "
                   "a chart on Labs, a button on the Overview (#738: left out of sight, a row about 10,000 px away)", not turn738, turn738)
+            # ---- #1948: and once the rows above it have taken their heights, a scroll after it not undone (turn_settle_1948_check)
+            errs1948 = turn_settle_1948_check(check, browser, base, page.context.cookies())
+            check("…no script errors turning the Timeline with focus on a row (#1948)", not errs1948, errs1948)
             # #300: the heatmap on the kit. Each row's count of results outside their range, at its end, is its ▲s and ▼s
             # and the table's; a panel with one row is in Other; the ⓘ says the columns are draw days, not even time (#1316:
             # those words moved from the hint to its ⓘ with #1298, the hint under the heading its finding's sentence)
