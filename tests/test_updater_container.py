@@ -422,33 +422,36 @@ class Commands(unittest.TestCase):
                                                 "/srv/s/.env"])
         self.assertEqual(u.compose_args(inst, ["/tmp/c.yaml"])[5:8], ["-f", "/tmp/c.yaml", "--env-file"])
 
-    def whole_run(self):
-        """A whole run to 9.0.1 (u.main run), the app answering as it does (backup.json, started.json): (site, the
-        argv it ran, what it printed, its exit code)."""
+    def whole_run(self, change=None, argv=None):
+        """A whole run to 9.0.1 (u.main run), the app answering as it does (backup.json, started.json), change(site)
+        made first: (site, the argv it ran, what it printed, its exit code)."""
         u = self.u
         site = Site(self, u)
         site.status("preparing", stage="Starting the update")
         site.request()
         site.whole()
+        if change:
+            change(site)
         scratch = temp(self)
-        # weakened: the runner's /tmp at a temp folder, and the 2-second poll made short
-        for patch in (mock.patch.object(u, "SCRATCH", scratch), mock.patch.object(u, "POLL", 0.01)):
+        # weakened: the runner's /tmp at a temp folder, the 2-second poll and the 2-minute wait made short, and the
+        # record's owner this process's (the tests don't run as root)
+        for patch in (mock.patch.object(u, "SCRATCH", scratch), mock.patch.object(u, "POLL", 0.01),
+                      mock.patch.object(u, "STARTED_WAIT", 0.3), mock.patch.object(u, "RECORD_OWNER", os.getuid())):
             patch.start()
             self.addCleanup(patch.stop)
-        code, out = said(u.main, ["run", RUN, "--updater", CID])
+        code, out = said(u.main, list(argv or ("run", RUN, "--updater", CID)))
         return site, site.fake.calls(), out, code
 
-    def test_the_success_path_runs_exactly(self):
-        u = self.u
-        site, calls, out, code = self.whole_run()
-        d = site.d
+    def argvs(self, site):
+        """(base, the app's ps and inspect, the forward run's argv through up)."""
+        u, d = self.u, site.d
         base = ["compose", "-p", "sanguity", "--project-directory", d, "-f", d + "/compose.yaml", "--env-file", d + "/.env"]
         cand = [*base[:5], "-f", os.path.join(u.SCRATCH, f"candidate-{RUN[:8]}.yaml"), *base[7:]]
         app = [["ps", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
                 "label=com.docker.compose.service=app", "--filter", "status=running", "--format", "{{.ID}}"],
                ["inspect", "--type", "container", "--format", u.APP_FORMAT, APP_CID]]
         new = ["create", "--network", "none", "--label", "org.sanguity.updater.run=" + RUN]
-        self.assertEqual(calls, [
+        return base, app, [
             ["inspect", "--type", "container", "--format", u.SELF_FORMAT, CID], *app,
             ["image", "inspect", "--format", u.IMAGE_FORMAT, IMG_APP],
             ["pull", IMAGE + "@" + A], ["tag", IMAGE + "@" + A, IMAGE + ":9.0.1"],
@@ -467,12 +470,87 @@ class Commands(unittest.TestCase):
             ["image", "inspect", "--format", "{{.Id}}", IMAGE + "-updater:9.0.1"],
             [*cand, "config", "--services"],
             [*base, "stop", "app", "web", "receiver"],
-            [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "--no-build", "setup", "app", "web", "receiver"],
+            [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "--no-build", "setup", "app", "web", "receiver"]]
+
+    def test_the_success_path_runs_exactly(self):
+        site, calls, out, code = self.whole_run()
+        base, app, forward = self.argvs(site)
+        self.assertEqual(calls, [
+            *forward,
             [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
             [*base, "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"]])
         self.assertEqual((code, site.read("status.json")["state"]), (0, "done"))
         self.assertIn("updater run 0f0e0d0c: done\n", out)
         self.assertNotIn("Traceback", out)
+
+    def back_argvs(self, base, app):
+        """(R2, R8) The rollback after up, exactly: the new app's tail, the stop, the restore, the old files, up, the
+        checks."""
+        return [
+            ["ps", "-a", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
+             "label=com.docker.compose.service=app", "--filter", "label=com.docker.compose.oneoff=False"],
+            ["logs", "--tail", "20", NEW_APP_CID],
+            [*base, "stop", "app", "web", "receiver"],
+            [*base, "run", "--rm", "--no-deps", "-T", "app", "python", "-m", "server.manage", "restore", "--rollback",
+             "/backups/sanguity-backup-20261218-120000.tar.gz", "--yes"],
+            [*base, "config", "--services"],
+            [*base, "up", "-d", "--wait", "--wait-timeout", "1200", "--pull", "never", "--no-build", "setup", "app", "web", "receiver"],
+            [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app]
+
+    def test_the_rollback_runs_exactly(self):
+        def change(site):
+            site.back()
+            site.up_fails()
+            site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
+        site, calls, out, code = self.whole_run(change)
+        base, app, forward = self.argvs(site)
+        self.assertEqual(calls, [*forward, *self.back_argvs(base, app)])
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
+
+    def test_recovery_runs_exactly(self):
+        u = self.u
+        health = [["ps", "-q", "--no-trunc", "--filter", "label=com.docker.compose.project=sanguity", "--filter",
+                   f"label=com.docker.compose.service={n}", "--filter", "status=running", "--filter", "health=healthy"]
+                  for n in ("app", "web", "receiver")]
+        me = ["inspect", "--type", "container", "--format", u.SELF_FORMAT, CID]
+
+        def interrupted(site, healthy):
+            for n in site.files():
+                shutil.copy2(os.path.join(site.d, n), os.path.join(site.d, n + ".before-update-9.0.0"))
+            site.status("applying", stage="Starting Sanguity 9.0.1")
+            put(os.path.join(site.mbox, "runner.json"), json.dumps(
+                {"protocol": 1, "id": RUN, "from": "9.0.0", "to": "9.0.1", "backup": BACKUP_FILE, "schema": 74,
+                 "replaced": True, "old_app": IMG_APP, "new_app": IMG_APP_NEW, "services": ["setup", "app", "web", "receiver"],
+                 "copied": True, "edited": True, "up_started": True, "rolling_back": False, "ended": False,
+                 "recoveries": 0, "at": int(time.time())}))
+            for argv, c in zip(health, "abc"):
+                if healthy or c != "a":
+                    site.fake.on(" ".join(argv), out=c * 64 + "\n")
+            site.fake.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}",
+                         out=json.dumps({"image": IMG_APP_NEW, "name": IMAGE + ":9.0.1"}))
+            put(os.path.join(site.mbox, "started.json"), json.dumps(
+                {"protocol": 1, "id": RUN, "version": "9.0.1", "schema": 74, "at": int(time.time())}))
+
+        recover = ("run", RUN, "--updater", CID, "--recover")
+        site, calls, out, code = self.whole_run(lambda site: interrupted(site, True), recover)
+        base, app, _ = self.argvs(site)
+        self.assertEqual(calls, [me, *health, [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
+                                 [*base, "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"]])
+        self.assertEqual((code, site.read("status.json")["state"]), (0, "done"))
+
+        def unhealthy(site):
+            interrupted(site, False)
+            site.back(recovery=True)
+            site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
+
+        # weakened: the 5-minute health wait and its 10-second step made short
+        with mock.patch.object(u, "HEALTH_WAIT", 0.3), mock.patch.object(u, "HEALTH_EVERY", 0.05):
+            site, calls, out, code = self.whole_run(unhealthy, recover)
+        base, app, _ = self.argvs(site)
+        asked = [a for a in calls[1:] if a == health[0]]
+        self.assertGreaterEqual(len(asked), 3, "asked again until HEALTH_WAIT")
+        self.assertEqual(calls, [me, *asked, *self.back_argvs(base, app)])
+        self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
 
     def test_every_command_is_on_the_list(self):
         """Each strict Fake checks its own calls at its test's end; this one checks every call seen so far in this
