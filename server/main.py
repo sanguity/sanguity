@@ -2454,6 +2454,7 @@ app.include_router(__import__("server.routes_notify", fromlist=["router"]).route
 app.include_router(__import__("server.routes_insurance", fromlist=["router"]).router)  # insurance cards (#1137)
 app.include_router(__import__("server.routes_followups", fromlist=["router"]).router)   # follow-ups from a visit (#1138)
 app.include_router(__import__("server.routes_requests", fromlist=["router"]).router)    # records requests (#1133)
+app.include_router(__import__("server.routes_appeals", fromlist=["router"]).router)     # appeals of claims (#1673)
 app.include_router(__import__("server.routes_latest", fromlist=["router"]).router)      # what's new on Labs → Latest (#1259)
 app.include_router(__import__("server.routes_news", fromlist=["router"]).router)        # what's new since the last import (#1670)
 app.include_router(__import__("server.routes_diagnostic", fromlist=["router"]).router)  # the diagnostic report (#1118)
