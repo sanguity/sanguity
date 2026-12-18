@@ -29,18 +29,23 @@ refund is counted as a negative payment.
 parse returns the reading of each file read by its amounts with both signs in "signs": {file: {"out": "negative" or
 "positive", "payments": n, "refunds": n, "chosen": bool}}, which the review shows with a way to flip it.
 
-Source keys: "payments-csv:h:" + a hash of the date, payee, amount, paid with and memo, with ":2", ":3"... for a second
-and third row the same in one file (two copays on one day are two payments). The same file uploaded again, or an
-export overlapping an earlier one, adds only the payments not here yet.
+Text (#1956): a run of 9 or more digits in a payee or memo, and of 5 or more in what it was paid with, is kept as "…"
+and its last four (_payments.masked, masked_account), and each text is cleaned (_payments.clean: no control or
+direction characters, one space between words, capped).
+
+Source keys: "payments-csv:h:" + a hash of the date, payee, amount, paid with and memo (long numbers masked, the text
+otherwise as written), with ":2", ":3"... for a second and third row the same in the upload (two copays on one day are
+two payments). The same file uploaded again, or an export overlapping an earlier one, adds only the payments not here
+yet. A row whose masking changed its text also carries "before", the key it had until 0.4.0, so a file saved by an
+earlier release is still found as here; preview.trim drops it, and it is never saved.
 """
-import collections
 import csv
 import io
 import re
 
 from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
-from ._claims import hkey
+from . import _payments as pay
 from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
 from .common import MAX_MONEY, too_much_money
 
@@ -225,7 +230,9 @@ def parse(files, mapping=None, money_out=None):
     for e in errors:
         warn.add(f"Not read: {e}")
 
-    payments, seen, signs = [], collections.Counter(), {}
+    # (#1956) keys from the text as kept, long numbers masked; olds: the key the 0.3 reader gave the row (from the text as
+    # read), kept as "before" where it differs, so a file uploaded before is still found as here (preview.find)
+    payments, keys, olds, signs = [], pay.Keys(NAME), pay.Keys(NAME), {}
     for rel, rows, cols in found:
         get = lambda cells, f: cells[cols[f]].strip() if f in cols and cols[f] < len(cells) else ""   # noqa: E731
         amounts = [get(c, "amount") for _, c in rows]
@@ -271,7 +278,7 @@ def parse(files, mapping=None, money_out=None):
             else:   # the file's sign rule, below
                 settled = False
             payee = get(cells, "payee")
-            if not payee:
+            if not pay.clean(payee, pay.PAYEE_MAX):   # (finance 7) nothing but marks is no payee either
                 warn.row("with no payee", where)
                 continue
             read.append((t[:10], payee, amount, get(cells, "account"), get(cells, "memo"), get(cells, "group"), get(cells, "hsa"), settled, written))
@@ -307,10 +314,14 @@ def parse(files, mapping=None, money_out=None):
                 warn.add(f"{rel}: {n} amount{'s are' if n != 1 else ' is'} negative, read as {'refunds' if n != 1 else 'a refund'}.")
         for d, payee, amount, account, memo, group, hsa, settled, _ in read:
             amount = round(-amount if flip and not settled else amount, 2)
-            base = hkey(NAME, d, payee, f"{amount:.2f}", account, memo)
-            seen[base] += 1
-            p = {"d": d, "payee": payee, "group": group_of(group, memo, payee), "amount": amount, "account": account,
-                 "memo": memo, "est": False, "key": base if seen[base] == 1 else f"{base}:{seen[base]}"}
+            shown = (pay.masked(payee), pay.masked_account(account), pay.masked(memo))
+            key, old = keys(d, shown[0], f"{amount:.2f}", *shown[1:]), olds(d, payee, f"{amount:.2f}", account, memo)
+            payee, account, memo = shown
+            p = {"d": d, "payee": pay.clean(payee, pay.PAYEE_MAX), "group": group_of(pay.clean(group, pay.NAME_MAX), memo, payee),
+                 "amount": amount, "account": pay.clean(account, pay.ACCOUNT_MAX), "memo": pay.clean(memo, pay.MEMO_MAX),
+                 "est": False, "key": key}
+            if old != key:
+                p[pay.BEFORE] = old
             tag = re.search(r"\b(HSA|FSA)\b", hsa, re.I) if hsa else None
             if tag:
                 p["hsa"] = tag.group(1).upper()

@@ -1302,6 +1302,51 @@ class Qif(unittest.TestCase):
         self.assertEqual(sorted(i["name"] for i in items), ["Checking …4471", "Checking …4471 (2)", "c.qif"])
 
 
+class Plain(unittest.TestCase):
+    """(#1956, finance 7) payments_csv, a payments spreadsheet: long numbers kept as their last four, text cleaned, keys
+    made from that text, and a row's key as the 0.3 reader made it kept as "before" while the review waits."""
+    LONG = ("Date,Paid to,Amount,Paid with,Memo\n"
+            "2026-03-02,CLINIC ACCT 4111111111111111,40.00,Visa 4111 1111 1111 1111,Transfer to 000099990921 ref 123-45-6789\n"
+            "2026-03-03,RX 12345678,5.00,HSA card,ref 2026-03-02\n")
+
+    def setUp(self):
+        from server.importers import payments_csv as pc
+        self.pc, self.tmp = pc, tempfile.mkdtemp(prefix="sanguity-plain-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def write(self, text, name="p.csv"):
+        p = os.path.join(self.tmp, name)
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        return {name: p}
+
+    def pays(self, out):
+        return out["data"]["outOfPocket"]["payments"]
+
+    def test_a_long_number_in_a_payee_memo_or_account_keeps_only_its_last_four(self):
+        out = self.pc.parse(self.write(self.LONG))
+        self.assertEqual([(p["payee"], p["account"], p["memo"]) for p in self.pays(out)],
+                         [("CLINIC ACCT …1111", "Visa …1111", "Transfer to …0921 ref …6789"), ("RX 12345678", "HSA card", "ref 2026-03-02")])
+        said = json.dumps(out, ensure_ascii=False)
+        self.assertEqual([x for x in ("4111111111111111", "4111 1111 1111 1111", "000099990921", "123-45-6789") if x in said], [])
+
+    def test_keys_as_before_without_a_long_number_and_before_with_one(self):
+        clinic, rx = self.pays(self.pc.parse(self.write(self.LONG)))
+        self.assertEqual(rx["key"], hkey("payments-csv", "2026-03-03", "RX 12345678", "5.00", "HSA card", "ref 2026-03-02"))
+        self.assertNotIn("before", rx)
+        self.assertEqual(clinic["key"], hkey("payments-csv", "2026-03-02", "CLINIC ACCT …1111", "40.00", "Visa …1111", "Transfer to …0921 ref …6789"))
+        old = hkey("payments-csv", "2026-03-02", "CLINIC ACCT 4111111111111111", "40.00", "Visa 4111 1111 1111 1111",
+                   "Transfer to 000099990921 ref 123-45-6789")
+        self.assertEqual(clinic["before"], old)
+        twice = self.LONG.splitlines()[1]
+        both = [p for p in self.pays(self.pc.parse(self.write(self.LONG + twice + "\n", "twice.csv"))) if p["d"] == "2026-03-02"]
+        self.assertEqual(sorted((p["key"], p["before"]) for p in both), sorted([(clinic["key"], old), (clinic["key"] + ":2", old + ":2")]))
+        odd = self.pays(self.pc.parse(self.write("Date,Paid to,Amount\n2026-03-02,LAKESIDE\u202e  CLINIC,40.00\n", "odd.csv")))
+        self.assertEqual([(p["payee"], p["key"], "before" in p) for p in odd],
+                         [("LAKESIDE CLINIC", hkey("payments-csv", "2026-03-02", "LAKESIDE\u202e  CLINIC", "40.00", "", ""), False)],
+                         "cleaned to keep, the key from the stripped text as before")
+
+
 class NonAsciiDigits(unittest.TestCase):
     """A date or amount in another script's digits is refused like any malformed one, never stored as written (#1866)."""
     ARABIC_DAY = "\u0662\u0660\u0662\u0666-\u0660\u0663-\u0660\u0662"   # 2026-03-02

@@ -61,6 +61,7 @@ from datetime import datetime, timezone
 
 from . import crossmatch, oop, ranges, records
 from .importers import common
+from .importers._payments import BEFORE
 
 ROWS = records.ROWS
 ITEMS_SHOWN = 500   # duplicates listed for the page, at most
@@ -116,6 +117,11 @@ def _entry(x):
     if isinstance(x, dict) and isinstance(x.get("key"), str) and x["key"].strip():
         return "k:" + x["key"]
     return "c:" + _canon({k: v for k, v in x.items() if k != oop.VIA} if isinstance(x, dict) else x)
+
+
+def _entry_before(x):
+    """(#1956) A payment's key as the 0.3 reader made it, as _entry says a key; None without one."""
+    return "k:" + x[BEFORE] if isinstance(x, dict) and isinstance(x.get(BEFORE), str) and x[BEFORE].strip() else None
 
 
 def _labdays(data):
@@ -242,7 +248,7 @@ def find(db, pid, fmt, data, whole=None, source=None):
     meta = {}
     for path, items in _meta_lists(data).items():
         have = {_entry(x) for x in old_meta.get(path) or []}
-        meta[path] = {n for n, x in enumerate(items) if _entry(x) in have}
+        meta[path] = {n for n, x in enumerate(items) if _entry(x) in have or _entry_before(x) in have}
 
     dups = {"events": dup, "points": points, "txt": txt, "series": empty, "meta": meta, "copies": copies, "brings": brings}
     _same_records(db, pid, data, dups, {i: o for i, o in olds.items() if isinstance(o, tuple) and o[1]}, whole, source)
@@ -893,6 +899,9 @@ def trim(data, dups):
     out["events"] = [_versioned(e, own) if mine(e) else e for e in out["events"]]
     for items in _meta_lists(out).values():
         items[:] = [_versioned(x, own) if mine(x) else x for x in items]
+    pays = (out.get("outOfPocket") or {}).get("payments") if isinstance(out.get("outOfPocket"), dict) else None
+    if isinstance(pays, list):   # (#1956) "before" finds a payment saved earlier; it is never saved
+        pays[:] = [{k: v for k, v in x.items() if k != BEFORE} if isinstance(x, dict) else x for x in pays]
     return out
 
 

@@ -444,6 +444,39 @@ class Costs(unittest.TestCase):
             self.assertEqual(r.status_code, 200, r.text)
         self.assertFalse([p for p in self.oop()[1].values() if p["src"] == "file"], "undone, its payments are gone")
 
+    def test_9_b_an_older_imports_payments_found_again_after_1956(self):
+        """#1956: payments a payments spreadsheet saved before long numbers were masked are found as here when the same
+        file is uploaded again (by the key they had, kept as "before" while the review waits), and "before" is never
+        saved: the new import holds only the masked text."""
+        from server.importers._claims import hkey
+        card = "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111"
+        old = [{"d": "2026-03-04", "payee": card, "group": "Pharmacy", "amount": 12.5, "account": "", "memo": "", "est": False,
+                "key": hkey("payments-csv", "2026-03-04", card, "12.50", "", "")},
+               {"d": "2026-03-02", "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY", "group": "Medical bills", "amount": 40.0, "account": "",
+                "memo": "", "est": False, "key": hkey("payments-csv", "2026-03-02", "LAKESIDE CLINIC (FICTIONAL) COPAY", "40.00", "", "")}]
+        db = dbm.connect()
+        with dbm.transaction(db):
+            first = records.store(db, self.pid, {"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {"payments": old}},
+                                  "upload", fmt="payments-csv")
+        db.close()
+        second = None
+        try:
+            rows = ("Date,Description,Amount\n2026-03-04,CORNER PHARMACY (FICTIONAL) CARD 4111111111111111,-12.50\n"
+                    "2026-03-02,LAKESIDE CLINIC (FICTIONAL) COPAY,-40.00\n2026-03-20,NORTHFIELD DENTAL (FICTIONAL) REF 000099990921,-95.00\n")
+            jid, j = self.job(self.upload("bank-1956.csv", rows.encode()))
+            self.assertEqual((j["counts"]["payments"], j["duplicates"]["other"]), (1, 2), j)
+            second = self.saved(jid)["import_id"]
+            db = dbm.connect()
+            meta = json.dumps(records._dec(db.execute("SELECT meta FROM imports WHERE id=?", (second,)).fetchone()[0]), ensure_ascii=False)
+            db.close()
+            self.assertIn("NORTHFIELD DENTAL (FICTIONAL) REF …0921", meta)
+            self.assertEqual([x for x in ("000099990921", '"before"') if x in meta], [])
+        finally:
+            for iid in (second, first):
+                if iid is not None:
+                    r = self.robin.post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
+                    self.assertEqual(r.status_code, 200, r.text)
+
     def test_91_marks_on_a_claim_without_a_source_key_survive_its_corrections(self):   # #1190
         """A claim without a source key (the setup build's, the demo's): its HSA tag, a payment said to be for it and a
         bill lined up with it stay on it once it's renamed or its date fixed; a mark kept under its title as shown (as
