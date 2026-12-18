@@ -1284,9 +1284,12 @@ def _unwritable(e):
 
 NOT_FOR_ROLLBACK = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore "
                     "it: restore it without --rollback.")
-NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or the "
-                       "database is missing or can't be read), so --rollback won't restore it: restore it without "
-                       "--rollback, which keeps today's accounts and access.")
+NOT_UNDER_WAY_TODAY = ("Today's database doesn't have the update this backup was made for under way (it ended, or isn't "
+                       "there, or names another backup), so --rollback won't restore it: restore it without --rollback, "
+                       "which keeps today's accounts and access.")
+NO_DATABASE_TODAY = ("There's no database of today's here that can be read, so --rollback can't tell whether the update "
+                     "this backup was made for is under way, and won't restore it: restore it without --rollback, which "
+                     "puts all of this backup in place, its accounts and access too, as disaster recovery does.")
 
 
 def _rollback_run(path, name, live):
@@ -1294,7 +1297,8 @@ def _rollback_run(path, name, live):
     (updater.named wrote it there before the copy) and (review I2) in today's database at live, read only, naming the
     same backup; else BackupError: it isn't a general restore without the merge. The backup's own database names its
     run open in every backup an update made, so only today's says the update is still under way: one that's missing or
-    can't be read says nothing, and is refused too (a restore without --rollback treats it as disaster recovery)."""
+    can't be read says nothing, and is refused too, its words naming the way back (NO_DATABASE_TODAY: a restore without
+    --rollback, which treats it as disaster recovery)."""
     from urllib.parse import quote
     from .updater import OPEN
     states = ", ".join("?" * len(OPEN))
@@ -1307,17 +1311,22 @@ def _rollback_run(path, name, live):
         con.close()
     if not r:
         raise BackupError(NOT_FOR_ROLLBACK)
-    today = None
-    if os.path.isfile(live):
+    if not os.path.isfile(live):
+        raise BackupError(NO_DATABASE_TODAY)
+    try:
+        con = sqlite3.connect(f"file:{quote(live)}?mode=ro", uri=True)
         try:
-            con = sqlite3.connect(f"file:{quote(live)}?mode=ro", uri=True)
-            try:
-                today = con.execute(f"SELECT 1 FROM update_runs WHERE run=? AND backup=? AND state IN ({states})",
-                                    (r[0], name, *OPEN)).fetchone()
-            finally:
-                con.close()
+            con.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()   # (one that isn't a database fails here)
         except sqlite3.Error:
-            today = None
+            con.close()
+            raise BackupError(NO_DATABASE_TODAY) from None
+        try:
+            today = con.execute(f"SELECT 1 FROM update_runs WHERE run=? AND backup=? AND state IN ({states})",
+                                (r[0], name, *OPEN)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:   # (it opens, but its update_runs can't be read: the update isn't under way there)
+        today = None
     if not today:
         raise BackupError(NOT_UNDER_WAY_TODAY)
     return r[0]
