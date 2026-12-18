@@ -77,7 +77,7 @@ check changes without updating the list, and it exercises this table against a l
 | What's new on Labs → Latest (#1259): `GET …/latest/seen` (which imports brought results new to you), `PUT …/latest/seen` (you left Latest: your marker moves on) | Their own marker | Their own marker | Their own marker | No (404) | No | No |
 | What's new since the last import (#1670): `GET …/news` (what others' imports brought since your marker: counts, days, the results their report or a range from settings flags), `GET …/news/import/{iid}` (the same for one import of the profile), `PUT …/news/seen` (Done: your marker moves on) | Read; their own marker | Read; their own marker | Read; their own marker | No (404) | No | No |
 | Medication reminders (#162): `…/medications/reminders` | Read | Set, change, turn off, remove | Set, change, turn off, remove | No | No | Each time as a recurring event, "Medication" unless the feed is set to full details; on unless the feed's person turns them off |
-| A medication's supply numbers for refill running low (#1667): `GET …/medications/supply` (each current medication's count for today), `PUT …/medications/supply` (its usual supply, days before, Remind me, not counted), `POST …/medications/supply/counts` and `DELETE …/medications/supply/counts/{i}` (what's left on a day) | Read | Set; note and remove counts | Set; note and remove counts | No (404) | No | No |
+| A medication's supply numbers for refill running low (#1667): `GET …/medications/supply` (each current medication's count for today), `PUT …/medications/supply` (its usual supply, days before, Remind me, not counted), `POST …/medications/supply/counts` and `DELETE …/medications/supply/counts/{i}` (what's left on a day) | Read | Set; note and remove counts | Set; note and remove counts | No (404) | No | With Remind me on and a count that ends today or later: all day, from its days before the end, "Sanguity refill"; the medication's name and end day only in a feed its own person set to Full, while it lists medication reminders (refill 6) |
 | The phone's and watch's measures in a visit summary or a share link (#225): home blood pressure, glucose, temperature, blood oxygen, respiratory rate, VO2 max, immunizations, BMI and growth | Read (summary) | Read (summary) | Read (summary; ticks them for a link) | No | Only the measures its owner ticked (each unticked by default), in the link's dates; cycle tracking never | No |
 | About this person: birth date, sex used for reference ranges, height history (#194) | Read | Change; add and remove heights | Change; add and remove heights | No | Only if its owner ticks About this person (unticked by default) | No |
 | Import history | Read | Undo, rename | Undo, rename | No | No | No |
@@ -1108,6 +1108,12 @@ plain on purpose (`AtRest`).
   `supply.CAP_DAYS`, `server/supply.py:24`, `:27`).
 - **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is (`route_policy.DEMO`,
   `server/route_policy.py:144`, `:242-244`).
+- **Calendar feed (refill 6):** each current medication with Remind me on (`med_supply`'s flag, set by owners and
+  editors) is an all-day event in every feed of the profile that lists medication reminders (`calendar.build`,
+  `server/calendar.py:568`; `supply.feed_events`, `server/supply.py:453`): "Sanguity refill", and only in a feed whose
+  own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:445`); never a dose, amount, unit
+  or instruction. Its UID is the keyed hash of `supply|` and the medication's key (`calendar._uid`,
+  `server/calendar.py:462`). A profile with no row with Remind me on is never counted for a feed.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
   `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
   `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,
@@ -1117,7 +1123,9 @@ plain on purpose (`AtRest`).
   `Profile.test_supply_settings_are_sealed_and_one_a_medication`;
   `tests/test_security_refresh.py` `test_medication_supply_read_by_a_member_set_by_an_editor`;
   `tests/test_demo_mode.py` `test_medication_supply_is_read_and_its_numbers_hidden`; `tests/test_activity_words.py`
-  `test_a_medications_supply_entries`.
+  `test_a_medications_supply_entries`; `tests/test_calendar.py` `Supply` (`test_minimal_says_only_sanguity_refill`,
+  `test_each_persons_own_feed_says_what_they_chose`, `test_its_uid_kept_as_a_new_fill_comes`) and `tests/test_supply.py`
+  `Count.test_the_feeds_words`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
@@ -2116,7 +2124,7 @@ plain on purpose (`AtRest`).
 - **Limits:** 120 requests a minute an address, every path counted (`sharing.Window`, `server/sharing.py:83`: fixed
   windows in memory, a salted hash per address, an IPv6 one by its /64, at most 10,000 addresses; counted at `:141`),
   then the share route's 429; the routes' own throttles (10 wrong tokens an address, 60 views a link, 30 fetches a
-  feed: `server/share_links.py:120`, `server/calendar.py:69`); nginx's body caps (`https_guard.Limits`,
+  feed: `server/share_links.py:120`, `server/calendar.py:75`); nginx's body caps (`https_guard.Limits`,
   `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one
   (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); `HeadInTime` and 1,024
   connections, as built-in HTTPS (`server/__main__.py:219-220`).
