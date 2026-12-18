@@ -7,7 +7,9 @@ leaves nothing behind, nor does reading it again at each restart (#1577). A prof
 set aside and its uploads folded in again, the others started as they were; a first start with demo data leaves
 its summary (#596); a zero-filled one, or one whose seal fails under an older key, too, while one sealed with a key
 the key file lacks, or a readable one the tables can't be made in, stays where it is; one set aside goes with a
-deletion of cycle data asked for (#1728). All data here is fictional.
+deletion of cycle data asked for (#1728). An upload's sequence that isn't a whole number from 0 to 2^53 - 1 is read as
+none, as the Life Dashboard Protocol's R31 says: its days apply, and the next upload's replace them (#1701). All data
+here is fictional.
 
   python tests/test_receiver_poison.py
 """
@@ -212,6 +214,42 @@ class Ingest(Base):
         self.ingest(store, POISON["Health Auto Export's workout length past the largest number"])
         self.assertEqual(sorted(s for (s,) in store.db.execute("SELECT stage FROM hae_sleep")), ["rem"], "the stage that is a number kept")
         self.assertEqual(sorted(d for (d,) in store.db.execute("SELECT duration FROM exercise")), [1800, 1800], "from start and end")
+
+
+class Sequence(Base):   # #1701: the Life Dashboard Protocol's R31
+    def steps(self, store):
+        return store.db.execute("SELECT steps FROM totals WHERE day = '2026-12-01'").fetchone()[0]
+
+    def day(self, steps, **seq):
+        return hc(**seq, daily_totals=[{"date": "2026-12-01", "steps": steps}])
+
+    def test_an_upload_without_a_sequence_applies_its_days(self):
+        store = rx.Store("")
+        self.ingest(store, self.day(1530, sequence=1843))
+        self.ingest(store, self.day(1204))   # an older app's upload, without one: not known to be older
+        self.assertEqual(self.steps(store), 1204)
+        self.ingest(store, self.day(1300, sequence=1))   # what came without one is replaced by what comes next
+        self.assertEqual(self.steps(store), 1300)
+
+    def test_a_sequence_that_isnt_a_whole_number_from_0_to_2_53_less_1_is_read_as_none(self):
+        for seq in (2 ** 53, 1850.5, "1850", -1, True):
+            with self.subTest(seq=seq):
+                rx.DATA = tempfile.mkdtemp(prefix="rx-", dir=TMP)
+                store = rx.Store("")
+                self.ingest(store, self.day(1000, sequence=1849))
+                self.ingest(store, self.day(2000, sequence=seq))
+                self.assertEqual(self.steps(store), 2000, "applied, as an upload without a sequence")
+                self.ingest(store, self.day(3000, sequence=5))
+                self.assertEqual(self.steps(store), 3000, "and replaced by the next")
+                self.assertEqual({type(s) for (s,) in store.db.execute("SELECT seq FROM totals")}, {int})
+
+    def test_a_whole_number_written_with_a_decimal_point_counts_by_its_value(self):
+        store = rx.Store("")
+        self.ingest(store, self.day(1000, sequence=1849))
+        self.ingest(store, self.day(2000, sequence=1850.0))
+        self.assertEqual(self.steps(store), 2000)
+        self.ingest(store, self.day(3000, sequence=1845.0))   # older than 1850: the day stays
+        self.assertEqual(self.steps(store), 2000)
 
 
 class Deletions(Base):   # #1483
