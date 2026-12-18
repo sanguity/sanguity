@@ -372,7 +372,9 @@ no longer need.
                      catalogue and tags ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])})
                      and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])}),
                      and the visit preps with their shared questions and notes ("prep": {len(got.get('prep') or [])})
-{f"  {ONLY_ME}  your own Only me questions and notes for visits: {sum(len(g.get('items') or []) for g in p['prepOwn'])}" + chr(10) if p.get('prepOwn') else ''}  settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
+  {ONLY_ME}  your own Only me questions and notes for visits, when you have any (no count here: this file stays
+                     in an upload of it, which other editors' Export everything holds)
+  settings.json     the profile's settings{'' if len(p['settings']) > 1 else ' (none set: all at their defaults)'}
   documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)
   watch/daily.json   watch and scale summary{'' if p['watch'] else ' (none)'}
 {f"  watch/ecg/         each ECG recording's samples, by the key in daily.json: {len(p['waves'])}" + chr(10) if p.get('waves') else ''}{"  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export" + chr(10) if p.get('cycle') else ''}{f"  journal/photos/    the photos attached to journal entries: {len(p['photos'])}" + chr(10) if p.get('photos') else ''}{f"  insurance/         the photos of the insurance cards: {len(p['cards'])}" + chr(10) if p.get('cards') else ''}  uploads/           the files uploaded to import, as they were sent (zips unpacked): {len({u for u, _, _ in p['uploads']})} upload(s){'' if p.get('cycle') else chr(10) + "                     (an Apple Health export among them without its cycle records: they weren't ticked in" + (", nor an uploaded Sanguity export's cycle/cycle.json" if unticked else "") + ")"}
@@ -686,6 +688,14 @@ def _checked_parts(data):
     # (visit-prep 8) the appointments' preps, as making one more is refused (review M4: never the general prep's entry)
     if (k := sum(1 for _, b in out["prep"] if b["appt"] is not None)) > visitprep.PREPS_MAX:
         raise ValueError(visitprep.EXPORT_PREPS.format(n=k))
+    # (re-review N1) past the items a profile keeps (visitprep.ALL_ITEMS_MOST), the rest left out, counted ("prepLeft"),
+    # not refused: the general prep has no fixed limit in the app, so an export Sanguity wrote could hold more
+    out["prepLeft"], room = 0, visitprep.ALL_ITEMS_MOST
+    for k, (x, b) in enumerate(out["prep"]):
+        if len(b["items"]) > room:
+            out["prepLeft"] += len(b["items"]) - room
+            out["prep"][k] = (x, {**b, "items": b["items"][:room]})
+        room -= len(out["prep"][k][1]["items"])
     # (#1401) as making one more is refused; with the profile's own, doccat.restore refuses past them too
     for n, cap, what in (
             (sum(c["body"].get("kind") == "key" for _, c in out["docCatalog"]), keydocs.MOST, "key documents"),
@@ -710,6 +720,7 @@ def brings(data):
            "costBills": len(got["costBills"]), "familyEntries": len(got["familyEntries"]), "insurance": len(got["insurance"]),
            "followups": len(got["followups"]), "requests": len(got["requests"]),
            "prep": sum(len(b["items"]) for _, b in got["prep"]),   # (visit-prep 8) items, not preps (Ruling 6)
+           "prepLeft": got["prepLeft"],   # (re-review N1) past what a profile keeps: left out
            "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"]), "docLinks": len(got["docLinks"])}
     return {k: n for k, n in out.items() if n}
 
@@ -733,7 +744,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "prep", "prepOwn", "prepOwn_left", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
+                       "followups", "requests", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -942,6 +953,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
                 mine.append(visitprep.own_from_export(x))
             except ValueError:
                 n["prepOwn_left"] += 1
+    n["prepLeft"] += got["prepLeft"]
     if got["prep"] or mine:
         for k, v in visitprep.restore(db, pid, [b for _, b in got["prep"]], mine, owner, idmap).items():
             n[k] += v

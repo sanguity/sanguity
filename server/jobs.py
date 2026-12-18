@@ -53,7 +53,7 @@ job: it ends as it would have, and a copy not recorded is discarded (_drop_made)
 Jobs left queued or running when the app stopped never committed, so at start-up (recover) they are marked failed,
 their uploads removed, except one that was saving a confirmed preview: it goes back to "preview".
 """
-import collections, contextlib, json, logging, os, posixpath, queue, re, stat, statistics, tempfile, threading
+import collections, contextlib, json, logging, os, posixpath, queue, re, stat, statistics, threading
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -297,7 +297,8 @@ def _import(db, j, options=None):
             if getattr(mod, "READS_SCAN", False):   # recognised here, in the worker; the child gets strings only (#1672)
                 scan, kept = _scan(mod, files)
             mod, data, warnings, mark, extra = _read(db, jid, j["importer"], files, pid, options, scan)
-            own_file = _only_me_rel(mod.NAME, files, lambda x: _plain_head(files[x])) is not None   # (visit-prep 8, M1)
+            own_for = _prep_owner(db, pid, upload_id) if _only_me_rel(mod.NAME, files, lambda x: _plain_head(files[x])) else None
+            own_file = own_for is not None   # (visit-prep 8, M1) someone's own items to come, a member's
             read_in = linked(data)   # once, not per candidate
             unread = [n for n in cands if n not in read_in]
             if set(unread) == set(files):   # (pre-flight F7) never the whole upload: its review would hold nothing
@@ -346,8 +347,8 @@ def _import(db, j, options=None):
                 data, watch, labs, extra, warnings = crypto.mended((data, watch, labs, extra, warnings))   # all that's shown
                 sealed = _sealed(mod.NAME, data, watch, names, labs, extra).encode("utf-8")
             report = _report(db, pid, mod.NAME, data, watch, labs)
-            if own_file:   # (visit-prep 8, fix round 1 M1) an export of someone's own Only me items alone is something to save:
-                report["new"] = report["ownFile"] = True   # whose they are is asked on confirm (describe never shows ownFile)
+            if own_file:   # (visit-prep 8, M1) an export of someone's own Only me items: new to them alone (describe; re-review
+                report["ownFor"] = own_for["id"]   # concern 1: to everyone else it's as it would be without the file)
             for k in ("signs", "choices", "choice", "scan"):   # how a payments spreadsheet's signs were read, which the review
                 if extra.get(k):   # offers to flip (#1199); what a payments file offers to choose from, and what was chosen
                     report[k] = extra[k]   # (#1164); a scanned read's rows and lines, each with its state (#1672)
@@ -593,8 +594,8 @@ def _freshen(db, pid, jid):
         labs = labmap.plan(db, pid, held["importer"], held["data"], keep={e["ref"] for e in (held.get("labs") or {}).get("listed") or []})
         report = {**{k: old[k] for k in ("signs", "choices", "choice", "scan") if old.get(k)},   # (#1672) the states too
                   **_report(db, pid, held["importer"], held["data"], held.get("watch"), labs)}
-        if old.get("ownFile"):   # (visit-prep 8) an export's own Only me file is still something new
-            report["new"] = report["ownFile"] = True
+        if old.get("ownFor"):   # (visit-prep 8) an export's own Only me file, its uploader's
+            report["ownFor"] = old["ownFor"]
         if labs != held.get("labs") and not rewrite_preview(db, jid, path, {**held, "labs": labs}):   # what confirm (_save) reads the choices against
             return
     except Exception:   # gone (saved or cancelled meanwhile), or an importer since removed
@@ -691,24 +692,29 @@ def _save(db, j):
             back = export.restore(db, pid, data, photo, written, own=own if owner else None, owner=owner) \
                 if export.brings(data) or (owner and own) else None
             restored = {k: v for k, v in (back or {}).items()
-                        if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn", "prepOwn_left")}
+                        if v and k not in ("here", "photos_missing", "docLinks_dropped", "prepOwn", "prepOwn_left", "prepOwn_room")}
             if restored:
                 summary["restored"] = restored
-            mine, left = (back or {}).get("prepOwn", 0), (back or {}).get("prepOwn_left", 0)
-            if owner and (mine or left or own_unread):   # (visit-prep 8) someone's own items: told to them alone (describe), what
-                summary["prepOwn"] = {"n": mine, "for": owner["id"],   # couldn't be read too (fix round 1, I2)
-                                      **({"left": "all" if own_unread or not mine else "some"} if own_unread or left else {})}
+            mine, left, room = ((back or {}).get(k, 0) for k in ("prepOwn", "prepOwn_left", "prepOwn_room"))
+            if owner and (mine or left or room or own_unread):   # (visit-prep 8) someone's own items: told to them alone
+                summary["prepOwn"] = {"n": mine, "for": owner["id"],   # (describe), what couldn't be read too (fix round 1, I2)
+                                      **({"left": "all" if own_unread or not mine else "some"} if own_unread or left else {}),
+                                      **({"room": room} if room else {})}   # and what had no room (re-review N1)
             if (back or {}).get("docLinks_dropped"):   # (#1899) links whose records the export doesn't bring, said on the result
                 summary["links_dropped"] = back["docLinks_dropped"]
             # all of it here by now (#547: the same file in two reviews, one added): no import, and nothing to undo or
             # remove the upload by, so it's cancelled with it, saying so; a first pull is saved, its upload removed below
             # results here their source sends again, updated in place (#869), and records of any kind (#920)
             amended = preview.updates(dups) + preview.changes(dups)
-            if not (preview.adds_anything(new) or watch or restored or amended or summary.get("prepOwn")) and not _first_pull(db, jid):
+            # (visit-prep 8, re-review concern 1) the uploader's own items, written above, never count: what everyone
+            # else sees ends as it would without them, and the uploader alone is told of theirs (describe)
+            if not (preview.adds_anything(new) or watch or restored or amended) and not _first_pull(db, jid):
                 cancelled = _cancelled(db, pid, jid, who, _ips.get(jid), "running", NOTHING_NEW,
                                        links_dropped=summary.get("links_dropped", 0))
                 if cancelled and cancelled[1]:   # another job uses the upload: kept
                     db.execute("UPDATE jobs SET message=? WHERE id=?", (crypto.enc(ALL_HERE), jid))
+                if cancelled and summary.get("prepOwn"):
+                    _keep_own(db, jid, summary["prepOwn"])
                 if cancelled and getattr(mod, "CHOOSES", None) and held.get("choice"):   # (#1164) chosen all the same
                     _remember_choice(db, pid, mod.CHOOSES, held["choice"]["applied"], who["id"] if who else None)
         if not cancelled:
@@ -781,6 +787,8 @@ def _remember_choice(db, pid, fmt, applied, uid):
 ONLY_ME_ALL = ("Your own Only me questions and notes in this export couldn't be read, so they weren't put back. "
                "Everything else in it was imported as shown.")
 ONLY_ME_SOME = "Some of your own Only me questions and notes in this export couldn't be read, so they weren't put back."
+ONLY_ME_ROOM = ("{n:,} of your own Only me questions and notes in this export weren't put back: a profile keeps at most "
+                "{most:,} questions and notes for visits.")
 
 
 def _prep_own(db, pid, upload_id, importer):
@@ -798,14 +806,15 @@ def _prep_own(db, pid, upload_id, importer):
     if rel is None:
         return None, [], False
     try:
-        with tempfile.TemporaryDirectory(prefix="sanguity-only-me-") as tmp:   # (mode 700, removed whatever happens)
+        with uploads.plain_folder("sanguity-upload-") as tmp:   # (mode 700, removed whatever happens; a hard stop's by
+                                                                # the next start, uploads.sweep_plain: re-review N2)
             plain = os.path.join(tmp, "only-me.json")
             with open(plain, "wb") as f:
                 for piece in crypto.iter_file(files[rel]):
                     f.write(piece)
             return common.load_json(plain, export.ONLY_ME), [rel], False
-    except (OSError, ValueError, crypto.KeyError_):   # (TooLarge, JSONDecodeError and UnicodeDecodeError among them)
-        return None, [rel], True
+    except (OSError, ValueError, RecursionError, crypto.KeyError_):   # (TooLarge, JSONDecodeError, UnicodeDecodeError among
+        return None, [rel], True   # them; RecursionError: nested past what json.load reads, re-review N3)
 
 
 def _only_me_rel(importer, files, head):
@@ -826,6 +835,14 @@ def _plain_head(path):
             return f.read(15)
     except OSError:
         return b""
+
+
+def _keep_own(db, jid, own):
+    """(visit-prep 8, re-review concern 1) A job ended as nothing new for everyone keeps what its uploader is told of their
+    own items (summary["prepOwn"], read by describe for them alone) beside the counts _cancelled kept."""
+    r = db.execute("SELECT summary FROM jobs WHERE id=?", (jid,)).fetchone()
+    kept = json.loads(crypto.dec(r["summary"])) if r and r["summary"] else {}
+    db.execute("UPDATE jobs SET summary=? WHERE id=?", (crypto.enc(json.dumps({**kept, "prepOwn": own})), jid))
 
 
 def _head(path):
@@ -1734,7 +1751,8 @@ def describe(r, stamp=None, uid=None, aside=None):
     mod = registry.get(r["importer"]) if r["importer"] else None
     summary = json.loads(crypto.dec(r["summary"])) if r["summary"] else {}
     if r["state"] in ("failed", "discarded"):   # only its counts (#591), whatever an older row kept
-        summary = {"counts": summary.get("counts"), "links_dropped": summary.get("links_dropped")}   # (#1899: the links an export left out)
+        summary = {"counts": summary.get("counts"), "links_dropped": summary.get("links_dropped"),   # (#1899: the links an export left out)
+                   "prepOwn": summary.get("prepOwn")}   # (visit-prep 8) told to its uploader alone, below
     out = {"id": r["id"], "profile_id": r["profile_id"], "upload_id": r["upload_id"], "state": r["state"],
             # (the column's CHECK has no "reading": until the importer's own "parsing", a scan's job is reading)
             "stage": "reading" if r["stage"] == "detecting" and getattr(mod, "READS_SCAN", False) else r["stage"],
@@ -1757,12 +1775,17 @@ def describe(r, stamp=None, uid=None, aside=None):
     for k in ("restores", "restored", "links_dropped"):   # an export's corrections, journal, medication log and reminders: to come (restores), put back (restored, #589); its document links left out (links_dropped, #1899)
         if summary.get(k):
             out[k] = summary[k]
+    if uid is not None and uid == summary.get("ownFor") and r["state"] == "preview":   # (visit-prep 8, re-review concern 1)
+        out["new"], out["ownFile"] = True, True   # the uploader's own items to come: new to them alone, never to the others
     own = summary.get("prepOwn")   # (visit-prep 8) someone's own Only me visit prep items put back: told to them alone,
     if isinstance(own, dict) and uid is not None and uid == own.get("for"):   # and what of them couldn't be (fix round 1, I2)
         if own.get("n"):
             out["restored"] = {**(out.get("restored") or {}), "prepOwn": own["n"]}
-        if own.get("left"):
-            out["prepOwnNote"] = ONLY_ME_ALL if own["left"] == "all" else ONLY_ME_SOME
+        said = [ONLY_ME_ALL if own["left"] == "all" else ONLY_ME_SOME] if own.get("left") else []
+        if isinstance(own.get("room"), int) and own["room"] > 0:
+            said.append(ONLY_ME_ROOM.format(n=own["room"], most=visitprep.ALL_ITEMS_MOST))
+        if said:
+            out["prepOwnNote"] = " ".join(said)
     return out
 
 

@@ -95,9 +95,17 @@ def finish_upload(pid: int, upload_id: int, request: Request, s=Depends(user), d
 def upload_info(pid: int, upload_id: int, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     try:
-        return uploads.info(db, pid, upload_id)
+        out = uploads.info(db, pid, upload_id)
     except uploads.UploadError as e:
         raise _refused(e) from None
+    # (visit-prep 8, re-review N4) an export's prep/only-me.json is its uploader's own Only me items: its path is theirs
+    # to see alone, as the file is never in another's Export everything (export._uploads_part)
+    by = db.execute("SELECT created_by FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
+    if not by or by[0] != s["id"]:
+        hidden = [p for p in out["paths"] if export.ONLY_ME_IN.search(p)]
+        if hidden:
+            out = {**out, "paths": [p for p in out["paths"] if p not in hidden], "files": max(0, (out["files"] or 0) - len(hidden))}
+    return out
 
 
 @router.delete("/api/profiles/{pid}/uploads/{upload_id}")
