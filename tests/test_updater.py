@@ -1419,5 +1419,57 @@ class Routes(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()["detail"]), (409, NOTHING))
 
 
+# ---------------------------------------------------------------- (F7) every background writer pauses
+
+class Pauses(unittest.TestCase):
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_every_thread_is_classified(self):
+        from server import diagnostic, updater
+        self.assertEqual(set(updater.PAUSES) | set(updater.EXEMPT), set(diagnostic.THREAD_NAMES),
+                         "a new thread pauses for an update's freeze (PAUSES) or says why it needn't (EXEMPT)")
+        self.assertEqual(set(updater.PAUSES) & set(updater.EXEMPT), set())
+
+    def test_each_pausing_thread_checks_the_freeze_where_it_writes(self):
+        from server import updater
+        for thread, path in updater.PAUSES.items():
+            with open(os.path.join(ROOT, "server", path)) as f:
+                src = f.read()
+            self.assertTrue(any(x in src for x in ("updater.pauses(", "updater.hold(", "updater.frozen()")), f"{thread}: {path}")
+
+    def test_the_loops_skip_while_frozen(self):
+        from server import backup_jobs, notify, ocr, sync, updater, updates
+        from server.directory import update as directory_update
+        turns = {"sync": (sync.run_due, (), 0), "notify": (notify.tick, (), None), "ocr": (ocr._turn, (self.db,), ocr.TICK),
+                 "backups": (backup_jobs._scheduled, (), None), "directory": (directory_update._turn, (), None)}
+        for name, (fn, _, _) in turns.items():
+            self.assertTrue(getattr(fn, "_pauses", None), f"{name}: a turn that pauses")
+        updater.freeze(self.db, R, "9.0.1")
+        install(self.db, "updates.check", True)
+        dbm.meta_set(self.db, "updates.latest", json.dumps({"checked": 0}))   # a check due
+        # weakened: each turn's first read of the database, made to fail, and OCR's two steps spied on: none may run
+        with mock.patch.object(dbm, "connect", side_effect=AssertionError("ran while frozen")), \
+                mock.patch.object(ocr.doc_sha, "step", return_value=False) as hashing, \
+                mock.patch.object(ocr, "available", return_value=True), \
+                mock.patch.object(ocr, "step", return_value=False) as reading, \
+                mock.patch.object(settings, "connected_sources", return_value=True):   # weakened: sources on, so only the freeze stops it
+            for name, (fn, args, skipped) in turns.items():
+                self.assertEqual(fn(*args), skipped, name)
+                self.assertEqual(updater.busy(), [], name)
+            self.assertFalse(hashing.called or reading.called, "no document read or hashed while frozen")
+            before = {t.ident for t in threading.enumerate()}
+            updates.maybe_check(self.db)
+        self.assertEqual([t.name for t in threading.enumerate() if t.ident not in before], [], "no update check while frozen")
+        self.assertEqual(updates._running, [])
+
+    def test_the_jobs_worker_waits(self):
+        from server import jobs
+        self.assertIn('updater.hold("an import")', inspect.getsource(jobs._work))
+
+
 if __name__ == "__main__":
     unittest.main()

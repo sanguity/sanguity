@@ -58,7 +58,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .importers import _payments
-from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, uploads, visitprep, watch_store
+from . import activity, config, crossmatch, crypto, db as dbm, doc_add, export, importers as registry, labmap, preview, profiles as prof, records, updater, uploads, visitprep, watch_store
 
 log = logging.getLogger("sanguity.jobs")
 
@@ -161,7 +161,8 @@ def submit(db, pid, upload_id, uid, importer=None, ip=None):
 def _work(q):
     while (jid := q.get()) is not None:
         try:
-            run(jid)
+            with updater.hold("an import"):   # (F7, #1598) waits out an update's freeze; counted while it runs
+                run(jid)
         except Exception:   # run() records its own failures; this is only for a failure to record one
             log.exception("import job %s", jid)
 

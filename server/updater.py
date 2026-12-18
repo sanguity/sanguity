@@ -942,3 +942,18 @@ def _loop():
             log.exception("one-click update")
         _wake.wait(wait)
         _wake.clear()
+
+
+# ---------------------------------------------------------------- (F7) every thread that writes pauses for the freeze
+
+# Each thread the server names (diagnostic.THREAD_NAMES) is in exactly one of these (tests/test_updater.py Pauses): a
+# new thread goes in PAUSES, its turn that writes taking pauses() or hold() (or checking frozen()), or in EXEMPT, saying
+# why it needn't.
+PAUSES = {"sanguity-jobs": "jobs.py", "sanguity-sync": "sync.py", "sanguity-backups": "backup_jobs.py",
+          "sanguity-notify": "notify.py", "sanguity-ocr": "ocr.py", "sanguity-directory": "directory/update.py",
+          "sanguity-update-check": "updates.py"}
+EXEMPT = {"MainThread": "serves requests: guard holds their writes", "https": "the same, on the HTTPS port",
+          "sanguity-handing-on": "streams a download to its request; writes nothing",
+          "settings-watch": "writes server-settings.json, never the database",
+          "sanguity-demo-reset": "demo mode only, where nothing is updated",
+          "sanguity-updater": "the freeze's own: makes the backup and finishes the run"}
