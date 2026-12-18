@@ -572,6 +572,62 @@ class OwnSections(unittest.TestCase):
         self.assertFalse([x for x in v["pdfLines"] if "ŽIGA" in x["text"]], "not printed: not said")
         self.assertEqual(emergency.view(ecard.check({"sections": {"custom-1": OWN}}), "Robin")["pdfLines"], [])
 
+    def test_pdfs_print_a_section_of_ones_own(self):
+        v = emergency.view(ecard.check({"order": ["alerts", "custom-1"], "sections": {
+            "alerts": {"lines": ["DNR"]}, "custom-1": OWN, "custom-2": {**OWN, "heading": "Lock screen alone", "print": False, "lock": True},
+            "custom-3": {"heading": "W" * 40, "lines": ["Wide heading"]}}}), "Robin")
+        for paper in ("letter", "a4"):
+            for form in ("page", "wallet"):
+                with self.subTest(paper=paper, form=form):
+                    drawn = Rules._drawn(emergency.render_pdf(v, paper, form))
+                    texts = [r[5] for r in drawn]
+                    for t in ("PETS AT HOME", "Two cats, indoors only", "A neighbour has a key"):
+                        self.assertIn(t, texts)
+                    self.assertLess(texts.index("CRITICAL ALERTS"), texts.index("PETS AT HOME"), "in the card's order")
+                    self.assertNotIn("LOCK SCREEN ALONE", texts, "on the lock screen alone: not printed")
+                    wide = [r for r in drawn if r[4] and r[5].startswith("W")]
+                    self.assertEqual("".join(r[5] for r in wide), "W" * 40, "a long heading wrapped, every letter kept")
+                    room = emergency.WALLET_W - 12 if form == "wallet" else emergency.PAPER[paper][0] - 2 * emergency.MARGIN
+                    for r in wide:
+                        self.assertLessEqual(pdfdoc.width(r[5], r[3], True), room, (r[5], r[3]))
+
+    def test_the_wallet_card_cuts_sections_of_ones_own_first(self):   # Owner question 1 (b)
+        """Two sections of one's own right after the alerts and a longer list of medications: too much for the wallet card
+        even in its smallest type. Cutting the longest first (as before #1697) cut the medications; one's own give way
+        first now, every medication kept."""
+        long = lambda n, w: [f"{w} {k}, a line long enough to wrap onto a second row" for k in range(n)]   # noqa: E731
+        card = ecard.check({"order": ["alerts", "custom-1", "custom-2", "medications"], "sections": {
+            "alerts": {"lines": ["DNR"]}, "custom-1": {"heading": "Pets at home", "lines": long(16, "Pet note")},
+            "custom-2": {"heading": "Religious wishes", "lines": long(16, "Wish")}, "medications": {"lines": long(32, "Fictional medication")}}})
+        drawn = Rules._drawn(emergency.render_pdf(emergency.view(card, "Robin"), "letter", "wallet"))
+        under, head = {}, None
+        for r in drawn:
+            if r[1] in (emergency.MARGIN + 4, emergency.MARGIN + 12):   # (the column)
+                if r[4] and r[5] in ("CRITICAL ALERTS", "PETS AT HOME", "RELIGIOUS WISHES", "CURRENT MEDICATIONS"):
+                    head = r[5]
+                elif head:
+                    under.setdefault(head, []).append(r[5])
+        self.assertFalse([t for t in under.get("CURRENT MEDICATIONS", []) if t.startswith("and ")], under.get("CURRENT MEDICATIONS"))
+        self.assertEqual(len([t for t in under["CURRENT MEDICATIONS"] if t.startswith("Fictional medication ")]), 32, "every medication kept")
+        for h in ("PETS AT HOME", "RELIGIOUS WISHES"):
+            self.assertTrue([t for t in under[h] if t.startswith("and ")], (h, under[h]))
+
+    def test_a_card_at_the_editors_limits_with_five_of_ones_own_makes_its_pdfs_in_seconds(self):
+        import time
+        sections = {i: {"print": True, "lines": [{"text": f"{n:02d} " + ("W" * 296 if n % 2 else ("word " * 58).strip() + " " + "m" * 5)}
+                                                  for n in range(ecard.MOST_LINES)]} for i in ecard.IDS + ecard.CUSTOM}
+        sections["alerts"]["lines"] = [{"text": "Q" * ecard.MOST_TEXT} for _ in range(ecard.MOST_LINES)]
+        for i in ecard.CUSTOM:
+            sections[i]["heading"] = "W" * ecard.MOST_HEADING
+        v = emergency.view(ecard.check({"name": "N" * ecard.MOST_NAME, "sections": sections}), "Robin")
+        self.assertEqual([p["id"] for p in v["parts"]][-ecard.MOST_CUSTOM:], list(ecard.CUSTOM))
+        for form in ("wallet", "page"):
+            t = time.time()
+            pdf = emergency.render_pdf(v, "letter", form)
+            took = time.time() - t
+            self.assertTrue(pdf.startswith(b"%PDF"))
+            self.assertLess(took, 2, f"{form}: {took:.1f} s")
+
 
 class Problems(unittest.TestCase):
     def test_allergies(self):

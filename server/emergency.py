@@ -312,7 +312,8 @@ def filename(v, kind, form="page"):
 def _block(p, i, k, size, room, more, wraps):
     """The rows of part p (the i-th) showing k of its lines: its heading, then each line wrapped (wraps keeps each wrap
     for this one render, so no card text outlives it), then "and N more" for the rest."""
-    out = [(0, p["heading"].upper(), size * 0.8, True, False, size * 0.5 if i else 0, True)]
+    hs = pdfdoc.wrap(p["heading"].upper(), size * 0.8, room, True)   # (#1697) a heading of one's own may be long: wrapped, kept together
+    out = [(0, h, size * 0.8, True, False, size * 0.5 if i and not j else 0, True) for j, h in enumerate(hs)]
     bold = p["id"] == "alerts"
     for n, t in enumerate(p["lines"][:k]):
         if (t, bold) not in wraps:
@@ -363,12 +364,18 @@ def _column(page, rows, x, top, bottom, folds=()):
 
 def _fit(page, parts, x, top, bottom, room, sizes, more, folds=()):
     """parts drawn in the largest of sizes that fits between top and bottom; where even the smallest doesn't, the longest
-    parts show fewer lines ("and N more", counted, never cut silently), then the last parts none. -> lines left out"""
+    parts show fewer lines ("and N more", counted, never cut silently), then the last parts none; (#1697) the sections of
+    one's own first, a line at a time down to none, before any other loses a line. -> lines left out"""
     for size in sizes:
         blocks, shown = {}, [len(p["lines"]) for p in parts]
         fits = lambda: _column(None, _rows(parts, shown, size, room, more, blocks), x, top, bottom, folds) >= bottom   # noqa: E731
         if fits():
             break
+    own = [n for n, p in enumerate(parts) if p["id"] in ecard.CUSTOM]
+    for _ in range(sum(shown[n] for n in own)):   # (#1697) the sections of one's own give way first, down to none
+        if fits():
+            break
+        shown[max(reversed(own), key=lambda n: shown[n])] -= 1
     for _ in range(sum(shown)):   # (one line fewer each time: no more times than there are lines)
         if fits() or max(shown, default=0) <= 1:
             break
