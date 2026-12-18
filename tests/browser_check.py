@@ -5545,13 +5545,14 @@ def appeals_costs_check(browser, base, cookies, check):
     with focus kept on it, the Appeals card first beside the claims with the decided folded, the Summary's open appeals,
     the appeal's drawer's In the calendar feed and Show its words (sent as it's ticked, a refusal put back and said),
     Draft a letter (the facts and blanks, read only, Copy, Download, Print and Back); no should, must or deadline; a viewer
-    (lee2673) sees the same and makes their own choice; 320 px and 44 px; axe on each. Everything it made goes in finally:
-    the appeals, catalogue rows and links, activity, the card, the viewer and the typed-in records. Returns script errors."""
+    (lee2673) sees the same and makes their own choice; 320 px and 44 px; axe on each; a profile of its own whose only claims
+    import is undone keeps the card on Costs (Ruling 4). Everything it made goes in finally: the appeals, catalogue rows and
+    links, activity, the card, the viewer, that profile and the typed-in records. Returns script errors."""
     import base64 as b64B, datetime as dtB, json as jsonB
     from server import db as dbmB, security as secB
     V, VPW = "lee2673", "a fictional viewer passphrase 2673"
     PROV, INS = "Lakeside Clinic (fictional)", "Fictional Health Plan"
-    errs, made = [], {"uid": None, "imp": None}
+    errs, made = [], {"uid": None, "imp": None, "pid": None}
     sdb = dbmB.connect()
     first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "doc_catalog", "doc_links", "insurance_plans")}
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
@@ -5876,6 +5877,47 @@ def appeals_costs_check(browser, base, cookies, check):
         finally:
             tctx.close()
 
+        # ---- 11. (Ruling 4) a profile whose only claims import is undone: no claim left, the Appeals card still reaches its appeal
+        #          (the empty state, the Summary, Payments and bills), its line saying its claim isn't in the records now
+        ALONE = "Appeals alone 2673 (fictional)"
+        made["pid"] = npid = js(post, ["profiles", {"name": ALONE}])[1]
+        imp1 = js("""async ([pid, item]) => { const r = await api(`profiles/${pid}/manual`, {method: 'POST',
+            body: JSON.stringify({save: true, keep_duplicates: true, rows: [], items: [item]})}); return (await r.json()).import_id; }""",
+                  [npid, claim("C", -12, PROV, "Denied", "90.00", "0", "90.00", "CL-2673-E")])
+
+        def on_alone():
+            pg.goto("about:blank")
+            pg.goto(base + f"/?profile={npid}#timeline")
+            pg.wait_for_function("typeof booted !== 'undefined' && booted && !!DATA", timeout=20000)
+        on_alone()
+        lone = js("(DATA.events.find(e => e.title === 'Lab work 2673 (fictional)') || {}).id ?? null")
+        la = js(post, [f"profiles/{npid}/appeals", {**base_body, "claim": lone, "status": "sent", "denied": D(-10), "filed": D(-5), "amount": "90"}])
+        undone = js(f"fetch('api/profiles/{npid}/imports/{imp1}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        on_alone()
+        ALONE_JS = """() => { const c = document.getElementById('aplCard');
+            return {empty: !!document.querySelector('#view-costs .empty-next'), view: costState.drawn, card: !!c && document.getElementById('view-costs').contains(c),
+                    lines: [...(c?.querySelectorAll('.apl-line') || [])].map(b => b.textContent)}; }"""
+        js("() => { switchTab('costs'); renderCosts(); }")
+        alone = [js(ALONE_JS)]
+        for v in ("summary", "paid"):
+            js(f"() => {{ billState.first = true; costState.view = '{v}'; renderCosts(); }}")
+            alone.append(js(ALONE_JS))
+        lone_open = ""
+        if alone[-1]["lines"]:
+            pg.locator("#aplCard .apl-line").first.click()
+            pg.wait_for_function("drawer.classList.contains('open')", timeout=10000)
+            lone_open = js("document.getElementById('dtitle').textContent")
+        js("() => { billState.first = false; costState.view = 'claims'; closeDrawer(); }")
+        check("…a profile whose only claims import is undone, its appeal kept: Costs' empty state, its Summary and its Payments and bills each "
+              "hold the Appeals card with the appeal's line (“A claim not in the records now · Sent · …”), which opens the appeal",
+              lone and la[0] == 201 and undone == 200 and alone[0]["empty"] and alone[0]["view"] == ""
+              and [a["view"] for a in alone[1:]] == ["summary", "paid"]
+              and all(a["card"] and len(a["lines"]) == 1 and a["lines"][0].startswith("A claim not in the records now · Sent · ") for a in alone)
+              and lone_open == "First appeal of a claim", [npid, imp1, lone, la, undone, alone, lone_open])
+        js(f"fetch('api/profiles/{npid}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, body: JSON.stringify({{confirm_name: {jsonB.dumps(ALONE)}}})}}).then(r => r.status)")
+        made["pid"] = None
+        booted(pg)
+
         # ---- 8. a viewer: the chips and card as the owner's; the appeal's drawer with Show its words and Draft a letter, nothing to change; their own choice
         made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, secB.hash_password(VPW))).lastrowid
         sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
@@ -5914,6 +5956,12 @@ def appeals_costs_check(browser, base, cookies, check):
         try:
             if made["imp"]:
                 js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        try:
+            if made["pid"]:
+                js(f"fetch('api/profiles/{made['pid']}', {{method: 'DELETE', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}}, "
+                   f"body: JSON.stringify({{confirm_name: {jsonB.dumps('Appeals alone 2673 (fictional)')}}})}}).then(r => r.status)")
         except Exception:
             pass
         for c in (vctx, ctx):

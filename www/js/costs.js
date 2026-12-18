@@ -218,9 +218,10 @@ function drawCosts() {
   const box = $("#view-costs"); box.replaceChildren();
   costState.drawn = "";   // the view drawn: "" for the empty state (the records bar as it was), else costState.view (#1381)
   const claims = !!(DATA.costs || []).length;
+  const aplAlone = () => { const ac = claims ? null : aplCostsCard(); if (ac) box.append(ac); };   // (#1673, Ruling 4) no claim left: the Appeals card still reaches their appeals
   if (!claims && !((DATA.outOfPocket || {}).payments || []).length && !((DATA.oop || {}).bills || []).length && !billState.first) {
     tabHead();   // the tab's name, not the last view's headline (#1301)
-    box.append(costsEmpty());
+    box.append(costsEmpty()); aplAlone();
     return;
   }
   // a new period starts at the top of the lists, with no payment open
@@ -245,8 +246,8 @@ function drawCosts() {
     el("h2", {class: "vh", text: COST_VIEWS.find(([k]) => k === costState.view)[1]}));
   costState.drawn = costState.view;
   costHero(costState.view);
-  if (costState.view === "summary") { renderSummary(box); return; }
-  if (costState.view === "paid") { renderPaid(box, rows); return; }
+  if (costState.view === "summary") { renderSummary(box); aplAlone(); return; }
+  if (costState.view === "paid") { renderPaid(box, rows); aplAlone(); return; }
   const billed = sumOf(rows, "billed"), paid = sumOf(rows, "paid"), owe = sumOf(rows, "owe");
   const denied = rows.filter(isDenied).length;
   const tile = statTile;
