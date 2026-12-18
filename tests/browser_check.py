@@ -4586,16 +4586,17 @@ def appeals_check(browser, base, cookies, check):
     with focus on the field it names, follows a rule switched without moving focus; saved, the claim's Appeal section
     lists it with its date and the rule's why; the appeal's own drawer, Change… to decided, Next level…, the drawer's
     question over a note typed, Remove with Undo; a viewer (lee1673) reads both drawers with nothing to change; at 320
-    px nothing goes past the drawer or the form, and on a touch screen their controls are 44 px; axe on each.
-    Everything it made goes in finally: the appeals, catalogue rows and links, activity, the viewer and the typed-in
-    records. Returns script errors."""
+    px nothing goes past the drawer or the form, and on a touch screen their controls are 44 px; an insurance card's
+    Appeal rules, saved, start a new appeal of a claim from its insurer at them; axe on each. Everything it made goes in
+    finally: the appeals, catalogue rows and links, activity, the card, the viewer and the typed-in records. Returns
+    script errors."""
     import base64 as b64A, datetime as dtA, json as jsonA
     from server import calendar as calA, db as dbmA, security as secA
     V, VPW = "lee1673", "a fictional viewer passphrase 1673"
     PROV, INS = "Lakeside Clinic (fictional)", "Fictional Health Plan"
     errs, made = [], {"uid": None, "imp": None}
     sdb = dbmA.connect()
-    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "doc_catalog", "doc_links")}
+    first = {t: sdb.execute(f"SELECT IFNULL(MAX(id), 0) FROM {t}").fetchone()[0] for t in ("activity", "claim_appeals", "doc_catalog", "doc_links", "insurance_plans")}
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     pg, vctx = ctx.new_page(), None
@@ -4982,6 +4983,53 @@ def appeals_check(browser, base, cookies, check):
                   tp.evaluate("matchMedia('(pointer: coarse)').matches") and not small, small)
         finally:
             tctx.close()
+
+        # ---- 15. the insurance card's Appeal rules (sharing.html): Not set and the four rules, its hint; saved, the card's line; back on
+        # the Timeline, a new appeal of a claim from the card's insurer (its payers) starts at the card's rules, said where from
+        sp = ctx.new_page()
+        sp.on("pageerror", lambda e: errs.append(f"(sharing) {e}"))
+        sp.goto(base + "/sharing.html?profile=1#insurance")
+        sp.wait_for_selector("#insuranceBody > *", timeout=15000)
+        sp.click("#insAdd")
+        sp.wait_for_selector("dialog.ins-dlg[open] input[data-payer]", timeout=10000)
+        MENU = """() => { const s = document.querySelector('dialog.ins-dlg select[id$="-appeals"]'), f = s?.closest('fieldset');
+            return s && {label: document.querySelector(`label[for="${s.id}"]`)?.textContent, opts: [...s.options].map(o => o.textContent), value: s.value,
+              legend: f?.querySelector('legend')?.textContent, hint: f?.querySelector('p.hint')?.textContent,
+              described: s.getAttribute('aria-describedby') && document.getElementById(s.getAttribute('aria-describedby'))?.textContent}; }"""
+        menu = sp.evaluate(MENU)
+        sp.fill("dialog.ins-dlg input[id$='-name']", "Fictional Senior Plan")
+        sp.check("dialog.ins-dlg input[data-payer='Fictional Senior Health']")
+        if menu:
+            sp.select_option("dialog.ins-dlg select[id$='-appeals']", "medicare")
+        serious = axe_check(sp, "the insurance card's form with its Appeal rules (#1673)")[0]
+        sp.click("dialog.ins-dlg .sg-ask-acts button:last-child")
+        sp.wait_for_function("!document.querySelector('dialog.ins-dlg') && [...document.querySelectorAll('#insuranceBody section[data-plan] h3')]"
+                             ".some(h => h.textContent === 'Fictional Senior Plan')", timeout=15000)
+        CARD = """() => { const s = [...document.querySelectorAll('#insuranceBody section[data-plan]')].find(x => x.querySelector('h3')?.textContent === 'Fictional Senior Plan');
+            return s ? [...s.querySelectorAll('p')].map(p => p.textContent) : null; }"""
+        lines = sp.evaluate(CARD)
+        sp.locator("#insuranceBody section[data-plan]", has_text="Fictional Senior Plan").locator("button", has_text="Change…").click()
+        sp.wait_for_selector("dialog.ins-dlg[open]", timeout=10000)
+        again = sp.evaluate(MENU)
+        sp.keyboard.press("Escape")
+        sp.wait_for_function("!document.querySelector('dialog.ins-dlg')", timeout=10000)
+        sp.close()
+        open_claim(pg, C2)
+        reqs.clear()
+        act("Appeal this claim…")
+        form_open("Appeal this claim")
+        dflt = js(f"[document.querySelector('{FORM} #aplRule').value, document.querySelector('{FORM} .apl-from')?.textContent || '']")
+        pg.locator(f"{FORM} button", has_text="Cancel").click()
+        pg.wait_for_function(f"state.selEv === {C2} && !document.querySelector('{FORM}')", timeout=10000)
+        check("…the insurance card's form has Appeal rules (optional): Not set and the four rules, with its hint; saved with Original Medicare, "
+              "the card's line “Appeal rules: Original Medicare (Parts A and B)”, its Change… showing it; a new appeal of a claim from the card's "
+              "insurer starts at Original Medicare “(from the Fictional Senior Plan card)”",
+              menu and menu["label"] == "Appeal rules (optional)" and menu["opts"] == ["Not set", "US plan (Affordable Care Act)", "Original Medicare (Parts A and B)",
+                                                                                        "Medicare Advantage (Part C)", "Medicare drug plan (Part D)"]
+              and menu["value"] == "" and menu["hint"] == menu["described"] == "The rules an appeal of a claim from this plan counts its dates by. Each appeal can pick its own."
+              and lines and "Appeal rules: Original Medicare (Parts A and B)" in lines and again and again["value"] == "medicare"
+              and dflt == ["medicare", "(from the Fictional Senior Plan card)"] and len(asked("insurance")) == 1, [menu, lines, again, dflt, reqs])
+        check("…axe finds nothing serious in the insurance card's form with its Appeal rules", not serious, serious)
     finally:
         try:
             if made["imp"]:
@@ -4995,6 +5043,7 @@ def appeals_check(browser, base, cookies, check):
         sdb.execute("DELETE FROM doc_links WHERE id > ? AND profile_id=1", (first["doc_links"],))
         sdb.execute("DELETE FROM doc_catalog WHERE id > ? AND profile_id=1", (first["doc_catalog"],))
         sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1", (first["activity"],))
+        sdb.execute("DELETE FROM insurance_plans WHERE id > ? AND profile_id=1", (first["insurance_plans"],))   # (block 15's card: no photos)
         if made["uid"]:
             sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
         sdb.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=1")   # (the records read again without them, as records._bump)
