@@ -418,6 +418,7 @@
   const RESTORED = [["corrections", ["correction", "corrections"]], ["journal", ["journal entry", "journal entries"]],
     ["photos", ["photo", "photos"]], ["doses", ["logged dose", "logged doses"]], ["reminders", ["medication reminder", "medication reminders"]],
     ["medEntries", ["medication you added or changed", "medications you added or changed"]],   // (#1091)
+    ["supply", ["medication supply setting", "medication supply settings"]],   // (refill 3, #1667: export.py's own words)
     ["costPlans", ["plan year", "plan years"]], ["costBills", ["bill", "bills"]],
     ["familyEntries", ["family history entry you added or hid", "family history entries you added or hid"]],   // (#1127, #1128)
     ["insurance", ["insurance plan", "insurance plans"]],   // (#1137)
