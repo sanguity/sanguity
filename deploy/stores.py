@@ -784,6 +784,55 @@ def write(root=ROOT):
     return changed, bad + left
 
 
+# ---------------------------------------------------------------- the stores' files for a release (#1757)
+IMAGE = "ghcr.io/sanguity/sanguity"   # the image every template runs (release.yml's IMAGE)
+RELEASE = re.compile(r"\d+\.\d+\.\d+")   # a release's version: stores take releases only, no prerelease
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")   # an image index's digest, as docker/build-push-action reports it
+TRUENAS_TAG = ["images", "image", "tag"]   # ix_values.yaml: the app image's tag, which the catalog pins by digest
+# where the CasaOS AppStore serves an app's pictures: its own Apps/<Name>/ folder, through jsDelivr
+CASAOS_CDN = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Sanguity/"
+UNRAID_PROFILE = "The Unraid template for {name}. {tagline}. Support: {support}"   # CA's <Profile>, which it requires
+UNRAID_FORUM = "https://forums.unraid.net/"   # a support thread there is also CA's <Forum>
+
+
+def yaml_quote(text, path, value):
+    """text with the one-line value at path set to value in double quotes, as TrueNAS's catalog writes an image tag,
+    every other byte as it was; ValueError, naming it, if it isn't there or value has a " or \\ or a line break."""
+    if re.search(r'["\\\n]', value):
+        raise ValueError(f"{value!r} can't go in double quotes as it is")
+    node = yaml.compose(text)
+    for i, step in enumerate(path):
+        _, node = _find(node, step, path[:i + 1])
+        if node is None:
+            raise ValueError(f"{'.'.join(map(_say, path[:i + 1]))} isn't there")
+    if not isinstance(node, yaml.ScalarNode) or node.style in ("|", ">"):
+        raise ValueError(f"{'.'.join(map(_say, path))} isn't a value on one line")
+    return text[:node.start_mark.index] + '"' + value + '"' + text[node.end_mark.index:]
+
+
+def casaos_pictures(store):
+    """[(its x-casaos key, the picture's path here, its name in the AppStore's Apps/Sanguity/)]: the icon, the
+    thumbnail and the screenshots, named as its apps name them (icon, thumbnail, screenshot-1...: each file's own
+    extension, the screenshots in store.yaml's order)."""
+    ext = lambda p: os.path.splitext(p)[1]
+    return [(["x-casaos", "icon"], store["icon"], "icon" + ext(store["icon"])),
+            (["x-casaos", "thumbnail"], store["thumbnail"], "thumbnail" + ext(store["thumbnail"])),
+            *((["x-casaos", "screenshot_link"], p, f"screenshot-{n}{ext(p)}") for n, p in enumerate(store["screenshots"], 1))]
+
+
+def unraid_profile(store):
+    """Community Applications' ca_profile.xml for a repository of Sanguity's Unraid template: the <Profile> it
+    requires, its icon and web page, and <Forum> once stores.unraid.support is a thread on Unraid's forums."""
+    links = store["links"]
+    support = store["stores"]["unraid"].get("support") or links["support"]
+    lines = ['<?xml version="1.0"?>', "<CommunityApplications>",
+             f"  <Profile>{escape(UNRAID_PROFILE.format(name=store['name'], tagline=store['tagline'], support=support))}</Profile>",
+             f"  <Icon>{escape(url(store, store['icon']))}</Icon>", f"  <WebPage>{escape(links['home'])}</WebPage>"]
+    if support.startswith(UNRAID_FORUM):
+        lines.append(f"  <Forum>{escape(support)}</Forum>")
+    return "\n".join(lines + ["</CommunityApplications>"]) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true",

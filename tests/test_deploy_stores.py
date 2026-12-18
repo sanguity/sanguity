@@ -6,7 +6,7 @@ Needs PyYAML, as deploy/stores.py does: check.yml's templates job runs this on t
 
   python3 tests/test_deploy_stores.py
 """
-import ast, collections, copy, importlib.util, os, re, shutil, subprocess, sys, tempfile, unittest
+import ast, collections, copy, importlib.util, os, re, shutil, subprocess, sys, tarfile, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STORES = os.path.join(ROOT, "deploy", "stores.py")
@@ -235,6 +235,19 @@ class Splice(Base):
             self.s.xml_put(XML, ("xml-text", "Overview"), "x")
         with self.assertRaisesRegex(ValueError, "/backups"):
             self.s.xml_put(XML, ("xml-attr", "/backups", "Description"), "x")
+
+    def test_a_scalar_set_in_double_quotes(self):
+        """(#1757) An image tag set in double quotes, as TrueNAS's catalog writes them, every other byte kept."""
+        t = 'images:\n  image:\n    repository: r\n    tag: "1.2.3"   # the release\n  other:\n    tag: 4\n'
+        d = "1.2.3@sha256:" + "a" * 64
+        self.assertEqual(self.s.yaml_quote(t, ["images", "image", "tag"], d), t.replace('"1.2.3"', f'"{d}"'))
+        self.assertEqual(self.s.yaml_quote(t, ["images", "other", "tag"], "5"), t.replace("tag: 4", 'tag: "5"'))
+        with self.assertRaisesRegex(ValueError, "images.image.nope isn't there"):
+            self.s.yaml_quote(t, ["images", "image", "nope"], "x")
+        with self.assertRaisesRegex(ValueError, "images.image isn't a value on one line"):
+            self.s.yaml_quote(t, ["images", "image"], "x")
+        with self.assertRaisesRegex(ValueError, "can't go in double quotes"):
+            self.s.yaml_quote(t, ["images", "image", "tag"], 'a"b')
 
 
 FILES = "https://raw.githubusercontent.com/sanguity/sanguity/main/"
@@ -520,6 +533,24 @@ def read(root, file):
         return f.read()
 
 
+CDN = "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Sanguity/"   # the AppStore's Apps/Sanguity/
+FAKE = "sha256:" + "0123456789abcdef" * 4   # a made-up digest: no image has it
+PROFILE = ('<?xml version="1.0"?>\n<CommunityApplications>\n'
+           "  <Profile>The Unraid template for Sanguity. " + TAGLINE + ". Support: https://github.com/sanguity/sanguity/issues</Profile>\n"
+           "  <Icon>" + FILES + "docs/logo/sanguity-avatar.png</Icon>\n"
+           "  <WebPage>https://github.com/sanguity/sanguity</WebPage>\n</CommunityApplications>\n")
+
+
+def files_under(top):
+    """Every file under top, as paths from it with /, sorted."""
+    return sorted(os.path.relpath(os.path.join(d, f), top).replace(os.sep, "/") for d, _, fs in os.walk(top) for f in fs)
+
+
+def read_bytes(*path):
+    with open(os.path.join(*path), "rb") as f:
+        return f.read()
+
+
 def without_service_blocks(text):
     """The CasaOS file without its services' own x-casaos blocks (from "    x-casaos:" to its last line indented more)."""
     out, inside = [], False
@@ -653,6 +684,31 @@ class Whole(Base):
         self.assertLessEqual(imported, {"argparse", "collections", "os", "re", "string", "sys", "textwrap",
                                         "xml.etree.ElementTree", "xml.sax.saxutils", "yaml"})
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in ("__import__", "importlib", "eval", "exec")])
+
+
+class Bundle(Base):
+    """(#1757) stores.py bundle, with a made-up digest: the stores' files for a release, ready to copy. Only the TrueNAS
+    app's image tag and the CasaOS app's picture links differ from this repository's files; nothing is sent anywhere."""
+    def test_the_casaos_pictures_names(self):
+        """(#1757) The AppStore's names: icon, thumbnail, screenshot-1..., each file's own extension, in store.yaml's order."""
+        store = self.s.load(ROOT)
+        self.assertEqual(self.s.casaos_pictures(store), [
+            (["x-casaos", "icon"], "docs/logo/sanguity-avatar.png", "icon.png"),
+            (["x-casaos", "thumbnail"], "docs/screenshots/overview.png", "thumbnail.png"),
+            *((["x-casaos", "screenshot_link"], f"docs/screenshots/{n}.png", f"screenshot-{i}.png")
+              for i, n in enumerate(("overview", "trends", "timeline", "costs"), 1))])
+        store["icon"], store["screenshots"] = "docs/a.svg", ["docs/b.webp"]
+        self.assertEqual([n for _, _, n in self.s.casaos_pictures(store)], ["icon.svg", "thumbnail.png", "screenshot-1.webp"])
+
+    def test_the_unraid_profile(self):
+        """(#1757) CA's ca_profile.xml from store.yaml; a forum thread as the support link is also its <Forum>."""
+        store = self.s.load(ROOT)
+        self.assertEqual(self.s.unraid_profile(store), PROFILE)
+        thread = "https://forums.unraid.net/topic/1-support-sanguity/"   # made up
+        store["stores"]["unraid"]["support"] = thread
+        got = self.s.unraid_profile(store)
+        self.assertIn(f"Support: {thread}</Profile>", got)
+        self.assertTrue(got.endswith(f"  <WebPage>https://github.com/sanguity/sanguity</WebPage>\n  <Forum>{thread}</Forum>\n</CommunityApplications>\n"))
 
 
 class CommandLine(Base):
