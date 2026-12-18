@@ -4,7 +4,7 @@ insurance card's Appeal rules, counts. Fictional data only.
 
   python3 tests/test_appeals.py
 """
-import contextlib, io, json, os, re, shutil, sqlite3, sys, tempfile, unittest
+import contextlib, io, json, os, re, shutil, sqlite3, sys, tempfile, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, appeals, atrest, calendar, db as dbm, edits, main, profiles as prof, records, share_links, stale   # noqa: E402
+from server import accounts, activity, appeals, atrest, calendar, db as dbm, edits, export, main, profiles as prof, records, share_links, stale   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -649,6 +649,99 @@ class Routes(RouteCase):
         r = self.at("kim", "POST", json={"claim": self.ev["CL-1"], **FIRST})
         self.assertEqual((r.status_code, r.json()["detail"]), (400, appeals.MOST_SAID))
         self.assertEqual(appeals.count(DB, self.pid), appeals.MOST)
+
+
+# ---------------------------------------------------------------- Export everything and back
+
+class Export(RouteCase):
+    def two(self):
+        """A, decided upheld, and B, the next level made from it (prev A)"""
+        a = self.made(status="decided", filed="2026-04-02", decided="2026-06-20", outcome="upheld")
+        r = self.at("kim", "POST", json={"claim": self.ev["CL-1"], "care": "after", "level": "external", "denied": "2026-06-20",
+                                          "prev": a, "ref": "AP-2"})
+        self.assertEqual(r.status_code, 201, r.text)
+        return a, r.json()["id"]
+
+    def exported(self):
+        r = self.c["robin"].get(f"/api/profiles/{self.pid}/export", headers=H)
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return r.content
+
+    def test_the_export_holds_them_with_the_claim_as_its_key(self):
+        self.two()
+        kept = appeals.for_export(DB, self.pid)
+        self.assertEqual(export.plan(DB, self.pid)["data"]["appeals"], kept)
+        self.assertEqual({x["claim"] for x in kept}, {edits.event_key(DB, self.pid, self.ev["CL-1"])})
+        with zipfile.ZipFile(io.BytesIO(self.exported())) as z:
+            data, readme = json.loads(z.read("data.json")), z.read("README.txt").decode()
+        self.assertEqual(data["appeals"], kept)
+        self.assertIn('the appeals of claims ("appeals": 2)', " ".join(readme.split()))
+        self.assertEqual(export.brings(data)["appeals"], 2)
+
+    def test_an_export_of_appeals_alone(self):
+        pid = new_profile("Hal Example (fictional)")
+        with dbm.transaction(DB):
+            appeals.add(DB, pid, WHO["kim"], appeals.check({"claim": "fict:gone", "care": "after", "note": NOTE}))
+        got = export.plan(DB, pid)["data"]
+        self.assertEqual([x["note"] for x in got["appeals"]], [NOTE], "nothing imported: the appeals still go")
+
+    def test_round_trip_into_a_new_profile(self):
+        a, b = self.two()
+        blob = self.exported()
+        new = new_profile("Ivy Example (fictional)")
+        export.import_archive(DB, new, io.BytesIO(blob))
+        ev = by_claim(new)
+        before, after = listed(self.pid), listed(new)
+        ids = {x["id"]: y["id"] for x, y in zip(before, after)}
+        self.assertEqual([y["claim"] for y in after], [ev["CL-1"]] * 2, "each its claim's event in the new profile")
+        self.assertNotEqual(ev["CL-1"], self.ev["CL-1"])
+        self.assertEqual(after[1]["prev"], ids[a], "the level before: the new one's")
+        self.assertNotEqual(ids[a], a)
+        drop = lambda x: {k: v for k, v in x.items() if k not in ("id", "at", "rev", "claim", "prev")}   # noqa: E731
+        self.assertEqual([drop(x) for x in after], [drop(x) for x in before])
+        data = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("data.json"))
+        with dbm.transaction(DB):
+            n = export.restore(DB, new, data, lambda f: None, [])
+        self.assertEqual((n["appeals"], n["here"] >= 2), (0, True), "loaded again: each one here already")
+        self.assertEqual(appeals.count(DB, new), 2)
+
+    def test_a_damaged_or_too_big_part_is_refused(self):
+        with self.assertRaises(ValueError) as r:
+            export.check_parts({"appeals": [{"claim": "k", "rule": "hipaa"}]})
+        self.assertEqual(str(r.exception), "The export's appeal 1 can't be loaded: " + appeals.RULE_WORDS)
+        for bad in ("k", {"claim": "k", "care": "after", "docs": []}, {"care": "after"}):
+            with self.assertRaises(ValueError):
+                export.check_parts({"appeals": [bad]})
+        one = {"id": 1, "claim": "k", "care": "after", "by": "kim", "at": 1}
+        with self.assertRaises(ValueError) as r:
+            export.check_parts({"appeals": [{**one, "id": i + 1} for i in range(appeals.MOST + 1)]})
+        self.assertEqual(str(r.exception), "The export has 501 appeals, and a profile keeps at most 500 appeals. Remove some appeals "
+                                           "in the profile it came from, then export it again.")
+        got = export.check_parts({"appeals": [{"claim": "k", "rule": "medicare", "denied": "9999-12-01"}]})
+        self.assertEqual(got["appeals"][0][1]["denied"], "9999-12-01", "a date typed before dates were held: loaded")
+
+    def test_a_hand_made_level_before_is_held_to_the_routes_rule(self):
+        pid = new_profile("Kai Example (fictional)")
+        x = lambda i, claim, prev=None: {"id": i, "claim": claim, "care": "after", "by": "kim", "at": 200 + i, "prev": prev}   # noqa: E731
+        data = {"appeals": [x(1, "k1"), x(2, "k2", prev=1), x(3, "k1", prev=3), x(4, "k1", prev=1), x(5, "k1", prev=77)]}
+        with dbm.transaction(DB):
+            n = export.restore(DB, pid, data, lambda f: None, [])
+        self.assertEqual(n["appeals"], 5)
+        got = [a["prev"] for a in appeals.for_export(DB, pid)]
+        first = appeals.for_export(DB, pid)[0]["id"]
+        self.assertEqual(got, [None, None, None, first, None], "another claim's, itself or one not brought: no level before")
+
+    def test_a_load_past_what_a_profile_keeps_is_refused_whole(self):
+        pid = new_profile("Jo Example (fictional)")
+        with dbm.transaction(DB):
+            for _ in range(appeals.MOST - 1):
+                appeals.add(DB, pid, WHO["kim"], appeals.check({"claim": "fict:gone", "care": "after"}))
+        two = {"appeals": [{"id": i + 1, "claim": "k", "care": "after", "by": "kim", "at": 100 + i} for i in range(2)]}
+        with self.assertRaises(ValueError) as r:
+            with dbm.transaction(DB):
+                export.restore(DB, pid, two, lambda f: None, [])
+        self.assertEqual(str(r.exception), appeals.LOAD_PAST)
+        self.assertEqual(appeals.count(DB, pid), appeals.MOST - 1, "nothing of it kept")
 
 
 def login(name):

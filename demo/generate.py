@@ -839,6 +839,22 @@ OWN["prep"] = [
 for k, x in enumerate(i for p in OWN["prep"] for i in p["items"]):
     x["id"] = k + 1   # as an export numbers its items: their ids on the install it came from
 
+# (#1673) appeals of claims, each claim by its key as an export names it: the denied claim's, decided (approved); the
+# last visit's, sent, its decision due within the demo's month. Fixed days, never drawn from R.
+DENIED = next(e for e in events if e["k"] == "claim" and details[e["id"]]["status"] == "PROVIDER_DENIED")
+LAST_VISIT = next(e for e in events if e["k"] == "claim" and e["title"] == "Office visit" and e["t"] == at(END - timedelta(days=40), 12))
+d0 = date.fromisoformat(DENIED["t"][:10])
+OWN["appeals"] = [
+    mine(d0 + timedelta(days=30), 20, 10, id=1, of="claim", claim=content_key(DENIED), rule="aca", level="internal",
+         status="decided", care="after", days=None, outcome="approved", denied=(d0 + timedelta(days=16)).isoformat(),
+         filed=(d0 + timedelta(days=30)).isoformat(), decided=(d0 + timedelta(days=62)).isoformat(), prev=None,
+         amount=260.0, ref="EX-AP-1001", note="Sent with a copy of the referral."),
+    mine(END - timedelta(days=35), 19, 20, id=2, of="claim", claim=content_key(LAST_VISIT), rule="aca", level="internal",
+         status="sent", care="after", days=None, outcome=None, denied=(END - timedelta(days=37)).isoformat(),
+         filed=(END - timedelta(days=35)).isoformat(), decided=None, prev=None,
+         amount=details[LAST_VISIT["id"]]["owe"] or details[LAST_VISIT["id"]]["billed"], ref="EX-AP-2207",
+         note="Asked the plan to look at the coinsurance again.")]
+
 # (documents 3b) a bill by the id costBills lists it by, as an export names it: the hospital stay's, found by what it is
 STAY_BILL = next(b for b in OWN["costBills"] if b["provider"] == HOSPITAL and b["service"] == stay_end.isoformat())
 OWN["docLinks"] = [

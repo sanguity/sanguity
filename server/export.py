@@ -49,7 +49,7 @@ and which import each record came from (they load as one import, "Sanguity data 
 """
 import collections, contextlib, datetime, gzip, json, os, posixpath, re, secrets, shutil, urllib.parse, zipfile
 
-from . import (bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
+from . import (appeals, bidi, calendar, clock, costplan, crossmatch, crypto, csvmap, cycle_tracking, db as dbm, doccat, docrules, documents, ecg, edits, family, followups, insurance, journal, keydocs, rec_requests, journal_photos, labmap, lookmarks, med_log, med_reminders, med_supply, medications, oop,
                profiles as prof, records, settings, uploads, visitprep, watch_store)
 
 DOC_URL = re.compile(r"^api/profiles/\d+/documents/([^/#?]+)")
@@ -94,6 +94,7 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
                                  ("docRules", rules[0]),   # (documents 4, #1402)
                                  ("docLinks", doccat.links_for_export(db, pid)),   # (documents 3b)
                                  ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True)),   # (#1138, #1133)
+                                 ("appeals", appeals.for_export(db, pid)),   # (#1673)
                                  ("prep", prep)) if v}   # (visit-prep 8)
         # (fix round 1, M1) the reader's own Only me items alone make an export too: data.json beside them, so it loads back
         data = {"events": [], "details": {}, "labs": [], "costs": [], **own} if own or prep_own or _has_corrections(db, pid) else None
@@ -380,8 +381,9 @@ no longer need.
                      "costBills": {len(got.get('costBills') or [])}; a bill's file is among the documents),
                      the family history of your own and the records' you hid ("familyEntries": {len(got.get('familyEntries') or [])}),
                      the insurance plans ("insurance": {len(got.get('insurance') or [])}),
-                     the follow-ups noted ("followups": {len(got.get('followups') or [])}) and the records
-                     requests ("requests": {len(got.get('requests') or [])}); data.json also holds the documents'
+                     the follow-ups noted ("followups": {len(got.get('followups') or [])}), the records
+                     requests ("requests": {len(got.get('requests') or [])}) and the appeals of claims ("appeals":
+                     {len(got.get('appeals') or [])}); data.json also holds the documents'
                      catalogue, tags and rules ("docCatalog": {len(got.get('docCatalog') or [])}, "docTags": {len(got.get('docTags') or [])}, "docRules": {len(got.get('docRules') or [])})
                      and the links between documents and records ("docLinks": {len(got.get('docLinks') or [])}),
                      and the visit preps with their shared questions and notes ("prep": {len(got.get('prep') or [])})
@@ -479,7 +481,7 @@ def strip_all(db):
 
 
 PARTS = ("journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "followups", "requests",
-         "prep", "docCatalog", "docTags", "docLinks", "docRules")   # what people wrote, beside the records and their corrections
+         "appeals", "prep", "docCatalog", "docTags", "docLinks", "docRules")   # what people wrote, beside the records and their corrections
 KEY_MAX, BY_MAX = 4000, 200
 
 
@@ -662,7 +664,7 @@ def _checked_parts(data):
     why (an export Sanguity wrote always loads; a damaged or hand-made one is refused whole, before anything is
     kept). Needs no database: the importer checks an upload with it before its review (importers/sanguity.py)."""
     out = {k: [] for k in ("edits", "same", "marks", "journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                           "requests", "prep", "docCatalog", "docTags", "docLinks", "docRules")}
+                           "requests", "appeals", "prep", "docCatalog", "docTags", "docLinks", "docRules")}
     checks = (("edits", ("corrections", "edits"), "correction", _edit),
               ("same", ("corrections", "same"), "same-result decision", None),
               ("marks", ("corrections", "marks"), "Costs mark", None),
@@ -677,6 +679,7 @@ def _checked_parts(data):
               ("insurance", ("insurance",), "insurance plan", insurance.check),   # (#1137)
               ("followups", ("followups",), "follow-up", followups.from_export),   # (#1138)
               ("requests", ("requests",), "records request", rec_requests.from_export),   # (#1133)
+              ("appeals", ("appeals",), "appeal", appeals.from_export),   # (#1673)
               ("prep", ("prep",), "visit prep", visitprep.from_export),   # (visit-prep 8)
               ("docCatalog", ("docCatalog",), "document catalogue entry", doccat.from_export),   # (#1401)
               ("docTags", ("docTags",), "document tag", doccat.tag_from_export),
@@ -705,7 +708,8 @@ def _checked_parts(data):
                     out[name].append((x, check(x)))
             except ValueError as e:   # JournalError, ReminderError and SettingError among them
                 _fail(what, n, str(e).rstrip(".") + ".")
-    for name, cap, what in (("costPlans", costplan.MAX_PLANS, "plan years"), ("costBills", costplan.MAX_BILLS, "bills")):
+    for name, cap, what in (("costPlans", costplan.MAX_PLANS, "plan years"), ("costBills", costplan.MAX_BILLS, "bills"),
+                            ("appeals", appeals.MOST, "appeals")):   # (#1673)
         if len(out[name]) > cap:   # as typing one more in is refused: thousands made every read of the profile slow
             raise ValueError(f"The export has {len(out[name]):,} {what}, and a profile keeps at most {cap:,} {what}. "
                              f"Remove some {what} in the profile it came from, then export it again.")
@@ -747,7 +751,7 @@ def brings(data):
            "reminders": len(got["reminders"]), "medEntries": len(got["medEntries"]), "supply": len(got["supply"]),
            "costPlans": len(got["costPlans"]),
            "costBills": len(got["costBills"]), "familyEntries": len(got["familyEntries"]), "insurance": len(got["insurance"]),
-           "followups": len(got["followups"]), "requests": len(got["requests"]),
+           "followups": len(got["followups"]), "requests": len(got["requests"]), "appeals": len(got["appeals"]),
            "prep": sum(len(b["items"]) for _, b in got["prep"]),   # (visit-prep 8) items, not preps (Ruling 6)
            "prepLeft": got["prepLeft"],   # (re-review N1) past what a profile keeps: left out
            "docCatalog": len(got["docCatalog"]), "docTags": len(got["docTags"]), "docLinks": len(got["docLinks"]),
@@ -768,13 +772,15 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     left as the profile has it, and counted as "here". Returns {"corrections", "journal", "photos", "doses",
     "reminders", "supply", "here", "photos_missing"}: what was put back.
 
+    (#1673) Appeals of claims, after the records requests, their prev through idmap.
+
     (visit-prep 8) Visit prep, after the follow-ups and records requests (its references found through them):
     data.json's "prep", shared; own (an uploaded export's prep/only-me.json, read by jobs._prep_own) only for owner,
     the account that uploaded it, as theirs alone ("prepOwn": never in what others are shown); with no owner, none."""
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
+                       "followups", "requests", "appeals", "prep", "prepOwn", "prepOwn_left", "prepOwn_room", "prepLeft", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "docRules", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -990,6 +996,32 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         mapped("request", x, db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                       changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid)
         n["requests"] += 1
+    # (#1673) appeals of claims, each claim by its key: one added by the same person at the same moment is here already;
+    # each one's prev (the level before) mapped once all are in, to the row written or found for it when that's another
+    # appeal of the same claim, as the routes hold it (appeals.check_prev), else dropped. Past what a profile keeps
+    # (appeals.MOST, with its own): refused whole, as the transaction is undone
+    have, later, room = _made(db, "claim_appeals", pid), [], appeals.MOST - appeals.count(db, pid)
+    for x, body in got["appeals"]:
+        by, at, changed, changed_by = _who(x)
+        if found := _here(have, at, by):
+            mapped("appeal", x, found)
+            n["here"] += 1
+            continue
+        if n["appeals"] >= room:
+            raise appeals.AppealError(appeals.LOAD_PAST)
+        aid = db.execute("""INSERT INTO claim_appeals(profile_id, body, created_by, created_name, created, changed_by, changed_name,
+                            changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""",
+                         (pid, _enc({**body, "prev": None}), by, at or dbm.now(), changed_by, changed)).lastrowid
+        mapped("appeal", x, aid)
+        if body["prev"] is not None:
+            later.append((aid, body))
+        n["appeals"] += 1
+    for aid, body in later:
+        to = idmap.get(("appeal", body["prev"]))
+        if to is not None and (to == aid or (appeals.get(db, pid, to) or {}).get("claim") != body["claim"]):
+            to = None
+        if to is not None:
+            db.execute("UPDATE claim_appeals SET body=? WHERE id=?", (_enc({**body, "prev": to}), aid))
     # (visit-prep 8) visit prep, its references to the journal and follow-ups through idmap; Only me items only for owner.
     # (fix round 1, I2) one person's own file never fails the import: a group that can't be loaded is left out and
     # counted ("prepOwn_left"), for its owner alone to be told (jobs._save)
@@ -1023,7 +1055,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         n["here"] += here
     doccat.move_profile(db, pid)
     if any(n[k] for k in ("corrections", "journal", "doses", "reminders", "medEntries", "supply", "costPlans", "costBills", "familyEntries", "insurance", "followups",
-                          "requests", "docLinks")):
+                          "requests", "appeals", "docLinks")):
         records._bump(db, pid)
     return n
 
