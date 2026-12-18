@@ -39587,6 +39587,192 @@ def main():
             check("…the other record gone meanwhile: no form, and the drawer says so",
                   gone_v == [False, "The other record isn't in these records now, so nothing is chosen to merge."], gone_v)
             drop_profile([page], pidV)
+            # (needs-a-look 4, #1648) results in a unit Sanguity can't convert, in a profile of its own (dropped after):
+            # two lab files stored as the app stores them, “Lab file A (fictional)” with Vitamin D, 25-OH (LOINC 1989-3)
+            # 30 ng/mL, Lipase 40 U/L and Vitamin B1 120 nmol/L on Mar 4, 2025, and “Lab file B (fictional)” with the
+            # Vitamin D in nmol/L (75 and 80, Jun 2 and Sep 1) and a Lipase of 42 "units/L" (Jun 2). Labs charts each apart,
+            # named for its unit, with no Same test as… on such a chart; Waiting for you lists both with their words and
+            # choices; nothing chosen said in the status line; the same unit by keyboard, a choice picked and not saved kept
+            # while the list is read again, its Undo; Labs then saying the same unit was the person's; another test and its
+            # Undo; Keep apart, Your answers and Ask again; a stale answer; 375 px; axe in light and dark; Add's count
+            from server import db as dbm1648, records as rec1648
+            page.goto(base + "/sources.html#upload")
+            page.wait_for_selector("#pickFiles", state="attached", timeout=10000)
+            pidU = js("api('profiles', {method: 'POST', body: JSON.stringify({name: 'Unit look (fictional)'})}).then(r => r.json()).then(j => j.id)")
+            lab_u = lambda name, unit, key, pts, code=None: {"name": name, "unit": unit, "loinc": code, "panel": "", "key": key, "n": len(pts), "txt": [],
+                                                             "pts": [[t, v, None, None, "", str(v)] for t, v in pts]}
+            db = dbm1648.connect()
+            try:
+                for label_u, labs_u in (("Lab file A (fictional)", [lab_u("Vitamin D, 25-OH", "ng/mL", "a:vitd", [("2025-03-04T09:00:00", 30)], "1989-3"),
+                                                                    lab_u("Lipase", "U/L", "a:lip", [("2025-03-04T09:00:00", 40)]),
+                                                                    lab_u("Vitamin B1", "nmol/L", "a:b1", [("2025-03-04T09:00:00", 120)])]),
+                                        ("Lab file B (fictional)", [lab_u("Vitamin D, 25-OH", "nmol/L", "b:vitd", [("2025-06-02T09:00:00", 75), ("2025-09-01T09:00:00", 80)], "1989-3"),
+                                                                    lab_u("Lipase", "units/L", "b:lip", [("2025-06-02T09:00:00", 42)])])):
+                    with dbm1648.transaction(db):
+                        rec1648.rename_import(db, pidU, rec1648.store(db, pidU, {"events": [], "details": {}, "labs": labs_u, "costs": []}, "upload", fmt="csv"), label_u)
+            finally:
+                db.close()
+            # Labs: each named for its unit, the named chart's panel with no Same test as… (Lipase's own has it)
+            page.goto(base + f"/index.html?profile={pidU}#labs")
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pidU} && SERIES.length > 0", timeout=20000)
+            PANEL_U = """n => { openLab(SERIES.find(s => s.name === n && !s.watch));
+                return [drawer.dataset.lab, [...document.querySelectorAll('#dbody button')].some(b => b.textContent === 'Same test as…')]; }"""
+            labs_u = js("""[SERIES.filter(s => !s.watch).map(s => s.name).sort(), (switchTab('labs'), document.getElementById('view-labs').textContent.includes(nice('Vitamin D, 25-OH (nmol/L)')))]""")
+            panels_u = [js(PANEL_U, "Lipase (units/L)"), js(PANEL_U, "Lipase")]
+            js("closeDrawer()")
+            check("(needs-a-look 4, #1648) a test's results in a unit Sanguity can't convert to its chart's are charted apart on Labs, named for their unit "
+                  "(“Vitamin D, 25-OH (nmol/L)”, “Lipase (units/L)”), and such a chart's panel has no Same test as… (Lipase's own has it)",
+                  labs_u == [["Lipase", "Lipase (units/L)", "Vitamin B1", "Vitamin D, 25-OH", "Vitamin D, 25-OH (nmol/L)"], True]
+                  and panels_u == [["Lipase (units/L)", False], ["Lipase", True]], [labs_u, panels_u])
+            # Waiting for you: both, Lipase then Vitamin D, with their words and choices, each with Save choice alone
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidU}#waiting")
+            page.wait_for_function("!document.getElementById('lookUnits').hidden", timeout=15000)
+            ROWS_U = """[document.querySelector('#lookUnits h2').textContent, [...document.querySelectorAll('#lookUnits li[data-ref]')].map(li => [
+                [...li.querySelectorAll('.src-wait-t > b, .src-wait-t > p')].map(x => x.textContent),
+                [...li.querySelectorAll('fieldset label.check')].map(l => l.textContent),
+                [...li.querySelectorAll('select option')].map(o => o.textContent),
+                [...li.querySelectorAll('button')].map(b => b.textContent), li.querySelector('legend')?.textContent])]"""
+            rows_u = js(ROWS_U)
+            days_u = js("[fmtD(dayTs('2025-06-02')), fmtD(dayTs('2025-09-01'))]")
+            check("…Waiting for you lists them under “Results in a unit Sanguity can't convert (2)”, Lipase then Vitamin D, each with its days, "
+                  "its import and its chart's unit, its choices (the same unit only where Sanguity can't tell, another test only where one is offered) and Save choice",
+                  rows_u == ["Results in a unit Sanguity can't convert (2)", [
+                      [["Lipase · 1 result in units/L", f"{days_u[0]}, from “Lab file B (fictional)”; its chart is in U/L.",
+                        "Sanguity converts only by exact, fixed factors, and has none between these."],
+                       ["Keep them as their own chart, “Lipase (units/L)”", "They're the same unit as U/L, written another way"], [], ["Save choice"],
+                       "What are the results of Lipase in units/L?"],
+                      [["Vitamin D, 25-OH · 2 results in nmol/L", f"{days_u[0]} to {days_u[1]}, from “Lab file B (fictional)”; its chart is in ng/mL.",
+                        "Sanguity converts only by exact, fixed factors, and has none between these."],
+                       ["Keep them as their own chart, “Vitamin D, 25-OH (nmol/L)”", "They're another test:"], ["Pick a test", "Vitamin B1 (nmol/L)"], ["Save choice"],
+                       "What are the results of Vitamin D, 25-OH in nmol/L?"]]], rows_u)
+            LI_U = "(t => [...document.querySelectorAll('#lookUnits li[data-ref]')].find(li => li.querySelector('b').textContent.startsWith(t + ' · ')))"
+            ref_lip, ref_vd = js(f"[{LI_U}('Lipase').dataset.ref, {LI_U}('Vitamin D, 25-OH').dataset.ref]")
+            # nothing chosen: the status line says so, the row kept
+            page.click(f"#lookUnits li[data-ref='{ref_lip}'] button:text-is('Save choice')")
+            page.wait_for_function("document.getElementById('lookMsg').textContent !== ''", timeout=10000)
+            none_u = js(f"""[document.getElementById('lookMsg').textContent, document.getElementById('lookMsg').classList.contains('bad'),
+                !!document.querySelector('#lookUnits li[data-ref="{ref_lip}"]')]""")
+            check("…Save choice with nothing chosen: the status line asks for a choice, the row kept",
+                  none_u == ["Choose what the results of Lipase in units/L are first.", True, True], none_u)
+            # by keyboard: Vitamin D's Keep apart picked (not saved), then Lipase's same unit with Space, Tab, Enter
+            page.click(f"#lookUnits li[data-ref='{ref_vd}'] input[value='apart']")
+            js(f"document.querySelector('#lookUnits li[data-ref=\"{ref_lip}\"] input[value=\"alias\"]').focus()")
+            page.keyboard.press("Space")
+            page.keyboard.press("Tab")
+            tab_u = js("document.activeElement.textContent")
+            page.keyboard.press("Enter")
+            page.wait_for_function(f"!document.querySelector('#lookUnits li[data-ref=\"{ref_lip}\"]') && "
+                                   "[...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.startsWith('Charted with'))", timeout=10000)
+            alias_u = js(f"""[[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop(), document.querySelector('#lookUnits h2').textContent,
+                document.activeElement === document.querySelector('#lookUnits li[data-ref="{ref_vd}"] input'),
+                document.querySelector('#lookUnits li[data-ref="{ref_vd}"] input[value="apart"]').checked, document.getElementById('lookMsg').textContent]""")
+            check("…the same unit, by keyboard (Space, Tab to Save choice, Enter): the row goes, the toast says so, focus on the next row's first choice, "
+                  "and the other row's choice picked and not saved still picked",
+                  tab_u == "Save choice" and alias_u == ["Charted with Lipase, as the same unit as U/L.", "Results in a unit Sanguity can't convert (1)", True, True, ""],
+                  [tab_u, alias_u])
+            page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+            page.wait_for_function(f"!!document.querySelector('#lookUnits li[data-ref=\"{ref_lip}\"]')", timeout=10000)
+            undo_u = js("document.querySelector('#lookUnits h2').textContent")
+            check("…its Undo brings Lipase back", undo_u == "Results in a unit Sanguity can't convert (2)", undo_u)
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            page.click(f"#lookUnits li[data-ref='{ref_lip}'] input[value='alias']")
+            page.click(f"#lookUnits li[data-ref='{ref_lip}'] button:text-is('Save choice')")
+            page.wait_for_function(f"!document.querySelector('#lookUnits li[data-ref=\"{ref_lip}\"]')", timeout=10000)
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # Labs: one Lipase chart, its 42 said as reported and as the person's word (the readout's words, trends.js readText)
+            page.goto("about:blank")
+            page.goto(base + f"/index.html?profile={pidU}#labs")
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pidU} && SERIES.length > 0", timeout=20000)
+            joined_u = js("""(s => { const p = s?.pts.find(p => p.orig); return [SERIES.some(x => x.name === 'Lipase (units/L)'), s?.pts.length, s?.unit,
+                p ? ucOrig(s, p) : null, p ? readText(s, p) : null]; })(SERIES.find(s => s.name === 'Lipase' && !s.watch))""")
+            check("…Labs then charts the 42 units/L with Lipase in U/L, as reported, saying the same unit was the person's word",
+                  joined_u == [False, 2, "U/L", "42 units/L; you said it's the same unit as U/L", ["42 U/L", "Reported as 42 units/L; you said it's the same unit as U/L"]], joined_u)
+            # another test: Vitamin B1 picked in Vitamin D's list (its radio checked with it), saved; its Undo
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidU}#waiting")
+            page.wait_for_function(f"!!document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"]')", timeout=15000)
+            page.select_option(f"#lookUnits li[data-ref='{ref_vd}'] select", "Vitamin B1")
+            other_on_u = js(f"document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"] input[value=\"other\"]').checked")
+            page.click(f"#lookUnits li[data-ref='{ref_vd}'] button:text-is('Save choice')")
+            page.wait_for_function("document.getElementById('lookUnits').hidden && [...document.querySelectorAll('#sgToasts .sg-toast-text')].some(t => t.textContent.startsWith('Charted as'))", timeout=10000)
+            other_u = js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()")
+            page.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+            page.wait_for_function(f"!!document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"]')", timeout=10000)
+            check("…another test: picking Vitamin B1 in the list picks “They're another test:”; saved, the section goes and the toast says so; its Undo brings the row back",
+                  other_on_u is True and other_u == "Charted as Vitamin B1 now." and js("document.querySelector('#lookUnits h2').textContent") == "Results in a unit Sanguity can't convert (1)",
+                  [other_on_u, other_u])
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # Keep apart; Your answers lists both choices, each with Ask again
+            page.click(f"#lookUnits li[data-ref='{ref_vd}'] input[value='apart']")
+            page.click(f"#lookUnits li[data-ref='{ref_vd}'] button:text-is('Save choice')")
+            page.wait_for_function("document.getElementById('lookUnits').hidden && !document.getElementById('lookSaid').hidden", timeout=10000)
+            apart_u = js("[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop()")
+            js("(d => { if (!d.open) d.querySelector('summary').click(); })(document.getElementById('lookSaid'))")
+            page.wait_for_function("document.getElementById('lookSaid').open && !!document.querySelector('#lookSaid li[data-mark]')", timeout=5000)
+            said_u = js(SAID_LOOK)
+            # (the day each was saved, as the server stamped it: its clock, not the run's the page is moved to, #1751)
+            days_said_u = js(f"fetch('api/profiles/{pidU}/look', {{cache: 'no-store'}}).then(r => r.json()).then(j => j.said.items.map(x => fmtD(x.at * 1000)))")
+            check("…Keep apart: the toast says so, and Your answers (2) lists both, newest first, who and when, each with Ask again",
+                  apart_u == "Kept apart: “Vitamin D, 25-OH (nmol/L)”." and len(days_said_u) == 2 and said_u == ["Your answers (2)", True, [
+                      ["Vitamin D, 25-OH in nmol/L", f"Kept as their own chart · {USER} · {days_said_u[0]}", ["Ask again"]],
+                      ["Lipase in units/L", f"Said it's the same unit as U/L · {USER} · {days_said_u[1]}", ["Ask again"]]]], [apart_u, said_u, days_said_u])
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            page.click("#lookSaid li[data-mark] button[aria-label='Ask again: Vitamin D, 25-OH in nmol/L']")
+            page.wait_for_function(f"!!document.querySelector('#lookUnits li[data-ref=\"{ref_vd}\"]')", timeout=10000)
+            again_u = js("""[[...document.querySelectorAll('#sgToasts .sg-toast-text')].map(t => t.textContent).pop(), document.querySelector('#lookUnits h2').textContent,
+                document.querySelector('#lookSaid > summary').textContent, document.activeElement.getAttribute('aria-label')]""")
+            check("…Ask again lists Vitamin D again, focus on the next answer's Ask again",
+                  again_u == ["Asked again.", "Results in a unit Sanguity can't convert (1)", "Your answers (1)", "Ask again: Lipase in units/L"], again_u)
+            js("document.querySelectorAll('#sgToasts .sg-toast-x').forEach(b => b.click())")
+            # a stale answer: Vitamin D answered in another tab meanwhile, then Keep apart saved here
+            seen_u = len(problems)
+            elsewhere_u = js(f"""fetch('api/profiles/{pidU}/look/units', {{method: 'POST', headers: {{'X-Sanguity': '1', 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{ref: '{ref_vd}', choice: 'apart'}})}}).then(r => r.json().then(j => [r.status, j.id]))""")
+            page.click(f"#lookUnits li[data-ref='{ref_vd}'] input[value='apart']")
+            page.click(f"#lookUnits li[data-ref='{ref_vd}'] button:text-is('Save choice')")
+            page.wait_for_function("document.getElementById('lookMsg').textContent !== ''", timeout=10000)
+            stale_u = js(f"""[document.getElementById('lookMsg').textContent, document.getElementById('lookMsg').classList.contains('bad'),
+                !!document.querySelector('#lookUnits li[data-ref="{ref_vd}"]')]""")
+            problems[seen_u:] = [x for x in problems[seen_u:] if not re.search(r"HTTP 409: \S+/api/profiles/%d/look/units$|status of 409 \(Conflict\)" % pidU, x)]   # refused on purpose: that was the point
+            js(f"fetch('api/profiles/{pidU}/look/units/{elsewhere_u[1]}', {{method: 'DELETE', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+            check("…answered in another tab meanwhile: the status line says to reload the page, the row kept",
+                  elsewhere_u[0] == 201 and stale_u == ["That isn't waiting for you any more. Reload the page.", True, True], [elsewhere_u, stale_u])
+            # at 375 px (read again: one listed): it fits, Save choice under the choices, each choice 44 px to tap; axe in
+            # light and dark at 1400 and 375 px, Your answers open; Add's count is look/count's
+            page.goto("about:blank")
+            page.goto(base + f"/sources.html?profile={pidU}#waiting")
+            page.wait_for_function("!document.getElementById('lookUnits').hidden && !document.getElementById('lookSaid').hidden", timeout=15000)
+            js("(d => { if (!d.open) d.querySelector('summary').click(); })(document.getElementById('lookSaid'))")
+            theme_u = js("document.documentElement.dataset.theme || null")
+            bad_u, serious_u = [], []
+            for width in (1400, 375):
+                page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
+                settle(300)
+                for theme in ("light", "dark"):
+                    js("t => { document.documentElement.dataset.theme = t; }", theme)
+                    if width < 400:
+                        bad_u += phone_fits(page, f"Waiting for you, a unit ({theme})")
+                    serious_u += axe_check(page, f"Waiting for you, a unit, at {width} px ({theme})")[0]
+                if width < 400:
+                    bad_u += js("""[document.documentElement.scrollWidth > 375 ? 'scrolls sideways: ' + document.documentElement.scrollWidth : null,
+                        ...[...document.querySelectorAll('#lookUnits .src-wait-row')].filter(li => li.querySelector('.src-wait-acts').getBoundingClientRect().top
+                            < li.querySelector('fieldset').getBoundingClientRect().bottom - 1).map(li => 'Save choice beside the choices: ' + li.querySelector('b').textContent),
+                        ...[...document.querySelectorAll('#lookUnits fieldset label.check')].filter(l => l.getBoundingClientRect().height < 44)
+                            .map(l => 'under 44 px: ' + l.textContent)].filter(Boolean)""")
+            js("t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme_u)
+            page.set_viewport_size({"width": 1400, "height": 900})
+            check("…the unit row fits 375 px, Save choice under its choices, each choice 44 px to tap, and passes axe-core's WCAG A and AA rules "
+                  "at 1400 and 375 px, light and dark", not bad_u and not serious_u and js("document.querySelectorAll('#lookUnits li[data-ref]').length") == 1,
+                  (bad_u + serious_u)[:6])
+            total_u = look_n(pidU)
+            try:
+                page.wait_for_function(f"document.getElementById('waitingLink').textContent.replace(/\\s+/g, ' ').trim() === 'Waiting for you {total_u}'", timeout=10000)
+            except PlaywrightTimeout:   # (said by the check below)
+                pass
+            link_u = js("document.getElementById('waitingLink').textContent.replace(/\\s+/g, ' ').trim()")
+            check("…Add's count is look/count's, the unit item counted", total_u == 1 and link_u == "Waiting for you 1", [total_u, link_u])
+            drop_profile([page], pidU)
             # (#497) in a profile of its own: two reviews in Upload files, a series typed in the first surviving the
             # second's Add, which draws it again; Review in Waiting for you brings that card, drawn again, the series still
             # typed, and draws no second one
