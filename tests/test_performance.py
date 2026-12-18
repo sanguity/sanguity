@@ -56,6 +56,8 @@ BUDGETS = {
     "documents_cold_s": 2.5,            # the same right after the records changed: worked out with them, no file read
     "household_cold_s": 2.5,            # GET /api/household right after the records changed (#1669): the big profile's medications put together once
     "household_s": 0.25,                # GET /api/household again, nothing changed (each profile's digest kept)
+    "supply_cold_s": 2.5,               # GET …/medications/supply right after the records changed (#1667, refill 5): put together once, then counted
+    "supply_s": 0.5,                    # the same again, nothing changed: the kept records parsed, the watch file read, each count worked out
     "watch_bytes": 1_500_000,           # GET .../watch: ten years of daily watch data, and home readings (#180, #184)
     "watch_s": 0.5,
     "build_load_s": 5,                  # the big build loaded into a profile (the first start, `setup rebuild`)
@@ -458,6 +460,30 @@ class ServerBudgets(unittest.TestCase):
         self.assertEqual(len(got["profiles"]), 4)
         big = next(p for p in got["profiles"] if p["id"] == 1)
         self.assertTrue(big["doses"], "the demo's schedule gives today's doses")
+
+    def test_supply_api(self):
+        """(#1667, refill 5) GET …/medications/supply, which the Overview asks for once Today's doses is drawn, after its
+        records: right after the records changed (put together once, then each current medication counted) and again
+        with nothing changed (the kept records parsed and counted: nothing put together, counted)."""
+        url = "/api/profiles/1/medications/supply"
+
+        def cold():
+            records.forget(1)   # as after an import or an edit of the big profile (its records_rev changes)
+            r = CLIENT.get(url)
+            self.assertEqual(r.status_code, 200, r.text[:200])
+        self.assertBudget("supply_cold_s", median_time(cold))
+        self.assertEqual(CLIENT.get("/api/profiles/1/data").status_code, 200)   # (the records kept, as the page's own GET leaves them)
+        made, real = [], records._assemble
+
+        def counted(*a, **k):
+            made.append(1)
+            return real(*a, **k)
+        with mock.patch.object(records, "_assemble", counted):   # weakened: only counted, it runs as it is
+            self.assertBudget("supply_s", median_time(lambda: CLIENT.get(url)))
+        self.assertEqual(made, [], "the count read after the page's records put nothing together")
+        got = CLIENT.get(url)
+        measure("supply_bytes", len(got.content))
+        self.assertGreaterEqual(len(got.json()["estimates"]), 3, "the big profile's current medications")
 
     def test_watch_api(self):
         body = CLIENT.get("/api/profiles/1/watch").content

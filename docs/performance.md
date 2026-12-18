@@ -62,6 +62,8 @@ every machine, the issue's where this slice reaches them and the median measured
 | `documents_cold_s` | That request right after the records changed, the records put together again first | 0.55 s | 2.5 s |
 | `household_cold_s` | `GET /api/household` (#1669) with the big profile and three small ones, after the records changed: the big profile's medications put together once | 0.45 s | 2.5 s |
 | `household_s` | `GET /api/household` with the big profile and three small ones again, nothing changed (each profile's digest kept) | 0.004 s | 0.25 s |
+| `supply_cold_s` | `GET /api/profiles/{pid}/medications/supply` (#1667, refill 5) right after the records changed: the big profile's records put together once, then each current medication counted | 0.65 s | 2.5 s |
+| `supply_s` | The same again, nothing changed: the kept records parsed (3.9 MB), the watch file read, each count worked out. The Overview asks once, after its records, while Today's doses shows, and never waits for it | 0.046 s | 0.5 s |
 | `watch_bytes`, `watch_s` | `GET /api/profiles/{id}/watch`: ten years of watch and scale days, with the glucose and the home readings | 1.46 MB, 0.02 s | 1.5 MB, 0.5 s |
 | `build_load_s` | The big build loaded into a profile (the first start, `setup rebuild`) | 0.23 s | 5 s |
 | `export_s` | **Export everything** of the big profile: a 1.4 MB zip with its 1,000 documents | 0.38 s | 6 s |
