@@ -6249,6 +6249,238 @@ def lazy_tabs_check(browser, base, cookies, check):
     return errs
 
 
+def lazy_ways_in_check(browser, base, cookies, check):
+    """(#1321, cold-load 2) the other ways into a records tab whose scripts load when it's first opened, on profile 1 at
+    1400 px as the owner whose sign-in cookies are given, each part in a page of its own (lazy_page) with the tab's
+    scripts held where it says: (1) a deep link to Labs' heatmap, Labs' charts, Body and activity and Costs' claims is
+    drawn at the ready mark, never waiting, axe finding nothing serious; to Costs with its scripts held, the page isn't
+    ready till they arrive; (2) the palette on the records page: a lab (Labs held) shows Labs' line, then the lab's chart
+    with focus; Plan years (Costs held) focuses its card's heading once they arrive; Insurance card at the desk opens with
+    Costs held; (3) the same lab from Settings: the records page opens with its chart focused; (4) the drawer guard:
+    words typed in the drawer, a waiting tab's link asks first (Keep editing stays, Discard shows the tab's line, then
+    the tab), from the Overview and from Costs; a vital tile with Body held asks once, after its scripts arrive; (5)
+    Body held, a vital tile and an exercise's "Body and activity around this day" each open Body once its scripts
+    arrive, at the card and at the period. Returns the pages' script errors."""
+    errs = []
+    ready = "performance.getEntriesByName('sanguity:ready').length > 0"
+    ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function(LAZY_BOOTED + " && tabsAllIn", timeout=20000)
+        groups = pg.evaluate("TAB_FILES")
+        lab = pg.evaluate("() => { const s = SERIES.find(s => !s.watch && s.pts.length); return [s.name, nice(s.name)]; }")
+    finally:
+        ctx.close()
+    waited = "() => { window.__waited1321 = false; new MutationObserver(ms => { if (document.querySelector('.tab-wait')) window.__waited1321 = true; }).observe(document, {childList: true, subtree: true}); }"
+    deep = {"labs-heatmap": ("labs", "state.labsView === 'heatmap' && document.getElementById('hm').childElementCount > 0"),
+            "labs-chart": ("labs", "state.labsView === 'chart' && !!document.querySelector('#charts svg')"),
+            "health": ("health", "!!document.querySelector('#view-health .card')"),
+            "costs-claims": ("costs", "costState.drawn === 'claims' && !!document.querySelector('#view-costs .card')")}
+    got, serious = {}, []
+    for h, (t, drawn) in deep.items():   # (1) a deep link, cold
+        if t not in groups:
+            continue
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            pg.add_init_script(f"({waited})()")
+            pg.goto(f"{base}/?profile=1#{h}")
+            pg.wait_for_function(ready, timeout=30000)
+            got[h] = pg.evaluate(f"""() => [{drawn}, document.getElementById('tab-{t}').getAttribute('aria-current'), location.hash, window.__waited1321,
+                                    !!document.querySelector('.tab-wait')]""")
+            serious += axe_check(pg, f"(#1321) a deep link to #{h}")[0]
+        finally:
+            ctx.close()
+    check("(#1321) a deep link to Labs' heatmap or charts, Body and activity or Costs' claims is drawn at the ready mark, its tab current, the "
+          "address as it was, no waiting line ever, axe finding nothing serious",
+          all(v == [True, "page", "#" + h, False, False] for h, v in got.items()) and len(got) == len([1 for t, _ in deep.values() if t in groups]) and not serious,
+          [got, serious])
+    held = None
+    if "costs" in groups:
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["costs"], "hold")
+            pg.goto(base + "/?profile=1#costs", wait_until="load")
+            pg.wait_for_timeout(2500)
+            held = pg.evaluate(f"() => [{ready}, typeof booted !== 'undefined' && booted]")
+            gate.release()
+            pg.wait_for_function(f"{ready} && !!document.querySelector('#view-costs .card') && !document.querySelector('.tab-wait')", timeout=20000)
+        finally:
+            ctx.close()
+        check("(#1321) …a deep link to Costs with its scripts held: not ready (no mark, not booted) till they arrive, then drawn",
+              held == [False, False], held)
+
+    def palette(pg, q, title=None, ctx_has=None):   # Ctrl+K, q typed; the option titled title (and its context saying ctx_has) clicked, else Enter
+        pg.keyboard.press("Control+k")
+        pg.wait_for_selector("dialog.palette[open]", timeout=5000)
+        pg.wait_for_timeout(600)   # (who's signed in, asked as it opens)
+        pg.fill("#palQ", q)
+        pg.wait_for_timeout(400)
+        if title is None:
+            pg.keyboard.press("Enter")
+            return True
+        i = pg.evaluate("""([t, c]) => [...document.querySelectorAll('dialog.palette [role=option]')].findIndex(o => o.querySelector('.pal-t')?.textContent === t
+            && (!c || (o.querySelector('.pal-c')?.textContent || '').includes(c)))""", [title, ctx_has])
+        if i < 0:
+            return False
+        pg.locator("dialog.palette [role=option]").nth(i).click()
+        return True
+    chart = f"#charts .chart[data-lab={json.dumps(lab[0])}]"
+    focused = f"(c => !!c && c.contains(document.activeElement))(document.querySelector({json.dumps(chart)}))"
+    if "labs" in groups:   # (2) the palette on the records page: a lab, Labs held
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["labs"], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            found = palette(pg, lab[1], lab[1], "result")
+            pg.wait_for_selector("#view-labs > .tab-wait", timeout=10000)
+            line = pg.evaluate("() => [state.tab, document.querySelector('#view-labs > .tab-wait').textContent]")
+            gate.release()
+            pg.wait_for_function(focused, timeout=20000)
+            check(f"(#1321) the palette's lab ({lab[1]}) with Labs' scripts held: Labs shows its line, then the lab's chart with focus in it",
+                  found and line == ["labs", "Loading Labs…"], [found, line])
+        finally:
+            ctx.close()
+    if "costs" in groups:   # Plan years and the insurance card, Costs held
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["costs"], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            found = palette(pg, "insurance card", "Insurance card at the desk")
+            pg.wait_for_selector("dialog.ins-desk[open]", timeout=10000)
+            pg.keyboard.press("Escape")
+            pg.wait_for_function("!document.querySelector('dialog.ins-desk[open]')", timeout=5000)
+            found = [found, palette(pg, "plan years", "Plan years")]
+            pg.wait_for_timeout(500)
+            before = pg.evaluate("() => state.tab")
+            gate.release()
+            pg.wait_for_function("state.tab === 'costs' && document.activeElement.closest('.card')?.id === 'planCard' && document.activeElement.tagName === 'H3'", timeout=20000)
+            check("(#1321) with Costs' scripts held, the palette's Insurance card at the desk opens its dialog, and Plan years, once they arrive, "
+                  "focuses its card's heading on Costs", found == [True, True] and before == "overview", [found, before])
+        finally:
+            ctx.close()
+    if "labs" in groups:   # (3) the same lab from Settings
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            pg.goto(base + "/settings.html?profile=1")
+            pg.wait_for_selector("#barSearch", state="visible", timeout=20000)
+            with pg.expect_navigation(timeout=20000):
+                found = palette(pg, lab[1], lab[1], "result")
+            pg.wait_for_function(f"{ready} && location.hash === '#labs-chart' && {focused}", timeout=30000)
+            check("(#1321) the palette's lab from Settings: the records page opens at #labs-chart, the lab's chart with focus once ready", found, found)
+        finally:
+            ctx.close()
+
+    def journal(pg, words="words (#1321)"):   # Add → Journal entry, words typed
+        menu_click(pg, "#journalBtn")
+        pg.wait_for_selector("#dbody .jform textarea", timeout=10000)
+        pg.fill("#dbody .jform textarea", words)
+    asking = "() => [!!document.querySelector('dialog.sg-ask[open]'), document.querySelectorAll('dialog.sg-ask').length, state.tab, !!document.querySelector('.tab-wait'), document.querySelector('#dbody .jform textarea')?.value ?? null]"
+    if "health" in groups:   # (4) the drawer guard
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["health"], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            journal(pg)
+            pg.click("#tab-health")
+            pg.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+            first = pg.evaluate(asking)
+            answer_ask(pg, yes=False)
+            kept = pg.evaluate(asking)
+            pg.click("#tab-health")
+            answer_ask(pg, yes=True)
+            pg.wait_for_selector("#view-health > .tab-wait", timeout=10000)
+            line = pg.evaluate("() => [state.tab, document.querySelector('#view-health > .tab-wait').textContent]")
+            gate.release()
+            pg.wait_for_function("!document.querySelector('.tab-wait') && !!document.querySelector('#view-health .card')", timeout=20000)
+            check("(#1321) words in the drawer, Body's link with its scripts held: asked first, before any line; Keep editing stays on the "
+                  "Overview with the words; Discard shows Body's line, then Body once they arrive",
+                  first == [True, 1, "overview", False, "words (#1321)"] and kept == [False, 0, "overview", False, "words (#1321)"]
+                  and line == ["health", "Loading Body and activity…"], [first, kept, line])
+        finally:
+            ctx.close()
+    if "labs" in groups and "costs" in groups:
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["labs"], "hold")
+            pg.goto(base + "/?profile=1#costs")
+            pg.wait_for_function(LAZY_BOOTED + " && !!document.querySelector('#view-costs .card')", timeout=20000)
+            journal(pg)
+            pg.click("#tab-labs")
+            pg.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+            first = pg.evaluate(asking)
+            answer_ask(pg, yes=False)
+            check("(#1321) …and from Costs, words in the drawer, Labs' link with its scripts held: asked first, Keep editing staying on Costs",
+                  first == [True, 1, "costs", False, "words (#1321)"] and pg.evaluate("state.tab") == "costs", first)
+        finally:
+            ctx.close()
+    if "health" in groups:   # a vital tile, Body held, words in the drawer: asked once, after the scripts arrive
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["health"], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; renderAll(); }")
+            journal(pg)
+            pg.click("#view-overview .home-tile[data-home=bp]")
+            pg.wait_for_timeout(500)
+            before = pg.evaluate(asking)
+            gate.release()
+            pg.wait_for_selector("dialog.sg-ask[open]", timeout=20000)
+            pg.wait_for_timeout(500)
+            asked = pg.evaluate(asking)
+            answer_ask(pg, yes=False)
+            kept = pg.evaluate(asking)
+            check("(#1321) …a vital tile with Body's scripts held and words in the drawer: nothing till they arrive, then asked once; Keep "
+                  "editing leaves the Overview and the words",
+                  before == [False, 0, "overview", False, "words (#1321)"] and asked == [True, 1, "overview", False, "words (#1321)"]
+                  and kept == [False, 0, "overview", False, "words (#1321)"], [before, asked, kept])
+        finally:
+            ctx.close()
+        # (5) Body held: a vital tile, then an exercise's link in the drawer
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["health"], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            pg.evaluate("() => { CFG.overview.homeTiles = ['bp']; renderAll(); }")
+            pg.click("#view-overview .home-tile[data-home=bp]")
+            pg.wait_for_timeout(300)
+            still = pg.evaluate("state.tab")
+            gate.release()
+            pg.wait_for_function("state.tab === 'health' && document.activeElement?.id === 'h-bp'", timeout=20000)
+            inview = "(c => [c.getBoundingClientRect().top < innerHeight, c.getBoundingClientRect().bottom > 0])(document.getElementById('h-bp'))"
+            try:   # (brought into view smoothly, once drawn)
+                pg.wait_for_function(f"{inview}.every(Boolean)", timeout=5000)
+            except PlaywrightTimeout:
+                pass
+            tile = pg.evaluate(inview)
+        finally:
+            ctx.close()
+        ctx, pg, gate = lazy_page(browser, base, cookies, errs)
+        try:
+            gate.set(groups["health"], "hold")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function(LAZY_BOOTED, timeout=20000)
+            at = pg.evaluate("() => { const e = EV.find(e => e.k === 'exercise' && !e.hidden); openEvent(e); return e.ts; }")
+            go = pg.locator("#drawer button", has_text="Body and activity around this day")
+            go.wait_for(timeout=10000)
+            go.click()
+            pg.wait_for_timeout(300)
+            still = [still, pg.evaluate("state.tab")]
+            gate.release()
+            pg.wait_for_function("state.tab === 'health' && !!document.querySelector('#view-health .card')", timeout=20000)
+            period = pg.evaluate("t => [state.preset, state.from === t - 14 * DAY, state.to === t + 14 * DAY]", at)
+            check("(#1321) Body's scripts held: a vital tile, then an exercise's “Body and activity around this day”, each opens Body once they "
+                  "arrive, at its card in view and at that period", still == ["overview", "overview"] and tile == [True, True]
+                  and period == ["custom", True, True], [still, tile, period])
+        finally:
+            ctx.close()
+    return errs
+
+
 def meds_stopped_check(browser, base, cookies, check):
     """Stopped taking (#1161, medmine.js mmTakingForm), as an owner whose sign-in cookies are given, on profile 1: a
     current medication of the records, its drawer's Stopped taking opens the form (focus on the day, today; each field
@@ -22881,6 +23113,8 @@ def main():
             check("…and no script fails in overview_period_to_labs_check", not errs1681, errs1681)
             errs1321 = lazy_tabs_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1321, cold-load 2) a tab opened before its scripts are in
             check("…and no script fails in lazy_tabs_check (#1321)", not errs1321, errs1321)
+            errs1321w = lazy_ways_in_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1321) deep links, the palette, the drawer guard, the Overview's tiles
+            check("…and no script fails in lazy_ways_in_check (#1321)", not errs1321w, errs1321w)
             errs1668d = prep_drawer_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 4)
             check("…and no script fails in prep_drawer_check (#1668)", not errs1668d, errs1668d)
             errs1668p = prep_pull_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1668, visit-prep 6)
@@ -55330,6 +55564,15 @@ def main():
             ph.wait_for_selector("#charts svg", timeout=10000)
             check("offline: Labs draws from the kept copy, its Latest (where a phone opens it, #997) and its charts", latest997[0] == "latest" and latest997[1] > 0
                   and ph.evaluate("document.querySelectorAll('#charts svg').length") > 0, latest997)
+            # (#1321, cold-load 2) every tab's scripts came from the worker's copy, offline: each tab drawn, none waiting
+            cached1321 = ph.evaluate("""async () => { const k = (await caches.keys()).find(n => n.startsWith('sanguity-shell-')), c = await caches.open(k);
+                const files = Object.values(TAB_FILES).flat();
+                return {all: tabsAllIn, missing: (await Promise.all(files.map(f => c.match('js/' + f + '.js')))).flatMap((r, i) => r ? [] : [files[i]])}; }""")
+            for t, sel in (("health", "#view-health .card"), ("costs", "#view-costs .card")):
+                tab_click(ph, f"#tab-{t}")
+                ph.wait_for_selector(sel, timeout=10000)
+            check("offline (#1321): Labs', Body and activity's and Costs' scripts come from the worker's copy: each tab drawn, none waiting",
+                  cached1321 == {"all": True, "missing": []} and not ph.query_selector(".tab-wait"), cached1321)
             off405 = ph.evaluate("""(async ([c, ids]) => { await loadDetails(ids);
                 return {dose: DATA.doses.some(d => d.id === c.dose), title: byId.get(c.visit)?.title, hsa: (DATA.oop.claims.find(x => x.id === c.claim) || {}).hsa,
                         day: ids.every(id => detailsHave(id) && !DETAILS_MISSED.has(id))}; })""", [ch405, day])
