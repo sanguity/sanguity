@@ -234,6 +234,14 @@ at most on the Overview, Settings, Costs and Body and activity, at 1400 and 375 
 fonts back to check it). Until the refresh to one family the titles and headline values were in Source Serif 4,
 which arrived 3.7 s into the records page's cold load and 1.7 s into Settings', and swapped in place.
 
+### Refill running low (#1667, refill 5)
+
+The Overview asks for `GET …/medications/supply` once Today's doses is drawn, after its records, and never waits for
+it; the route reads the records the page's own request kept (nothing put together: `ServerBudgets.test_supply_api`
+counts it). On the big profile, base (refill 4 and cold load 1, no page asking) → head (this slice): `supply_s` 0.044
+→ 0.047 s, the Overview ready 337 → 324 ms (phone 668 → 744), the Medications tab 358 → 315 ms (phone 743 → 803),
+`tab_elements` (Medications) 1,199 → 1,218, `cold_ready_ms` 6,914 → 6,991 ms, `records_sent_bytes` 882.3 → 893.9 KB.
+
 ## What the budgets found, and what changed (#201)
 
 | | Before | After |
