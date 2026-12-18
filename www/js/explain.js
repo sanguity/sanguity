@@ -31,15 +31,17 @@ function explainLoad() {
 }
 /* (#1951) the words that make a name's last "(…)" name a specimen that isn't blood ("Glucose (UA)", "Potassium
    (urine)"): the name without them would be the blood test's. Urine (and urinalysis's UA, Ur), spinal fluid, stool,
-   the other body fluids, and a 24-hour or timed collection; "U" too, as the whole of it ("Sodium (U)") */
+   the other body fluids (BF), a spot sample, a 24-hour or timed collection, and urine and spinal fluid in other
+   languages' words (Urin, Harn, orina, urina, Liquor); "U", "UA" and "Ur" as the whole of it with its stops and
+   slashes taken out too ("Sodium (U)", "Glucose (U/A)") */
 const EXPLAIN_SPECIMENS = new Set(["urine", "urinary", "urinalysis", "ua", "ur", "csf", "cerebrospinal", "spinal",
-  "stool", "stools", "feces", "faeces", "fecal", "faecal", "fluid", "fluids", "pleural", "peritoneal", "ascitic", "ascites",
-  "synovial", "pericardial", "amniotic", "dialysate", "drain", "lavage", "bal", "vitreous", "gastric", "bile", "saliva",
-  "salivary", "sweat", "sputum", "semen", "seminal", "breath", "tissue", "swab", "timed", "24h", "24hr", "24hrs", "24hour",
-  "24hours"]);
+  "stool", "stools", "feces", "faeces", "fecal", "faecal", "fluid", "fluids", "bf", "pleural", "peritoneal", "ascitic",
+  "ascites", "synovial", "pericardial", "amniotic", "dialysate", "drain", "lavage", "bal", "vitreous", "gastric", "bile",
+  "saliva", "salivary", "sweat", "sputum", "semen", "seminal", "breath", "tissue", "swab", "spot", "timed", "24h", "24hr",
+  "24hrs", "24hour", "24hours", "urin", "harn", "orina", "urina", "liquor"]);
 const explainSpecimen = q => {
-  const w = q.split(/[^a-z0-9]+/).filter(Boolean);
-  return w.join(" ") === "u" || w.some((x, i) => EXPLAIN_SPECIMENS.has(x) || x === "24" && EXPLAIN_SPECIMENS.has("24" + w[i + 1]));
+  const w = q.split(/[^a-z0-9]+/).filter(Boolean), all = w.join("");
+  return all === "u" || all === "ua" || all === "ur" || w.some((x, i) => EXPLAIN_SPECIMENS.has(x) || x === "24" && EXPLAIN_SPECIMENS.has("24" + w[i + 1]));
 };
 /* which of an index's entries is a lab's, or null: by its series' LOINC code alone when it has one (a code with no
    entry may be another test's, as urine glucose's 2350-7 is, #1951; a test coded otherwise than its entry lists finds

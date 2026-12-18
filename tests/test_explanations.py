@@ -767,7 +767,12 @@ class PageFinds(unittest.TestCase):
                   {"name": "Glucose", "loinc": "2350-7"}, {"name": "Potassium (urine)", "unit": "mmol/L"},
                   {"name": "Sodium (Urine, random)"}, {"name": "Creatinine (24 hr urine)"}, {"name": "Glucose (CSF)"},
                   {"name": "Potassium (stool)"}, {"name": "Glucose (pleural fluid)"}, {"name": "Creatinine (24 hr)"},
-                  {"name": "Sodium (U)"}, {"name": "Potassium (Ur)"}, {"name": "Glucose ( UA )"}]
+                  {"name": "Sodium (U)"}, {"name": "Potassium (Ur)"}, {"name": "Glucose ( UA )"},
+                  # (review round 1) UA with its letters apart, body fluid's BF, a spot sample, and urine and CSF in the
+                  # words of other languages
+                  {"name": "Glucose (U/A)"}, {"name": "Potassium (U.A.)"}, {"name": "Glucose (BF)"},
+                  {"name": "Sodium (spot)"}, {"name": "Glucose (Urin)"}, {"name": "Potassium (Harn)"},
+                  {"name": "Glucose (Liquor)"}, {"name": "Sodium (orina)"}, {"name": "Creatinine (urina)"}]
         got = self.found(series, [s["name"] for s in series] + ["Glucose (Urine)"])   # (the last in no series: a drawer's row)
         self.assertEqual({n: v for n, v in got.items() if v != [None, None, None]}, {})
 
