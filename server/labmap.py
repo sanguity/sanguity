@@ -15,10 +15,12 @@ a qualifier tells apart (#1102: HDL and LDL, free and total, direct and calculat
 unit to compare, and says so. Only 1 and 2 are "sure", put in the box for the person to confirm; a similar name (3)
 is a "Maybe" beside an empty box, chosen only by hand (#546: "Vitamin B6" was filed under "Vitamin B1" as if sure,
 for every profile), so names differing by a number or a letter (B6 and B1, Factor 3 and Factor 1, IgG and IgA) are
-never matched unasked. The person confirms the match, picks another series, or keeps it as a series of its
-own; confirm sends {"labs": {"s:<series index>": "<series name>" | null}} and the import is saved with those names.
-Only the series' name changes: its source key (LOINC or source based) stays, so duplicates are still found by it, and
-the results' own rows (a lab day's details) keep the name as reported.
+never matched unasked. (#1954) Nor is a series named for a lab lab-aliases.json gives another LOINC code than the
+import's ever sure, by 1 or 2: an import before #1954 filed a urine creatinine named "Creatinine" (2161-8) in the blood
+creatinine's series (2160-0), which so holds its code. The person confirms the match, picks another series, or keeps
+it as a series of its own; confirm sends {"labs": {"s:<series index>": "<series name>" | null}} and the import is
+saved with those names. Only the series' name changes: its source key (LOINC or source based) stays, so duplicates
+are still found by it, and the results' own rows (a lab day's details) keep the name as reported.
 
 Each choice is remembered (table labmaps, schema version 16), keyed by the importer and the name, unit and LOINC code
 as reported, normalised: "keep as a series of its own" too (target NULL), so the next import doesn't ask again. A
@@ -236,7 +238,9 @@ def targets(have):
 def suggest(s, have):
     """Up to SUGGESTIONS series for s: [{"name", "unit", "reason", "sure"}], best first. sure: the same LOINC code, or
     the same name written another way (same_name), with units that agree, so the preview puts it in the box; a
-    similar name is never sure (#546), only offered."""
+    similar name is never sure (#546), only offered. (#1954) Nor is a series named for a lab lab-aliases.json gives
+    another code than s's (listed_apart): it holds s's code only as a test filed there by its name (an import before
+    #1954 charted a urine creatinine, 2161-8, named "Creatinine" as the blood one, 2160-0)."""
     name, unit, code = str(s.get("name") or ""), str(s.get("unit") or ""), series_loinc(s)
     out, seen = [], set()
 
@@ -245,10 +249,17 @@ def suggest(s, have):
             seen.add(target)
             out.append({"name": target, "unit": t_unit, "reason": reason, "sure": sure})
 
+    def listed_apart(n):
+        listed = common.loinc_of(common.canonical_lab(n))
+        return bool(code and listed and listed != code)
+
     if code:
         for n, v in sorted(have.items()):
             if code in v["loinc"] and compatible(n, v["unit"], unit):
-                add(n, v["unit"], "same LOINC code")
+                if listed_apart(n):
+                    add(n, v["unit"], "same LOINC code in its results, though Sanguity's list gives that test another", False)
+                else:
+                    add(n, v["unit"], "same LOINC code")
         for n, d in common.lab_defs().items():
             if d.get("loinc") == code:
                 if n in have:
@@ -273,7 +284,7 @@ def suggest(s, have):
         if r >= SIMILAR:
             alike.append((r, 1, n, "", "similar name (from Sanguity's list of tests; no unit to compare)"))
     for _, weak, n, u, why in sorted(alike, key=lambda x: (-x[0], x[1], x[2])):
-        add(n, u, why, not weak)
+        add(n, u, why, not weak and not listed_apart(n))
     return out[:SUGGESTIONS]
 
 

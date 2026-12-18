@@ -7,8 +7,11 @@ only a series the review offered), so its next import of that spelling is matche
 remembered too, as a choice to keep it separate; only admins change or remove what's remembered, and it's logged; the
 names are encrypted at rest; and results typed in use the remembered matches.
 
-lab-aliases.json lists Hemoglobin's LOINC code (718-7), so an importer would name "HGB-X" with that code Hemoglobin
-by itself. Here it runs with a copy of the list without that code, standing for the many codes the list doesn't have.
+It runs with a copy of lab-aliases.json without Hemoglobin's LOINC code (718-7): Hemoglobin stands for a lab the list
+gives no code, found by its name whatever the code a result has, so an import's "HGB-X" with 718-7 is asked about
+rather than named Hemoglobin by its code. A lab the list gives a code, reported under one it doesn't list (#1954: a
+urine creatinine, 2161-8, named "Creatinine"; the list's Creatinine is 2160-0), is named apart by that code and asked
+about too (test_a_test_filed_with_the_lists_lab_of_its_name_is_never_a_sure_match).
 
 Fictional data only.
 
@@ -1439,6 +1442,38 @@ class LabMapping(unittest.TestCase):
                  "LDL Cholesterol (Calculated)": None,   # (a spelling of LDL Cholesterol's, though it reads as "<lab> (...)")
                  "Fictional Marker Q": None, "constructor": None, "": None, None: None, 5: None}
         self.assertEqual({n: common.lab_display(n) for n in cases}, cases)
+
+    def test_a_test_filed_with_the_lists_lab_of_its_name_is_never_a_sure_match(self):   # #1954
+        """A profile imported before #1954 has a urine creatinine (2161-8) named "Creatinine" in the blood creatinine's
+        chart (2160-0): the series "Creatinine" holds both codes. An import of it now, "Creatinine (LOINC 2161-8)", is
+        never offered "Creatinine" as a sure match by that code (the page would fill the box, and the choice would be
+        remembered), only as a Maybe; nor by its name, from a series of the lab that holds no code."""
+        from server import records
+        pid = self.profile("Filed before 1954")
+        old = lambda name, code, v: {"name": name, "unit": "mg/dL", "loinc": code, "key": f"loinc:{code}", "panel": "",  # noqa: E731
+                                     "pts": [["2025-01-04T09:35:00-06:00", v, None, None, "", str(v), "Spreadsheet"]], "txt": []}
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                records.store(db, pid, {"events": [], "details": {}, "labs": [old("Creatinine", "2160-0", 0.9), old("Creatinine", "2161-8", 120)]},
+                              "fhir", "fhir")
+        finally:
+            db.close()
+        j = self.previewed(pid, csv(["2026-02-05", "Creatinine", "118", "mg/dL", "", "", "", "2161-8"]))
+        e = self.entry(j, "Creatinine (LOINC 2161-8)")
+        self.assertEqual([s["name"] for s in e["suggestions"] if s["sure"]], [])
+        self.assertIn("Creatinine", [s["name"] for s in e["suggestions"]])
+        urine = {"name": "Creatinine (LOINC 2161-8)", "unit": "mg/dL", "loinc": "2161-8"}
+        for s, have in ((urine, {"Creatinine": {"unit": "mg/dL", "loinc": {"2160-0", "2161-8"}}}),
+                        (urine, {"CREATININE": {"unit": "mg/dL", "loinc": {"2161-8"}}}),
+                        # by its name, a name the list doesn't know ("Creat") or one read as reported (#1337)
+                        ({**urine, "name": "Creat"}, {"Creatinine": {"unit": "mg/dL", "loinc": set()}}),
+                        ({**urine, "name": "CREATININE"}, {"Creatinine": {"unit": "mg/dL", "loinc": {"2161-8"}}})):
+            got = labmap.suggest(s, have)
+            self.assertEqual([(x["name"], x["sure"]) for x in got], [(next(iter(have)), False)], (s, have))
+        # a series of the list's lab of this very code is still a sure match, and so is one of a name the list doesn't know
+        self.assertTrue(labmap.suggest({**urine, "loinc": "2160-0"}, {"Creatinine": {"unit": "mg/dL", "loinc": {"2160-0"}}})[0]["sure"])
+        self.assertTrue(labmap.suggest(urine, {"Urine Creatinine": {"unit": "mg/dL", "loinc": {"2161-8"}}})[0]["sure"])
 
     def test_a_name_told_apart_by_its_code_is_never_the_lists_lab(self):   # #1954
         """common.series_name's "<name> (LOINC <code>)", a test the list doesn't list by that code: it's never shown by
