@@ -11,10 +11,10 @@ re-import, annotate); rule, level, status, care, days (rule "other"), outcome (d
 One row each in claim_appeals (schema version 69, db.py): the body encrypted; who added or changed it and when, plain.
 The records list them as "appeals" (annotate, at assembly); Export everything carries them with each claim as its key.
 """
-import re
+import json, re
 from datetime import date
 
-from . import calendar, costplan
+from . import calendar, costplan, crypto, db as dbm, stale
 
 STATUS = ("drafting", "sent", "decided", "withdrawn")
 OUTCOMES = ("approved", "partly", "upheld")
@@ -250,3 +250,137 @@ def due(b):
     else:
         return None
     return {"what": what, "day": got[0].isoformat(), "lead": lead, "why": got[1]} if got else None
+
+
+# ---------------------------------------------------------------- kept
+
+def _enc(obj):
+    return crypto.enc(json.dumps(obj, separators=(",", ":"), ensure_ascii=False))
+
+
+def _rows(db, pid):
+    return [(r, json.loads(crypto.dec(r["body"]))) for r in db.execute(
+        "SELECT id, body, created_name, created, changed_name, changed FROM claim_appeals WHERE profile_id=? ORDER BY id", (pid,))]
+
+
+def get(db, pid, aid):
+    """The profile's appeal aid as kept (check()'s body), or None."""
+    r = db.execute("SELECT body FROM claim_appeals WHERE id=? AND profile_id=?", (aid, pid)).fetchone()
+    return json.loads(crypto.dec(r["body"])) if r else None
+
+
+def count(db, pid):
+    return db.execute("SELECT COUNT(*) FROM claim_appeals WHERE profile_id=?", (pid,)).fetchone()[0]
+
+
+def any_(db, pid):
+    return db.execute("SELECT 1 FROM claim_appeals WHERE profile_id=? LIMIT 1", (pid,)).fetchone() is not None
+
+
+def add(db, pid, who, body):
+    """A new appeal (check()'d; call inside a transaction), within MOST. who: the session's row. -> its id"""
+    from . import records
+    if count(db, pid) >= MOST:
+        raise AppealError(MOST_SAID)
+    aid = db.execute("INSERT INTO claim_appeals(profile_id, body, created_by, created_name, created) VALUES(?, ?, ?, ?, ?)",
+                     (pid, _enc(body), who["id"], who["username"], dbm.now())).lastrowid
+    records._bump(db, pid)
+    return aid
+
+
+def change(db, pid, who, aid, body):
+    """Appeal aid's body replaced by body (check()'d; call inside a transaction)."""
+    from . import records
+    db.execute("UPDATE claim_appeals SET body=?, changed_by=?, changed_name=?, changed=? WHERE id=? AND profile_id=?",
+               (_enc(body), who["id"], who["username"], dbm.now(), aid, pid))
+    records._bump(db, pid)
+
+
+def remove(db, pid, aid):
+    """-> what it was, or None. Its links to documents go with it; the documents and their Kind stay."""
+    from . import doccat, records
+    was = get(db, pid, aid)
+    if was is not None:
+        db.execute("DELETE FROM claim_appeals WHERE id=? AND profile_id=?", (aid, pid))
+        doccat.drop_links(db, pid, ref={"type": "appeal", "id": aid})
+        records._bump(db, pid)
+    return was
+
+
+def check_prev(db, pid, b, aid=None):
+    """b's prev (the appeal of the level before): this profile's, of the same claim, not itself (aid: the appeal b is
+    of, for a change)."""
+    p = b.get("prev")
+    if p is None:
+        return
+    if p == aid:
+        raise AppealError("An appeal can't come before itself.")
+    was = get(db, pid, p) if p < 2 ** 63 else None
+    if was is None:
+        raise NotHere(NO_PREV)
+    if was["claim"] != b["claim"]:
+        raise AppealError("The appeal before this one is of another claim.")
+
+
+def claim_key(db, pid, eid):
+    """The key of the profile's claim event eid (one with a cost row), as kept; NotHere when it isn't one."""
+    from . import edits
+    if isinstance(eid, bool) or not isinstance(eid, int) or not 1 <= eid < 2 ** 63 or db.execute(
+            "SELECT 1 FROM events WHERE id=? AND profile_id=? AND cost IS NOT NULL", (eid, pid)).fetchone() is None:
+        raise NotHere(NO_CLAIM)
+    return edits.event_key(db, pid, eid)
+
+
+def _shown(r, b, eid, flags, listed):
+    return {"id": r["id"], **{k: v for k, v in b.items() if k != "claim"}, "claim": eid, **flags,
+            "prev": b.get("prev") if b.get("prev") in listed else None, "due": due(b), "next_level": next_level(b),
+            "by": r["created_name"], "at": r["created"], "changed": r["changed"], "changed_by": r["changed_name"],
+            "rev": stale.rev(r)}   # (#1563) its version, sent back with a change
+
+
+def annotate(db, pid, data):
+    """(records._assemble, before IDENT goes) The profile's appeals as data["appeals"], each with claim, the event id of
+    the claim found by the key kept (edits.marked_keys: as imported, whatever changed it since), or None while no claim
+    in the records has it (an undo, say); a claim the import marks Replaced followed to the claim that replaced it
+    (followed) when that one is here, else said (replaced). No appeals: nothing more is read."""
+    rows = _rows(db, pid)
+    if not rows:
+        return
+    from . import edits
+    costed = {r[0] for r in db.execute("SELECT id FROM events WHERE profile_id=? AND cost IS NOT NULL", (pid,))}
+    details, by_key, live = data.get("details") or {}, {}, {}
+    for e in data.get("events") or []:
+        eid = e.get("id") if isinstance(e, dict) else None
+        if not isinstance(eid, int):
+            continue
+        d = details.get(str(eid))
+        d = d if isinstance(d, dict) else {}
+        if eid not in costed and d.get("type") != "claim":
+            continue
+        for k in edits.marked_keys(e):
+            by_key.setdefault(k, eid)
+        if isinstance(d.get("claimId"), str) and d["claimId"] and d.get("status") != "Replaced":
+            live.setdefault(d["claimId"], eid)
+    listed, out = {r["id"] for r, _ in rows}, []
+    for r, b in rows:
+        eid, flags = by_key.get(b.get("claim")), {}
+        d = details.get(str(eid)) if eid is not None else None
+        if isinstance(d, dict) and d.get("status") == "Replaced":
+            later = live.get(d.get("replacedBy")) if isinstance(d.get("replacedBy"), str) else None
+            eid, flags = (later, {"followed": True}) if later is not None else (eid, {"replaced": True})
+        out.append(_shown(r, b, eid, flags, listed))
+    data["appeals"] = out
+
+
+def for_export(db, pid):
+    """The appeals as kept, for Export everything (the records' raw "appeals"): each body with its claim's key, its id
+    (what a document link and a later level's prev name it by) and who wrote it when."""
+    return [{"id": r["id"], **b, "by": r["created_name"], "at": r["created"], "changed": r["changed"],
+             "changed_by": r["changed_name"]} for r, b in _rows(db, pid)]
+
+
+def from_export(x):
+    """An appeal an export lists (for_export's), as kept here, or ValueError (AppealError is one)."""
+    if not isinstance(x, dict):
+        raise ValueError("it isn't an object")
+    return check({k: v for k, v in x.items() if k not in ("id", "by", "at", "changed", "changed_by")})
