@@ -351,6 +351,14 @@ jobs:
         if: matrix.shard == 3
         run: python tests/test_visitprep.py
 
+      - name: "What's new since the last import compiles (#1670; a step of its own so the shared compile line stays as it was)"
+        if: matrix.shard == 1
+        run: python -m py_compile tests/test_whats_new.py
+
+      - name: "What's new since the last import (#1670: step NEWS, each account's own marker, what others' imports brought, the results their report flags, the count, the routes)"
+        if: matrix.shard == 3
+        run: python tests/test_whats_new.py
+
       - name: "The records' span in node (#1742: a medication started long before the records leaves the overview strip's start)"
         if: matrix.shard == 3
         run: python tests/test_store_span.py
