@@ -936,6 +936,7 @@ INSTALL_META = ("backup.schedule", "backup.keep",
                 *offsite.SEALED_META, offsite.UID_META)   # (#156) its sign-in, phrase, older keys, host key; its id
 OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
+UPDATE_META = ("update.freeze",)   # (#1598) an update's freeze: today's, as its runs are
 
 
 def _pepper(con, schema):
@@ -1090,7 +1091,7 @@ def _keep_access(con, now_tables):
     con.execute(f"DELETE FROM main.settings WHERE {INSTALL_ROWS}")
     if "settings" in now_tables:
         _copy(con, "settings", f" WHERE {INSTALL_ROWS}", [c for c in _columns(con, "main", "settings") if c != "id"])
-    for k in ACCESS_META + INSTALL_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
+    for k in ACCESS_META + INSTALL_META + UPDATE_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
         con.execute("DELETE FROM main.meta WHERE k=?", (k,))
         con.execute("INSERT INTO main.meta(k, v) SELECT k, v FROM now.meta WHERE k=?", (k,))
     for t in OFFSITE_TABLES:   # (#156) today's: what was sent to the target, and asked of it (users merged above)
@@ -1109,6 +1110,16 @@ def _keep_access(con, now_tables):
         con.execute(f"INSERT INTO main.activity({names}) SELECT {picks} FROM now.activity "
                     "WHERE id > (SELECT IFNULL(MAX(id), 0) FROM main.activity) "
                     f"AND (profile_id IS NULL OR profile_id IN (SELECT id FROM {KEPT})) ORDER BY id")
+    # (#1598) the install's update history is today's whole (§5.11), the backup's rows replaced; its asker's account
+    # where it's one of today's, else none (the name is kept)
+    if "update_runs" in now_tables:
+        have = set(_columns(con, "now", "update_runs"))
+        cols = [c for c in _columns(con, "main", "update_runs") if c in have]
+        picks = ", ".join("CASE WHEN created_by IN (SELECT id FROM main.users) THEN created_by END" if c == "created_by"
+                          else f'"{c}"' for c in cols)
+        con.execute("DELETE FROM main.update_runs")
+        con.execute(f"INSERT INTO main.update_runs({', '.join(chr(34) + c + chr(34) for c in cols)}) "
+                    f"SELECT {picks} FROM now.update_runs ORDER BY id")
     # ids never given again (#588): each count past the highest today's database gave, for records too
     tables = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
     seqs = con.execute("SELECT name, seq FROM now.sqlite_sequence").fetchall() if "sqlite_sequence" in now_tables else []
