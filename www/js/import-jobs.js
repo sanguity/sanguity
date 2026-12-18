@@ -425,7 +425,8 @@
     ["requests", ["records request", "records requests"]],   // (#1133)
     ["prep", ["question or note for a visit", "questions and notes for visits"]],   // (visit-prep 8, #1668)
     ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]],   // (#1401)
-    ["docLinks", ["link between a document and a record", "links between documents and records"]]];   // (documents 3b)
+    ["docLinks", ["link between a document and a record", "links between documents and records"]],   // (documents 3b)
+    ["docRules", ["document rule", "document rules"]]];   // (documents 4)
   function restoredLine(r, done) {
     const said = RESTORED.filter(([k]) => (r || {})[k] > 0).map(([k, words]) => plural(r[k], words));
     if (!said.length) return null;
