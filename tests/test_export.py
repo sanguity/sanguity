@@ -24,7 +24,7 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, crypto, db as dbm, export, main, profiles as prof, records, uploads   # noqa: E402
+from server import accounts, crypto, db as dbm, export, main, med_supply, profiles as prof, records, uploads   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -303,6 +303,50 @@ class Export(unittest.TestCase):
                 self.assertEqual(len(rows), 2 if table == "med_reminders" else 1, table)
         finally:
             db.close()
+
+    def test_supply_settings_go_out_and_come_back_by_medication(self):   # refill 3 (#1667)
+        """Each medication's supply settings (med_supply) are the export's "supply", and loading it puts them back by the
+        medication's key, who set them and when kept; one for a medication with its own here already is left as the
+        profile has it ("here"). A profile with nothing imported carries them too; README.txt counts them."""
+        db = dbm.connect()
+        try:
+            lee = {"id": self.uid["lee"], "username": "lee"}
+            src = prof.create_profile(db, "Supply source (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                records.store(db, src, FILE, "dataset")
+                med_supply.put(db, src, lee, med_supply.clean({"med": "fictionamide", "name": "Fictionamide 10 mg tablet", "usual_days": 30,
+                                                                "usual_qty": {"amount": 30, "unit": "tablets"}, "lead": 5, "remind": True,
+                                                                "counts": [{"day": "2026-12-01", "amount": 12, "unit": "tablets"}]}))
+            plain = lambda xs: [{k: v for k, v in x.items() if k not in ("id", "rev")} for x in xs]   # noqa: E731
+            want = plain(med_supply.listing(db, src))
+            data = export.plan(db, src)["data"]
+            self.assertEqual(plain(data["supply"]), want)
+            self.assertEqual(export.brings(data).get("supply"), 1)
+            readme = zipfile.ZipFile(io.BytesIO(self.robin.get(f"/api/profiles/{src}/export").content)).read("README.txt").decode()
+            self.assertIn('each medication\'s supply settings ("supply": 1)', readme)
+            dst = prof.create_profile(db, "Supply copy (fictional)", owner_id=self.uid["robin"])
+            with dbm.transaction(db):
+                n = export.restore(db, dst, data, lambda f: None, [])
+            self.assertEqual((n["supply"], n["here"]), (1, 0))
+            self.assertEqual(plain(med_supply.listing(db, dst)), want, "by lee, at the moment lee set them")
+            with dbm.transaction(db):
+                n = export.restore(db, dst, {**data, "supply": [{**data["supply"][0], "usual_days": 90}]}, lambda f: None, [])
+            self.assertEqual((n["supply"], n["here"]), (0, 1))
+            self.assertEqual([x["usual_days"] for x in med_supply.listing(db, dst)], [30], "the profile's own kept")
+            alone = prof.create_profile(db, "Supply alone (fictional)", owner_id=self.uid["robin"])   # nothing imported
+            with dbm.transaction(db):
+                med_supply.put(db, alone, lee, med_supply.clean({"med": "fictionamide", "off": True}))
+            self.assertEqual([x["off"] for x in export.plan(db, alone)["data"]["supply"]], [True])
+            for p in (src, dst, alone):
+                prof.delete_profile(db, p)
+        finally:
+            db.close()
+
+    def test_a_supply_setting_that_cant_be_kept_refuses_the_export(self):   # refill 3: refused whole, saying which and why
+        with self.assertRaises(ValueError) as r:
+            export.check_parts({"events": [], "supply": [{"med": "fictionamide", "usual_days": 30}, {"med": "fictionamide", "usual_days": 401}]})
+        self.assertEqual(str(r.exception), "The export's medication supply setting 2 can't be loaded: "
+                                           "Give the usual days' supply as a whole number from 1 to 400.")
 
     def test_moved_by_upload(self):
         before = shown(self.data())

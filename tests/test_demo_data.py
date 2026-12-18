@@ -59,6 +59,7 @@ class Generator(unittest.TestCase):
         # (visit-prep 8) a prep before the next visit and one after a past one
         self.assertEqual([len(b["items"]) for _, b in got["prep"]], [5, 2])
         self.assertEqual(got["prep"][0][0]["appt"]["ident"], visitprep.ident(data["upcoming"][0]))
+        self.assertEqual([(b["med"], b["usual_days"]) for _, b in got["supply"]], [("acyclovir", 30)])   # (refill 3) slice 8 makes it the three bases
 
     def test_photos_are_pictures_the_app_keeps(self):
         out = os.path.join(TMP, "g2"); data = generate(out, "2026-11-15")
@@ -246,7 +247,7 @@ class DemoProfile(unittest.TestCase):
         with dbm.transaction(DB):
             demo.own_parts(DB, pid, data, renew=True)
         for table in ("journal", "med_entries", "cost_plans", "cost_bills", "family_entries", "insurance_plans",
-                      "followups", "records_requests", "visit_preps", "visit_prep_items"):   # (visit-prep 8: no demo prep either; owner OK 2026-12-18)
+                      "followups", "records_requests", "visit_preps", "visit_prep_items", "med_supply"):   # (visit-prep 8: no demo prep either; owner OK 2026-12-18)
             self.assertEqual(DB.execute(f"SELECT count(*) FROM {table} WHERE profile_id=?", (pid,)).fetchone()[0], 0, table)
         self.assertGreater(DB.execute("SELECT count(*) FROM med_doses WHERE profile_id=?", (pid,)).fetchone()[0], 80)
         self.assertFalse(KEYS & set(settings.stored(DB, "profile", pid)))

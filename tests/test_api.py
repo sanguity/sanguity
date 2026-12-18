@@ -3888,7 +3888,7 @@ class Api(unittest.TestCase):
         for e in built["events"]:
             e.pop("orig", None)
         own = ("journal", "medEntries", "costPlans", "costBills", "familyEntries", "insurance", "followups", "requests", "prep",
-               "docCatalog", "docTags", "docLinks")   # (#1401) document catalogue and tags; (#1766) the demo's document links; owner OK 2026-12-14; visit-prep 8 (#1668): the demo's preps, owner OK 2026-12-18
+               "docCatalog", "docTags", "docLinks", "supply")   # (#1401) document catalogue and tags; (#1766) the demo's document links; owner OK 2026-12-14; visit-prep 8 (#1668): the demo's preps, owner OK 2026-12-18; (#1667, refill 3) the demo's supply settings; owner OK pending
         self.assertFalse(any(k in got for k in own), [k for k in own if k in got])   # (#1176) the setup build serves no
         for k in own:                                                                # own parts, only the demo profile
             built.pop(k)
