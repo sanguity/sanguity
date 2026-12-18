@@ -14716,6 +14716,22 @@ def doc_rules_1402_check(check, browser, base, cookies):
               sorted(order) == sorted([crown, root])
               and used == [True, "Crown appointment (fictional)", day[0], False, root, "Inbox (1)"]
               and put_away == [False, "crown note 1402", False, "Inbox (1)", True], [order, used, put_away])
+
+        # ---- the palette (#524's rule, for the controls #524's sweep can't see: it runs on a profile with no rules and no
+        # form open): each label of the card and its form, typed, finds a page or setting of the Profile page first
+        labels = ["New rule", "Edit", "Move up", "Move down", "Apply to existing documents", "Delete", "Look in", "Has", "Words", "Add tags",
+                  "Set Kind", "Set From"]
+        open_card(page)
+        pal = js("""async labels => { SgPalette.open(); await new Promise(r => setTimeout(r, 1000));
+            const q = document.getElementById('palQ');
+            const out = labels.map(l => { q.value = l; q.dispatchEvent(new Event('input'));
+              const o = [...document.querySelectorAll('#palList [role=group]')].find(g => g.firstChild.textContent === 'Pages and settings')?.querySelector('[role=option]');
+              return [l, o ? [o.querySelector('.pal-t').textContent, o.querySelector('.pal-c').lastChild.textContent] : null]; });
+            document.querySelector('dialog.palette').close(); return out; }""", labels)
+        on_page = lambda f: bool(f) and (lambda t: t.endswith(" profile") or t == "Profile")(f[0] if f[1] == "Page" else f[1].split(" › ")[0])   # (as #524's page_of)
+        check("…the palette, opened on the Profile page: each label of Document rules and its form (New rule, Edit, Move up, Move down, Apply to "
+              "existing documents, Delete, Look in, Has, Words, Add tags, Set Kind, Set From), typed, finds a page or setting of the Profile page "
+              "first (#524; documents 4, #1402)", [l for l, f in pal if not on_page(f)] == [], pal)
     except Exception as e:
         check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
     finally:
