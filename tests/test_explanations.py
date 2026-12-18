@@ -92,22 +92,13 @@ NO_EXPLANATION |= {k: _NO_PAGE for k in ("1884-6", "6687-8", "48495-6")}
 # lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it; slice 5 took
 # off the condition presets' labs A to M, 89 to 36 keys (owner OK 2026-12-18)
 KNOWN_MISSING = {
-    "11253-2",
-    "17849-1",
     "20507-0",
-    "2500-7",
-    "2502-3",
     "2701-1",
     "2842-3",
     "2857-1",
-    "2889-4",
-    "2890-2",
-    "29247-4",
     "2956-1",
     "3013-0",
-    "3087-4",
     "3167-4",
-    "33762-6",
     "3948-7",
     "3968-5",
     "4086-5",
@@ -123,7 +114,8 @@ KNOWN_MISSING_UNITS = {"k/ul", "g/dl", "u/l", "mg/dl", "mmol/l", "umol/l", "g/l"
 # checked on the NLM's LOINC table: a series coded so finds the entry by that code alone (#1951)
 OTHER_CODES_6 = {"14879-1": "2777-1", "14866-8": "2731-8", "14913-8": "2986-8", "14930-2": "3053-6",
                  "57416-0": "5385-0", "46128-5": "31017-7", "14933-6": "3084-1", "14959-1": "9318-7",
-                 "32294-1": "9318-7", "14685-2": "2132-9"}
+                 "32294-1": "9318-7", "14685-2": "2132-9", "71425-3": "33762-6", "21482-5": "2889-4",
+                 "14935-1": "3087-4", "13801-6": "2890-2", "4679-7": "17849-1", "14800-7": "2500-7"}
 P0, U0, T0 = (lambda d: d["panels"][0]), (lambda d: d["units"][0]), (lambda d: d["terms"][0])   # noqa: E731
 
 
