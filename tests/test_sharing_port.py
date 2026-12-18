@@ -596,7 +596,7 @@ class Listener(unittest.TestCase):
                 said.append(msg)
             try:
                 asyncio.run(app(scope, receive, send))
-            except Exception as e:   # what uvicorn logs as "Exception in ASGI application"
+            except Exception as e:   # weakened: records what uvicorn would log as "Exception in ASGI application"; the test asserts none was raised
                 raised.append(type(e).__name__)
             return said, raised
         self.assertEqual(ask(self.app, receiving((b'{"token":"', True), (self.link[:10].encode(), True))), ([], []))
