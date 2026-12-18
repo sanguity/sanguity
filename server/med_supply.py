@@ -99,7 +99,7 @@ def clean(x, today=None):
     name = x.get("name")
     if name is not None and not isinstance(name, str):
         raise SupplyError(SAYS["name"])
-    name = _shown(name or "") or med
+    name = _shown(name or "") or _shown(med) or med   # (review M3) none given: the key, as it's shown
     if len(name) > TEXT_MAX:
         raise SupplyError(SAYS["name"])
     qty = x.get("usual_qty")

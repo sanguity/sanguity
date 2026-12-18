@@ -561,6 +561,9 @@ class Clean(unittest.TestCase):
             with self.assertRaises(med_supply.SupplyError) as r:
                 med_supply.clean(x)
             self.assertEqual(str(r.exception), med_supply.SAYS[say])
+        for x in ({"med": "fic\u202etorin"}, {"med": "fic\u202etorin", "name": "\u2066"}):   # (review M3) the key as its name
+            got = med_supply.clean(x)
+            self.assertEqual((got["med"], got["name"]), ("fic\u202etorin", "fictorin"), "the key kept as found; its name shown as typed")
 
     def test_the_latest_20_counts_are_kept(self):
         counts = [{"day": f"2026-11-{d:02d}", "amount": d, "unit": "tablets"} for d in range(25, 0, -1)]
