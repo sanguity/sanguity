@@ -789,6 +789,15 @@ class PageWords(unittest.TestCase):
                                "61 results outside their reference range or flagged on their report",   # (those past the list said as a ◆ too, #819)
                                "1 more isn't listed here.", "12 more aren't listed here.", "Show all 4", "Show the first 3"])
 
+    def test_a_count_of_flagged_results_in_a_sentence(self):   # (whats-new 3) ranges.js flaggedCount: the import card's line and a typed-in save's
+        got = page_js('[flaggedCount(["L"], 0, true), flaggedCount(["H", "L"], 0, true), flaggedCount(["H", "A", "L"], 0, true), '
+                      'flaggedCount(["A"], 0, true), flaggedCount(["H"], 60, true), flaggedCount(["H", "L"]), newsFlagHead(["H", "L"])]', NEWS_FILES)
+        self.assertEqual(got, ["1 result is outside its reference range", "2 results are outside their reference range",
+                               "3 results are outside their reference range or flagged on their report",
+                               "1 result is outside its reference range or flagged on its report",
+                               "61 results are outside their reference range or flagged on their report",   # (past the list: said as a ◆ too, #819)
+                               "2 results outside their reference range", "2 results outside their reference range"])
+
     def test_no_word_of_meaning_in_the_card(self):   # (design §6) every string news.js has, its About words among them
         with open(os.path.join(ROOT, "www", "js", "news.js"), encoding="utf-8") as f:
             said = " ".join(a or b for a, b in re.findall(r'"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`', f.read())).lower()

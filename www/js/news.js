@@ -50,11 +50,9 @@ function newsCountsLine(reply, dayOf) {
   const ahead = reply.dated_ahead ? `${newsN(reply.dated_ahead, ["result", "results"])} dated ahead of today` : null;
   return [parts.join(", "), span, ahead].filter(Boolean).join(" · ");
 }
-/* the flagged list's heading, as every heading of flagged results says them (ranges.js flaggedWords, #819): flags, the
+/* the flagged list's heading, as every heading of flagged results says them (ranges.js flaggedCount, #819): flags, the
    listed results' (the server's H, L, A); more, those past the list */
-const newsFlagHead = (flags, more = 0) => { const n = flags.length + more;
-  // (those past the list aren't known here: said with a ◆'s words too, true whichever they are, #819)
-  return `${newsN(n, ["result", "results"])} ${flaggedWords(more ? [...flags, "Flagged"] : flags, n === 1 ? "its" : "their")}`; };
+const newsFlagHead = (flags, more = 0) => flaggedCount(flags, more);
 const newsMoreLine = n => `${n} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
 const newsAllWords = (n, all) => all ? `Show the first ${NEWS_PHONE}` : `Show all ${n}`;
 

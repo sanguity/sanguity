@@ -225,4 +225,12 @@ function statusOf(p) {
   return st;
 }
 const flaggedWords = (flags, form = "count") => FLAGGED_FORMS[form][0] + ([...flags].some(flagSaysNeither) ? FLAGGED_FORMS[form][1] : "");
+/* (#1670, whats-new 3) a count of flagged results by flaggedWords, as a heading ("3 results outside their reference
+   range": What's new's lists) or with verb a sentence ("3 results are outside …": an import card's Saved, a typed-in
+   save's line). flags: those listed, each a flag as stored or said; more: those past a list, not known here, so
+   said with a ◆'s words too (true whichever they are) */
+function flaggedCount(flags, more = 0, verb = false) {
+  const n = flags.length + more, one = n === 1;
+  return `${n} ${one ? "result" : "results"}${verb ? (one ? " is" : " are") : ""} ${flaggedWords(more ? [...flags, "Flagged"] : flags, one ? "its" : "their")}`;
+}
 const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);
