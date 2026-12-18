@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, problems, profiles as prof, records, settings, visitprep, watch_store   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, problems, profiles as prof, records, settings, visitprep, watch_store, whats_new   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -301,6 +301,10 @@ class DemoProfile(unittest.TestCase):
         left = [n for r, _, fs in os.walk(prof.profile_dir(pid)) for n in fs]
         self.assertEqual(left, [])
         self.assertEqual(DB.execute("SELECT count(*) FROM journal WHERE profile_id=?", (pid,)).fetchone()[0], 0)
+
+    def test_its_adder_has_nothing_new(self):   # (whats-new 2, #1670) the demo's own import isn't news to the admin who added it
+        self.assertEqual(whats_new.marker(DB, UID, PID)["import"], records.imports(DB, PID)[-1])
+        self.assertEqual(whats_new.new_imports(DB, UID, PID), [])
 
     def test_z_failed_add_leaves_no_photo_files(self):   # (z: runs last, and puts the shared demo back)
         global PID

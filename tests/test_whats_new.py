@@ -561,6 +561,14 @@ class Summary(Brought):
             db.execute("DELETE FROM news_seen WHERE user_id=? AND profile_id=?", (robin, self.pid))
             self.assertEqual(whats_new.news(db, robin, self.pid, T), {"since": None, **whats_new._empty()})
 
+    def test_import_days_on_the_pages_clock(self):   # (whats-new 2, #1751) each import's at, as since's
+        iid = self.store(ONE, "upload", job=("kim", "kim"))
+        at = self.db().execute("SELECT at FROM imports WHERE id=?", (iid,)).fetchone()[0]
+        with mock.patch.object(whats_new.clock, "OFFSET", -7 * 86400):
+            got = whats_new.news(self.db(), self.uid["vera"], self.pid, T)
+        self.assertEqual([i["at"] for i in got["imports"]], [at - 7 * 86400])
+        self.assertEqual(got["since"]["at"], 1 - 7 * 86400)   # (Case.setUp's marker: at 1)
+
 
 class Count(Brought):
     def test_nothing_new_reads_nothing(self):

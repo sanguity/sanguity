@@ -41,7 +41,7 @@ demo mode, where the demo profile is nobody's own.
 """
 import ipaddress, logging, os, re, secrets, shutil, subprocess, sys, threading
 
-from . import accounts, clock, config, crypto, db as dbm, doccat, export, profiles as prof, records, settings, watch_store
+from . import accounts, clock, config, crypto, db as dbm, doccat, export, profiles as prof, records, settings, watch_store, whats_new
 
 NAME = "Demo (fictional)"
 META = "demo_profile"
@@ -218,6 +218,9 @@ def add(db, owner_id, end=None):
             shutil.rmtree(new, ignore_errors=True)
             prof.delete_profile(db, pid)   # nothing half-made is left: it's this new profile's, and only its
             raise
+        # (whats-new 2, #1670) its own import isn't news to who added it: their marker at it (its own transaction, so
+        # after the import's); anyone given access later starts at it too (whats_new.start)
+        whats_new.mark(db, owner_id, pid, records.imports(db, pid)[-1])
         return pid
 
 

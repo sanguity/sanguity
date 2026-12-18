@@ -238,8 +238,9 @@ def summary(db, pid, uid, ids, today):
         for k, n in extra.items():
             total[k] = total.get(k, 0) + n
         days += b["days"]
+        # (whats-new 2) its at on the page's clock, as since's (#1751)
         imports.append({"id": iid, "label": r["label"] or info.get("label") or records.source_label(r["origin"], r["format"]),
-                        "name": info.get("name"), "at": r["at"], "origin": r["origin"], "by": r["by"],
+                        "name": info.get("name"), "at": clock.shown(r["at"]), "origin": r["origin"], "by": r["by"],
                         "counts": {"results": b["results"], "kinds": dict(sorted(b["kinds"].items())), **extra},
                         "range": _span(b["days"])})
     flags, ahead = flagged(data, rcfg, set(rows), today)
