@@ -625,6 +625,15 @@ class Clean(unittest.TestCase):
         self.assertEqual(med_supply.clean({**f, "usual_qty": {"amount": 0.0001, "unit": "ml"}})["usual_qty"]["amount"], 0.0001)
         self.assertEqual(med_supply.clean(c(amount=0.00001))["counts"][0]["amount"], 0.0)
 
+    def test_an_integer_no_float_holds_is_refused_in_words(self):   # (refill 4 review I1) an export's too, never OverflowError
+        big, f = 10 ** 400, {"med": "f"}
+        for x, say in (({**f, "usual_days": big}, "usual_days"), ({**f, "lead": big}, "lead"),
+                       ({**f, "usual_qty": {"amount": big, "unit": "tablets"}}, "usual_qty"),
+                       ({**f, "counts": [{"day": "2026-12-01", "amount": big, "unit": "tablets"}]}, "amount")):
+            with self.assertRaises(med_supply.SupplyError, msg=say) as r:
+                med_supply.from_export(x)
+            self.assertEqual(str(r.exception), med_supply.SAYS[say], say)
+
     def test_no_words_of_advice_in_its_settings(self):
         bad = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
         self.assertEqual([w for w in med_supply.SAYS.values() if bad.search(w)], [])
@@ -830,6 +839,12 @@ class Routes(unittest.TestCase):
             self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS[say]}), body)
         r = self.call("eli", "PUT", content='{"med": "fictorin", "usual_days": Infinity, "was": ""}', headers={**H, "Content-Type": "application/json"})
         self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS["usual_days"]}), "Infinity")
+        big = "9" * 400   # a JSON integer no float holds
+        for text, say in (('{"med": "fictorin", "usual_days": %s, "was": ""}' % big, "usual_days"),
+                          ('{"med": "fictorin", "lead": %s, "was": ""}' % big, "lead"),
+                          ('{"med": "fictorin", "usual_qty": {"amount": %s, "unit": "tablets"}, "was": ""}' % big, "usual_qty")):
+            r = self.call("eli", "PUT", content=text, headers={**H, "Content-Type": "application/json"})
+            self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS[say]}), text[:40])
         for body in ({"usual_days": "30"}, {"usual_days": True}, {"remind": "yes"}, {"off": 1}, {"usual_qty": {"amount": "60", "unit": "tablets"}}):
             r = self.call("eli", "PUT", json={"med": "fictorin", "was": "", **body})
             self.assertEqual(r.status_code, 422, body)
@@ -863,6 +878,9 @@ class Routes(unittest.TestCase):
                          "a count dated tomorrow isn't counted before then: today's still is")
         r = self.call("eli", "POST", "/counts", json={"med": "fictorin", "day": "2026-12-12", "amount": 30, "unit": "tablets"})
         self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS["day_later"]}))
+        r = self.call("eli", "POST", "/counts", content='{"med": "fictorin", "day": "2026-12-10", "amount": %s, "unit": "tablets"}' % ("9" * 400),
+                      headers={**H, "Content-Type": "application/json"})
+        self.assertEqual((r.status_code, r.json()), (400, {"detail": med_supply.SAYS["amount"]}))
         db = dbm.connect()
         self.addCleanup(db.close)
         (row,) = med_supply.listing(db, self.pid)

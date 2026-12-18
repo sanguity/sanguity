@@ -48,7 +48,9 @@ def _whole(v, most, say):
     """v as a whole number from 1 to most, or None for none."""
     if v is None:
         return None
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v != int(v) or not 1 <= v <= most:
+    # (refill 4 review I1) an int is compared as it is: math.isfinite() of one no float holds raises OverflowError
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)) \
+            or v != int(v) or not 1 <= v <= most:
         raise SupplyError(SAYS[say])
     return int(v)
 
@@ -56,8 +58,8 @@ def _whole(v, most, say):
 def _amount(v, say, zero=False):
     """v as an amount above 0 (zero: or 0), at most AMOUNT_MAX, rounded as med_reminders.amount rounds: one above 0 still
     above 0 once rounded (review M4: never kept as 0)."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v > AMOUNT_MAX \
-            or not (v >= 0 if zero else v > 0):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)) \
+            or v > AMOUNT_MAX or not (v >= 0 if zero else v > 0):   # (review I1) an int as it is: no OverflowError
         raise SupplyError(SAYS[say])
     kept = round(float(v), 4)
     if not zero and kept <= 0:
