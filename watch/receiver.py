@@ -341,8 +341,18 @@ HAE_TEMP = {"degc": "C", "°c": "C", "c": "C", "cel": "C", "degf": "F", "°f": "
 APP = {"health_connect": "Health Connect", "health_auto_export": "Apple Health"}   # which phone app sent a reading
 # Life Dashboard for iPhone (2026-12-06): the Android app's payload, with this source; an upload with none is Android's
 IOS = "healthkit_ios"
-LD_SOURCES = ("health_connect", IOS, None)
+LD_SOURCES = ("health_connect", IOS, None)   # (#1701) the glucose backfill's alone: _ingest takes any sender's (R4)
 SDNN = "heart_rate_variability_sdnn"   # an iPhone's HRV buckets: Apple Health's SDNN, kept apart from Health Connect's RMSSD
+HRV_UNKNOWN = "heart_rate_variability_unknown"   # (#1701) another sender's without a method: kept, on no line (R28)
+HRV_BUCKET = {"rmssd": "heart_rate_variability", "sdnn": SDNN, "unknown": HRV_UNKNOWN}   # an HRV bucket's type by method
+
+
+def hrv_method(p, r):
+    """(#1701, R28) How an HRV record or bucket is read: by its own "method", else by the upload's source: Health
+    Connect's (or an upload's without one) RMSSD, an iPhone's SDNN, another sender's unknown, on neither line."""
+    if isinstance(r, dict) and r.get("method") in ("rmssd", "sdnn"):
+        return r["method"]
+    return "sdnn" if p.get("source") == IOS else "rmssd" if p.get("source") in ("health_connect", None) else "unknown"
 
 
 def number(v):
@@ -758,7 +768,7 @@ class Store:
 
     def _ingest(self, p, digest):
         hae = is_hae(p)
-        if not hae and (p.get("test") or p.get("source") not in LD_SOURCES):
+        if not hae and p.get("test"):   # (#1701, R4) another sender's upload, whatever its source, is folded in
             return "skipped"
         if self.db.execute("SELECT 1 FROM processed WHERE digest=?", (digest,)).fetchone():
             return "duplicate"
@@ -776,7 +786,7 @@ class Store:
         for key, (f1, f2) in SAMPLE_TYPES.items():
             for r in p.get(key) or []:
                 if "bucket_start" in r:
-                    n += self._bucket(c, SDNN if app and key == "heart_rate_variability" else key, r, day)
+                    n += self._bucket(c, HRV_BUCKET[hrv_method(p, r)] if key == "heart_rate_variability" else key, r, day)
                     continue
                 if f1 not in r or "time" not in r:
                     continue
@@ -787,9 +797,10 @@ class Store:
                 if t is None:
                     self.far += 1
                     continue
-                c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3, app) VALUES(?,?,?,?,?,?,?,?,?)",
+                c.execute("INSERT OR REPLACE INTO samples(type, uuid, t, day, v, v2, src, v3, app, method) VALUES(?,?,?,?,?,?,?,?,?,?)",
                           (key, r.get("uuid") or f"{key}@{r['time']}", int(t.timestamp()), day(t),
-                           v, number(r.get(f2)) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app))
+                           v, number(r.get(f2)) if f2 else None, r.get("source"), pulse_of(r) if key == "blood_pressure" else None, app,
+                           hrv_method(p, r) if key == "heart_rate_variability" else None))
                 n += 1
         for key in ("steps", "distance", "active_calories", "total_calories"):
             for r in p.get(key) or []:
@@ -1146,12 +1157,15 @@ class Store:
     def _vitals_tables(self):
         """Health Auto Export's readings kept one by one, and the store's own migration: a database from before #180
         has samples without v3, a blood pressure reading's pulse (its readings there show, without one); one from before
-        Life Dashboard for iPhone, without app (which phone sent a sample: NULL for Android, IOS for an iPhone)."""
+        Life Dashboard for iPhone, without app (which phone sent a sample: NULL for Android, IOS for an iPhone); one from
+        before #1701, without method (how an HRV is read, R28: rmssd, sdnn or unknown; NULL, by its app, in rows from before)."""
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(samples)")}
         if "v3" not in cols:
             self.db.execute("ALTER TABLE samples ADD COLUMN v3 REAL")
         if "app" not in cols:
             self.db.execute("ALTER TABLE samples ADD COLUMN app TEXT")
+        if "method" not in cols:
+            self.db.execute("ALTER TABLE samples ADD COLUMN method TEXT")
         self.db.execute("""CREATE TABLE IF NOT EXISTS hae_vitals(kind TEXT, src TEXT, t INTEGER, day TEXT, v REAL, v2 REAL,
             v3 REAL, PRIMARY KEY(kind, src, t))""")
 
@@ -1322,9 +1336,11 @@ class Store:
         # measured series: weighted mean over raw samples + buckets
         # (an HRV from Health Connect is RMSSD, on hrv; an iPhone's is Apple Health's SDNN, read apart (_sdnn: its samples
         # by their app, its buckets by a type of their own) and put on hrv, or on hrv_sdnn beside an RMSSD, below)
+        # (#1701, R28) a sample by its method, else (one from before) by its app; another sender's without one is on neither
+        how = f"COALESCE(method, CASE WHEN app = '{IOS}' THEN 'sdnn' ELSE 'rmssd' END)"
         for typ, kavg, kmin, kmax, which, btyp in (("heart_rate", "hr_avg", "hr_min", "hr_max", "1", None),
-                                      ("heart_rate_variability", "hrv", None, None, "app IS NULL", None),
-                                      ("heart_rate_variability", "_sdnn", None, None, f"app = '{IOS}'", SDNN),
+                                      ("heart_rate_variability", "hrv", None, None, f"{how} = 'rmssd'", None),
+                                      ("heart_rate_variability", "_sdnn", None, None, f"{how} = 'sdnn'", SDNN),
                                       ("oxygen_saturation", "spo2_avg", "spo2_min", None, "1", None),
                                       ("respiratory_rate", "resp", None, None, "1", None),
                                       ("vo2_max", "vo2max", None, None, "1", None),   # cardio fitness (#226)

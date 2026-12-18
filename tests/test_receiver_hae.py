@@ -223,8 +223,8 @@ class BesideLifeDashboard(Base):
         self.assertEqual(set(pts(s, "weight")), {"2024-03-08", "2024-03-09"})
         self.assertEqual(len(s["exercise"]), 2)
 
-    def test_life_dashboard_payloads_still_skip_other_sources(self):
-        self.assertEqual(self.ingest({"source": "something_else", "steps": []}), "skipped")
+    def test_life_dashboard_payloads_of_other_senders_are_folded_in(self):
+        self.assertEqual(self.ingest({"source": "something_else", "steps": []}), "0 records")   # owner OK 2026-12-18 (#1701, R4)
         self.assertFalse(rx.is_hae({"data": {"other": []}}))
         self.assertFalse(rx.is_hae({"data": "x"}))
         self.assertTrue(rx.is_hae({"data": {"workouts": []}}))

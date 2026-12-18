@@ -67,19 +67,19 @@ def _put(out, typ, key, fields):
 def state(rx, store):
     """What a slot's database holds of the protocol's records, days and buckets, by the protocol's names and in its
     shape (README). Only what's kept: a field the receiver doesn't keep isn't made up. hrv: how the receiver reads each
-    heart rate variability record and bucket, by which phone sent it. Every type it keeps is printed, {} when it holds
+    heart rate variability record and bucket, by its method (R28). Every type it keeps is printed, {} when it holds
     none of it: the checker compares the types and fields printed (README)."""
     db, hrv = store.db, {}
     records = {t: {} for t in (*rx.SAMPLE_TYPES, "sleep", "exercise", "blood_glucose", *rx.cycle.HC)}
     days = {"daily_totals": {}}
     buckets = {t: {} for t in (*rx.SAMPLE_TYPES, "steps", "distance", "active_calories", "total_calories")}
-    for typ, uuid, t, v, v2, src, app in db.execute(
-            "SELECT type, uuid, t, v, v2, src, app FROM samples ORDER BY type, uuid"):
+    for typ, uuid, t, v, v2, src, app, method in db.execute(
+            "SELECT type, uuid, t, v, v2, src, app, method FROM samples ORDER BY type, uuid"):
         if typ in rx.SAMPLE_TYPES and not uuid.startswith(typ + "@"):   # (one sent without a uuid: not the protocol's)
             f1, f2 = rx.SAMPLE_TYPES[typ]
             _put(records, typ, uuid, {"uuid": uuid, "time": _t(t), f1: v, **({f2: v2} if f2 else {}), "source": src})
             if typ == "heart_rate_variability":
-                hrv[uuid] = "sdnn" if app == rx.IOS else "rmssd"
+                hrv[uuid] = method or ("sdnn" if app == rx.IOS else "rmssd")   # (none: kept before #1701, by its phone)
     for uuid, end, dur, stages, src in db.execute("SELECT uuid, end_t, duration, stages, src FROM sleep ORDER BY uuid"):
         if not uuid.startswith("sleep@"):
             _put(records, "sleep", uuid, {"uuid": uuid, "session_end_time": _t(end), "duration_seconds": dur,
@@ -100,13 +100,15 @@ def state(rx, store):
     for day, steps, dist, act, tot in db.execute("SELECT day, steps, distance, active_cal, total_cal FROM totals ORDER BY day"):
         _put(days, "daily_totals", day, {"date": day, "steps": steps, "distance_meters": dist, "active_calories": act,
                                          "total_calories": tot})
+    method_of = {typ: method for method, typ in rx.HRV_BUCKET.items()}   # HRV buckets: a type for each method (R28)
     for typ, s, e, n, avg, mn, mx, tot in db.execute(
-            "SELECT type, start, end_, n, avg, min, max, total FROM buckets ORDER BY type = ?, type, start", (rx.SDNN,)):
-        sdnn = typ == rx.SDNN   # an iPhone's SDNN, kept apart: the protocol's type, and listed last, so it wins a start
-        _put(buckets, "heart_rate_variability" if sdnn else typ, _t(s),
+            "SELECT type, start, end_, n, avg, min, max, total FROM buckets ORDER BY type IN (?, ?), type, start",
+            (rx.SDNN, rx.HRV_UNKNOWN)):
+        method = method_of.get(typ)   # SDNN's and unknown's kept apart: the protocol's type, and listed last, so they win a start
+        _put(buckets, "heart_rate_variability" if method else typ, _t(s),
              {"bucket_start": _t(s), "bucket_end": _t(e), "sample_count": n, "avg": avg, "min": mn, "max": mx, "total": tot})
-        if sdnn or typ == "heart_rate_variability":
-            hrv[_t(s)] = "sdnn" if sdnn else "rmssd"
+        if method:
+            hrv[_t(s)] = method
     return {"records": records, "days": days, "buckets": buckets, "hrv": hrv}
 
 
