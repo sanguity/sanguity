@@ -264,7 +264,8 @@ class ProblemList(unittest.TestCase):
         for n in ("no longer in remission", "not currently in remission", "out of remission", "didn't achieve remission",
                   "didn\u2019t achieve remission", "did not achieve remission", "hasn't achieved remission", "isn't in remission",
                   "never had a remission", "failure to achieve remission", "unable to achieve remission", "not in clinical remission",
-                  "not in hematologic remission", "not in molecular remission", "came out of remission"):
+                  "not in hematologic remission", "not in molecular remission", "came out of remission", "failed to attain remission",
+                  "failed to reach remission", "unable to reach remission", "not attaining remission"):
             self.assertEqual(self.ids("Acute myeloid leukemia, " + n), ["cancer-treatment"], f"{n}: not in remission, so not past")
         for n in ("in complete hematologic remission", "in molecular remission", "in remission, no longer on treatment",
                   "in remission, not achieved MRD negativity", "never been out of remission", "has not been out of remission since 2019",
