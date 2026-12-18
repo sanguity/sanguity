@@ -439,6 +439,8 @@ class Visitor(unittest.TestCase):
             for method, path, body in (("PUT", "", {"med": "fictorin", "usual_days": 30, "was": ""}),
                                        ("POST", "/counts", {"med": "fictorin", "day": "2026-12-10", "amount": 1, "unit": "tablets"}),
                                        ("DELETE", "/counts/0", {"med": "fictorin", "was": ""})):
+                self.assertIsNotNone(rp.route_of(scope(method, f"/api/profiles/{PID}/medications/supply{path}")),
+                                     f"{method}: no such route, so its 404 would prove nothing")
                 r = NOBODY.request(method, f"/api/profiles/{PID}/medications/supply{path}", json=body, headers=H)
                 self.assertEqual((r.status_code, r.json()), (404, {"detail": rp.NOT_FOUND_SAID}), method)
 
