@@ -113,6 +113,7 @@ ORG_WORDS = {"hospital", "hospitals", "clinic", "clinics", "center", "centre", "
              "american", "international", "global", "premier", "advanced", "integrated", "comprehensive", "quality",
              "first", "choice", "life", "associated", "affiliated", "statewide", "area", "district", "region",
              "branch", "location", "site", "annex", "pavilion", "tower", "plaza"}
+ORG_GLUE = {"the", "of", "and", "at", "for", "main", "north", "south", "east", "west"}   # ORG_WORDS that say no kind
 STREET_WORDS = {"st", "street", "ave", "avenue", "rd", "road", "ln", "lane", "dr", "drive", "blvd", "boulevard", "ct",
                 "court", "way", "pl", "place", "apt", "apartment", "suite", "ste", "unit", "po", "box", "p.o.", "n",
                 "s", "e", "w", "ne", "nw", "se", "sw", "north", "south", "east", "west", "hwy", "highway", "pkwy",
@@ -733,9 +734,9 @@ class Anonymiser:
         return f.upper() if c.isupper() else f.lower()
 
     # -------------------------------------------------------------- people and organisations
-    def _name_words(self, s, role=None, field=False):
+    def _name_words(self, s, role=None, field=False, keep=()):
         """[(start, end, word, role)] for the words of a person's name that are to be replaced. In a field known to
-        hold a name (field) lowercase words are names too."""
+        hold a name (field) lowercase words are names too. keep: words (normalised) that are no one's name."""
         words = list(re.finditer(r"[^\W\d_][^\W\d_'’]*", s))   # any script: "José" whole (#1240.3)
         comma = s.find(",")
         if comma > 0:
@@ -744,7 +745,8 @@ class Anonymiser:
                 comma = -1
         named = [m for m in words if m.group().casefold() not in PREFIXES and m.group().casefold() not in CREDENTIALS
                  and _norm(m.group()) not in STOP and (not m.group().islower() if not field else
-                                                       _norm(m.group()) not in NAME_GLUE)]
+                                                       _norm(m.group()) not in NAME_GLUE)
+                 and _norm(m.group()) not in keep]
         out = []
         for i, m in enumerate(named):
             if role:
@@ -756,15 +758,15 @@ class Anonymiser:
             out.append((m.start(), m.end(), m.group(), r))
         return out
 
-    def person(self, s, count=True, role=None, field=False):
+    def person(self, s, count=True, role=None, field=False, keep=()):
         """A person's name with its words replaced. field: s is a whole field known to hold a name (every word in it
-        is one, lowercase ones too); otherwise only its capitalised words."""
+        is one, lowercase ones too); otherwise only its capitalised words. keep: words (normalised) kept as they are."""
         if not isinstance(s, str) or not s.strip():
             return s
         core = s.strip()
         if field and not self.collecting and len(core) >= 4 and core in self.ids:   # an account's name ("tpomfrey")
             return s.replace(core, self.ident(core))
-        parts = self._name_words(s, role, field)
+        parts = self._name_words(s, role, field, keep)
         if self.collecting:
             for _, _, w, r in parts:
                 if len(w) > 1:
@@ -783,25 +785,29 @@ class Anonymiser:
             self.count("people's names")
         return "".join(out)
 
-    def org(self, s, count=True, every=False):
-        """An organisation's name with its own words replaced and words such as "Clinic" kept. every: its lowercase
-        words too, and a word in any script whole ("Åsa", not "Å" and "sa"): a bank statement's payee."""
+    def org(self, s, count=True, every=False, keep=()):
+        """An organisation's name with its own words replaced and words such as "Clinic" kept. every: a bank statement's
+        payee, with every word of its own replaced, lowercase, short ("WU", "J") or in any script ("Åsa" whole, not "Å"
+        and "sa"); a title ("Dr") is kept, and the words in keep (normalised)."""
         if not isinstance(s, str) or not s.strip():
             return s
         if self.keep_orgs:
             return self.text(s, flag=False)
+        own = (lambda w: _norm(w) not in PREFIXES and _norm(w) not in keep) if every else \
+            (lambda w: len(w) > 2 and not w.islower() and _norm(w) not in keep)
         words = [m for m in re.finditer(r"[^\W\d_][^\W\d_'’]*" if every else r"[A-Za-z][A-Za-z'’]*", s)
-                 if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and len(m.group()) > 2
-                 and (every or not m.group().islower())]
+                 if _norm(m.group()) not in ORG_WORDS and _norm(m.group()) not in STOP and own(m.group())]
         if self.collecting:
             for m in words:
-                self.org_tokens.add(_norm(m.group()))
+                if len(m.group()) > 2:   # a shorter one is replaced where it is, not looked for in every text
+                    self.org_tokens.add(_norm(m.group()))
             self.text(s, flag=False)   # a person's name inside ("Dr. Lin's practice")
             return s
         out, at = [], 0
         for m in words:
             out.append(s[at:m.start()])
-            out.append(_case_like(m.group(), self._fake_word(_norm(m.group()), "place")))
+            w = m.group()
+            out.append(self._letter(w) if len(w) == 1 else _case_like(w, self._fake_word(_norm(w), "place")))
             at = m.end()
         out.append(s[at:])
         if words and count:
@@ -813,8 +819,7 @@ class Anonymiser:
         words = WORD.findall(s or "")
         if not words:
             return False
-        if any(_norm(w) in ORG_WORDS - {"the", "of", "and", "at", "for", "main", "north", "south", "east", "west"}
-               for w in words):
+        if any(_norm(w) in ORG_WORDS - ORG_GLUE for w in words):
             return True
         return bool(re.search(r"\d|#|&|@", s)) or len(words) > 4
 
@@ -2510,6 +2515,16 @@ def text_file(an, dst, text, enc, bom):
 
 OFX_EXT = {".ofx", ".qfx", ".qbo"}
 OFX_PAYEES = {"NAME", "PAYEE", "EXTDNAME"}   # a business or a person
+# What says a payee is a business: a care or business word, not a word a bank's line uses for how the money moved
+# ("POS DEBIT JANE DOE", "BANK TRANSFER TO KIM PARK", "MONEY ORDER"), nor a digit, "#", "&" or the number of words,
+# which a check, transfer or Zelle line has whoever is paid (#1164 review I1).
+OFX_BUSINESS = ORG_WORDS - ORG_GLUE - {"pos", "bank", "branch", "order", "express"}
+# Those words, kept in a payee, cleaned as a person's or a business's, and not sought in every text as a name: "POS
+# DEBIT", "ONLINE TRANSFER TO", "CHECK 1042 TO" say how the money moved, not who was paid. (A service's name, Zelle or
+# Venmo, is replaced as the payee's other words are.)
+OFX_LINE = {"pos", "debit", "credit", "check", "cheque", "transfer", "xfer", "online", "payment", "pmt", "bank",
+            "branch", "ach", "atm", "withdrawal", "deposit", "purchase", "recurring", "mobile", "web", "conf", "ref",
+            "money", "order", "express"}
 OFX_NOTES = {"MEMO", "MESSAGE", "DESC", "MKTGINFO"}
 OFX_IDS = {"ACCTID", "BANKID", "BRANCHID", "FITID", "CORRECTFITID", "SRVRTID", "CHECKNUM", "REFNUM", "PAYEEID",
            "PAYEELSTID", "FID", "TRNUID", "USERID", "ACCTKEY", "CLTCOOKIE", "SESSCOOKIE", "INTU.BID", "INTU.USERID"}
@@ -2534,15 +2549,17 @@ def _ofx_entity(m):
 
 def ofx_leaf(an, tag, s, where=None):
     """One OFX leaf's text cleaned by its tag: a payee's name as a person's (every word, however short, in any script,
-    with --keep-organisations too), unless it looks like an organisation's (a care word, a digit, "#", "&"), when its
-    own words are replaced, lowercase ones too, and with --keep-organisations it's kept; the bank's own name (ORG) as an
+    with --keep-organisations too), its numbers too, unless it has a care or business word (OFX_BUSINESS), when its own
+    words are replaced, however short, and with --keep-organisations it's kept; the bank's own name (ORG) as an
     organisation's; a memo or message as a note; account, bank, transaction, check and user numbers as
     identifiers (the same original, the same made-up one, so a transaction listed twice still is); a payee's address
     and phone; each date (DT...: 20260302, 20260302120000.000[-5:EST]) moved by the run's weeks, its time and zone
     kept; types, codes, currencies and amounts kept; anything else as free text."""
     tag = tag.upper()
     if tag in OFX_PAYEES:
-        return an.org(s, every=True) if an.looks_like_org(s) else an.person(s, field=True)
+        if any(_norm(w) in OFX_BUSINESS for w in re.findall(r"[^\W\d_][^\W\d_'’]*", s)):
+            return an.org(s, every=True, keep=OFX_LINE)
+        return an.text(an.person(s, field=True, keep=OFX_LINE), flag=False, names=False)
     if tag == "ORG":
         return an.org(s)
     if tag in OFX_NOTES:

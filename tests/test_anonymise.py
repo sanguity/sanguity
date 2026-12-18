@@ -1563,13 +1563,24 @@ class Pieces(unittest.TestCase):
 
     def test_ofx_payees_who_are_people_are_replaced_with_keep_organisations_too(self):
         """(#1164, review I1) A statement's payee who is a person, short or accented ("Zoë Ng", "BO LI", "JOHN Q
-        SMITHERS"), is replaced as a person's name, with --keep-organisations too, in OFX 1 and 2. A payee that looks
-        like an organisation ("LAKESIDE CLINIC #42") is cleaned as one, accented words whole, and kept with
-        --keep-organisations, as the bank's own name is."""
-        payees = ["Zoë Ng", "BO LI", "JOHN Q SMITHERS", "LAKESIDE CLINIC #42", "ÅSA ÖBERG DENTAL"]
+        SMITHERS"), is replaced as a person's name, with --keep-organisations too, in OFX 1 and 2, and so is one in a
+        line with a check, transfer or confirmation number, an "&" or a POS or bank word (round 2): no part of any of
+        their names is left in its NAME, and the words that say how the money moved ("POS DEBIT") are kept. A payee with a care or business word ("LAKESIDE CLINIC #42") is cleaned as an
+        organisation, every word of its own however short or accented, and kept with --keep-organisations, as the
+        bank's own name is."""
+        people = {"Zoë Ng": ["Zoë", "Ng"], "BO LI": ["BO", "LI"], "JOHN Q SMITHERS": ["JOHN", "Q", "SMITHERS"],
+                  "CHECK 1042 TO JOHN SMITH": ["JOHN", "SMITH"], "ONLINE TRANSFER TO MARY Q JONES": ["MARY", "JONES"],
+                  "ZELLE TO ANNE-MARIE LI": ["ANNE", "MARIE", "LI"], "ZELLE TO 王小明 1234": ["王小明"],
+                  "TOM HARDY 2": ["TOM", "HARDY"], "ZELLE PAYMENT TO BO LI CONF# 88412": ["BO", "LI"],
+                  "AL & SUE WU": ["AL", "SUE", "WU"], "POS DEBIT JANE DOE": ["JANE", "DOE"],
+                  "BANK TRANSFER TO KIM PARK": ["KIM", "PARK"]}
+        businesses = {"LAKESIDE CLINIC #42": ["LAKESIDE"], "ÅSA ÖBERG DENTAL": ["ÅSA", "ÖBERG"],
+                      "OX & YU FAMILY DENTAL": ["OX", "YU"]}
+        payees = list(people) + list(businesses)
 
         def doc(closed):
             def leaf(t, v):
+                v = v.replace("&", "&amp;")
                 return f"<{t}>{v}</{t}>" if closed else f"<{t}>{v}"
             rows = "".join("<STMTTRN>" + leaf("TRNTYPE", "DEBIT") + leaf("DTPOSTED", f"202603{i + 10}")
                            + leaf("TRNAMT", f"-{i + 10}.00") + leaf("FITID", f"F{i}0000") + leaf("NAME", p) + "</STMTTRN>"
@@ -1591,8 +1602,10 @@ class Pieces(unittest.TestCase):
             dst = os.path.join(work, f"out-{keep}")
             run(src, dst, keep_orgs=keep)
             for rel in ("sgml.ofx", "xml.ofx"):
-                with self.subTest(keep_orgs=keep, rel=rel), open(os.path.join(dst, rel), encoding="utf-8") as f:
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
                     text = f.read()
+                names = re.findall(r"<NAME>([^<\r\n]*)", text)
+                with self.subTest(keep_orgs=keep, rel=rel):
                     gone = ["Zoë", "Ng", "BO", "LI", "JOHN", "Q", "SMITHERS"] + ([] if keep else ["LAKESIDE", "ÅSA", "ÖBERG"])
                     for word in gone:
                         self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", text),
@@ -1604,7 +1617,20 @@ class Pieces(unittest.TestCase):
                     else:
                         self.assertRegex(text, r"<NAME>[A-Z]+ CLINIC #42")
                         self.assertRegex(text, r"<NAME>[A-Z]+ [A-Z]+ DENTAL")
+                        self.assertRegex(text, r"<NAME>[A-Z]+ &amp; [A-Z]+ FAMILY DENTAL")
                     self.assertEqual(P.parse({rel: os.path.join(dst, rel)})["choices"]["total"], len(payees))
+                    self.assertEqual(len(names), len(payees))
+                for p, name in zip(payees, names):
+                    parts = people[p] if p in people else [] if keep else businesses[p]
+                    with self.subTest(keep_orgs=keep, rel=rel, payee=p):
+                        if keep and p in businesses:
+                            self.assertEqual(name, p.replace("&", "&amp;"))
+                        for said in ("ONLINE TRANSFER TO ", "POS DEBIT ", "BANK TRANSFER TO ", "CHECK 1042 TO "):
+                            if p.startswith(said):   # how the money moved: no one's name, kept (and not sought in every text)
+                                self.assertTrue(name.startswith(said), name)
+                        for word in parts:
+                            self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){re.escape(word)}(?![^\W\d_])", name),
+                                              f"{word!r} is still in {name!r}")
 
     def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
         """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
