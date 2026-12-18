@@ -83,7 +83,7 @@ class Scratch(unittest.TestCase):
 class ClearProfile(Scratch):
     def test_every_profile_table_goes_with_its_profile(self):   # the delete's cascade is clear_profile's list
         tables = prof.profile_tables(DB)
-        self.assertEqual(len(tables), 46)   # refill 3 (#1667): med_supply (owner OK 2026-12-18); visit-prep 5 (#1668): summary_drafts dropped (owner OK 2026-12-17); dev fc27222c; documents 3 (#1401): doc_catalog, doc_tags, doc_links (owner OK 2026-12-14); visit-prep 2 (#1668): visit_preps, visit_prep_items (owner OK 2026-12-17); a new table with profile_id → profiles is cleared by construction; whats-new 1 (#1670): news_seen (owner OK 2026-12-18); needs-a-look 2 (#1671): look_marks, csv_maps (owner OK 2026-12-18)
+        self.assertEqual(len(tables), 47)   # refill 3 (#1667): med_supply (owner OK 2026-12-18); visit-prep 5 (#1668): summary_drafts dropped (owner OK 2026-12-17); dev fc27222c; documents 3 (#1401): doc_catalog, doc_tags, doc_links (owner OK 2026-12-14); visit-prep 2 (#1668): visit_preps, visit_prep_items (owner OK 2026-12-17); a new table with profile_id → profiles is cleared by construction; whats-new 1 (#1670): news_seen (owner OK 2026-12-18); needs-a-look 2 (#1671): look_marks, csv_maps (owner OK 2026-12-18); documents 4 (#1402): doc_rules (owner OK 2026-12-18)
         for t in tables:
             fk = [f for f in DB.execute(f'PRAGMA foreign_key_list("{t}")') if f["table"] == "profiles"]
             self.assertEqual([f["on_delete"] for f in fk], ["CASCADE"], t)

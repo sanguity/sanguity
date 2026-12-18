@@ -265,7 +265,17 @@ both its sides with the corrections, `doccat.move_keys`; a person's Remove of an
 record or a document's Delete takes its rows, an import undone keeps them. Export everything carries them
 (`docLinks`), and loading it puts them back, an own record's onto the row written for it (one whose record the export
 doesn't bring is dropped and counted). The step also sets the `meta` marker `keydocs_moved`: the Key
-documents' move from the `keyDocs` setting into the catalogue is still to run at start-up (see `meta` above). An import's
+documents' move from the `keyDocs` setting into the catalogue is still to run at start-up (see `meta` above).
+**doc_rules** (schema version 69, DOC-3, #1402, `server/docrules.py`) are a profile's document rules, in the order they
+run (`position`, the lowest first), each one's `body` encrypted JSON: what it looks for (`match`: any of its words, all
+of them or a phrase; `field`: the text, the file name or either; `words`) and what it does (`tags`, the ids of the
+profile's document tags; `kind`; `from`), and whether it's `on`. What a rule set on a document is recorded in that
+document's catalogue row (`ruled`, inside the encrypted body), so a rule never changes what a person set; a suggestion
+from a document's text (its date, From and title, for one added on Documents) is kept there too (`suggest`).
+`documents.rules_run` (the same version) is whether the rules, and for one added on Documents the suggestions from its
+text, have run on a document: 0 not yet, 1 on its name with its text still to be read, 2 done; the text-recognition
+thread runs them (`docrules.step`). The step marks every document already here done but those added on Documents, so
+those waiting in the Inbox get suggestions. Rules go with the profile; Export everything carries them (`docRules`). An import's
 **name** (schema version 25, #38) is what the person renamed it to, encrypted; the records call it by that wherever
 they say where a record came from, and NULL means the importer's label. **cost_marks** (schema version 27, #55,
 `server/oop.py`) hold what a person said about an out-of-pocket amount on the Costs tab: a payment or a claim's share
@@ -322,6 +332,8 @@ erDiagram
     events }o..o| doc_catalog : "the first record's, by key hash"
     profiles ||--o{ doc_tags : "has"
     doc_catalog }o..o{ doc_tags : "tags by id, in its body"
+    profiles ||--o{ doc_rules : "has"
+    doc_rules }o..o{ doc_tags : "adds by id, in its body"
     profiles ||--o{ doc_links : "has"
     profiles ||--o{ look_marks : "has"
     events }o..o{ look_marks : "matched by key hash"
@@ -374,6 +386,7 @@ erDiagram
         text path "🔒 file it serves"
         text ext
         text sha "keyed hash of its stored bytes (DOC-1, #1400)"
+        int rules_run "0, 1 or 2: the document rules run (DOC-3, #1402)"
     }
     uploads {
         int id PK
@@ -568,13 +581,19 @@ erDiagram
         int profile_id FK
         text key_hash "keyed hash of its first record's key"
         text key "🔒 the key"
-        text body "🔒 JSON: kind, keyKind, from, tags, note, kept, filed"
+        text body "🔒 JSON: kind, keyKind, from, tags, note, kept, filed, ruled, suggest"
     }
     doc_tags {
         int id PK "never another tag's; an Undo brings it back"
         int profile_id FK
         text name "🔒"
         int colour "0-11"
+    }
+    doc_rules {
+        int id PK
+        int profile_id FK
+        int position "the order they run in"
+        text body "🔒 JSON: match, field, words, tags, kind, from, on"
     }
     doc_links {
         int id PK
@@ -1320,6 +1339,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `doc_catalog` | `key`, `body` |
 | `doc_tags` | `name` |
 | `doc_links` | `body` |
+| `doc_rules` | `body` |
 | `share_links` | `label`, `scope` |
 | `cost_marks` | `target_key`, `value` |
 | `look_marks` | `value` |
@@ -1350,7 +1370,7 @@ sorting), and your original exports in `RECORDS_DIR`, which Sanguity only reads.
 
 | Deleted | Also removed (cascade) | Kept |
 |---|---|---|
-| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags and links, Waiting for you's answers and matched spreadsheet columns, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
+| A profile | memberships, imports with all their rows, documents, uploads and their files, jobs, edits, same-result links, lab-name re-filings, journal entries and their photos, medication reminders, doses and supply settings, cost marks, settings, visit preps and their items, calendar feeds, share links, undo history, the documents' catalogue, tags, links and rules, Waiting for you's answers and matched spreadsheet columns, its activity and outside contacts; and what the watch receiver keeps for its slot (its database, archived uploads, summary, ECG samples and `cycle.json`), which the receiver deletes when told (#588), unless another profile reads the same slot (a slot a profile deleted before that left, after a week, #593) | the original exports, backups made before (and their off-site copies, #156, until they're deleted: usually up to 12 months with the default off-site settings, longer while old copies can't be pruned, or as the storage's own rule says), the app's and the receiver's `before-restore-<time>/` for 30 days (#593, #595) |
 | An import (undo) | its events, series, results and documents; its upload's raw files unless another import uses them; the spreadsheet columns its review matched unless another import used them since | edits, same-result links, Waiting for you's answers, journal entries, medication reminders, doses and supply settings, cost marks, catalogue rows and links between documents and records (they belong to the profile; a link to a record that's gone is listed as "A record that's no longer here" until a re-import brings it back, #1766) |
 | A document added on Documents (Delete, #1400) | its import: the event, the document, its text and its upload's file; its catalogue row (#1401) and its links to records (`doc_links` of its `doc_hash`, #1766), in the same transaction, unless a record of another import has its key | the corrections on its record (they belong to the profile) |
 | A bill, a plan year, a follow-up, a records request, a medication of the person's own or a journal entry (its Delete or Remove, #1766) | its links to documents (`doc_links` of its `rec_hash`), in the same transaction | the documents it was linked to |
