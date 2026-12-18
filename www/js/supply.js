@@ -248,3 +248,129 @@ function supplyFocusIn(sect, what) {
   x.scrollIntoView({block: "nearest"});
   x.focus({preventScroll: true});
 }
+
+/* ---- a medication's Supply section in its drawer (meds.js openMedication, after Schedule): what the count says and
+   where it's from; owners and editors set its numbers, note what's left today and turn its count off; viewers read */
+const supplyOwn = row => ({usual_days: row?.usual_days ?? null, usual_qty: row?.usual_qty ?? null, lead: row?.lead ?? null,
+  remind: !!row?.remind, off: !!row?.off});   // (every PUT sends the rest as they are: Remind me is refill 6's to show)
+function supplyPart(m) {
+  if (!mrCurrent(m)) return [];
+  supplyLoad();
+  const have = supplyHave(), pid = PROFILE?.id, e = have?.est[m.key];
+  if (have && !e) return [];   // (not counted: hidden, or not current by the records)
+  const sect = el("section", {class: "sup", "data-med": m.key, "data-state": e ? "ready" : "loading"}, drawerSect("Supply"));
+  if (!e) {
+    const failed = supplyFail?.pid === pid ? supplyFail.said : "";
+    sect.append(el("p", {class: "hint", role: "status", text: supplyAway() ? SUPPLY_AWAY : failed || "Counting…"}));
+    return [sect];
+  }
+  const row = supplyRow(m), write = canEdit(), msg = el("p", {class: "hint edit-msg", role: "status"});
+  sect.append(...supplyDrawerSays(e, row, have.words).map((t, i) => el("p", {class: i ? "hint" : "sup-now"}, ...keepDates(t),
+    !i && e.low ? el("span", {class: "badge sup-low", text: have.words.running_low || "Running low"}) : null)));
+  if (!write) sect.append(...supplyOwnSays(row).map(t => el("p", {class: "hint", text: t})));
+  const counts = (row?.counts || []).map((c, i) => [c, i]).reverse();   // (i: its place, oldest first, as the DELETE names it)
+  if (counts.length) sect.append(el("ul", {class: "sup-counts", "aria-label": "Counts noted"}, counts.map(([c, i]) => el("li", {"data-count": i},
+    el("span", {}, ...keepDates(supplyCountSays(c))),
+    write ? el("button", {class: "btn small needs-server", type: "button", text: "Remove", "aria-label": `Remove the count of ${supplyCountSays(c)}`,
+      onclick: () => supplyRemove(m, row, c, i, msg)}) : null))));
+  if (write) sect.append(supplyUsualForm(m, row, have.lead), supplyCountForm(m, e, row),
+    el("div", {class: "btns"}, el("button", {class: "toggle needs-server", type: "button", text: "Don't count this medication", "aria-pressed": !!e.off,
+      onclick: () => supplySend(m, {method: "PUT"}, {...supplyOwn(row), off: !e.off, was: row ? row.rev : ""}, msg, e.off ? "Counted again." : "Not counted now.")})));
+  sect.append(el("p", {class: "hint", text: SUPPLY_FOOT}), msg);
+  if (supplyWant?.key === m.key) { const what = supplyWant.what; supplyWant = null; requestAnimationFrame(() => supplyFocusIn(sect, what)); }
+  return [sect];
+}
+/* a number field, labelled, its form's message line its description; v: as kept */
+function supplyField(name, label, v, msg, more = {}) {
+  const i = el("input", {type: "text", name, inputmode: "decimal", size: 5, maxlength: 12, autocomplete: "off", "aria-describedby": msg.id, ...more});
+  i.value = v == null ? "" : String(v);
+  return [el("label", {class: "jfield"}, label, i), i];
+}
+/* a form's fields checked (supplyCheck): the one refused marked and focused, said in its message line; else sent */
+function supplySubmit(form, kind, fields, msg, send) {
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const got = supplyCheck(kind, Object.fromEntries(Object.entries(fields).map(([k, i]) => [k, i.value])));
+    for (const i of Object.values(fields)) i.removeAttribute("aria-invalid");
+    if (got.bad) { fields[got.bad].setAttribute("aria-invalid", "true"); fields[got.bad].focus(); sayIn(msg, got.said, true); return; }
+    send(got.body);
+  };
+  return form;
+}
+function supplyUsualForm(m, row, lead) {
+  const msg = el("p", {class: "hint edit-msg", role: "status", id: "sup-usual-msg-" + uidNext()}), f = {};
+  const [days, d] = supplyField("usual_days", "Usual days' supply, when a fill doesn't say", row?.usual_days, msg, {inputmode: "numeric"});
+  const [amt, a] = supplyField("qty_amount", "Or a usual quantity", row?.usual_qty?.amount, msg);
+  const [unit, u] = supplyField("qty_unit", "Unit", row?.usual_qty?.unit, msg, {inputmode: "text", size: 9, maxlength: 40});
+  const [own, l] = supplyField("lead", "Days before it ends to say it's running low", row?.lead, msg, {inputmode: "numeric"});
+  Object.assign(f, {usual_days: d, qty_amount: a, qty_unit: u, lead: l});
+  return supplySubmit(el("form", {class: "jform sup-usual", novalidate: true}, days, el("div", {class: "sup-qty"}, amt, unit), own,
+    el("p", {class: "hint", text: `Empty: the profile's ${supplyN(lead, "day", "days")} (Profile → Dashboard → Medications).`}),
+    el("div", {class: "btns"}, el("button", {class: "btn primary needs-server", type: "submit", text: "Save"})), msg), "usual", f, msg,
+    body => supplySend(m, {method: "PUT"}, {...supplyOwn(row), ...body, was: row ? row.rev : ""}, msg, "Supply settings saved."));
+}
+function supplyCountForm(m, e, row) {
+  const msg = el("p", {class: "hint edit-msg", role: "status", id: "sup-count-msg-" + uidNext()});
+  const [amt, a] = supplyField("amount", "Left today, as counted", null, msg);
+  // its unit as the last count said it, else the count's own (the schedule's and the fills'), else the usual quantity's
+  const [unit, u] = supplyField("unit", "Unit", row?.counts?.at(-1)?.unit || (e.unit ? SUPPLY_UNITS[e.unit]?.[1] || e.unit : row?.usual_qty?.unit), msg,
+    {inputmode: "text", size: 9, maxlength: 40});
+  return supplySubmit(el("form", {class: "jform sup-count", novalidate: true}, el("div", {class: "sup-qty"}, amt, unit),
+    el("div", {class: "btns"}, el("button", {class: "btn needs-server", type: "submit", text: "Save count"})), msg), "count", {amount: a, unit: u}, msg,
+    body => supplySend(m, {method: "POST", path: "/counts"}, {...body, day: zToday()}, msg, "Count saved."));
+}
+/* one change at a time from where it's sent: a form (drawer.js drawerBusy), or the section's own line (the toggle, a
+   Remove) marked the same way. -> a function that frees it, or null with one on its way */
+function supplyBusy(msg) {
+  if (msg.closest(DRAWER_FORMS)) return drawerBusy(msg);
+  if (msg.dataset.saving) return null;
+  msg.dataset.saving = "1";
+  return () => { delete msg.dataset.saving; };
+}
+/* a change sent from the section (msg: its form's message line, or the section's): answered, the reply put in
+   (supplyPut), what was done said in msg, and the drawer drawn again in place if it still shows this medication
+   (drawerSaved: that form forgotten, no other; drawerKeep leaves it be while another form holds words); refused, the
+   server's words in msg and nothing typed lost (the form isn't drawn again); a 409 offers Load it again (followups.js
+   staleSaid) */
+async function supplySend(m, how, body, msg, said) {
+  const free = supplyBusy(msg), at = drawerNow(), pid = PROFILE.id;
+  if (!free) return null;
+  sayIn(msg, "Saving…");
+  let r, j;
+  try { r = await api(`profiles/${pid}/medications/supply${how.path || ""}`, {method: how.method, body: JSON.stringify({med: m.key, ...body})}); j = await r.json().catch(() => ({})); }
+  catch (err) { free(); sayIn(msg, "Couldn't reach the server: " + err.message, true); return null; }
+  free();
+  if (!r.ok) {
+    const s = typeof j?.detail === "string" ? j.detail : `Couldn't save the supply (${r.status}).`;
+    if (r.status === 409) staleSaid(msg, s, () => { const now = MEDS.find(x => x.key === m.key); if (now) openMedication(now); else closeDrawer(); });
+    else sayIn(msg, s, true);
+    return null;
+  }
+  supplyPut(pid, m.key, j);
+  sayIn(msg, said || "");
+  if (drawerSaved(msg, at)) medAgain(MEDS.find(x => x.key === m.key));
+  return j;
+}
+/* a count removed: said in a toast with Undo; focus on the Remove now in its place in the list (the next older count),
+   else the last one's, else on the amount left */
+async function supplyRemove(m, row, c, i, msg) {
+  const place = (row.counts || []).length - 1 - i;   // (newest first on the page)
+  const j = await supplySend(m, {method: "DELETE", path: `/counts/${i}`}, {was: row.rev}, msg, null);
+  if (!j) return;
+  const pid = PROFILE.id, sect = document.querySelector(`#dbody section.sup[data-med="${CSS.escape(m.key)}"]`);
+  const rest = [...(sect?.querySelectorAll(".sup-counts button") || [])];
+  (rest[Math.min(place, rest.length - 1)] || sect?.querySelector("input[name=amount]"))?.focus();
+  toast(`Count removed: ${supplyCountSays(c)}.`, {action: "Undo", onAction: () => supplyUndo(pid, m.key, j.removed || c)});
+}
+/* (Undo) the count noted again as it was, wherever the page is by then; refused or not reached, said in a toast, its
+   Undo left to press again */
+async function supplyUndo(pid, key, c) {
+  let r, j;
+  try { r = await api(`profiles/${pid}/medications/supply/counts`, {method: "POST", body: JSON.stringify({med: key, day: c.day, amount: c.amount, unit: c.unit})}); j = await r.json().catch(() => ({})); }
+  catch (err) { toast("Couldn't reach the server: " + err.message); return false; }
+  if (!r.ok) { toast(typeof j?.detail === "string" ? j.detail : `Couldn't note the count again (${r.status}).`); return false; }
+  supplyPut(pid, key, j);
+  const m = medShown();
+  if (m && m.key === key) medAgain(m);
+  announce("Count noted again.");
+}

@@ -243,6 +243,7 @@ function openMedication(m) {
       say: other(f) ? f.title : days(f) || "Filled", r: [fmtD(f.ts), other(f) && days(f)].filter(Boolean).join(" · "), s: f.pharmacy || "", open: opens(f.id)}))));
   }
   body.append(...medReminderSection(m));   // its schedule, and its reminders through the calendar feed (#1094, #162)
+  body.append(...supplyPart(m));           // its supply as counted, and its own numbers (supply.js, refill 5, #1667)
   body.append(...medLogSection(m));        // the doses logged (medlog.js, #235)
   const notes = JOURNAL.filter(e => e.j.med && (m.own ? e.j.med === m.name : medKeyOf(e.j.med) === m.key));   // your own: by its name (#1091)
   if (notes.length) body.append(el("div", {class: "sect", text: "Journal entries linked to it"}),
