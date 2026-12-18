@@ -7,7 +7,7 @@ words once (lower case, whitespace folded, whole words), each rule a set lookup 
 them, linear in the text (#1221 item 11). A rule only ever files a document: tags, a Kind, a From; nothing of what a
 document says is read for anything else, and none of it is ever logged.
 """
-import itertools, json, logging, re
+import hmac, itertools, json, logging, re, secrets
 
 from . import clock, crypto, db as dbm, doccat, documents, edits, records
 
@@ -18,6 +18,9 @@ MATCHES, PLACES = ("any", "all", "phrase"), ("either", "text", "name")
 NO_RULE = "That rule isn't one of this profile's."
 KEY_WORDS = "A rule can't make a document a key document: that's set one document at a time, with its legal kind."
 NOTHING = "There's nothing to change."
+UNDO_FORGED = "That Undo isn't the one this rule's Apply gave, so nothing was changed."
+UNDO_LABEL = b"sanguity rule undo\x00"
+_STAMP = re.compile(r"[0-9a-f]{16}")
 _WORD = re.compile(r"[^\W_]+")   # one fixed class, one pass: no rule's words are ever a pattern
 
 
@@ -415,3 +418,133 @@ def _profile(db, pid, docs):
     except Exception:
         log.exception("document rules")   # where, never the message (main.QuietTracebacks): no document's words
         db.executemany("UPDATE documents SET rules_run=2 WHERE id=?", [(i,) for i in ids])
+
+
+# ---------------------------------------------------------------- Apply to existing documents, and its Undo (Task 7)
+
+def apply(db, pid, rid, by, dry):
+    """The profile's rule rid (on or off) run on every document the records list (run, only that rule: what a person set
+    and what an earlier rule holds stay), each by its first record's row (as Details writes it). dry: what it would
+    change, {"would": {"docs", "tags", "kind", "from"}} (documents, and of them those it would tag, set the Kind of, set
+    From on), nothing written. Else each row written (doccat.put, by), each choice recorded with this Apply's stamp,
+    the value before and what held it before ([rule id, value, stamp, before, before's ruled]; a tag [rule id, stamp];
+    a row it made, "made": stamp), one revision move; {"changed": n, "undo": {"rule", "apply": the stamp, "sig"}}.
+    NotFound(NO_RULE) for a rule not the profile's. Call the write inside a transaction."""
+    _one(db, pid, rid)
+    rules, known = load(db, pid), _known(db, pid)
+    listed = (records.document_list(db, pid) or (None, {}))[1]
+    texts = {r["doc_id"]: crypto.dec(r["body"]) or "" for r in db.execute(
+        """SELECT t.doc_id, t.body FROM document_text t JOIN documents d ON d.id = t.doc_id
+           WHERE d.profile_id=? AND t.state='found'""", (pid,))}
+    keys = {}   # document: its first record's key (the lowest id of those linking to it, as doccat.bulk finds it)
+    for doc, x in listed.items():
+        if x.get("events"):
+            try:
+                keys[doc] = edits.key_of(edits._event(db, pid, min(x["events"])))
+            except edits.EditError:
+                continue
+    have = doccat.rows(db, pid)   # one read: {key_hash: body}
+    hashes = records.key_hashes(db, list(keys.values()))
+    changes, seen = [], set()
+    for doc, key in keys.items():
+        h = hashes.get(key)
+        if not h or h in seen:   # (two documents of one record: its one row)
+            continue
+        seen.add(h)
+        was = have.get(h) or {}
+        out, did = run(rules, was, prepared(listed[doc].get("title") or "", texts.get(doc)), known, only=rid)
+        if did["kind"] or did["from"] or did["tags"]:
+            changes.append((key, h in have, was, out, did))
+    if dry:
+        return {"would": {"docs": len(changes), "tags": sum(1 for c in changes if c[4]["tags"]),
+                          "kind": sum(1 for c in changes if c[4]["kind"]), "from": sum(1 for c in changes if c[4]["from"])}}
+    stamp = secrets.token_hex(8)
+    for key, existed, was, out, did in changes:
+        ruled, before = out["ruled"], was.get("ruled") if isinstance(was.get("ruled"), dict) else {}
+        for f in ("kind", "from"):
+            if did[f]:
+                ruled[f] = [rid, out[f], stamp, was.get(f), before.get(f)]
+        for t in did["tags"]:
+            ruled["tags"][str(t)] = [rid, stamp]
+        if not existed:
+            ruled["made"] = stamp
+        doccat.put(db, pid, key, out, by, bump=False)
+    if changes:
+        records._bump(db, pid)
+    return {"changed": len(changes), "undo": {"rule": rid, "apply": stamp, "sig": _sign(db, pid, rid, stamp)}}
+
+
+# (#1880) Apply's Undo is signed, as a tag's deletion's is (doccat._undo_mac): undo takes only one this install gave
+# for this profile's rule, so an editor can't craft one that takes from rows what the Apply never set. What's signed is
+# the profile, the rule and the Apply's stamp; what's put back is in each row, under the stamp (ruled), never in the
+# request: the API takes bodies of at most 64 KB (nginx.conf's client_max_body_size), and the rows a large Apply
+# changes, sent back whole, wouldn't fit; restoring them whole would also undo what a person changed since.
+def _sign(db, pid, rid, stamp):
+    """The Undo's "sig", 64 hex characters: the pepper's MAC (security.pepper_mac, under UNDO_LABEL) of [pid, rid,
+    stamp] as JSON."""
+    from . import atrest, security as sec
+    if sec._pepper is None:
+        atrest.load_pepper(db)
+    return sec.pepper_mac(UNDO_LABEL + json.dumps([pid, rid, stamp]).encode("ascii")).hex()
+
+
+def undo(db, pid, rid, u):
+    """An Apply of the profile's rule rid undone, from its undo (u: {"rule", "apply", "sig"}, apply's own): each row
+    holding something of that Apply has it put back (the value before and what held it before; its tags taken off;
+    a row it made deleted once nothing else is left in it) when all of it is still as the rule left it, else it's left
+    whole as it is and counted kept (a person changed it since). One revision move. Returns {"restored", "kept"}.
+    RuleError(UNDO_FORGED), writing nothing, for any undo but this rule's Apply's in this profile; NotFound(NO_RULE)
+    for a rule not the profile's. Call inside a transaction."""
+    _one(db, pid, rid)
+    stamp = u.get("apply") if isinstance(u, dict) else None
+    if not (isinstance(u, dict) and u.get("rule") == rid and not isinstance(u.get("rule"), bool)
+            and isinstance(stamp, str) and _STAMP.fullmatch(stamp) and isinstance(u.get("sig"), str)
+            and hmac.compare_digest(u["sig"].encode("utf-8", "surrogatepass"), _sign(db, pid, rid, stamp).encode("ascii"))):
+        raise RuleError(UNDO_FORGED)
+    restored = kept = 0
+    for row_id, body in doccat._bodies(db, pid):
+        ruled = body.get("ruled")
+        if not isinstance(ruled, dict):
+            continue
+        fields = [f for f in ("kind", "from") if _held(ruled.get(f)) and len(ruled[f]) == 5 and ruled[f][0] == rid
+                  and ruled[f][2] == stamp]
+        held = ruled.get("tags") if isinstance(ruled.get("tags"), dict) else {}
+        tags = [t for t, x in held.items() if x == [rid, stamp]]
+        made = ruled.get("made") == stamp
+        if not (fields or tags or made):
+            continue
+        on = body.get("tags") if isinstance(body.get("tags"), list) else []
+        if not (all(body.get(f) == ruled[f][1] for f in fields) and all(t.isdigit() and int(t) in on for t in tags)):
+            kept += 1   # changed since: left whole, as it is
+            continue
+        for f in fields:
+            _, _, _, was, was_ruled = ruled[f]
+            if was is None:
+                body.pop(f, None)
+            else:
+                body[f] = was
+            if was_ruled is None:
+                del ruled[f]
+            else:
+                ruled[f] = was_ruled
+        for t in tags:
+            on.remove(int(t))
+            del held[t]
+        if on:
+            body["tags"] = on
+        else:
+            body.pop("tags", None)
+        if not held:
+            ruled.pop("tags", None)
+        if made:
+            del ruled["made"]
+        if not ruled:
+            body.pop("ruled", None)
+        if made and not any(k != "ruled" for k in body):
+            db.execute("DELETE FROM doc_catalog WHERE id=?", (row_id,))
+        else:
+            doccat._rewrite(db, row_id, body)
+        restored += 1
+    if restored:
+        records._bump(db, pid)
+    return {"restored": restored, "kept": kept}

@@ -179,6 +179,8 @@ DEMO: dict[Route, Verdict] = {
     ("POST", "/api/profiles/{pid}/doc-rules"): HIDDEN,   # an editor's: a document rule made (documents 4, #1402)
     ("PUT", "/api/profiles/{pid}/doc-rules/{rid}"): HIDDEN,   # an editor's: a document rule changed or moved (documents 4, #1402)
     ("DELETE", "/api/profiles/{pid}/doc-rules/{rid}"): HIDDEN,   # an editor's: a document rule deleted (documents 4, #1402)
+    ("POST", "/api/profiles/{pid}/doc-rules/{rid}/apply"): HIDDEN,   # an editor's: a rule run on every document, or what it would change (documents 4, #1402)
+    ("POST", "/api/profiles/{pid}/doc-rules/{rid}/undo"): HIDDEN,   # an editor's: and that undone (documents 4, #1402)
     ("POST", "/api/profiles/{pid}/documents/{doc}/links"): HIDDEN,   # an editor's: a document linked to a record (documents 3b, #1766)
     ("DELETE", "/api/profiles/{pid}/documents/{doc}/links/{rec_hash}"): HIDDEN,   # an editor's: and unlinked (documents 3b, #1766)
     ("GET", "/api/profiles/{pid}/doc-zip"): ALLOW,   # several documents as a zip, read only (documents 3, #1401)

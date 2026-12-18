@@ -27,10 +27,10 @@
 What a rule may set, and that it never changes what a person set, is docrules.run's; the background runs on each
 document added are the OCR thread's (docrules.step), never logged.
 """
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field, StrictBool, StrictInt
+from pydantic import BaseModel, Field, StrictBool, StrictInt, constr
 
 from . import activity, db as dbm, doccat, docrules, documents
 from .main import _client_ip, get_db, need, user
@@ -92,3 +92,44 @@ def change_doc_rule(pid: int, rid: int, body: RuleChange, request: Request, s=De
 def delete_doc_rule(pid: int, rid: int, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "editor")
     return _write(db, s, pid, request, lambda: docrules.delete(db, pid, rid))
+
+
+class Apply(BaseModel):
+    dry: StrictBool = False
+
+
+class Undo(BaseModel):
+    """Apply's undo, sent back as it came: {"rule", "apply", "sig"} (docrules.undo checks it is that, signed)."""
+    undo: Dict[constr(max_length=10), Union[StrictInt, constr(max_length=64)]] = Field(max_length=10)
+
+
+def _refused(x):
+    return HTTPException(404 if isinstance(x, doccat.NotFound) else 400, str(x))
+
+
+@router.post("/api/profiles/{pid}/doc-rules/{rid}/apply")
+def apply_doc_rule(pid: int, rid: int, body: Apply, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        if body.dry:   # what it would change: nothing written, nothing logged
+            return docrules.apply(db, pid, rid, s["id"], True)
+        with dbm.transaction(db):
+            got = docrules.apply(db, pid, rid, s["id"], False)
+            if got["changed"]:
+                activity.log(db, "documents", s, pid, {"change": "rule", "count": got["changed"], "apply": True}, _client_ip(request))
+    except doccat.CatalogError as x:
+        raise _refused(x) from None
+    return got
+
+
+@router.post("/api/profiles/{pid}/doc-rules/{rid}/undo")
+def undo_doc_rule(pid: int, rid: int, body: Undo, request: Request, s=Depends(user), db=Depends(get_db)):
+    need(db, s, pid, "editor")
+    try:
+        with dbm.transaction(db):
+            got = docrules.undo(db, pid, rid, body.undo)
+            if got["restored"]:
+                activity.log(db, "documents", s, pid, {"change": "rule", "count": got["restored"], "undo": True}, _client_ip(request))
+    except doccat.CatalogError as x:
+        raise _refused(x) from None
+    return got
