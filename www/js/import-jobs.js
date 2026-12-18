@@ -424,7 +424,6 @@
     ["followups", ["follow-up", "follow-ups"]],   // (#1138)
     ["requests", ["records request", "records requests"]],   // (#1133)
     ["prep", ["question or note for a visit", "questions and notes for visits"]],   // (visit-prep 8, #1668)
-    ["prepOwn", ["question or note for a visit that only you see", "questions and notes for visits that only you see"]],   // (to the uploader alone)
     ["docCatalog", ["document's details", "documents' details"]], ["docTags", ["document tag", "document tags"]],   // (#1401)
     ["docLinks", ["link between a document and a record", "links between documents and records"]]];   // (documents 3b)
   function restoredLine(r, done) {
@@ -433,6 +432,14 @@
     const list = said.length > 1 ? said.slice(0, -1).join(", ") + " and " + said.at(-1) : said[0];
     return node("p", {class: "hint", text: done ? `Put back from the export: ${list}. They belong to the profile, so undoing this import keeps them.`
       : `From the export, put back with the records: ${list}. What this profile has already is left as it is; undoing the import keeps them.`});
+  }
+  // (visit-prep 8) the uploader's own Only me questions and notes put back, which only they are told of, and what of
+  // them couldn't be read (prepOwnNote): theirs, not the profile's, so said apart from restoredLine's
+  function ownLine(j) {
+    const n = (j.restored || {}).prepOwn;
+    return [n > 0 ? node("p", {class: "hint", text: `Put back for you alone: ${plural(n, ["question or note for a visit that only you see",
+      "questions and notes for visits that only you see"])}. Undoing this import keeps them.`}) : null,
+      j.prepOwnNote ? node("p", {class: "hint", text: j.prepOwnNote}) : null];
   }
   // (#1899) an export's document links left out, said on a saved import's result and under a cancelled card's words
   function droppedLine(n) {
@@ -881,9 +888,10 @@
     const dup = !all ? [] : [!skipped ? `${cap(watch)} already here, not added again.`
       : `${plural(all, ["duplicate", "duplicates"])} skipped` + (watch ? `, ${watch} among them.` : ".")];
     fill(card, said,
-      items.length ? node("ul", {}, items) : j.restored ? null
+      items.length ? node("ul", {}, items) : j.restored || j.prepOwnNote ? null
         : node("p", {text: dup.length ? "Nothing new: it was all in the profile already." : "The files held no records to show."}),
       restoredLine(j.restored, true),
+      ...ownLine(j),
       droppedLine(j.links_dropped),
       dup.length ? node("p", {class: "hint", text: dup.join(" ")}) : null,
       ln.matched ? node("p", {class: "hint", text: `${plural(ln.matched, ["lab name", "lab names"])} put in an existing series.`}) : null,

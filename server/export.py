@@ -32,7 +32,8 @@ The zip:
                       owners only (who opened the profile, from where). Loading an export leaves it out, and an upload
                       of one doesn't keep it (strip_uploads, #918: its files are in every editor's Export everything)
   prep/only-me.json   the exporting account's own Only me visit prep items (#1668): uploaded, they come back for the
-                      uploader alone, then leave the upload; the command line leaves them out
+                      uploader alone, then leave the upload; the command line leaves them out. One that can't be read
+                      never fails the import: left out, its uploader alone told (jobs._prep_own)
   cycle/cycle.json    menstrual cycle records (#183), only when the person exporting ticked them in, each time
                       (cycle_tracking.for_export); loading an export leaves them out, as cycle tracking is per install,
                       and an upload of one keeps them only while cycle tracking is on there (#918)
@@ -87,7 +88,8 @@ visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export:
                                  ("docLinks", doccat.links_for_export(db, pid)),   # (documents 3b)
                                  ("followups", followups.listing(db, pid)), ("requests", rec_requests.listing(db, pid, raw=True)),   # (#1138, #1133)
                                  ("prep", prep)) if v}   # (visit-prep 8)
-        data = {"events": [], "details": {}, "labs": [], "costs": [], **own} if own or _has_corrections(db, pid) else None
+        # (fix round 1, M1) the reader's own Only me items alone make an export too: data.json beside them, so it loads back
+        data = {"events": [], "details": {}, "labs": [], "costs": [], **own} if own or prep_own or _has_corrections(db, pid) else None
     if data is not None and not shown and (fixes := corrections(db, pid, data["events"])):
         data["corrections"] = fixes
     if data is not None and not shown and (plans := insurance.for_export(db, pid)):   # (#1137) not records: their own table
@@ -681,8 +683,9 @@ def _checked_parts(data):
         if len(out[name]) > cap:   # as typing one more in is refused: thousands made every read of the profile slow
             raise ValueError(f"The export has {len(out[name]):,} {what}, and a profile keeps at most {cap:,} {what}. "
                              f"Remove some {what} in the profile it came from, then export it again.")
-    if len(out["prep"]) > visitprep.PREPS_MAX:   # (visit-prep 8) with the profile's own, visitprep.restore refuses too
-        raise ValueError(visitprep.EXPORT_PREPS.format(n=len(out["prep"])))
+    # (visit-prep 8) the appointments' preps, as making one more is refused (review M4: never the general prep's entry)
+    if (k := sum(1 for _, b in out["prep"] if b["appt"] is not None)) > visitprep.PREPS_MAX:
+        raise ValueError(visitprep.EXPORT_PREPS.format(n=k))
     # (#1401) as making one more is refused; with the profile's own, doccat.restore refuses past them too
     for n, cap, what in (
             (sum(c["body"].get("kind") == "key" for _, c in out["docCatalog"]), keydocs.MOST, "key documents"),
@@ -730,7 +733,7 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
     data = crypto.mended(data)   # (#1892) a lone surrogate in a hand-edited data.json: U+FFFD, the parts' own _enc can't write it
     got = check_parts(data)
     n = dict.fromkeys(("corrections", "journal", "photos", "doses", "reminders", "medEntries", "costPlans", "costBills", "familyEntries", "insurance",
-                       "followups", "requests", "prep", "prepOwn", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
+                       "followups", "requests", "prep", "prepOwn", "prepOwn_left", "docCatalog", "docTags", "docLinks", "docLinks_dropped", "here", "photos_missing"), 0)
     # (documents 3b) each own record's id in the export -> the id of the row written for it, or found here: what a link
     # names it by (restore_links)
     idmap = {}
@@ -929,16 +932,16 @@ def restore(db, pid, data, photo, written, own=None, owner=None):
         mapped("request", x, db.execute("""INSERT INTO records_requests(profile_id, body, created_by, created_name, created, changed_by, changed_name,
                       changed) VALUES(?, ?, NULL, ?, ?, NULL, ?, ?)""", (pid, _enc(body), by, at or dbm.now(), changed_by, changed)).lastrowid)
         n["requests"] += 1
-    # (visit-prep 8) visit prep, its references to the journal and follow-ups through idmap; Only me items only for owner
+    # (visit-prep 8) visit prep, its references to the journal and follow-ups through idmap; Only me items only for owner.
+    # (fix round 1, I2) one person's own file never fails the import: a group that can't be loaded is left out and
+    # counted ("prepOwn_left"), for its owner alone to be told (jobs._save)
     mine = []
-    if owner and own:
-        if not isinstance(own, list):
-            raise ValueError("The export's prep/only-me.json isn't a list, so it can't be loaded.")
-        for k, x in enumerate(own):
+    if owner and own is not None:
+        for x in own if isinstance(own, list) else [None]:   # (not the list an export writes: the whole file left out)
             try:
                 mine.append(visitprep.own_from_export(x))
-            except ValueError as e:
-                _fail("question or note of your own for a visit", k, str(e).rstrip(".") + ".")
+            except ValueError:
+                n["prepOwn_left"] += 1
     if got["prep"] or mine:
         for k, v in visitprep.restore(db, pid, [b for _, b in got["prep"]], mine, owner, idmap).items():
             n[k] += v

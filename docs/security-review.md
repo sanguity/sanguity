@@ -957,11 +957,18 @@ plain on purpose (`AtRest`).
   FHIR export and the command line have none). An uploaded export's `prep/only-me.json` is never written into anyone's
   Export everything, its uploader's neither (`export._uploads_part`), and never read into a review: as the import is
   saved, under the write lock, it's read for the account that uploaded it (`uploads.created_by`), only while that
-  account is a member of the profile (one larger than any export writes is left unread, `jobs.ONLY_ME_MOST`), its items
-  checked as any export's and written private to that account, then the
-  file is taken out of the upload in the same transaction unless another import job uses it (`jobs._prep_own`). The
-  count of those items is on that account's read of the job alone (`summary["prepOwn"]["for"]`), never in the job list,
-  another member's read, the shared `restored` or the activity log. The command line leaves the file out
+  account is a member of the profile (`jobs._prep_owner`), its items checked as any export's and written private to
+  that account, then the file is taken out of the upload in the same transaction unless another import job uses it
+  (`jobs._prep_own`). It's read as every uploaded JSON is: a decrypted copy in a private temporary folder, refused
+  before it's parsed when `json_cost` puts it over `JSON_MEMORY` (`importers.common.load_json`, #1186). One person's
+  file never fails anyone's import: one that can't be read, or a group of it that can't be loaded, is left out, the
+  rest saved, the file still taken out, and only its uploader is told (`prepOwnNote`). The count of those items and
+  that note are on that account's read of the job alone (`summary["prepOwn"]["for"]`), never in the job list, another
+  member's read, the shared `restored` or the activity log. All of this holds for an export found by its README.txt
+  beside a data.json (`export.exports_in`): a `prep/only-me.json` uploaded without them is an ordinary uploaded file,
+  in the upload like any other, never read as anyone's own items. Loading an export again finds an item the loader
+  sees already by its writer and moment: a shared item made Only me here since is then shared again by the export's
+  copy, as any item the export holds comes back as the export has it (review M2, accepted). The command line leaves the file out
   (`export.LEFT_OUT`), and an upload put back from an export never keeps one (`export.ONLY_ME_IN`). A matched visit goes
   out as `{t, title}`, never this install's record id; references come back only through what the same load put back.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
