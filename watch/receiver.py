@@ -85,6 +85,7 @@ Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
 import bisect, gzip, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+from itertools import accumulate
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -383,19 +384,15 @@ def sequence(v):
 # any upload's nesting, before anything parses it: python:alpine gives a thread 1 MiB of stack, and the parser recursing
 # into about 8,000 levels ran out of it, which ended the receiver (and the all-in-one image's app with it)
 MAX_DEPTH = 64   # arrays and objects inside each other, the upload's own object the first
-NOT_A_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*+"?|[^][{}"]+', re.DOTALL)   # a string (its brackets aren't levels), or no bracket
+# a string (its brackets aren't levels: written unrolled, it's read about twice as fast), or what holds no bracket
+NOT_A_BRACKET = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"?|[^][{}"]++', re.DOTALL)
+LEVEL = {"[": 1, "{": 1, "]": -1, "}": -1}
 
 
 def depth(text):
-    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed: the parser runs out
-    of stack on thousands. Counting stops past MAX_DEPTH."""
-    level = deepest = 0
-    for bracket in NOT_A_BRACKET.sub("", text):
-        level += 1 if bracket in "[{" else -1
-        deepest = max(deepest, level)
-        if deepest > MAX_DEPTH:
-            break
-    return deepest
+    """How many arrays and objects lie inside each other in a JSON text, counted before it's parsed, without recursion:
+    the parser runs out of stack on thousands. (Summed by accumulate: 32 MB of brackets in half a second.)"""
+    return max(accumulate(map(LEVEL.__getitem__, NOT_A_BRACKET.sub("", text))), default=0)
 
 
 def strict_json(body):
@@ -442,6 +439,21 @@ def protocol_1(p):
     one whose major is 1, such as "1.1". Another major isn't read as 1.x (R11): answered 400 (R16), nothing kept."""
     v = p.get("protocol")
     return v is None or (isinstance(v, str) and v.split(".")[0] == "1")
+
+
+def refusal(body, signed):
+    """(#1701) Why an upload whose secret is right is answered 400 before anything of it is kept, or None. Nested past
+    MAX_DEPTH or not a JSON object, either kind; a signed one (R29, R39, R42) read as the Life Dashboard Protocol reads
+    it, and of its 1.x (R11, R16). What the strict parse made of it goes here, before cycle.keep reads it again."""
+    try:
+        if not signed:
+            bearer_json(body)
+        elif not protocol_1(strict_json(body)):
+            return "of another major version of the Life Dashboard Protocol"
+    except ValueError:
+        return ("that isn't JSON as the Life Dashboard Protocol reads it" if signed else
+                "nested past 64 levels, or that isn't a JSON object")
+    return None
 
 
 DAY = re.compile(r"\d{4}-\d\d-\d\d")   # a daily total's date
@@ -2227,11 +2239,7 @@ class H(BaseHTTPRequestHandler):
             if body is None:   # it went before its body was all here
                 self.close_connection = True
                 return
-        try:   # (#1701) nothing kept of a body nested past 64 levels or not an object, checked before it's parsed (R39)
-            p = strict_json(body) if signed else bearer_json(body)   # a signed one read as the protocol reads it (R29, R42)
-        except ValueError:
-            return self._send(400)
-        if signed and not protocol_1(p):   # (#1701) another major version of the protocol (R11, R16)
+        if refusal(body, signed):   # (#1701) nothing kept of it: nested past 64 levels, not an object, or (signed) not R29's
             return self._send(400)
         try:   # cycle records left out unless this profile turned tracking on, before anything is kept (#183)
             body = cycle.keep(body, cycle_on(slot))
