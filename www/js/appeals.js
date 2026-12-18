@@ -249,12 +249,10 @@ async function aplLetterView(id) {
   const a = aplById(id);
   if (!a) return;
   const at = drawerNow(), pid = PROFILE.id, e = a.claim != null ? byId.get(a.claim) || null : null;
-  let plans = [], docs = null;
-  try {
-    const [r, , got] = await Promise.all([api(`profiles/${pid}/insurance`), e ? loadDetails([e.id]) : null, docListNow()]);
-    docs = got;
-    if (r.ok) plans = (await r.json()).plans || [];
-  } catch (err) { plans = []; }
+  let plans = [];   // (each read on its own: one failing leaves the others' facts in the letter)
+  const [r, , got] = await Promise.allSettled([api(`profiles/${pid}/insurance`), e ? loadDetails([e.id]) : null, docListNow()]);
+  const docs = got.status === "fulfilled" ? got.value : null;
+  if (r.status === "fulfilled" && r.value.ok) plans = (await r.value.json().catch(() => null))?.plans || [];
   if (at !== drawerNow() || PROFILE?.id !== pid || drawerHolds() || !aplById(id)) return;   // (another drawn meanwhile: left as it is)
   const cost = aplCost(e), d = (e && DATA.details?.[e.id]) || {}, insurer = cost?.ins || d.insurer || "", prov = aplProvider(a.claim);
   const titles = recDocsNow([{type: "appeal", id}], docs || []).map(x => x.title).filter(Boolean);

@@ -5810,6 +5810,15 @@ def appeals_costs_check(browser, base, cookies, check):
         check("…the second appeal's letter (no document linked to it): no Enclosed line, ending with “[Your reasons]”",
               got2["text"] and "Enclosed:" not in got2["text"] and got2["text"].endswith("[Your reasons]\n")
               and "To: Fictional Health Plan\nRe: Appeal of claim CL-2673-B " in got2["text"] and ", member ID FX-2673\n" in got2["text"], got2)
+        pg.route("**/api/profiles/1/insurance", lambda route: route.abort())   # the insurance cards unread (the network fails)
+        open_appeal(pg, C["A"])
+        pg.locator("#dbody .dgo button", has_text="Draft a letter").click()
+        pg.wait_for_function("document.getElementById('dtitle').textContent === 'Letter draft' && !!document.querySelector('#dbody textarea')", timeout=10000)
+        got3 = js(LETTER_JS)
+        pg.unroute("**/api/profiles/1/insurance")
+        check("…the insurance cards' read failing: the letter still comes, without a member ID, its insurer from the claim and its Enclosed line",
+              got3["text"] and got3["text"].startswith(f"{name}\n") and ", member ID" not in got3["text"]
+              and f"To: {INS}\n" in got3["text"] and got3["text"].endswith("[Your reasons]\nEnclosed: Appeal letter 2673 (fictional)\n"), got3)
 
         # ---- 7. words: no should, must or deadline on the card, the Summary's line, the letter's view or the appeal's drawer (its “Deadlines by” once)
         from server import appeals as aplB
