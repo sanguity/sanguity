@@ -1621,8 +1621,11 @@ plain on purpose (`AtRest`).
   copy, never pruned while its run is open, and checked before the updater is told it's there.
 - `restore --rollback` (the command line, the app stopped) restores without the access merge only the backup whose own
   database names it as an open run's backup, and only one this install's key opens (`_check_key`), so it can't be
-  crafted; anything else is refused before anything is moved (`Rollback.test_refuses_*`). Today's data is moved aside
-  as for any restore; today's activity entries since are kept.
+  crafted; and only while today's database, read only, still has that run under way, naming that backup
+  (`backup._rollback_run`): every backup an update made names its run open in its own copy, so an old one, its update
+  ended, is refused, as it is when today's database is missing or can't be read. Anything else is refused before
+  anything is moved (`Rollback.test_refuses_*`). Today's data is moved aside as for any restore; today's activity
+  entries since are kept.
 - No secrets in logs: the app's log gets run ids, state names and versions only, never a file's content, the updater's
   why-not, a message, the project path or an environment line; activity details are sealed as every detail is;
   `update_runs` holds versions, states, the backup's name and cleaned messages only (plain, on purpose);
