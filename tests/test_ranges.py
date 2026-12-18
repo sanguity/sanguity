@@ -29,6 +29,7 @@ import logging   # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ranges_matrix as M   # noqa: E402  (#752's matrix, shared with tests/browser_check.py)
+from pagejs import page_js   # noqa: E402  (the page's scripts in node)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -299,6 +300,28 @@ class Rules(unittest.TestCase):
                         ('["H", "L"].includes(f)', 1), ('case "A":', 1), ('"L" !== f', 1), ('/^https?:/', 0), ('{value: "H", text: "High"}', 0),
                         ('d: "M0,0L1,1"', 0), ('abnMark(x, y, "H")', 0), ('/^\\d+$/', 0), ('{Hospital: 1}', 0), ('{L: LW, R}', 0), ('/^hi/', 0)):
             self.assertEqual(len(self.FLAG_READS.findall(t)), want, t)   # (the search itself)
+
+    @unittest.skipUnless(shutil.which("node") or os.environ.get("CI"), "needs node")   # weakened: runs the page's own JS in node; skipped only off CI, where node may be missing (in CI a missing node fails)
+    def test_a_draws_finding_says_a_diamond_as_flagged_on_its_report(self):
+        """#1955 (#819): the Overview's headline and Labs' (lab-ledger.js drawFinding without flags: each lab's latest
+        result in SERIES) counted every flagged result as outside its range, a ◆ too (a report's "A", inside its range or
+        with none): "4 of 5 results from the Nov 18 draw are outside their reference range" for ▲ ▼ ▲ ◆ and one not
+        flagged. Its ▲ and ▼ are outside, its ◆ flagged on its report, in the drawer's words (drawFinding with flags)."""
+        cases = [["H", "L", "H", "A", ""], ["H", "A", "A", ""], ["A", ""], ["H", "L", ""], ["", ""]]
+        js = """(() => { useDates("UTC", "mdy"); Date.now = () => Date.parse("2026-12-18T12:00:00Z");
+          const draw = Date.parse("2026-11-18T09:00:00Z"), pt = (ts, f) => Object.assign([ts, 1, 0, 2, f, "1"], {ts});
+          return %s.map(flags => { SERIES.splice(0, SERIES.length, ...flags.map((f, i) => ({name: "Fictional lab " + i, pts: [pt(draw - 40 * DAY, "H"), pt(draw, f)]})),
+              {name: "Heart rate", watch: true, pts: [pt(draw, "H")]});   // (a watch's day isn't a lab's result: not counted)
+            return [drawFinding(draw, {upTo: Date.now()}), drawFinding(draw, {upTo: Date.now(), year: true}), drawFinding(draw, {flags})]; }); })()"""
+        got = page_js(js % json.dumps(cases), ["dates.js", "ranges.js", "lab-ledger.js"], "var DAY = 864e5, SERIES = [];")
+        want = ["3 of 5 results from the Nov 18 draw are outside their reference range; 1 is flagged on its report",
+                "1 of 4 results from the Nov 18 draw is outside its reference range; 2 are flagged on their report",
+                "Nothing from the Nov 18 draw is outside its reference range; 1 is flagged on its report",
+                "2 of 3 results from the Nov 18 draw are outside their reference range",
+                "Nothing from the Nov 18 draw is outside its reference range"]
+        self.assertEqual([g[0] for g in got], want, "the Overview's headline (overview.js ovHeadline)")
+        self.assertEqual([g[1] for g in got], [w.replace("Nov 18 draw", "Nov 18, 2026 draw") for w in want], "Labs' headline, its draw's year said (charts.js labsHead)")
+        self.assertEqual([g[2] for g in got], want, "the drawer's finding for the same flags (drawer.js resultFinding)")
 
     # #874: the page reads a value as printed, its number and its bound, by ranges.js valueRead (and rangeCmp) only.
     # Every other pattern in www/js of a number's digits with a decimal mark (#870's, test_importers NUMBER_SHAPE), of a

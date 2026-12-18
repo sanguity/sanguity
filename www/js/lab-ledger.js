@@ -93,7 +93,9 @@ function labLedgerCells(s, last, prev, {upTo = null, from = null, flags = false}
    any day, not only the latest): each result's flag, "" for none; its ▲ and ▼ outside their range, a ◆ flagged on its
    report and said so (#819). of: what they're from, in words ("this panel"), for "the Apr 20 draw" (its year said
    where it isn't this year's: the drawer opens a draw of any year). ranged: with flags, whether each result had a
-   range to be within (labHasRange), so results with none are said as such, as labFinding says them */
+   range to be within (labHasRange), so results with none are said as such, as labFinding says them. Without flags (the
+   Overview's and Labs' headlines), each lab's latest is counted the same way: its ▲ and ▼ outside, a ◆ flagged on its
+   report and said so in the drawer's words (#1955: a ◆ was counted outside its range) */
 function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null, year = false} = {}) {
   if (flags) {
     const n = flags.length, out = flags.filter(flagOut).length, dia = flags.filter(flagSaysNeither).length;
@@ -102,16 +104,21 @@ function drawFinding(draw, {flags = null, of = null, ranged = null, upTo = null,
     const from = of || `the ${thisYear ? fmtD(draw).replace(/, \d{4}$/, "") : fmtD(draw)} draw`;
     if (bare === n && !dia) return `${nResults(n)} from ${from}, none with a reference range`;
     return (out ? `${out} of ${nResults(n)} from ${from} ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
-      : `Nothing from ${from} is outside its reference range`) + (dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flagged on ${dia === 1 ? "its" : "their"} report` : "")
+      : `Nothing from ${from} is outside its reference range`) + drawFlaggedWords(dia)
       + (bare ? `; ${bare} of ${nResults(n)} came with no reference range` : "");
   }
   const lastOf = s => upTo == null ? s.pts.at(-1) : s.pts.findLast(p => p.ts <= upTo);
   const drawn = draw ? SERIES.filter(s => !s.watch && lastOf(s)?.ts >= draw - 2 * DAY) : [];
   if (!drawn.length) return null;
-  const out = drawn.filter(s => lastOf(s)[4]).length, day = year ? fmtD(draw) : fmtD(draw).replace(/, \d{4}$/, "");
-  return out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
-    : `Nothing from the ${day} draw is outside its reference range`;
+  const fl = drawn.map(s => lastOf(s)[4]), out = fl.filter(flagOut).length, dia = fl.filter(flagSaysNeither).length;
+  const day = year ? fmtD(draw) : fmtD(draw).replace(/, \d{4}$/, "");
+  return (out ? `${out} of ${drawn.length} results from the ${day} draw ${out === 1 ? "is" : "are"} outside ${out === 1 ? "its" : "their"} reference range`
+    : `Nothing from the ${day} draw is outside its reference range`) + drawFlaggedWords(dia);
 }
+/* a draw's results flagged on their report alone (◆, a flag that says neither way, #819), said after what's outside its
+   range by drawFinding, with flags or without: "; 1 is flagged on its report", "; 2 are flagged on their report"; ""
+   for none */
+const drawFlaggedWords = dia => dia ? `; ${dia} ${dia === 1 ? "is" : "are"} flagged on ${dia === 1 ? "its" : "their"} report` : "";
 
 /* ---- how many of n labs are flagged in what a view shows (Labs' views' hints, #1298): out of them outside their
    reference range (▲ ▼), odd flagged by their report alone (◆, a flag that says neither way, counted with them and said

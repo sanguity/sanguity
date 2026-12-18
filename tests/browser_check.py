@@ -46080,6 +46080,40 @@ def main():
                   "130.5" in feat1356[0] and "99" not in feat1356[0] and feat1356[1] != "" and "within its reference range" not in feat1356[1], feat1356)
             leave_profile(page)
             drop_profile([page], fpid)
+            # ---- #1955: a result its report flags without saying which way (◆, an "A", its value inside its range) isn't
+            # outside it: the Overview's headline on a draw of ▲ ▼ ▲ ◆ and one not flagged said "4 of 5 … are outside their
+            # reference range"; it says "3 of 5 …; 1 is flagged on its report", as the drawer's lab day does, and Labs' too
+            day1955 = js("() => zdate(dayTs(zToday()) - 20 * DAY).iso()")
+            t1955 = f"{day1955}T09:00:00"
+            labs1955 = (("LDL Cholesterol", "mg/dL", 130.5, 0, 99, "H"), ("Potassium", "mmol/L", 3.1, 3.5, 5.1, "L"), ("Glucose", "mg/dL", 126, 70, 99, "H"),
+                        ("Ferritin", "ng/mL", 150, 30, 400, "A"), ("Sodium", "mmol/L", 140, 135, 145, ""))
+            db = dbm.connect()
+            dpid = prof_r.create_profile(db, "Diamond (fictional)", owner_id=owner)
+            with dbm.transaction(db):
+                rec_r.store(db, dpid, {"built": day1955, "source": "fictional", "costs": [], "upcoming": [],
+                                       "events": [{"id": 1, "t": t1955, "k": "lab", "title": "Lab results (fictional)"},
+                                                  {"id": 2, "t": t1955, "k": "labitem", "title": "Lab results (fictional)", "hidden": 1}],
+                                       "details": {"1": {"type": "labday", "ids": [2]},
+                                                   "2": {"type": "result", "order": "Lab results (fictional)",
+                                                         "rows": [[n, f"{v:g}", u, f"{lo:g} - {hi:g}", f] for n, u, v, lo, hi, f in labs1955]}},
+                                       "labs": [{"name": n, "unit": u, "panel": "", "n": 1, "txt": [], "pts": [[t1955, v, lo, hi, f, f"{v:g}"]]}
+                                                for n, u, v, lo, hi, f in labs1955]},
+                            "upload", fmt="csv")
+            db.close()
+            page.goto(base + f"/?profile={dpid}")
+            page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {dpid}", timeout=20000)
+            settle(400)
+            got1955 = js("""async () => { const head = () => document.getElementById('tabHead').textContent, ov = head();
+              await openEvent(EV.find(e => e.k === 'lab')); const drawer = document.querySelector('#drawer .res-find')?.textContent || ''; closeDrawer();
+              pickTab('labs'); await new Promise(r => setTimeout(r, 400)); return [ov, drawer, head()]; }""")
+            day1955s = js("d => fmtD(dayTs(d)).replace(/, \\d{4}$/, '')", day1955)
+            said1955 = lambda t: re.sub(r", \d{4} draw", " draw", t.replace("\u00a0", " ")).removesuffix(".")   # (the year, said where it isn't this one's)
+            want1955 = f"3 of 5 results from the {day1955s} draw are outside their reference range; 1 is flagged on its report"
+            check("#1955: a result its report flags without saying which way (◆) isn't counted outside its range: the Overview's headline on a draw "
+                  "of ▲ ▼ ▲ ◆ and one in range says “3 of 5 … are outside their reference range; 1 is flagged on its report”, as the drawer's lab "
+                  "day and Labs' headline say it (it said “4 of 5”)", [said1955(t) for t in got1955] == [want1955] * 3, [got1955, want1955])
+            leave_profile(page)
+            drop_profile([page], dpid)
         except Skip:   # #1029: a part this run leaves out
             pass
         except Exception as e:   # report what was caught so far instead of a bare traceback
