@@ -548,7 +548,7 @@ class Reach(unittest.TestCase):
         provider's directory, the lab names, outside connections, each its own share for a non-admin). And each one
         that reads refuses an owner, an editor, a viewer and an account with no profile, for real."""
         with open(os.path.join(ROOT, "www", "settings.html"), encoding="utf-8") as f:
-            scripts = re.findall(r'<script src="js/([\w-]+\.js)"></script>', f.read())
+            scripts = re.findall(r'<script src="js/([\w-]+\.js)" defer></script>', f.read())
         install = ["admin.js", "admin-sources.js", "admin-backups.js", "outside.js", "activity.js", "admin-host.js",
                    "gen-security.js", "gen-signin.js", "gen-backups.js", "admin-phone.js", "gen-about.js", "gen-demo.js", "restart.js",
                    "gen-ocr.js", "gen-instance.js"]   # General's sections (#998, #1101, #1109, #1121, #1129, #1159; #1173: restart.js, the restart settings in each section)

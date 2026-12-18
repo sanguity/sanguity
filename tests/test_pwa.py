@@ -262,7 +262,7 @@ class Pwa(unittest.TestCase):
             if page == "share":   # (#1590) a share link's visitor gets no service worker: nothing is kept in their browser
                 self.assertNotIn("js/pwa.js", html)
             else:
-                self.assertIn('<script src="js/util.js"></script>\n<script src="js/pwa.js"></script>', html, page)
+                self.assertIn('<script src="js/util.js" defer></script>\n<script src="js/pwa.js" defer></script>', html, page)
             # no font is preloaded (#328): on a slow connection Inter's preload shared the bandwidth with the stylesheets
             # and held up the first paint by 0.15 to 0.3 s; the text shows at once in the metric-matched fallback instead
             # (base.css), and the stylesheets come first
@@ -331,6 +331,26 @@ class Pwa(unittest.TestCase):
             else:
                 after = "js/util.js" if page == "share" else "js/pwa.js"
                 self.assertEqual(scripts[scripts.index(after) + 1:scripts.index(after) + 2], ["js/util-app.js"], page)
+
+    def test_every_page_defers_its_scripts(self):
+        # (#1321) a page paints without waiting for its scripts: every script in its body is deferred, so the browser
+        # runs them in order once the page is read, and the first paint waits for the stylesheets alone. theme.js stays
+        # in the head, not deferred: it sets the theme before that first paint. While deferred scripts run the document
+        # is "interactive", never "loading", so no script waits on that: it waits for what it needs (pwa.js datesReady)
+        for page in PAGES:
+            with open(os.path.join(WWW, page + ".html"), encoding="utf-8") as f:
+                head, body = f.read().split("<body", 1)
+            self.assertEqual(re.findall(r"<script\b[^>]*>", head), ['<script src="js/theme.js">'], page)
+            tags = re.findall(r"<script\b[^>]*>", body)
+            self.assertTrue(tags, page)
+            self.assertEqual([t for t in tags if not re.fullmatch(r'<script src="js/[\w-]+\.js" defer>', t)], [], page)
+        waits = []
+        for name in sorted(os.listdir(os.path.join(WWW, "js"))):
+            if name.endswith(".js"):
+                with open(os.path.join(WWW, "js", name), encoding="utf-8") as f:
+                    if re.search(r"readyState\s*===?\s*[\"']loading[\"']", f.read()):
+                        waits.append(name)
+        self.assertEqual(waits, [], "a script that waits on the document's \"loading\": deferred, it never is")
 
     def test_worker_keeps_every_app_file_and_nothing_from_the_api(self):
         with open(os.path.join(WWW, "sw.js"), encoding="utf-8") as f:

@@ -422,8 +422,9 @@ const SgIdle = (() => {
     if (!SgOffline.works()) { msg.textContent = "Not available at this address: offline use needs HTTPS (or localhost)."; return; }
     if (!SgOffline.on()) { msg.textContent = "Off. Nothing is kept on this device."; return; }
     const c = await SgOffline.load();
-    // the time it was loaded in this person's format: dates.js comes after this file, so once the page's scripts have run
-    if (document.readyState === "loading") await new Promise(r => document.addEventListener("DOMContentLoaded", r, {once: true}));
+    // the time it was loaded in this person's format: dates.js comes after this file. With the page's scripts deferred
+    // (#1321) the document isn't "loading" while they run, so wait for dates.js itself: DOMContentLoaded comes after every script
+    if (typeof datesReady !== "function") await new Promise(r => document.addEventListener("DOMContentLoaded", r, {once: true}));
     await datesReady();
     msg.textContent = c ? `On. Kept: the records in ${plainText(c.profile.name)}, loaded ${fmtDT(c.loaded)}.`
       : "On. Open your records once and they'll be kept for offline viewing.";

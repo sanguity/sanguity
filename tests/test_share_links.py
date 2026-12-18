@@ -1029,8 +1029,8 @@ class ShareLinks(unittest.TestCase):
 
     def test_page_and_nginx_routes(self):
         html = read("www", "share.html")
-        self.assertIn('<script src="js/share.js"></script>', html)
-        self.assertIn('<script src="js/dates.js"></script>', html)
+        self.assertIn('<script src="js/share.js" defer></script>', html)
+        self.assertIn('<script src="js/dates.js" defer></script>', html)
         self.assertNotRegex(html, r"<script>(?!</script>)", "no inline script (CSP)")
         js = read("www", "js", "share.js")
         self.assertIn('credentials: "omit"', js)
