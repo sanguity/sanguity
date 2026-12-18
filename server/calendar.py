@@ -33,7 +33,8 @@ A calendar may sync to a phone vendor's cloud, so how much it says is the person
   minimal (the default)   "Appointment" / "Labs expected" / "Medication", the time, and a link back to the app
   full                    the record's title, where, with whom, which panels, and the source it came from; a
                           medication's name, the amount at each time, and its instructions as the records list them
-Neither ever carries results, diagnoses or procedures.
+Neither ever carries results, diagnoses or procedures. Fetched through the sharing port (#1339), the link back is
+the public address's, or there's none, and the descriptions name no address.
 
 Each event's UID is a keyed hash of the profile and the record (its source key, or its date, title and place:
 visitprep.ident, which visit prep keys its preps by), so a calendar app replaces an event on the next fetch rather
@@ -485,14 +486,17 @@ def _stamp(dt):
 
 
 def build(db, feed, base_url, now=None):
-    """The feed as iCalendar text (str, CRLF line ends)."""
+    """The feed as iCalendar text (str, CRLF line ends). base_url: where the app is opened, for the link back in each
+    event; None (#1339: the sharing port with no public address): no link back, and no address in any description."""
     now = now or clock.now(timezone.utc)
     zone = _zone(feed["tz"])
     days_in = day_zone(db, feed, zone)   # the person's own zone, as the pages (#1280)
     today = (now.astimezone(days_in) if days_in else now).date()
     full = feed["details"] == "full"
     pid, secret = feed["profile_id"], _uid_secret(db)
-    link = base_url.rstrip("/") + f"/?profile={pid}"
+    link = base_url.rstrip("/") + f"/?profile={pid}" if base_url else None
+    there = f": {link}" if link else "."          # "Details are in Sanguity: <link>", or "Details are in Sanguity."
+    opened = f"\nOpen Sanguity: {link}" if link else ""
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sanguity//Calendar feed//EN", "CALSCALE:GREGORIAN",
              "METHOD:PUBLISH", "X-WR-CALNAME:" + escape("Sanguity" + (f" · {feed['profile_name']}" if full else "")),
              "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"]
@@ -514,7 +518,7 @@ def build(db, feed, base_url, now=None):
                    "DTEND:" + _stamp(end.replace(tzinfo=zone).astimezone(timezone.utc))]
         else:   # floating local time
             ev += ["DTSTART:" + start.strftime("%Y%m%dT%H%M%S"), "DTEND:" + end.strftime("%Y%m%dT%H%M%S")]
-        ev += ["SUMMARY:" + escape(summary), "DESCRIPTION:" + escape(desc), "URL:" + link,
+        ev += ["SUMMARY:" + escape(summary), "DESCRIPTION:" + escape(desc)] + (["URL:" + link] if link else []) + [
                "CLASS:PRIVATE", "TRANSP:" + ("TRANSPARENT" if tentative or all_day or when else "OPAQUE"),
                "STATUS:" + ("TENTATIVE" if tentative else "CONFIRMED")]
         if location:
@@ -527,9 +531,9 @@ def build(db, feed, base_url, now=None):
         if full:
             summary = a["title"] or "Appointment"
             bits = [f"With {a['who']}" if a["who"] else None, f"From {a['source']}" if a["source"] else None]
-            desc = "\n".join([b for b in bits if b] + [f"Open Sanguity: {link}"])
+            desc = "\n".join([b for b in bits if b] + ([f"Open Sanguity: {link}"] if link else [])) or "Details are in Sanguity."
         else:
-            summary, desc = "Appointment", f"Details are in Sanguity: {link}"
+            summary, desc = "Appointment", f"Details are in Sanguity{there}"
         if a["at"] is None:   # a day with no time: all day
             event(a["ident"], summary, desc, a["day"], a["day"] + timedelta(days=1), True, a["where"] if full else None)
         else:
@@ -544,10 +548,10 @@ def build(db, feed, base_url, now=None):
             if full:
                 summary = f"Labs expected ({', '.join(e['panels'])})"
                 desc = (f"Expected, not scheduled. These labs have been drawn {rhythm}; the last was on "
-                        f"{e['last'].isoformat()}. Nothing is booked: check with your care team.\nOpen Sanguity: {link}")
+                        f"{e['last'].isoformat()}. Nothing is booked: check with your care team." + opened)
             else:
                 summary = "Labs expected"
-                desc = f"Expected, not scheduled: a guess from the usual rhythm of past draws. Details are in Sanguity: {link}"
+                desc = f"Expected, not scheduled: a guess from the usual rhythm of past draws. Details are in Sanguity{there}"
             event("labs|" + "|".join(e["panels"]), summary, desc, e["day"], e["day"] + timedelta(days=1), True, tentative=True)
 
     if feed["meds"] if "meds" in feed.keys() else True:   # medication reminders (#162): recurring, in each reminder's own zone
@@ -558,9 +562,9 @@ def build(db, feed, base_url, now=None):
             if full:
                 desc = "\n".join(["A reminder set in Sanguity."] + ([f"Amount: {e['amount']}"] if e["amount"] else []) +
                                  ([f"As the records list it: {e['dose']}"] if e["dose"] else []) +
-                                 [f"Open Sanguity: {link}"])
+                                 ([f"Open Sanguity: {link}"] if link else []))
             else:
-                desc = f"A reminder set in Sanguity. Details are in Sanguity: {link}"
+                desc = f"A reminder set in Sanguity. Details are in Sanguity{there}"
             event(e["ident"], e["summary"], desc, None, None, False, when=e["lines"])
 
     # (#1138) follow-ups not done, on their day: "Sanguity follow-up" unless the person chose to show that one's words;
@@ -574,17 +578,17 @@ def build(db, feed, base_url, now=None):
     for e in followups.feed_events(db, pid, whose):
         if e["day"] >= date.max:
             continue
-        desc = ("You noted this follow-up in Sanguity." if e["words"] else "A follow-up you noted. Details are in Sanguity.") + f"\nOpen Sanguity: {link}"
+        desc = ("You noted this follow-up in Sanguity." if e["words"] else "A follow-up you noted. Details are in Sanguity.") + opened
         event(e["ident"], e["summary"], desc, e["day"], e["day"] + timedelta(days=1), True)
     for e in rec_requests.feed_events(db, pid, whose):
         if e["day"] >= date.max:
             continue
-        desc = "The response date of the rule you picked for a records request. Details are in Sanguity." + f"\nOpen Sanguity: {link}"
+        desc = "The response date of the rule you picked for a records request. Details are in Sanguity." + opened
         event(e["ident"], e["summary"], desc, e["day"], e["day"] + timedelta(days=1), True)
     for e in appeals.feed_events(db, pid, whose):   # (#1673) each open appeal on its next date, worded as requests are
         if e["day"] >= date.max:
             continue
-        event(e["ident"], e["summary"], appeals.FEED_DESC + f"\nOpen Sanguity: {link}", e["day"], e["day"] + timedelta(days=1), True)
+        event(e["ident"], e["summary"], appeals.FEED_DESC + opened, e["day"], e["day"] + timedelta(days=1), True)
 
     lines.append("END:VCALENDAR")
     return "".join(fold(l) for l in lines)

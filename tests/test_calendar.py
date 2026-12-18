@@ -520,6 +520,64 @@ class Calendar(unittest.TestCase):
         finally:
             self.drop()
 
+    def test_without_a_link_back_the_same_words_and_no_address(self):   # sharing-port 4 (#1339)
+        """calendar.build with no base address (a feed fetched through the sharing port with no public address): no URL
+        line and no address in any description, every other word as with one."""
+        now, base = datetime.now(timezone.utc), "https://health.example.test"
+        link = f"{base}/?profile={self.pid}"
+        db = dbm.connect()
+        try:
+            for details in ("minimal", "full"):
+                feed = {"profile_id": self.pid, "profile_name": "x", "details": details, "labs": 1, "tz": "UTC",
+                        "user_id": self.uid["robin"]}
+                with_link = "\n".join(unfold(calendar.build(db, feed, base, now=now)))
+                without = "\n".join(unfold(calendar.build(db, feed, None, now=now)))
+                self.assertIn("BEGIN:VEVENT", without, details)
+                self.assertIn(f"URL:{link}", with_link, details)
+                expected = (with_link.replace(f"DESCRIPTION:Open Sanguity: {link}", "DESCRIPTION:Details are in Sanguity.")
+                            .replace(f"\\nOpen Sanguity: {link}", "").replace(f"Details are in Sanguity: {link}", "Details are in Sanguity."))
+                expected = re.sub(rf"^URL:{re.escape(link)}\n", "", expected, flags=re.M)
+                self.assertEqual(without, expected, details)
+                self.assertNotIn("profile=", without, details)
+        finally:
+            db.close()
+
+    def test_without_a_link_back_every_kind_of_event(self):   # sharing-port 4 (#1339)
+        """As above for each kind of event the records above don't have: a full appointment with nothing else to say,
+        a medication reminder, a follow-up, a records request and an appeal."""
+        from unittest import mock
+        from server import appeals, followups, med_reminders, rec_requests
+        now, base = datetime.now(timezone.utc), "https://health.example.test"
+        link = f"{base}/?profile={self.pid}"
+        day = now.date() + timedelta(days=5)
+        bare = {"ident": "appt|bare", "title": "Check-up", "who": None, "source": None, "where": None, "at": None, "day": day}
+        reminder = {"ident": "med|1", "summary": "Medication", "dose": "1 tablet daily", "amount": "1 tablet",
+                    "lines": ["DTSTART:" + day.strftime("%Y%m%d") + "T080000", "DTEND:" + day.strftime("%Y%m%d") + "T081500"]}
+        dated = lambda kind: [{"ident": f"{kind}|1", "day": day, "summary": "Sanguity " + kind, "words": None}]   # noqa: E731
+        db = dbm.connect()
+        try:
+            with mock.patch.object(calendar, "appointments", lambda *a: [bare]), \
+                    mock.patch.object(med_reminders, "feed_events", lambda *a: ([reminder], {})), \
+                    mock.patch.object(followups, "feed_events", lambda *a: dated("follow-up")), \
+                    mock.patch.object(rec_requests, "feed_events", lambda *a: dated("request")), \
+                    mock.patch.object(appeals, "feed_events", lambda *a: dated("appeal")):   # weakened: one of each kind, fictional, so every description is built here
+                for details in ("minimal", "full"):
+                    feed = {"profile_id": self.pid, "profile_name": "x", "details": details, "labs": 0, "tz": "UTC",
+                            "user_id": self.uid["robin"]}
+                    with_link = "\n".join(unfold(calendar.build(db, feed, base, now=now)))
+                    without = "\n".join(unfold(calendar.build(db, feed, None, now=now)))
+                    self.assertEqual(with_link.count("BEGIN:VEVENT"), 5, details)
+                    self.assertEqual(with_link.count(f"URL:{link}"), 5, details)
+                    expected = (with_link.replace(f"DESCRIPTION:Open Sanguity: {link}", "DESCRIPTION:Details are in Sanguity.")
+                                .replace(f"\\nOpen Sanguity: {link}", "").replace(f"Details are in Sanguity: {link}", "Details are in Sanguity."))
+                    expected = re.sub(rf"^URL:{re.escape(link)}\n", "", expected, flags=re.M)
+                    self.assertEqual(without, expected, details)
+                    for word in ("profile=", "Open Sanguity", "URL:", "health.example.test"):
+                        self.assertNotIn(word, without, (details, word))
+                self.assertIn("DESCRIPTION:Details are in Sanguity.\n", without, "the bare full appointment")
+        finally:
+            db.close()
+
     def test_given_at_the_public_address_where_one_is_set(self):   # #1009
         """A feed's address is given at the public address where one is set (the first https:// one by name, else the
         first), as "base" beside its path, when it's made and when it's rotated, and each event links back there too;

@@ -846,6 +846,54 @@ class Internet(unittest.TestCase):
                          [{"change": "view", "link": lid}] + [{"change": "view", "link": lid, "via": "internet"}] * 2)
 
 
+class LinkBack(unittest.TestCase):
+    """(sharing-port 4) A feed fetched through the sharing port links back to Sanguity only at its public address, and
+    with none set has no link at all: never the sharing address (it serves no app page) nor the address asked."""
+    @classmethod
+    def setUpClass(cls):
+        in_force(SETTINGS)
+        _, cls.pid, _, cls.feed = link_and_feed("quinn", "Quinn Example (fictional)", internet=True)
+        cls.c = TestClient(listener.sharing_app(main.app), base_url="http://share.example.test", client=("203.0.113.5", 50000))
+
+    @classmethod
+    def tearDownClass(cls):
+        server_settings.reset()
+
+    def setUp(self):
+        for patch in (mock.patch.object(listener, "LIMIT", listener.Window()),   # weakened: each test counts its requests from none
+                      mock.patch.object(feeds, "throttle", feeds.FeedThrottle())):   # weakened: and its fetches
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def ics(self, c):
+        r = c.get(f"/api/profiles/{self.pid}/calendar.ics", params={"token": self.feed})
+        self.assertEqual(r.status_code, 200)
+        return re.sub(r"\r\n[ \t]", "", r.text)
+
+    def test_without_a_public_address_none(self):
+        for c in (self.c, sharing):
+            t = self.ics(c)
+            self.assertIn("BEGIN:VEVENT", t)
+            for word in ("URL:", "profile=", "share.example.test", "testserver", "Open Sanguity"):
+                self.assertNotIn(word, t, word)
+            self.assertIn("Details are in Sanguity.", t)
+        self.assertIn(f"URL:http://testserver/?profile={self.pid}", self.ics(plain), "the app's own port, as before")
+
+    def test_at_the_public_address_where_one_is_set(self):
+        with contextlib.closing(dbm.connect()) as db:
+            settings.put(db, "host.publicOrigins", ["http://sanguity.lan:8730", "https://health.example.test"])
+        settings.forget_saved()
+        try:
+            t = self.ics(self.c)
+            self.assertIn(f"URL:https://health.example.test/?profile={self.pid}", t)
+            self.assertNotIn("sanguity.lan", t)
+            self.assertNotIn("share.example.test", t)
+        finally:
+            with contextlib.closing(dbm.connect()) as db:
+                settings.clear(db, ["host.publicOrigins"], "install")
+            settings.forget_saved()
+
+
 class Making(unittest.TestCase):
     """(sharing-port 4) A link (as it's made) or a feed (made, rotated or changed) is marked for the internet only while
     a sharing port is in force and opens; its address is then given at the sharing address. The listings say which

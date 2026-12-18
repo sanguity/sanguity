@@ -181,7 +181,8 @@ def feed(pid: int, request: Request, token: str = "", db=Depends(get_db)):
         return _bare(429, wait)
     calendar.throttle.fail(key)   # every fetch counts toward the feed's own allowance
     calendar.fetched(db, f)
-    body = calendar.build(db, f, _base_url(request)).encode("utf-8")
+    # (#1339) through the sharing port: the public address alone, else no link (the sharing address serves no app page)
+    body = calendar.build(db, f, config.public_address() if outside else _base_url(request)).encode("utf-8")
     return Response(b"" if request.method == "HEAD" else body, media_type="text/calendar; charset=utf-8",
                     headers={"Cache-Control": "private, max-age=0", "Content-Disposition": 'inline; filename="sanguity.ics"',
                              **({"Content-Length": str(len(body))} if request.method == "HEAD" else {})})
