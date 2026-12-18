@@ -2,9 +2,11 @@
 
 [`Sanguity/docker-compose.yml`](Sanguity/docker-compose.yml) is an app for the
 [CasaOS AppStore](https://github.com/IceWhaleTech/CasaOS-AppStore) (also ZimaOS's), in its v2 format: a normal
-compose file with one top-level `x-casaos` block. It runs the four services of
-[`compose.release.yaml`](../../compose.release.yaml) on the published image. CasaOS fills in `$AppID`, `$PUID`,
-`$PGID` and `$TZ`; `x-casaos.main` is `web`, opened at port 8730.
+compose file with one top-level `x-casaos` block, and (#1757) each service's own, describing its variables, ports and
+folders. The words, links and pictures in them come from [`deploy/store.yaml`](../store.yaml) (see
+[`deploy/README.md`](../README.md)). It runs the four services of [`compose.release.yaml`](../../compose.release.yaml)
+on the published image. CasaOS fills in `$AppID`, `$PUID`, `$PGID` and `$TZ`; `x-casaos.main` is `web`, opened at
+port 8730.
 
 | Folder on the device | Mounted at |
 |---|---|

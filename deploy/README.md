@@ -27,6 +27,17 @@ private package the first time the release workflow pushes it; change it under t
 sanguity → Package settings → Change visibility. The release workflow's last job fails until GHCR lets anyone pull
 both (#1195). The updater's package is first pushed by `v0.4.0-rc.1`, the first real run of those release steps.
 
+## The words, links and pictures: `store.yaml`
+
+Every store shows the same name, tagline, description, links and screenshots, and describes each folder, port and
+variable in the same words. They live in one file, [`store.yaml`](store.yaml), and [`stores.py`](stores.py) writes
+them into each store's files: the TrueNAS app's `app.yaml`, `item.yaml`, `README.md` and the descriptions in
+`questions.yaml`; the Unraid template's Overview, Requires, links, screenshots and each setting's description; the
+CasaOS app's `x-casaos` and each service's own. Change the words in `store.yaml`, run `python3 deploy/stores.py`,
+and commit both: `python3 deploy/stores.py --check`, run by the `templates` job, fails on any field that isn't what
+`store.yaml` says, naming the file and the field. The services themselves (images, ports, folders, users) stay
+written by hand in each template, and `check.py` compares them with `compose.release.yaml`.
+
 ## Checks
 
 `python3 deploy/check.py` (run by the `templates` job in [`check.yml`](../.github/workflows/check.yml)):
@@ -58,8 +69,10 @@ both (#1195). The updater's package is first pushed by `v0.4.0-rc.1`, the first 
   opt-in ones only commented out; the all-in-one container and the released image set none;
 - the key folder isn't inside the data folder;
 - the catalogs' own rules: TrueNAS `app.yaml` fields and `questions.yaml` covering every value the template reads;
-  CasaOS's validator rules (top-level `name`, reverse-domain `x-casaos.id`, `docker compose config`) and its
-  required `x-casaos` fields.
+  CasaOS's validator rules (top-level `name`, reverse-domain `x-casaos.id`, `docker compose config`), its required
+  `x-casaos` fields, and (#1757) each service's own `x-casaos` describing every variable, port and folder it has,
+  with no `$` in a command (ZimaOS reads the file twice); and Unraid's Overview and Requires as plain text (no `<`
+  or `>`).
 
 With `--truenas-lib`, CI also renders the TrueNAS app with TrueNAS's own app library (pinned in `check.yml`) and
 compares the rendered compose file. The `release-image` job runs the image both ways, as `compose.release.yaml`'s
