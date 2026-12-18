@@ -2419,6 +2419,69 @@ class Backups(unittest.TestCase):
         self.assertIn("Kept as they are here, not the backup's: server-settings.json.", out.getvalue())
         self.assertTrue(os.path.isfile(os.path.join(folder, "tls", "key.pem")))
 
+    def test_25_a_restore_keeps_todays_offsite_copies(self):   # #156
+        """Off-site copies' tables (what was sent to the target and asked of it) and meta (the storage's sign-in, the
+        recovery phrase, the older keys, the SFTP server's key, this install's id) describe the target as it is now: a
+        restore keeps today's, so an older backup never takes the server back to an older phrase than the one the key
+        envelope is under. Disaster recovery takes the backup's, and names the sign-in, the older keys and the host key
+        (never the id, and never a secret's value)."""
+        sealed = ("offsite.secret", "offsite.recovery", "offsite.keys", "offsite.hostkey")
+        self.assertLessEqual(set(sealed) | {"offsite.uid"}, set(backup.INSTALL_META))
+        copies = lambda con: [tuple(r) for r in con.execute("SELECT target, name, state FROM offsite_copies ORDER BY id")]   # noqa: E731
+        runs = lambda con: [tuple(r) for r in con.execute(   # noqa: E731
+            "SELECT kind, origin, state, created_name FROM offsite_runs ORDER BY id")]
+        meta = lambda con: {k: crypto.dec(v) if k in sealed else v for k, v in con.execute(   # noqa: E731
+            "SELECT k, v FROM meta WHERE k LIKE 'offsite.%'")}
+        add_copy = ("INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state) "
+                    "VALUES(?, ?, 9, ?, '0a0b0c0d', 1, 'present')")
+        first, later = "sanguity-backup-20261201-030000.tar.gz", "sanguity-backup-20261210-030000.tar.gz"
+        db = dbm.connect()
+        try:
+            db.execute(add_copy, ("a" * 64, first, "b" * 64))
+            db.execute("INSERT INTO offsite_runs(kind, origin, state, created_name, created) "
+                       "VALUES('upload', 'schedule', 'done', 'scheduled backup', 1)")
+            for k in sealed:
+                dbm.meta_set(db, k, crypto.enc(f"backup's {k}"))
+            dbm.meta_set(db, "offsite.uid", "backup's uid")
+        finally:
+            db.close()
+
+        def now(con):   # since the backup: its copy deleted at the target, another sent, a prune asked for, all new
+            con.execute("UPDATE offsite_copies SET state='deleted', gone=2")
+            con.execute(add_copy, ("a" * 64, later, "c" * 64))
+            con.execute("INSERT INTO offsite_runs(kind, origin, state, created_by, created_name, created) "
+                        "VALUES('prune', 'manual', 'failed', ?, 'ada', 2)", (self.uids["ada"],))
+            for k in sealed:
+                con.execute("UPDATE meta SET v=? WHERE k=?", (crypto.enc(f"today's {k}"), k))
+            con.execute("UPDATE meta SET v=? WHERE k='offsite.uid'", ("today's uid",))
+        try:
+            path = backup.create(os.path.join(TMP, "backups-156"))
+            said, con = self.restore_into(os.path.join(TMP, "restored-156"), path, today=True, change=now)
+            self.assertEqual(copies(con), [("a" * 64, first, "deleted"), ("a" * 64, later, "present")])
+            self.assertEqual(runs(con), [("upload", "schedule", "done", "scheduled backup"), ("prune", "manual", "failed", "ada")])
+            self.assertEqual(con.execute("SELECT created_by FROM offsite_runs WHERE kind='prune'").fetchone()[0], self.uids["ada"])
+            self.assertEqual(meta(con), {**{k: f"today's {k}" for k in sealed}, "offsite.uid": "today's uid"})
+            self.assertEqual(con.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+            said, con = self.restore_into(os.path.join(TMP, "restored-156-none"), path)   # disaster recovery
+            self.assertEqual(copies(con), [("a" * 64, first, "present")])
+            self.assertEqual(runs(con), [("upload", "schedule", "done", "scheduled backup")])
+            got = meta(con)
+            for k in ("offsite.secret", "offsite.keys", "offsite.hostkey"):
+                self.assertEqual(got[k], f"backup's {k}", k)
+            for name in ("the off-site storage's sign-in", "the older keys off-site copies need", "the off-site SFTP server's key"):
+                self.assertIn(name, said)
+            for value in ["backup's uid", "uid"] + [f"backup's {k}" for k in sealed]:
+                self.assertNotIn(value, said)
+        finally:
+            db = dbm.connect()
+            try:
+                db.execute("DELETE FROM offsite_copies")
+                db.execute("DELETE FROM offsite_runs")
+                db.execute("DELETE FROM meta WHERE k LIKE 'offsite.%'")
+            finally:
+                db.close()
+
     def test_23_a_restore_into_a_folder_it_cant_write(self):   # #1104
         """A data folder this user can't write (its app.lock too): a plain message, not a traceback, and nothing changed."""
         if os.geteuid() == 0:

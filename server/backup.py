@@ -915,10 +915,16 @@ ACCESS_META = ("require_2fa", "setup_code",   # the install's two-factor rule; f
 # install (settings.INSTALL_ROWS: General's, the sync defaults, any install setting the registry gets later, whatever
 # its key) and the backup schedule and how many it keeps (backup_jobs.schedule, kept in meta). Disaster recovery (no
 # database of this install's to keep them from) takes the backup's, and the restore names them (_install_settings).
+# (#156) So are off-site copies' (offsite.py): today's target (its settings, above), its sign-in, the recovery phrase, the
+# older keys copies still need, the SFTP server's pinned key and this install's id, and today's OFFSITE_TABLES: they
+# describe the target as it is now. Kept, an older backup never takes the server back to an older phrase than the one
+# the key envelope at the target is under, nor forgets a key a copy there needs.
 INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
                 "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
-                "outside.proxy_password_env")   # (#1553) the proxy the environment's password was first sent to
+                "outside.proxy_password_env",   # (#1553) the proxy the environment's password was first sent to
+                "offsite.secret", "offsite.recovery", "offsite.keys", "offsite.hostkey", "offsite.uid")   # (#156)
+OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
 
 
@@ -1077,6 +1083,10 @@ def _keep_access(con, now_tables):
     for k in ACCESS_META + INSTALL_META + ((RETIRED,) if con.execute("SELECT 1 FROM now.meta WHERE k=?", (RETIRED,)).fetchone() else ()):
         con.execute("DELETE FROM main.meta WHERE k=?", (k,))
         con.execute("INSERT INTO main.meta(k, v) SELECT k, v FROM now.meta WHERE k=?", (k,))
+    for t in OFFSITE_TABLES:   # (#156) today's: what was sent to the target, and asked of it (users merged above)
+        con.execute(f'DELETE FROM main."{t}"')
+        if t in now_tables:
+            _copy(con, t)
     # (#1522) today's activity entries since the backup's last one: who changed access since and when (the access they
     # left is kept), and what was seen. An account's and the same profiles' only; the actor's account where it's one of
     # today's (main's accounts are, by now), else none: the entry keeps the name
@@ -1101,14 +1111,19 @@ def _keep_access(con, now_tables):
 def _install_settings(con):
     """(#1005) The install settings the database being restored (main) has saved, by their names on the Settings page
     (a key no longer in the registry by its key), and its backup schedule where it has one: what disaster recovery
-    takes from the backup."""
+    takes from the backup. (#156) With them off-site copies' sign-in, older keys and SFTP server's key, by name (never
+    a value); never its id (and its id and recovery phrase: _ready)."""
     from . import backup_jobs, settings
     out = [settings.SETTINGS[k].label if k in settings.SETTINGS else k
            for (k,) in con.execute(f"SELECT key FROM main.settings WHERE {settings.INSTALL_ROWS} ORDER BY id")]
     meta = dict(con.execute(f"SELECT k, v FROM main.meta WHERE k IN ({', '.join('?' * len(INSTALL_META))})", INSTALL_META))
     if meta.get("outside.proxy_password"):
         out.append("the outbound proxy's password")
-    if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"}:
+    for k, what in (("offsite.secret", "the off-site storage's sign-in"), ("offsite.keys", "the older keys off-site copies need"),
+                    ("offsite.hostkey", "the off-site SFTP server's key")):   # (#156; its id and phrase: _ready)
+        if meta.get(k):
+            out.append(what)
+    if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"} - {k for k in meta if k.startswith("offsite.")}:
         sched, keep = meta.get("backup.schedule"), meta.get("backup.keep")
         out.append(f"the backup schedule ({sched if sched in backup_jobs.SCHEDULES else 'off'}, keeping "
                    f"{keep if keep and keep.isdigit() else backup_jobs.KEEP_DEFAULT})")
