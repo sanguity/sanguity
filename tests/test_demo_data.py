@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 from unittest import mock   # noqa: E402
 
-from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, documents, edits, export, followups, insurance, journal_photos, problems, profiles as prof, records, settings, visitprep, watch_store   # noqa: E402
+from server import accounts, atrest, config, costplan, crypto, db as dbm, demo, docrules, documents, edits, export, followups, insurance, journal_photos, problems, profiles as prof, records, settings, visitprep, watch_store   # noqa: E402
 
 GENERATOR = os.path.join(ROOT, "demo", "generate.py")
 
@@ -199,6 +199,24 @@ class DemoProfile(unittest.TestCase):
         self.assertEqual([e["doc"].get("kept") for e in docs if "Dental" in (named[t] for t in e["doc"]["tags"])],
                          ["Blue folder, top drawer"])
         self.assertEqual([e["doc"].get("from") for e in docs if e["doc"].get("note")], ["Dr. Avery Lin"])
+
+    def test_documents_have_a_rule_and_suggestions(self):   # (documents 4, #1402) the insurer's letters filed by a rule
+        served = json.loads(records.served(DB, PID))
+        (rule,) = served["docRules"]
+        rid = rule["id"]
+        self.assertEqual(served["docRules"], [{"id": rid, "label": "Example Health Plan", "on": True}])
+        ins = next(t["id"] for t in served["docTags"] if t["name"] == "Insurance")
+        docs = {e["title"]: e["doc"] for e in served["events"] if e.get("doc")}
+        for title in ("Prior authorization approved (PDF)", "Explanation of benefits, hospital stay (PDF)"):
+            self.assertEqual(docs[title]["ruled"], {"kind": rid, "from": rid, "tags": {str(ins): rid}}, title)
+        self.assertEqual(docs["Lab requisition, scanned (PDF)"]["suggest"],
+                         {"title": "Lakeside Family Medicine - Lab requisition", "from": "Dr. Sam Okafor"})
+        self.assertEqual(docs["Pharmacy receipt (PDF)"]["suggest"], {"title": "Lakeside Pharmacy - Receipt", "from": "Lakeside Pharmacy"})
+        self.assertEqual(sum(1 for d in docs.values() if d.get("ruled")), 2)
+        while docrules.step(DB):   # the background run over the demo, as the live demo's OCR thread has it: no change
+            pass
+        again = json.loads(records.served(DB, PID))
+        self.assertEqual({e["title"]: e["doc"] for e in again["events"] if e.get("doc")}, docs)
 
     def test_documents_are_linked(self):   # (documents 3b, #1766) a summary to its follow-up visit, an EOB to its bill
         listed = {d["doc"]: d for d in documents.listing(DB, PID)["docs"]}

@@ -791,15 +791,19 @@ OWN = {
     # (documents 4, #1402) a document rule: the insurer's letters filed by it (their rows' "ruled" below)
     "docRules": [{"match": "phrase", "field": "either", "words": INSURER, "tags": ["Insurance"], "kind": "insurance", "from": INSURER,
                   "on": True}],
+    # (documents 4, #1402) the insurer's letters filed by a rule; the two in the Inbox with suggestions from their text
     "docCatalog": [
-        {"key": DEMO_DOC + "prior-auth", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True},
-        {"key": DEMO_DOC + "eob-stay", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True},
+        {"key": DEMO_DOC + "prior-auth", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True,
+         "ruled": {"kind": [1, "insurance"], "from": [1, INSURER], "tags": [["Insurance", 1]]}},
+        {"key": DEMO_DOC + "eob-stay", "kind": "insurance", "from": INSURER, "tags": ["Insurance"], "filed": True,
+         "ruled": {"kind": [1, "insurance"], "from": [1, INSURER], "tags": [["Insurance", 1]]}},
         {"key": DEMO_DOC + "discharge", "kind": "report", "tags": ["Hospital stay"], "filed": True},
         {"key": DEMO_DOC + "treatment-summary", "kind": "report", "from": ONC,
          "note": "Copy taken to the first follow-up visit.\nThe original is with the end of treatment letter.", "filed": True},
         {"key": DEMO_DOC + "dental", "kind": "letter", "tags": ["Dental"], "kept": "Blue folder, top drawer", "filed": True},
-        {"key": DEMO_DOC + "requisition", "filed": False},
-        {"key": DEMO_DOC + "pharmacy-receipt", "filed": False}],
+        {"key": DEMO_DOC + "requisition", "filed": False, "suggest": {"title": f"{CLINIC} - Lab requisition", "from": PCP}},
+        {"key": DEMO_DOC + "pharmacy-receipt", "filed": False,
+         "suggest": {"title": "Lakeside Pharmacy - Receipt", "from": "Lakeside Pharmacy"}}],
 }
 # (visit-prep 8, #1668) the visit prep: the next visit's, shared, with two questions, a note, the journal's rash and the
 # newest Hemoglobin result that was out of range; and the past Office visit's, done, matched to the visit, one question
