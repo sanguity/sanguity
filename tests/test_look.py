@@ -25,7 +25,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, atrest, config, connections, crypto, db as dbm, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings   # noqa: E402
+from server import accounts, atrest, config, connections, crossmatch, crypto, db as dbm, edits, export, jobs, look, lookmarks, main, oop, profiles, records, security, settings   # noqa: E402
 from tests.whole_records import whole   # noqa: E402  records with every record's details (#217)
 import logging   # noqa: E402
 
@@ -455,6 +455,125 @@ class Marks(Profiles):
         with self.assertRaisesRegex(ValueError, "answer 1 can't be loaded"):
             lookmarks.check_export({"corrections": {"look": ["not an object"]}})
         self.assertEqual(lookmarks.KEY_MAX, export.KEY_MAX)
+
+    # ---------------------------------------------------------------- an answered date stays gone (look.py)
+
+    AHEAD = f"{date.today().year + 2}-03-04"   # (a fixed year would stop being after today)
+
+    def glucose(self, n, name="Lab CSV", start=0):
+        """An import of n Glucose results on AHEAD's day (from the start-th), with its lab day."""
+        pts = [[f"{self.AHEAD}T08:{k:02d}:00", 90 + k, None, None, "", str(90 + k)] for k in range(start, start + n)]
+        return self.store({"events": [{"id": 1, "t": f"{self.AHEAD}T08:00:00", "k": "lab", "title": "Lab draw", "key": f"lab:{self.AHEAD}"}],
+                           "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "Chem", "key": "glu", "n": n, "pts": pts}], "costs": []}, name)
+
+    def say(self, ref, kind="date_ok"):
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                return look.say(db, self.pid, self.who, kind, ref)
+        finally:
+            db.close()
+
+    def dates_now(self):
+        return self.listing()[0]["dates"]
+
+    def test_dates_leaves_out_what_was_answered(self):
+        self.dated()
+        data, today = self.data(), date(2026, 12, 12)
+        e = next(e for e in data["events"] if str(e.get("t")).startswith("0001-01-01"))
+        glu = next(s for s in data["labs"] if s["name"] == "Glucose")
+        said = frozenset({look.ref("date", edits.key_of(e)), *(look.ref("date-pt", crossmatch.point_key(glu, p)) for p in glu["pts"][:2])})
+        before, got = look.dates(data, "1980-01-01", today), look.dates(data, "1980-01-01", today, said)
+        self.assertNotIn("0001-01-01", [x["t"] for x in got])
+        lab = lambda xs: [(x["ref"], x["n"]) for x in xs if x["kind"] == "lab"]   # noqa: E731
+        self.assertEqual(lab(got), [(lab(before)[0][0], 10)], "the day's own ref, two of its twelve left out")
+        self.assertEqual(len(got), len(before) - 1)
+        self.assertEqual(look.dates(data, "1980-01-01", today, frozenset()), before)
+        # what points gives: the day's point keys, not those answered, once each
+        imp = next(x for x in before if x["kind"] == "lab")["imp"]["id"]
+        keys = look.points(data, imp, "2028-03-04")
+        self.assertEqual(keys, [crossmatch.point_key(glu, p) for p in glu["pts"]])
+        self.assertEqual(look.points(data, imp, "2028-03-04", said), keys[2:])
+        self.assertEqual(look.points(data, imp, "2028-03-05"), [])
+
+    def test_the_date_is_right_keeps_an_event_gone(self):
+        visits = {"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}
+        iid = self.store(visits, "Visits file")
+        (x,) = self.dates_now()
+        mid, n, title = self.say(x["ref"])
+        self.assertEqual((n, title), (1, "Fictional visit"))
+        got = self.listing()[0]
+        self.assertEqual((got["dates"], got["counts"]["dates"]), ([], 0))
+        self.assertEqual(got["said"]["n"], 1)
+        self.assertEqual({k: got["said"]["items"][0][k] for k in ("id", "kind", "of", "title", "t", "why", "label", "n", "by")},
+                         {"id": mid, "kind": "date_ok", "of": "event", "title": "Fictional visit", "t": "0001-01-01", "why": "too_early",
+                          "label": "Visits file", "n": 1, "by": "robin"})
+        self.store(visits, "Visits file again")   # imported again: still answered
+        self.assertEqual(self.dates_now(), [])
+        r = self.robin.post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.store(visits, "Visits file, a third time")   # undone, then imported again: still answered
+        self.assertEqual(self.dates_now(), [])
+        self.assertEqual(self.listing()[0]["said"]["n"], 1, "an import's Undo leaves the answer")
+
+    def test_a_day_of_results_answered_comes_back_only_for_a_new_result(self):
+        first = self.glucose(3)
+        (x,) = self.dates_now()
+        self.assertEqual((x["n"], x["imp"]["id"]), (3, first))
+        mid, n, title = self.say(x["ref"])
+        self.assertEqual((n, title), (3, "Lab results"))
+        self.assertEqual(self.dates_now(), [])
+        self.glucose(3, "Lab CSV again")   # imported again: its three answered too
+        self.assertEqual(self.dates_now(), [])
+        more = self.glucose(4, "Lab CSV with one more")   # the three and a fourth: the fourth alone is asked about
+        self.assertEqual([(x["imp"]["id"], x["n"]) for x in self.dates_now()], [(more, 1)])
+        db = dbm.connect()
+        try:
+            with dbm.transaction(db):
+                self.assertEqual(lookmarks.remove(db, self.pid, mid)["n"], 3)
+        finally:
+            db.close()
+        self.assertEqual({x["imp"]["id"]: x["n"] for x in self.dates_now()}.get(more), 4, "asked again: the whole day")
+
+    def test_an_answer_reads_the_kept_records(self):
+        self.dated()
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        records.page(db, self.pid)   # the records page read once: kept
+        rev = db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0]
+        before = self.part()
+        never = AssertionError("the records put together again")
+        # weakened: spies, an answer, its listing and its Undo work from the records kept, never putting them together
+        with mock.patch.object(records, "assemble", side_effect=never), mock.patch.object(records, "_assemble", side_effect=never):
+            mid, n, _ = self.say(next(x["ref"] for x in before["dates"] if x["kind"] == "lab"))
+            got = self.part()
+            self.listing()
+            with dbm.transaction(db):
+                self.assertEqual(lookmarks.remove(db, self.pid, mid)["n"], n)
+            after = self.part()
+        self.assertEqual(db.execute("SELECT records_rev FROM profiles WHERE id=?", (self.pid,)).fetchone()[0], rev, "an answer isn't a change to the records")
+        self.assertEqual((got["rev"], after["rev"]), (before["rev"], before["rev"]))
+        self.assertEqual((len(before["said"]), len(got["said"]), len(after["said"])), (0, 1, 0))
+        self.assertEqual(len(got["dates"]), len(before["dates"]) - 1)
+        self.assertEqual(after["dates"], before["dates"])
+
+    def test_say_refuses(self):
+        self.store({"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}, "Visits file")
+        self.glucose(3)
+        refs = {x["kind"]: x["ref"] for x in self.dates_now()}
+        with self.assertRaises(look.Gone):
+            self.say("0" * 32)
+        with self.assertRaises(look.Gone):
+            self.say(refs["visit"], kind="not_same_visit")   # (needs-a-look 3 lists those)
+        # weakened: only the cap is lowered (to 2, not 2,000, to need three results, not two thousand); the answer runs as is
+        with mock.patch.object(lookmarks, "MOST", 2), self.assertRaises(look.TooMany):
+            self.say(refs["lab"])
+        self.assertEqual(self.part()["said"], [], "nothing written")
+        self.say(refs["visit"])
+        with self.assertRaises(look.Gone):
+            self.say(refs["visit"])   # answered already
+        self.assertEqual((look.GONE, look.TOO_MANY), ("That isn't waiting for you any more. Reload the page.",
+                                                       "That day has more than 2,000 results, too many to answer at once."))
 
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)
