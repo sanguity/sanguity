@@ -110,7 +110,8 @@ const SG_PAGES = {
     {id: "doctags", title: "Document tags", icon: "tags", part: "Dashboard and labs", who: "profile", has: ["doctags"], words: "documents tag tags label colour color rename delete insurance dental"},
     // (#1402, documents 4) the profile's rules for filing its documents (doc-rules.js)
     {id: "docrules", title: "Document rules", icon: "list-filter", part: "Dashboard and labs", who: "profile", has: ["docrules"],
-     words: "documents rule rules filing file automatic when text file name words phrase any all add tags kind from look in has apply existing move up down edit new delete on off"},
+     words: "documents rule rules filing file automatic when text file name words phrase any all add tags set kind from look in has apply existing move up down edit new delete on off",
+     finds: [["Set From", "docrules", "document rule who sender"]]},   // (its form's field: "from" is a little word the palette passes over, so "set from" is "set", whose own title Settings' is, #524)
     {id: "people", title: "People", icon: "users", part: "Sharing", place: "sharing", has: ["people"],
      words: "share who has access invite account owner editor viewer role leave profile",
      finds: [["Who has access", "people", "members remove person someone make change role editor viewer owner ownership transfer add give share with stop sharing"],
