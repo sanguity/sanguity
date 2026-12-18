@@ -4429,6 +4429,125 @@ def prep_export_check(browser, base, cookies, check):
     return errs
 
 
+def presets_problem_list_check(browser, base, cookies, check):
+    """(#1831, start from a condition 1) Settings → Dashboard → Start from a condition, as the owner whose cookies are
+    given, on profile 1, with the issue's four problems typed in (fictional): one line above Choose conditions… says how
+    many are ticked, in place of a sentence and a button for each; opened by the keyboard, the picker's first group is
+    "From the problem list", vitamin D deficiency and anemia ticked there, each with the problem it came from, never
+    thrombocytopenia's ITP or the leukemia in remission's "during treatment"; ticked in their own groups too, the chips
+    and the preview drawn as it opens; one press of Fill these in fills them in, nothing before it, and Discard puts it
+    back; a copy unticked by the keyboard unticks the other, focus kept; the search counts each condition once; axe at
+    1400, 412 and 375 px, light and dark, fitting the phones, each row 44 px there. The import undone in finally.
+    Returns script errors."""
+    P = ["Vitamin D deficiency, unspecified 1831 (fictional)", "Anemia, unspecified 1831 (fictional)",
+         "Thrombocytopenia, unspecified 1831 (fictional)", "Acute lymphoblastic leukemia, in remission 1831 (fictional)"]
+    errs, made = [], {"imp": None}
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    js = pg.evaluate
+    with open(os.path.join(ROOT, "condition-presets.json"), encoding="utf-8") as f:
+        N = len(json.load(f)["conditions"])
+    try:
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        post = """([path, body]) => fetch(path, {method: 'POST', headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+            body: JSON.stringify(body)}).then(r => r.json())"""
+        made["imp"] = js(post, ["api/profiles/1/manual", {"save": True, "items": [{"kind": "problem", "name": n} for n in P]}]).get("import_id")
+        pg.goto(base + "/sharing.html?profile=1#sec-overview")
+        pg.wait_for_selector("#preOffer", timeout=10000)
+        pg.wait_for_load_state("networkidle")
+        sug = js("p => fetch('api/' + p, {cache: 'no-store'}).then(r => r.json())", "profiles/1/condition-presets")["suggest"]
+        ours = [s for s in sug if "1831" in s["problem"]]
+        line = [js("document.getElementById('preOffer').textContent"), js("n => presetOfferLine(n)", len(sug)),
+                js("document.getElementById('preOpen').getAttribute('aria-describedby')"),
+                js("document.querySelectorAll('#presets .pre-suggest > *').length"), js("document.querySelectorAll('#presets .pre-offer button').length")]
+        check("Start from a condition (#1831): the issue's four problems give vitamin D deficiency and anemia, not thrombocytopenia's ITP "
+              "or the leukemia in remission's “during treatment”",
+              ours == [{"id": "vitamin-d-deficiency", "problem": P[0]}, {"id": "anemia", "problem": P[1]}]
+              and not [s for s in sug if s["id"] in ("immune-thrombocytopenia", "cancer-treatment")], sug)
+        check("…one line above Choose conditions… says how many are ticked, the button described by it, no sentence or button for each",
+              line[0] == line[1] and line[0].endswith(" from the problem list in these records are ticked to start with.")
+              and line[2:] == ["preOffer", 1, 0], line)
+        check("…nothing is applied by itself: the picker closed, the section unchanged",
+              js("document.getElementById('prePanel').hidden && !document.querySelector('#sec-overview[data-dirty]')"))
+        # opened by the keyboard
+        pg.focus("#preOpen")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector("#prePanel:not([hidden])", timeout=5000)
+        name = lambda i: js("i => document.querySelector(`#preList fieldset[data-system] label[data-id=\"${i}\"] > span:first-of-type`).textContent", i)   # noqa: E731
+        names = [name(s["id"]) for s in sug]
+        group = js("""[document.querySelector('#preList > fieldset:first-child')?.id, document.querySelector('#preProblems > legend')?.textContent,
+          [...document.querySelectorAll('#preProblems label[data-id]')].map(l => [l.dataset.id, l.querySelector('input').checked, l.textContent])]""")
+        check("…opened by the keyboard, focus on Find a condition, the list's first group is “From the problem list”, each ticked, with the problem it came from",
+              js("document.activeElement.id") == "preFind" and group[:2] == ["preProblems", "From the problem list"]
+              and group[2] == [[s["id"], True, f"{n}, Listed as “{s['problem']}”"] for s, n in zip(sug, names)]
+              and [r[2] for r in group[2] if "1831" in r[2]] == [f"Vitamin D deficiency, Listed as “{P[0]}”", f"Anemia, Listed as “{P[1]}”"], group)
+        picked = [sorted(js("[...new Set([...document.querySelectorAll('#preList input:checked')].map(i => i.value))]")),
+                  js("[...document.querySelectorAll('#preChosen button')].map(b => b.getAttribute('aria-label'))"),
+                  js("!document.getElementById('preOut').hidden"), js("[...document.querySelectorAll('#preOut .pre-src strong')].map(s => s.textContent)")]
+        check("…ticked in their own groups too, chosen as chips, and the preview drawn as the picker opens",
+              picked == [sorted(s["id"] for s in sug), ["Remove " + n for n in names], True, names], picked)
+        serious, _ = axe_check(pg, "Start from a condition, the problem list's group")
+        check("…axe finds nothing serious there", not serious, serious)
+        # one press fills them in
+        pg.click("#prePanel input[value='replace']")
+        pg.click("#preFill")
+        filled = [js("document.querySelector('#preOut .msg').textContent"), js("!!document.querySelector('#sec-overview[data-dirty]')")]
+        pg.click("#setBar button:text-is('Discard')")
+        check("…one press of Fill these in fills them in, not saved, and Discard puts it back",
+              filled[0].startswith("Filled in: Key labs") and filled[1] and not js("document.querySelector('#sec-overview[data-dirty]')"), filled)
+        # unticked there by the keyboard (the section drawn again by Discard: ticked to start with again)
+        pg.click("#preOpen")
+        pg.focus("#preProblems input[value=anemia]")
+        pg.keyboard.press("Space")
+        off = [js("[...document.querySelectorAll('#preList input[value=anemia]')].map(i => i.checked)"),
+               js("!!document.querySelector('#preChosen button[aria-label=\"Remove Anemia\"]')"),
+               js("document.activeElement.matches('#preProblems input[value=anemia]')")]
+        pg.keyboard.press("Space")
+        on = js("[...document.querySelectorAll('#preList input[value=anemia]')].map(i => i.checked)")
+        check("…unticked in the group by the keyboard, its copy below unticks too, its chip goes, focus stays on the box; ticked again, both",
+              off == [[False, False], False, True] and on == [True, True], [off, on])
+        # the search counts each condition once
+        pg.fill("#preFind", "anemia")
+        pg.wait_for_timeout(100)
+        n = js("new Set([...document.querySelectorAll('#preList label[data-id]')].filter(l => !l.hidden).map(l => l.dataset.id)).size")
+        found = [js("!document.querySelector('#preProblems label[data-id=anemia]').hidden"),
+                 js("document.querySelector('#preProblems label[data-id=\"vitamin-d-deficiency\"]').hidden"), js("document.getElementById('preCount').textContent")]
+        pg.fill("#preFind", "")
+        pg.wait_for_timeout(100)
+        check("…the search finds it in the group too, and counts each condition once", found == [True, True, f"{n} of {N} match"] and n >= 1, found)
+        # widths and themes
+        fits, axes, short = [], [], []
+        for w in (1400, 412, 375):
+            pg.set_viewport_size({"width": w, "height": 800 if w == 375 else 900})
+            for theme in ("light", "dark"):
+                pg.emulate_media(color_scheme=theme)
+                pg.wait_for_timeout(150)
+                axes += axe_check(pg, f"Start from a condition's problem list {w} {theme}")[0]
+                if w < 1400:
+                    fits += phone_fits(pg, f"presets 1831 {w} {theme}")
+                if w == 375:
+                    short += js("""[...document.querySelectorAll('#preList label.check')].filter(l => l.checkVisibility())
+                      .map(l => [l.dataset.id, Math.round(l.getBoundingClientRect().height)]).filter(([, h]) => h < 44)""")
+                if os.environ.get("SANGUITY_SHOTS"):
+                    shot_of(pg.locator("#presets"), os.path.join(os.environ["SANGUITY_SHOTS"], f"1831-picker-{w}-{theme}.png"))
+        pg.emulate_media(color_scheme=None)
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("…at 1400, 412 and 375 px, light and dark, axe finds nothing serious", not axes, axes[:6])
+        check("…it fits 412 and 375 px", not fits, fits[:6])
+        check("…and each row of the picker is 44 px tall on a phone", not short, short[:10])
+    finally:
+        try:
+            if made["imp"]:
+                js(f"fetch('api/profiles/1/imports/{made['imp']}/undo', {{method: 'POST', headers: {{'X-Sanguity': '1'}}}}).then(r => r.status)")
+        except Exception:
+            pass
+        ctx.close()
+    return errs
+
+
 def overview_period_to_labs_check(browser, base, cookies, check):
     """The Overview's period carried to Labs (#1681), as an owner whose sign-in cookies are given, on profile 1: with
     the Overview at 2 years (its own period, #1316), a Key labs row and the featured trend's "Open <lab> on Labs" each
@@ -37669,8 +37788,11 @@ def main():
             settle(300)
             check("…the Overview follows the new order", [t for t, _ in js(tiles)[:3]] == p2[:3], js(tiles)[:3])
 
-            # ---- Start from a condition (#186): Settings → Dashboard offers the condition the problem list names (the demo's
-            # lymphoma; not its resolved anemia), finds another by a synonym, and previews both: each list's guideline,
+            errs1831 = presets_problem_list_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)   # (#1831, start from a condition 1)
+            check("…and no script fails in presets_problem_list_check (#1831)", not errs1831, errs1831)
+            # ---- Start from a condition (#186): Settings → Dashboard offers the condition the problem list names (none from   # owner OK 2026-12-18
+            # the demo's: its lymphoma is in remission and its anemia resolved, #1831; Cancer, during treatment ticked by
+            # hand), finds another by a synonym, and previews both: each list's guideline,
             # the tiles interleaved most important first, the labs with no results here named without suggesting a test.
             # Filled in, the Overview section is changed but not saved, and Discard changes puts it back; filled in again
             # with a Labs view and the visit summary's ticks, each section saved, the Overview shows the preset's tiles,
@@ -37686,18 +37808,19 @@ def main():
                 page.goto(base + "/sharing.html?profile=1#sec-overview")
                 if same:
                     page.reload()
-                page.wait_for_selector("#presets .pre-offer button", timeout=10000)
+                page.wait_for_selector("#preOpen", timeout=10000)   # owner OK 2026-12-18
                 page.wait_for_load_state("networkidle")
                 settle(200)
             with open(os.path.join(ROOT, "condition-presets.json"), encoding="utf-8") as f:
                 n_presets = len(json.load(f)["conditions"])   # the fuller list (#187)
             presets_open()
-            offer = page.inner_text("#presets .pre-suggest")
-            check("presets (#186): the problem list's condition is offered, never applied by itself",
-                  "Hodgkin lymphoma, in remission" in offer and "Cancer, during treatment" in offer and "Anemia" not in offer
+            offer = page.inner_text("#presets .pre-suggest")   # owner OK 2026-12-18
+            check("presets (#186, #1831): the demo's problem list offers nothing (its lymphoma is in remission, not during treatment; its anemia resolved), and nothing is applied by itself",
+                  offer == "" and not js("document.getElementById('preProblems')")
                   and js("document.getElementById('prePanel').hidden && !document.querySelector('#sec-overview[data-dirty]')"), offer)
-            page.click("#presets .pre-offer button")
-            check("…choosing it opens the picker with it ticked, grouped by body system",
+            page.click("#preOpen")   # owner OK 2026-12-18
+            page.check("label[data-id='cancer-treatment'] input")
+            check("…Choose conditions… opens the picker grouped by body system, Cancer, during treatment ticked there",   # owner OK 2026-12-18
                   js("document.querySelector('label[data-id=cancer-treatment] input').checked") and js("[...document.querySelectorAll('#preList legend')].map(l => l.textContent)")[:2]
                   == ["Diabetes, thyroid, hormones and metabolism", "Heart and blood vessels"], js("[...document.querySelectorAll('#preList legend')].map(l => l.textContent)"))
             page.fill("#preFind", "CKD")
