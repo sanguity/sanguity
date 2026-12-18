@@ -69,6 +69,11 @@
   restore --rollback ARCHIVE [--yes]     put back the backup a one-click update made just before it, as it was
                                          (today's data moved aside, everyone signed out): only that backup, while its
                                          update is under way (#1598)
+  update --end [--yes]                   end a one-click update that never finished (one the updater's runner took
+                                         and left, holding every change): marked failed, the freeze lifted (in the
+                                         running app within seconds), its files cleared from the updater's folder,
+                                         after a typed yes; never while the updater showed a sign of work on it in
+                                         the last 15 minutes (#1598)
 """
 import json, os, sys, zipfile
 
@@ -547,6 +552,47 @@ def _as_data_owner():
           file=sys.stderr, flush=True)
 
 
+def _update_end(db, yes):
+    """(#1598, review I3) An update that never finished, ended by hand: what it is and what ending it does, a typed yes,
+    then updater.end_by_hand. Refused (sys.exit with why) while the updater shows a sign of work on it."""
+    from . import updater
+    from datetime import datetime
+    try:
+        r = updater.to_end(db)
+    except updater.Refused as e:
+        sys.exit(str(e))
+    if r is None:
+        lifted = updater.frozen() is not None or dbm.meta_get(db, updater.META) is not None
+        if lifted:
+            updater.thaw(db)
+        print("There's no update under way." + (" A freeze no update held was lifted: the app takes changes again (a "
+                                                  "running app within seconds)." if lifted else ""))
+        return
+    when = datetime.fromtimestamp(r["created"]).strftime("%Y-%m-%d %H:%M")
+    print(f"The update from {r['from_version']} to {r['to_version']}, asked for by {r['created_name']} at {when}, is "
+          f"{r['state'].replace('_', ' ')}, and the updater has shown no sign of work on it for 15 minutes or more. Ending it "
+          "by hand marks it failed, lifts the freeze, tells the updater to stand down and clears the update's files from "
+          "its folder. If the update went ahead in part, Sanguity may be half updated: check the version it runs and its "
+          "records afterwards.")
+    if not yes and (not sys.stdin.isatty() or input("Type yes to end it: ").strip().lower() != "yes"):
+        sys.exit("Nothing changed. (Add --yes to end it without being asked.)")
+    try:
+        got = updater.end_by_hand(db)
+    except updater.Refused as e:
+        sys.exit(str(e))
+    if got is None:
+        print("There's no update under way: it ended meanwhile.")
+        return
+    r, cleared, told = got
+    backup = (f"the backup made just before it is {r['backup']} (restore it without --rollback to go back, keeping "
+              "today's accounts and access)" if r["backup"] else "no backup was made before it")
+    gone = f"Cleared from the updater's folder: {', '.join(cleared)}. " if cleared else ""
+    print(f"Ended the update from {r['from_version']} to {r['to_version']} as failed, by hand. The freeze is lifted: the "
+          f"app takes changes again (a running app within seconds). {gone}"
+          f"{'cancel.json tells the updater to stand down. ' if told else ''}Check the version Sanguity runs "
+          f"(Settings → Install → About) and its records; {backup}.")
+
+
 def run(argv):
     _as_data_owner()   # before anything (#1538)
     atrest.keep_private(walk=False)   # what a command makes is the app's user's alone, as the app's is (#935)
@@ -724,6 +770,8 @@ def _command(db, argv):
                                                          "from": was, "to": f"the {what} at its next use"},
                          actor=activity.COMMAND_LINE)
             print(f"{name}: no longer bound to {was}. It goes to the {what} at its next use, in the running app too.")
+    elif cmd == "update" and "--end" in args and set(args) <= {"--end", "--yes"}:   # (#1598) the way out of a stuck update
+        _update_end(db, "--yes" in args)
     elif cmd == "demo" and args == ["reset"]:   # (#1176) the nightly reset by hand; never on a normal install
         if not config.DEMO:
             sys.exit(demo.RESET_ONLY_SAID)

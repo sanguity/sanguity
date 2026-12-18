@@ -1606,6 +1606,162 @@ class Pauses(unittest.TestCase):
         self.assertIn('updater.hold("an import")', inspect.getsource(jobs._work))
 
 
+# ---------------------------------------------------------------- the way out by hand: server.manage update --end
+
+ENDED_BY_HAND = "Ended by hand from the command line."
+NAME = "sanguity-backup-20261218-031500.tar.gz"
+
+
+class EndByHand(unittest.TestCase):
+    """(Review I3, the lead's ruling) A run the runner took and never finished holds the freeze through restarts and
+    restores: `python -m server.manage update --end` ends it as failed, lifts the freeze and clears what it left in
+    the mailbox, after a typed yes; never while the runner shows a sign of work; one activity entry."""
+    def setUp(self):
+        reset()
+        self.addCleanup(reset)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+        self.T = dbm.now()
+
+    def stuck(self, state="applying", quiet=3600):
+        """Row R left in state, the freeze on, the runner's last sign quiet seconds ago: it took backup.json then,
+        wrote its status, and went silent. The updater itself answers (a fresh heartbeat: no sign of the runner)."""
+        from server import updater
+        at = self.T - quiet
+        row(self.db, state, created=at - 600, backup=NAME)
+        updater.freeze(self.db, R, "9.0.1", now=at)
+        handed = {"protocol": 1, "id": R, "name": NAME, "schema": len(dbm.SCHEMA), "ok": True, "at": at}
+        put("request.json", {"protocol": 1, "id": R, "to": "9.0.1", "digest": A, "updater_digest": U, "at": at - 600})
+        if state in ("applying", "rolling_back"):
+            put("taken.json", handed)
+            put("started.json", {"protocol": 1, "id": R, "version": "9.0.1", "schema": len(dbm.SCHEMA), "at": at})
+            status(R, state, at=at, stage="Starting the new version")
+        elif state == "backing_up":
+            put("backup.json", handed)
+            status(R, "ready_for_backup", at=at)
+        heartbeat()
+
+    def end(self, *flags, typed=None):
+        """server.manage update --end with flags; typed: the answer at its prompt (on a terminal), else none."""
+        from server import manage
+        out = io.StringIO()
+        # weakened: a terminal answering the prompt, which a test can't be
+        with contextlib.redirect_stdout(out), mock.patch.object(sys.stdin, "isatty", return_value=typed is not None), \
+                mock.patch("builtins.input", return_value=typed or ""):
+            manage.run(["update", "--end", *flags])
+        return out.getvalue()
+
+    def refused(self, *flags, typed=None):
+        with self.assertRaises(SystemExit) as stop:
+            self.end(*flags, typed=typed)
+        return str(stop.exception.code)
+
+    def entries(self):
+        return self.db.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
+
+    def unchanged(self, state="applying"):
+        from server import updater
+        self.assertEqual(self.db.execute("SELECT state FROM update_runs WHERE run=?", (R,)).fetchone()[0], state)
+        self.assertEqual(updater.frozen()["run"], R)
+        self.assertIsNotNone(dbm.meta_get(self.db, "update.freeze"))
+        self.assertFalse(os.path.exists(box("cancel.json")))
+
+    def test_ends_a_run_stuck_applying(self):
+        from server import updater
+        db = self.db
+        self.stuck()
+        before = self.entries()
+        said = self.end("--yes")
+        r = db.execute("SELECT state, message, finished FROM update_runs WHERE run=?", (R,)).fetchone()
+        self.assertEqual(tuple(r[:2]), ("failed", ENDED_BY_HAND))
+        self.assertIsNotNone(r[2])
+        self.assertIsNone(dbm.meta_get(db, "update.freeze"), "the freeze lifted")
+        self.assertIsNone(updater.frozen())
+        self.assertEqual(self.entries(), before + 1, "one activity entry")
+        e = last(db, "update.fail")
+        self.assertEqual((e["actor"], e["detail"]), ("command line", {"from": "9.0.0", "to": "9.0.1", "stage": "applying",
+                                                                       "why": ENDED_BY_HAND}))
+        for name in ("request.json", "taken.json", "started.json", "backup.json", "withdrawn.json"):
+            self.assertFalse(os.path.exists(box(name)), f"{name} cleared")
+        self.assertEqual(read("cancel.json")["id"], R, "the updater told to stand down")
+        self.assertEqual(read("status.json")["state"], "applying", "the updater's own files left to it")
+        self.assertTrue(os.path.exists(box("heartbeat.json")))
+        self.assertIn("Ended the update from 9.0.0 to 9.0.1 as failed", said)
+        self.assertIn(NAME, said, "it names the backup made before it")
+        # a running app (another process: its freeze in memory) lifts it at its next poll
+        updater._frozen = {"run": R, "to": "9.0.1", "at": self.T}
+        self.assertFalse(updater.step(db))
+        self.assertIsNone(updater.frozen())
+
+    def test_asks_for_a_typed_yes(self):
+        self.stuck()
+        self.assertIn("Nothing changed", self.refused())   # no terminal, no --yes
+        self.unchanged()
+        self.assertIn("Nothing changed", self.refused(typed="no"))
+        self.unchanged()
+        said = self.end(typed="yes")
+        self.assertIn("Ended the update", said)
+        self.assertEqual(self.db.execute("SELECT state FROM update_runs").fetchone()[0], "failed")
+
+    def test_refuses_while_the_runner_shows_a_sign_of_work(self):
+        self.stuck(quiet=240)   # its status 4 minutes ago
+        said = self.refused("--yes")
+        self.assertIn("4 minutes ago", said)
+        self.assertIn("status.json", said, "how to tell")
+        self.unchanged()
+        self.assertTrue(os.path.exists(box("taken.json")))
+        status(R, "applying", at=self.T - 3600)   # its status old, but the backup handed over a minute ago
+        put("taken.json", {**read("taken.json"), "at": self.T - 60})
+        self.assertIn("1 minute ago", self.refused("--yes"))
+        self.unchanged()
+
+    def test_refuses_with_the_folder_odd(self):
+        self.stuck()
+        os.chmod(box(), 0o770)
+        self.addCleanup(os.chmod, box(), 0o700)
+        said = self.refused("--yes")
+        self.assertIn("isn't as setup makes it", said)
+        self.assertIn("chmod 700", said, "how to put it right")
+        self.unchanged()
+
+    def test_leaves_one_the_updater_said_ended_to_the_app(self):
+        self.stuck()
+        status(R, "rolled_back", at=self.T - 3600, message=HEALTH)
+        said = self.refused("--yes")
+        self.assertIn("The updater says this update ended (rolled back): start the app", said)
+        self.unchanged()
+
+    def test_withdraws_a_backup_handed_over(self):
+        self.stuck(state="backing_up")
+        self.end("--yes")
+        self.assertFalse(os.path.exists(box("backup.json")), "the runner can't take it now")
+        self.assertFalse(os.path.exists(box("request.json")))
+        self.assertEqual(read("cancel.json")["id"], R)
+        self.assertEqual(self.db.execute("SELECT state FROM update_runs").fetchone()[0], "failed")
+
+    def test_nothing_under_way(self):
+        from server import updater
+        db = self.db
+        row(db, "done")
+        before = self.entries()
+        self.assertIn("There's no update under way.", self.end("--yes"))
+        self.assertEqual(self.entries(), before)
+        updater.freeze(db, R, "9.0.1")   # a freeze no open run holds
+        said = self.end("--yes")
+        self.assertIn("There's no update under way.", said)
+        self.assertIn("freeze", said)
+        self.assertIsNone(dbm.meta_get(db, "update.freeze"))
+        self.assertIsNone(updater.frozen())
+
+    def test_the_usage_says_it(self):
+        from server import manage
+        self.assertIn("update --end [--yes]", manage.__doc__)
+        for argv in (["update"], ["update", "--end", "--now"], ["update", "--stop"]):
+            with self.assertRaises(SystemExit) as stop:
+                manage.run(argv)
+            self.assertEqual(stop.exception.code, manage.__doc__, argv)
+
+
 # ---------------------------------------------------------------- restore --rollback
 
 REFUSED = ("This backup wasn't made by a one-click update that's still under way, so --rollback won't restore it: "
