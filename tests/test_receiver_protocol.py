@@ -4,13 +4,14 @@ checker asks and prints what it kept. Status and storage, every MUST case. All d
 
   python tests/test_receiver_protocol.py
 """
-import hashlib, hmac, importlib.util, json, os, re, socket, subprocess, sys, tempfile, time, unittest
+import hashlib, hmac, importlib.util, json, os, re, shlex, socket, subprocess, sys, tempfile, time, unittest
 import urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROTOCOL = os.path.join(ROOT, "tests", "protocol")
 CHECKER, VECTORS, HARNESS = (os.path.join(PROTOCOL, n) for n in ("check_receiver.py", "payloads.json", "receiver_harness.py"))
 RELEASE = "1.4.0"
+RESULT = "Result: status and storage. This receiver passes the MUST cases"   # the checker's own line on a pass
 
 TMP = tempfile.mkdtemp(prefix="sanguity-protocol-")
 os.environ["SANGUITY_KEY_FILE"] = os.path.join(TMP, "keys", "data_key")
@@ -276,6 +277,20 @@ class State(unittest.TestCase):
             self.assertEqual(self.store.db.execute(f"SELECT count(*) FROM {table}").fetchone(), (1,), table)
         self.assertEqual(self.kept()["records"], {})
 
+
+class Checker(unittest.TestCase):
+    def test_status_and_storage_every_must_case_passes(self):
+        py, h = shlex.quote(sys.executable), shlex.quote(HARNESS)
+        cmd = [sys.executable, "-I", CHECKER, "http://127.0.0.1:{port}/ingest", "--vectors", VECTORS,
+               "--start", f"{py} -I {h} --port {{port}} --db {{dir}}/db",
+               "--state-command", f"{py} -I {h} --db {{dir}}/db --dump"]
+        env = {k: v for k, v in os.environ.items() if k != "LIFE_DASHBOARD_SECRET"}   # the checker sets it each case
+        began = time.monotonic()
+        p = subprocess.run(cmd, cwd=tempfile.mkdtemp(dir=TMP), env=env, capture_output=True, text=True, timeout=600)
+        sys.stderr.write(f"{p.stdout}{p.stderr}(the checker took {time.monotonic() - began:.1f} s)\n")   # its report, in CI's log
+        self.assertEqual(p.returncode, 0, (p.stdout + p.stderr)[-6000:])
+        self.assertIn(RESULT, p.stdout)
+        self.assertNotIn(SECRET, p.stdout + p.stderr)
 
 if __name__ == "__main__":
     unittest.main()
