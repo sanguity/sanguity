@@ -604,9 +604,10 @@ class File(unittest.TestCase):
             parts = [urllib.parse.urlsplit(u) for u in e["checked"]]
             self.assertTrue(any(p.hostname == site[e["source"]] or p.hostname.endswith("." + site[e["source"]]) for p in parts),
                             (e["labs"], "a checked page on its source's own site"))
-            for p in parts:   # on allowed hosts, but not public-domain text: A.D.A.M., NCBI Bookshelf and PMC, the NCI Thesaurus
-                self.assertFalse(p.path.startswith("/ency/") or p.hostname.endswith("ncbi.nlm.nih.gov")
-                                 or p.hostname.startswith("evsexplore."), p.geturl())
+            for p in parts:   # on allowed hosts, but not public-domain text: A.D.A.M. (English, Spanish and the old nlm.nih.gov
+                # address), NCBI Bookshelf and PMC, the NCI Thesaurus (EVS Explore and the older NCIt browser)
+                self.assertFalse("/ency/" in p.path or p.hostname.endswith("ncbi.nlm.nih.gov")
+                                 or p.hostname.startswith(("evsexplore.", "ncit.")), p.geturl())
 
 
 class Coverage(unittest.TestCase):
