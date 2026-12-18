@@ -3,7 +3,7 @@
 Sanguity keeps everything in one SQLite database, `DATA_DIR/sanguity.db`, plus files in the data folder that it
 points at (documents, uploads, previews, watch summaries). The schema is built step by step from `SCHEMA` in
 [`server/db.py`](../server/db.py): each step is a numbered version (`PRAGMA user_version`), applied once at start-up,
-so an older install upgrades itself. This page describes **schema version 70**. When you add a step, update the
+so an older install upgrades itself. This page describes **schema version 71**. When you add a step, update the
 diagrams here too.
 
 Two things hold everywhere:
@@ -272,7 +272,7 @@ keyed by what it's for (an import, or the moment of a profile's dose: two lines 
 None holds a message: what's sent is made as it's sent, from the kind and the profile's name alone. **latest_seen** (schema version 60, #1259, `server/latest_seen.py`) is each person's marker on each profile they can see: the newest
 import they'd been shown when they last left Labs → Latest, and when. A lab result is new to them when its import is newer
 and they didn't type it in (`imports.created_by`). A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends.
-**news_seen** (schema version 69, NEWS, #1670, `server/whats_new.py`) is each person's marker of What's new since the last import on each profile they can see: the newest import they'd been shown when they last said Done, and when. An import is new to them when its id is greater and someone else brought it (not typed in by them, not uploaded, saved or pulled by them), it brought records, and it isn't the setup build's rebuild. Each membership starts at its profile's newest import (this step, and every share, hand-over or new profile after it), so nothing already there is new. A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends, and with the profile or the account. Not in Export everything: it is the person's, not the records'.
+**news_seen** (schema version 71, NEWS, #1670, `server/whats_new.py`) is each person's marker of What's new since the last import on each profile they can see: the newest import they'd been shown when they last said Done, and when. An import is new to them when its id is greater and someone else brought it (not typed in by them, not uploaded, saved or pulled by them), it brought records, and it isn't the setup build's rebuild. Each membership starts at its profile's newest import (this step, and every share, hand-over or new profile after it), so nothing already there is new. A restore keeps today's markers, as it keeps today's access; a marker goes when its person's access to the profile ends, and with the profile or the account. Not in Export everything: it is the person's, not the records'.
 
 ```mermaid
 erDiagram
