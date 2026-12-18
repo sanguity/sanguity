@@ -75,6 +75,15 @@ BUDGETS = {
     "share_page_px": 20_000,            # a share link's page with every section, of any date, at 1400 px (#491)
     "static_bytes": 320_000,           # www/'s stylesheets, fonts and SVG icons as nginx sends them, whatever the records
                                         # (#253; compressed as sent since Redesign 4; 320 KB for 0.2.0's features: the owner's choices)
+    # a cold load at 1.6 Mbps (#1321, ColdLoad: first contentful paint and the ready mark): an absolute target, not ten
+    # times the dev machine. Where slice 1 doesn't reach the issue's, the median measured here +10%, to the next 100 ms
+    "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
+    "cold_paint_ms": 1400,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
+                                        # Household and Help (slice 2's goal: 1,200)
+    "cold_ready_ms": 7500,              # the Overview's sanguity:ready (slice 2's goal: 4,000)
+    "signin_sent_bytes": 71_000,        # the stylesheets and scripts a page links, as nginx sends them (#1321,
+    "records_sent_bytes": 953_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
+                                        # page's; the measured +10%, to the next 1,000
 }
 RUNS = 3
 PAN_RUNS = 5   # drags of a tab (PAN_JS) after one not counted; its time is the best of their medians (#1601)
@@ -542,6 +551,29 @@ class StaticBudgets(unittest.TestCase):
         self.assertLessEqual(total, BUDGETS["static_bytes"],
                              f"static_bytes is over its budget (docs/performance.md): {total:,} > {BUDGETS['static_bytes']:,} {parts}")
 
+    def test_what_a_page_sends_first(self):
+        """(#1321) what each page's markup links, its stylesheets and scripts, as nginx sends them (sizes()'s rule:
+        gzip level 1 at 1 KB or more): all of it arrives before the page is ready, the stylesheets before it paints.
+        Sign-in's (the larger of sign-in's and setup's) and the records page's have budgets: the smallest and the largest"""
+        sent = {}
+        for page in sorted(os.listdir(os.path.join(ROOT, "www"))):
+            if not page.endswith(".html"):
+                continue
+            with open(os.path.join(ROOT, "www", page), encoding="utf-8") as f:
+                html = f.read()
+            files = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html) + re.findall(r'<script src="([^"]+)"', html)
+            total = 0
+            for path in files:
+                with open(os.path.join(ROOT, "www", re.sub(r"^(\.\./)+", "", path)), "rb") as f:   # (connect-return.html: ../, one deeper)
+                    b = f.read()
+                total += len(gzip.compress(b, 1)) if len(b) >= 1024 else len(b)
+            sent[page[:-5]] = total
+        measure("sent_bytes_by_page", sent)
+        got = {"signin_sent_bytes": measure("signin_sent_bytes", max(sent["login"], sent["setup"])),
+               "records_sent_bytes": measure("records_sent_bytes", sent["index"])}
+        self.assertEqual({k: f"{v:,} > {BUDGETS[k]:,}" for k, v in got.items() if v > BUDGETS[k]}, {},
+                         "over budget (docs/performance.md)")
+
 
 # ---------------------------------------------------------------- the page's budgets, in a headless browser
 
@@ -837,7 +869,8 @@ class ColdLoad(unittest.TestCase):
     def test_a_cold_load_of_each_page(self):
         """each page loaded cold (cold_load): its first paint and first contentful paint, the Overview's ready mark,
         its load event, and what it was sent by kind, all of it and what had arrived by its first contentful paint
-        (the run of the median first contentful paint's). Every page paints, the Overview is ready, no script fails"""
+        (the run of the median first contentful paint's). Every page paints, the Overview is ready, no script fails, and
+        each is within its budget (#1321: sign-in's and setup's first paint, every other page's, the Overview's ready)"""
         from playwright.sync_api import sync_playwright
         got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first")}, []
         with sync_playwright() as p:
@@ -857,6 +890,14 @@ class ColdLoad(unittest.TestCase):
                      "sent": "cold_sent", "first": "cold_before_paint"}[k] + "_by_page", v)
         self.assertEqual(errors, [])
         self.assertIn("overview", got["ready"])
+        over, auth = {}, ("sign-in", "setup")   # (#1321) the budgets, as PageBudgets.check holds a tab's
+        for name, values in (("cold_signin_paint_ms", {k: v for k, v in got["fcp"].items() if k in auth}),
+                             ("cold_paint_ms", {k: v for k, v in got["fcp"].items() if k not in auth}),
+                             ("cold_ready_ms", got["ready"])):
+            measure(name + "_by_page", values)
+            measure(name, max(values.values()))
+            over.update({f"{name} on {k}": f"{v:,} > {BUDGETS[name]:,}" for k, v in values.items() if v > BUDGETS[name]})
+        self.assertEqual(over, {}, "over budget (docs/performance.md)")
 
     def test_what_each_page_uses(self):
         """(report only: what's left to cut, for a later slice of #1321) how much of each stylesheet and script a page
