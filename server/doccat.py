@@ -661,7 +661,7 @@ def _links(db, pid, data, events, details, files, first, by_id):
 def settle_links(data, made=None):
     """(documents 3b) data[LINKS] popped (none: {}): each link to a record Sanguity keeps itself marked "gone" when the
     assembled records no longer hold it (a bill or plan year in data["oop"], a follow-up, a records request, a journal
-    entry, or a medication of the person's own in data["medications"]). Returns {document id: its links}. data[MADE]
+    entry, a medication of the person's own in data["medications"], or an appeal of a claim in data["appeals"]). Returns {document id: its links}. data[MADE]
     popped too; made (a dict): filled with {document id: frozenset of the rec_hashes of the links Sanguity made, the
     ones a person hid included} (what tells a hidden link the import still makes from one it no longer does)."""
     got = data.pop(MADE, None) if isinstance(data, dict) else None
@@ -673,7 +673,7 @@ def settle_links(data, made=None):
     oop = data.get("oop") if isinstance(data.get("oop"), dict) else {}
     ids = lambda xs: {x.get("id") for x in xs or [] if isinstance(x, dict)}
     held = {"bill": ids(oop.get("bills")), "plan": ids(oop.get("plans")), "followup": ids(data.get("followups")),
-            "request": ids(data.get("requests")), "journal": ids(data.get("journal")),
+            "request": ids(data.get("requests")), "journal": ids(data.get("journal")), "appeal": ids(data.get("appeals")),
             "med": {m["own"].get("id") for m in data.get("medications") or [] if isinstance(m, dict) and isinstance(m.get("own"), dict)}}
     for ls in links.values():
         for x in ls:
@@ -848,15 +848,15 @@ def zip_stream(files, now=None):
 
 # ---------------------------------------------------------------- Linked records (documents 3b)
 
-REC_TYPES = ("bill", "plan", "followup", "request", "med", "journal")   # a record Sanguity keeps itself; "appeal" is reserved
+REC_TYPES = ("bill", "plan", "followup", "request", "med", "journal", "appeal")   # a record Sanguity keeps itself (#1673: appeals of claims)
 LINKS_MOST, PROFILE_LINKS_MOST = 200, 20000   # a person's rows (linked and unlinked) a document, and a profile
 NO_REC = "There's no such record in this profile's records."
-REC_WORDS = ("A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a "
-             "journal entry.")
+REC_WORDS = ("A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own, a "
+             "journal entry or an appeal.")
 NO_LINK = "That link isn't one of this document's."
 LINKED_ALREADY = "That record is linked to this document already."
 _REC_TABLES = {"bill": "cost_bills", "plan": "cost_plans", "followup": "followups", "request": "records_requests",
-               "med": "med_entries", "journal": "journal"}
+               "med": "med_entries", "journal": "journal", "appeal": "claim_appeals"}
 _HEX32 = re.compile(r"[0-9a-f]{32}")
 
 
@@ -956,7 +956,8 @@ def link(db, pid, doc_key, ref, by, made):
     when the import no longer makes it a person's 'linked' row is written in its place (else nothing would be linked);
     a link there already, made by Sanguity or a person, is LinkConflict; else a person's 'linked' row is written (by:
     who), within LINKS_MOST and PROFILE_LINKS_MOST. Returns the record's rec_hash. Moves the records' revision. Call inside a
-    transaction; raises CatalogError, writing nothing."""
+    transaction; raises CatalogError, writing nothing. A link to an appeal makes a document of no Kind, or Other, an
+    Appeal (#1673)."""
     from . import records
     dh, h = key_hash(db, doc_key), rec_hash(db, ref)
     r = _link_row(db, pid, dh, h)
@@ -968,6 +969,10 @@ def link(db, pid, doc_key, ref, by, made):
         raise LinkConflict(LINKED_ALREADY)
     else:
         _add_link(db, pid, dh, h, doc_key, ref, "linked", by)
+    if ref.get("type") == "appeal":   # (#1673, design 5.3) a document linked to an appeal is an Appeal, unless a person set its Kind
+        r = row(db, pid, doc_key)
+        if (r["body"] if r else {}).get("kind") in (None, "other"):
+            put(db, pid, doc_key, clean({"kind": "appeal"}, (), r["body"] if r else None), by)
     records._bump(db, pid)
     return h
 

@@ -30,7 +30,7 @@ from . import edits
 DOC_URL = re.compile(r"/documents/([^/#?]+)")
 
 KINDS = {"letter": "Letter", "report": "Report", "imaging": "Imaging", "lab": "Lab report", "referral": "Referral",
-         "rx": "Prescription", "bill": "Bill or statement", "insurance": "Insurance", "form": "Form or consent",
+         "rx": "Prescription", "bill": "Bill or statement", "insurance": "Insurance", "appeal": "Appeal", "form": "Form or consent",
          "key": "Key document", "other": "Other"}
 
 # (design §5.2) the LOINC document types a source's "docType" gives a Kind by; any other type gives none

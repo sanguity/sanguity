@@ -22,7 +22,8 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, activity, appeals, atrest, calendar, db as dbm, edits, export, main, profiles as prof, records, share_links, stale   # noqa: E402
+from server import (accounts, activity, appeals, atrest, calendar, db as dbm, doccat, documents, edits, export, followups, main,   # noqa: E402
+                    profiles as prof, records, share_links, stale)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -363,7 +364,9 @@ CLAIMS[2][0]["hidden"] = 1
 VISIT = ({"id": 5, "t": "2026-03-01T09:00:00", "k": "visit", "title": "Office visit (fictional)", "sub": LAKESIDE},
          {"type": "visit", "provider": LAKESIDE})
 LETTER = ({"id": 6, "t": "2026-03-20T09:00:00", "k": "document", "title": "Appeal letter (fictional)", "key": "fict:doc:letter"},
-          {"type": "file", "ext": "pdf", "url": "files/fict-letter.pdf"})
+          {"type": "file", "url": "fict-letter.pdf"})
+DOCS = tuple(({"id": 7 + i, "t": f"2026-03-2{i}T10:00:00", "k": "document", "title": f"Scan {i} (fictional)", "key": f"fict:doc:{name}"},
+              {"type": "file", "url": f"fict-{name}.pdf"}) for i, name in enumerate(("plain", "other", "letter2", "plain2")))
 
 
 def new_profile(name):
@@ -375,6 +378,19 @@ def new_profile(name):
 def stored(pid, data):
     with dbm.transaction(DB):
         return records.store(DB, pid, data, "dataset")
+
+
+def stored_with_files(pid, data):
+    """data loaded as an import folder of its own (prof.import_dataset), each file its details name written beside it:
+    documents the profile keeps, as an import's are"""
+    folder = tempfile.mkdtemp(dir=TMP)
+    for d in data["details"].values():
+        if d.get("type") == "file":
+            with open(os.path.join(folder, d["url"]), "wb") as f:
+                f.write(b"%PDF-1.4 a fictional letter " + d["url"].encode())
+    with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    prof.import_dataset(DB, pid, folder)
 
 
 def by_claim(pid):
@@ -400,7 +416,7 @@ class KeptCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pid = new_profile("Cy Example (fictional)")
-        stored(cls.pid, dataset(*CLAIMS, more=(VISIT, LETTER)))
+        stored_with_files(cls.pid, dataset(*CLAIMS, more=(VISIT, LETTER, *DOCS)))
         cls.ev = by_claim(cls.pid)
 
     def setUp(self):
@@ -651,6 +667,94 @@ class Routes(RouteCase):
         self.assertEqual(appeals.count(DB, self.pid), appeals.MOST)
 
 
+# ---------------------------------------------------------------- documents: Kind Appeal, an appeal as a linked record
+
+def kind(pid, key):
+    r = doccat.row(DB, pid, key)
+    return r and r["body"].get("kind")
+
+
+def doc_id(pid, key):
+    """The document id the listing gives the document of the record key"""
+    data = records.assemble(DB, pid)
+    eid = next(e["id"] for e in data["events"] if e.get("key") == key)
+    return next(d["doc"] for d in documents.listing(DB, pid)["docs"] if eid in d["events"])
+
+
+class Docs(RouteCase):
+    def setUp(self):
+        super().setUp()
+        DB.execute("DELETE FROM doc_catalog WHERE profile_id=?", (self.pid,))
+        DB.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+        DB.execute("DELETE FROM followups WHERE profile_id=?", (self.pid,))
+
+    def test_linking_sets_kind_appeal_once(self):
+        aid = self.made()
+        ref = doccat.ref_of(DB, self.pid, {"type": "appeal", "id": aid})
+        with dbm.transaction(DB):
+            doccat.put(DB, self.pid, "fict:doc:other", doccat.clean({"kind": "other"}, ()), UID["kim"])
+            doccat.put(DB, self.pid, "fict:doc:letter2", doccat.clean({"kind": "letter"}, ()), UID["kim"])
+            for key in ("fict:doc:plain", "fict:doc:other", "fict:doc:letter2"):
+                doccat.link(DB, self.pid, key, ref, UID["kim"], made=False)
+        self.assertEqual([kind(self.pid, k) for k in ("fict:doc:plain", "fict:doc:other", "fict:doc:letter2")],
+                         ["appeal", "appeal", "letter"], "none or Other: Appeal; a Kind a person set stays")
+        with dbm.transaction(DB):
+            doccat.unlink(DB, self.pid, "fict:doc:plain", doccat.rec_hash(DB, ref), None, UID["kim"])
+        self.assertEqual(kind(self.pid, "fict:doc:plain"), "appeal", "unlinked: its Kind stays")
+        with dbm.transaction(DB):
+            fid = followups.add(DB, self.pid, WHO["kim"], {"text": "Call the plan (fictional)", "done": False})
+            doccat.link(DB, self.pid, "fict:doc:plain2", {"type": "followup", "id": fid}, UID["kim"], made=False)
+        self.assertIsNone(doccat.row(DB, self.pid, "fict:doc:plain2"), "a link to another record writes no catalogue row")
+
+    def test_ref_of_and_remove(self):
+        aid = self.made()
+        self.assertEqual(doccat.ref_of(DB, self.pid, {"type": "appeal", "id": aid}), {"type": "appeal", "id": aid})
+        with self.assertRaises(doccat.NotFound):
+            doccat.ref_of(DB, self.pid, {"type": "appeal", "id": self.theirs_appeal()})
+        with dbm.transaction(DB):
+            doccat.link(DB, self.pid, "fict:doc:letter", {"type": "appeal", "id": aid}, UID["kim"], made=False)
+        self.assertEqual(doccat.links_to(DB, self.pid, {"type": "appeal", "id": aid}), [{"doc": doc_id(self.pid, "fict:doc:letter")}])
+        with dbm.transaction(DB):
+            appeals.remove(DB, self.pid, aid)
+        self.assertEqual(doccat.links_to(DB, self.pid, {"type": "appeal", "id": aid}), [])
+        self.assertEqual(kind(self.pid, "fict:doc:letter"), "appeal", "the document and its Kind stay")
+        self.assertEqual(doccat.REC_WORDS, "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of "
+                                           "your own, a journal entry or an appeal.")
+        kinds = list(documents.KINDS)
+        self.assertEqual(kinds[kinds.index("insurance") + 1], "appeal")
+        self.assertEqual(documents.KINDS["appeal"], "Appeal")
+
+    def test_an_appeals_link_is_listed_and_gone_with_it(self):
+        aid = self.made()
+        with dbm.transaction(DB):
+            doccat.link(DB, self.pid, "fict:doc:letter", {"type": "appeal", "id": aid}, UID["kim"], made=False)
+        links = lambda: next(d["links"] for d in documents.listing(DB, self.pid)["docs"] if d["doc"] == doc_id(self.pid, "fict:doc:letter"))   # noqa: E731
+        self.assertIn(("appeal", aid, None), [(x["type"], x.get("id"), x.get("gone")) for x in links()])
+        DB.execute("DELETE FROM claim_appeals WHERE id=?", (aid,))   # (gone some other way than its Remove: the link left)
+        records._bump(DB, self.pid)
+        self.assertIn(("appeal", aid, True), [(x["type"], x.get("id"), x.get("gone")) for x in links()])
+
+    def test_remove_and_undo_keep_the_letters(self):
+        aid = self.made()
+        doc = doc_id(self.pid, "fict:doc:letter")
+        with dbm.transaction(DB):
+            doccat.link(DB, self.pid, "fict:doc:letter", {"type": "appeal", "id": aid}, UID["kim"], made=False)
+        self.assertEqual(kind(self.pid, "fict:doc:letter"), "appeal")
+        r = self.at("kim", "DELETE", f"/{aid}")
+        self.assertEqual(r.status_code, 200, r.text)
+        removed, links = r.json()["removed"], r.json()["links"]
+        self.assertEqual(links, [{"doc": doc}])
+        self.assertFalse(any(x["type"] == "appeal" for d in documents.listing(DB, self.pid)["docs"] for x in d["links"]))
+        r = self.at("kim", "POST", json={**removed, "claim": self.ev["CL-1"], "links": links})
+        self.assertEqual(r.status_code, 201, r.text)
+        new = r.json()["id"]
+        self.assertNotEqual(new, aid)
+        got = next(d["links"] for d in documents.listing(DB, self.pid)["docs"] if d["doc"] == doc)
+        self.assertIn({"type": "appeal", "id": new}, [{"type": x["type"], "id": x.get("id")} for x in got])
+        self.assertEqual(kind(self.pid, "fict:doc:letter"), "appeal", "its Kind throughout")
+        self.assertEqual(self.one(new)["note"], NOTE, "the Undo's body is what was removed")
+
+
 # ---------------------------------------------------------------- Export everything and back
 
 class Export(RouteCase):
@@ -687,6 +791,9 @@ class Export(RouteCase):
 
     def test_round_trip_into_a_new_profile(self):
         a, b = self.two()
+        DB.execute("DELETE FROM doc_links WHERE profile_id=?", (self.pid,))
+        with dbm.transaction(DB):
+            doccat.link(DB, self.pid, "fict:doc:letter", {"type": "appeal", "id": b}, UID["kim"], made=False)
         blob = self.exported()
         new = new_profile("Ivy Example (fictional)")
         export.import_archive(DB, new, io.BytesIO(blob))
@@ -699,6 +806,9 @@ class Export(RouteCase):
         self.assertNotEqual(ids[a], a)
         drop = lambda x: {k: v for k, v in x.items() if k not in ("id", "at", "rev", "claim", "prev")}   # noqa: E731
         self.assertEqual([drop(x) for x in after], [drop(x) for x in before])
+        letter = doc_id(new, "fict:doc:letter")
+        got = next(d["links"] for d in documents.listing(DB, new)["docs"] if d["doc"] == letter)
+        self.assertEqual([(x["type"], x.get("id")) for x in got if not x.get("from")], [("appeal", ids[b])], "its letter, linked to the new B")
         data = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("data.json"))
         with dbm.transaction(DB):
             n = export.restore(DB, new, data, lambda f: None, [])
