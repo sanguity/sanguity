@@ -266,6 +266,15 @@ class AnotherSender(Base):
         s = self.store.summary()
         self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({"2024-03-08": 30}, {}))   # Health Connect's: by its source
 
+    def test_its_hrv_stays_off_the_iphones_line(self):
+        """(#1943) Its samples keep its own source as their app, never an iPhone's, even one that reads as an iPhone's
+        once its invisible characters are left out: its HRV without a method stays on no line."""
+        self.ingest(other(heart_rate_variability=hrv_by(D1, 50)))
+        self.ingest(upload("health\u200bkit_ios", seq=2, heart_rate_variability=hrv_by(D2, 48)))
+        s = self.store.summary()
+        self.assertEqual((pts(s, "hrv"), pts(s, "hrv_sdnn")), ({}, {}))
+        self.assertEqual(sorted(self.store.db.execute("SELECT app, method FROM samples")), [("", "unknown"), (OTHER, "unknown")])
+
     def test_a_deleted_hrv_of_its_goes(self):
         self.ingest(other(heart_rate_variability=hrv_by(D1, 42, "rmssd")))
         self.ingest(other(seq=2, deleted_records=[{"type": "heart_rate_variability", "uuid": f"hrv-{D1}"}]))
