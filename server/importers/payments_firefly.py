@@ -238,7 +238,7 @@ def _payment(r):
     the cent in _read, becomes a float only now."""
     row, out = r["row"], r["kind"] == "withdrawal"
     payee, account = (row.get("destination_name"), row.get("source_name")) if out else (row.get("source_name"), row.get("destination_name"))
-    memo = row.get("description", "")
+    memo = pay.masked(row.get("description", ""))
     amount = float(r["amount"] if out else -r["amount"])
-    return pay.payment(r["day"], (payee or "").strip() or memo, amount, account or "", memo, row.get("category", ""), None,
-                       key=r["key"])
+    return pay.payment(r["day"], pay.masked((payee or "").strip()) or memo, amount, pay.masked_account(account or ""), memo,
+                       row.get("category", ""), None, key=r["key"])

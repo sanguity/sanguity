@@ -38,7 +38,7 @@ it is read. A row whose date or amount can't be read, or is too large, is said i
 place in it, never by what it holds; the first read and the chosen one skip the same rows. An amount is read exactly,
 with decimal commas only when the file writes them so (_comma) and in no other shape. The payee is P, else M; the memo
 M, else a check's number as "Check 1042"; in either, and in a split part's memo, a run of 9 or more digits is "…" and
-its last four (_masked).
+its last four (_payments.masked).
 
 Never kept: address lines (A), cleared status (C), flags (F), split percentages (%), a category's class, a split's
 unchosen parts (their categories, memos and amounts), investment sections, every list, an account record's
@@ -100,9 +100,6 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 # a date with an apostrophe before its year, as Quicken writes one ("3/2'26", "12/21'2020"), once its padding is out
 _APOSTROPHE = re.compile(r"([0-9]{1,2})([/.-])([0-9]{1,2})'([0-9]{1,2}|[0-9]{4})")
 _LOW_YEAR = re.compile(r"(?<![0-9])0[0-9]{3}(?![0-9])")   # a year written with four digits, below 1000 ("0026", "0000")
-# a run of 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between them
-_LONG = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
-_NUMBER = re.compile(r"\d(?:[ -]?\d){8,}")   # 9 or more digits in a payee or memo: an account, card or other number
 
 
 class TooMany(Exception):
@@ -299,13 +296,7 @@ def _account(name):
     """An account's name as it's shown and kept: cleaned, then each run of 5 or more digits, in any script and with up
     to three other marks between them, "…" and its last four ("Giro 000123454471" and "Card 4111 - 2222 - 3333 - 5678"
     are "Giro …4471" and "Card …5678")."""
-    masked = _LONG.sub(lambda m: "…" + "".join(c for c in m[0] if c.isdecimal())[-4:], pay.clean(name, MAX_FIELD))
-    return pay.clean(masked, pay.ACCOUNT_MAX)
-
-
-def _masked(text):
-    """A payee's or memo's text with each run of 9 or more digits "…" and its last four."""
-    return _NUMBER.sub(lambda m: "…" + "".join(c for c in m[0] if c.isdecimal())[-4:], text)
+    return pay.clean(pay.masked_account(pay.clean(name, MAX_FIELD)), pay.ACCOUNT_MAX)
 
 
 def _files(files):
@@ -388,12 +379,12 @@ def _read(found, warn, answer):
             parts = []
             for p in rec["parts"]:
                 cat, moved = _category(p["S"])
-                parts.append({"cat": cat, "transfer": moved, "amount": _amount(p["$"], comma), "memo": _masked(p["E"])})
+                parts.append({"cat": cat, "transfer": moved, "amount": _amount(p["$"], comma), "memo": pay.masked(p["E"])})
             cell = rec["T"] or rec["U"]
             own = _amount(cell, comma)
             total = own if own is not None or not parts else sum(p["amount"] or 0 for p in parts if not p["transfer"])
-            payee = _masked(rec["P"] or rec["M"])
-            memo = _masked(rec["M"]) or (f"Check {rec['N']}" if _CHECK.fullmatch(rec["N"]) else "")
+            payee = pay.masked(rec["P"] or rec["M"])
+            memo = pay.masked(rec["M"]) or (f"Check {rec['N']}" if _CHECK.fullmatch(rec["N"]) else "")
             ok = False
             if transfer:   # counted as one, nothing else of it read
                 pass

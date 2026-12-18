@@ -20,7 +20,6 @@ import unicodedata
 
 from ._claims import hkey
 from .common import too_much_money
-from .payments_csv import group_of
 
 MAX_ROWS = 50_000
 MAX_OFFERED = 500
@@ -32,6 +31,8 @@ PAYEE_MAX = 200
 MEMO_MAX = 500
 ACCOUNT_MAX = 120
 FORMATS = ("firefly", "actual", "ofx", "qif")
+ALL = "all"         # (finance 7) a payments spreadsheet's switch: every row is care
+BEFORE = "before"   # (#1956) a payment's key as the 0.3 reader made it: found as already here by, never saved
 
 # Merchant category codes and words that name care, as the design lists them (§5.2).
 CARE_CODES = frozenset({"4119", "5047", "5122", "5912", "5975", "5976", "8011", "8021", "8031", "8041", "8042", "8043",
@@ -39,11 +40,46 @@ CARE_CODES = frozenset({"4119", "5047", "5122", "5912", "5975", "5976", "8011", 
 CARE_WORDS = ("pharmacy", "dental", "dentist", "medical", "clinic", "hospital", "optometr", "urgent care", "lab",
               "physical therapy", "orthodont")
 
+# what a payment was for (#1163; moved here from payments_csv in finance 7, which imports them back)
+GROUPS = (("Health insurance premiums", r"\binsurance[\s-]+premium"), ("Pharmacy", r"pharm|\brx\b|prescription|drug"),
+          ("Dental", r"dental|dentist|orthodont"), ("Vision", r"vision|optic|optometr|eye ?care|glasses|contact lens"),
+          ("Equipment & supplies", r"equipment|supplies|supply|device"))
+KNOWN = ("Medical bills", "Pharmacy", "Health insurance premiums", "Dental", "Vision", "Equipment & supplies", "Other medical")
+
 REFUSED = "Choose only from what this file's review offered."
 WORDS_LABEL = "Payees with these words"
 
 _DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 _KEY = re.compile(r"^[a-z]{1,20}$")
+# 9 or more digits (any script) in a payee or memo, whitespace, a dash or a minus between: a card's, an account's or other number
+LONG_NUMBER = re.compile(r"\d(?:[\s\-‐-―−]?\d){8,}")
+# 5 or more digits (any script) in an account's name, up to 3 non-alphanumerics between (finance 5, fin5-review I1)
+ACCOUNT_NUMBER = re.compile(r"\d(?:[\W_]{0,3}\d){4,}")
+
+
+def group_of(category, *texts):
+    """What a payment was for: its category as written where it's one of Type records in's (KNOWN) or names a
+    premium ("Dental insurance premiums"); else GROUPS' first that fits the category, memo or payee (a premium there
+    only as "insurance premium": "Premium Eyewear Outlet" is spending on glasses); else medical
+    bills."""
+    if category and (category.lower() in {k.lower() for k in KNOWN} or re.search(r"premium", category, re.I)):
+        return next((k for k in KNOWN if k.lower() == category.lower()), category)
+    t = " ".join(x for x in (category, *texts) if x)
+    return next((g for g, rx in GROUPS if re.search(rx, t, re.I)), "Medical bills")
+
+
+def _last_four(m):
+    return "…" + "".join(c for c in m[0] if c.isdecimal())[-4:]
+
+
+def masked(text):
+    """A payee's or memo's text with each run of 9 or more digits "…" and its last four (#1956)."""
+    return LONG_NUMBER.sub(_last_four, text) if isinstance(text, str) else ""
+
+
+def masked_account(text):
+    """An account's name with each run of 5 or more digits "…" and its last four."""
+    return ACCOUNT_NUMBER.sub(_last_four, text) if isinstance(text, str) else ""
 
 
 def clean(text, most):

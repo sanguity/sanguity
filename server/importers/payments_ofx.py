@@ -152,8 +152,8 @@ def _read(found, warn, account_key):
                     ok = True
                 trn = row.get("TRNTYPE", "").strip().upper()
                 sym = row.get("CURSYM", "").strip().upper()
-                memo = row.get("MEMO", "") or (f"Check {row['CHECKNUM']}" if row.get("CHECKNUM") else "")
-                payee = row.get("NAME", "") or row.get("PAYEE", "") or row.get("MEMO", "")
+                memo = pay.masked(row.get("MEMO", "")) or (f"Check {row['CHECKNUM']}" if row.get("CHECKNUM") else "")
+                payee = pay.masked(row.get("NAME", "") or row.get("PAYEE", "") or row.get("MEMO", ""))   # (#1956) before any key
                 fitid, key, twice = row.get("FITID", ""), None, False
                 if ok and fitid:
                     twice = (bank, acct, fitid.lower()) in seen

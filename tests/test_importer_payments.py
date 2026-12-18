@@ -125,6 +125,30 @@ class Shared(unittest.TestCase):
             pay.even = real
         self.assertEqual(len(calls), len(pay.CARE_WORDS) + 5, "each word folded once, each text once")
 
+    def test_long_numbers_masked(self):
+        """(#1956) A run of 9 or more digits in a payee or memo, whitespace, a dash or a minus between, is "…" and its
+        last four (in the digits it was written in); an account's name loses each run of 5 or more."""
+        self.assertEqual([pay.masked(x) for x in ("CLINIC 4111111111111111", "4111 1111 1111 1111", "4111\u20131111\u20131111\u20131111",
+                                                  "4111\u00a01111\u00a01111\u00a01111",
+                                                  "\uff10\uff10\uff10\uff11\uff12\uff13\uff14\uff15\uff14\uff14\uff17\uff11")],
+                         ["CLINIC …1111", "…1111", "…1111", "…1111", "…\uff14\uff14\uff17\uff11"])
+        self.assertEqual([pay.masked(x) for x in ("RX 12345678", "ref 2026-03-02", "Check 1042")], ["RX 12345678", "ref 2026-03-02", "Check 1042"])
+        self.assertEqual([pay.masked_account(x) for x in ("Card 4111 - 2222 - 3333 - 5678", "Acct 000,123,454,471", "Sav 1234_5678_9012",
+                                                          "Sav 1234\u20135678\u20139012",
+                                                          "HSA \uff10\uff10\uff10\uff11\uff12\uff13\uff14\uff15\uff14\uff14\uff17\uff11",
+                                                          "HSA \u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669")],
+                         ["Card …5678", "Acct …4471", "Sav …9012", "Sav …9012", "HSA …\uff14\uff14\uff17\uff11", "HSA …\u0666\u0667\u0668\u0669"])
+        self.assertEqual((pay.masked(None), pay.masked_account(None)), ("", ""))
+
+    def test_group_of_is_shared(self):
+        """(finance 7) What a payment was for lives in _payments, so the payments spreadsheet can import _payments."""
+        import importlib
+        from server.importers import payments_csv
+        importlib.reload(pay)
+        importlib.reload(payments_csv)   # its imports from a fresh _payments, with no cycle between them
+        self.assertIs(payments_csv.group_of, pay.group_of)
+        self.assertEqual((payments_csv.GROUPS, payments_csv.KNOWN), (pay.GROUPS, pay.KNOWN))
+
     def test_no_advice_and_nothing_that_contacts_anything(self):
         bad = re.compile(r"\bshould\b|\bmust\b|need to|\brecommend", re.I)
         self.assertEqual([s for s in (pay.REFUSED, pay.WORDS_LABEL) if bad.search(s)], [])
@@ -369,6 +393,19 @@ class Firefly(unittest.TestCase):
         first = self.ff.parse({"ff.csv": p})["choices"]["lists"]
         self.assertEqual([[(i["name"], i["n"]) for i in x["items"]] for x in first[:2]], [[("Medical", 2)], [("HSA", 1)]])
         self.assertEqual(len(self.ff.parse({"ff.csv": p}, choose={**MINE, "tags": ["HSA"]})["data"]["outOfPocket"]["payments"]), 3)
+
+    def test_a_long_number_in_a_payee_memo_or_account_keeps_only_its_last_four(self):
+        """(#1956) A payee's or memo's run of 9 or more digits, and an account's of 5 or more, keep only their last four;
+        the key is Firefly III's ids, the same as with plain text."""
+        p = ff_csv(self.tmp, [ff_row(1, destination_name="LAKESIDE CLINIC ACCT 4111111111111111", description="ref 000099990921",
+                                     source_name="Checking 000123454471"), ff_row(2)])
+        out = self.ff.parse({"ff.csv": p}, choose=MINE)
+        plain = self.ff.parse({"ff.csv": ff_csv(self.tmp, [ff_row(1), ff_row(2)], "plain.csv")}, choose=MINE)["data"]["outOfPocket"]["payments"]
+        one = next(x for x in out["data"]["outOfPocket"]["payments"] if x["memo"] != "Visit")
+        self.assertEqual((one["payee"], one["memo"], one["account"]), ("LAKESIDE CLINIC ACCT …1111", "ref …0921", "Checking …4471"))
+        self.assertEqual(sorted(x["key"] for x in out["data"]["outOfPocket"]["payments"]), sorted(x["key"] for x in plain), "ids unchanged")
+        said = json.dumps(out, ensure_ascii=False)
+        self.assertEqual([x for x in ("4111111111111111", "000099990921", "000123454471") if x in said], [])
 
     def test_no_advice_and_nothing_that_contacts_anything(self):
         with open(os.path.join(ROOT, "server", "importers", "payments_firefly.py"), encoding="utf-8") as f:
@@ -793,6 +830,14 @@ class Ofx(unittest.TestCase):
         ff = reg.in_child(read, None, {"firefly-export.csv": FF62}, False, None, None, None, [], None, KEY)
         self.assertEqual((ff["importer"], ff["problems"]), ("payments-firefly", []))
 
+    def test_a_long_number_in_a_payee_or_memo_keeps_only_its_last_four(self):
+        """(#1956) An OFX payee's or memo's run of 9 or more digits is "…" and its last four."""
+        p = self.ofx_file([ROW.format(d="20261002", a="-40.00", f="R1", n="CLINIC ACCT 4111111111111111", m="Transfer to 000099990921")])
+        out = self.po.parse({"s.ofx": p}, choose={"whole": [], "words": ["clinic"], "codes": False}, account_key=KEY)
+        self.assertEqual([(x["payee"], x["memo"]) for x in out["data"]["outOfPocket"]["payments"]], [("CLINIC ACCT …1111", "Transfer to …0921")])
+        said = json.dumps(out, ensure_ascii=False)
+        self.assertEqual([x for x in ("4111111111111111", "000099990921") if x in said], [])
+
     def test_no_advice_and_nothing_that_contacts_anything(self):
         for name, allowed in (("payments_ofx.py", "collections|decimal|hashlib|hmac|re"), ("_ofx.py", "re|xml")):
             with open(os.path.join(ROOT, "server", "importers", name), encoding="utf-8") as f:
@@ -1160,6 +1205,12 @@ class Qif(unittest.TestCase):
         said = json.dumps(out, ensure_ascii=False)
         for number in ("4111111111111111", "000099990921", "123-45-6789", "4111 1111 1111 1111", "5555-4444-3333-2222"):
             self.assertNotIn(number, said)
+
+    def test_a_number_with_other_dashes_or_spaces_is_masked_too(self):
+        """(#1956) En dashes between a card number's groups don't keep it whole."""
+        body = "!Type:Bank\n" + qrec("3/20'26", "-40.00", "LAKESIDE CLINIC", "MCard 4111\u20131111\u20131111\u20131111\nLMedical\n")
+        out = self.q.parse({"s.qif": qif_file(self.tmp, body)}, choose={"categories": ["Medical"]})
+        self.assertEqual([p["memo"] for p in out["data"]["outOfPocket"]["payments"]], ["Card …1111"])
 
     def test_plain_path_files_accounts_and_words(self):
         def read(choose, path=QB):

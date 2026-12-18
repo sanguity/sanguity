@@ -41,6 +41,7 @@ import re
 from . import claims_csv as _claims_csv
 from . import csv_labs as _csv
 from ._claims import hkey
+from ._payments import GROUPS, KNOWN, group_of   # noqa: F401 (GROUPS, KNOWN: as they were here)
 from .common import MAX_MONEY, too_much_money
 
 NAME = "payments-csv"
@@ -71,9 +72,6 @@ TEMPLATE = ("Date,Paid to,Amount,Paid with,Memo\r\n"
             "2026-03-21,Lakeside Clinic,40.00,HSA card,Office visit copay\r\n"
             "2026-04-03,Example Health Plan,186.00,Checking,Monthly insurance premium\r\n")
 
-GROUPS = (("Health insurance premiums", r"\binsurance[\s-]+premium"), ("Pharmacy", r"pharm|\brx\b|prescription|drug"),
-          ("Dental", r"dental|dentist|orthodont"), ("Vision", r"vision|optic|optometr|eye ?care|glasses|contact lens"),
-          ("Equipment & supplies", r"equipment|supplies|supply|device"))
 _LOOKUP = {s: f for f, spellings in FIELDS.items() for s in spellings}
 _OTHERS = {s for f, spellings in _claims_csv.FIELDS.items() if f in ("billed", "owe") for s in spellings} | \
           {s for f, spellings in _csv.FIELDS.items() if f in ("unit", "range", "flag", "loinc") for s in spellings}
@@ -175,20 +173,6 @@ def _resolve(header, mapping):
             raise ValueError(f"There's no column called {h!r} in the file.")
         cols[f] = hits[0]
     return cols
-
-
-KNOWN = ("Medical bills", "Pharmacy", "Health insurance premiums", "Dental", "Vision", "Equipment & supplies", "Other medical")
-
-
-def group_of(category, *texts):
-    """What a payment was for: its category as written where it's one of Type records in's (KNOWN) or names a
-    premium ("Dental insurance premiums"); else GROUPS' first that fits the category, memo or payee (a premium there
-    only as "insurance premium": "Premium Eyewear Outlet" is spending on glasses); else medical
-    bills."""
-    if category and (category.lower() in {k.lower() for k in KNOWN} or re.search(r"premium", category, re.I)):
-        return next((k for k in KNOWN if k.lower() == category.lower()), category)
-    t = " ".join(x for x in (category, *texts) if x)
-    return next((g for g, rx in GROUPS if re.search(rx, t, re.I)), "Medical bills")
 
 
 _REFUND_WORDS = re.compile(r"refund|return|reimburs|revers|credit", re.I)
