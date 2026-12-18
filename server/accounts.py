@@ -129,15 +129,17 @@ def end_lost_access(db):
     person can no longer view the profile are deleted (calendar.drop_without_access), so are their markers of what
     they've seen on Labs -> Latest (latest_seen.drop_without_access, #1259), and a phone upload secret whose
     maker can no longer change the profile is taken away (watch_keys.end_lost, #929), and notification opt-ins of
-    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571). Call it,
+    someone no longer a member of the profile, or disabled, are deleted (notify.drop_without_access, #1571), and their
+    markers of What's new since the last import (whats_new.drop_without_access, #1670). Call it,
     inside the same transaction, after a change that can take access away and before one that gives it (which also
     catches what an older version left behind)."""
-    from . import latest_seen, notify, share_links, watch_keys   # (they import much of the app)
+    from . import latest_seen, notify, share_links, watch_keys, whats_new   # (they import much of the app)
     share_links.stop_unowned(db)
     calendar.drop_without_access(db)
     latest_seen.drop_without_access(db)
     watch_keys.end_lost(db)
     notify.drop_without_access(db)
+    whats_new.drop_without_access(db)
 
 
 def forget_setup_code(db):
@@ -259,6 +261,7 @@ def remove(db, uid, hand_to=None):
     """Delete an account for good: its sessions, known browsers, recovery codes, passkeys and memberships go with it (the
     schema cascades); its activity entries stay, under its old name. hand_to (another account's id) first becomes
     owner of the profiles this one was the only active owner of. Returns {"username", "handed_over": [names]}."""
+    from . import whats_new
     handed = []
     with (nullcontext() if db.in_transaction else dbm.transaction(db)):
         u = db.execute("SELECT username FROM users WHERE id=?", (uid,)).fetchone()
@@ -267,6 +270,7 @@ def remove(db, uid, hand_to=None):
             for pid, name in sole_owned(db, uid):
                 db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')
                               ON CONFLICT(user_id, profile_id) DO UPDATE SET role='owner'""", (hand_to, pid))
+                whats_new.start(db, hand_to, pid)   # (#1670) nothing already there is new to them
                 handed.append(name)
         db.execute("DELETE FROM users WHERE id=?", (uid,))
         drop_tickets(db, uid)
@@ -281,8 +285,10 @@ def two_factor_required(db):
 def claim_unowned(db, uid):
     """Make uid the owner of every profile nobody has access to yet (the records already on a new install), and
     finish first-time setup. Returns those profile ids."""
+    from . import whats_new
     pids = [r[0] for r in db.execute("SELECT id FROM profiles WHERE id NOT IN (SELECT profile_id FROM memberships) ORDER BY id")]
     for pid in pids:
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'owner')", (uid, pid))
+        whats_new.start(db, uid, pid)   # (#1670) the records already there aren't new to them
     forget_setup_code(db)
     return pids

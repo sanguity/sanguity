@@ -169,12 +169,14 @@ def create_user(db, username, admin=False):
 def share(db, pid, u, role):
     """share's access: the account u (its users row) is given role on profile pid, or has it changed, as the app's
     Sharing does; logged when it changed. Returns the role it had (None). Exits when there's no such profile."""
+    from . import whats_new
     if not db.execute("SELECT 1 FROM profiles WHERE id=?", (pid,)).fetchone():
         sys.exit(f"No profile {pid}.")
     old = main.role_of(db, u["id"], pid)
     accounts.end_lost_access(db)   # as the app's Sharing does (#590): what ended with lost access stays ended
     db.execute("""INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, ?)
                   ON CONFLICT(user_id, profile_id) DO UPDATE SET role=excluded.role""", (u["id"], pid, role))
+    whats_new.start(db, u["id"], pid)   # (#1670) nothing already there is new to them; a role changed keeps theirs
     accounts.end_lost_access(db)
     if old != role:
         activity.log(db, "share", profile_id=pid, detail={"username": u["username"], "role": role, **({"from": old} if old else {})},
