@@ -74,7 +74,9 @@ def explained(name, code=None):
 # slices (3-6) as they meet them
 # (slice 3) no MedlinePlus lab test page, NCI dictionary entry or CDC page describes these cells as a test or says why
 # they are counted (#1520, owner process 2026-12-12)
-_NO_SOURCE = "No MedlinePlus, NCI or CDC page describes this cell as a test or says why it is counted, so an entry would have no public-domain source."
+_NO_SOURCE = ("No MedlinePlus lab test page, NCI dictionary entry or CDC page describes this cell as a test or says why it "
+              "is counted (NCI's cancer summaries and CDC's case reports name some of these cells only within a disease or "
+              "a case), so an entry would have no public-domain source.")
 NO_EXPLANATION = {k: _NO_SOURCE for k in ("NRBC", "771-6", "53115-2", "71695-1", "740-1", "30433-7", "749-2", "30446-9",
                                           "Promyelocytes Relative", "26523-1")}
 # lab keys the text slices haven't reached yet: each slice removes what it writes, and slice 6 empties it
