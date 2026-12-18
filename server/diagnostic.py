@@ -84,6 +84,8 @@ SETTINGS_IN = frozenset({
     "security.triesHere", "security.triesAddress", "security.triesAccount", "directory.weekly", "ocr.downloads",
     "activity.days", "updates.check", "outside.none", "outside.healthLinks", "outside.signIn", "outside.notifications",
     "outside.directory",
+    "offsite.kind", "offsite.addressing", "offsite.send", "offsite.keepDaily", "offsite.keepWeekly",   # (#156)
+    "offsite.keepMonthly", "offsite.deletes", "offsite.lockDays", "offsite.check", "offsite.limitKbps", "offsite.escrow",
     # restart
     "UPLOAD_MAX_FILE_MB", "UPLOAD_MAX_TOTAL_MB", "UPLOAD_MAX_FILES", "UPLOAD_MAX_ZIP_RATIO", "JOURNAL_PHOTO_MAX_MB",
     "SYNC_HOURS", "SYNC_MAX_RESOURCES", "SYNC_MAX_ATTACHMENT_MB", "SHL_MAX_MB", "SHL_MAX_FILES", "CONNECT_TIMEOUT",
@@ -101,6 +103,11 @@ SETTINGS_OUT = {
     "ocr.languages": "Language codes typed in by an admin; their count is in This server.",
     "instance.name": "Free text the admin typed.",
     "outside.blocked": "Hosts; their count is in This server.",
+    "offsite.endpoint": "An address.",   # (#156) where off-site copies go
+    "offsite.region": "A storage region says roughly where its owner is.",
+    "offsite.bucket": "A name the admin chose, which may name them.",
+    "offsite.prefix": "A folder name the admin chose.",
+    "offsite.user": "A user name at the storage.",
     # restart
     "FORWARDED_ALLOW_IPS": "Addresses; reported as none, some or all in This server.",
     "RECEIVER_TRUSTED_PROXIES": "Addresses.",

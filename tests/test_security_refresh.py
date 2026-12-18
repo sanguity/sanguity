@@ -634,7 +634,13 @@ PLAIN_SETTINGS = {"sync.attachAuto", "sync.attachMaxMB", "sync.attachTypes", "sy
                   "ocr.languages", "ocr.downloads",   # (#1129) language codes, and on or off
                   "instance.name", "updates.check",   # (#1159) the server's name (no one's), and on or off
                   "outside.none", "outside.healthLinks", "outside.signIn", "outside.notifications", "outside.directory",
-                  "outside.blocked"}   # (#1167) switches, and hosts: none is anyone's health   # (#1159) the server's name (no one's), and on or off
+                  "outside.blocked",   # (#1167) switches, and hosts: none is anyone's health   # (#1159) the server's name (no one's), and on or off
+                  # (#156) off-site copies: a kind, where they go (an address, region, bucket, folder, user name: never a
+                  # sign-in, which the address refuses and is kept apart, sealed), counts, choices and a switch
+                  "offsite.kind", "offsite.endpoint", "offsite.region", "offsite.bucket", "offsite.prefix",
+                  "offsite.addressing", "offsite.user", "offsite.send", "offsite.keepDaily", "offsite.keepWeekly",
+                  "offsite.keepMonthly", "offsite.deletes", "offsite.lockDays", "offsite.check", "offsite.limitKbps",
+                  "offsite.escrow"}
 
 
 class AtRest(unittest.TestCase):
