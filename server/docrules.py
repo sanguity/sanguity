@@ -221,8 +221,9 @@ def served_ruled(body, live, known):
         if _held(h) and h[0] in live and body.get(f) == h[1]:
             out[f] = h[0]
     have = body.get("tags") if isinstance(body.get("tags"), list) else []
-    tags = {t: rid(x) for t, x in (ruled.get("tags") or {}).items() if isinstance(ruled.get("tags"), dict)
-            and rid(x) in live and t.isdigit() and int(t) in have and int(t) in known}
+    held = ruled.get("tags") if isinstance(ruled.get("tags"), dict) else {}   # (its type first, as run's)
+    tags = {t: rid(x) for t, x in held.items()
+            if rid(x) in live and isinstance(t, str) and t.isdigit() and int(t) in have and int(t) in known}
     if tags:
         out["tags"] = tags
     return out or None
