@@ -604,6 +604,9 @@ class StaticBudgets(unittest.TestCase):
 # ---------------------------------------------------------------- the page's budgets, in a headless browser
 
 READY_JS = "() => { const m = performance.getEntriesByName('sanguity:ready')[0]; return m ? m.startTime : null; }"
+# (#1321, cold-load 2) every tab's scripts in (app.js tabsAllIn): the records page loads Labs', Body's and Costs' after its
+# ready mark, so a measurement that opens a tab next waits for them too; true on a commit without the loader
+ALL_IN_JS = "() => typeof tabsAllIn === 'undefined' || tabsAllIn"
 # a tab's first draw: from choosing it to the frame after (style, layout and paint included), and how many elements
 # the tab has then (each tab's own; tabs not shown keep theirs, as they were last drawn)
 DRAW_JS = """async t => { const [tab, view] = t.split("-");
@@ -665,6 +668,7 @@ def records_page(browser, errors, tab):
     page.wait_for_url(lambda u: "login" not in u)
     page.goto(f"{BASE}/index.html?profile=1#{tab}")
     page.wait_for_function(READY_JS, timeout=60000)
+    page.wait_for_function(ALL_IN_JS, timeout=60000)
     return page
 
 
@@ -688,10 +692,12 @@ COLD_KINDS = ("html", "css", "js", "font", "api", "other")
 COLD_JS = r"""() => { const paint = Object.fromEntries(performance.getEntriesByType('paint').map(p => [p.name, p.startTime]));
   const fcp = paint['first-contentful-paint'] ?? null, mark = performance.getEntriesByName('sanguity:ready')[0], nav = performance.getEntriesByType('navigation')[0];
   const kind = r => /\/api\//.test(r.name) ? 'api' : /\.css(\?|$)/.test(r.name) ? 'css' : /\.js(\?|$)/.test(r.name) ? 'js' : /\.woff2(\?|$)/.test(r.name) ? 'font' : 'other';
-  const sent = {html: nav ? nav.encodedBodySize : 0}, first = {html: sent.html};
+  const sent = {html: nav ? nav.encodedBodySize : 0}, first = {html: sent.html}, readySent = mark ? {html: sent.html} : {};
   for (const r of performance.getEntriesByType('resource')) { const k = kind(r); sent[k] = (sent[k] || 0) + r.encodedBodySize;
-    if (fcp != null && r.responseEnd <= fcp) first[k] = (first[k] || 0) + r.encodedBodySize; }
-  return {fp: paint['first-paint'] ?? null, fcp, ready: mark ? mark.startTime : null, load: nav ? nav.loadEventStart || null : null, sent, first}; }"""
+    if (fcp != null && r.responseEnd <= fcp) first[k] = (first[k] || 0) + r.encodedBodySize;
+    if (mark && r.responseEnd <= mark.startTime) readySent[k] = (readySent[k] || 0) + r.encodedBodySize; }
+  return {fp: paint['first-paint'] ?? null, fcp, ready: mark ? mark.startTime : null, load: nav ? nav.loadEventStart || null : null, sent, first,
+    ready_sent: readySent, all: typeof tabsAllIn === 'undefined' || tabsAllIn}; }"""
 
 
 def cold_pages(pid):
@@ -715,7 +721,8 @@ def cold_context(browser, path, cookies, errors):
 
 def cold_load(browser, path, cookies, ready, errors):
     """one load of path at 1400 px in a context of its own: nothing cached, no service worker, #328's connection, the
-    app compressed as nginx sends it (the sg-cold cookie); COLD_JS's answer once it has painted (and is ready)"""
+    app compressed as nginx sends it (the sg-cold cookie); COLD_JS's answer once it has painted (and is ready, with
+    every tab's scripts in: #1321, so sent counts the ones loaded after the ready mark too)"""
     ctx, page = cold_context(browser, path, [{"name": "sg-cold", "value": "1", "url": BASE}, *cookies], errors)
     try:
         cdp = ctx.new_cdp_session(page)
@@ -726,7 +733,7 @@ def cold_load(browser, path, cookies, ready, errors):
         got = None
         for _ in range(1200):   # (the real CSP: no wait_for_function)
             got = page.evaluate(COLD_JS)
-            if got["fcp"] is not None and (got["ready"] is not None or not ready):
+            if got["fcp"] is not None and (got["ready"] is not None and got["all"] or not ready):
                 return got
             time.sleep(0.05)
         raise AssertionError(f"{path}: no first paint{' or ready mark' if ready else ''} a minute after load: {got}")
@@ -803,10 +810,10 @@ def page_times(viewport, throttle=1):
             return page
         page = signed_in()
 
-        def ready():
+        def ready():   # the ready mark's time, once every tab's scripts are in too (ALL_IN_JS, #1321)
             for _ in range(1200):
                 v = page.evaluate(READY_JS)
-                if v is not None:
+                if v is not None and page.evaluate(ALL_IN_JS):
                     return v
                 time.sleep(0.05)
             raise AssertionError(f"the records page wasn't ready within a minute: {page.url} {page.inner_text('body')[:300]!r}")
@@ -898,10 +905,12 @@ class ColdLoad(unittest.TestCase):
     def test_a_cold_load_of_each_page(self):
         """each page loaded cold (cold_load): its first paint and first contentful paint, the Overview's ready mark,
         its load event, and what it was sent by kind, all of it and what had arrived by its first contentful paint
-        (the run of the median first contentful paint's). Every page paints, the Overview is ready, no script fails, and
-        each is within its budget (#1321: sign-in's and setup's first paint, every other page's, the Overview's ready)"""
+        (the run of the median first contentful paint's), and, for the Overview, what had arrived by its ready mark (that
+        run's too: #1321, cold-load 2, what the ready waited for). Every page paints, the Overview is ready, no script
+        fails, and each is within its budget (#1321: sign-in's and setup's first paint, every other page's, the
+        Overview's ready)"""
         from playwright.sync_api import sync_playwright
-        got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first")}, []
+        got, errors = {k: {} for k in ("fcp", "fp", "ready", "load", "sent", "first", "ready_sent")}, []
         with sync_playwright() as p:
             browser = p.chromium.launch()
             for name, path, signed, runs, ready in cold_pages(self.pid):
@@ -913,10 +922,12 @@ class ColdLoad(unittest.TestCase):
                 mid = loads[len(loads) // 2]
                 got["sent"][name] = {k: mid["sent"].get(k, 0) for k in COLD_KINDS}
                 got["first"][name] = {k: mid["first"].get(k, 0) for k in COLD_KINDS}
+                if ready:
+                    got["ready_sent"][name] = {k: mid["ready_sent"].get(k, 0) for k in COLD_KINDS}
             browser.close()
         for k, v in got.items():
             measure({"fcp": "cold_fcp_ms", "fp": "cold_fp_ms", "ready": "cold_ready_ms", "load": "cold_load_ms",
-                     "sent": "cold_sent", "first": "cold_before_paint"}[k] + "_by_page", v)
+                     "sent": "cold_sent", "first": "cold_before_paint", "ready_sent": "cold_before_ready"}[k] + "_by_page", v)
         self.assertEqual(errors, [])
         self.assertIn("overview", got["ready"])
         over, auth = {}, ("sign-in", "setup")   # (#1321) the budgets, as PageBudgets.check holds a tab's
@@ -927,6 +938,25 @@ class ColdLoad(unittest.TestCase):
             measure(name, max(values.values()))
             over.update({f"{name} on {k}": f"{v:,} > {BUDGETS[name]:,}" for k, v in values.items() if v > BUDGETS[name]})
         self.assertEqual(over, {}, "over budget (docs/performance.md)")
+
+    def test_a_deep_link_to_a_tab(self):
+        """(report only, #1321, cold-load 2) the records page loaded cold on a tab whose scripts load when it's first
+        opened, Labs' charts and Costs: one load not counted, then COLD_SOME, the median of their ready marks. Every
+        run reaches the ready mark, with no script error"""
+        from playwright.sync_api import sync_playwright
+        got, errors = {}, []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for tab in ("labs-chart", "costs"):
+                path = f"index.html?profile={self.pid}#{tab}"
+                cold_load(browser, path, self.cookies, True, errors)   # not counted, as in test_a_cold_load_of_each_page
+                loads = [cold_load(browser, path, self.cookies, True, errors) for _ in range(COLD_SOME)]
+                self.assertTrue(all(g["ready"] is not None for g in loads), (tab, loads))
+                got[tab] = round(statistics.median(g["ready"] for g in loads))
+            browser.close()
+        measure("cold_deep_ready_ms", got)
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(got), ["costs", "labs-chart"])
 
     def test_what_each_page_uses(self):
         """(report only: what's left to cut, for a later slice of #1321) how much of each stylesheet and script a page
@@ -1012,6 +1042,7 @@ class PageBudgets(unittest.TestCase):
             page.wait_for_url(lambda u: "login" not in u)
             page.goto(f"{BASE}/index.html?profile=1#labs-chart")   # (its charts: Labs opens on Latest, #1160)
             page.wait_for_function(READY_JS, timeout=60000)
+            page.wait_for_function(ALL_IN_JS, timeout=60000)
             page.evaluate("() => { applyPreset('all'); state.marks = true; medsOnTrends = true; renderAll(); }")
             for width in (1400, 375, 320):
                 page.set_viewport_size({"width": width, "height": 900 if width > 400 else 800})
