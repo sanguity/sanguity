@@ -573,6 +573,23 @@ def _coding_keys(cc):
         if isinstance(cc, dict) else []
 
 
+# (#1831) a Condition's code, kept as C-CDA's problems keep theirs, for the condition presets to read first: these
+# systems, in this order of choice, by the names C-CDA's importer gives them
+CONDITION_CODES = (("http://hl7.org/fhir/sid/icd-10-cm", "ICD-10-CM"), ("http://hl7.org/fhir/sid/icd-10", "ICD-10"),
+                   ("http://snomed.info/sct", "SNOMED CT"))
+
+
+def _condition_code(cc):
+    """(code, system name) of a Condition's code: its ICD-10-CM coding, else ICD-10's, else SNOMED CT's; else (None, None)."""
+    cs = [c for c in cc.get("coding") or [] if isinstance(c, dict) and isinstance(c.get("code"), str) and c["code"].strip()] \
+        if isinstance(cc, dict) and isinstance(cc.get("coding"), list) else []
+    for url, name in CONDITION_CODES:
+        c = next((c for c in cs if isinstance(c.get("system"), str) and c["system"].rstrip("/") == url), None)
+        if c:
+            return c["code"].strip(), name
+    return None, None
+
+
 HASH_TIME = ("effectiveDateTime", "effectiveInstant", "issued", "authoredOn", "dateWritten", "dateAsserted",
              "onsetDateTime", "recordedDate", "dateRecorded", "date", "created", "indexed",
              # #179: the times of the kinds read since #165 (last, so no other kind's key changes); Health Cards'
@@ -1027,11 +1044,15 @@ def parse(files):
             onset = r.get("onsetDateTime") or (r.get("onsetPeriod") or {}).get("start") or r.get("recordedDate") \
                 or r.get("dateRecorded") or r.get("assertedDate")
             cat = set(codes((r.get("category") or [{}])[0] if isinstance(r.get("category"), list) else r.get("category")))
-            problems.append({"name": text_of(r.get("code")) or "Condition",
-                             "type": "Health concern" if "health-concern" in cat else "Diagnosis",
-                             "date": (iso(onset) or "")[:10] or None,
-                             "status": status_of(r.get("clinicalStatus")) or ("Resolved" if r.get("abatementDateTime") else ""),
-                             "src": org_of(r) or who_of(r), "key": rkey(r)})
+            p = {"name": text_of(r.get("code")) or "Condition",
+                 "type": "Health concern" if "health-concern" in cat else "Diagnosis",
+                 "date": (iso(onset) or "")[:10] or None,
+                 "status": status_of(r.get("clinicalStatus")) or ("Resolved" if r.get("abatementDateTime") else ""),
+                 "src": org_of(r) or who_of(r), "key": rkey(r)}
+            code, system = _condition_code(r.get("code"))
+            if code:
+                p.update(code=code, system=system)
+            problems.append(p)
         elif rt == "AllergyIntolerance":   # #165, and #179: the parts C-CDA's are read into (common.allergy)
             vs = status_of(r.get("verificationStatus")).lower()
             if vs in ("entered in error", "refuted") or (r.get("status") or "") in ("entered-in-error", "refuted"):
