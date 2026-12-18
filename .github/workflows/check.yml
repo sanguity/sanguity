@@ -1274,11 +1274,11 @@ jobs:
           cd "$RUNNER_TEMP/install"
           docker compose ps -a; docker ps -a
           docker compose logs --no-color
-          cat "$RUNNER_TEMP/updater-before.log" || true
-          ls -la data/updater; cat data/updater/status.json data/updater/heartbeat.json || true
+          cat "$RUNNER_TEMP/updater-before.log" || true   # weakened: a dump after a failure; a log never written mustn't hide the rest
+          ls -la data/updater; cat data/updater/status.json data/updater/heartbeat.json || true   # weakened: a dump after a failure; a file missing is part of what it shows
 
       - name: Stop and remove
         if: always()
         run: |
-          cd "$RUNNER_TEMP/install" && docker compose down -v || true
-          docker rm -f registry || true
+          cd "$RUNNER_TEMP/install" && docker compose down -v || true   # weakened: cleanup that always runs; a stack that never started has nothing to remove
+          docker rm -f registry || true   # weakened: cleanup that always runs; a registry that never started has nothing to remove
