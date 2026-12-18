@@ -429,6 +429,29 @@ class Profile(unittest.TestCase):
         self.assertTrue(db.execute("SELECT body FROM med_supply").fetchone()[0].startswith(crypto.FIELD), "a plain one sealed at start-up")
         self.assertEqual(med_supply.listing(db, self.pid)[0]["name"], "Plain before (fictional)")
 
+    def test_the_records_list_them_only_when_there_are_some(self):   # refill 3: the records' "supply"
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.assertNotIn("supply", json.loads(records.served(db, self.pid)))
+        rid = self.kept(usual_days=30)
+        served = json.loads(records.served(db, self.pid))
+        self.assertEqual([(x["id"], x["med"], x["usual_days"], x["by"]) for x in served["supply"]], [(rid, "fictorin", 30, "lee")])
+        with dbm.transaction(db):
+            self.assertEqual(records.assemble(db, self.pid, raw=True)["supply"], med_supply.listing(db, self.pid))
+
+    def test_an_imports_supply_is_never_kept_with_it(self):   # records.SERVED: an export's goes back by export.restore
+        from server import preview
+        self.assertIn("supply", records.SERVED)
+        data = {"events": [], "details": {}, "labs": [], "costs": [], "supply": [{"med": "fictorin", "usual_days": 30}]}
+        self.assertEqual(preview._meta_lists(data), {}, "never a profile-wide list of the import")
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        pid = prof.create_profile(db, "Imported supply (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, data, "dataset")
+        self.assertNotIn("supply", json.loads(records.served(db, pid)))
+        prof.delete_profile(db, pid)
+
 
 # ---------------------------------------------------------------- step SUP (schema version 69, refill 3)
 
