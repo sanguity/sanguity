@@ -2809,6 +2809,7 @@ select option,select optgroup{background:var(--raised);color:var(--ink)}
 /* Your answers (needs-a-look 2, #1671): a card closed until opened, its summary in the cards' h2 style */
 .src #lookSaid>summary{width:fit-content;min-height:24px;cursor:pointer;border-radius:var(--r-sm);font-family:var(--font-display);
   font-size:var(--fs-4);font-weight:var(--fw-semibold)}
+.src #lookSaid>summary>h2{display:inline;margin:0}   /* its heading, in the cards' h2 style, beside the marker (.med-past's) */
 .src #lookSaid[open]>summary{margin-bottom:var(--sp-2)}
 @media (max-width:640px),(pointer:coarse){ .src #lookSaid>summary{padding-block:var(--sp-3)} }   /* (44 px to tap) */
 .src #srcReview>.job{margin:var(--sp-3) 0 0;padding:var(--sp-3) 0 0;border:0;border-top:1px solid var(--grid);border-radius:0}   /* not a card in a card */
