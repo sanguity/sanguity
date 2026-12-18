@@ -142,7 +142,7 @@ class Table(unittest.TestCase):
 
     def test_the_verdicts(self):
         by = lambda v: {k for k, x in rp.DEMO.items() if x is v}
-        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 44: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17; visit prep's candidates (visit-prep 6, #1668)  # owner OK 2026-12-17
+        self.assertEqual(by(rp.ALLOW), EXPECTED_ALLOW)          # 44: the document tags read and the zip (documents 3, #1401; owner answer 1), visit prep's read (visit-prep 3, #1668)  # owner OK 2026-12-17; visit prep's candidates (visit-prep 6, #1668)  # owner OK 2026-12-17; visit prep's visits offered, GET …/prep/{prep_id}/match (visit-prep 7, #1668)  # owner OK 2026-12-17
         self.assertEqual(by(rp.PREVIEW), EXPECTED_PREVIEW)      # 7
         self.assertEqual(by(rp.READ_ONLY), EXPECTED_READ_ONLY)  # 23 (visit-prep 5, #1668: the drafts' PUT removed; owner OK 2026-12-17)
         self.assertEqual(len(by(rp.HIDDEN)), 222)   # documents added and a document deleted (documents 2, #1400), a document's details, the four document tag writes and the bulk change (documents 3, #1401), a document's links made and taken off (documents 3b, #1766), a visit prep moved or removed (visit-prep 3, #1668)  # owner OK 2026-12-14 (#1766): two HIDDEN link routes  # owner OK 2026-12-17 (#1668): two HIDDEN prep routes  # a follow-up from a visit prep item (visit-prep 7, #1668)  # owner OK 2026-12-17
