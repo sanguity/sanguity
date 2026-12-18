@@ -144,9 +144,10 @@ the same table). Built-in HTTPS (`server/__main__.py:184` `https_server`, its pr
 - closes a connection whose request head hasn't arrived within 60 seconds (#1519) (`:21`, `:108`);
 - closes one whose request body stops arriving for 60 seconds (#1640) (`:22`, `:113`);
 - closes one whose whole request body hasn't arrived in its time, however its parts arrive: 60 seconds and a second
-  for each 25,000 bytes its Content-Length says, at most its route's cap, or the cap's time without a length (`:28-29`,
-  `:87` `body_seconds`, `:122`). That is about a minute for 64 KB or less, every route's but the photos', a text
-  recognition language's and an upload's, and about 48 hours for a 4 GB upload;
+  for each 16 KB (16,384 bytes, the phone receiver's own floor) its Content-Length says, at most its route's cap, or
+  the cap's time without a length (`:28-29`, `:87` `body_seconds`, `:122`). That is about a minute for 64 KB or less,
+  every route's but the photos', a text recognition language's and an upload's, about 28 minutes for a 25 MB photo,
+  and about 73 hours for a 4 GB upload;
 - once a request is answered, waits for the rest of its body 30 seconds at most, then closes it (`:30`, `:96`);
 - gives sending an answer a time of its own: closes a connection whose answer waits 60 seconds with its client taking
   none of it, as nginx's `send_timeout`, timed again each time the client takes some (`:31`, `:127-153`);

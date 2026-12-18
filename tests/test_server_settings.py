@@ -1589,10 +1589,11 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
                     body += chunk
                 return head, body
 
-            def until_closed(s, part, every, times):
+            def until_closed(s, part, every, times, began=None):
                 """part sent every `every` seconds, at most `times` times, while the connection is open: the seconds
-                until the server closed it, or None if it never did. Nothing may come back but its close."""
-                began = time.monotonic()
+                from began (else now) until the server closed it, or None if it never did. Nothing may come back but
+                its close."""
+                began = time.monotonic() if began is None else began
                 for _ in range(times):
                     s.settimeout(every)   # (not select: TLS's own records, a session ticket, wake it with nothing to read)
                     try:
@@ -1635,10 +1636,11 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             took = until_closed(s, b"1\r\nx\r\n", 0.25, 16)
             self.assertTrue(took is not None and 1.6 <= took < 3.5, f"a body without its length: its cap's time ({took})")
             s = connect()   # answered before its body: the rest is waited for a second at most, not the hours its length gives
+            began = time.monotonic()   # (its answer comes at once: the second is timed from the request)
             s.sendall(b"PUT /api/profiles/1/uploads/2/files HTTP/1.1\r\nHost: health.example.test\r\n"
                       b"Content-Length: 10000000\r\n\r\n" + b"x" * 100)
             self.assertTrue(response(s)[0].startswith(b"HTTP/1.1 401"))
-            took = until_closed(s, b"x" * 100, 0.2, 20)
+            took = until_closed(s, b"x" * 100, 0.2, 20, began)
             self.assertTrue(took is not None and 0.7 <= took < 2.5, f"closed a second after its answer ({took})")
             s = connect()
             s.sendall(post(b"/api/share/view", 5000) + b"x" * 100)   # past the route's 1 KB, said by its length
@@ -1646,8 +1648,8 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
             self.assertTrue(head.startswith(b"HTTP/1.1 413") and b"\r\nconnection: close" in head.lower(), head)
             took = until_closed(s, b"x" * 100, 0.2, 10)
             self.assertTrue(took is not None and took < 0.6, f"closed with its 413, the rest not waited for ({took})")
-        self.assertEqual((entry.BODY_LEAST_SECONDS, entry.BODY_RATE, entry.LINGER_SECONDS), (60, 25_000, 30),
-                         "a minute, 200 kbit/s, and nginx's lingering_time")
+        self.assertEqual((entry.BODY_LEAST_SECONDS, entry.BODY_RATE, entry.LINGER_SECONDS), (60, 16 * 1024, 30),
+                         "a minute, 16 KB a second (the receiver's own floor), and nginx's lingering_time")
         largest = https_guard.rule("/api/profiles/3/uploads/4/files")[1]
         self.assertGreater(entry.BODY_LEAST_SECONDS + largest / entry.BODY_RATE, largest * 8 / 256_000,
                            "the largest body, a 4 GB upload, sent at 256 kbit/s, arrives in its time")
