@@ -502,6 +502,22 @@ class OfxReading(unittest.TestCase):
                     _ofx.read_xml("s.ofx", raw, 10)
                 self.assertEqual(str(e.exception), said)
 
+    def test_whitespace_before_the_xml_declaration_is_read(self):
+        """(review M3) An OFX 2 download that starts with a blank line, or a byte-order mark and one, before <?xml is
+        read as without it, not refused as not well-formed; both of expat's passes see the same bytes, so a DOCTYPE
+        after it is still refused."""
+        body = (XML_HEAD + XML_ONE.format(rows="<STMTTRN><TRNTYPE>POS</TRNTYPE><DTPOSTED>20261002</DTPOSTED><TRNAMT>-1.00"
+                                                "</TRNAMT><FITID>W1</FITID><NAME>LAKESIDE CLINIC</NAME></STMTTRN>")).encode()
+        want = ofx_rows(body, "xml")
+        self.assertEqual(len(want), 1)
+        for lead in (b"\n", b"\r\n", b" \t\r\n\n", b"\xef\xbb\xbf\r\n"):
+            with self.subTest(lead=lead):
+                self.assertEqual(_ofx.kind("s.ofx", lead + body), "xml")
+                self.assertEqual(ofx_rows(lead + body, "xml"), want)
+                with self.assertRaises(ValueError) as e:
+                    _ofx.statements("s.ofx", lead + XML_HEAD.split("\n", 1)[0].encode() + b'<!DOCTYPE OFX [<!ENTITY a "b">]><OFX>&a;</OFX>', "xml", 10)
+                self.assertEqual(str(e.exception), _ofx.DECLARED.format(rel="s.ofx"))
+
     def test_caps(self):
         many = "s.ofx holds more than 3,000,000 tags, far more than a bank or card statement does, so it was not read."
         for raw, how in (((SGML_HEAD + "<A>" * 3_000_001).encode(), "sgml"), ((XML_HEAD + "<A>" * 3_000_001).encode(), "xml")):
