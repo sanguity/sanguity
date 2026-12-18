@@ -177,7 +177,9 @@ commits (`db.upgrade`). A document's **sha** (schema version 64, DOC-1, #1400) i
 the pepper (`server/doc_sha.py`), so the same file added again is found within its profile, while the hash alone says
 nothing of the file and survives a key rotation; NULL until worked out, empty when its file couldn't be read.
 **look_marks** (schema version 72, LOOK-1, #1671, `server/lookmarks.py`) hold Waiting for you's answers: a date that
-can't be right said to be right ("The date is right"; nothing in the record changes). Like edits they belong to the
+can't be right said to be right ("The date is right"; nothing in the record changes); or two records of one appointment
+from two imports said not to be the same ("Not the same", `not_same_visit`, needs-a-look 3: one row, found by both
+records' keys in either order). Like edits they belong to the
 profile and find what they answer by a keyed hash (`target`): a record by its key (`edits.key_of`), a lab result by its
 point key (`crossmatch.point_key`), so an answer is kept through a re-import, an import's Undo and Export everything,
 and moves with the record's edits when its key does (a rebuild of the setup build). A day of lab results is answered
