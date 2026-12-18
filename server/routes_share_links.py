@@ -2,9 +2,11 @@
 
   GET    /api/profiles/{pid}/links         the profile's links (never their tokens), the sections to choose from and
                                            the profile's lab names (owners)
-  POST   /api/profiles/{pid}/links         {label, sections, labs, from, to, hours, seen_as}: a new link; its address
-                                           is in the answer, the only time the token exists outside the link (owners).
-                                           seen_as: the name its page is headed by (#1678; empty: the profile's)
+  POST   /api/profiles/{pid}/links         {label, sections, labs, from, to, hours, seen_as, internet}: a new link; its
+                                           address is in the answer, the only time the token exists outside the link
+                                           (owners). seen_as: the name its page is headed by (#1678; empty: the
+                                           profile's). internet: may be opened through the sharing port (#1339; only
+                                           while one is on: else 400)
   DELETE /api/profiles/{pid}/links/{id}    revoke it, at once (owners: any link of the profile, whoever made it)
   POST   /api/share/view                   {"token"}: what the link shows. No session: the token is the credential
                                            {"token", "photo": id}: one of the journal's photos the link shows (#161,
@@ -28,9 +30,9 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
-from . import activity, config, db as dbm, profiles as prof, share_links as links
+from . import activity, db as dbm, profiles as prof, server_settings, share_links as links
 from .main import _audit, _client_ip, get_db, need, user
 
 router = APIRouter()
@@ -44,6 +46,7 @@ class LinkIn(BaseModel):
     end: Optional[str] = Field(None, alias="to", max_length=10)
     hours: int = 7 * 24
     seen_as: Optional[str] = Field(None, max_length=links.NAME_MAX * 2)   # (#1678) the name the link's page is headed by
+    internet: StrictBool = False   # (#1339) may be opened through the sharing port
 
 
 @router.get("/api/profiles/{pid}/links")
@@ -51,25 +54,30 @@ def state(pid: int, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "owner")
     prof.sync_build(db, pid)
     return {"links": links.listing(db, pid), "labs": links.lab_names(db, pid, s["id"]), "max_hours": links.MAX_HOURS,
-            "sections": links.offered(db, pid, s["id"])}   # a measure only when there's some (#225)
+            "sections": links.offered(db, pid, s["id"]),   # a measure only when there's some (#225)
+            "sharing": server_settings.sharing_state()}   # (#1339) the sharing address while one is on, else None
 
 
 @router.post("/api/profiles/{pid}/links")
 def make(pid: int, body: LinkIn, request: Request, s=Depends(user), db=Depends(get_db)):
     need(db, s, pid, "owner")
+    if body.internet and server_settings.sharing_address_in_force() is None:   # (#1339) only while a sharing port opens
+        raise HTTPException(400, server_settings.NO_SHARING)
     try:
         name = db.execute("SELECT name FROM profiles WHERE id=?", (pid,)).fetchone()["name"]
         label, scope = links.clean(body.label, body.sections, body.labs, body.start, body.end, body.hours, body.seen_as, name)
         with dbm.transaction(db):
-            token, lid = links.create(db, pid, s, label, scope, body.hours)
+            token, lid = links.create(db, pid, s, label, scope, body.hours, internet=body.internet)
             activity.log(db, "link", s, pid, {"change": "create", "link": lid, **({"label": label} if label else {}),
                                               "sections": scope["sections"], "labs": len(scope["labs"]),
-                                              "from": scope["from"], "to": scope["to"], "hours": body.hours}, _client_ip(request))
+                                              "from": scope["from"], "to": scope["to"], "hours": body.hours,
+                                              **({"internet": True} if body.internet else {})}, _client_ip(request))
     except links.LinkError as e:
         raise HTTPException(400, str(e)) from None
     # (#1009) base: the public address, which the page makes the link from in place of its own, when one is set, so a
-    # link made at the server's home-network address or a dev name opens for the clinician it's sent to
-    return {"path": "share.html#" + token, **config.given_base(), "link": links.get(db, pid, lid)}
+    # link made at the server's home-network address or a dev name opens for the clinician it's sent to; (#1339) a link
+    # marked for the internet: at the sharing address
+    return {"path": "share.html#" + token, **server_settings.sharing_base(body.internet), "link": links.get(db, pid, lid)}
 
 
 @router.delete("/api/profiles/{pid}/links/{lid}")

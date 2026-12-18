@@ -42,9 +42,12 @@ sends its latest FIRST rows when it has more than MANY, and says how many there 
 page's Show all asks for that one section in full ({"token", "section"}), which is logged as a view of it.
 
 Every view is logged in the profile's activity ("link", {"change": "view", "link", "label"}, and "all": the section's
-name for a Show all) under the actor SHARE_LINK, with the viewer's address, never the token; so are making and
-revoking ("create", "revoke"). The
+name for a Show all, "via": "internet" when opened through the sharing port (#1339)) under the actor SHARE_LINK, with
+the viewer's address, never the token; so are making and revoking ("create", "revoke"). The
 label and scope are encrypted at rest (atrest.FIELDS): lab names and a clinician's name are health information.
+
+A link marked for the internet as it's made (internet, #1339; only while a sharing port is on) may be opened through
+the sharing port too; any other answers there as a wrong token does, and opens only on the app's own port.
 """
 import json, re, unicodedata
 from datetime import date
@@ -210,7 +213,7 @@ def _out(db, r, now):
     return {"id": r["id"], "label": crypto.dec(r["label"]) if r["label"] else "", **{k: v for k, v in scope.items() if k != LABS_AS},
             "created": r["created"],
             "created_by": r["created_name"], "expires": r["expires"], "revoked": r["revoked"], "revoked_by": r["revoked_name"],
-            "views": r["views"], "last_viewed": r["last_viewed"], "state": state}
+            "views": r["views"], "last_viewed": r["last_viewed"], "state": state, "internet": bool(r["internet"])}
 
 
 def listing(db, pid):
@@ -232,18 +235,21 @@ def working(db, pid, now=None):
     return db.execute(f"SELECT COUNT(*) FROM share_links l WHERE l.profile_id=? AND {_working_sql()}", (pid, now)).fetchone()[0]
 
 
-def create(db, pid, who, label, scope, hours):
-    """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row."""
+def create(db, pid, who, label, scope, hours, internet=False):
+    """A new link (call inside a transaction); returns (its token, its id). who: the owner's session row. internet
+    (#1339): it may be opened through the sharing port."""
     scope = {**scope, LABS_AS: CHARTED}   # (#1695)
     _prune(db, pid)
     now = dbm.now()
     if working(db, pid, now) >= MAX_ACTIVE:
         raise LinkError(f"This profile already has {MAX_ACTIVE} working links. Revoke one first.")
     token = sec.new_token()
-    lid = db.execute("""INSERT INTO share_links(profile_id, created_by, created_name, token_hash, label, scope, created, expires)
-                        VALUES(?, ?, ?, ?, ?, ?, ?, ?)""",
+    lid = db.execute("""INSERT INTO share_links(profile_id, created_by, created_name, token_hash, label, scope, created, expires,
+                                                internet)
+                        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                      (pid, who["id"], who["username"], sec.token_hash(token), crypto.enc(label) if label else None,
-                      crypto.enc(json.dumps(scope, separators=(",", ":"), ensure_ascii=False)), now, now + hours * 3600)).lastrowid
+                      crypto.enc(json.dumps(scope, separators=(",", ":"), ensure_ascii=False)), now, now + hours * 3600,
+                      int(bool(internet)))).lastrowid
     return token, lid
 
 
@@ -298,9 +304,10 @@ def find(db, token):
     return r
 
 
-def viewed(db, link, ip, section=None):
+def viewed(db, link, ip, section=None, via=None):
     """Count the view and log it on the profile's activity (call inside a transaction). section: a long section asked
-    for in full (#498), logged as a view of it but not counted as another opening of the link."""
+    for in full (#498), logged as a view of it but not counted as another opening of the link. via: "internet" when it
+    came through the sharing port (#1339)."""
     more = "" if section else "views=views+1, "
     db.execute(f"UPDATE share_links SET {more}last_viewed=? WHERE id=?", (dbm.now(), link["id"]))
     detail = {"change": "view", "link": link["id"]}
@@ -308,6 +315,8 @@ def viewed(db, link, ip, section=None):
         detail["label"] = crypto.dec(link["label"])
     if section:
         detail["all"] = next(l for i, l, _ in SECTIONS if i == section)
+    if via:
+        detail["via"] = via   # (#1339) "internet": opened through the sharing port
     activity.log(db, "link", None, link["profile_id"], detail, ip, actor=SHARE_LINK)
 
 

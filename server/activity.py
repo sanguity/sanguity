@@ -83,8 +83,9 @@ Profile events (profile_id set), readable by the profile's owners:
                 photo read by text recognition for suggestions (insurance.py, #1137, #1168; never the plan's name,
                 member ID or numbers, nor what was read)
   link          {"change": "create" | "revoke" | "view", "link", "label"?, ...}: a share link made or revoked by an owner
-                (with its sections, number of labs, dates and hours), or opened by whoever holds it: actor SHARE_LINK,
-                with the viewer's address (share_links.py, #47; never the token)
+                (with its sections, number of labs, dates and hours, and "internet": true for one marked for the
+                internet, #1339), or opened by whoever holds it: actor SHARE_LINK, with the viewer's address and "via":
+                "internet" when it was opened through the sharing port (share_links.py, #47; never the token)
   documents     {"change": "add" | "delete" | "details" | "bulk" | "tag" | "link" | "unlink" | "rule", "count",
                 "import"?, "apply"?, "undo"?}:
                 documents added on the Documents page or one deleted (doc_add.py, documents 2, #1400); a document's

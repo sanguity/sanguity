@@ -43,8 +43,8 @@ from starlette.responses import PlainTextResponse   # noqa: E402
 from starlette.websockets import WebSocketDisconnect   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, config, crypto, db as dbm, main, profiles as prof, records, route_policy, routes_share_links,   # noqa: E402
-                    server_settings, settings, share_links, sharing as listener, twofactor)
+from server import (accounts, activity, calendar as feeds, config, crypto, db as dbm, main, profiles as prof, records,   # noqa: E402
+                    route_policy, routes_share_links, server_settings, settings, share_links, sharing as listener, twofactor)
 
 CLIENT = None
 H = {"X-Sanguity": "1"}
@@ -253,7 +253,7 @@ def signed_in(username, secret):
     return c
 
 
-def link_and_feed(username, name):
+def link_and_feed(username, name, internet=False):
     """A member's profile (fictional), signed in on the main port, with a share link of its visits and a calendar
     feed: (the member's client, the profile's id, the link's token, the feed's token)."""
     db = dbm.connect()
@@ -265,7 +265,7 @@ def link_and_feed(username, name):
     c = TestClient(main.app)
     r = c.post("/api/login", json={"username": username, "password": PW}, headers=H)
     assert r.status_code == 200, r.text
-    r = c.post(f"/api/profiles/{pid}/links", json={"sections": ["visits"]}, headers=H)
+    r = c.post(f"/api/profiles/{pid}/links", json={"sections": ["visits"], "internet": internet}, headers=H)
     assert r.status_code == 200, r.text
     link = r.json()["path"].split("#", 1)[1]
     r = c.post(f"/api/profiles/{pid}/calendar", json={}, headers=H)
@@ -746,6 +746,63 @@ class Marked(unittest.TestCase):
         self.assertEqual(plain.get("/api/me").status_code, 401)
         self.assertEqual(plain.post("/api/share/view", json={"token": self.link}, headers=H).status_code, 200)
         self.assertEqual(plain.get("/api/nope").json(), {"detail": "Not Found"})   # FastAPI's own, as before
+
+
+class Making(unittest.TestCase):
+    """(sharing-port 4) A link (as it's made) or a feed (made, rotated or changed) is marked for the internet only while
+    a sharing port is in force and opens; its address is then given at the sharing address. The listings say which
+    are, and the sharing address."""
+    @classmethod
+    def setUpClass(cls):
+        cls.owner, cls.pid, _, _ = link_and_feed("pat", "Pat Example (fictional)", internet=False)
+        cls.p = f"/api/profiles/{cls.pid}"
+
+    def setUp(self):
+        self.owner.delete(self.p + "/calendar", headers=H)   # (each calendar test makes its own)
+
+    def tearDown(self):
+        server_settings.reset()
+
+    def made(self, action, change):
+        """The details of the profile's action entries ("link" or "calendar") with that change, newest first."""
+        with contextlib.closing(dbm.connect()) as db:
+            return [e["detail"] for e in activity.for_profile(db, self.pid, action=action, limit=500)
+                    if e["detail"].get("change") == change]
+
+    def test_refused_without_a_sharing_port_in_force(self):
+        self.assertIsNone(server_settings.sharing_address_in_force())
+        n = len(self.owner.get(self.p + "/links").json()["links"])
+        for saved in (False, True):   # none; then one saved for the next start, not yet in force
+            if saved:
+                server_settings.change(SETTINGS, by="the command line")
+            for path, body in (("/links", {"sections": ["visits"], "internet": True}),):
+                r = self.owner.post(self.p + path, json=body, headers=H)
+                self.assertEqual((r.status_code, r.json()), (400, {"detail": server_settings.NO_SHARING}), (saved, path))
+        self.assertEqual(len(self.owner.get(self.p + "/links").json()["links"]), n, "nothing made")
+        for path in ("/links",):
+            self.assertIsNone(self.owner.get(self.p + path).json()["sharing"], path)
+        r = self.owner.post(self.p + "/links", json={"sections": ["visits"], "internet": False}, headers=H)
+        self.assertEqual((r.status_code, r.json()["link"]["internet"]), (200, False))
+
+    def test_a_link_for_the_internet(self):
+        in_force(SETTINGS)
+        r = self.owner.post(self.p + "/links", json={"sections": ["visits"], "label": "Clinic", "internet": True}, headers=H)
+        out = r.json()
+        self.assertEqual((r.status_code, out["base"], out["link"]["internet"]), (200, "https://share.example.test/", True))
+        self.assertTrue(out["path"].startswith("share.html#"))
+        home = self.owner.post(self.p + "/links", json={"sections": ["visits"]}, headers=H).json()
+        self.assertNotIn("base", home, "unmarked: the public address's, none here, as before")
+        self.assertFalse(home["link"]["internet"])
+        listing = self.owner.get(self.p + "/links").json()
+        self.assertEqual(listing["sharing"], {"address": "https://share.example.test"})
+        marks = {l["id"]: l["internet"] for l in listing["links"]}
+        self.assertEqual((marks[out["link"]["id"]], marks[home["link"]["id"]]), (True, False))
+        made = {d["link"]: d for d in self.made("link", "create")}
+        self.assertIs(made[out["link"]["id"]]["internet"], True)
+        self.assertNotIn("internet", made[home["link"]["id"]], "an unmarked one's entry as before")
+        for bad in ("yes", 1, None):   # never coerced
+            r = self.owner.post(self.p + "/links", json={"sections": ["visits"], "internet": bad}, headers=H)
+            self.assertEqual(r.status_code, 422, bad)
 
 
 class PeerAddress(unittest.TestCase):
