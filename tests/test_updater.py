@@ -158,6 +158,8 @@ def reset():
             updater.thaw(db)
             db.execute("DELETE FROM update_runs")
             db.execute("DELETE FROM backup_runs")
+            db.execute("DELETE FROM activity WHERE action LIKE 'update.%' OR action LIKE 'backup.%' OR action='outside'")
+            db.execute("DELETE FROM outside_contacts")
         finally:
             db.close()
     getattr(updater, "_work", {}).clear()
@@ -927,6 +929,187 @@ class BackupStep(unittest.TestCase):
         updater.step(db)
         self.assertEqual([(r["origin"], r["state"]) for r in self.runs()], [("manual", "done"), ("update", "queued")])
         self.assertEqual(self.state()[1], STAGE["backing_up"])
+
+
+# ---------------------------------------------------------------- Cancel, and a silent updater
+
+TOO_LATE = "Sanguity has started restarting on the new version, so the update can't be cancelled now."
+NOTHING = "There's no update under way."
+SILENT_SAID = "The updater stopped answering. Nothing was changed."
+
+
+def handed_over(db, now=None):
+    """Row R taken from preparing to backup.json written (frozen), as the updater asked: the backup and its check run
+    here. Returns the backup's name."""
+    from server import backup_jobs, updater
+    heartbeat(at=now)
+    row(db, "preparing", created=now)
+    status(R, "ready_for_backup", at=now)
+    updater.step(db, now=now)
+    for kind in ("backup", "check"):
+        (rid,) = db.execute("SELECT id FROM backup_runs WHERE kind=? AND state='queued'", (kind,)).fetchone()
+        backup_jobs.run(rid)
+        updater.step(db, now=now)
+    assert os.path.exists(box("backup.json"))
+    return read("backup.json")["name"]
+
+
+class Cancel(unittest.TestCase):
+    def setUp(self):
+        reset()
+        clear_backups()
+        self.addCleanup(reset)
+        self.addCleanup(clear_backups)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+
+    def test_before_the_backup(self):
+        from server import updater
+        db = self.db
+        row(db, "preparing")
+        confirm = Spy()
+        got = updater.cancel(db, ada(), ADA_IP, confirm)
+        self.assertEqual(confirm.calls, 1)
+        self.assertEqual((got["run"]["state"], got["run"]["message"], got["freeze"]), ("cancelled", "Cancelled by ada.", None))
+        r = db.execute("SELECT * FROM update_runs").fetchone()
+        self.assertEqual((r["state"], r["message"]), ("cancelled", "Cancelled by ada."))
+        self.assertIsNotNone(r["finished"])
+        self.assertEqual(read("cancel.json"), {"protocol": 1, "id": R, "at": mock.ANY})
+        said = last(db, "update.cancel")
+        self.assertEqual((said["actor"], said["ip"], said["detail"]), ("ada", ADA_IP, {"from": "9.0.0", "to": "9.0.1"}))
+
+    def test_after_backup_json_withdraws(self):
+        from server import updater
+        db = self.db
+        handed = read("backup.json") if handed_over(db) else None
+        self.assertEqual(updater.frozen()["run"], R)
+        updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual(read("withdrawn.json"), handed)
+        self.assertFalse(os.path.exists(box("backup.json")))
+        self.assertEqual(read("cancel.json")["id"], R)
+        self.assertIsNone(updater.frozen())
+        self.assertIsNone(dbm.meta_get(db, "update.freeze"))
+        self.assertEqual(db.execute("SELECT state FROM update_runs").fetchone()[0], "cancelled")
+
+    def test_too_late_once_taken(self):
+        from server import updater
+        db = self.db
+        handed_over(db)
+        os.rename(box("backup.json"), box("taken.json"))   # the runner's rename won
+        confirm = Spy()
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, confirm)
+        self.assertEqual((e.exception.status, str(e.exception)), (409, TOO_LATE))
+        self.assertEqual(db.execute("SELECT state FROM update_runs").fetchone()[0], "applying")
+        self.assertEqual(updater.frozen()["run"], R, "the freeze stays: the runner applies")
+        self.assertFalse(os.path.exists(box("cancel.json")))
+        self.assertIsNone(last(db, "update.cancel"))
+
+    def test_too_late_when_applying(self):
+        from server import updater
+        db = self.db
+        row(db, "backing_up")
+        status(R, "applying", stage="Stopping the app")
+        confirm = Spy()
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, confirm)
+        self.assertEqual((e.exception.status, str(e.exception)), (409, TOO_LATE))
+        self.assertEqual(confirm.calls, 0)
+        db.execute("UPDATE update_runs SET state='applying'")
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, confirm)
+        self.assertEqual(str(e.exception), TOO_LATE)
+
+    def test_nothing_to_cancel(self):
+        from server import updater
+        db = self.db
+        row(db, "failed")
+        confirm = Spy()
+        with self.assertRaises(updater.Refused) as e:
+            updater.cancel(db, ada(), ADA_IP, confirm)
+        self.assertEqual((e.exception.status, str(e.exception)), (409, NOTHING))
+        self.assertEqual(confirm.calls, 0, "the fresh check only after its own checks")
+        self.assertFalse(os.path.exists(box("cancel.json")))
+
+
+class Timeouts(unittest.TestCase):
+    def setUp(self):
+        reset()
+        clear_backups()
+        self.addCleanup(reset)
+        self.addCleanup(clear_backups)
+        self.db = dbm.connect()
+        self.addCleanup(self.db.close)
+        self.T = dbm.now()
+
+    def state(self):
+        return self.db.execute("SELECT state, message FROM update_runs").fetchone()
+
+    def test_a_silent_updater_fails_and_lifts(self):
+        from server import updater
+        db, T = self.db, self.T
+        row(db, "requested", created=T)
+        heartbeat(at=T)
+        self.assertTrue(updater.step(db, now=T + 900))
+        self.assertFalse(updater.step(db, now=T + 901))
+        self.assertEqual(tuple(self.state()), ("failed", SILENT_SAID))
+        self.assertEqual(read("cancel.json")["id"], R)
+        failed = last(db, "update.fail")
+        self.assertEqual(failed["detail"], {"from": "9.0.0", "to": "9.0.1", "stage": "requested", "why": SILENT_SAID})
+
+    def test_silent_after_handover_withdraws(self):
+        from server import updater
+        db, T = self.db, self.T
+        handed_over(db, now=T)
+        self.assertTrue(updater.step(db, now=T + 900))
+        self.assertFalse(updater.step(db, now=T + 901))
+        self.assertTrue(os.path.exists(box("withdrawn.json")))
+        self.assertFalse(os.path.exists(box("backup.json")))
+        self.assertEqual(tuple(self.state()), ("failed", SILENT_SAID))
+        self.assertIsNone(updater.frozen())
+
+    def test_a_status_moving_is_not_silence(self):
+        from server import updater
+        db, T = self.db, self.T
+        row(db, "requested", created=T)
+        heartbeat(at=T + 800)
+        status(R, "preparing", at=T + 800, stage="Downloading")
+        self.assertTrue(updater.step(db, now=T + 1000))
+        self.assertEqual(tuple(db.execute("SELECT state, stage FROM update_runs").fetchone()), ("preparing", "Downloading"))
+        heartbeat(at=T)   # the updater itself silent since: silence too, whatever the runner last said
+        self.assertFalse(updater.step(db, now=T + 1000))
+        self.assertEqual(tuple(self.state()), ("failed", SILENT_SAID))
+
+    def test_a_heartbeat_alone_is_not_progress(self):
+        from server import updater
+        db, T = self.db, self.T
+        row(db, "preparing", created=T)
+        status(R, "preparing", at=T)
+        heartbeat(at=T + 950)   # the updater answering, its runner not
+        self.assertFalse(updater.step(db, now=T + 1000))
+        self.assertEqual(tuple(self.state()), ("failed", SILENT_SAID))
+
+    def test_taken_is_not_a_timeout(self):
+        from server import updater
+        db, T = self.db, self.T
+        handed_over(db, now=T)
+        os.rename(box("backup.json"), box("taken.json"))
+        self.assertTrue(updater.step(db, now=T + 5000))
+        self.assertEqual(self.state()[0], "applying")
+        self.assertEqual(updater.frozen()["run"], R)
+        self.assertIsNone(last(db, "update.fail"))
+
+    def test_no_timeout_while_the_app_backs_up(self):
+        from server import updater
+        db, T = self.db, self.T
+        heartbeat(at=T)
+        row(db, "preparing", created=T)
+        status(R, "ready_for_backup", at=T)
+        updater.step(db, now=T)
+        db.execute("UPDATE backup_runs SET state='running'")
+        self.assertTrue(updater.step(db, now=T + 5000))
+        self.assertEqual(self.state()[0], "backing_up")
+        self.assertEqual(updater.frozen()["run"], R)
 
 
 if __name__ == "__main__":
