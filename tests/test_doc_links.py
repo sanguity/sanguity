@@ -23,7 +23,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, config, costplan, crypto, db as dbm, doccat, documents, edits, followups, history, journal  # noqa: E402
-from server import doc_add, export, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, share_links, sync, uploads  # noqa: E402
+from server import appeals, doc_add, export, main, medications, ocr, pdfdoc, profiles as prof, rec_requests, records, share_links, sync, uploads  # noqa: E402
 
 db = None
 
@@ -123,7 +123,7 @@ class Rows(unittest.TestCase):
         self.assertEqual(doccat.ref_of(db, self.pid, {"type": "journal", "id": self.jid}), {"type": "journal", "id": self.jid})
         self.assertEqual(doccat.ref_of(db, self.pid, {"type": "med", "id": self.own_med}), {"type": "med", "id": self.own_med})
         for bad, said in (({"type": "event", "id": 999999}, doccat.NO_REC), ({"type": "followup", "id": self.other_fu}, doccat.NO_REC),
-                          ({"type": "appeal", "id": 1}, "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a journal entry."),
+                          ({"type": "nothing", "id": 1}, "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own, a journal entry or an appeal."),  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
                           ({"type": "med", "id": self.records_med_change}, doccat.NO_REC)):   # a change to a record's medication isn't one of your own
             with self.assertRaises(doccat.CatalogError) as r:
                 doccat.ref_of(db, self.pid, bad)
@@ -131,7 +131,7 @@ class Rows(unittest.TestCase):
         for bad in ({"type": "bill", "id": 1}, {"type": "plan", "id": 1}, {"type": "request", "id": 1}):   # none in this profile
             with self.assertRaises(doccat.NotFound):
                 doccat.ref_of(db, self.pid, bad)
-        types = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a journal entry."
+        types = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own, a journal entry or an appeal."  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
         for bad in (None, [], {"type": "followup"}, {"type": "followup", "id": "1"}, {"type": "followup", "id": True},
                     {"type": "followup", "id": 0}, {"type": "followup", "id": -3}, {"type": "followup", "id": 2 ** 63},
                     {"type": "event", "key": "fhir:Encounter/v-1"}, {"type": ["event"], "id": 1}):
@@ -616,7 +616,7 @@ class Routes(unittest.TestCase):
         self.assertEqual(str(r.exception), doccat.NO_SUCH)
 
     def test_bad_references_in_words(self):
-        for rec in ({"type": "appeal", "id": 1}, {"type": "followup", "id": 0}, {"type": "followup", "id": -2},
+        for rec in ({"type": "nothing", "id": 1}, {"type": "followup", "id": 0}, {"type": "followup", "id": -2},  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
                     {"type": "followup", "id": 2 ** 70}, {"type": "x" * 20, "id": 1}):
             r = self.req("eddie", "POST", self.url(self.lone_doc), {"rec": rec})
             self.assertEqual((r.status_code, r.json()["detail"]), (400, doccat.REC_WORDS), rec)
@@ -779,7 +779,7 @@ class AddLinked(unittest.TestCase):
         before = self.counts()
         for link, status, said in (({"type": "followup", "id": self.stan_fu}, 404, doccat.NO_REC),
                                    ({"type": "event", "id": 2 ** 40}, 404, doccat.NO_REC),
-                                   ({"type": "appeal", "id": 1}, 400, doccat.REC_WORDS),
+                                   ({"type": "nothing", "id": 1}, 400, doccat.REC_WORDS),  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
                                    ({"type": "followup", "id": 0}, 400, doccat.REC_WORDS)):
             r = self.add("eddie", ["bad.pdf"], data=letter_pdf("A fictional letter never added"), link=link)
             self.assertEqual((r.status_code, r.json()["detail"]), (status, said), link)
@@ -922,6 +922,9 @@ class Deletion(unittest.TestCase):
                lambda i: medications.remove_own(db, pid, i))
         yield ("journal", lambda: journal.add(db, pid, ROBIN, {"kind": "note", "t": DAY, "title": "Jaw sore", "note": ""}),
                lambda i: journal.remove(db, pid, i))
+        yield ("appeal", lambda: appeals.add(db, pid, ROBIN, appeals.check({"claim": "fict:CL-1", "rule": "aca", "level": "internal",   # (#1673)
+                                                                            "care": "after", "denied": "2026-11-01"})),
+               lambda i: appeals.remove(db, pid, i))
 
     def test_a_records_remove_takes_its_links(self):
         kinds = list(self.own_kinds())
@@ -1045,7 +1048,9 @@ class ExportRestore(unittest.TestCase):
                        "request": rec_requests.add(db, pid, ROBIN, rec_requests.check({"to": "Harbor Dental (fictional)"}, clock_day())),
                        "med": medications.add_own(db, pid, ROBIN, {"name": "Ibuprofen", "start": DAY}),
                        "journal": journal.add(db, pid, ROBIN, {"kind": "note", "t": DAY, "title": "Jaw sore",
-                                                               "note": "Sore after the cleaning."})}
+                                                               "note": "Sore after the cleaning."}),
+                       "appeal": appeals.add(db, pid, ROBIN, appeals.check({"claim": "fict:CL-1", "rule": "aca", "level": "internal",   # (#1673)
+                                                                            "care": "after", "denied": "2026-11-01"}))}
             doccat.link(db, pid, LONE, {"type": "event", "key": VISIT}, ROBIN["id"], made=False)
             for t in doccat.REC_TYPES:
                 doccat.link(db, pid, LONE, {"type": t, "id": cls.own[t]}, ROBIN["id"], made=False)
@@ -1066,7 +1071,8 @@ class ExportRestore(unittest.TestCase):
         words = {"followup": lambda i: followups.get(db, pid, i)["text"], "journal": lambda i: journal.listing(db, pid, [i])[0]["title"],
                  "med": lambda i: medications.get(db, pid, i)["name"], "bill": lambda i: costplan.bill(db, pid, i)["provider"],
                  "plan": lambda i: next(p["start"] for p in costplan.plans(db, pid) if p["id"] == i),
-                 "request": lambda i: rec_requests.get(db, pid, i)["to"], "event": lambda i: evs[i]["title"]}
+                 "request": lambda i: rec_requests.get(db, pid, i)["to"], "event": lambda i: evs[i]["title"],
+                 "appeal": lambda i: appeals.get(db, pid, i)["level"]}   # (#1673)
         return {evs[d["events"][0]]["title"]: [(x["type"], None if x.get("gone") else words[x["type"]](x["id"]), x.get("from"), x.get("gone"))
                                                for x in d["links"]]
                 for d in documents.listing(db, pid)["docs"]}
@@ -1080,7 +1086,7 @@ class ExportRestore(unittest.TestCase):
         self.assertEqual({x["rec"].get("id") for x in data["docLinks"][1:-1]}, set(self.own.values()))
         fu = next(x for x in data["followups"] if x["id"] == self.own["followup"])
         self.assertEqual(fu["text"], "Book a cleaning", "an own record keeps its row id, as its part lists it")
-        self.assertEqual(export.brings(data).get("docLinks"), 8)
+        self.assertEqual(export.brings(data).get("docLinks"), 9)  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
 
     def test_round_trip_into_a_new_profile(self):
         new = prof.create_profile(db, "Lee again (fictional)", owner_id=ROBIN["id"])
@@ -1090,9 +1096,9 @@ class ExportRestore(unittest.TestCase):
         self.assertEqual([x[:2] for x in before["Scan 0100"]],
                          [("event", "Scan 0100"), ("event", "Dental visit"), ("bill", "Harbor Dental (fictional)"), ("plan", "2026-01-01"),
                           ("followup", "Book a cleaning"), ("request", "Harbor Dental (fictional)"), ("med", "Ibuprofen"),
-                          ("journal", "Jaw sore")])
+                          ("journal", "Jaw sore"), ("appeal", "internal")])  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
         self.assertEqual([x[:2] for x in before["Letter from Dr. Lin"]], [("event", "Letter from Dr. Lin")], "still hidden")
-        fu = next(x for x in documents.listing(db, new)["docs"] if x["links"] and x["links"][-1]["type"] == "journal")["links"][4]
+        fu = next(x for x in documents.listing(db, new)["docs"] if x["links"] and x["links"][-1]["type"] == "appeal")["links"][4]  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
         self.assertEqual(fu["id"], next(f["id"] for f in followups.listing(db, new) if f["text"] == "Book a cleaning"))
         self.assertNotEqual(fu["id"], self.own["followup"], "the new follow-up's id, not the old one's")
         # loaded again over itself: every record here already, so every link is too, none twice
@@ -1117,10 +1123,10 @@ class ExportRestore(unittest.TestCase):
 
     def test_a_damaged_part_is_refused_whole(self):
         with self.assertRaises(ValueError) as r:
-            export.check_parts({"docLinks": [{"doc": "k", "rec": {"type": "appeal", "id": 1}, "state": "linked"}]})
+            export.check_parts({"docLinks": [{"doc": "k", "rec": {"type": "nothing", "id": 1}, "state": "linked"}]})  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
         self.assertEqual(str(r.exception), "The export's document link 1 can't be loaded: A record is an event, a bill, a plan year, "
-                                           "a follow-up, a records request, a medication of your own or a journal entry.")
-        types = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own or a journal entry."
+                                           "a follow-up, a records request, a medication of your own, a journal entry or an appeal.")  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
+        types = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own, a journal entry or an appeal."  # claim appeals 1 (#1673): an appeal is a record now  # owner OK 2026-12-18
         for x, why in (("k", "it isn't an object"), ({"doc": "", "rec": {"type": "event", "key": "k"}, "state": "linked"},
                                                         "its document's key isn't text of at most 4000 characters"),
                        ({"doc": "k" * 4001, "rec": {"type": "event", "key": "k"}, "state": "linked"},
