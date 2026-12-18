@@ -22,8 +22,8 @@ import logging   # noqa: E402
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import (accounts, activity, appeals, atrest, calendar, db as dbm, doccat, documents, edits, export, followups, main,   # noqa: E402
-                    profiles as prof, records, share_links, stale)
+from server import (accounts, activity, appeals, atrest, calendar, crypto, db as dbm, doccat, documents, edits, export, followups,   # noqa: E402
+                    insurance, main, profiles as prof, records, share_links, stale)
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -753,6 +753,52 @@ class Docs(RouteCase):
         self.assertIn({"type": "appeal", "id": new}, [{"type": x["type"], "id": x.get("id")} for x in got])
         self.assertEqual(kind(self.pid, "fict:doc:letter"), "appeal", "its Kind throughout")
         self.assertEqual(self.one(new)["note"], NOTE, "the Undo's body is what was removed")
+
+
+# ---------------------------------------------------------------- the insurance card's Appeal rules
+
+class Cards(RouteCase):
+    def setUp(self):
+        super().setUp()
+        DB.execute("DELETE FROM insurance_plans WHERE profile_id=?", (self.pid,))
+
+    def test_the_cards_appeal_rules(self):
+        self.assertEqual(insurance.check({"name": "Fictional Senior Plan", "appeals": "medicare"})["appeals"], "medicare")
+        for none in ("", None):
+            self.assertEqual(insurance.check({"name": "Fictional Senior Plan", "appeals": none})["appeals"], "")
+        self.assertEqual(insurance.check({"name": "Fictional Senior Plan"})["appeals"], "")
+        with self.assertRaises(insurance.InsuranceError) as r:
+            insurance.check({"name": "Fictional Senior Plan", "appeals": "hipaa"})
+        self.assertEqual(str(r.exception), "That isn't a rule for appeals this knows.")
+        with self.assertRaises(insurance.InsuranceError):
+            insurance.check({"name": "Fictional Senior Plan", "appeals": "other"})   # your own days are an appeal's, not a card's
+        self.assertEqual(list(insurance.APPEAL_RULES), ["aca", "medicare", "ma", "partd"])
+        self.assertLessEqual(set(insurance.APPEAL_RULES), set(appeals.RULES))
+        before = {"name": "Fictional Older Plan", "member": "", "group": "", "phones": []}   # kept before #1673: no "appeals"
+        DB.execute("INSERT INTO insurance_plans(profile_id, body, created_by, created_name, created) VALUES(?, ?, NULL, 'kim', 1)",
+                   (self.pid, crypto.enc(json.dumps(before))))
+        plan = insurance.listing(DB, self.pid)[0]
+        self.assertEqual(plan["appeals"], "")
+        self.assertNotIn("appeals", insurance.FIELDS)
+        self.assertNotIn("appeals", insurance.shared({**plan, "appeals": "ma"}), "a share link never sends it")
+
+    def test_kept_through_the_routes_and_an_export(self):
+        r = self.c["kim"].post(f"/api/profiles/{self.pid}/insurance", json={"name": "Fictional Senior Plan", "appeals": "ma"}, headers=H)
+        self.assertEqual(r.status_code, 201, r.text)
+        iid = r.json()["id"]
+        plan = next(p for p in r.json()["plans"] if p["id"] == iid)
+        self.assertEqual(plan["appeals"], "ma")
+        r = self.c["kim"].put(f"/api/profiles/{self.pid}/insurance/{iid}",
+                              json={"name": "Fictional Senior Plan", "appeals": "partd", "was": plan["rev"]}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(insurance.get(DB, self.pid, iid)["appeals"], "partd")
+        r = self.c["kim"].put(f"/api/profiles/{self.pid}/insurance/{iid}",
+                              json={"name": "Fictional Senior Plan", "appeals": "hipaa", "was": insurance.get(DB, self.pid, iid)["rev"]}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (400, "That isn't a rule for appeals this knows."))
+        blob = self.c["robin"].get(f"/api/profiles/{self.pid}/export", headers=H).content
+        new = new_profile("Lou Example (fictional)")
+        export.import_archive(DB, new, io.BytesIO(blob))
+        self.assertEqual([(p["name"], p["appeals"]) for p in insurance.listing(DB, new)], [("Fictional Senior Plan", "partd")])
 
 
 # ---------------------------------------------------------------- Export everything and back

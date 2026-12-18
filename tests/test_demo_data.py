@@ -57,6 +57,7 @@ class Generator(unittest.TestCase):
         self.assertEqual(sorted(b["status"] for _, b in got["requests"]), ["received", "waiting"])
         self.assertEqual(sorted(b["done"] for _, b in got["followups"]), [False, True])
         self.assertEqual(sorted(b["status"] for _, b in got["appeals"]), ["decided", "sent"])   # (#1673)
+        self.assertEqual(got["insurance"][0][1]["appeals"], "aca")   # (#1673) the card's Appeal rules
         # (visit-prep 8) a prep before the next visit and one after a past one
         self.assertEqual([len(b["items"]) for _, b in got["prep"]], [5, 2])
         self.assertEqual(got["prep"][0][0]["appt"]["ident"], visitprep.ident(data["upcoming"][0]))
