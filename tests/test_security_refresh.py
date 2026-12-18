@@ -606,6 +606,7 @@ PLAIN = {
     "connections": {"source", "issuer", "fhir_base", "credential", "scopes", "state", "cursor", "pending_cursor",
                     "error_kind", "kinds", "since", "attach"},   # source, issuer: the admin's vendor setting (accepted)
     "cost_marks": {"target"}, "devices": {"token_hash"},
+    "csv_maps": {"lookup"},   # (#1671) keyed hashes and a fixed kind, never words (owner OK 2026-12-18)
     "documents": {"id", "ext", "sha"},   # sha: a keyed hash of a document's bytes (DOC-1, #1400)
     "document_text": {"doc_id", "state", "source", "why", "capped", "langs"},   # (#1129) a document's random id, how it was read
     "doc_catalog": {"key_hash"},   # a keyed hash of the document's event key (DOC-2, #1401)
@@ -623,6 +624,7 @@ PLAIN = {
     "med_supply": {"created_name", "changed_name"},   # refill 3 (#1667): account names, as med_reminders'  # owner OK 2026-12-18
     "records_requests": {"created_name", "changed_name"},   # #1133
     "labmaps": {"lookup", "importer", "created_name", "changed_name"},
+    "look_marks": {"kind", "target"},   # (#1671) keyed hashes and a fixed kind, never words (owner OK 2026-12-18)
     "memberships": {"role"}, "meta": {"k", "v"}, "outside_contacts": {"purpose"},
     "passkeys": {"credential_id", "public_key", "rp_id", "name", "transports"},
     "notify_optins": {"kind"}, "notify_sent": {"key", "kind", "state"},   # (#1130) ids, a kind and a state: never a message

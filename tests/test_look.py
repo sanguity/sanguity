@@ -9,7 +9,7 @@ only.
 
   python3 tests/test_look.py
 """
-import json, os, shutil, sys, tempfile, unittest
+import json, os, shutil, sqlite3, sys, tempfile, unittest
 from datetime import date
 from unittest import mock
 
@@ -335,6 +335,96 @@ class Look(unittest.TestCase):
         self.assertEqual(n, want_n)
         self.assertEqual(n, {"total": got["counts"]["total"], "by": {k: got["counts"][k] for k in look.SECTIONS}})
         self.assertGreater(n["total"], 0)
+
+
+# ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)
+
+def look1():
+    """The index of step LOOK-1 in db.SCHEMA, found by its SQL, never by its number."""
+    return next(i for i, sql in enumerate(dbm.SCHEMA) if "CREATE TABLE look_marks" in sql)
+
+
+class Schema(unittest.TestCase):
+    """Step LOOK-1: look_marks and csv_maps, and edits made again with result_day in its action CHECK, every row and
+    id kept, its sqlite_sequence row carried over so no id is given again (#588)."""
+
+    def built(self, upto):
+        """A database file with the first upto schema steps, as test_ids' version-39 test builds one."""
+        d = tempfile.mkdtemp(prefix="sanguity-look1-")
+        self.addCleanup(shutil.rmtree, d, True)
+        db = sqlite3.connect(os.path.join(d, "before.db"), isolation_level=None)
+        self.addCleanup(db.close)
+        db.execute("PRAGMA foreign_keys=ON")   # as the app's connections have it
+        for v, sql in enumerate(dbm.SCHEMA[:upto], start=1):
+            db.executescript("BEGIN;" + sql + f"PRAGMA user_version={v};COMMIT;")
+        return db
+
+    def test_look1_copies_every_edit_and_widens_the_check(self):
+        db = self.built(look1())
+        x = db.execute
+        x("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        x("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
+        x("""INSERT INTO edits(id, profile_id, target, target_key, action, other, other_key, value, created_by, at)
+             VALUES(5, 2, 't5', 'k5', 'merge', 'o5', 'ok5', 'v5', 3, 11)""")
+        x("INSERT INTO edits(id, profile_id, target, target_key, action, value, created_by, at) VALUES(6, 2, 't6', 'k6', 'kind_rule', 'v6', NULL, 12)")
+        x("INSERT INTO edits(id, profile_id, target, target_key, action, at) VALUES(9, 2, 't9', 'k9', 'hide', 13)")
+        x("DELETE FROM edits WHERE id=9")   # the highest id, gone: never given again
+        with self.assertRaises(sqlite3.IntegrityError):
+            x("INSERT INTO edits(profile_id, target, target_key, action, at) VALUES(2, 't', 'k', 'result_day', 1)")
+        before = x("SELECT * FROM edits ORDER BY id").fetchall()
+        index = x("SELECT sql FROM sqlite_master WHERE name='edits_target'").fetchone()
+        self.assertEqual(len(before), 2)
+
+        dbm.upgrade(db)
+        self.assertEqual(x("PRAGMA user_version").fetchone()[0], len(dbm.SCHEMA))
+        self.assertEqual(x("SELECT * FROM edits ORDER BY id").fetchall(), before, "every row, every column, as it was")
+        self.assertEqual(x("SELECT sql FROM sqlite_master WHERE name='edits_target'").fetchone(), index)
+        self.assertEqual(x("SELECT seq FROM sqlite_sequence WHERE name='edits'").fetchall(), [(9,)], "the deleted id's seq kept")
+        self.assertEqual(x("INSERT INTO edits(profile_id, target, target_key, action, at) VALUES(2, 't', 'k', 'hide', 1)").lastrowid, 10)
+        x("INSERT INTO edits(profile_id, target, target_key, action, at) VALUES(2, 't', 'k', 'result_day', 1)")   # (needs-a-look 8)
+        with self.assertRaises(sqlite3.IntegrityError):
+            x("INSERT INTO edits(profile_id, target, target_key, action, at) VALUES(2, 't', 'k', 'nonsense', 1)")
+        self.assertIn("AUTOINCREMENT", x("SELECT sql FROM sqlite_master WHERE type='table' AND name='edits'").fetchone()[0])
+        self.assertEqual([n for (n,) in x("SELECT name FROM sqlite_master") if n.startswith("edits_look1")], [])
+        names = [n for (n,) in x("SELECT name FROM sqlite_sequence")]
+        self.assertEqual(sorted(names), sorted(set(names)), "one sqlite_sequence row a table")
+        self.assertEqual(x("PRAGMA foreign_key_check").fetchall(), [])
+        x("DELETE FROM users WHERE id=3")   # its references still set null
+        self.assertEqual(x("SELECT created_by FROM edits WHERE id=5").fetchone(), (None,))
+
+    def test_look1_with_no_edit_ever(self):
+        db = self.built(look1())
+        dbm.upgrade(db)
+        x = db.execute
+        self.assertEqual(x("SELECT COUNT(*) FROM sqlite_sequence WHERE name='edits_look1'").fetchone()[0], 0)
+        self.assertLessEqual(x("SELECT COUNT(*) FROM sqlite_sequence WHERE name='edits'").fetchone()[0], 1)
+        x("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
+        self.assertEqual(x("INSERT INTO edits(profile_id, target, target_key, action, at) VALUES(2, 't', 'k', 'hide', 1)").lastrowid, 1)
+
+    def test_the_new_tables(self):
+        db = self.built(look1())
+        dbm.upgrade(db)
+        x = db.execute
+        x("INSERT INTO users(id, username, pw_hash, created) VALUES(3, 'ines', 'h', 1)")
+        x("INSERT INTO profiles(id, name, created) VALUES(2, 'Fictional', 1)")
+        mark = "INSERT INTO look_marks(profile_id, kind, target, value, created, created_by) VALUES(2, ?, ?, 'v', 1, 3)"
+        x(mark, ("date_ok", "t1"))
+        x(mark, ("not_same_visit", "t1"))   # (another kind, the same target)
+        with self.assertRaises(sqlite3.IntegrityError):
+            x(mark, ("other", "t2"))
+        with self.assertRaises(sqlite3.IntegrityError):
+            x(mark, ("date_ok", "t1"))
+        cmap = "INSERT INTO csv_maps(profile_id, lookup, mapping, import_id, created, created_by) VALUES(2, ?, 'm', 7, 1, 3)"
+        x(cmap, ("l1",))
+        with self.assertRaises(sqlite3.IntegrityError):
+            x(cmap, ("l1",))
+        self.assertEqual(x("SELECT used FROM csv_maps").fetchall(), [(0,)], "never used yet")
+        for t in ("look_marks", "csv_maps"):
+            self.assertIn("AUTOINCREMENT", x("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone()[0], t)
+        x("DELETE FROM users WHERE id=3")
+        self.assertEqual([x(f"SELECT DISTINCT created_by FROM {t}").fetchall() for t in ("look_marks", "csv_maps")], [[(None,)], [(None,)]])
+        x("DELETE FROM profiles WHERE id=2")
+        self.assertEqual([x(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("look_marks", "csv_maps")], [0, 0])
 
 
 if __name__ == "__main__":

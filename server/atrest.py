@@ -66,7 +66,8 @@ FIELDS = (("documents", "id", "path"), ("activity", "id", "detail"), ("users", "
           ("doc_catalog", "id", "key"), ("doc_catalog", "id", "body"), ("doc_tags", "id", "name"),
           ("doc_links", "id", "body"),   # (#1401, DOC-2)
           ("visit_preps", "id", "body"), ("visit_prep_items", "id", "body"),   # (#1668, PREP-1)
-          ("med_supply", "id", "body"))   # (#1667, SUP)
+          ("med_supply", "id", "body"),   # (#1667, SUP)
+          ("look_marks", "id", "value"), ("csv_maps", "id", "mapping"))   # (#1671, LOOK-1)
 
 
 def anything_encrypted(db):
