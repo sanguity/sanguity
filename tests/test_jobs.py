@@ -776,6 +776,20 @@ class Jobs(unittest.TestCase):
         finally:
             db.close()
 
+    QIFF = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-qif")
+    QIF = os.path.join(QIFF, "quicken-categories", "export.qif")
+    QIF_BANK = os.path.join(QIFF, "bank-no-categories", "checking.qif")
+    QIF_CARD = os.path.join(QIFF, "card-dates-either-way", "card.qif")
+    QIF_FEB = ("!Account\nNEveryday Checking\nTBank\n^\n!Type:Bank\n"
+               "D1/20'26\nU15.00\nT15.00\nPLAKESIDE CLINIC (FICTIONAL)\nMRefund of overpayment\nLMedical:Doctor\n^\n"
+               "D2/ 3'26\nU-60.00\nT-60.00\nPLAKESIDE CLINIC (FICTIONAL)\nMFollow-up visit\nLMedical:Doctor\n^\n")
+
+    def qif(self, path=None, name="export-1164.qif", body=None):
+        if body is None:
+            with open(path or self.QIF, "rb") as f:
+                body = f.read()
+        return self.upload({name: body})
+
     def remembered(self):
         db = dbm.connect()
         try:
@@ -1307,6 +1321,81 @@ class Jobs(unittest.TestCase):
             {"qif": {"categories": ["Dental"]}, "ofx": {"words": ["clinic"]}},
             {"ofx": {"words": ["clinic"]}},
             {"ofx": {"whole": ["ab" * 8], "words": []}}])
+
+    NOT_KEPT_QIF = ("MAPLE COURT", "EXAMPLE EMPLOYER", "CAFÉ", "CASH WITHDRAWAL", "PAYMENT TO CARD", "THANK YOU", "Opening Balance",
+                    "January rent", "Payroll", "Lunch", "Weekly shop", "Harbor Road", "Springfield", "INDEX FUND", "Brokerage",
+                    "FICTIONAL checking", "household")
+
+    def test_1164_qif_saved_keeps_only_the_chosen_and_drops_the_file(self):
+        """Design §7 "Nothing else kept", with a Quicken export: 13 records read, 6 chosen by the category Medical (one
+        of them the pharmacy part of a split) and saved; nothing of the other 7, of the split's groceries part, of a
+        check's address, the account list or the investment account is in the database, the profile's files, the log
+        or an Export everything; the file is gone; the choice remembered under "qif"; the unchosen categories named
+        nowhere but the job's own sealed summary."""
+        self.remember(None)
+        caught = []
+        catch = logging.Handler()
+        catch.emit = lambda rec: caught.append(rec.getMessage())
+        logging.getLogger().addHandler(catch)
+        try:
+            up = self.qif()
+            jid = self.start(up)
+            first = self.wait(jid, confirm=False)
+            self.assertEqual((first["importer"], first["label"], [x["key"] for x in first["choices"]["lists"]], first["choices"]["words"]),
+                             ("payments-qif", "QIF", ["categories"], None))
+            r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{jid}/reread", json={"choose": {"categories": ["Medical"]}}, headers=H)
+            self.assertEqual(r.status_code, 202, r.text)
+            self.until_that(jid, lambda j: j["state"] == "preview" and j.get("choice"))
+            j = self.wait(jid)
+        finally:
+            logging.getLogger().removeHandler(catch)
+        self.assertEqual((j["state"], j["counts"]["payments"]), ("done", 6), j)
+        self.nothing_kept(j, up, list(self.NOT_KEPT_QIF), ["1450.0", "2300.0", "23.75", "57.6", "45.1"], caught, ["export-1164.qif"],
+                          {"qif": {"categories": ["Medical"]}}, unchosen=("Groceries", "Housing", "Dining", "Salary"))
+        self.remember(None)
+
+    def test_1164_qif_remembers_categories_and_words_never_files_or_dates(self):
+        """(finance 5) Categories remembered, then a bank's download with none: it waits with its own choices (a choice by
+        category isn't one for it), and its words are remembered beside the categories. A card's download whose dates
+        could be read either way is then read at once with those words, its unsettled rows not read and said so; read
+        again with month first and the card file ticked as all care, and saved: the categories and the new words are
+        remembered, the card's file and the dates' answer never."""
+        self.remember({"qif": {"categories": ["Medical"]}})
+        self.addCleanup(self.remember, None)
+        bank = self.wait(self.start(self.qif(self.QIF_BANK, "checking-1164.qif")), confirm=False)
+        self.assertEqual((bank["state"], bank.get("choice"), [x["key"] for x in bank["choices"]["lists"]]), ("preview", None, ["whole"]))
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{bank['id']}/reread",
+                            json={"choose": {"whole": [], "words": ["clinic", "pharmacy"]}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until_that(bank["id"], lambda j: j["state"] == "preview" and j.get("choice"))
+        saved = self.wait(bank["id"])
+        self.assertEqual((saved["state"], saved["counts"]["payments"]), ("done", 3))
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{saved['import_id']}/undo", headers=H).status_code, 200))
+        self.assertEqual(self.remembered(), {"qif": {"categories": ["Medical"], "words": ["clinic", "pharmacy"]}})
+        card = self.wait(self.start(self.qif(self.QIF_CARD, "card-1164.qif")), confirm=False)
+        self.assertEqual((card["choice"]["kept"], card["choice"]["applied"]), (1, {"words": ["clinic", "pharmacy"]}), "read at once with the words")
+        self.assertIn("Choose which under Change to read those rows.", " ".join(card["warnings"]))
+        r = self.robin.post(f"/api/profiles/{self.pid}/jobs/{card['id']}/reread",
+                            json={"choose": {"dates": ["month first"], "whole": ["card-1164.qif"], "words": ["clinic", "lab"]}}, headers=H)
+        self.assertEqual(r.status_code, 202, r.text)
+        self.until_that(card["id"], lambda j: j["state"] == "preview" and (j.get("choice") or {}).get("kept") == 6)
+        done = self.wait(card["id"])
+        self.assertEqual((done["state"], done["counts"]["payments"]), ("done", 6))
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{done['import_id']}/undo", headers=H).status_code, 200))
+        self.assertEqual(self.remembered(), {"qif": {"categories": ["Medical"], "words": ["clinic", "lab"]}})
+
+    def test_1164_qif_an_overlapping_export_adds_only_whats_new(self):
+        """A later Quicken export of the checking account (20 Jan to 3 Feb), its rows keyed by date, account, payee,
+        amount and memo: the refund already here is found by its key, and only the 3 Feb visit is added."""
+        self.remember({"qif": {"categories": ["Medical"]}})
+        self.addCleanup(self.remember, None)
+        first = self.wait(self.start(self.qif()), confirm=False)
+        self.assertEqual((first["state"], first["choice"]["kept"]), ("preview", 6), "read at once with the remembered choice")
+        saved = self.wait(first["id"])
+        self.addCleanup(lambda: self.assertEqual(self.robin.post(f"/api/profiles/{self.pid}/imports/{saved['import_id']}/undo", headers=H).status_code, 200))
+        j = self.wait(self.start(self.qif(name="export-1164-feb.qif", body=self.QIF_FEB.encode())), confirm=False)
+        self.addCleanup(self.discard, j["id"])
+        self.assertEqual((j["choice"]["kept"], j["counts"]["payments"], j["duplicates"]["other"]), (2, 1, 1), j)
 
     def seen_at_commit(self, up, act):
         """(#1826) act() with a spy on the preview removal of up's job, the first thing after the commit that ends the
