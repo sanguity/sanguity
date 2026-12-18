@@ -30,7 +30,7 @@ NAME_MAX = 120
 PAYEE_MAX = 200
 MEMO_MAX = 500
 ACCOUNT_MAX = 120
-FORMATS = ("firefly", "actual", "ofx", "qif")
+FORMATS = ("firefly", "actual", "ofx", "qif", "csv")
 ALL = "all"         # (finance 7) a payments spreadsheet's switch: every row is care
 BEFORE = "before"   # (#1956) a payment's key as the 0.3 reader made it: found as already here by, never saved
 

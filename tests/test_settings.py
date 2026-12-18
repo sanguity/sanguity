@@ -161,6 +161,8 @@ class Settings(unittest.TestCase):
         self.assertEqual((d.scope, d.section, d.kind, d.default, d.private, d.screen, d.readers),
                          ("profile", "costs", "paymentChoices", {}, True, False, "editor"))
         v = {"actual": {"categories": ["Medical"], "deposits": True, "words": ["clinic"]}}
+        csv = {**v, "csv": {"words": ["clinic"]}}   # (finance 7) a payments spreadsheet's too
+        self.assertEqual(self.put("costs.paymentChoices", csv, who="lee")["costs"]["paymentChoices"], csv)
         self.assertEqual(self.put("costs.paymentChoices", v, who="lee")["costs"]["paymentChoices"], v)
         self.assertEqual(self.merged(1, "robin")["costs"]["paymentChoices"], v)
         self.assertNotIn("paymentChoices", self.merged(1, "kim")["costs"], "a viewer never reads category names of spending")

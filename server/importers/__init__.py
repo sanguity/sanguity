@@ -10,6 +10,7 @@ The contract (docs/importers.md has the full version, with an example):
                                      raise ValueError("plain-language reason") for input it can't read
         CHOOSES = "actual"           optional: its rows are chosen from (#1164); parse(files, choose=None, hints=())
         ACCOUNT_LOOKUPS = True       optional, with CHOOSES: parse(..., account_key=None), the profile's key for its accounts' lookups (#1164)
+        ALL_FIRST = True             optional, with CHOOSES: a first read with no choice is given {} and keeps every row; the review offers to choose (finance 7)
         REMEMBERS = ("categories",)     optional, with CHOOSES: only these keys of a confirmed choice are remembered, each over the one remembered before; an emptied list forgets it; a file is read with only these of the remembered choice (jobs._remember_choice, _remembered, #1164)
         def refusal(files) -> str or None   optional (#1383): why it can't read an upload no importer recognises, when the
                                      files are its kind
@@ -301,7 +302,10 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
               else {"money_out": money} if money else {})
         chooses = getattr(mod, "CHOOSES", None)
         if chooses:
-            kw.update(choose=(choose or {}).get(chooses), hints=list(hints or []))
+            picked = (choose or {}).get(chooses)
+            if picked is None and getattr(mod, "ALL_FIRST", False):
+                picked = {}   # (finance 7) a payments spreadsheet's first read keeps every row; its review offers to choose
+            kw.update(choose=picked, hints=list(hints or []))
             if getattr(mod, "ACCOUNT_LOOKUPS", False):
                 kw["account_key"] = account_key
         out = mod.parse(files, **kw)

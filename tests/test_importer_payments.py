@@ -1346,6 +1346,105 @@ class Plain(unittest.TestCase):
                          [("LAKESIDE CLINIC", hkey("payments-csv", "2026-03-02", "LAKESIDE\u202e  CLINIC", "40.00", "", ""), False)],
                          "cleaned to keep, the key from the stripped text as before")
 
+    BANK = ("Date,Description,Amount\n"
+            "2026-03-02,LAKESIDE CLINIC (FICTIONAL) COPAY,-40.00\n"
+            "2026-03-03,HARBOR MARKET (FICTIONAL),-86.20\n"
+            "2026-03-04,CORNER PHARMACY (FICTIONAL),-12.50\n"
+            "2026-03-05,MAPLE COURT RENTALS (FICTIONAL),-1450.00\n"
+            "2026-03-06,PAYROLL EXAMPLE CO (FICTIONAL),2500.00\n"
+            "2026-03-09,LAKESIDE CLINIC (FICTIONAL) REFUND,15.00\n"
+            "2026-03-10,NORTHFIELD DENTAL (FICTIONAL),-95.00\n"
+            "2026-03-12,RIVERSIDE FUEL (FICTIONAL),-38.40\n")
+    CATS = ("Date,Payee,Category,Amount\n"
+            "2026-03-02,Lakeside Clinic (fictional),Medical,-40.00\n"
+            "2026-03-03,Harbor Market (fictional),Groceries,-86.20\n"
+            "2026-03-04,Corner Pharmacy (fictional),Pharmacy,-12.50\n"
+            "2026-03-09,Lakeside Clinic (fictional),Medical,15.00\n"
+            "2026-03-10,Example Co payroll (fictional),Income,-2300.00\n")
+
+    def test_a_first_read_keeps_every_row_and_offers_the_choice(self):
+        """(finance 7) A payments spreadsheet is read whole first, as a hand-made file is all care, and its review offers
+        to choose: Every row is care, its own categories, payee words."""
+        files = self.write(self.CATS)
+        out = self.pc.parse(files)
+        self.assertEqual([(p["payee"], p["amount"]) for p in self.pays(out)], [
+            ("Lakeside Clinic (fictional)", 40.0), ("Harbor Market (fictional)", 86.2), ("Corner Pharmacy (fictional)", 12.5),
+            ("Lakeside Clinic (fictional)", -15.0), ("Example Co payroll (fictional)", 2300.0)])
+        self.assertEqual(out["choice"], {"applied": {"all": True}, "read": 5, "kept": 5, "left_out": []})
+        ch = out["choices"]
+        self.assertEqual((ch["total"], ch["from"], ch["to"], ch["flags"]),
+                         (5, "2026-03-02", "2026-03-10", [{"key": "all", "label": "Every row is care", "on": True}]))
+        self.assertEqual(ch["lists"], [{"key": "categories", "label": "Categories", "more": 0, "items": [
+            {"name": "Medical", "n": 2}, {"name": "Groceries", "n": 1}, {"name": "Income", "n": 1}, {"name": "Pharmacy", "n": 1}]}])
+        self.assertEqual(ch["words"], {"label": "Payees with these words", "of": 5, "suggested": [{"word": "clinic", "n": 2}, {"word": "pharmacy", "n": 1}]})
+        bank = self.pc.parse(self.write(self.BANK, "bank.csv"))["choices"]
+        self.assertEqual((bank["lists"], [(w["word"], w["n"]) for w in bank["words"]["suggested"]]), ([], [("clinic", 2), ("dental", 1), ("pharmacy", 1)]))
+        there = reg.in_child("server.importers:read", None, files, False)
+        self.assertEqual((there["importer"], there["problems"], there["data"], there["choice"]), ("payments-csv", [], out["data"], out["choice"]))
+        held = reg.in_child("server.importers:read", None, files, False, None, None, {"csv": {"words": ["clinic"]}})
+        self.assertEqual((held["data"], held["choice"]["applied"]), (out["data"], {"all": True, "words": ["clinic"]}),
+                         "a remembered choice prefills, and every row is still read first")
+
+    def test_read_by_words_or_categories_keeps_only_those(self):
+        files = self.write(self.CATS)
+        for choose, kept in (({"all": False, "words": ["clinic"]}, [("Lakeside Clinic (fictional)", 40.0), ("Lakeside Clinic (fictional)", -15.0)]),
+                             ({"all": False, "categories": ["Medical", "Pharmacy"]},
+                              [("Lakeside Clinic (fictional)", 40.0), ("Corner Pharmacy (fictional)", 12.5), ("Lakeside Clinic (fictional)", -15.0)])):
+            with self.subTest(choose=choose):
+                out = self.pc.parse(files, choose=choose)
+                self.assertEqual([(p["payee"], p["amount"]) for p in self.pays(out)], kept)
+                self.assertEqual((out["choice"]["applied"], out["choice"]["read"], out["choice"]["kept"]), (choose, 5, len(kept)))
+                said = repr({k: v for k, v in out.items() if k != "choices"})
+                self.assertEqual([x for x in ("Harbor", "Example Co", "86.2", "2300") if x in said], [])
+
+    def test_keys_dont_change_with_the_choice(self):
+        files = self.write(self.CATS + "2026-03-02,Lakeside Clinic (fictional),Dental,-40.00\n")
+        whole = {(p["d"], p["group"], p["amount"]): p["key"] for p in self.pays(self.pc.parse(files))}
+        for choose in ({"all": False, "words": ["pharmacy"]}, {"all": False, "categories": ["Dental"]}, {"all": False, "categories": ["Medical"]}):
+            with self.subTest(choose=choose):
+                for p in self.pays(self.pc.parse(files, choose=choose)):
+                    self.assertEqual(p["key"], whole[p["d"], p["group"], p["amount"]])
+        dental = self.pays(self.pc.parse(files, choose={"all": False, "categories": ["Dental"]}))
+        medical = [p for p in self.pays(self.pc.parse(files, choose={"all": False, "categories": ["Medical"]})) if p["amount"] == 40.0]
+        self.assertEqual((dental[0]["key"], medical[0]["key"] + ":2"), (medical[0]["key"] + ":2", dental[0]["key"]),
+                         "two rows alike but for their category: the second keeps its \":2\" when it's the only one chosen")
+
+    def test_a_row_not_chosen_is_never_warned(self):
+        files = self.write("Date,Paid to,Amount\n2026-03-02,Lakeside Clinic (fictional),40.00\nnot a day,Harbor Market (fictional),9.00\n"
+                           "2026-03-04,Harbor Market (fictional),\n2026-03-05,Harbor Market (fictional),1e999\n")
+        out = self.pc.parse(files, choose={"all": False, "words": ["clinic"]})
+        self.assertEqual((len(self.pays(out)), out["warnings"]), (1, []))
+        said = " ".join(self.pc.parse(files)["warnings"])
+        for bit in ("with a date that couldn't be read", "with no amount that could be read", "p.csv line 3", "p.csv line 4"):
+            self.assertIn(bit, said)
+
+    def test_signs_decided_by_every_row_said_of_those_kept(self):
+        out = self.pc.parse(self.write(self.BANK, "bank.csv"), choose={"all": False, "words": ["clinic", "dental", "pharmacy"]})
+        self.assertEqual(out["signs"], {"bank.csv": {"out": "negative", "payments": 3, "refunds": 1, "chosen": False}})
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0, 12.5, -15.0, 95.0])
+        self.assertEqual(len(out["warnings"]), 1)
+        self.assertTrue(out["warnings"][0].endswith("so they were read as payments and the one positive as a refund."), out["warnings"])
+        mine = self.pc.parse(self.write(self.BANK, "bank.csv"), choose={"all": False, "words": ["dental"]})
+        self.assertEqual((mine["signs"], mine["warnings"]), ({"bank.csv": {"out": "negative", "payments": 1, "refunds": 0, "chosen": False}},
+                         ["bank.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments."]),
+                         "the file's other sign is still there to flip to, and every amount isn't said to be negative")
+
+    def test_zero_rows_are_left_out(self):
+        files = self.write("Date,Paid to,Amount\n2026-03-02,Lakeside Clinic (fictional),40.00\n2026-03-03,Hospital visit (fictional),0.00\n")
+        out = self.pc.parse(files)
+        self.assertEqual([p["amount"] for p in self.pays(out)], [40.0])
+        self.assertEqual(out["choice"], {"applied": {"all": True}, "read": 2, "kept": 1, "left_out": [{"n": 1, "what": "with an amount of zero"}]})
+        self.assertEqual((out["choices"]["words"]["of"], out["choices"]["to"]), (1, "2026-03-02"), "nor counted among what's offered")
+        self.assertEqual(self.pc.parse(files, choose={"all": False, "words": ["clinic"]})["choice"]["left_out"], [],
+                         "a row of zero not chosen isn't said")
+
+    def test_nothing_chosen_is_no_refusal(self):
+        out = self.pc.parse(self.write(self.CATS), choose={"all": False, "words": []})
+        self.assertEqual((self.pays(out), out["choice"]["kept"], out["choice"]["read"]), ([], 0, 5))
+        with self.assertRaises(ValueError) as e:
+            self.pc.parse(self.write("Date,Paid to,Amount\nnot a day,Lakeside Clinic (fictional),1.00\n", "none.csv"))
+        self.assertTrue(str(e.exception).startswith("No payments could be read from the spreadsheet."), e.exception)
+
 
 class NonAsciiDigits(unittest.TestCase):
     """A date or amount in another script's digits is refused like any malformed one, never stored as written (#1866)."""

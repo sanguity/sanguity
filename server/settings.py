@@ -1248,7 +1248,7 @@ define("costs.taxStart", "costs", "Tax year starts in", 1, whole(1, 12, "The tax
 def payment_choices(v):
     """(#1164) What counts as care in each kind of payments file, as the last import of it chose."""
     if not isinstance(v, dict) or not set(v) <= set(_payments.FORMATS):
-        raise SettingError("Payments files' choices are one per kind of file: firefly, actual, ofx or qif.")
+        raise SettingError("Payments files' choices are one per kind of file: firefly, actual, ofx, qif or csv.")
     try:
         return {k: _payments.clean_choice(x) for k, x in v.items()}
     except ValueError as e:
