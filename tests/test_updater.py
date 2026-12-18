@@ -1342,6 +1342,27 @@ class FailClosed(unittest.TestCase):
         self.assertIsNone(updater.frozen())
         self.assertFalse(os.path.exists(box("backup.json")))
 
+    def test_an_ended_run_keeps_no_waiting_words(self):   # (re-review N4)
+        from server import updater
+        db, T = self.db, self.T
+        name = handed_over(db, now=T)
+        self.odd()
+        with self.assertRaises(updater.Refused):
+            updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual(self.state()[1], CANT_WITHDRAW)
+        os.chmod(box(), 0o700)
+        got = updater.cancel(db, ada(), ADA_IP, Spy())
+        self.assertEqual((got["run"]["state"], got["run"]["stage"]), ("cancelled", f"Backed up and checked: {name}"))
+        reset()
+        clear_backups()
+        name = handed_over(db, now=T)
+        self.odd()
+        updater.step(db, now=T + 5000)
+        self.assertEqual(self.state()[1], CANT_WITHDRAW)
+        os.chmod(box(), 0o700)
+        updater.step(db, now=T + 5002)
+        self.assertEqual(self.state()[:2], ("failed", f"Backed up and checked: {name}"))
+
     def test_nothing_handed_over_is_nothing_to_take_back(self):
         from server import updater
         db = self.db
