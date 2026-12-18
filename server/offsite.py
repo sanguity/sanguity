@@ -2,9 +2,10 @@
 
 Slice 1 was library-only. Slice 2 adds the tables (db.SCHEMA, step OFF), the install settings (settings.py, section
 "offsite", changed only on their own page) and the meta keys' names (below), kept as today's by a restore (backup.py)
-and resealed after a rotation (atrest). Still no routes, no network, no thread. Nothing here makes an outside request,
-imports a network module or server/net.py, logs, or prints. Every error message is a fixed sentence, raised
-`from None`, and never holds a key, a key's hex or base64, or anything derived from one.
+and resealed after a rotation (atrest). Slice 3 adds the S3 target (offsite_s3.py) and the off-site thread
+(offsite_jobs.py), which call this module; it still has no network, no logs and no clock of its own. Nothing here
+makes an outside request, imports a network module or server/net.py, logs, or prints. Every error message is a fixed
+sentence, raised `from None`, and never holds a key, a key's hex or base64, or anything derived from one.
 
 Formats: only crypto's existing ones, unchanged on disk, with a key of their own passed explicitly (never cached):
   copy   an SGS1 stream (see crypto) of the local backup's bytes, chunk size crypto.CHUNK, under K_out.

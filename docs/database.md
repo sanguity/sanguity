@@ -1179,6 +1179,13 @@ keys a copy still needs) and `offsite.hostkey` (an SFTP server's pinned key), se
 after a key rotation (`atrest.seal_everything`), and `offsite.uid` (this install's random id, the key envelope's
 writer), plain.
 
+`offsite.secret` is `crypto.enc` of JSON `{"access_key_id", "secret"}` for S3 (`server/offsite.py:506-516`).
+`offsite.recovery` is `crypto.enc` of the phrase's 16 bytes in base64 (`server/offsite.py:535-543`). `offsite.uid` is
+32 hex characters, made the first time the off-site thread needs one (`server/offsite.py:546-555`). A run works in a
+folder named `.sanguity-offsite-*` in the backups folder (mode 700, `server/offsite_jobs.py:451-453`), removed when it
+ends and at start-up (`backup.clean_leftovers`, `server/backup.py:644-648`). `offsite_runs.message` is one of the
+thread's own sentences, never what the storage said (`server/offsite_jobs.py:419-428`).
+
 A restore keeps all of it as today's (`backup.INSTALL_META`, `backup.OFFSITE_TABLES`), so an older backup never takes
 the server back to an older recovery phrase than the one the key envelope is under, or forgets an older key a copy
 still needs. Disaster recovery takes the backup's, except `offsite.uid` and `offsite.recovery`: the recovered install

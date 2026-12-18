@@ -28,6 +28,7 @@ at start-up, and hourly from the thread (sweep_replaced), each one logged as del
 Delete now (routes_backups.py). The Admin page lists them, with when each goes.
 
 Every backup, check, failure and change of schedule is in the install's activity log (activity.py: backup.*).
+A backup made here wakes the off-site thread (offsite_jobs.py, #156), which sends it on if off-site copies are set up.
 """
 import json, logging, os, shutil, threading, time
 

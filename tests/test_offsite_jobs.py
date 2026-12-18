@@ -5,7 +5,7 @@ copies need, remembered at start-up. Fictional keys and fictional data only.
 
   python3 tests/test_offsite_jobs.py
 """
-import base64, contextlib, datetime, glob, hashlib, io, json, logging, os, shutil, sys, tempfile, threading, time, unittest
+import ast, base64, contextlib, datetime, glob, hashlib, io, json, logging, os, shutil, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -324,8 +324,8 @@ class Runs(Base):
                 r = runs(self.db)[-1]
                 self.assertEqual((r["state"], r["message"], r["stage"]), ("failed", said, None))
         rid = offsite_jobs.submit(self.db, "list")
-        with mock.patch.object(offsite_jobs, "_list", side_effect=RuntimeError("zq7 the error's own words")), \
-                self.assertLogs("sanguity.offsite", "ERROR") as logs:   # weakened: a run's failure is what's tested; the list run itself has its own tests
+        with (mock.patch.object(offsite_jobs, "_list", side_effect=RuntimeError("zq7 the error's own words")),   # weakened: a run's failure is what's tested
+              self.assertLogs("sanguity.offsite", "ERROR") as logs):
             offsite_jobs.run(rid)
         r = runs(self.db)[-1]
         self.assertEqual((r["state"], r["message"], r["stage"]), ("failed", "Something went wrong; the app's log says what.", None))
@@ -1564,6 +1564,109 @@ class Manage(Base):
                 self.assertEqual(self.manage(*argv), ("", manage.__doc__))
         self.assertIn("  offsite status|send|list               off-site copies (#156): how they stand; send the newest "
                       "backup now; list the\n", manage.__doc__)
+
+
+NETWORK_MODULES = {"urllib.request", "http.client", "requests", "socket", "httpx", "urllib3", "aiohttp", "asyncio"}   # test_outside's
+
+
+class NoLeaks(Base):
+    """Nothing secret, and nothing the storage said, reaches a log line, the command's output, the activity log, a run's
+    row or the outside contacts: not the sign-in, the phrase (its words, its bytes), a data key or an outer key; not
+    the storage's words, a path at it, or the bucket (but where status names the target)."""
+
+    def test_no_secret_phrase_key_or_storage_words_anywhere(self):
+        self.fake.message = "zq7-provider-text"
+        records = []
+
+        class Keep(logging.Handler):
+            def emit(self, record):
+                records.append(self.format(record))
+        keep = Keep(level=1)
+        keep.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+        for name in ("", "sanguity", "sanguity.security"):   # every level, Trace's too (the app's own is Info)
+            logger = logging.getLogger(name)
+            self.addCleanup(logger.setLevel, logger.level)
+            logger.setLevel(1)
+        for name in ("", "sanguity.security"):   # (the security log doesn't reach the root's)
+            logging.getLogger(name).addHandler(keep)
+            self.addCleanup(logging.getLogger(name).removeHandler, keep)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), \
+                mock.patch.object(offsite_s3, "WAITS", (0, 0)):   # weakened: the 2 and 8 seconds between tries aren't waited here
+            configure(self.db, self.fake)
+            tid = offsite_jobs.target_id(offsite_jobs.config(self.db))
+            old = f"sanguity-backup-{datetime.date.today() - datetime.timedelta(days=400):%Y%m%d}-000000.tar.gz"
+            self.fake.put_object(f"sanguity/{old}.sge", b"zq7 an old copy")
+            self.db.execute("""INSERT INTO offsite_copies(target, name, size, sha256, key_id, uploaded, state)
+                               VALUES(?, ?, 15, ?, ?, 1, 'present')""",
+                            (tid, old, hashlib.sha256(b"zq7 an old copy").hexdigest(),
+                             offsite.outer_key_id(crypto.keyring.load()[0])))
+            a, = self.backups(D1)
+            offsite_jobs.run_due()                               # sent, the old copy pruned, listed, checked
+            b, = self.backups(D2)
+            offsite_jobs.run_due()
+            self.ask("check", name=b)
+            os.remove(os.path.join(FOLDER, a))
+            self.ask("fetch", name=a)
+            self.ask("rekey")
+            self.fake.fail("PUT", "object", 403, "AccessDenied")   # failures, each with the storage's words
+            self.backups(D3)
+            offsite_jobs.run_due()
+            self.fake.fail("GET", "list", 400, "ZqUnknownCode")
+            self.ask("list")
+            self.fake.fail("GET", "object", 500, "InternalError", times=3)
+            self.ask("check", name=b)
+            self.fake.doctype_next = True
+            self.ask("list")
+            obj = self.stored(b)
+            obj["data"] = obj["data"][:-1] + bytes([obj["data"][-1] ^ 1])
+            self.ask("check", name=b)
+            manage.run(["offsite", "status"])
+        kinds = {r["kind"]: r["state"] for r in runs(self.db)}
+        self.assertEqual(set(kinds), {"upload", "prune", "list", "check", "fetch", "rekey"})
+        self.assertEqual(noted(self.db, "offsite.prune"), [("scheduled backup", {"deleted": 1})])
+        self.assertEqual(len(noted(self.db, "offsite.fail")), 1)
+        said = out.getvalue()
+        target_line = f"Off-site copies: S3-compatible storage at {self.fake.host}, bucket my-sanguity, folder sanguity."
+        self.assertIn(target_line, said)
+        texts = {"log": "\n".join(records), "output": said.replace(target_line, "")}
+        self.assertIn(f"outside contact {self.fake.host} for Off-site backups", texts["log"], "the log is captured")
+        texts["activity"] = "\n".join(f"{r['action']} {r['actor']} {crypto.dec(r['detail']) if r['detail'] else ''}"
+                                      for r in self.db.execute("SELECT * FROM activity"))
+        texts["runs"] = "\n".join(f"{r['message']} {r['result']} {r['stage']} {r['file']}" for r in runs(self.db))
+        texts["contacts"] = "\n".join(f"{crypto.dec(r['host'])} {r['purpose']}" for r in self.db.execute("SELECT * FROM outside_contacts"))
+        self.assertIn("offsite.upload", texts["activity"])
+        self.assertIn(offsite_s3.S3Error.ACCESS_DENIED, texts["runs"])
+        self.assertIn(offsite_s3.S3Error.OTHER.format(status=400), texts["runs"])
+        self.assertIn(offsite_s3.S3Error.UNAVAILABLE.format(status=500), texts["runs"])
+        self.assertIn(offsite_s3.S3Error.NOT_S3, texts["runs"])
+        key = crypto.keyring.load()[0]
+        needles = {"the secret key": fakes3.SECRET, "the access key id": fakes3.ACCESS_KEY_ID,
+                   "the phrase": " ".join(offsite.words_of(P1)), "the phrase's bytes (hex)": P1.hex(),
+                   "the phrase's bytes (base64)": base64.b64encode(P1).decode(), "the data key (hex)": key.hex(),
+                   "the data key (base64)": base64.b64encode(key).decode(), "the outer key": offsite.outer_key(key).hex(),
+                   "the storage's words": "zq7-provider-text", "a path at the storage": "sanguity/",
+                   "the bucket": "my-sanguity", "its error code": "ZqUnknownCode"}
+        for where, text in texts.items():
+            for what, needle in needles.items():
+                with self.subTest(where=where, what=what):
+                    self.assertNotIn(needle, text)
+            for word in offsite.words_of(P1):
+                self.assertNotRegex(text, rf"\b{word}\b", where)
+
+    def test_the_modules_have_no_way_out(self):
+        for mod in ("offsite_s3.py", "offsite_jobs.py"):
+            with open(os.path.join(ROOT, "server", mod), encoding="utf-8") as f:
+                src = f.read()
+            names = set()
+            for node in ast.walk(ast.parse(src)):
+                if isinstance(node, ast.Import):
+                    names |= {a.name for a in node.names}
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    names |= {node.module} | {f"{node.module}.{a.name}" for a in node.names}
+            self.assertEqual(names & NETWORK_MODULES, set(), mod)
+            self.assertNotRegex(src, r"__import__|import_module", mod)
+        self.assertEqual(netguard.violations, [])
 
 
 class Rekey(Base):
