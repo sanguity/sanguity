@@ -33,7 +33,8 @@
    as the list is drawn again), Enter or a click opens it, Escape or Close closes the palette, and focus goes back to what had it (opened from a menu, to the
    menu's button). How many it found is said once typing stops. "/" can be turned off by the switch at its foot (a
    key on its own, WCAG 2.1.4), for this browser.
-   SgPalette: open(q, typed in it first), resume(). Plain script, after nav.js and groups.js; all files share one scope. */
+   SgPalette: open(q, typed in it first), resume(), openEvent(id), openMerge(id, other). Plain script, after nav.js and
+   groups.js; all files share one scope. */
 "use strict";
 /* a cycle tracking record's id (cycle.js's, and the palette's on another page): from its first day and kind (a span, or
    a mark's kind), apart from every record's and workout's, so it names the same record each time they're read (#530:
@@ -57,7 +58,7 @@ function watchId(x, k, used) {
 }
 const SgPalette = (() => {
   const btn = document.getElementById("barSearch");
-  if (!btn || typeof SG_PAGES === "undefined") return {open() {}, resume() {}, openEvent() {}};
+  if (!btn || typeof SG_PAGES === "undefined") return {open() {}, resume() {}, openEvent() {}, openMerge() {}};
   const onRecords = !!document.getElementById("view-overview"), page = location.pathname.split("/").pop() || "index.html";
   const KEY = "sg-palette";   // sessionStorage: what to do once another page is there ({do, v, pid})
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -576,6 +577,17 @@ const SgPalette = (() => {
     keepFocus(() => pickTab("timeline"));   // what had focus before the palette opened, if it's drawn again: what the drawer gives it back to (#417)
     openEvent(e);
   }
+  /* (needs-a-look 3, #1671) Sources → Waiting for you's Merge…: the Timeline, the older of two records open in the
+     drawer with its Merge with… open and the other chosen (drawer.js openMergeWith); nothing merged until Save */
+  function openMg(v) {
+    const [id, other] = Array.isArray(v) ? v : [];
+    if (!Number.isInteger(id) || !Number.isInteger(other)) return;
+    if (!onRecords) return arrive("merge", [id, other], "#timeline");
+    const e = byId.get(id);
+    if (!e) return;
+    keepFocus(() => pickTab("timeline"));   // (as openEv)
+    openMergeWith(e, other);
+  }
   /* (#1201) a follow-up or a records request: the Overview, with it open in its own drawer */
   function openOwn(kind, id) {
     if (!onRecords) return arrive(kind, id, "#overview");
@@ -625,7 +637,7 @@ const SgPalette = (() => {
     if (!w || (onRecords ? w.do === "new-link" : w.do !== "new-link")) return;
     try { sessionStorage.removeItem(KEY); } catch (e) {}
     if (String(w.pid || "") !== pid()) return;   // another profile since
-    ({lab: openLab, event: openEv, followup: id => openOwn("followup", id), request: id => openOwn("request", id), timeline: q => timeline(q, true), "new-link": newLink})[w.do]?.(w.v);
+    ({lab: openLab, event: openEv, merge: openMg, followup: id => openOwn("followup", id), request: id => openOwn("request", id), timeline: q => timeline(q, true), "new-link": newLink})[w.do]?.(w.v);
   }
   if (page === "sharing.html") document.addEventListener("DOMContentLoaded", () => waitFor(() => pid(), resume));
   // the records page with none coming (app.js's empty card in place of the page, offline with no copy too): drawn again
@@ -633,5 +645,6 @@ const SgPalette = (() => {
     const ob = new MutationObserver(() => { if (!drawn()) return; ob.disconnect(); if (dlg.open) draw(); });
     ob.observe(document.querySelector("main"), {childList: true});
   }
-  return {open, resume, openEvent: openEv};   // openEvent: Sources' Waiting for you's Open (needs-a-look 1)
+  // openEvent: Sources' Waiting for you's Open (needs-a-look 1); openMerge: its Merge… (needs-a-look 3)
+  return {open, resume, openEvent: openEv, openMerge: (id, other) => openMg([id, other])};
 })();
