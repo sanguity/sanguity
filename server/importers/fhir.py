@@ -575,16 +575,17 @@ def _coding_keys(cc):
 
 # (#1831) a Condition's code, kept as C-CDA's problems keep theirs, for the condition presets to read first: these
 # systems, in this order of choice, by the names C-CDA's importer gives them
-CONDITION_CODES = (("http://hl7.org/fhir/sid/icd-10-cm", "ICD-10-CM"), ("http://hl7.org/fhir/sid/icd-10", "ICD-10"),
-                   ("http://snomed.info/sct", "SNOMED CT"))
+CONDITION_CODES = ((("http://hl7.org/fhir/sid/icd-10-cm", "urn:oid:2.16.840.1.113883.6.90"), "ICD-10-CM"),
+                   (("http://hl7.org/fhir/sid/icd-10", "urn:oid:2.16.840.1.113883.6.3"), "ICD-10"),
+                   (("http://snomed.info/sct", "urn:oid:2.16.840.1.113883.6.96"), "SNOMED CT"))   # each system's URL and OID
 
 
 def _condition_code(cc):
     """(code, system name) of a Condition's code: its ICD-10-CM coding, else ICD-10's, else SNOMED CT's; else (None, None)."""
     cs = [c for c in cc.get("coding") or [] if isinstance(c, dict) and isinstance(c.get("code"), str) and c["code"].strip()] \
         if isinstance(cc, dict) and isinstance(cc.get("coding"), list) else []
-    for url, name in CONDITION_CODES:
-        c = next((c for c in cs if isinstance(c.get("system"), str) and c["system"].rstrip("/") == url), None)
+    for systems, name in CONDITION_CODES:
+        c = next((c for c in cs if isinstance(c.get("system"), str) and c["system"].rstrip("/") in systems), None)
         if c:
             return c["code"].strip(), name
     return None, None
