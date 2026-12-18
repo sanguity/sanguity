@@ -595,6 +595,158 @@ def ready_socket():
     return inst, None
 
 
+# ---------------------------------------------------------------- the install's files (design §5.4, owner question 6)
+
+TEXT_MOST = 1 << 20   # bytes of a compose file read
+ONE_LINE = re.compile(r"[^\x00-\x1f\x7f]{1,500}")
+
+
+def _plain(path):
+    """Why the updater can't edit path (W_* words), or None: there, a regular file (a link is refused, never
+    followed), readable and writable."""
+    name = os.path.basename(path)
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return W_NO_ENV.format(name=name)
+    except OSError:
+        return W_CANT_READ.format(name=name)
+    if not stat.S_ISREG(st.st_mode):
+        return W_NOT_PLAIN.format(name=name)
+    if not os.access(path, os.R_OK):
+        return W_CANT_READ.format(name=name)
+    if not os.access(path, os.W_OK):
+        return W_CANT_WRITE.format(name=name)
+    return None
+
+
+def _text(path):
+    """A file's text (O_NOFOLLOW, a regular file, at most TEXT_MOST bytes, UTF-8), or None. Raises OSError."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        data = b""
+        while len(data) <= TEXT_MOST and (chunk := os.read(fd, TEXT_MOST + 1 - len(data))):
+            data += chunk
+    finally:
+        os.close(fd)
+    try:
+        return data.decode("utf-8") if len(data) <= TEXT_MOST else None
+    except UnicodeDecodeError:
+        return None
+
+
+def check_files(folder, files, env_file):
+    """(The ready check's file side, design §5.3 step 0) (True, None), or (False, W_* words): the folder writable; .env
+    and the first compose file there, plain files, readable and writable; the compose file the release's (its x-image
+    line, no build:); the other compose files (overrides, never edited) readable. Reads; never writes."""
+    try:
+        is_dir = stat.S_ISDIR(os.lstat(folder).st_mode)
+    except OSError:
+        is_dir = False
+    if not is_dir or not os.access(folder, os.W_OK | os.X_OK):
+        return False, W_FOLDER
+    for path in (env_file, files[0]):
+        if (why := _plain(path)):
+            return False, why
+    try:
+        text = _text(files[0])
+    except OSError:
+        return False, W_CANT_READ.format(name=os.path.basename(files[0]))
+    if text is None:
+        return False, W_NOT_RELEASE
+    if BUILD.search(text):
+        return False, W_CHECKOUT
+    if not X_IMAGE.search(text):
+        return False, W_NOT_RELEASE
+    for path in files[1:]:
+        if not os.path.lexists(path):
+            return False, W_NO_ENV.format(name=os.path.basename(path))
+        if not os.access(path, os.R_OK):
+            return False, W_CANT_READ.format(name=os.path.basename(path))
+    return True, None
+
+
+def check_main(argv):
+    """`check --dir D --env E --file F...` (the check container): one line of JSON, {"ready", "why_not"}. 2 for
+    arguments that aren't R10's paths."""
+    if len(argv) < 6 or argv[0] != "--dir" or argv[2] != "--env" or argv[4] != "--file":
+        return _usage()
+    folder, env_file, files = argv[1], argv[3], argv[5:]
+    if not path_ok(folder) or folder == "/" or not all(path_ok(p, folder) for p in [env_file, *files]):
+        return _usage()
+    ok, why = check_files(folder, files, env_file)
+    print(json.dumps({"ready": ok, "why_not": why}), flush=True)
+    return 0
+
+
+def ready_files(inst):
+    """The file side of the ready check, run in a short container of the updater's own image with only the install's
+    folder mounted (no socket, no mailbox, no network, read-only, DAC_OVERRIDE only): (ok, None or words)."""
+    code, out = docker(["run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0",
+                        "--cap-drop", "ALL", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true",
+                        "--label", f"{CHECK_LABEL}=1", "-v", f"{inst.dir}:{inst.dir}", inst.image,
+                        "python3", "-I", "/app/updater.py", "check", "--dir", inst.dir, "--env", inst.env,
+                        "--file", *inst.files], TIMEOUT["check"])
+    got = lines(out) if code == 0 else []
+    doc = _json(got[0]) if len(got) == 1 else None
+    if (isinstance(doc, dict) and set(doc) == {"ready", "why_not"}
+            and (doc["ready"] is True and doc["why_not"] is None
+                 or doc["ready"] is False and type(doc["why_not"]) is str and ONE_LINE.fullmatch(doc["why_not"]))):
+        return doc["ready"], doc["why_not"]
+    return False, W_CHECK.format(code=code)
+
+
+# ---------------------------------------------------------------- the updater: watch
+
+def runners():
+    """The IDs of the runners running (a container labelled RUN_LABEL), or [] (none, or docker can't say)."""
+    code, out = docker(["ps", "-q", "--no-trunc", "--filter", f"label={RUN_LABEL}", "--filter", "status=running"],
+                       TIMEOUT["inspect"])
+    return [c for c in lines(out) if re.fullmatch(r"[0-9a-f]{64}", c)] if code == 0 else []
+
+
+class Watcher:
+    """The updater's state between rounds: the ids it has taken (seen), the two sides of the ready check as last run
+    (socket: (inst, why, at); files: (ok, why, at)), the readiness last logged, the last ending of a run that had a
+    runner (ran: (state, at), for the cool-down) and the runners whose log is relayed."""
+
+    def __init__(self, now=None):
+        self.seen, self.socket, self.files, self.ran, self.relaying = set(), None, None, None, set()
+        self.said, self.beat_at = (), None
+
+    def beat(self, now, force=False):
+        """(Design §5.3 step 0) heartbeat.json: ready only when the socket's side (every TICK) and the files' side
+        (every CHECK_EVERY) both say so and no runner is at work. force: both run again now (a request, a run's end).
+        Returns (ready, None or why)."""
+        if not LABEL.fullmatch(version()):
+            return False, once(("version",), L_NO_VERSION)
+        if force or self.socket is None or now - self.socket[2] >= TICK:
+            self.socket = (*ready_socket(), now)
+        inst, why = self.socket[0], self.socket[1]
+        if why is None:
+            if force or self.files is None or now - self.files[2] >= CHECK_EVERY:
+                self.files = (*ready_files(inst), now)
+            why = None if self.files[0] else self.files[1]
+        if why is None and runners():
+            why = W_UNDER_WAY
+        if why != self.said:
+            self.said = why
+            say(L_READY if why is None else L_NOT_READY.format(why=why))
+        with contextlib.suppress(OSError):   # (folder_ok says why, once)
+            write(HEARTBEAT, {"protocol": PROTOCOL, "updater": version(), "at": int(now),
+                              "project": inst.project if inst else "", "ready": why is None, "why_not": why})
+        self.beat_at = now
+        return why is None, why
+
+
+def alive():
+    """The compose healthcheck: 0 while the heartbeat is this version's and under FRESH old, else 1."""
+    hb = read(HEARTBEAT)
+    return 0 if hb is not None and -AHEAD <= int(time.time()) - hb["at"] < FRESH and hb["updater"] == version() else 1
+
+
 # ---------------------------------------------------------------- the stub's: version and tools
 
 def version() -> str:
@@ -619,6 +771,11 @@ def tools(run=subprocess.run) -> list[str]:
     return problems
 
 
+def _usage():
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str]) -> int:
     if argv == ["version"]:
         v = version()
@@ -631,8 +788,11 @@ def main(argv: list[str]) -> int:
         for p in problems:
             print(p, file=sys.stderr)
         return 1 if problems else 0
-    print(USAGE, file=sys.stderr)
-    return 2
+    if argv == ["alive"]:
+        return alive()
+    if argv[:1] == ["check"]:
+        return check_main(argv[1:])
+    return _usage()
 
 
 if __name__ == "__main__":

@@ -313,6 +313,12 @@ ALLOWED = [re.compile(r) for r in (
         w("--filter", "label=com.docker.compose.service=app", "--filter", "status=running", "--format", "{{.ID}}")),
     seq(w("inspect", "--type", "container", "--format", _u.APP_FORMAT), HEX),
     seq(w("image", "inspect", "--format", _u.IMAGE_FORMAT), SHA),
+    seq(w("run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop", "ALL",
+          "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true", "--label",
+          "org.sanguity.updater.check=1", "-v"), ABS + ":" + ABS, SHA,
+        w("python3", "-I", "/app/updater.py", "check", "--dir"), ABS, w("--env"), ABS, w("--file"), ABS + "(?:\x1f" + ABS + ")*"),
+    seq(w("ps", "-q", "--no-trunc", "--filter"), "label=org\\.sanguity\\.updater\\.run(?:=[0-9a-f-]{36})?",
+        w("--filter", "status=running")),
 )]
 
 
@@ -428,6 +434,17 @@ class Site:
              "--filter status=running --format {{.ID}}", out=APP_CID + "\n")
         f.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}", out=json.dumps({"image": IMG_APP, "name": IMAGE + ":9.0.0"}))
         f.on(f"image inspect --format {u.IMAGE_FORMAT} {IMG_APP}", out=image_doc(IMG_APP, [IMAGE + "@sha256:" + "9" * 64], "9.0.0"))
+        f.on("run --rm * check *", out='{"ready": true, "why_not": null}\n')
+        f.on("ps -q --no-trunc --filter label=org.sanguity.updater.run* --filter status=running", out="")
+
+    def tree(self):
+        """D as it is: each name's size, mtime_ns and mode."""
+        return {n: (st.st_size, st.st_mtime_ns, st.st_mode) for n in sorted(os.listdir(self.d))
+                for st in [os.lstat(os.path.join(self.d, n))]}
+
+    def heartbeat(self, **over):
+        put(os.path.join(self.mbox, "heartbeat.json"), json.dumps({"protocol": 1, "updater": "9.0.0", "at": int(time.time()),
+                                                                     "project": "sanguity", "ready": True, "why_not": None, **over}))
 
 
 class Labels(unittest.TestCase):
@@ -529,6 +546,170 @@ class Labels(unittest.TestCase):
             # weakened: SANGUITY_IMAGE as .env would set it
             with mock.patch.dict(os.environ, {"SANGUITY_IMAGE": name}):
                 self.assertEqual(u.repository(), name if ok else None, len(name))
+
+
+class Files(unittest.TestCase):
+    """(Owner question 6) The ready check's file side: what the check container says of the install's folder."""
+
+    def setUp(self):
+        self.u = load()
+        self.site = Site(self, self.u)
+
+    def check(self):
+        d = self.site.d
+        return self.u.check_files(d, [d + "/compose.yaml"], d + "/.env")
+
+    def test_a_release_install_is_ready(self):
+        self.assertEqual(self.check(), (True, None))
+
+    def test_each_file_problem_says_why(self):
+        u, real = self.u, os.access
+
+        def without(which, mode):
+            def change(site, stack):
+                path = which(site)
+                # weakened: access() for root with DAC_OVERRIDE, as this user
+                stack.enter_context(mock.patch.object(u.os, "access", side_effect=lambda p, m, **kw: not (p == path and m & mode) and real(p, m, **kw)))
+            return change
+
+        def env_link(site, stack):
+            os.rename(site.env, site.d + "/env.real")
+            os.symlink(site.d + "/env.real", site.env)
+
+        def compose_folder(site, stack):
+            os.remove(site.compose)
+            os.mkdir(site.compose)
+
+        cases = [(lambda site, stack: os.remove(site.env), u.W_NO_ENV.format(name=".env")),
+                 (env_link, u.W_NOT_PLAIN.format(name=".env")),
+                 (compose_folder, u.W_NOT_PLAIN.format(name="compose.yaml")),
+                 (lambda site, stack: put(site.compose, release("9.0.0").replace("  setup:\n", "  setup:\n    build: .\n"), 0o644),
+                  u.W_CHECKOUT),
+                 (lambda site, stack: put(site.compose, re.sub(r"(?m)^x-image:.*\n", "", release("9.0.0")), 0o644), u.W_NOT_RELEASE),
+                 (without(lambda site: site.d, os.W_OK), u.W_FOLDER),
+                 (without(lambda site: site.env, os.W_OK), u.W_CANT_WRITE.format(name=".env")),
+                 (without(lambda site: site.compose, os.R_OK), u.W_CANT_READ.format(name="compose.yaml"))]
+        for change, words in cases:
+            with self.subTest(words), contextlib.ExitStack() as stack:
+                self.setUp()
+                change(self.site, stack)
+                self.assertEqual(self.check(), (False, words))
+
+    def test_a_file_that_isnt_text_isnt_the_releases(self):
+        with open(self.site.compose, "wb") as f:
+            f.write(release("9.0.0").encode() + b"\xff\n")
+        self.assertEqual(self.check(), (False, self.u.W_NOT_RELEASE), "not UTF-8")
+        with open(self.site.compose, "wb") as f:
+            f.write(release("9.0.0").encode() + b"#" * (1 << 20))
+        self.assertEqual(self.check(), (False, self.u.W_NOT_RELEASE), "over 1 MB")
+
+    def test_check_reads_and_never_writes(self):
+        u, site = self.u, self.site
+        d, before = site.d, site.tree()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = u.main(["check", "--dir", d, "--env", d + "/.env", "--file", d + "/compose.yaml"])
+        self.assertEqual((code, out.getvalue()), (0, '{"ready": true, "why_not": null}\n'))
+        self.assertEqual(site.tree(), before, "nothing written in D")
+        for argv in (["check", "--dir", "rel", "--env", "rel/.env", "--file", "rel/compose.yaml"],
+                     ["check", "--dir", d, "--env", "/srv/other/.env", "--file", d + "/compose.yaml"],
+                     ["check", "--dir", d, "--env", d + "/.env"], ["check"]):
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(u.main(argv), 2, argv)
+            self.assertEqual(out.getvalue(), "")
+
+    def test_the_check_container_is_started_exactly(self):
+        u, site = self.u, self.site
+        d = site.d
+        inst = u.labels(HOST)
+        self.assertEqual(u.ready_files(inst), (True, None))
+        self.assertEqual(site.fake.calls()[-1],
+                         ["run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", "0:0", "--cap-drop",
+                          "ALL", "--cap-add", "DAC_OVERRIDE", "--security-opt", "no-new-privileges:true", "--label",
+                          "org.sanguity.updater.check=1", "-v", f"{d}:{d}", IMG_UPD, "python3", "-I", "/app/updater.py",
+                          "check", "--dir", d, "--env", d + "/.env", "--file", d + "/compose.yaml"])
+        self.assertFalse(any("docker.sock" in a or "/mailbox" in a for a in site.fake.calls()[-1]), "no socket, no mailbox")
+        for out, code in (('{"ready": true}\n', 0), ('{"ready": true, "why_not": null}\n', 1),
+                          ('{"ready": false, "why_not": "a\\nb"}\n', 0), ('{"ready": true, "why_not": null}\nmore\n', 0)):
+            with self.subTest(out=out, code=code):
+                site.fake.on("run --rm * check *", out=out, code=code)
+                self.assertEqual(u.ready_files(inst), (False, u.W_CHECK.format(code=code)))
+        site.fake.on("run --rm * check *", out=json.dumps({"ready": False, "why_not": u.W_NOT_RELEASE}))
+        self.assertEqual(u.ready_files(inst), (False, u.W_NOT_RELEASE))
+
+
+class Heartbeat(unittest.TestCase):
+    """(Design §5.3 step 0) A heartbeat every minute: ready only when both sides of the check say so."""
+
+    def setUp(self):
+        self.u = load()
+        self.site = Site(self, self.u)
+
+    def hb(self):
+        with open(os.path.join(self.site.mbox, "heartbeat.json")) as f:
+            return json.load(f)
+
+    def count(self, pattern):
+        return sum(1 for a in self.site.fake.calls() if re.fullmatch(pattern, " ".join(a)))
+
+    def test_heartbeat_every_tick(self):
+        u, now = self.u, 1_800_000_000
+        w, out = said(u.Watcher)
+        got, out = said(w.beat, now)
+        self.assertEqual(got, (True, None))
+        self.assertEqual(out, "updater: ready\n")
+        self.assertEqual(self.hb(), {"protocol": 1, "updater": "9.0.0", "at": now, "project": "sanguity", "ready": True,
+                                     "why_not": None})
+        me = f"inspect --type container --format .* {HOST}"
+        self.assertEqual(self.count(me), 1)
+        said(w.beat, now + u.TICK - 1)
+        self.assertEqual((self.count(me), self.hb()["at"]), (1, now + u.TICK - 1), "written, the socket's checks not run again")
+        self.assertEqual(said(w.beat, now + u.TICK), ((True, None), ""), "said once")
+        self.assertEqual(self.count(me), 2)
+
+    def test_ready_needs_both_checks(self):
+        u, site, now = self.u, self.site, 1_800_000_000
+        w = said(u.Watcher)[0]
+        check = "run --rm .* check .*"
+        site.fake.on("run --rm * check *", out=json.dumps({"ready": False, "why_not": u.W_NOT_RELEASE}))
+        got, out = said(w.beat, now)
+        self.assertEqual((got, self.hb()["ready"], self.hb()["why_not"]), ((False, u.W_NOT_RELEASE), False, u.W_NOT_RELEASE))
+        self.assertEqual(out, f"updater: not ready: {u.W_NOT_RELEASE}\n")
+        site.fake.on("run --rm * check *", out='{"ready": true, "why_not": null}')
+        self.assertEqual(said(w.beat, now + u.TICK)[0], (False, u.W_NOT_RELEASE), "the files' check kept for CHECK_EVERY")
+        self.assertEqual(self.count(check), 1)
+        self.assertEqual(said(w.beat, now + u.CHECK_EVERY)[0], (True, None))
+        self.assertEqual(self.count(check), 2)
+        said(w.beat, now + u.CHECK_EVERY + 1, force=True)
+        self.assertEqual(self.count(check), 3, "at once on a request (force)")
+        site.fake.on("ps -q --no-trunc --filter label=org.sanguity.updater.run --filter status=running", out=RUNNER_CID + "\n")
+        self.assertEqual(said(w.beat, now + u.CHECK_EVERY + 2)[0], (False, u.W_UNDER_WAY))
+        # weakened: HOSTNAME as compose sets it when the file gives a hostname
+        with mock.patch.dict(os.environ, {"HOSTNAME": "web-1"}):
+            self.assertEqual(said(w.beat, now, force=True)[0], (False, u.W_SELF))
+        self.assertEqual(self.hb()["project"], "")
+
+    def test_no_version_writes_nothing(self):
+        u = self.u
+        # weakened: an image built without its version
+        with mock.patch.dict(os.environ, {"SANGUITY_IMAGE_VERSION": ""}):
+            w = said(u.Watcher)[0]
+            got, out = said(w.beat, 1_800_000_000)
+        self.assertEqual(out, "updater: its image doesn't say its version (SANGUITY_IMAGE_VERSION): nothing is written\n")
+        self.assertFalse(os.path.exists(os.path.join(self.site.mbox, "heartbeat.json")))
+
+    def test_alive(self):
+        u, site = self.u, self.site
+        self.assertEqual(said(u.main, ["alive"])[0], 1, "no heartbeat")
+        site.heartbeat()
+        self.assertEqual(said(u.main, ["alive"])[0], 0)
+        site.heartbeat(at=int(time.time()) - u.FRESH)
+        self.assertEqual(said(u.main, ["alive"])[0], 1, "older than FRESH")
+        site.heartbeat(updater="9.0.1")
+        self.assertEqual(said(u.main, ["alive"])[0], 1, "another version's")
+        site.heartbeat()
+        os.chmod(site.mbox, 0o770)
+        self.assertEqual(said(u.main, ["alive"])[0], 1, "a folder not as setup makes it")
 
 
 class Mailbox(unittest.TestCase):
