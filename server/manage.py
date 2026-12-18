@@ -39,6 +39,10 @@
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
                                          says it holds, then delete the copy (the Admin page's Check a backup); safe
                                          while the app runs: the live data isn't touched
+  offsite status|send|list               off-site copies (#156): how they stand; send the newest backup now; list the
+                                         copies at the storage. While the app runs, it does it, and this waits
+  offsite check NAME|fetch NAME          download one copy and check it as Check a backup does, or bring it back into
+                                         the backups folder as an ordinary backup
   oidc-only off                          turn off Settings → Install → Accounts and sign-in → Sign-in provider's "Sign in with OIDC
                                          only", so passwords and passkeys sign in again (a provider that keeps everyone out)
   secrets-rebind                         (#1553) the environment's OIDC_CLIENT_SECRET and OUTBOUND_PROXY_PASSWORD each go
@@ -76,7 +80,7 @@
                                          minutes (30 once it applies or goes back), nor while a sign in the updater's
                                          folder can't be read or the folder isn't there (#1598)
 """
-import json, os, sys, zipfile
+import datetime, json, os, sys, time, zipfile
 
 from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, oidc, profiles as prof, security as sec, server_settings, settings, uploads, watch_store
 
@@ -422,6 +426,90 @@ def _config_set(db, name, text):
               "compose restart app, or restart it where it's deployed)." if changed else f"{name} has that value already.")
         return
     sys.exit(f"There's no server setting called {name!r}. python -m server.manage config show lists them.")
+
+
+OFFSITE_POLL = 2   # seconds between looks at a run the app's off-site thread was asked for
+OFFSITE_KINDS = {"send": "upload", "list": "list", "check": "check", "fetch": "fetch"}
+
+
+def _size_words(n):
+    return f"{n / 2**30:.1f} GB" if n >= 2**30 else f"{n / 2**20:.1f} MB" if n >= 2**20 else f"{max(1, round(n / 1024))} KB"
+
+
+def _at(t):
+    return datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
+
+
+def _offsite_status(st):
+    """offsite status: offsite_jobs.status() in lines; never the sign-in, and nothing the storage said."""
+    if st["state"] == "off":
+        print("Off-site copies: off.")
+        return
+    if "target" in st:
+        t = st["target"]
+        print(f"Off-site copies: S3-compatible storage at {t['host']}, bucket {t['bucket']}, folder {t['prefix'] or '/'}.")
+        print(f"Sending: {settings.OFFSITE_SEND[st['send']]}; checks: {settings.OFFSITE_CHECKS[st['check']]}; old copies "
+              f"deleted by: {settings.OFFSITE_DELETES[st['deletes']]}.")
+        n = st["newest"]
+        print(f"Copies there: {st['copies']}, the newest {n['name']} (sent {_at(n['uploaded'])})." if n else "No copies there yet.")
+        if st["runs"]:
+            r = st["runs"][0]
+            print(f"Last run: {r['kind']} {r['state']}, {_at(r['finished'] or r['started'] or r['created'])}"
+                  + (f": {r['message']}" if r["message"] else "."))
+    for w in st["warnings"]:
+        print(f"Warning: {w}")
+
+
+def _offsite_run(db, offsite_jobs, what, name):
+    """offsite send|list|check NAME|fetch NAME: asked of the app's off-site thread while the app runs (waiting for it,
+    as long as this is let), else run here; the run's message, and exit 1, when it fails."""
+    kind = OFFSITE_KINDS[what]
+    try:
+        if offsite_jobs.config(db) is None:
+            raise offsite_jobs.Refused(offsite_jobs.Refused.OFF)
+        rid = offsite_jobs.submit(db, kind, name=name, actor=activity.COMMAND_LINE)
+    except (offsite_jobs.Refused, offsite_jobs.Busy) as e:
+        sys.exit(str(e))
+    name = db.execute("SELECT file FROM offsite_runs WHERE id=?", (rid,)).fetchone()[0]
+    if backup._app_is_running():
+        print("Asked the app to " + {"upload": "send the newest backup", "list": "list the copies", "check": f"check {name}",
+                                     "fetch": f"bring {name} back"}[kind] + "; it starts within a minute.", flush=True)
+        stage = None
+        try:
+            while True:
+                r = db.execute("SELECT state, stage, done, total FROM offsite_runs WHERE id=?", (rid,)).fetchone()
+                if r is None or r["state"] in ("done", "failed"):
+                    break
+                if r["stage"] and r["stage"] != stage:
+                    stage = r["stage"]
+                    print(f"{stage}: {r['done'] or 0} of {r['total'] or 0}", flush=True)
+                time.sleep(OFFSITE_POLL)
+        except KeyboardInterrupt:
+            print("Stopped waiting. It carries on in the app: python -m server.manage offsite status says how it goes.")
+            return
+    else:
+        offsite_jobs.run(rid)
+    r = db.execute("SELECT * FROM offsite_runs WHERE id=?", (rid,)).fetchone()
+    if r is None:
+        sys.exit(offsite_jobs.Refused.WENT_WRONG)
+    if r["state"] != "done":
+        sys.exit(r["message"] or offsite_jobs.Refused.WENT_WRONG)
+    result = json.loads(r["result"]) if r["result"] else {}
+    if kind == "upload":
+        print(f"Sent {r['file']} ({_size_words(result.get('size') or 0)}).")
+        if r["message"]:   # (sent, but not listed afterwards)
+            print(r["message"])
+    elif kind == "list":
+        n = result.get("copies", 0)
+        print(f"Listed {n} cop{'y' if n == 1 else 'ies'} at the storage.")
+    elif kind == "check":
+        if not r["ok"]:
+            sys.exit(f"Checked {r['file']}: not good. {r['message']}")
+        print(f"Checked {r['file']}: good.")
+    elif r["message"] == offsite_jobs.Refused.FETCHED:
+        print(f"Brought {r['file']} back. {r['message']}")
+    else:
+        print(r["message"])
 
 
 def _backup_command(cmd, args):
@@ -784,6 +872,12 @@ def _command(db, argv):
         except demo.DemoError as e:
             sys.exit(str(e))
         print(demo.RESET_DONE_SAID.format(end=r["end"]))
+    elif cmd == "offsite" and (args in (["status"], ["send"], ["list"]) or (len(args) == 2 and args[0] in ("check", "fetch"))):
+        from . import offsite_jobs   # (#156)
+        if args == ["status"]:
+            _offsite_status(offsite_jobs.status(db))
+        else:
+            _offsite_run(db, offsite_jobs, args[0], args[1] if len(args) == 2 else None)
     elif cmd == "sync":
         failed = prof.sync_build(db)
         if failed:

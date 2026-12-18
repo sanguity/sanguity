@@ -21,7 +21,7 @@ for d in ("records", "keys", "watch/public", "watch/keys", "backups"):
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-from server import activity, atrest, backup, config, crypto, db as dbm, offsite, offsite_jobs, offsite_s3, settings   # noqa: E402
+from server import activity, atrest, backup, config, crypto, db as dbm, manage, offsite, offsite_jobs, offsite_s3, settings   # noqa: E402
 from tests import fakes3, netguard   # noqa: E402
 
 KEY_FILE = config.KEY_FILE
@@ -1409,6 +1409,153 @@ class Status(Base):
         for a in acts:
             self.assertIn(a, activity.__doc__)
         self.assertNotIn("offsite", " ".join(activity.PROFILE_ACTIONS))
+
+
+class Manage(Base):
+    """python -m server.manage offsite status|send|list|check NAME|fetch NAME: in its own process while the app is
+    stopped; while it runs, asked of the app's thread and waited for."""
+
+    def manage(self, *argv):
+        """(what it printed, the exit message or None)."""
+        out = io.StringIO()
+        code = None
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                manage.run(["offsite", *argv])
+            except SystemExit as e:
+                code = e.code
+        return out.getvalue(), code
+
+    def when(self, t):
+        return datetime.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M")
+
+    def test_status_off(self):
+        self.assertEqual(self.manage("status"), ("Off-site copies: off.\n", None))
+
+    def test_status_on(self):
+        self.assertEqual(self.manage("status")[0], "Off-site copies: off.\n")
+        self.backups(D1)
+        configure(self.db, self.fake)
+        t = int(time.time())
+        offsite_jobs.run_due(t)
+        out, code = self.manage("status")
+        row = copies(self.db)[0]
+        self.assertIsNone(code)
+        self.assertEqual(out.splitlines(), [
+            f"Off-site copies: S3-compatible storage at {self.fake.host}, bucket my-sanguity, folder sanguity.",
+            "Sending: Every backup; checks: Monthly; old copies deleted by: Sanguity.",
+            f"Copies there: 1, the newest {row['name']} (sent {self.when(t)}).",
+            f"Last run: list done, {self.when(t)}."])
+        self.fake.message = "zq7-provider-text"
+        self.fake.fail("GET", "list", 403, "AccessDenied")
+        self.ask("list", now=t)
+        out, code = self.manage("status")
+        self.assertEqual(out.splitlines()[3:], [f"Last run: list failed, {self.when(t)}: {offsite_s3.S3Error.ACCESS_DENIED}"])
+        for text in ("zq7-provider-text", fakes3.SECRET, fakes3.ACCESS_KEY_ID, " ".join(offsite.words_of(P1))):
+            self.assertNotIn(text, out)
+        self.gone_at_the_storage(row["name"])
+        self.ask("list", now=t)
+        out, _ = self.manage("status")
+        self.assertEqual(out.splitlines()[2:], ["No copies there yet.", f"Last run: list done, {self.when(t)}.",
+                                                "Warning: 1 copy Sanguity sent is gone from the storage, not deleted by Sanguity."])
+
+    def test_send_while_the_app_is_stopped(self):
+        name, = self.backups(D1)
+        configure(self.db, self.fake)
+        out, code = self.manage("send")
+        self.assertIsNone(code)
+        size = copies(self.db)[0]["size"]
+        self.assertEqual(out, f"Sent {name} ({manage._size_words(size)}).\n")
+        self.assertEqual(noted(self.db, "offsite.upload"), [("command line", {"name": name, "size": size})])
+        self.assertEqual(self.last("upload")["origin"], "manual")
+
+    def test_send_while_the_app_runs(self):
+        name, = self.backups(D1)
+        configure(self.db, self.fake)
+
+        def the_app():
+            time.sleep(0.3)
+            offsite_jobs.run_queued()
+        app = threading.Thread(target=the_app)
+        with mock.patch.object(manage.backup, "_app_is_running", return_value=True), \
+                mock.patch.object(manage, "OFFSITE_POLL", 0.05):   # weakened: the app's lock can't be held by another process here; and no 2 s waits
+            app.start()
+            out, code = self.manage("send")
+        app.join()
+        self.assertIsNone(code)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "Asked the app to send the newest backup; it starts within a minute.")
+        self.assertEqual(lines[-1], f"Sent {name} ({manage._size_words(copies(self.db)[0]['size'])}).")
+        self.assertTrue(all(l.split(":")[0] in ("checking", "sealing", "sending", "listing", "envelope", "deleting")
+                            for l in lines[1:-1]), lines)
+
+    def test_waiting_stopped_by_ctrl_c(self):
+        self.backups(D1)
+        configure(self.db, self.fake)
+        with mock.patch.object(manage.backup, "_app_is_running", return_value=True), \
+                mock.patch.object(manage.time, "sleep", side_effect=KeyboardInterrupt):   # weakened: Ctrl-C while it waits, as a person would press it
+            out, code = self.manage("send")
+        self.assertIsNone(code)
+        self.assertEqual(out.splitlines(), ["Asked the app to send the newest backup; it starts within a minute.",
+                                            "Stopped waiting. It carries on in the app: python -m server.manage offsite "
+                                            "status says how it goes."])
+        self.assertEqual(self.last()["state"], "queued")
+
+    def test_list(self):
+        self.backups(D1)
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        self.assertEqual(self.manage("list"), ("Listed 1 copy at the storage.\n", None))
+        self.backups(D2)
+        offsite_jobs.run_due()
+        self.assertEqual(self.manage("list"), ("Listed 2 copies at the storage.\n", None))
+
+    def test_check_good(self):
+        name, = self.backups(D1)
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        self.assertEqual(self.manage("check", name), (f"Checked {name}: good.\n", None))
+        obj = self.stored(name)
+        obj["data"] = obj["data"][:-1] + bytes([obj["data"][-1] ^ 1])
+        self.assertEqual(self.manage("check", f"{name}.sge"),
+                         ("", f"Checked {name}: not good. " + offsite_jobs.Refused.SHA_DIFFERS))
+
+    def test_fetch(self):
+        name, = self.backups(D1)
+        configure(self.db, self.fake)
+        offsite_jobs.run_due()
+        self.assertEqual(self.manage("fetch", name), ("That backup is here already, unchanged.\n", None))
+        os.remove(os.path.join(FOLDER, name))
+        self.assertEqual(self.manage("fetch", name), (f"Brought {name} back. " + offsite_jobs.Refused.FETCHED + "\n", None))
+        self.assertTrue(os.path.isfile(os.path.join(FOLDER, name)))
+
+    def test_a_bad_name(self):
+        configure(self.db, self.fake)
+        for kind in ("check", "fetch"):
+            self.assertEqual(self.manage(kind, "../x"), ("", offsite_jobs.Refused.NOT_A_NAME))
+        self.assertEqual(runs(self.db), [])
+
+    def test_busy(self):
+        configure(self.db, self.fake)
+        offsite_jobs.submit(self.db, "list")
+        self.assertEqual(self.manage("send"), ("", offsite_jobs.Refused.BUSY))
+
+    def test_off(self):
+        self.assertEqual(self.manage("send"), ("", "Off-site copies are off."))
+        settings.put(self.db, "offsite.kind", "webdav")
+        self.assertEqual(self.manage("list"), ("", offsite_jobs.Refused.NOT_YET))
+        self.assertEqual(runs(self.db), [])
+
+    def test_a_failure(self):
+        configure(self.db, self.fake)
+        self.assertEqual(self.manage("send"), ("", "There's no backup to send yet."))
+
+    def test_usage(self):
+        for argv in ((), ("frob",), ("check",), ("send", "x"), ("status", "x"), ("check", "a", "b")):
+            with self.subTest(argv=argv):
+                self.assertEqual(self.manage(*argv), ("", manage.__doc__))
+        self.assertIn("  offsite status|send|list               off-site copies (#156): how they stand; send the newest "
+                      "backup now; list the\n", manage.__doc__)
 
 
 class Rekey(Base):
