@@ -39927,6 +39927,9 @@ def main():
             # ---- (documents 4, #1402) Document rules on the Profile page, a document's Set by a rule, the Inbox's suggestions
             errs1402 = doc_rules_1402_check(check, browser, base, page.context.cookies())
             check("…and no script fails in Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402)", not errs1402, errs1402)
+            # ---- (documents 5, #1402) saved views of Documents, each account's own, and their Overview cards
+            errs1402v = doc_views_1402_check(check, browser, base, page.context.cookies())
+            check("…and no script fails in saved views of Documents and their Overview cards (documents 5, #1402)", not errs1402v, errs1402v)
             # ---- (documents 3b, #1766) a document's drawer: Linked records, the record picker, a viewer's view
             errs1766 = doc_links_drawer_check(check, browser, base, page.context.cookies())
             check("…and no script fails in a document's Linked records (documents 3b, #1766)", not errs1766, errs1766)
