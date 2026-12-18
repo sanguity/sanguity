@@ -245,7 +245,7 @@ class Look(Profiles):
 
     def test_no_records_nothing_listed(self):
         part = self.part()
-        self.assertEqual((part["same"], part["dates"], part["counts"]), ([], [], {"same": 0, "dates": 0}))
+        self.assertEqual((part["same"], part["dates"], part["counts"]), ([], [], {"units": 0, "same": 0, "dates": 0}))   # (needs-a-look 4, #1648: units) owner OK 2026-12-18
 
     # ---------------------------------------------------------------- imports and portals, the list and its count
 
@@ -318,10 +318,10 @@ class Look(Profiles):
         self.connection("needs reconnect")
         with mock.patch.object(settings, "connected_sources", return_value=True):
             got, n = self.listing()
-        self.assertEqual(n["by"], {k: got["counts"][k] for k in ("imports", "portals", "same", "dates")})
+        self.assertEqual(n["by"], {k: got["counts"][k] for k in look.SECTIONS})   # (needs-a-look 4, #1648) owner OK 2026-12-18
         self.assertEqual(n["total"], sum(n["by"].values()))
         self.assertEqual(got["counts"]["total"], n["total"])
-        self.assertEqual(n["by"], {"imports": 1, "portals": 1, "same": 1, "dates": len(got["dates"])})
+        self.assertEqual(n["by"], {"imports": 1, "portals": 1, "units": 0, "same": 1, "dates": len(got["dates"])})   # (needs-a-look 4, #1648: units) owner OK 2026-12-18
         self.assertGreater(n["by"]["dates"], 0)
         self.assertEqual(got["rev"], self.part()["rev"])
 
@@ -1312,6 +1312,93 @@ class Units(Profiles):
         gl = next(s for s in data["labs"] if s["unit"] == "g/L")
         self.assertEqual(gl["join"], ["g/dL", 0.1])
         self.assertFalse(any("unitAsk" in s or "unitAlias" in s for s in data["labs"]))
+
+    # ---------------------------------------------------------------- the item (look.unit_items)
+
+    def glucose_alias(self):
+        """Glucose in mg/dL, then in "mg per dL" (a spelling Sanguity can't place): the "mg per dL" import's id."""
+        self.store(labs_only(vitd("mg/dL", "a:glu", ("2025-03-04T09:00:00", 95), code=None, name="Glucose")), "Lab file G1")
+        return self.store(labs_only(vitd("mg per dL", "b:glu", ("2025-06-02T09:00:00", 92), code=None, name="Glucose")), "Lab file G2")
+
+    def test_listed_once_per_test_and_unit(self):
+        b = self.two()
+        part = self.part()
+        self.assertEqual(part["units"], [{"ref": lookmarks.ref("unit", "loinc:1989-3", "nmol/l"), "test": "Vitamin D, 25-OH", "unit": "nmol/L",
+                                          "loinc": "1989-3", "name": NAMED, "to_unit": "ng/mL", "n": 2,
+                                          "imports": [{"id": b, "label": "Lab file B"}], "first": "2025-06-02", "last": "2025-09-01",
+                                          "may_alias": False, "targets": []}])
+        self.assertEqual(part["counts"]["units"], 1)
+        c = self.store(labs_only(vitd("nmol/l", "c:vitd", ("2025-10-01T09:00:00", 70))), "Lab file C")
+        (x,) = self.part()["units"]
+        self.assertEqual((x["n"], x["imports"], x["unit"], x["name"], x["last"]),
+                         (3, [{"id": b, "label": "Lab file B"}, {"id": c, "label": "Lab file C"}], "nmol/L", NAMED, "2025-10-01"))
+
+    def test_not_listed(self):
+        pt = ("2025-03-04T09:00:00", 1)
+        self.store(labs_only(vitd("g/dL", "a:hb", pt, code=None, name="Hemoglobin"), vitd("mg/dL", "a:cr", pt, code="2160-0", name="Creatinine"),
+                             vitd("mIU/L", "a:tsh", pt, code=None, name="TSH"), vitd("lb", "a:wt", pt, code=None, name="Weight"),
+                             vitd("ng/mL", "a:vitd", pt)), "Lab file A")
+        self.store(labs_only(vitd("g/L", "b:hb", pt, code=None, name="Hemoglobin"), vitd("mmol/L", "b:cr", pt, code="14683-7", name="Creatinine"),
+                             vitd("", "b:tsh", pt, code=None, name="TSH"), vitd("kg", "b:wt", pt, code=None, name="Weight"),
+                             {**vitd("nmol/L", "b:vitd", pt), "watch": True}), "Lab file B")
+        part = self.part()
+        self.assertEqual((part["units"], part["counts"]["units"]), ([], 0))
+        self.assertFalse(any("unitAsk" in s for s in self.data()["labs"]))
+
+    def test_may_alias_and_targets(self):
+        self.glucose_alias()
+        (g,) = self.part()["units"]
+        self.assertEqual((g["test"], g["unit"], g["to_unit"], g["may_alias"], g["name"]), ("Glucose", "mg per dL", "mg/dL", True, "Glucose (mg per dL)"))
+        self.assertEqual(g["targets"], [], "mg per dL converts exactly to no test charted")
+        pt = ("2025-03-04T09:00:00", 1)
+        self.two()
+        self.store(labs_only(vitd("nmol/L", "a:b1", pt, code=None, name="Vitamin B1"), vitd("ng/mL", "a:fe", pt, code=None, name="Ferritin"),
+                             {**vitd("nmol/L", "a:vt", pt, code=None, name="Vital marker (fictional)"), "panel": "Vitals"}), "Lab file T")
+        got = {x["test"]: x for x in self.part()["units"]}
+        self.assertEqual(got["Vitamin D, 25-OH"]["targets"], [{"name": "Glucose", "unit": "mg/dL"}, {"name": "Vitamin B1", "unit": "nmol/L"}],
+                         "the same unit, or one it converts from exactly (Glucose's molar mass); never a visit's Vitals, the test itself or a chart named for its unit")
+        with mock.patch.object(look, "TARGETS_MOST", 1):   # weakened: only the cap is lowered
+            look._cache.clear()
+            self.assertEqual({x["test"]: x["targets"] for x in self.part()["units"]}["Vitamin D, 25-OH"], [{"name": "Glucose", "unit": "mg/dL"}], "by name")
+        with mock.patch.object(look, "TARGETS_MOST", 0):   # weakened: only the cap is lowered
+            look._cache.clear()
+            self.assertEqual({x["test"]: x["targets"] for x in self.part()["units"]}["Vitamin D, 25-OH"], [])
+        look._cache.clear()
+
+    def test_bounded_counted_and_kept(self):
+        self.two()
+        self.glucose_alias()
+        with mock.patch.object(look, "LISTED", 1):   # weakened: only the cap is lowered (to 1, not 500); the listing code runs as is
+            part = self.part()
+        self.assertEqual(([x["test"] for x in part["units"]], part["counts"]["units"]), (["Glucose"], 2), "by test")
+        look._cache.clear()
+        part = self.part()
+        # weakened: proves the kept list is read, not worked out again (neither the item nor the records' naming)
+        with mock.patch.object(look, "unit_items", side_effect=AssertionError("worked out again")), \
+                mock.patch.object(look.units, "name_apart", side_effect=AssertionError("named again")):
+            self.assertEqual(self.part(), part)
+
+    def test_your_answers_hold_unit_choices(self):
+        self.two()
+        db = self.db()
+        with dbm.transaction(db):
+            cid = unitchoices.write(db, self.pid, self.who, "Vitamin D, 25-OH", "1989-3", "nmol/L", "apart", "ng/mL")
+            records._bump(db, self.pid)
+        part = self.part()
+        self.assertEqual((part["units"], part["counts"]["units"]), ([], 0), "chosen: not asked")
+        self.assertEqual({k: part["said"][0][k] for k in ("id", "kind", "test", "unit", "choice", "to_unit", "by")},
+                         {"id": cid, "kind": "unit", "test": "Vitamin D, 25-OH", "unit": "nmol/L", "choice": "apart", "to_unit": "ng/mL", "by": "robin"})
+        db.execute("UPDATE unit_choices SET created=created-10 WHERE id=?", (cid,))   # (an older answer than the mark below)
+        self.store({"events": [event(4, "0001-01-01", "Fictional visit")], "labs": [], "costs": []}, "Visits file")
+        (x,) = self.part()["dates"]
+        with dbm.transaction(db):
+            mid, _, _ = look.say(db, self.pid, self.who, "date_ok", x["ref"])
+        self.assertEqual([(y["kind"], y["id"]) for y in self.part()["said"]], [("date_ok", mid), ("unit", cid)], "newest first")
+        for (iid,) in db.execute("SELECT id FROM imports WHERE profile_id=? ORDER BY id DESC", (self.pid,)).fetchall():
+            r = self.robin.post(f"/api/profiles/{self.pid}/imports/{iid}/undo", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertIsNone(records.page(db, self.pid), "every import undone")
+        self.assertEqual([y["kind"] for y in self.part()["said"]], ["date_ok", "unit"], "Your answers still lists them")
 
 
 # ---------------------------------------------------------------- step LOOK-1 (needs-a-look 2, #1671)

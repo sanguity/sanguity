@@ -26,6 +26,11 @@ by a route that already exists, and is gone from the list once it is.
             import's first. Settled by Merge with… (edits merge: the other leaves the records) or "Not the same"
             (say(), kept in lookmarks.py by both keys, so it stays through a re-import, an import's Undo and
             Export everything). crossmatch.py says why nothing looser is asked.
+  units     (needs-a-look 4, #1648) a test's results in a unit with no exact conversion to its chart's, named for it
+            (units.name_apart, from records._assemble) and not yet chosen for: one item per (test, unit). Answered here
+            (choose_unit): kept apart or the same unit written another way (unitchoices.py, which moves the records'
+            revision), or another test (a lab name match, labmap.set_matches); taken back with Ask again, or the
+            match's Undo.
   dates     a record or a day of lab results dated where no record can be: ahead of today (after today and a day's
             slack for a time zone ahead, as importers.ahead_of_today), before the person's birth date (a day's slack,
             only with a birth date), or on or before 1900-01-01 (a placeholder like 0001-01-01 or 1900-01-01).
@@ -36,7 +41,7 @@ by a route that already exists, and is gone from the list once it is.
             answer stays through a re-import, an import's Undo and Export everything, and a result added to that day
             later is asked about on its own. Your answers ("said") lists them, each to take back (Ask again).
 
-Imports and portals are read each time: jobs and connections change without the records' revision. The other three
+Imports and portals are read each time: jobs and connections change without the records' revision. The others
 are read from the records the page loads (records.page, cached per records revision), and what they find
 is kept per profile for (the records' revision, the answers' revision, the birth date, today): the birth date is a
 setting, which doesn't move the revision, nor does an answer (nothing in the records changes: lookmarks.rev), and
@@ -54,7 +59,8 @@ without saying what it is (lookmarks.ref: an answer to a record's date is found 
 import collections, itertools, json, re, threading
 from datetime import date, timedelta, timezone
 
-from . import connections, crossmatch, csvmap, edits, jobs, labmap, lookmarks, oop, person, records, settings, unitchoices
+from . import connections, crossmatch, csvmap, edits, jobs, labmap, lookmarks, oop, person, records, settings, unitchoices, units
+from .importers import common
 
 LISTED = 500         # items listed per section, at most; the counts are of every one
 TOO_EARLY = "1900-01-01"
@@ -261,19 +267,65 @@ def points(data, imp, day, said=frozenset()):
     return list(out)
 
 
+# ---------------------------------------------------------------- results in a unit Sanguity can't convert (needs-a-look 4, #1648)
+
+TARGETS_MOST = 100   # tests offered as "another test", at most (Owner question 7)
+
+
+def unit_items(data):
+    """(#1648) Each test's results in a unit it can't be converted from to its chart's, named for it (units.name_apart)
+    with no choice made: [{"ref", "test", "unit", "loinc", "name", "to_unit", "n", "imports": [{id, label}], "first",
+    "last", "may_alias", "targets": [{name, unit}]}], by test and unit. ref: ref("unit", unitchoices.ident(test, code),
+    unit_key). targets: the tests charted (not a watch's, a visit's Vitals or one named for its unit) whose first series'
+    unit is this one or converts from it exactly, TARGETS_MOST by name (Owner question 7)."""
+    labs = [s for s in data.get("labs") or [] if isinstance(s, dict)]
+    groups = {}
+    for s in labs:
+        a = s.get(units.ASKED)
+        if isinstance(a, dict) and isinstance(a.get("test"), str) and not a.get("chosen"):
+            groups.setdefault((a["test"], common.unit_key(s.get("unit"))), []).append(s)
+    if not groups:
+        return []
+    first = {}
+    for s in labs:
+        if (not s.get("watch") and s.get("panel") != "Vitals" and units.ASKED not in s and isinstance(s.get("name"), str)
+                and isinstance(s.get("unit"), str) and s.get("pts")):
+            first.setdefault(s["name"], s)
+    out = []
+    for (test, uk), ss in groups.items():
+        s0, a = ss[0], ss[0][units.ASKED]
+        days = sorted(d for s in ss for p in _results(s) if (d := _day(p[0])))
+        imps = sorted({s["imp"] for s in ss if isinstance(s.get("imp"), int) and not isinstance(s["imp"], bool)})
+        targets = sorted(({"name": n, "unit": f["unit"]} for n, f in first.items() if n != test and (
+            common.unit_key(f["unit"]) == uk or units.lab_factor(units._canon(f), s0["unit"], f["unit"]) is not None)),
+            key=lambda t: t["name"].casefold())[:TARGETS_MOST]
+        out.append({"ref": ref("unit", unitchoices.ident(test, a.get("code")), uk), "test": test, "unit": s0["unit"].strip(),
+                    "loinc": a.get("code"), "name": s0["name"], "to_unit": a["to"],
+                    "n": sum(1 for s in ss for _ in _results(s)), "imports": [{"id": i, "label": _label(data, i)} for i in imps],
+                    "first": days[0] if days else None, "last": days[-1] if days else None,
+                    "may_alias": units.may_alias(units._canon(s0), s0["unit"], a["to"]), "targets": targets})
+    return sorted(out, key=lambda x: (x["test"].casefold(), x["unit"].casefold()))
+
+
+def _said(db, pid):
+    """Your answers: Waiting for you's (lookmarks.listing) and the unit choices (unitchoices.listing), newest first."""
+    return sorted(lookmarks.listing(db, pid) + unitchoices.listing(db, pid),
+                  key=lambda x: (x["at"] or 0, x["kind"] == "unit", x["id"]), reverse=True)
+
+
 # ---------------------------------------------------------------- read from the records, kept
 
 _cache, _cache_lock = {}, threading.Lock()   # pid -> {"key", "part"}, at most records.CACHED_PROFILES, as records' own
 
 
 def records_part(db, pid, uid):
-    """{"rev", "same" (results, then payments, then visits), "dates", "counts": {"same", "dates"}, "said" (Your answers:
-    lookmarks.listing)} of profile pid, read from its records; kept per (the records' revision, the answers' revision,
-    the birth date, today). With no records, the answers alone, read each time (Ask again still works once every import
-    is undone)."""
+    """{"rev", "units" (needs-a-look 4), "same" (results, then payments, then visits), "dates", "counts": {"units",
+    "same", "dates"}, "said" (Your answers: _said)} of profile pid, read from its records; kept per (the records'
+    revision, the answers' revision, the birth date, today): a unit choice moves the records' revision. With no records,
+    the answers alone, read each time (Ask again still works once every import is undone)."""
     got = records.page(db, pid)
     if got is None:
-        return {"rev": "", "same": [], "dates": [], "counts": {"same": 0, "dates": 0}, "said": lookmarks.listing(db, pid)}
+        return {"rev": "", "units": [], "same": [], "dates": [], "counts": {"units": 0, "same": 0, "dates": 0}, "said": _said(db, pid)}
     birth = person.of(settings.merged(db, pid, uid))["birthDate"]
     today = date.today()
     key = (got[1], lookmarks.rev(db, pid), birth, today.isoformat())
@@ -287,8 +339,10 @@ def records_part(db, pid, uid):
     results, pays = same_results(data), same_payments(data, oop.marks(db, pid))
     visits = same_visits(data, said.get("not_same_visit", frozenset()))
     found = dates(data, birth, today, said.get("date_ok", frozenset()))
-    part = {"rev": got[1], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED], "dates": found[:LISTED],   # none pushes another off
-            "counts": {"same": len(results) + len(pays) + len(visits), "dates": len(found)}, "said": lookmarks.listing(db, pid)}
+    asked = unit_items(data)   # (needs-a-look 4, #1648)
+    part = {"rev": got[1], "units": asked[:LISTED], "same": results[:LISTED] + pays[:LISTED] + visits[:LISTED],   # none pushes another off
+            "dates": found[:LISTED], "counts": {"units": len(asked), "same": len(results) + len(pays) + len(visits), "dates": len(found)},
+            "said": _said(db, pid)}
     with _cache_lock:
         _cache.pop(pid, None)
         _cache[pid] = {"key": key, "part": part}
@@ -408,19 +462,20 @@ def portals(db, pid, conns=None):
 
 # ---------------------------------------------------------------- the list and its count
 
-SECTIONS = ("imports", "portals", "same", "dates")
+SECTIONS = ("imports", "portals", "units", "same", "dates")
 
 
 def listing(db, pid, uid):
-    """What's waiting for you on profile pid: {"rev", "imports", "portals", "same", "dates", "counts": {each section,
-    "total"}, "said": {"items": Your answers (the first LISTED), "n"}} (GET /api/profiles/{pid}/look). The connections
-    are read once, and only while connected sources are on."""
+    """What's waiting for you on profile pid: {"rev", "imports", "portals", "units" (needs-a-look 4: results in a unit
+    Sanguity can't convert, unit_items), "same", "dates", "counts": {each section, "total"}, "said": {"items": Your
+    answers (the first LISTED: look marks and unit choices), "n"}} (GET /api/profiles/{pid}/look). The connections are
+    read once, and only while connected sources are on."""
     part = records_part(db, pid, uid)
     conns = _connections(db, pid)
     got = {"imports": imports(db, pid, conns), "portals": portals(db, pid, conns)}
     counts = {"imports": len(got["imports"]), "portals": len(got["portals"]), **part["counts"]}
     counts["total"] = sum(counts[k] for k in SECTIONS)
-    return {"rev": part["rev"], **got, "same": part["same"], "dates": part["dates"], "counts": counts,
+    return {"rev": part["rev"], **got, "units": part["units"], "same": part["same"], "dates": part["dates"], "counts": counts,
             "said": {"items": part["said"][:LISTED], "n": len(part["said"])}}
 
 
