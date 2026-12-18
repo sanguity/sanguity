@@ -838,6 +838,11 @@ class Visits(Profiles):
             ("no start", (ev(1, 1, t=None), ev(2, 2, t=None)), 0),
             ("another kind", (ev(1, 1), ev(2, 2, k="procedure")), 0),
             ("another title", (ev(1, 1), ev(2, 2, title="Cardiology follow-up (fictional)")), 0),
+            # (review I1) what labmap.even leaves out as a lab name's filler is told apart, as labmap.same_name does:
+            # a specimen (#569) and a single letter (#546)
+            ("another specimen: blood and plasma", (ev(1, 1, title="Blood transfusion"), ev(2, 2, title="Plasma transfusion")), 0),
+            ("another specimen: whole blood and plasma", (ev(1, 1, title="Whole blood donation"), ev(2, 2, title="Plasma donation")), 0),
+            ("a letter left out", (ev(1, 1, title="Hepatitis B screening"), ev(2, 2, title="Hepatitis screening")), 0),
             ("no title", (ev(1, 1, title=""), ev(2, 2, title="")), 0),
             ("two lab draws", (ev(1, 1, k="lab"), ev(2, 2, k="lab")), 0),
             ("two documents", (ev(1, 1, k="document"), ev(2, 2, k="document")), 0),
