@@ -1058,16 +1058,17 @@ class Qif(unittest.TestCase):
             qrec("2/30'26", "-1.00", "A"), qrec("someday", "-1.00", "B"), qrec("3/20'26", "1e5", "C"), qrec("3/20'26", "-12,50", "D"),
             qrec("3/20'26", "", "E"), qrec("3/20'26", "-0.004", "F"), qrec("3/20'26", "-1000000000000.01", "G"),
             qrec("3/20'26", "-40.00", "LAKESIDE CLINIC", "LMedical:Doctor\n"),
-            "D3/21'26\nT-2.51\nPH\n" + "SMedical\n$-0.01\n" * 251 + "^\n"))
+            "D3/21'26\nT-2.51\nPH\n" + "SMedical\n$-0.01\n" * 251 + "^\n",
+            "D3/22'26\nPI\n" + "SMedical\n$-600000000000.00\n" * 2 + "^\n"))   # each part under the most, their sum past it
         out = self.q.parse({"s.qif": qif_file(self.tmp, body), "notes.csv": FF62})
         ch = out["choices"]
-        self.assertEqual((ch["total"], [(i["name"], i["n"]) for i in ch["lists"][0]["items"]]), (9, [("Medical", 1), ("Medical:Doctor", 1)]))
+        self.assertEqual((ch["total"], [(i["name"], i["n"]) for i in ch["lists"][0]["items"]]), (10, [("Medical", 1), ("Medical:Doctor", 1)]))
         self.assertEqual(out["warnings"][:6], [
             "Not read: notes.csv isn't a QIF file.",
             "Skipped 1 row with a date that couldn't be read: s.qif transaction 2.",
             "Skipped 2 rows with an amount that couldn't be read: s.qif transaction 3, s.qif transaction 4.",
             "Skipped 2 rows with no amount: s.qif transaction 5, s.qif transaction 6.",
-            "Skipped 1 row with an amount too large to be one (at most $1,000,000,000,000): s.qif transaction 7.",
+            "Skipped 2 rows with an amount too large to be one (at most $1,000,000,000,000): s.qif transaction 7, s.qif transaction 10.",
             "Skipped 1 row with more than 250 split lines: s.qif transaction 9."])
         said = " ".join(out["warnings"])
         self.assertIn("1 date in the upload doesn't exist on the calendar (like 2026-02-30)", said)

@@ -407,7 +407,7 @@ def _read(found, warn, answer):
                 spent = [p["amount"] for p in parts if not p["transfer"]]
                 if any(a is None for a in spent):
                     warn.row("with an amount that couldn't be read", where)
-                elif any(too_much_money(a) for a in spent):
+                elif any(too_much_money(a) for a in spent) or too_much_money(sum(abs(a) for a in spent)):   # (their sum too)
                     warn.row(f"with an amount too large to be one (at most ${MAX_MONEY:,.0f})", where)
                 else:
                     ok = True
