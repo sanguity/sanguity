@@ -8,7 +8,7 @@ python -m server serves it on SHARING_PORT, for the internet. Outermost first:
   NginxHeaders  nginx.conf's headers on every answer, its refusals too (https_guard.NginxHeaders, main.PAGE_HEADERS)
   Only          what answers there: the share page and the files it loads (route_policy.pages("sharing")), a
                 robots.txt that turns every crawler away, and the API routes route_policy.SHARING allows, under
-                nginx's caps (https_guard.Limits), their body read whole first as nginx does (whole_body). Everything
+                nginx's caps (https_guard.Limits, which reads a small body whole first, as nginx does). Everything
                 else is the share link's bare 404, with no log line but the method at Debug. No cookie in, none
                 out; at most REQUESTS a minute from one address; a name that isn't the sharing address's refused
                 (main.host_refused, unlogged); no WebSocket.
@@ -121,29 +121,6 @@ def refusal(path, status=404, retry=None):
     return main.api_headers(r) if path.startswith("/api/") else r
 
 
-async def whole_body(receive):
-    """(sharing-port 3's review) The request's whole body, read before the app sees the request as nginx reads it
-    (https_guard.Limits has capped it: 1 KB on the two routes), or None when the visitor went before it was all here
-    (or Limits refused it): then nothing reaches the app, so nothing there fails, nor is logged as an error."""
-    parts = []
-    while True:
-        msg = await receive()
-        if msg["type"] != "http.request":
-            return None
-        parts.append(msg.get("body", b""))
-        if not msg.get("more_body", False):
-            return b"".join(parts)
-
-
-def replaying(body, receive):
-    """receive, with body as its first message, then the connection's own (its disconnect, when it comes)."""
-    first = [{"type": "http.request", "body": body, "more_body": False}]
-
-    async def replay():
-        return first.pop() if first else await receive()
-    return replay
-
-
 class Only:
     def __init__(self, app, routes, address):
         self.app, self.routes, self.address = app, routes, address
@@ -184,12 +161,11 @@ class Only:
         return None
 
     async def answer(self, kind, scope, receive, send):
-        """kind's answer: the app's for an allowed route (its whole body read first: whole_body), robots.txt, or the
-        page's file from www/ (one that isn't there: the bare 404, as FileResponse would raise)."""
+        """kind's answer: the app's for an allowed route (https_guard.Limits has read its body whole first, as nginx
+        does), robots.txt, or the page's file from www/ (one that isn't there: the bare 404, as FileResponse would
+        raise)."""
         if kind == "api":
-            if (body := await whole_body(receive)) is None:
-                return
-            return await self.app(scope, replaying(body, receive), send)
+            return await self.app(scope, receive, send)
         if kind == "robots":
             return await PlainTextResponse(ROBOTS)(scope, receive, send)
         rel = scope["path"].lstrip("/")
