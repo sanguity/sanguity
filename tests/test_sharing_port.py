@@ -735,7 +735,6 @@ class Marked(unittest.TestCase):
         self.assertEqual(plain.get("/api/nope").json(), {"detail": "Not Found"})   # FastAPI's own, as before
 
 
-
 class PeerAddress(unittest.TestCase):
     """(sharing-port 3) Whose address a request on the sharing port counts as (sharing.client_of, sharing.Peer)."""
     T = "172.18.0.0/16, 10.0.0.5"
