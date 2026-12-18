@@ -707,6 +707,18 @@ class ColumnMaps(Profiles):
         self.assertNotEqual(csvmap.lookup(["date", "test"]), same)
         self.assertRegex(same, r"^[0-9a-f]{32}$")
         self.assertEqual(csvmap.lookup(["d" * 200 + "x"]), csvmap.lookup(["d" * 200]), "a header as far as it's kept")
+        self.assertEqual(csvmap.lookup(["Date_of_test", "ＴＥＳＴ"]), csvmap.lookup(["date of test", "test"]), "width and underscores evened out")
+        # (review I1) a header in any script is kept as its letters, not left out: a row in another order, or another
+        # row, is another lookup
+        cyrillic = csvmap.lookup(["Дата", "Тест", "Значение"])
+        self.assertEqual(csvmap.lookup(["дата ", "ТЕСТ", "значение."]), cyrillic)
+        for other in (["Тест", "Дата", "Значение"], ["日付", "検査", "結果"], ["検査", "日付", "結果"], ["", "", ""]):
+            with self.subTest(other=other):
+                self.assertNotEqual(csvmap.lookup(other), cyrillic)
+        self.assertNotEqual(csvmap.lookup(["日付", "検査", "結果"]), csvmap.lookup(["検査", "日付", "結果"]))
+        self.assertNotEqual(csvmap.lookup(["Résultat"]), csvmap.lookup(["R sultat"]))
+        self.assertEqual(len({csvmap.lookup([w]) for w in ("कि", "का", "क")}), 3, "a script's marks are part of its words")
+        self.assertEqual(csvmap.lookup(["Re\u0301sultat"]), csvmap.lookup(["Résultat"]))
         # the same for every profile: the unique index carries the profile
         db = self.db()
         with dbm.transaction(db):
