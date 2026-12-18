@@ -26,6 +26,7 @@ import logging   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from server import accounts, atrest, clock, config, crypto, db as dbm, export, main, med_log, med_reminders, med_supply, profiles as prof, records, settings, stale, supply   # noqa: E402
+from tests.pagejs import page_js   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
@@ -935,11 +936,146 @@ class Routes(unittest.TestCase):
 
 # ---------------------------------------------------------------- refill 5: the pages (www/js/supply.js)
 
+class PageWords(unittest.TestCase):
+    """(refill 5) supply.js's words, in node: counts and dates only. A day is said "D<its YYYY-MM-DD>" here."""
+    PRE = "var fmtD = t => 'D' + t, dayTs = d => d;"
+    BAD = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+
+    def js(self, expr, pre=""):
+        return page_js(expr, ["supply.js"], pre=self.PRE + pre)
+
+    @staticmethod
+    def e(**k):   # an estimate as supply.count() gives one (refill 2)
+        return {"key": "a", "name": "A", "basis": "days", "end": "2026-12-16", "days_left": 5, "left": None, "unit": None,
+                "fill": {"t": "2026-11-16T17:00:00", "supply": 30, "quantity": None, "ids": [1], "pharmacies": ["Fictional Pharmacy"]},
+                "low": True, "ended": False, "lead": 7, "other": None, "notes": [], "why_none": None, "remind": False, "off": False, **k}
+
+    def test_a_rows_words_and_the_current_rows(self):
+        e = self.e
+        cases = [e(), e(days_left=1, end="2026-12-12"), e(days_left=0, end="2026-12-11"), e(days_left=-4, end="2026-12-07"),
+                 e(basis="units", end=None, days_left=None, left=18.6, unit="tablet", low=False),
+                 e(basis="units", end=None, days_left=None, left=1, unit="puff", low=False),
+                 e(basis="none", end=None, days_left=None, low=False, why_none=supply.WORDS["no_amount"]),
+                 e(off=True, basis="none", end=None, days_left=None, low=False), e(ended=True, low=False, days_left=-40, end="2026-11-01")]
+        got = self.js(f"{json.dumps(cases)}.map(e => [supplyRowSays(e), supplyCurrentSays(e)])")
+        self.assertEqual(got, [["about 5 days left · to D2026-12-16", " · about 5 days left"],
+                               ["about 1 day left · to D2026-12-12", " · about 1 day left"],
+                               ["counted to D2026-12-11", " · counted to D2026-12-11"],
+                               ["counted to D2026-12-07", " · counted to D2026-12-07"],
+                               ["about 18 tablets left, by the doses logged", ""],
+                               ["about 1 puff left, by the doses logged", ""],
+                               ["not counted: the fills don't give a days' supply or quantity", ""],
+                               ["", ""], ["counted to D2026-11-01", ""]])   # (turned off, ended: never a card row, said elsewhere)
+
+    def test_where_a_count_comes_from(self):
+        e, row = self.e, {"usual_days": 45, "usual_qty": {"amount": 60, "unit": "tablets"},
+                          "counts": [{"day": "2026-12-01", "amount": 20, "unit": "tablets"}, {"day": "2026-12-10", "amount": 12, "unit": "tablets"}]}
+        cases = [[e(), None], [e(fill={"t": "2026-11-16T17:00:00", "supply": None, "quantity": None, "ids": [1], "pharmacies": []}), row],
+                 [e(basis="units", fill={"t": "2026-11-20", "supply": None, "quantity": "60 TAB", "ids": [2], "pharmacies": []}), row],
+                 [e(basis="units", fill={"t": "2026-11-20", "supply": None, "quantity": None, "ids": [2], "pharmacies": []}), row],
+                 [e(basis="count", fill=None), row], [e(basis="none", fill=None), row]]
+        got = self.js(f"{json.dumps(cases)}.map(([e, row]) => supplyFrom(e, row))")
+        self.assertEqual(got, ["from the D2026-11-16 fill's 30-day supply",
+                               "from the D2026-11-16 fill and the usual 45-day supply set for it",
+                               "from 60 TAB filled on D2026-11-20, by the schedule and the doses logged",
+                               "from the D2026-11-20 fill and the usual quantity set for it, by the schedule and the doses logged",
+                               "from the count of 12 tablets noted on D2026-12-10, by the schedule and the doses logged", ""])
+
+    def test_the_overviews_line(self):
+        m = lambda n: {"name": n}   # noqa: E731
+        e = self.e
+        lows = [[m("Atorvastatin"), e(days_left=-4, end="2026-12-14")], [m("Cetirizine"), e(days_left=1, end="2026-12-19")],
+                [m("Lisinopril"), e(days_left=5)], [m("Otherin"), e(days_left=6)]]
+        got = self.js(f"(l => [1, 2, 3, 4].map(n => supplyLineSays(l.slice(0, n))))({json.dumps(lows)})")
+        self.assertEqual(got, ["Running low by the count: Atorvastatin (counted to D2026-12-14)",
+                               "Running low by the count: Atorvastatin (counted to D2026-12-14) and Cetirizine (about 1 day)",
+                               "Running low by the count: Atorvastatin (counted to D2026-12-14), Cetirizine (about 1 day) and Lisinopril (about 5 days)",
+                               "Running low by the count: Atorvastatin (counted to D2026-12-14), Cetirizine (about 1 day), Lisinopril (about 5 days) and 1 more"])
+
+    def test_the_drawers_lines(self):
+        e, W = self.e, supply.WORDS
+        cases = [[e(other={"basis": "units", "end": "2026-12-20", "left": 6.0, "unit": "tablet"},
+                    notes=[{"code": "dose_changed", "t": "2026-12-02", "by": "schedule"}, {"code": "units_other"}]), None],
+                 [e(days_left=0, end="2026-12-11", other={"basis": "days", "end": "2026-12-30", "left": None, "unit": None}), None],
+                 [e(days_left=-1, end="2026-12-10", notes=[{"code": "dose_changed", "t": "2026-12-02T09:00:00", "by": "records"}]), None],
+                 [e(ended=True, low=False, days_left=-41, end="2026-10-31"), None],
+                 [e(basis="units", end=None, days_left=None, left=140, unit="puff", low=False, fill=None,
+                    other={"basis": "days", "end": None, "left": None, "unit": None}), None],
+                 [e(basis="none", end=None, days_left=None, low=False, why_none=W["no_fill"], fill=None), None],
+                 [e(off=True, basis="none", end=None, days_left=None, low=False, fill=None), None]]
+        got = self.js(f"{json.dumps(cases)}.map(([e, row]) => supplyDrawerSays(e, row, {json.dumps(W)}))")
+        self.assertEqual(got, [
+            ["Counted to D2026-12-16, about 5 days from today.", "From the D2026-11-16 fill's 30-day supply.",
+             "By the schedule and the doses logged: about 6 tablets left, to D2026-12-20.",
+             "The dose changed on D2026-12-02, after this fill (the schedule).", "Some doses logged are in another unit and aren't counted."],
+            ["Counted to D2026-12-11, today.", "From the D2026-11-16 fill's 30-day supply.", "By the fills' days' supply: to D2026-12-30."],
+            ["Counted to D2026-12-10, 1 day ago.", "From the D2026-11-16 fill's 30-day supply.", "The dose changed on D2026-12-02, after this fill (the records)."],
+            ["Counted to D2026-10-31; no fill in the records since.", "From the D2026-11-16 fill's 30-day supply."],
+            ["About 140 puffs left, by the doses logged."],
+            ["Not counted: no fill in the records."],
+            ["Not counted: you chose not to count this one."]])
+        self.assertEqual(self.js("[supplyOwnSays({usual_days: 30, usual_qty: {amount: 60, unit: 'tablets'}, lead: 10}), supplyOwnSays(null),"
+                                 " supplyCountSays({day: '2026-12-10', amount: 12.5, unit: 'ml'})]"),
+                         [["Usual days' supply: 30 days.", "Usual quantity: 60 tablets.", "Said to be running low from 10 days before it ends."], [],
+                          "12.5 ml left on D2026-12-10"])
+
+    def test_a_forms_numbers_checked_in_the_servers_words(self):
+        S = med_supply.SAYS
+        got = self.js("""[supplyCheck('usual', {usual_days: '30', qty_amount: '', qty_unit: '', lead: ''}),
+          supplyCheck('usual', {usual_days: ' ', qty_amount: '60', qty_unit: 'tablets', lead: '10'}),
+          supplyCheck('usual', {usual_days: '30.5'}), supplyCheck('usual', {qty_amount: 'sixty', qty_unit: 'tablets'}),
+          supplyCheck('usual', {qty_amount: '', qty_unit: 'tablets'}), supplyCheck('usual', {qty_amount: '60', qty_unit: ' '}),
+          supplyCheck('usual', {lead: 'a week'}), supplyCheck('count', {amount: '12', unit: 'tablets'}),
+          supplyCheck('count', {amount: '', unit: 'tablets'}), supplyCheck('count', {amount: '1e3', unit: 'tablets'}),
+          supplyCheck('count', {amount: '12', unit: ''})]""")
+        self.assertEqual(got, [{"body": {"usual_days": 30, "usual_qty": None, "lead": None}},
+                               {"body": {"usual_days": None, "usual_qty": {"amount": 60, "unit": "tablets"}, "lead": 10}},
+                               {"bad": "usual_days", "said": S["usual_days"]}, {"bad": "qty_amount", "said": S["usual_qty"]},
+                               {"bad": "qty_amount", "said": S["usual_qty"]}, {"bad": "qty_unit", "said": S["unit"]},
+                               {"bad": "lead", "said": S["lead"]}, {"body": {"amount": 12, "unit": "tablets"}},
+                               {"bad": "amount", "said": S["amount"]}, {"bad": "amount", "said": S["amount"]},
+                               {"bad": "unit", "said": S["unit"]}])
+        self.assertEqual(self.js("SUPPLY_SAYS"), {k: S[k] for k in ("usual_days", "usual_qty", "unit", "lead", "amount")})
+
+    def test_the_cards_order(self):
+        e = self.e
+        est = {"a": e(key="a", days_left=5, end="2026-12-16"), "b": e(key="b", low=False, days_left=20, end="2026-12-31"),
+               "c": e(key="c", days_left=-2, end="2026-12-09"), "d": e(key="d", basis="none", end=None, days_left=None, low=False),
+               "e": e(key="e", basis="units", end=None, days_left=None, left=4, unit="puff", low=False),
+               "f": e(key="f", off=True, basis="none", end=None, days_left=None, low=False), "g": e(key="g", ended=True, low=False)}
+        cur = [{"key": k, "name": k.upper()} for k in "gfedcbah"]   # h: none counted for it (hidden)
+        got = self.js(f"(r => [r.rows.map(([m]) => m.key), r.off.map(m => m.key), r.ended.map(m => m.key)])(supplyRows({json.dumps(est)}, {json.dumps(cur)}))")
+        self.assertEqual(got, [["c", "a", "b", "e", "d"], ["f"], ["g"]])
+
+    def test_no_words_of_advice(self):
+        e, W = self.e, supply.WORDS
+        many = [e(), e(days_left=0), e(days_left=-3), e(basis="units", end=None, days_left=None, left=3, unit="tablet"),
+                e(basis="none", why_none=W["no_fill"]), e(off=True), e(ended=True),
+                e(other={"basis": "units", "end": "2026-12-20", "left": 6, "unit": "tablet"}, notes=[{"code": "dose_changed", "t": "2026-12-02", "by": "records"}, {"code": "units_other"}])]
+        words = self.js(f"""(es => [SUPPLY_HINT, SUPPLY_AWAY, SUPPLY_NONE, SUPPLY_FOOT, ...SUPPLY_ABOUT(7), ...Object.values(SUPPLY_SAYS),
+          ...es.flatMap(e => [supplyRowSays(e), supplyCurrentSays(e), supplyFrom(e, {{usual_days: 30, counts: [{{day: '2026-12-01', amount: 3, unit: 'tablets'}}]}}),
+            ...supplyDrawerSays(e, null, {json.dumps(W)})]), supplyLineSays(es.map(e => [{{name: 'A'}}, e]))])({json.dumps(many)})""")
+        self.assertGreater(len(words), 40)
+        self.assertEqual([w for w in words if self.BAD.search(w)], [])
+        with open(os.path.join(ROOT, "www", "js", "supply.js"), encoding="utf-8") as f:
+            src = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        src = "\n".join(re.sub(r"(?<![:\"'])//.*", "", line) for line in src.splitlines())   # (as test_drawer_guard.py's code())
+        self.assertEqual(self.BAD.findall(src), [], "supply.js, its comments left out")
+
+
 class Pages(unittest.TestCase):
     """(refill 5) where supply.js is loaded and what the page's other scripts do with a supply reply."""
     def read(self, *p):
         with open(os.path.join(ROOT, *p), encoding="utf-8") as f:
             return f.read()
+
+    def test_loaded_deferred_after_the_dose_log_on_the_records_page_only(self):
+        html = self.read("www", "index.html")
+        self.assertIn('<script src="js/medlog.js" defer></script>\n<script src="js/supply.js" defer></script>\n', html)
+        self.assertLess(html.index("js/supply.js"), html.index("js/medications.js"))
+        for page in ("share.html", "household.html", "summary.html", "sharing.html"):
+            self.assertNotIn("js/supply.js", self.read("www", page), page)
+        self.assertIn('"js/supply.js"', self.read("www", "sw.js"))
 
     def test_an_import_says_supply_settings_put_back(self):
         self.assertIn('["supply", ["medication\'s supply settings", "medications\' supply settings"]]', self.read("www", "js", "import-jobs.js"))
