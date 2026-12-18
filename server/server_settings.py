@@ -329,26 +329,34 @@ define("SLOT_GRACE_DAYS", "Phone receiver", "Unclaimed data, kept", whole(1, 365
 
 
 # (request body limits) the widest network a published port's trusted proxies take, by its prefix: an IPv4 /8, an IPv6
-# /29 (the widest of Cloudflare's published ranges). An IPv4-mapped IPv6 network counts as its IPv4 one, and one
-# holding every IPv4-mapped address as every IPv4 address.
+# /29 (the widest of Cloudflare's published ranges), but a private IPv6 network (inside fc00::/7) at any width, as the
+# widest private IPv4 one, 10.0.0.0/8, is taken. An IPv6 network of IPv4 addresses, IPv4-mapped (::ffff:0:0/96) or
+# NAT64's (64:ff9b::/96), counts as its IPv4 one, and one holding all of either as every IPv4 address.
 PROXY_PREFIX = {4: 8, 6: 29}
-MAPPED = ipaddress.ip_network("::ffff:0:0/96")
+PRIVATE6 = ipaddress.ip_network("fc00::/7")
+AS_IPV4 = (ipaddress.ip_network("::ffff:0:0/96"), ipaddress.ip_network("64:ff9b::/96"))
 
 
 def _as_ipv4(n):
-    """n, or for an IPv6 network of IPv4-mapped addresses (::ffff:a.b.c.d/N) its IPv4 one (a.b.c.d/N-96); one holding
-    them all, every IPv4 address."""
-    if n.version == 6 and n.subnet_of(MAPPED):
-        return ipaddress.ip_network((int(n.network_address) & 0xFFFFFFFF, n.prefixlen - 96))
-    if n.version == 6 and n.supernet_of(MAPPED):
-        return ipaddress.ip_network("0.0.0.0/0")
+    """n, or for an IPv6 network of IPv4 addresses (::ffff:a.b.c.d/N, 64:ff9b::a.b.c.d/N) its IPv4 one (a.b.c.d/N-96);
+    one holding all of either, every IPv4 address."""
+    for whole in AS_IPV4 if n.version == 6 else ():
+        if n.subnet_of(whole):
+            return ipaddress.ip_network((int(n.network_address) & 0xFFFFFFFF, n.prefixlen - 96))
+        if n.supernet_of(whole):
+            return ipaddress.ip_network("0.0.0.0/0")
     return n
+
+
+def _too_wide(n):
+    """Whether n is wider than a proxy's network: than PROXY_PREFIX's, unless it's a private IPv6 one."""
+    return n.prefixlen < PROXY_PREFIX[n.version] and not (n.version == 6 and n.subnet_of(PRIVATE6))
 
 
 def _published_proxies(v, whose, every):
     """(#1221.3, #1339) The reverse proxies in front of a port anyone can reach: "" (none), or addresses and networks
     as proxies() takes them, never every address (every: the Refused saying why, for whose port) and (request body
-    limits) no network wider than PROXY_PREFIX's, alone or as networks that together make one."""
+    limits) no network wider than a proxy's (_too_wide), alone or as networks that together make one."""
     if v is None or isinstance(v, str) and not v.strip() or isinstance(v, list) and not v:
         return ""
     items = v if isinstance(v, list) else str(v).split(",")
@@ -361,15 +369,16 @@ def _published_proxies(v, whose, every):
     if any(str(i).strip() == "*" for i in items) or any(
             c.prefixlen == 0 for version in (4, 6) for c in ipaddress.collapse_addresses(n for n in nets if n.version == version)):
         raise every
-    narrower = f"a network no wider than /{PROXY_PREFIX[4]} for IPv4 or /{PROXY_PREFIX[6]} for IPv6."
+    narrower = (f"a network no wider than /{PROXY_PREFIX[4]} for IPv4 or /{PROXY_PREFIX[6]} for IPv6 (a private IPv6 "
+                f"one, inside {PRIVATE6}, at any width).")
     held = [(n, _as_ipv4(n)) for n in nets]
     for n, h in held:
-        if h.prefixlen < PROXY_PREFIX[h.version]:
+        if _too_wide(h):
             raise Refused(f"{whose} trusted proxies can't include {n}: that's wider than a proxy's network. Give the "
                           f"reverse proxy's own address, or {narrower}")
     for version in (4, 6):
         for c in ipaddress.collapse_addresses(h for _, h in held if h.version == version):
-            if c.prefixlen < PROXY_PREFIX[version]:
+            if _too_wide(c):
                 raise Refused(f"{whose} trusted proxies can't include networks that together make {c}: that's wider "
                               f"than a proxy's network. Give the reverse proxy's own address, or {narrower}")
     return proxies(v)
@@ -379,7 +388,7 @@ def receiver_proxies(v):
     """(#1221.3) The reverse proxies in front of the phone receiver, whose X-Forwarded-For it believes: "" (none: every
     upload counted by the address it comes from, as before), or addresses and networks, comma-separated, as proxies()
     takes them, never every address: the receiver's port is published, so anyone could then claim any address. (request
-    body limits) Nor a network wider than PROXY_PREFIX's."""
+    body limits) Nor a network wider than a proxy's (_too_wide)."""
     return _published_proxies(v, "The receiver's", Refused(
         "The receiver's trusted proxies can't be every address: its port is reachable by anyone, who could then claim "
         "any address as theirs. Give the reverse proxy's own address or network."))
@@ -387,8 +396,8 @@ def receiver_proxies(v):
 
 def sharing_proxies(v):
     """(#1339) The reverse proxies or tunnel connectors in front of the sharing port, whose X-Forwarded-For it believes
-    (sharing-port 3): as the receiver's, never every address, nor (request body limits) a network wider than
-    PROXY_PREFIX's."""
+    (sharing-port 3): as the receiver's, never every address, nor (request body limits) a network wider than a
+    proxy's (_too_wide)."""
     return _published_proxies(v, "The sharing port's", Refused(
         "The sharing port's trusted proxies can't be every address: anyone can reach that port, and could then claim "
         "any address as theirs. Give the reverse proxy's own address or network."))
@@ -571,7 +580,7 @@ define("SHARING_TRUSTED_PROXIES", "Sharing port", "Sharing port's trusted proxie
        help="Only if a reverse proxy or tunnel passes requests on to the sharing port: its address or network as the "
             "app sees it, comma-separated. A visitor is then counted by the address the proxy names, so a stranger's "
             "tries hold up only the stranger. Never every address, nor a network wider than /8 for IPv4 or /29 for "
-            "IPv6. None: by the address each request comes from.")
+            "IPv6 (a private IPv6 one, inside fc00::/7, at any width). None: by the address each request comes from.")
 RISKY = {"Address": "URL_BASE", "Built-in HTTPS": "HTTPS_CERT", "Outbound proxy": "OUTBOUND_PROXY",
          "Sharing port": "SHARING_PORT"}   # confirmed first
 
