@@ -1708,6 +1708,82 @@ class Pieces(unittest.TestCase):
                             if word.isdigit():
                                 self.assertNotIn(word, name)
 
+    def test_ofx_payees_kept_as_businesses_lose_a_name_found_elsewhere(self):
+        """(#1164, review round 3: R3-M1) With --keep-organisations a payee with a care word is kept, but each word of it
+        that names a person elsewhere in the export (a Patient named Mary Smith) is replaced as it is there; without it
+        they're replaced too. In OFX 1 and 2."""
+        payees = ["MARY DENTAL", "SMITH DENTAL", "MARY SMITH DENTAL", "Mary Smith Dental", "MARY'S DENTAL",
+                  "PHARMACY MARY SMITH"]
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "fhir.json"), "w", encoding="utf-8") as f:
+            json.dump({"resourceType": "Patient", "name": [{"given": ["Mary"], "family": "Smith"}],
+                       "birthDate": "1980-01-02"}, f)
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(ofx_payee_doc([(p, None) for p in payees], closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            with open(os.path.join(dst, "fhir.json"), encoding="utf-8") as f:
+                name = json.load(f)["name"][0]
+            given, family = name["given"][0], name["family"]
+            self.assertNotIn("mary", (given.casefold(), family.casefold()))
+            self.assertNotIn("smith", (given.casefold(), family.casefold()))
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    names = re.findall(r"<NAME>([^<\r\n]*)", f.read())
+                self.assertEqual(len(names), len(payees))
+                for p, got in zip(payees, names):
+                    with self.subTest(keep_orgs=keep, rel=rel, payee=p):
+                        for word in ("Mary", "Smith"):
+                            self.assertIsNone(re.search(rf"(?i)(?<![^\W\d_]){word}(?![^\W\d_])", got),
+                                              f"{word!r} is still in {got!r}")
+                        if keep and p.casefold().endswith(" dental"):   # a business, kept but for the name
+                            self.assertTrue(got.casefold().endswith(" dental"), got)
+                        if keep and p.casefold() == "mary smith dental":   # replaced as it is in the Patient
+                            self.assertEqual(got.casefold(), f"{given} {family} dental".casefold())
+
+    def test_ofx_payee_numbers_are_replaced_in_the_payee_only(self):
+        """(#1164, review round 3: R3-M2) A payee's number of four digits or more is replaced there and only there: the
+        same number in a claims CSV's amount or year is kept. A payee's number that is an identifier too (its check's
+        CHECKNUM) is replaced as that is, so "CHECK 1042" still matches its check. Both modes, OFX 1 and 2."""
+        every = "".join(chr(c) for a, b in A.OFX_MASKS for c in range(a, b))   # no character left to mask with
+        rows = [("STORE 1450 MAIN", None), ("SHOP 2026", None), ("CHECK 1042 TO ANA LI", "1042"),
+                ("STORE 1450 " + every, None)]
+        work = tempfile.mkdtemp(prefix="anonymise-ofx-")
+        self.addCleanup(shutil.rmtree, work, ignore_errors=True)
+        src = os.path.join(work, "in")
+        os.makedirs(src)
+        with open(os.path.join(src, "claims.csv"), "w", encoding="utf-8") as f:
+            f.write("Service Date,Provider,Billed,Patient Responsibility\n2026-03-02,Lakeside Clinic,1450.00,2026\n")
+        for rel, closed in (("sgml.ofx", False), ("xml.ofx", True)):
+            with open(os.path.join(src, rel), "w", encoding="utf-8") as f:
+                f.write(ofx_payee_doc(rows, closed))
+        for keep in (False, True):
+            dst = os.path.join(work, f"out-{keep}")
+            run(src, dst, keep_orgs=keep)
+            with open(os.path.join(dst, "claims.csv"), encoding="utf-8") as f:
+                claims = f.read().splitlines()
+            with self.subTest(keep_orgs=keep, rel="claims.csv"):
+                self.assertTrue(claims[1].endswith(",1450.00,2026"), claims[1])
+            for rel in ("sgml.ofx", "xml.ofx"):
+                with open(os.path.join(dst, rel), encoding="utf-8") as f:
+                    text = f.read()
+                names = re.findall(r"<NAME>([^<\r\n]*)", text)
+                check = re.findall(r"<CHECKNUM>([0-9]+)", text)
+                with self.subTest(keep_orgs=keep, rel=rel):
+                    self.assertEqual((len(names), len(check)), (len(rows), 1))
+                    self.assertNotEqual(check[0], "1042")
+                    self.assertRegex(names[0], r"^STORE [0-9]{4} MAIN$")
+                    self.assertNotIn("1450", names[0])
+                    self.assertRegex(names[1], r"^[A-Z]+ [0-9]{4}$")
+                    self.assertNotIn("2026", names[1])
+                    self.assertEqual(names[2][:len("CHECK 1042 TO ")], f"CHECK {check[0]} TO ")
+                    self.assertEqual(names[3], names[0][:-len("MAIN")] + every)
+
     def test_ofx_sgml_made_to_backtrack_is_read_in_linear_time(self):
         """(#1164) Comments opened and never closed, and a memo with a long run of spaces inside it: each was
         quadratic (11.8 s at 40,000), and is read in one pass."""
