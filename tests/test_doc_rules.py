@@ -5,7 +5,7 @@ document's text, Apply and its Undo, export and restore. Fictional data only.
 
   python3 tests/test_doc_rules.py
 """
-import contextlib, datetime, io, json, os, sys, tempfile, timeit, unittest
+import contextlib, datetime, io, json, logging, os, sys, tempfile, timeit, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,8 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, config, crypto, db as dbm, doccat, docrules, docsuggest, main, ocr, profiles as prof, records  # noqa: E402
+from server import accounts, clock, config, crypto, db as dbm, doc_add, doccat, docrules, docsuggest, main, ocr, pdfdoc  # noqa: E402
+from server import profiles as prof, records, uploads  # noqa: E402
 
 db = None
 
@@ -618,6 +619,8 @@ class Suggesting(unittest.TestCase):
                      "1-2-3-4 ab cd", "12B Harbour Lane"):
             self.assertIsNone(docsuggest.title(line), line)
         self.assertEqual(docsuggest.title("  Crown\t  appointment  "), "Crown appointment", "whitespace folded")
+        self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment", NAMES), "Crown appointment", "a letterhead's name is who it's from")
+        self.assertEqual(docsuggest.title("DR. AVERY LIN\nCrown appointment"), "DR. AVERY LIN")
 
     def test_what_the_document_has_already_is_left_out(self):
         text = "Crown appointment\nSeen 10/26/2026 by Dr. Lin"
@@ -652,6 +655,289 @@ class Suggesting(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad) as got:
                 docsuggest.from_export(bad)
             self.assertEqual(str(got.exception), "its suggestion isn't one Sanguity makes", bad)
+
+
+
+def letter(words):
+    """A one-page fictional letter, its bytes its own."""
+    d = pdfdoc.Document(title="A fictional letter")
+    d.page().text(50, 740, words, size=12)
+    return d.output()
+
+
+TODAY = mock.patch.object(clock, "today", return_value=T)   # weakened: the suggestions' "no later than today" is a fixed day
+
+
+class RunCase(RouteCase):
+    """Documents added on Documents (doc_add.add), and the step run as the OCR thread's turn runs it. Every other
+    profile's documents are marked done first: the step looks across every profile."""
+
+    def setUp(self):
+        self.clear_rules()
+        db.execute("UPDATE documents SET rules_run=2 WHERE profile_id<>?", (self.pid,))
+
+    def add(self, name, words):
+        up = uploads.create(db, self.pid, UID["robin"])
+        uploads.add_file(db, self.pid, up, name, io.BytesIO(letter(words)))
+        uploads.finish(db, self.pid, up)
+        return doc_add.add(db, self.pid, {"id": UID["robin"], "username": "robin"}, up, [name])["added"][0]
+
+    def found(self, doc, text):
+        """The document's text read and found, as ocr.read_one keeps it."""
+        db.execute("""INSERT INTO document_text(doc_id, state, source, tries, at, body) VALUES(?, 'found', 'layer', 1, 0, ?)
+                      ON CONFLICT(doc_id) DO UPDATE SET state='found', body=excluded.body""", (doc, crypto.enc(text)))
+
+    def served(self, eid):
+        return next(e for e in json.loads(records.served(db, self.pid))["events"] if e.get("id") == eid)
+
+    def run_state(self, doc):
+        return db.execute("SELECT rules_run FROM documents WHERE id=?", (doc,)).fetchone()[0]
+
+    def step(self, available=False):
+        with mock.patch.object(ocr, "available", return_value=available):   # weakened: whether this server has Tesseract
+            return docrules.step(db)
+
+
+class Runs(RunCase):
+    """The rules run on the OCR thread (docrules.step, from ocr._turn): on each document as it's added, again once its
+    text is read; a person's change kept; a failing batch marked done, never run again; the turn's waits as pinned."""
+    name = "Robin, runs (fictional)"
+
+    def test_a_rule_tags_a_new_insurance_letter(self):
+        a = self.make_rule()
+        plan = self.add("Example Health Plan letter (fictional).pdf", "A fictional letter from the plan")
+        notes = self.add("Notes (fictional).pdf", "Fictional notes")
+        self.assertEqual((self.run_state(plan["doc"]), self.run_state(notes["doc"])), (0, 0))
+        self.assertFalse(self.step())
+        doc = self.served(plan["event"])["doc"]
+        self.assertEqual(doc, {"kind": "insurance", "from": INSURER, "tags": [self.ins], "filed": False,
+                               "ruled": {"kind": a, "from": a, "tags": {str(self.ins): a}}})
+        self.assertEqual(self.served(notes["event"])["doc"], {"kind": "other", "filed": False, "tags": []})
+        self.assertEqual((self.run_state(plan["doc"]), self.run_state(notes["doc"])), (2, 2))
+        self.assertFalse(self.step(), "nothing more due")
+
+    def test_again_once_its_text_is_read(self):
+        a = self.make_rule()
+        notes = self.add("Notes again (fictional).pdf", "Fictional notes, read later")
+        self.assertFalse(self.step(available=True))
+        self.assertEqual(self.run_state(notes["doc"]), 1, "run on its name, its text still to be read")
+        self.assertEqual(self.served(notes["event"])["doc"]["kind"], "other")
+        self.assertFalse(self.step(available=True))
+        self.assertEqual(self.run_state(notes["doc"]), 1, "not due until its text is settled")
+        self.found(notes["doc"], "Dear member,\nExample  Health\nPlan writes about your claim.")
+        self.assertFalse(self.step(available=True))
+        doc = self.served(notes["event"])["doc"]
+        self.assertEqual((doc["kind"], doc["tags"], doc["ruled"]["kind"]), ("insurance", [self.ins], a))
+        self.assertEqual(self.run_state(notes["doc"]), 2)
+
+    def test_a_persons_change_survives_the_rule_running_again(self):
+        self.make_rule()
+        plan = self.add("Example Health Plan statement (fictional).pdf", "A fictional statement")
+        self.step()
+        url = f"/api/profiles/{self.pid}/documents/{plan['doc']}/details"
+        r = self.call("eddie", "PUT", url, {"kind": "letter", "tags": []})
+        self.assertEqual(r.status_code, 200, r.text)
+        db.execute("UPDATE documents SET rules_run=0 WHERE id=?", (plan["doc"],))
+        self.step()
+        doc = self.served(plan["event"])["doc"]
+        self.assertEqual((doc["kind"], doc["tags"], doc["filed"], doc["from"]), ("letter", [], True, INSURER))
+        self.assertEqual(doc["ruled"], {"from": doc["ruled"]["from"]}, "only From is still the rule's")
+
+    def test_a_portals_document_too(self):
+        a = self.make_rule()
+        prof.import_dataset(db, self.pid, dataset(os.path.join(TMP, "runs-portal"),
+                            [{"id": 1, "t": DAY + "T09:00:00", "k": "document", "title": "Example Health Plan EOB", "key": "fhir:DocumentReference/runs-eob"}],
+                            {"eob.pdf": b"%PDF-1.4 a fictional explanation of benefits"}))
+        self.step()
+        body = doccat.row(db, self.pid, "fhir:DocumentReference/runs-eob")["body"]
+        self.assertEqual(body, {"kind": "insurance", "from": INSURER, "tags": [self.ins],
+                                "ruled": {"kind": [a, "insurance"], "from": [a, INSURER], "tags": {str(self.ins): a}}})
+        self.assertNotIn("filed", body)
+
+    def test_a_profile_without_rules_is_marked_at_once(self):
+        other = prof.create_profile(db, "Without rules (fictional)", owner_id=UID["robin"])
+        prof.import_dataset(db, other, dataset(os.path.join(TMP, "runs-norules"),
+                            [{"id": 1, "t": DAY + "T09:00:00", "k": "document", "title": "Example Health Plan EOB", "key": "fhir:DocumentReference/norules"}],
+                            {"eob.pdf": b"%PDF-1.4 another fictional explanation of benefits"}))
+        doc = db.execute("SELECT id FROM documents WHERE profile_id=?", (other,)).fetchone()[0]
+        self.assertEqual(self.run_state(doc), 0)
+        with mock.patch.object(records, "document_list", side_effect=AssertionError("the records were put together")) as listing:  # weakened: none read
+            self.assertFalse(self.step())
+        listing.assert_not_called()
+        self.assertEqual(self.run_state(doc), 2)
+
+    def fakes(self, n):
+        """n documents of this profile no record links to (so each is marked done once it's run), their hashes there."""
+        at = db.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        with dbm.transaction(db):
+            db.executemany("INSERT INTO documents(id, profile_id, path, ext, sha) VALUES(?, ?, ?, 'pdf', 'fictional')",
+                           [(f"fake-{at + i}", self.pid, crypto.enc("/nowhere")) for i in range(n)])
+
+    def test_the_waits(self):
+        self.make_rule()
+        self.fakes(25)
+        db.execute("UPDATE documents SET sha='fictional' WHERE sha IS NULL")   # nothing for the hashes' step
+        self.assertEqual([self.step(), self.step()], [True, False], "20 a step: more after the first")
+        self.fakes(25)
+        with mock.patch.object(ocr, "available", return_value=False):   # weakened: no Tesseract
+            self.assertEqual([ocr._turn(db), ocr._turn(db)], [1.0, ocr.TICK])
+        quiet = mock.patch.object(ocr.log, "exception")
+        boom = mock.patch.object(docrules, "step", side_effect=RuntimeError("fictional failure"))  # weakened: the rules' step fails
+        with boom, quiet, mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=True):
+            self.assertEqual(ocr._turn(db), 0)
+        with boom, quiet as logged, mock.patch.object(ocr, "available", return_value=True), mock.patch.object(ocr, "step", return_value=False):
+            self.assertEqual(ocr._turn(db), ocr.TICK)
+        logged.assert_called_with("document rules")
+
+    def test_a_failing_batch_is_marked_done(self):
+        self.make_rule()
+        plan = self.add("Example Health Plan notice (fictional).pdf", "A fictional notice")
+        with mock.patch.object(docrules, "run", side_effect=RuntimeError("fictional failure")), \
+                mock.patch.object(docrules.log, "exception") as logged:   # weakened: a rule's run fails
+            self.assertFalse(self.step())
+            self.assertFalse(self.step())
+        logged.assert_called_once_with("document rules")
+        self.assertEqual(self.run_state(plan["doc"]), 2)
+        self.assertEqual(self.served(plan["event"])["doc"]["kind"], "other", "nothing of the failed batch written")
+
+
+class Suggestions(RunCase):
+    """A document added on Documents, in the Inbox, whose text was found gets a date, From and title suggested, kept in
+    its row and served only there; nothing is used until Use these (a Details save, which files it); Not these puts them
+    away, neither filing nor logging."""
+    name = "Robin, suggestions (fictional)"
+    TEXT = "Dr. Avery Lin\nCrown appointment\nSeen 10/26/2026"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with dbm.transaction(db):
+            records.store(db, cls.pid, {"events": [{"id": 1, "t": "2026-09-01T09:00:00", "k": "visit", "title": "Dentist visit",
+                                                    "who": "Dr. Avery Lin", "sub": "Harbour Dental (fictional)"}]}, "dataset")
+
+    def added(self, name="Scan (fictional).pdf", text=TEXT, words=None):
+        got = self.add(name, words or f"A fictional scan, {name}")
+        self.found(got["doc"], text)
+        with TODAY:
+            self.step()
+        return got
+
+    def test_a_document_added_by_hand_gets_its_suggestions(self):
+        got = self.added()
+        doc = self.served(got["event"])["doc"]
+        self.assertEqual(doc["suggest"], {"date": "2026-10-26", "from": "Dr. Avery Lin", "title": "Crown appointment"})
+        self.assertEqual(self.run_state(got["doc"]), 2)
+
+    def test_no_suggestion_is_used_without_use_these(self):
+        got = self.added("Unused (fictional).pdf")
+        e = self.served(got["event"])
+        self.assertEqual((e["title"], e["doc"]["kind"], e["doc"]["filed"]), ("Unused (fictional)", "other", False))
+        self.assertNotIn("from", e["doc"])
+        self.assertNotEqual(e["t"][:10], "2026-10-26")
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM edits WHERE profile_id=?", (self.pid,)).fetchone()[0], 0)
+        self.assertEqual(doccat.row(db, self.pid, "documents:" + db.execute("SELECT sha FROM documents WHERE id=?", (got["doc"],)).fetchone()[0])["body"],
+                         {"kind": "other", "filed": False, "suggest": {"date": "2026-10-26", "from": "Dr. Avery Lin", "title": "Crown appointment"}})
+
+    def test_use_these(self):
+        got = self.added("Used (fictional).pdf")
+        before = len(self.logged())
+        r = self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{got['doc']}/details",
+                      {"title": "Crown appointment", "date": "2026-10-26", "from": "Dr. Avery Lin", "suggest": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        e = self.served(got["event"])
+        self.assertEqual((e["title"], e["t"][:10], e["doc"]["from"], e["doc"]["filed"]), ("Crown appointment", "2026-10-26", "Dr. Avery Lin", True))
+        self.assertNotIn("suggest", e["doc"])
+        acts = sorted(x["action"] for x in json.loads(records.served(db, self.pid))["edits"])
+        self.assertIn("rename", acts)
+        self.assertIn("date", acts)
+        self.assertIn(("documents", {"change": "details", "count": 1}), self.logged()[before:])
+        key = "documents:" + db.execute("SELECT sha FROM documents WHERE id=?", (got["doc"],)).fetchone()[0]
+        self.assertIs(doccat.row(db, self.pid, key)["body"]["suggest"], False)
+
+    def test_not_these_neither_files_nor_logs(self):
+        got = self.added("Not used (fictional).pdf")
+        before = len(self.logged())
+        r = self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{got['doc']}/details", {"suggest": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        e = self.served(got["event"])
+        self.assertEqual((e["doc"]["filed"], e["title"]), (False, "Not used (fictional)"))
+        self.assertNotIn("suggest", e["doc"])
+        self.assertEqual(self.logged()[before:], [])
+        r = self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{got['doc']}/details", {"suggest": True})
+        self.assertEqual(r.status_code, 422, "only false")
+
+    def test_a_portals_document_gets_none(self):
+        other = prof.create_profile(db, "Portal's (fictional)", owner_id=UID["robin"])   # (a dataset replaces a profile's records)
+        prof.import_dataset(db, other, dataset(os.path.join(TMP, "suggest-portal"),
+                            [{"id": 1, "t": DAY + "T09:00:00", "k": "visit", "title": "Dentist visit", "who": "Dr. Avery Lin"},
+                             {"id": 2, "t": DAY + "T09:00:00", "k": "document", "title": "Portal letter", "key": "fhir:DocumentReference/sg-portal"}],
+                            {"visit.pdf": b"%PDF-1.4 a fictional visit note", "portal.pdf": b"%PDF-1.4 a fictional portal letter"}))
+        with dbm.transaction(db):
+            doccat.put(db, other, "fhir:DocumentReference/sg-portal", {"kind": "letter", "filed": False}, None)
+            docrules.make(db, other, {"words": "nothing here", "kind": "bill"}, None)   # (so its documents are run)
+        for (doc,) in db.execute("SELECT id FROM documents WHERE profile_id=?", (other,)).fetchall():
+            self.found(doc, self.TEXT)
+        with TODAY:
+            self.step()
+        self.assertEqual({r[0] for r in db.execute("SELECT rules_run FROM documents WHERE profile_id=?", (other,))}, {2})
+        self.assertNotIn("suggest", doccat.row(db, other, "fhir:DocumentReference/sg-portal")["body"])
+
+    def test_a_filed_one_gets_none(self):
+        got = self.add("Filed (fictional).pdf", "A fictional filed scan")
+        r = self.call("eddie", "PUT", f"/api/profiles/{self.pid}/documents/{got['doc']}/details", {"filed": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.found(got["doc"], self.TEXT)
+        with TODAY:
+            self.step()
+        self.assertNotIn("suggest", self.served(got["event"])["doc"])
+        key = "documents:" + db.execute("SELECT sha FROM documents WHERE id=?", (got["doc"],)).fetchone()[0]
+        self.assertNotIn("suggest", doccat.row(db, self.pid, key)["body"])
+
+    def test_a_date_after_today_is_never_suggested(self):
+        got = self.added("Future (fictional).pdf", "Next visit\n01/02/2999")
+        self.assertEqual(self.served(got["event"])["doc"].get("suggest"), {"title": "Next visit"})
+
+    def test_viewer_cannot_use_them(self):
+        got = self.added("Viewer (fictional).pdf")
+        r = self.call("vera", "PUT", f"/api/profiles/{self.pid}/documents/{got['doc']}/details", {"suggest": False})
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("suggest", self.served(got["event"])["doc"])
+
+    def test_a_rules_from_is_never_suggested_again(self):
+        self.make_rule(**{"from": "Dr. Avery Lin", "match": "any", "words": "crown"}, kind=None)
+        got = self.added("Ruled (fictional).pdf")
+        doc = self.served(got["event"])["doc"]
+        self.assertEqual((doc["from"], doc["suggest"]), ("Dr. Avery Lin", {"date": "2026-10-26", "title": "Crown appointment"}))
+
+
+class Logs(RunCase):
+    """(Global Constraints) counts only: nothing of a document's text, a rule's words, a tag's name or a From is ever
+    logged, by a run or by its error (main.QuietTracebacks drops an exception's message)."""
+    name = "Robin, logs (fictional)"
+
+    def test_no_document_text_in_the_log(self):
+        out = io.StringIO()
+        h = logging.StreamHandler(out)
+        h.addFilter(main.QuietTracebacks())   # as main's own handler has
+        root = logging.getLogger("sanguity")
+        root.addHandler(h)
+        self.addCleanup(root.removeHandler, h)
+        with dbm.transaction(db):
+            tag = doccat.make_tag(db, self.pid, "Insuranceword (fictional)", 4)["id"]
+        self.make_rule(tags=[tag], **{"from": "Fromword"})
+        got = self.add("Plain scan (fictional).pdf", "A fictional plain scan")
+        self.found(got["doc"], "Fictionalmarkerword Example Health Plan")
+        with TODAY:
+            self.step()
+        self.assertEqual(self.served(got["event"])["doc"]["from"], "Fromword")
+        again = self.add("Plain scan again (fictional).pdf", "Another fictional plain scan")
+        self.found(again["doc"], "Fictionalmarkerword Example Health Plan")
+        with TODAY, mock.patch.object(docsuggest, "suggest", side_effect=ValueError("Fictionalmarkerword Fromword Insuranceword")):  # weakened: a suggestion's error
+            self.step()
+        text = out.getvalue()
+        self.assertIn("document rules", text, "the error is logged, where it happened")
+        for word in ("Fictionalmarkerword", "Example", "Insuranceword", "Fromword"):
+            self.assertNotIn(word, text)
 
 
 if __name__ == "__main__":

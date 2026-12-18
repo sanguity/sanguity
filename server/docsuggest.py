@@ -8,9 +8,9 @@ characters.
                              or "born"
   provider(text, names)      the longest of the records' names (names_of) the text holds as whole words, at least 4
                              letters
-  title(text)                the first line of the text's first SCAN characters that reads as a title: 4 to TITLE_MOST
+  title(text, names)         the first line of the text's first SCAN characters that reads as a title: 4 to TITLE_MOST
                              characters, two words or more, at least half of it letters, and not a date, a phone or an
-                             address line
+                             address line, nor one of the records' names alone (a letterhead's: who it's from)
   suggest(text, names, today, have)   those three, each left out when there's none or it's what the document has
 """
 import datetime, re
@@ -94,14 +94,16 @@ def _a_title(line):
     return sum(c.isalpha() for c in line) * 2 >= len(line)
 
 
-def title(text):
+def title(text, names=()):
     """The first line of the text's first SCAN characters (its whitespace folded, control and format characters taken
-    out) that reads as a title (_a_title); else None."""
+    out) that reads as a title (_a_title) and isn't one of names alone (capitals and punctuation ignored: a letterhead's
+    name is who it's from, not what it is); else None."""
     if not isinstance(text, str):
         return None
+    named = {_joined(n) for n in names or () if isinstance(n, str)}
     for line in text[:SCAN].splitlines():
         line = doccat._folded(line) or ""
-        if _a_title(line):
+        if _a_title(line) and _joined(line) not in named:
             return line
     return None
 
@@ -110,7 +112,7 @@ def suggest(text, names, today, have):
     """{"date"?, "from"?, "title"?} for a document whose text is text: each left out when there's none, or when it's what
     the document has already (have's, capitals ignored). names: the records' (names_of)."""
     out = {}
-    for k, v in (("date", date(text, today)), ("from", provider(text, names)), ("title", title(text))):
+    for k, v in (("date", date(text, today)), ("from", provider(text, names)), ("title", title(text, names))):
         if v and v.casefold() != str((have or {}).get(k) or "").casefold():
             out[k] = v
     return out
