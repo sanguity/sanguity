@@ -285,9 +285,9 @@ def xml_put(text, where, value):
     raise ValueError(f"not an XML field: {where!r}")
 
 
-def xml_get(text, where):
-    """The value xml_put sets, read back with ElementTree (None if it isn't there)."""
-    root = ET.fromstring(text.encode())
+def xml_get(text, where, root=None):
+    """The value xml_put sets, read back with ElementTree (None if it isn't there); root: the text already parsed."""
+    root = ET.fromstring(text.encode()) if root is None else root
     if where[0] == "xml-text":
         e = root.find(where[1])
         return None if e is None else (e.text or "")
@@ -295,6 +295,14 @@ def xml_get(text, where):
         return [e.text or "" for e in root.findall(where[1])]
     c = next((c for c in root.findall("Config") if c.get("Target") == where[1]), None)
     return None if c is None else c.get(where[2])
+
+
+def xml_copies(root, where):
+    """(how it's said, how many times it's there) of an element xml_put sets the text of, or a Config: xml_put and
+    xml_get take the first, Unraid's dockerMan reads the first and CA's reading makes a list of them (#1757 review)."""
+    if where[0] == "xml-text":
+        return where[1], len(root.findall(where[1]))
+    return f"Config {where[1]}", sum(c.get("Target") == where[1] for c in root.findall("Config"))
 
 
 # ---------------------------------------------------------------- what each store's files must say
@@ -410,10 +418,12 @@ def unraid(store, root):
     missing = []
     if _unreadable(root, UNRAID):
         return out, missing   # check says why
+    seen = set()
     for c in ET.fromstring(_read(root, UNRAID).encode()).findall("Config"):
         t = c.get("Target")
-        if t is None or t in UNRAID_OWN_WORDS:
-            continue
+        if t is None or t in UNRAID_OWN_WORDS or t in seen:
+            continue   # (a Config there twice: check names it)
+        seen.add(t)
         name = f"Config {t}'s Description"
         key = UNRAID_PORTS.get(t) if c.get("Type") == "Port" else t
         if key is None:
@@ -519,8 +529,10 @@ def fields(store, root=ROOT):
 
 
 def parse(text, where):
-    """A file's text parsed as get reads it at where: YAML loaded, XML as is (xml_get parses it), a README as it is."""
-    return yaml.safe_load(text) if where[0] in ("dump", "yaml") else text
+    """A file's text parsed as get reads it at where: YAML loaded, XML's element tree, a README as it is."""
+    if where[0] in ("dump", "yaml"):
+        return yaml.safe_load(text)
+    return ET.fromstring(text.encode()) if where[0].startswith("xml-") else text
 
 
 def get(text, where, doc=None):
@@ -532,7 +544,16 @@ def get(text, where, doc=None):
         return yaml_get(doc, where[1])
     if where[0] == "text":
         return text
-    return xml_get(text, where)
+    return xml_get(text, where, doc)
+
+
+def repeated(text, where, doc=None):
+    """For an element or Config set in place that's there more than once, the problem saying so; else None (writing
+    doesn't choose between the copies)."""
+    if where[0] not in ("xml-text", "xml-attr"):
+        return None
+    what, n = xml_copies(parse(text, where) if doc is None else doc, where)
+    return f"{what} is there {n} times (keep one)" if n > 1 else None
 
 
 def put(text, where, value):
@@ -601,7 +622,8 @@ def differs(f):
 def check(root=ROOT):
     """What isn't as store.yaml says, each a line naming the file and the field: store.yaml's own problems first (and
     only those, if it has any); then what has no words in it; then each field whose value differs (parsed: a YAML
-    file's value, an XML element's or attribute's; the TrueNAS README as exact text); then README.md's tagline."""
+    file's value, an XML element's or attribute's; the TrueNAS README as exact text), or whose Unraid element or
+    Config is there more than once; then README.md's tagline."""
     store, out = _store(root)
     if out:
         return out
@@ -617,10 +639,14 @@ def check(root=ROOT):
                 texts[f.file] = _read(root, f.file)
         if f.file in unreadable:
             continue
-        parsed = (f.file, f.where[0] in ("dump", "yaml"))   # each file parsed once
+        kind = "yaml" if f.where[0] in ("dump", "yaml") else "xml" if f.where[0].startswith("xml-") else f.where[0]
+        parsed = (f.file, kind)   # each file parsed once
         if parsed not in docs:
             docs[parsed] = parse(texts[f.file], f.where)
-        if get(texts[f.file], f.where, docs[parsed]) != f.value:
+        twice = repeated(texts[f.file], f.where, docs[parsed])
+        if twice:
+            out.append(f"{f.file}: {twice}")
+        elif get(texts[f.file], f.where, docs[parsed]) != f.value:
             out.append(differs(f))
     try:
         readme = _read(root, README)
@@ -647,6 +673,8 @@ def write(root=ROOT):
             continue   # check says why
         old = text = _read(root, file)
         for f in mine:
+            if repeated(old, f.where):
+                continue   # check names it
             try:
                 text = put(text, f.where, f.value)
             except ValueError as e:
