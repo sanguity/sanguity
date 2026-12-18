@@ -400,7 +400,7 @@
    "name": "Peripheral artery disease",
    "system": "heart",
    "synonyms": ["PAD", "peripheral arterial disease", "peripheral vascular disease", "intermittent claudication", "claudication", "lower extremity arterial disease"],
-   "icd10": ["I70.2", "I73.9"],
+   "icd10": ["I70.2"],
    "sources": [
     {"publisher": "American College of Cardiology and American Heart Association, with other societies", "title": "2024 ACC/AHA/AACVPR/APMA/ABC/SCAI/SVM/SVN/SVS/SIR/VESS Guideline for the Management of Lower Extremity Peripheral Artery Disease", "year": 2024,
      "url": "https://doi.org/10.1161/CIR.0000000000001251"}
@@ -1077,7 +1077,7 @@
    "name": "Epilepsy, with medicine levels checked",
    "system": "mind",
    "synonyms": ["epilepsy", "seizure disorder", "epileptic seizures", "anti-seizure medicine levels", "antiepileptic drug levels"],
-   "icd10": ["G40"],
+   "icd10": ["G40.0", "G40.1", "G40.2", "G40.3", "G40.A", "G40.B", "G40.C", "G40.4", "G40.5", "G40.80", "G40.81", "G40.82", "G40.83", "G40.84", "G40.9"],
    "snomed": ["84757009"],
    "sources": [
     {"publisher": "International League Against Epilepsy (ILAE)", "title": "Antiepileptic drugs—best practice guidelines for therapeutic drug monitoring: A position paper by the subcommission on therapeutic drug monitoring, ILAE Commission on Therapeutic Strategies", "year": 2008,
