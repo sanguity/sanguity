@@ -4874,12 +4874,12 @@ def appeals_check(browser, base, cookies, check):
         form_open("Change the appeal")
         pg.click("#aplNote")
         pg.keyboard.type("Typed, not saved (fictional)")
-        pg.locator(f"#list .tl-row:not([data-id='{C1}'])").first.click()   # (a person's click: on the row, as a pointer presses it)
+        pg.locator(f"#list .tl-row[data-id]:not([data-id='{C1}'])").first.click()   # (a person's click on a record's row, as a pointer presses it; not a day's fold, which has no id)
         asked9 = answer_ask(pg, yes=False)
         pg.wait_for_timeout(200)
         kept = [js("document.getElementById('dtitle').textContent"), js("document.getElementById('aplNote')?.value"), focus_id()]
         # (where focus is after Keep editing isn't claimed: a click on a row outside the drawer leaves it on that row, the
-        # drawer guard's way on dev, drawer.js; to be filed on its own)
+        # drawer guard's way on dev, drawer.js: #1950, whose fix puts the focus-in-the-note claim back here)
         check("…a note typed in Change…, then another Timeline record clicked: asked first, and Keep editing keeps the form and the words",
               asked9[0] == "Discard your changes?" and kept[:2] == ["Change the appeal", "Typed, not saved (fictional)"], [asked9, kept])
         pg.fill("#aplNote", "")
