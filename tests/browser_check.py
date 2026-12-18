@@ -7493,7 +7493,8 @@ def dashboard_edit_check(browser, base, cookies, check):
         link = lambda t: "hidden" if t in hid else f"./?profile=1#{t}"  # noqa: E731
         check("Dashboard by tab (#1165): a section per tab it changes, each named by it with a link to it, then Tabs",
               lay == [["sec-overview", "Overview", link("overview")], ["sec-trends", "Labs", link("labs")],
-                      ["sec-health", "Body and activity", link("health")], ["sec-costs", "Costs", link("costs")], ["sec-tabs", "Tabs", None]], [lay, hid])
+                      ["sec-health", "Body and activity", link("health")], ["sec-costs", "Costs", link("costs")],
+                      ["sec-meds", "Medications", link("medications")], ["sec-tabs", "Tabs", None]], [lay, hid])   # (refill 5, #1667: Medications on Dashboard; owner OK 2026-12-18)
         pick = pg.evaluate("""sel => { const p = document.querySelector(sel + ' .set-pick'), chosen = SET_ITEMS['overview.keyLabs'].value();
           return {labs: [...p.querySelectorAll('fieldset:not([hidden]) label[data-lab]')].filter(l => !l.closest('fieldset').querySelector('legend').textContent.startsWith('Not in')).map(l => l.dataset.lab).sort(),
             legends: [...p.querySelectorAll('fieldset:not([hidden]) > legend')].map(l => l.textContent),
@@ -12443,6 +12444,446 @@ def schedule_zone_check(check, browser, base, cookies):
             print(f"  schedule_zone_check: couldn't tidy up: {e}")
         ctx.close()
     return errs
+
+def supply_check(browser, base, cookies, check):
+    """(#1667, refill 5) Refill running low on the pages, as the owner whose cookies are given, on profile 1 (the demo:
+    Acyclovir, Allopurinol and Ondansetron current, each count ended at CHECK_NOW): the Medications tab's Supply card with
+    nothing running low; a medication of its own with a schedule and no fill, not counted, its Set a usual supply; 9
+    tablets of it noted from its drawer (a word first, refused in the server's words and kept): its row, the Running low
+    pill, the Current row's words, the Overview's line and its link; a usual supply and days before saved; the count
+    removed, its Undo; not counted and counted again; the guard; the keyboard; the Overview's first load (one GET of the
+    count, nothing put together); offline; a viewer's; Profile → Dashboard → Medications; axe at 1400 and 375 px, light
+    and dark; 320 px and 400% text. Everything it made goes in finally. Returns script errors.
+
+    (A count noted for a demo medication isn't shown: its fills' days' supply ended earlier, and the earlier end is
+    shown, supply.count; so the one counted here is a medication of its own, which no fill counts.)"""
+    import json as json1667
+    from unittest import mock
+    from server import db as dbm1667, records as records1667, security as sec1667
+    V, VPW, OWN, MED = "supplyv1667", "supply viewer passphrase 1667", "Supplyin 1667 (fictional)", None
+    BAD = re.compile(r"\btake\b|should|must|need to|overdue|missed|refill now|\bdue\b", re.I)
+    NONE = "No count running now: each one ended over 30 days ago, with no fill in the records since."
+    errs, made, first = [], {"uid": None, "own": None, "rem": None}, 0
+    sdb = dbm1667.connect()
+    first = sdb.execute("SELECT IFNULL(MAX(id), 0) FROM activity").fetchone()[0]
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+    ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
+    pg, vctx = ctx.new_page(), None
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    reqs = []
+    pg.on("request", lambda r: reqs.append([r.method, re.sub(r"^.*?/api/", "/api/", r.url), r.post_data]))
+    js = pg.evaluate
+    msend = """([path, method, body]) => fetch('api/profiles/1/medications/' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(r => r.json())"""
+    send = """([path, method, body]) => fetch('api/profiles/1/medications/supply' + path, {method, headers: {'X-Sanguity': '1', 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined}).then(async r => [r.status, await r.json().catch(() => null)])"""
+    ROW = "k => (DATA.supply || []).find(r => r.med === k) || null"
+    SECT = "#dbody section.sup"
+    writes = lambda: [[m, u, json1667.loads(b) if b else None] for m, u, b in reqs if m != "GET" and "/medications/supply" in u]   # noqa: E731
+    said = lambda: js("document.getElementById('sgStatus').textContent")   # noqa: E731
+
+    def tab(t):
+        js(f"closeDrawer({{force: true}}); switchTab('{t}')")
+        pg.wait_for_timeout(200)
+
+    def drawer(key=None):
+        key = key or MED
+        js("k => { closeDrawer({force: true}); openMedication(MEDS.find(m => m.key === k)); }", key)
+        pg.wait_for_selector(f"{SECT}[data-med='{key}'][data-state=ready]", timeout=10000)
+
+    def section():
+        return js(f"""() => {{ const s = document.querySelector('{SECT}'); return s && {{
+          now: s.querySelector('.sup-now')?.textContent, pill: s.querySelector('.sup-now .badge')?.textContent || null,
+          lines: [...s.querySelectorAll(':scope > p')].map(p => p.textContent), counts: [...s.querySelectorAll('.sup-counts li > span')].map(x => x.textContent),
+          inputs: s.querySelectorAll('input').length, forms: s.querySelectorAll('form').length, toggle: s.querySelectorAll('.toggle').length,
+          removes: [...s.querySelectorAll('button')].filter(b => b.textContent === 'Remove').length}}; }}""")
+
+    def card():
+        return js("""() => { const c = document.getElementById('medSupply'); return c && {
+          h2: c.querySelector('h2')?.textContent, after: c.previousElementSibling?.id, side: c.parentElement?.classList.contains('med-side-top'),
+          hints: [...c.querySelectorAll(':scope > p.hint')].map(p => p.textContent),
+          rows: [...c.querySelectorAll('li.sup-row')].map(li => ({key: li.dataset.supKey, name: li.querySelector('.n').textContent,
+            r: [...li.querySelector('.r').childNodes].filter(n => !n.classList?.contains('badge')).map(n => n.textContent).join(''),
+            pill: li.querySelector('.r .badge')?.textContent || null, s: li.querySelector('.s')?.textContent || null,
+            set: li.querySelector('button.btn')?.textContent || null})),
+          badges: c.querySelectorAll('.badge').length, off: c.querySelector('details.sup-off > summary')?.textContent || null,
+          buttons: [...c.querySelectorAll('button, summary')].map(b => b.getAttribute('aria-label') || b.textContent)}; }""")
+
+    def cur_words():
+        return js("Object.fromEntries([...document.querySelectorAll('#medCurrent li.med-row[data-med-key]')].map(li => [li.dataset.medKey, li.querySelector('.sup-cur')?.textContent ?? null]))")
+
+    def line(p=None):
+        return (p or pg).evaluate("""() => { const p = document.querySelector('#ovDoses > :is(.set-hd, h2) + p.ov-supply'); return p && {text: p.textContent,
+          href: p.querySelector('a')?.getAttribute('href') || null, n: document.querySelectorAll('#ovDoses .ov-supply').length}; }""")
+
+    def fits(label):
+        return js("""() => [...document.querySelectorAll('#medSupply, #dbody, #ovDoses')].filter(b => b.checkVisibility()).flatMap(b => {
+          const r = b.getBoundingClientRect(), out = (b.scrollWidth - b.clientWidth > 1 ? [b.id + ' scrolls sideways'] : [])
+            .concat(r.left < -1 || r.right > innerWidth + 1 ? [b.id + ' goes past the screen'] : []);
+          return out.concat([...b.querySelectorAll('button, a, input, summary')].filter(x => x.checkVisibility()).filter(x => { const q = x.getBoundingClientRect();
+            return q.left < r.left - 1 || q.right > r.right + 1; }).map(x => b.id + ': ' + (x.getAttribute('aria-label') || x.textContent || x.name))); })""")
+
+    try:
+        pg.goto(base + "/?profile=1#medications")
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && typeof SUPPLY !== 'undefined'", timeout=20000)
+        # 1. before: the count as the server gives it
+        st, got = js(send, ["", "GET", None])
+        est = {e["key"]: e for e in (got or {}).get("estimates", [])}
+        check("Supply (#1667, refill 5): the demo's current medications counted, none running low at the run's day (the check's start)",
+              st == 200 and {"acyclovir", "allopurinol", "ondansetron"} <= set(est) and not any(e["low"] for e in est.values()),
+              [st, {k: [e["basis"], e["end"], e["low"], e["ended"]] for k, e in est.items()}])
+        # 2. the card, nothing running low
+        pg.wait_for_selector("#medSupply li.sup-row, #medSupply p.hint:not(.sup-state)", timeout=10000)
+        pg.wait_for_function("!document.querySelector('#medSupply .sup-state')", timeout=10000)
+        c = card()
+        ended = {k for k, e in est.items() if e["ended"] and not e["off"]}
+        all_ended = all(e["ended"] or e["off"] for e in est.values())
+        check("Supply (#1667, refill 5): the Medications tab's Supply card, after Today in its column, says where its count comes from; "
+              "no ended count as a row, no Running low pill" + (", and that no count runs now" if all_ended else ""),
+              c and c["h2"] == "Supply" and c["after"] == "medToday" and c["side"] and c["hints"][0] == "Counted from fills and schedules. Not a prescription."
+              and not {r["key"] for r in c["rows"]} & ended and c["badges"] == 0 and ((NONE in c["hints"]) == (all_ended and not c["rows"])), [c, sorted(ended)])
+        cw = cur_words()
+        check("Supply (#1667, refill 5): each Current row's words say nothing more while no count runs", cw and all(v == "" for v in cw.values()), cw)
+        # a medication of the records' drawer: its Supply section's heading stands alone, and the ⓘ at its foot stays there, named by
+        # the medication (util.js aboutWire takes the nearest heading before an ⓘ: the section's, once there was one)
+        drawer("acyclovir")
+        pg.wait_for_timeout(300)
+        infos = js("""() => [...document.querySelectorAll('#dbody .menu.pop.info')].map(b => [b.querySelector('button').getAttribute('aria-label'),
+          b.parentElement.id, b.previousElementSibling?.className || null])""")
+        sup_hd, dname = js(f"[document.querySelector('{SECT} > h4.sect')?.textContent || null, document.getElementById('dtitle').textContent]")
+        check("Supply (#1667, refill 5): a medication's Supply section has its own heading, the drawer's ⓘ about the records' dates "
+              "staying at its foot, named by the medication",
+              sup_hd == "Supply" and infos == [[f"About {dname}", "dbody", "hint"]], [sup_hd, dname, infos])
+        # a medication of its own, twice a day by its schedule, no fill: not counted, Set a usual supply opening its drawer there
+        own = js(msend, ["own", "POST", {"name": OWN, "start": "2026-01-01", "dose": "1 tablet"}])
+        made["own"], MED = own["id"], own["key"]
+        made["rem"] = js(msend, ["reminders", "POST", {"med": MED, "times": ["08:00", "20:00"], "amounts": [{"amount": 1, "unit": "tablet"}] * 2,
+                                                       "days": ["mo", "tu", "we", "th", "fr", "sa", "su"], "start": "2026-01-01", "on": False,
+                                                       "tz": js("Intl.DateTimeFormat().resolvedOptions().timeZone")}])["id"]
+        pg.reload()
+        pg.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#medSupply li.sup-row')", timeout=20000)
+        name = js("k => MEDS.find(m => m.key === k).name", MED)
+        c = card()
+        mine = next((r for r in c["rows"] if r["key"] == MED), None)
+        check("Supply (#1667, refill 5): a medication of its own with no fill is listed “not counted: no fill in the records”, with Set a "
+              "usual supply for its owner",
+              mine == {"key": MED, "name": name, "r": "not counted: no fill in the records", "pill": None, "s": None, "set": "Set a usual supply"}
+              and f"Set a usual supply: {name}" in c["buttons"], c)
+        pg.focus(f"#medSupply li.sup-row[data-sup-key='{MED}'] button.btn")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector(f"{SECT}[data-med='{MED}'][data-state=ready]", timeout=10000)
+        pg.wait_for_function("document.activeElement?.name === 'usual_days'", timeout=5000)
+        check("Supply (#1667, refill 5): Set a usual supply opens its drawer with focus on the usual days' supply field", True)
+        # 3. a count, refused then saved, from the drawer by the keyboard
+        drawer()
+        pg.focus(f"{SECT} input[name=lead]")
+        pg.keyboard.press("Tab")
+        pg.keyboard.press("Tab")
+        at = js("document.activeElement.name")
+        n_reqs = len(reqs)
+        pg.keyboard.type("nine")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(200)
+        bad = js(f"""() => {{ const i = document.querySelector('{SECT} input[name=amount]'), f = i.form;
+          return [i.value, i.getAttribute('aria-invalid'), document.activeElement === i, f.querySelector('.edit-msg').textContent]; }}""")
+        check("Supply (#1667, refill 5): a count typed in words, refused on the page in the server's words by its field, the field kept, "
+              "marked and focused, nothing sent (the amount reached by Tab)",
+              at == "amount" and bad == ["nine", "true", True, "Give the amount left as a number from 0 to 100,000."] and writes() == [] and len(reqs) == n_reqs,
+              [at, bad, reqs[n_reqs:]])
+        pg.keyboard.press("Control+A")
+        pg.keyboard.type("9")
+        unit = js(f"document.querySelector('{SECT} input[name=unit]').value")
+        pg.keyboard.press("Tab")
+        if not unit:
+            pg.keyboard.type("tablets")
+        pg.keyboard.press("Tab")
+        btn = js("document.activeElement.textContent")
+        with pg.expect_response(lambda r: "/medications/supply/counts" in r.url and r.request.method == "POST", timeout=10000) as rsp:
+            pg.keyboard.press("Enter")
+        reply = rsp.value.json()
+        pg.wait_for_function(f"[...document.querySelectorAll('{SECT} .sup-counts li > span')].some(s => s.textContent.startsWith('9 tablets left on '))", timeout=10000)
+        e = reply["estimate"]
+        today = js("zToday()")
+        D = js("d => fmtD(dayTs(d))", today)
+        END = js("d => fmtD(dayTs(d))", e["end"]) if e.get("end") else None
+        n = e.get("days_left")
+        sec = section()
+        check("Supply (#1667, refill 5): 9 tablets noted with Save count, by the keyboard: one POST of today's count, the section saying "
+              "how long it runs, with the Running low pill in words, focus on Save count still",
+              btn == "Save count" and unit == "" and writes() == [["POST", "/api/profiles/1/medications/supply/counts", {"med": MED, "amount": 9, "unit": "tablets", "day": today}]]
+              and isinstance(n, int) and n >= 3 and sec["now"] == f"Counted to {END}, about {n} days from today.Running low" and sec["pill"] == "Running low"
+              and js("document.activeElement.textContent") == "Save count" and f"9 tablets left on {D}" in sec["counts"],
+              [btn, writes(), e, sec, js("document.activeElement.outerHTML.slice(0, 120)")])
+        # 4. the card and the Current row
+        tab("medications")
+        c, cw = card(), cur_words()
+        check("Supply (#1667, refill 5): the card lists it first, running low, its days and end in words, the pill in words, its count "
+              "noted under it; its Current row says its days left",
+              c["rows"] and c["rows"][0]["key"] == MED and c["rows"][0]["r"] == f"about {n} days left · to {END}" and c["rows"][0]["pill"] == "Running low"
+              and c["rows"][0]["s"] == f"from the count of 9 tablets noted on {D}, by the schedule and the doses logged" and cw.get(MED) == f" · about {n} days left",
+              [c, cw])
+        # axe on the card with its pill and on the drawer's section: 1400 and 375 px, light and dark
+        for w, h in ((1400, 900), (375, 800)):
+            pg.set_viewport_size({"width": w, "height": h})
+            drawer()
+            for theme in ("light", "dark"):
+                js(f"document.documentElement.dataset.theme = '{theme}'")
+                serious, _ = axe_check(pg, f"Supply card and drawer, {w} px, {theme}")
+                check(f"Supply (#1667, refill 5): axe finds nothing serious on the Supply card and a medication's Supply section at {w} px, {theme}", not serious, serious)
+            js("delete document.documentElement.dataset.theme")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        # 5. the Overview's line, its link to the card
+        tab("overview")
+        ln = line()
+        check("Supply (#1667, refill 5): the Overview's Today's medication doses says under its heading what's running low by the count, "
+              "a link to the Supply card",
+              ln == {"text": f"Running low by the count: {name} (about {n} days)", "href": "#medications", "n": 1}, ln)
+        for w, h in ((1400, 900), (375, 800)):
+            pg.set_viewport_size({"width": w, "height": h})
+            for theme in ("light", "dark"):
+                js(f"document.documentElement.dataset.theme = '{theme}'")
+                serious, _ = axe_check(pg, f"Overview with the supply line, {w} px, {theme}")
+                check(f"Supply (#1667, refill 5): axe finds nothing serious on the Overview with its supply line at {w} px, {theme}", not serious, serious)
+            js("delete document.documentElement.dataset.theme")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        words = js("() => [document.getElementById('ovDoses').innerText]")
+        pg.focus("#ovDoses .ov-supply a")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(200)
+        went = js("[state.tab, document.activeElement === document.querySelector('#medSupply h2')]")
+        check("Supply (#1667, refill 5): Enter on the line's link opens the Medications tab, focus on the Supply card's heading", went == ["medications", True], went)
+        drawer()
+        words += js(f"() => [document.getElementById('medSupply').innerText, document.querySelector('{SECT}').innerText]")
+        # 6. the Overview's first load: one GET of the count, after the records, nothing put together
+        js("fetch('api/profiles/1/data').then(r => r.status)")   # (the records kept, as the page's own GET leaves them)
+        calls = []
+        real = records1667._assemble
+
+        def counted(*a, **k):
+            calls.append(1)
+            return real(*a, **k)
+        seen = []
+        on_req = lambda r: seen.append(["req", re.sub(r"^.*?/api/", "/api/", r.url)]) if "/api/" in r.url else None   # noqa: E731
+        on_rsp = lambda r: seen.append(["rsp", re.sub(r"^.*?/api/", "/api/", r.url)]) if "/api/profiles/1/data" in r.url else None   # noqa: E731
+        pg.on("request", on_req)
+        pg.on("response", on_rsp)
+        with mock.patch.object(records1667, "_assemble", counted):   # weakened: only counted, it runs as it is
+            pg.goto("about:blank")
+            pg.goto(base + "/?profile=1#overview")
+            pg.wait_for_function("typeof booted !== 'undefined' && booted && performance.getEntriesByName('sanguity:ready').length > 0", timeout=20000)
+            pg.wait_for_selector("#ovDoses .ov-supply", timeout=10000)
+            pg.wait_for_timeout(300)
+        pg.remove_listener("request", on_req)
+        pg.remove_listener("response", on_rsp)
+        gets = [i for i, (k, u) in enumerate(seen) if k == "req" and u == "/api/profiles/1/medications/supply"]
+        data_in = next((i for i, (k, u) in enumerate(seen) if k == "rsp" and u.startswith("/api/profiles/1/data")), None)
+        check("Supply (#1667, refill 5): the Overview's first load asks for the count once, after its records came, and nothing is put "
+              "together for it (records.assemble not called)",
+              len(gets) == 1 and data_in is not None and data_in < gets[0] and calls == [], [seen, calls])
+        heard = js("""() => { window.heard1667 = []; apiHeard.push(p => heard1667.push(p)); OFFLINE.on = true; keepFocus(renderAll);
+          const ov = !!document.getElementById('ovSupply'); switchTab('medications');
+          return [ov, document.querySelector('#medSupply .sup-state')?.textContent, (document.querySelector('#medCurrent .sup-cur') || {}).textContent]; }""")
+        js("k => openMedication(MEDS.find(m => m.key === k))", MED)
+        off_sect = js(f"document.querySelector('{SECT}')?.textContent")
+        asked = js("() => { const h = heard1667.filter(p => p.includes('medications/supply')); OFFLINE.on = false; closeDrawer({force: true}); keepFocus(renderAll); return h; }")
+        check("Supply (#1667, refill 5): offline (the kept copy), no line on the Overview, the card and the drawer say the count needs the "
+              "server, no word on a Current row, nothing asked",
+              heard[:3] == [False, "The count needs the server: you're offline.", ""] and off_sect and off_sect.startswith("Supply") and "The count needs the server: you're offline." in off_sect
+              and asked == [], [heard, off_sect, asked])
+        # 7. a usual supply and days before, refused then saved
+        drawer()
+        row = js(ROW, MED)
+        reqs.clear()
+        pg.fill(f"{SECT} input[name=usual_days]", "abc")
+        pg.focus(f"{SECT} input[name=usual_days]")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(200)
+        bad = js(f"""() => {{ const i = document.querySelector('{SECT} input[name=usual_days]');
+          return [i.value, i.getAttribute('aria-invalid'), document.activeElement === i, i.form.querySelector('.edit-msg').textContent]; }}""")
+        check("Supply (#1667, refill 5): a usual days' supply in words, refused on the page in the server's words, kept, marked and focused",
+              bad == ["abc", "true", True, "Give the usual days' supply as a whole number from 1 to 400."] and writes() == [], [bad, writes()])
+        pg.fill(f"{SECT} input[name=usual_days]", "45")
+        pg.fill(f"{SECT} input[name=lead]", "2")
+        with pg.expect_response(lambda r: r.url.endswith("/medications/supply") and r.request.method == "PUT", timeout=10000):
+            pg.click(f"{SECT} form.sup-usual button[type=submit]")
+        pg.wait_for_function(f"!document.querySelector('{SECT} .sup-now .badge')", timeout=10000)
+        tab("overview")
+        check("Supply (#1667, refill 5): Save sends the usual days' supply and days before with the row's other numbers as they were and its "
+              "revision; said; the pill gone (its days left above 2 now), and the Overview's line with it",
+              writes() == [["PUT", "/api/profiles/1/medications/supply", {"med": MED, "usual_days": 45, "usual_qty": None, "lead": 2, "remind": False, "off": False,
+                                                                         "was": row["rev"]}]]
+              and "Supply settings saved." in said() and line() is None, [writes(), said(), line()])
+        # 8. the count removed, and Undo
+        drawer()
+        row = js(ROW, MED)
+        i = next(k for k, x in enumerate(row["counts"]) if x["day"] == today and x["amount"] == 9)
+        reqs.clear()
+        pg.click(f"{SECT} .sup-counts li[data-count='{i}'] button")
+        pg.wait_for_selector("#sgToasts .sg-toast:last-child", timeout=10000)
+        pg.wait_for_function(f"![...document.querySelectorAll('{SECT} .sup-counts li > span')].some(s => s.textContent === '9 tablets left on ' + {json1667.dumps(D)})", timeout=10000)
+        toast = js("document.querySelector('#sgToasts .sg-toast:last-child .sg-toast-text').textContent")
+        focus = js("[document.activeElement.name || document.activeElement.textContent, document.activeElement.closest('section.sup') !== null]")
+        removed = writes()
+        reqs.clear()
+        pg.click("#sgToasts .sg-toast:last-child button:text-is('Undo')")
+        pg.wait_for_function("document.getElementById('sgStatus').textContent.includes('Count noted again.')", timeout=10000)
+        pg.wait_for_function(f"[...document.querySelectorAll('{SECT} .sup-counts li > span')].some(s => s.textContent === '9 tablets left on ' + {json1667.dumps(D)})", timeout=10000)
+        check("Supply (#1667, refill 5): Remove sends the count's DELETE with the row's revision, says it in a toast with Undo, focus on what "
+              "follows in the section; Undo notes the same count again, said, listed again",
+              removed == [["DELETE", f"/api/profiles/1/medications/supply/counts/{i}", {"med": MED, "was": row["rev"]}]]
+              and toast == f"Count removed: 9 tablets left on {D}." and focus[1]
+              and writes() == [["POST", "/api/profiles/1/medications/supply/counts", {"med": MED, "day": today, "amount": 9, "unit": "tablets"}]],
+              [removed, toast, focus, writes()])
+        # 9. not counted, then counted again
+        reqs.clear()
+        pg.focus(f"{SECT} .toggle")
+        pg.keyboard.press("Space")
+        pg.wait_for_function(f"document.querySelector('{SECT} .sup-now')?.textContent === 'Not counted: you chose not to count this one.'", timeout=10000)
+        tab("medications")
+        foot = card()["off"]
+        drawer()
+        pg.focus(f"{SECT} .toggle")
+        pg.keyboard.press("Space")
+        pg.wait_for_function(f"(document.querySelector('{SECT} .sup-now')?.textContent || '').startsWith('Counted to ')", timeout=10000)
+        check("Supply (#1667, refill 5): Don't count this medication by the keyboard: its PUT with off, the section saying so, the card's "
+              "footer “1 not counted (turned off)”; again, counted again",
+              [w[2]["off"] for w in writes()] == [True, False] and foot == "1 not counted (turned off)" and js(f"document.querySelector('{SECT} .toggle').getAttribute('aria-pressed')") == "false",
+              [writes(), foot])
+        # 10. the guard: words typed in the drawer aren't lost unasked
+        pg.fill(f"{SECT} input[name=amount]", "9")
+        pg.focus(f"{SECT} input[name=amount]")
+        other = js("k => MEDS.find(m => m.key !== k && mrCurrent(m)).key", MED)
+        pg.click(f"#medCurrent li.med-row[data-med-key='{other}'] .cell-btn")
+        asked = answer_ask(pg, yes=False)
+        kept = js(f"""() => {{ const i = document.querySelector('{SECT} input[name=amount]');
+          return [document.getElementById('drawer').dataset.med, i?.value, document.activeElement.closest('li.med-row')?.dataset.medKey]; }}""")
+        pg.keyboard.press("Escape")
+        gone = answer_ask(pg, yes=True)
+        check("Supply (#1667, refill 5): a count typed and not saved, another medication opened: “Discard your changes?”; Keep editing "
+              "keeps the drawer and the words, focus back on what was clicked; Escape asks again, Discard closes it",
+              asked[0] == "Discard your changes?" and kept == [MED, "9", other] and gone[0] == "Discard your changes?"
+              and not js("document.getElementById('drawer').classList.contains('open')"), [asked, kept, gone])
+        # 11. a viewer
+        made["uid"] = sdb.execute("INSERT INTO users(username, pw_hash, is_admin, created) VALUES(?, ?, 0, 0)", (V, sec1667.hash_password(VPW))).lastrowid
+        sdb.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (made["uid"],))
+        sdb.commit()
+        vctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True, timezone_id="UTC")
+        vp = vctx.new_page()
+        vp.on("pageerror", lambda e: errs.append(f"(viewer) {e}"))
+        vp.goto(base + "/login.html")
+        vp.fill("#u", V)
+        vp.fill("#p", VPW)
+        vp.click("#b")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
+        vp.goto(base + "/?profile=1#medications")
+        vp.wait_for_function("typeof booted !== 'undefined' && booted && document.querySelector('#medSupply') && !document.querySelector('#medSupply .sup-state')", timeout=20000)
+        vcard = vp.evaluate("""() => { const c = document.getElementById('medSupply');
+          return [...c.querySelectorAll('button, summary, input')].filter(b => !b.matches('.cell-btn, summary, .about-btn, [aria-controls]')).map(b => b.outerHTML.slice(0, 80)); }""")
+        vp.evaluate("k => openMedication(MEDS.find(m => m.key === k))", MED)
+        vp.wait_for_selector(f"{SECT}[data-state=ready]", timeout=10000)
+        vsec = vp.evaluate(f"""() => {{ const s = document.querySelector('{SECT}'); return [s.querySelectorAll('input, form, .toggle').length,
+          [...s.querySelectorAll('button')].filter(b => b.textContent === 'Remove').length, [...s.querySelectorAll(':scope > p')].map(p => p.textContent)]; }}""")
+        for theme in ("light", "dark"):
+            vp.evaluate(f"document.documentElement.dataset.theme = '{theme}'")
+            serious, _ = axe_check(vp, f"a viewer's Supply section, {theme}")
+            check(f"Supply (#1667, refill 5): axe finds nothing serious on a viewer's Supply section, {theme}", not serious, serious)
+        vp.evaluate("delete document.documentElement.dataset.theme")
+        js(send, ["", "PUT", {"med": MED, "usual_days": 45, "usual_qty": None, "lead": None, "remind": False, "off": False,   # (low again: the profile's 7 days)
+                              "was": js(f"() => fetch('api/profiles/1/data').then(r => r.json()).then(d => d.supply.find(r => r.med === '{MED}').rev)")}])
+        for p in (pg, vp):   # (loaded anew: the count read again)
+            p.goto("about:blank")
+            p.goto(base + "/?profile=1#overview")
+            p.wait_for_selector("#ovDoses .ov-supply", timeout=20000)
+        check("Supply (#1667, refill 5): a viewer reads the card and a medication's Supply section with no control to change them (no Set a "
+              "usual supply, field, form, toggle or Remove), what's set for it in words, and the Overview's line as the owner's",
+              vcard == [] and vsec[0] == 0 and vsec[1] == 0 and "Usual days' supply: 45 days." in vsec[2] and "Said to be running low from 2 days before it ends." in vsec[2]
+              and line(vp) == line() and line() is not None, [vcard, vsec, line(vp), line()])
+        words += [vp.evaluate("document.getElementById('ovDoses').innerText")]
+        # 12. Profile → Dashboard → Medications
+        pg.goto(base + "/sharing.html?profile=1#dashboard")
+        pg.wait_for_selector("#sec-meds input", timeout=20000)
+        dash = js("""() => { const s = document.getElementById('sec-meds'), i = s.querySelector('input'), ids = [...document.querySelectorAll('#sections > section')].map(x => x.id);
+          return [s.querySelector('h2').textContent, ids.indexOf('sec-meds') < ids.indexOf('sec-tabs'), s.querySelector('.set-tab a')?.textContent,
+            i.type, i.min, i.max, i.getAttribute('aria-label')]; }""")
+        check("Supply (#1667, refill 5): Profile → Dashboard → Medications, before Tabs, its link to the tab, the days before as a whole "
+              "number from 1 to 60, labelled",
+              dash == ["Medications", True, "Open Medications", "number", "1", "60", "Days before a supply ends to say it's running low"], dash)
+        # 13. 320 px, and 400% text at 1280 px: nothing scrolls sideways, every control in its card
+        pg.goto(base + "/?profile=1#overview")
+        pg.wait_for_selector("#ovDoses .ov-supply", timeout=20000)
+        bad_fit = []
+        for (w, h), k in (((320, 640), 1), ((1280, 900), 4)):
+            pg.set_viewport_size({"width": w, "height": h})
+            js(ADOPT_CSS_JS, big_text_css(k))
+            tab("overview")
+            pg.wait_for_timeout(200)
+            bad_fit += [f"{w} px ×{k} Overview: {x}" for x in fits("Overview")]
+            tab("medications")
+            drawer()
+            pg.wait_for_timeout(200)
+            bad_fit += [f"{w} px ×{k} Medications: {x}" for x in fits("Medications")]
+            js(ADOPT_CSS_JS, "")
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("Supply (#1667, refill 5): at 320 px, and with text at 400% at 1280 px, nothing scrolls sideways in the card, the drawer or "
+              "Today's doses, and every control is inside its card", bad_fit == [], bad_fit)
+        # 13b. what others can send there, at 320 px: a name of 200 letters with no space (an imported file's, put in on the
+        # page as one would come), then a count's unit of 40 letters (an editor's, the most the server keeps)
+        tab("overview")
+        pg.wait_for_selector("#ovDoses .ov-supply", timeout=20000)
+        pg.set_viewport_size({"width": 320, "height": 640})
+        js("k => { MEDS.find(m => m.key === k).name = 'Z'.repeat(200); renderAll(); }", MED)
+        long_fit = [] if js("document.querySelector('#ovDoses .ov-supply')?.textContent.includes('Z'.repeat(200))") else ["the line doesn't name it"]
+        for t in ("overview", "medications"):
+            tab(t)
+            if t == "medications":
+                long_fit += [] if js("document.querySelector('#medSupply li.sup-row .n')?.textContent === 'Z'.repeat(200)") else ["the card doesn't name it"]
+                drawer()
+            pg.wait_for_timeout(200)
+            long_fit += [f"{t}, a long name: {x}" for x in fits(t)]
+        st, got = js(send, ["/counts", "POST", {"med": MED, "day": js("zToday()"), "amount": 9, "unit": "u" * 40}])
+        long_fit += [] if st == 201 else [st, got]
+        pg.goto("about:blank")
+        pg.goto(base + "/?profile=1#medications")
+        pg.wait_for_function("typeof SUPPLY !== 'undefined' && SUPPLY && Object.keys(SUPPLY.est).length > 0", timeout=20000)
+        drawer()
+        long_fit += [] if js(f"[...document.querySelectorAll('{SECT} .sup-counts li > span')].some(x => x.textContent.includes('{'u' * 40}'))") else ["no count of that unit"]
+        pg.wait_for_timeout(200)
+        long_fit += [f"a long unit: {x}" for x in fits("medications")]
+        pg.set_viewport_size({"width": 1400, "height": 900})
+        check("Supply (#1667, refill 5): at 320 px a name of 200 letters with no space and a count's unit of 40 letters break inside the "
+              "card, the drawer's section and the Overview's line: nothing scrolls sideways, every control inside its card", long_fit == [], long_fit)
+        pg.goto("about:blank")
+        pg.goto(base + "/?profile=1#overview")
+        # 14. no words of advice
+        check("Supply (#1667, refill 5): no words of advice on the card, the drawer's section or the Overview's line (the deny list)",
+              len(words) >= 4 and not [w for w in words if BAD.search(w or "")], [w for w in words if BAD.search(w or "")])
+    except Exception as ex:
+        check("Supply (#1667, refill 5): the check ran to its end", False, repr(ex)[:600])
+    finally:
+        rid = None
+        try:   # the medication of its own and its schedule line, removed; its supply row (no route removes one) below
+            if MED:
+                rid = (js(f"() => fetch('api/profiles/1/data').then(r => r.json()).then(d => (d.supply || []).find(r => r.med === '{MED}') || null)") or {}).get("id")
+            if made["rem"]:
+                js(msend, [f"reminders/{made['rem']}", "DELETE", None])
+            if made["own"]:
+                js(msend, [f"own/{made['own']}", "DELETE", None])
+        except Exception as ex:
+            print(f"  supply_check: couldn't tidy up: {ex}")
+        for c in (vctx, ctx):
+            if c:
+                c.close()
+        if made["uid"]:
+            sdb.execute("DELETE FROM memberships WHERE user_id=?", (made["uid"],))
+            sdb.execute("DELETE FROM users WHERE id=?", (made["uid"],))
+        if rid:
+            sdb.execute("DELETE FROM med_supply WHERE id=? AND profile_id=1", (rid,))
+            sdb.execute("UPDATE profiles SET records_rev=records_rev+1 WHERE id=1")   # (as records._bump: the kept records read again)
+        sdb.execute("DELETE FROM activity WHERE id > ? AND profile_id=1 AND action='medication'", (first,))
+        sdb.commit()
+        sdb.close()
+    return errs
+
 
 def household_check(check, browser, base, cookies):
     """(household 3, #1669) Household, as the owner whose cookies are given: each profile a section with its heading, the
@@ -18484,7 +18925,7 @@ def main():
             strict.goto(base + "/sharing.html?profile=1#dashboard")
             strict.wait_for_selector("#sec-overview .set-labs li", timeout=10000)
             check("under the CSP: settings.js runs on the profile's page, with its sections alone (#1166)", strict.evaluate("[...document.querySelectorAll('#sections > section')].map(s => s.id).sort().join()")
-                  == "labmatches,sec-costs,sec-health,sec-milestones,sec-names,sec-overview,sec-ranges,sec-summary,sec-tabs,sec-trends")   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165)
+                  == "labmatches,sec-costs,sec-health,sec-meds,sec-milestones,sec-names,sec-overview,sec-ranges,sec-summary,sec-tabs,sec-trends")   # Visit summary (#186); Lab name matches (#1097); Costs' (#1165); (refill 5, #1667: Medications on Dashboard; owner OK 2026-12-18)
             check("no card of the profile's page shows a stray “null” (#175)", strict.evaluate(null_cards) == [], strict.evaluate(null_cards))
             strict.goto(base + "/settings.html")
             strict.wait_for_selector("#sec-units .set", state="attached", timeout=10000)   # (Settings opens on Sign-in and security)
@@ -28488,7 +28929,7 @@ def main():
                 row275 = next((r for r in med275["cur"] if r[0] == cur["name"]), [])
                 check("Medications tab (#275): Today, Current and Past (closed) and the medications over the period; a row for each medication "
                       "the records list as current, the rest under Past, a row each in the lane",
-                      med275["h2"] == ["Today", f"Current ({med275['want'][0]})", f"Past ({med275['want'][1]})", "Over time", "Schedules"]   # (#1287: Schedules beside Today, after the lists in the page's order)
+                      med275["h2"] == ["Today", "Supply", f"Current ({med275['want'][0]})", f"Past ({med275['want'][1]})", "Over time", "Schedules"]   # (#1287: Schedules beside Today, after the lists in the page's order) (refill 5, #1667: the Supply card; owner OK 2026-12-18)
                       and len(med275["cur"]) == med275["want"][0] and len(med275["past"]) == med275["want"][1] >= 1 and med275["open"] is False
                       and med275["lane"] == med275["want"][2] >= len(med275["cur"]) and cur["name"] in med275["today"], {k: v for k, v in med275.items() if k != "text"})
                 check("…the current medication with a reminder, a ledger row (#1288): as listed, since when and its last fill, each fact named, its schedule at its end; "
@@ -29050,6 +29491,9 @@ def main():
                 # ---- #1684: Add a schedule's time zone, by place, or said unset with a link (schedule_zone_check)
                 errs1684 = schedule_zone_check(check, browser, base, page.context.cookies())
                 check("…no script errors in Add a schedule's time zone words (#1684)", not errs1684, errs1684)
+                # ---- #1667: refill running low on the pages (supply_check, refill 5)
+                errs1667 = supply_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
+                check("…no script errors with the supply count (#1667)", not errs1667, errs1667)
                 # ---- #1134: family history on the Overview, added, changed, removed and hidden (family_check)
                 errs1134 = family_check(browser, base, [c for c in page.context.cookies() if c["name"] == "sg_session"], check)
                 check("…no script errors on the family history page", not errs1134, errs1134)
@@ -44930,7 +45374,7 @@ def main():
             za.goto(base + "/?profile=1#medications")
             za.wait_for_function("typeof booted !== 'undefined' && booted && PROFILE.id === 1", timeout=20000)
             role275["owner"] = za.evaluate(meds_role)
-            seen275 = {"tab": "medications", "h2": ["Today", "Current"], "rows": True, "lane": True}
+            seen275 = {"tab": "medications", "h2": ["Today", "Supply"], "rows": True, "lane": True}   # (refill 5, #1667: the Supply card; owner OK 2026-12-18)
             check("the Medications tab for each role (#275): owners and editors log doses from its Today and a medication's drawer, and "
                   "add, edit and remove medications (#1092, #1093); a viewer sees every part with nothing to log, add or edit with",
                   role275 == {"viewer": {**seen275, "log": False, "drawer": False, "add": False, "edit": False},
