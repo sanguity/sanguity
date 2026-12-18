@@ -1543,6 +1543,13 @@ class Verify(Applies):
             with self.subTest(what):
                 self.setUp()
                 change(self.site)
+                events, now = [], self.u   # (setUp loads the module again)
+                real_docker, real_write = now.docker, now.write
+                # weakened: spies, each calling the real one: the commands and the status writes in one order
+                for patch in (mock.patch.object(now, "docker", side_effect=lambda a, t, e=None: events.append(a) or real_docker(a, t, e)),
+                              mock.patch.object(now, "write", side_effect=lambda n, d: events.append(d.get("state")) or real_write(n, d))):
+                    patch.start()
+                    self.addCleanup(patch.stop)
                 self.assertIs(self.through(), False)
                 st = self.site.read("status.json")
                 self.assertEqual(st["state"], "stuck")
@@ -1550,6 +1557,10 @@ class Verify(Applies):
                     to="9.0.1", stage=st["stage"], why=why, env=".env", compose="compose.yaml", backup=BACKUP_FILE, **{"from": "9.0.0"}))
                 self.assertIn(".before-update-9.0.0", st["message"])
                 self.assertIn("/backups/" + BACKUP_FILE, st["message"])
+                # stopped again before stuck is written: the new version never ends the run before the way back
+                up_at = next(i for i, e in enumerate(events) if isinstance(e, list) and "--wait" in e)
+                stuck_at = events.index("stuck")
+                self.assertIn(["stop", "app", "web", "receiver"], [e[-4:] for e in events[up_at:stuck_at] if isinstance(e, list)])
 
 
 class SelfUpdate(Runs):
@@ -1627,6 +1638,8 @@ class Stuck(Runs):
             self.assertEqual(text.splitlines(), [text])
             self.assertIsNone(env_line.search(text))
             self.assertIsNone(odd.search(text))
+        for words in (u.STUCK_STARTED, u.STUCK_INTERRUPTED):   # the app stopped first, as the restore needs
+            self.assertIn("To go back: in the install's folder, run docker compose stop, put back ", words)
         # deploy/check.py reads the way back as a command of service app, program python
         spec = importlib.util.spec_from_file_location("deploy_check", os.path.join(ROOT, "deploy", "check.py"))
         check = importlib.util.module_from_spec(spec)

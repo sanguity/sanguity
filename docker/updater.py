@@ -168,14 +168,14 @@ STUCK_EDITED = ("The update to {to} stopped at \"{stage}\": {why} {env} and {com
                 "wasn't started. To go back: in the install's folder, put back {env} and {compose} from their copies "
                 "ending .before-update-{from}, then run docker compose up -d.")
 STUCK_STARTED = ("The update to {to} stopped at \"{stage}\": {why} Sanguity {to} may have started and changed the data. "
-                 "To go back: in the install's folder, put back {env} and {compose} from their copies ending "
-                 ".before-update-{from}, then run "
+                 "To go back: in the install's folder, run docker compose stop, put back {env} and {compose} from "
+                 "their copies ending .before-update-{from}, then run "
                  "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes, "
                  "then docker compose up -d.")
 STUCK_INTERRUPTED = ("The update to {to} stopped while it was being applied (the updater or its runner was stopped), so "
-                     "the updater can't tell how far it got. To go back: in the install's folder, put back .env and the "
-                     "compose file from their copies ending .before-update- and the version you had, if they're there, "
-                     "then run "
+                     "the updater can't tell how far it got. To go back: in the install's folder, run docker compose "
+                     "stop, put back .env and the compose file from their copies ending .before-update- and the version "
+                     "you had, if they're there, then run "
                      "docker compose run --rm --no-deps app python -m server.manage restore --rollback /backups/{backup} --yes, "
                      "then docker compose up -d.")
 NEW_VERSION, SOME_BACKUP = "the new version", "NAME"
@@ -1387,6 +1387,9 @@ class Runner:
         """(The stand-in, owner question 5, until slice 4's rollback) stuck, with the way back by hand for how far it got:
         stopped only, the files edited, or the new version started. The words are logged too. Returns False."""
         stage = (self.status.doc or {}).get("stage") or ""
+        if self.up_started:   # stopped again first: the new version can't end the run (server/updater.py:953) before the
+            # restore, which needs it under way (server/backup.py:1332) and the app stopped (server/backup.py:1397)
+            docker([*compose_args(self.inst), "stop", "app", "web", "receiver"], TIMEOUT["stop"])
         names = {"to": self.to, "stage": stage, "why": why, "from": self.old, "env": os.path.basename(self.inst.env),
                  "compose": os.path.basename(self.inst.files[0]), "backup": self.backup}
         words = (STUCK_STARTED if self.up_started else STUCK_EDITED if self.edited else STUCK_STOPPED).format(**names)
