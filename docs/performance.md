@@ -240,7 +240,9 @@ The Overview asks for `GET …/medications/supply` once Today's doses is drawn, 
 it; the route reads the records the page's own request kept (nothing put together: `ServerBudgets.test_supply_api`
 counts it). On the big profile, base (refill 4 and cold load 1, no page asking) → head (this slice): `supply_s` 0.044
 → 0.047 s, the Overview ready 337 → 324 ms (phone 668 → 744), the Medications tab 358 → 315 ms (phone 743 → 803),
-`tab_elements` (Medications) 1,199 → 1,218, `cold_ready_ms` 6,914 → 6,991 ms, `records_sent_bytes` 882.3 → 893.9 KB.
+`tab_elements` (Medications) 1,199 → 1,218, `cold_ready_ms` 6,914 → 6,991 ms, `records_sent_bytes` 882.3 → 893.9 KB. A
+dose logged, which drops the records kept, now makes the next supply GET put them together once (`supply_cold_s`,
+about 0.6 s on the big profile) where the page shows the count; keeping them over a dose's write is a follow-up.
 
 ## What the budgets found, and what changed (#201)
 
