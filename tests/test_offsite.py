@@ -1103,6 +1103,21 @@ class Meta(unittest.TestCase):
         self.assertEqual(dbm.meta_get(db, "offsite.uid"), uid)
         self.assertEqual(atrest.seal_everything(db)["fields"], 0, "safe to repeat")
 
+    def test_the_names_are_taken_from_one_place(self):   # (offsite 2 review M2)
+        # a sealed key a later slice adds to SEALED_META (an SFTP client key, say) is resealed after a rotation and kept
+        # through a restore with the four, not left readable only under a key line that may be deleted
+        self.assertEqual(backup.INSTALL_META[-5:], offsite.SEALED_META + (offsite.UID_META,))
+        db = built(len(dbm.SCHEMA))
+        db.row_factory = sqlite3.Row
+        self.addCleanup(db.close)
+        more = offsite.SEALED_META + ("offsite.fictional",)
+        for k in more:
+            dbm.meta_set(db, k, crypto.enc(f"fictional {k}"))
+        crypto.add_key(KEY_FILE); crypto.keyring.reset()
+        with mock.patch.object(offsite, "SEALED_META", more):
+            self.assertEqual(atrest.seal_everything(db)["fields"], 5)
+        self.assertFalse(crypto.field_needs_resealing(dbm.meta_get(db, "offsite.fictional")))
+
 
 class Settings(unittest.TestCase):
     """(#156, slice 2) The off-site install settings (section "offsite"): their defaults, choices, bounds and checks,
