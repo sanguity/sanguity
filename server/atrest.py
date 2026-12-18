@@ -3,7 +3,7 @@ server.manage reencrypt after a key rotation (see crypto.py). Also the pepper fo
 hashes (load_pepper), and the files kept readable only by the app's own user (keep_private, #935)."""
 import base64, glob, os, secrets, stat
 
-from . import config, crypto, db as dbm, security as sec
+from . import config, crypto, db as dbm, offsite, security as sec
 
 
 def keep_private(walk=True):
@@ -161,9 +161,10 @@ def seal_everything(db):
     # the sign-in provider's client secret (#1109, oidc.SECRET_META); the notification server's access token, and where
     # the environment's was first sent (#1130, notify.TOKEN_META, notify.ENV_META); the outbound proxy's password (#1177,
     # outside.PROXY_PASSWORD_META); where the environment's client secret and proxy password were first sent (#1553);
-    # off-site copies' sign-in, recovery phrase, older keys and SFTP host key (#156, offsite.SEALED_META)
+    # off-site copies' sign-in, recovery phrase, older keys and SFTP host key, and whatever sealed key that list gets later
+    # (#156, offsite.SEALED_META, read here at each call)
     for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
-              "outside.proxy_password_env", "offsite.secret", "offsite.recovery", "offsite.keys", "offsite.hostkey"):
+              "outside.proxy_password_env") + offsite.SEALED_META:
         v = dbm.meta_get(db, k)
         if v is not None and crypto.field_needs_resealing(v):
             dbm.meta_set(db, k, crypto.enc(crypto.dec(v)))

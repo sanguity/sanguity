@@ -55,7 +55,7 @@ and the backup still has it).
 """
 import contextlib, datetime, glob, hashlib, io, json, logging, os, re, shutil, sqlite3, tarfile, tempfile, time
 
-from . import config, crypto, db as dbm
+from . import config, crypto, db as dbm, offsite
 
 log = logging.getLogger("sanguity.backups")
 
@@ -923,7 +923,7 @@ INSTALL_META = ("backup.schedule", "backup.keep",
                 "notify.token", "notify.token_env",   # (#1130) the notification server's token, with notify.url (a setting)
                 "outside.proxy_password",   # (#1177) the outbound proxy's password, with the proxy (server-settings.json)
                 "outside.proxy_password_env",   # (#1553) the proxy the environment's password was first sent to
-                "offsite.secret", "offsite.recovery", "offsite.keys", "offsite.hostkey", "offsite.uid")   # (#156)
+                *offsite.SEALED_META, offsite.UID_META)   # (#156) its sign-in, phrase, older keys, host key; its id
 OFFSITE_TABLES = ("offsite_copies", "offsite_runs")   # (#156) what was sent and asked: the target as it is now
 RETIRED = "watch_legacy_retired"   # the install's one phone secret, retired for good (watch_keys): kept retired either way
 
@@ -1119,8 +1119,8 @@ def _install_settings(con):
     meta = dict(con.execute(f"SELECT k, v FROM main.meta WHERE k IN ({', '.join('?' * len(INSTALL_META))})", INSTALL_META))
     if meta.get("outside.proxy_password"):
         out.append("the outbound proxy's password")
-    for k, what in (("offsite.secret", "the off-site storage's sign-in"), ("offsite.keys", "the older keys off-site copies need"),
-                    ("offsite.hostkey", "the off-site SFTP server's key")):   # (#156; its id and phrase: _ready)
+    for k, what in ((offsite.SECRET_META, "the off-site storage's sign-in"), (offsite.KEYS_META, "the older keys off-site copies need"),
+                    (offsite.HOSTKEY_META, "the off-site SFTP server's key")):   # (#156; its id and phrase: _ready)
         if meta.get(k):
             out.append(what)
     if meta.keys() - {"outside.proxy_password", "outside.proxy_password_env"} - {k for k in meta if k.startswith("offsite.")}:
@@ -1188,8 +1188,8 @@ def _ready(path, now_path):
                 # (#156) but not its off-site id or recovery phrase: this install is another writer to the key envelope
                 # (the writer lease tells a recovered install from the old server), and never puts it under a phrase
                 # older than the one it's under
-                con.execute("DELETE FROM main.meta WHERE k='offsite.uid'")
-                out["offsite_phrase"] = con.execute("DELETE FROM main.meta WHERE k='offsite.recovery'").rowcount > 0
+                con.execute("DELETE FROM main.meta WHERE k=?", (offsite.UID_META,))
+                out["offsite_phrase"] = con.execute("DELETE FROM main.meta WHERE k=?", (offsite.RECOVERY_META,)).rowcount > 0
             out["sessions"] = con.execute("DELETE FROM main.sessions").rowcount   # everyone signs in again
             broken = sorted(set(map(tuple, con.execute("PRAGMA main.foreign_key_check"))) - before)
             if broken:
