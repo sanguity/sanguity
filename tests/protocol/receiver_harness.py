@@ -97,7 +97,7 @@ def state(rx, store):
     for kind, rid, src in db.execute("SELECT kind, id, src FROM cycle WHERE app = 'hc' ORDER BY kind, id"):
         if not rid.startswith(f"{kind}@"):   # kept: a local day and a word, not the protocol's fields as sent (README)
             _put(records, key[kind], rid, {"uuid": rid, "source": src})
-    for day, steps, dist, act, tot in db.execute("SELECT day, steps, distance, active_cal, total_cal FROM totals ORDER BY day"):
+    for day, (steps, dist, act, tot) in sorted(store.day_totals().items()):   # (#1944) per sender: the day's, as the summary's
         _put(days, "daily_totals", day, {"date": day, "steps": steps, "distance_meters": dist, "active_calories": act,
                                          "total_calories": tot})
     method_of = {typ: method for method, typ in rx.HRV_BUCKET.items()}   # HRV buckets: a type for each method (R28)

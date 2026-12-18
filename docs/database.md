@@ -1265,7 +1265,10 @@ The phone receiver (`watch/receiver.py`) keeps a database of its own per profile
 `WATCH_DIR/profiles/<id>/watch.db`), apart from `sanguity.db`: held in memory and saved whole, sealed with the data key,
 after uploads; `raw/` beside it keeps every upload, sealed too, and `--reprocess` builds the database again from it.
 It has no numbered steps: each table is made if missing (`CREATE TABLE IF NOT EXISTS`) when the receiver starts, and
-what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table). The app reads the
+what a new table needs from earlier uploads is read from `raw/` once (marked in its `meta` table); a table whose
+shape changed is brought up to date then, its rows kept (#1944: `totals`, a day's steps, distance and calories, one row
+a day before, is one row a day per sender, `health_connect` for the Android app's, and the rows from before are the
+Android app's). The app reads the
 daily summary it writes (`daily.json`), and, for backups (#227), the receiver's folder read-only (`config.WATCH_STORE`).
 An upload is folded in whole or not at all (#1577). A `watch.db` that can't be read (SQLite can't open it, or its seal
 fails its check with a key the key file has, an older one included) is moved aside in its folder as
