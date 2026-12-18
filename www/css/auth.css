@@ -1,0 +1,109 @@
+/* Sanguity · sign-in's and setup's stylesheet (#1321). login.html and setup.html load tokens.css, base.css and this
+   instead of app.css, so a first visit on a slow connection draws them without waiting for the whole app's styles.
+   It holds copies of the app.css rules these two pages use, word for word, each in the same layer and @media as there,
+   in app.css's order: app.css stays their source, so a rule changed there is changed here too. Sign-in's and setup's
+   own rules (.auth, #290) are only here. tests/test_css_tokens.py (test_sign_in_sheet_is_the_apps_own_rules) holds
+   the copies to app.css's; tests/browser_check.py (signin_sheet_check) holds every computed style on both pages, in
+   every state, to what app.css gives them. A copy's comment is app.css's, by the rule there. */
+@layer reset, tokens, base, components, pages, utilities;
+
+@layer base {
+:root[data-text-size]{font-size:var(--text-size)}
+body{margin:0;background:var(--page);color:var(--ink);font:var(--fs-3)/1.45 var(--font-ui);
+  padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+}
+
+@layer components {
+:root{--icon-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+svg.icon{display:inline-block;width:1em;height:1em;flex:none;vertical-align:-.125em;overflow:visible}
+.icon{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+:is(.btn,.iconbtn){display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);min-height:32px;padding:var(--sp-1) var(--sp-3);
+  border:1px solid var(--ring);border-radius:var(--r-sm);background:var(--raised);color:var(--ink);font:inherit;font-size:var(--fs-3);
+  font-weight:var(--fw-medium);line-height:1.45;text-align:center;text-decoration:none;vertical-align:middle;cursor:pointer}
+.btn{margin:0 var(--sp-2) var(--sp-2) 0;border-radius:var(--r-pill)}
+.btn.small{min-height:24px;padding:0 var(--sp-2);font-size:var(--fs-2)}
+.btn.large{min-height:40px;padding:var(--sp-2) var(--sp-4)}
+.btn.primary{background:var(--accent-fill);border-color:transparent;color:var(--on-accent)}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--ink2)}
+:is(.btn,.iconbtn):not(:disabled):hover{background:var(--hover);color:var(--ink)}
+.btn:is(.primary,.danger):not(:disabled):hover{background:var(--accent-fill);color:var(--on-accent);filter:brightness(.9)}
+:is(.btn,.iconbtn):not(:disabled):active{background:color-mix(in srgb,var(--ink) 12%,var(--raised))}
+.btn:is(.primary,.danger):not(:disabled):active{background:var(--accent-fill);color:var(--on-accent);filter:brightness(.8)}
+:is(.btn,.iconbtn):disabled,.btn:is(.primary,.danger,.quiet):disabled{background:var(--raised);border-color:var(--ring);color:var(--ink);opacity:.45;cursor:default}
+@media (max-width:640px),(pointer:coarse){ :is(.btn,.iconbtn),.btn:is(.small,.large){min-height:44px} }
+@media (forced-colors:active){
+  .btn:is(.primary,.danger){border-color:ButtonText}
+  .btn:is(.primary,.danger):not(:disabled):is(*,:hover,:active){color:ButtonText}
+}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=color],[type=submit],[type=button],[type=reset],[type=image]),select,textarea){
+  min-height:32px;max-width:100%;min-width:0;padding:var(--sp-1) var(--sp-2);border:1px solid var(--field-line);border-radius:var(--r-sm);
+  background:var(--raised);color:var(--ink);font:inherit;font-weight:var(--fw-regular)}
+:where(input,select,textarea)[aria-invalid="true"]{border-color:var(--crit)}
+@media (max-width:640px),(pointer:coarse){ :where(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=color],[type=submit],[type=button],[type=reset],[type=image]),select){min-height:44px} }
+:where(input:is([type=checkbox],[type=radio],[type=range]),progress){accent-color:var(--accent)}
+.card{--card-pad:var(--sp-5);background:linear-gradient(180deg,var(--card-lift),transparent 120px),var(--surface);border:1px solid var(--ring);border-radius:var(--r-lg);
+  box-shadow:var(--shadow-card);padding:var(--card-pad);margin-bottom:var(--sp-5)}
+@media (max-width:700px){ .card{--card-pad:var(--sp-3);border-radius:var(--r-md);margin-bottom:var(--sp-4)} }
+}
+
+@layer pages {
+.brand-drop{fill:var(--brand)}
+.brand-line{stroke:var(--brand-ink)}
+.brand-dot{fill:var(--brand-ink)}
+main{padding:var(--sp-4) var(--sp-5) var(--sp-7);max-width:1500px;margin:0 auto}
+@media (forced-colors:active){
+  :root{--stay:color-mix(in srgb,CanvasText 7%,transparent);--surface:Canvas;--fc-ink:CanvasText;--mark-sel:CanvasText}
+  :root{--seq1:color-mix(in srgb,var(--zone3) 30%,CanvasText);--seq2:color-mix(in srgb,var(--zone3) 65%,CanvasText);--seq3:var(--zone3);--grid:color-mix(in srgb,CanvasText 15%,Canvas)}
+}
+@media (max-width:900px){ header,.filters,main{padding-left:var(--sp-4);padding-right:var(--sp-4)} }
+@media (max-width:700px){ main{padding:var(--sp-3) var(--sp-4) var(--sp-7)} }
+@media (prefers-reduced-motion: reduce){ *,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation-duration:1ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important} }
+/* ---- sign-in and setup (#290): login.html and setup.html, one card in the window's middle, on the app's components:
+   the card, the large button, and the field at the large size (40 px, 44 on a phone or a touch screen). A password
+   field has Show in its end (pwField, util.js), and setup's counts toward the minimum */
+body.auth{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:100vh;padding:var(--sp-4);font-size:var(--fs-4)}
+.auth main{width:100%;max-width:400px;padding:0}
+.auth.signin main{max-width:360px}
+.auth form.card{margin:0;padding:var(--sp-5);box-shadow:var(--shadow-2)}
+.auth .logo{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-5)}
+.auth .logo .brand{width:28px;height:34px}
+.auth h1{margin:0;min-width:0;overflow-wrap:anywhere;font:var(--fw-semibold) var(--fs-6)/1.2 var(--font-display);letter-spacing:-.01em}   /* (a word wider than the card at 188 px with text at 200%: broken, not scrolled to, #1424) */
+.auth label{display:block;margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-3);font-weight:var(--fw-medium);color:var(--ink2)}
+.auth input{width:100%;min-height:40px;padding:var(--sp-2) var(--sp-3);line-height:1.25}
+.auth .btn.large{width:100%;margin:var(--sp-5) 0 0}
+.auth #pk{margin-top:var(--sp-3)}
+.pw{position:relative}
+.pw>input{width:100%;padding-right:calc(var(--sp-7) + var(--sp-3))}
+.pw>.pw-show{position:absolute;z-index:1;top:50%;right:var(--sp-2);translate:0 -50%;margin:0}
+.auth .note{margin:var(--sp-4) 0 0;font-size:var(--fs-3);color:var(--muted)}   /* what to do next, at the size of the labels (#255) */
+.auth .note.first{margin-top:0}
+.auth .note.tight{margin-top:var(--sp-2)}   /* under the field it's about */
+.auth .note:has(.pw-count){display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--sp-3)}   /* the count under the hint where it can't fit beside it (#1204) */
+.pw-hint{flex:1 1 8em}
+.pw-count{flex:none;font-variant-numeric:tabular-nums}
+.pw-count.ok{color:var(--good-text);font-weight:var(--fw-medium)}
+.auth .opt{font-weight:var(--fw-regular);color:var(--muted)}
+.auth .check{display:flex;gap:var(--sp-2);color:var(--ink)}   /* setup's demo box (#1101) */
+.auth .check input{flex:none;width:var(--sp-5);height:var(--sp-5);min-height:0;margin:0}
+.auth .err{min-height:1.2em;margin-top:var(--sp-3);font-size:var(--fs-3);color:var(--crit)}
+.auth .insecure{margin:0 0 var(--sp-2);padding:var(--sp-2) var(--sp-3);border:1px solid var(--crit);border-radius:var(--r-md);font-size:var(--fs-3);color:var(--crit)}
+.auth .or{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-4);font-size:var(--fs-2);color:var(--muted)}
+.auth .or::before,.auth .or::after{content:"";flex:1;border-top:1px solid var(--ring)}
+@media (max-width:640px),(pointer:coarse){ .auth input{min-height:44px} .pw>.pw-show{right:0} }
+@media (max-width:480px){ .auth form.card{padding:var(--sp-4)} }
+html{scroll-padding-top:calc(var(--bar-h,0px) + 8px);scroll-padding-bottom:var(--sg-room,var(--tabbar-room,0px))}
+body{padding-bottom:var(--sg-foot,var(--tabbar,0px))}
+@media (hover:hover){
+  :is(.btn,.iconbtn,.tabs>a,.tab-more,.chip,.toggle,.seg>button,.seg>label,.kind-more,.period-more-btn,.menu-item,.tile,.tile-tq,
+    .tl-row,.ov-row,.srow,.jrow,.dir-hit,.set-nav-list a,.guide-way,.linkish,.fsum-reset):hover{
+    transition:background-color var(--dur-1) var(--ease-out),border-color var(--dur-1) var(--ease-out),color var(--dur-1) var(--ease-out),
+      filter var(--dur-1) var(--ease-out)}
+}
+@media (min-width:1100px){ :root{--side-w:248px} }
+}
+
+@layer utilities {
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+}

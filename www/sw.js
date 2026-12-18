@@ -24,7 +24,7 @@ const SCOPE = new URL(self.registration.scope);
 const FILES = [
   "", "index.html", "login.html", "setup.html", "account.html", "import.html", "settings.html", "providers.html", "connect.html",
   "summary.html", "share.html", "admin.html", "sharing.html", "household.html", "help.html",
-  "manifest.webmanifest", "css/tokens.css", "css/base.css", "css/app.css", "css/summary.css",
+  "manifest.webmanifest", "css/tokens.css", "css/base.css", "css/app.css", "css/auth.css", "css/summary.css",
   "fonts/inter-v4.001-latin.woff2", "fonts/inter-v4.001-latin-ext.woff2",
   "icons/sprite.svg", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png",
   "js/account.js", "js/activity.js", "js/admin.js", "js/admin-sources.js", "js/app.js", "js/chartkit.js", "js/charts.js", "js/connect.js", "js/core.js", "js/costs.js", "js/documents.js", "js/doc-add.js", "js/doc-details.js", "js/doc-bulk.js", "js/doc-links.js", "js/doc-tags.js", "js/doc-rules.js", "js/dates.js", "js/drawer.js", "js/ecg.js", "js/filters.js", "js/health.js",

@@ -2430,6 +2430,119 @@ def signin_forgot_check(check, browser, base, cookies):
     return errs
 
 
+# (#1321, cold-load 1) sign-in and setup on auth.css: every element's computed style, its ::before's and ::after's too,
+# in document order, as auth.css gives it, then again with app.css loaded after auth.css (which holds every rule auth.css
+# copies, and none of its own: anything app.css gives these pages that auth.css doesn't shows here); {n: the styles read,
+# diffs: the first five that differ, five properties each}. Animations end first, so a hover's ease is read at its end
+SHEET1321_JS = r"""async () => {
+  const settle = () => Promise.race([new Promise(r => setTimeout(r, 1000)), Promise.all(document.getAnimations().map(a => a.finished.catch(() => null)))]);
+  let app = null;
+  const read = () => [...document.querySelectorAll('*')].filter(e => e !== app).flatMap(e => ['', '::before', '::after'].map(p => {
+    const s = getComputedStyle(e, p || null);
+    return [e.localName + (e.id ? '#' + e.id : '') + p, Array.from(s, k => k + ': ' + s.getPropertyValue(k))]; }));
+  await settle();
+  const was = read();
+  await new Promise((ok, no) => document.querySelector('link[href="css/auth.css"]').after(app = el('link', {rel: 'stylesheet', href: 'css/app.css', onload: ok, onerror: no})));
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await settle();
+  const now = read(), diffs = [];
+  for (let i = 0; i < Math.max(was.length, now.length) && diffs.length < 5; i++) {
+    const [w, a] = was[i] || ['(none)', []], [w2, b] = now[i] || ['(none)', []];
+    const moved = a.map((x, j) => x === b[j] ? null : x + ' → ' + (b[j] || '')).filter(Boolean);
+    if (w !== w2 || moved.length) diffs.push(w + (w !== w2 ? ' / ' + w2 : '') + ': ' + moved.slice(0, 5).join('; '));
+  }
+  app.remove();
+  return {n: was.length, diffs}; }"""
+
+
+def signin_sheet_check(browser, base, cookies, check):
+    """(#1321, cold-load 1) Sign-in and setup load auth.css, app.css's own rules they use, instead of app.css: each page
+    looks as app.css drew it, every element's computed style the same with app.css loaded too (SHEET1321_JS), in each
+    state it shows (sign-in's first step, its code step, passkey and single sign-on, plain HTTP's warning, an error on a
+    marked field, Show pressed; setup, and its count reached) at 1400 px, dark, with text at its larger size, in forced
+    colours and on a 375 px touch screen, and with the pointer over Sign in, holding it down, and over Show. On
+    auth.css alone: neither page fetches app.css or util-app.js, axe finds nothing serious, nothing scrolls sideways at
+    320 px, and the fields and buttons are 44 px tall on a touch screen. Returns script errors."""
+    errs, seen, diffs, read, fetched, axe, wide, tall = [], [], {}, {}, set(), [], {}, {}
+    setup_needed = '{"needed": true, "records": false, "password_min": 12}'   # setup as a new install shows it
+    states = {("login", "first step"): None,
+              ("login", "code step"): "() => { document.getElementById('step1').hidden = true; document.getElementById('step2').hidden = false; }",
+              ("login", "passkey and single sign-on"): "() => { for (const id of ['pkBox', 'oidcBox']) document.getElementById(id).hidden = false; }",
+              ("login", "plain HTTP's warning"): "() => { const w = document.getElementById('insecure'); w.textContent = 'This page is not using HTTPS.'; w.hidden = false; }",
+              ("login", "an error, its field marked"): "() => fieldSaid(document.getElementById('e'), 'Wrong username or password.', document.getElementById('p'))",
+              ("login", "Show pressed"): "show", ("setup", "first step"): None, ("setup", "count reached"): "count"}
+    modes = {"1400 px": {}, "dark": {"color_scheme": "dark"}, "larger text": {}, "forced colours": {"forced_colors": "active"},
+             "375 px touch": {"viewport": {"width": 375, "height": 800}, "has_touch": True, "is_mobile": True}}
+    axed = {("login", "first step", "1400 px"), ("login", "first step", "dark"), ("login", "code step", "1400 px"),
+            ("login", "an error, its field marked", "1400 px"), ("setup", "count reached", "1400 px"), ("setup", "count reached", "dark")}
+
+    def opened(name, mode, label, viewport=None):
+        ctx = browser.new_context(**{"viewport": viewport or {"width": 1400, "height": 900}, **modes.get(mode, {})})
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errs.append(f"{name}.html, {label}: {e}"))
+        if name == "setup":
+            pg.route("**/api/setup", lambda r: r.fulfill(content_type="application/json", body=setup_needed))
+        pg.goto(f"{base}/{name}.html", wait_until="networkidle")
+        pg.wait_for_selector("#pShow", timeout=10000)   # (its scripts have run: pwField's Show is there)
+        if mode == "larger text":
+            pg.evaluate("() => { document.documentElement.dataset.textSize = 'larger'; }")
+        fetched.update(pg.evaluate("[location.pathname, ...performance.getEntriesByType('resource').map(r => new URL(r.name).pathname)]"))
+        return ctx, pg
+
+    try:
+        runs = [(name, state, how, mode, None) for (name, state), how in states.items() for mode in modes]
+        runs += [("login", "first step", None, mode, pointer) for mode in ("1400 px", "dark") for pointer in ("over Sign in", "Sign in held down", "over Show")]
+        for name, state, how, mode, pointer in runs:
+            label = f"{name}.html, {state}, {mode}" + (f", {pointer}" if pointer else "")
+            ctx, pg = opened(name, mode, label)
+            try:
+                if how == "show":
+                    pg.fill("#p", "not the password")
+                    pg.click("#pShow")
+                elif how == "count":
+                    pg.fill("#p", "a long enough passphrase")
+                    pg.wait_for_selector(".pw-count.ok", timeout=5000)
+                elif how:
+                    pg.evaluate(how)
+                if pointer == "over Show":
+                    pg.hover("#pShow")
+                elif pointer:
+                    box = pg.locator("#b").bounding_box()
+                    pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                    if pointer == "Sign in held down":
+                        pg.mouse.down()
+                pg.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                if (name, state, mode) in axed and not pointer:
+                    axe += axe_check(pg, label)[0]
+                if mode == "375 px touch" and (name, state) in (("login", "passkey and single sign-on"), ("setup", "first step")):
+                    ids = ["u", "p", "b", "pk", "oidc"] if name == "login" else ["c", "u", "p", "p2", "n", "b"]
+                    tall[name] = pg.evaluate("ids => [matchMedia('(pointer:coarse)').matches, Math.min(...ids.map(i => document.getElementById(i).getBoundingClientRect().height))]", ids)
+                got = pg.evaluate(SHEET1321_JS)
+                read[label] = got["n"]
+                if got["diffs"]:
+                    diffs[label] = got["diffs"]
+            finally:
+                ctx.close()
+        for name in ("login", "setup"):   # 320 px (1.4.10): nothing scrolls sideways
+            ctx, pg = opened(name, "", f"{name}.html at 320 px", viewport={"width": 320, "height": 640})
+            wide[name] = pg.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            ctx.close()
+    except Exception as e:
+        seen.append(stopped(e))
+    check("sign-in and setup on auth.css: every element's computed style as app.css gave it, app.css loaded after it changing "
+          "nothing, in each state, light and dark, larger text, forced colours, 375 px touch, Sign in pointed at and held, Show "
+          "pointed at (#1321, cold-load 1)", not seen and not diffs and len(read) == 46 and all(n > 100 for n in read.values()),
+          [seen, diffs, read if seen or diffs else len(read)])
+    check("…neither page fetches app.css (#1321: their first paint waits for auth.css alone)",
+          {"/login.html", "/setup.html", "/css/auth.css"} <= fetched and not fetched & {"/css/app.css"}, sorted(fetched))
+    check("…axe finds nothing serious on them, sign-in's first step light and dark, its code step and an error, setup with its "
+          "count, light and dark (#1321)", not axe, axe)
+    check("…at 320 px neither scrolls sideways, and on a touch screen their fields and buttons are 44 px tall or more (#1321)",
+          all(w[0] <= w[1] for w in wide.values()) and len(wide) == 2 and all(t[0] and t[1] >= 44 for t in tall.values()) and len(tall) == 2,
+          [wide, tall])
+    return errs
+
+
 def signin_moved_check(browser, base, cookies, check):
     """(#1119, the owner's decision) Sign-in rules and Sign-in provider are Accounts and sign-in's, after People (General's
     Security and Sign-in provider before): General no longer holds them, their old addresses open them there, and the
@@ -49232,6 +49345,8 @@ def main():
                   show290 == [True, True, "Show password", "text", "current-password", "Hide password", "pShow", "password"], show290)
             errs1685 = signin_forgot_check(check, browser, base, page.context.cookies())   # (#1685) a forgotten password
             check("…and no script fails on the sign-in page (#1685)", not errs1685, errs1685)
+            errs1321 = signin_sheet_check(browser, base, page.context.cookies(), check)   # (#1321, cold-load 1) sign-in and setup on auth.css
+            check("…and no script fails in signin_sheet_check (#1321)", not errs1321, errs1321)
 
         except Skip:   # #1029: a part this run leaves out
             pass
