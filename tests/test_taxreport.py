@@ -189,6 +189,10 @@ class TaxReport(unittest.TestCase):
         data = {"outOfPocket": {"payments": [pay("2026-10-02", "LAKESIDE CLINIC (FICTIONAL)", 40.0)]}, "oop": {"payments": [{"i": 0, "src": "ofx"}]}}
         self.assertEqual(taxreport.payments(data, 2026)[0]["src"], "From an OFX or QFX file you uploaded")
 
+    def test_a_qif_payment_says_where_it_came_from(self):   # #1164, finance 5
+        data = {"outOfPocket": {"payments": [pay("2026-01-06", "LAKESIDE CLINIC (FICTIONAL)", 40.0)]}, "oop": {"payments": [{"i": 0, "src": "qif"}]}}
+        self.assertEqual(taxreport.payments(data, 2026)[0]["src"], "From a QIF file you uploaded")
+
     def test_6_a_stored_amount_too_large_for_a_number(self):
         """(review of batch 2 task 3) a payment of a 400-digit integer (1e999's integer form, imported before such
         numbers were refused) is counted as nothing: the preview stopped with an OverflowError."""

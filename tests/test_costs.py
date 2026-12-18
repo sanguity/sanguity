@@ -401,6 +401,23 @@ class Costs(unittest.TestCase):
         self.assertEqual([(p["src"], p["claim"], p["hsa"]) for p in out], [("ofx", 1, None)],
                          "matched to the claim; a card's label says no HSA or FSA, so it isn't tagged")
 
+    def test_5d_a_qif_payment_is_a_file_of_its_own_kind(self):   # #1164, finance 5
+        self.assertEqual([oop.source(f, k) for f, k in (("payments-qif", ""), ("sanguity-data", "payments-qif:h:1"), ("manual", "payments-qif:h:1"))],
+                         ["qif", "qif", "typed"])
+        data = {"imports": {"1": {"format": "payments-qif"}},
+                "events": [{"id": 1, "t": "2026-03-02T12:00:00", "k": "claim", "title": "Visit", "key": "a:1"}],
+                "costs": [{"id": 1, "d": "2026-03-02", "owe": 40.0, "prov": CLINIC}],
+                "outOfPocket": {"payments": [
+                    {"d": "2026-03-02", "payee": "LAKESIDE CLINIC (FICTIONAL)", "amount": 40.0, "group": "Medical bills", "account": "HSA Card …0921",
+                     "key": "payments-qif:h:0000000000000001"}]}}
+        db = dbm.connect()
+        try:
+            out = oop.annotate(db, 999999, data, [1])["oop"]["payments"]
+        finally:
+            db.close()
+        self.assertEqual([(p["src"], p["claim"], p["hsa"]) for p in out], [("qif", 1, "HSA")],
+                         "matched to the claim, and tagged HSA by its account's name")
+
     def test_9_a_payments_spreadsheet(self):
         """#1163: a payments CSV uploaded: its columns matched, a preview of its payments, saved as "From a payments
         file you uploaded" (an HSA card tags HSA, a premium kept apart), the same file again adding only what's new,
@@ -847,6 +864,17 @@ class ActivityWords(unittest.TestCase):
         r = subprocess.run(["node", "-e", js, "\n".join(lines)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [["ofx", "ofx"], True, "From an OFX or QFX file you uploaded"])
+
+    def test_a_qif_key_is_its_own_source(self):   # #1164, finance 5
+        import subprocess
+        with open(os.path.join(ROOT, "www", "js", "costs.js"), encoding="utf-8") as f:
+            src = f.read()
+        lines = [re.search(rf"^const {n} = .*;$", src, re.M).group(0) for n in ("OOP_SRC", "oopSrc", "OOP_FILES")]
+        js = ("const vm = require('vm'), ctx = vm.createContext({}); vm.runInContext(process.argv[1], ctx);"
+              "console.log(JSON.stringify(vm.runInContext('[[\"payments-qif:h:1\", \"payments-qif:h:1:2\"].map(oopSrc), OOP_FILES.has(\"qif\"), OOP_SRC.qif]', ctx)))")
+        r = subprocess.run(["node", "-e", js, "\n".join(lines)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [["qif", "qif"], True, "From a QIF file you uploaded"])
 
     def test_a_same_mark_in_the_log(self):   # #1193
         """The activity log says what a person decided about a payment: the same payment as another (same: true),
