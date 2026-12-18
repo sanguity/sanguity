@@ -582,8 +582,10 @@
      duplicate or a possible match ticked, where it's still offered */
   // (#1164) A payments file chosen from, its first read: which categories and accounts are care, whether money in under
   // them counts as refunds, and the payee words that do. -> {part, sent}: sent() is what's asked to be read with
+  // (finance 7) A payments spreadsheet's "Every row is care" comes first, and sets the lists and words aside while it's ticked
   function chooseForm(j, applied) {
-    const c = j.choices, lists = [], flags = [];
+    const c = j.choices, lists = [], flags = [], sets = [];
+    let all = null;
     const range = c.from ? (c.from === c.to ? day(c.from) : `${day(c.from)} – ${day(c.to)}`) : "";
     const box = (text, value, on) => {
       const i = node("input", {type: "checkbox", value});
@@ -600,13 +602,15 @@
       if (hide) rest.forEach(lab => { lab.hidden = true; });
       const more = hide ? node("button", {class: "btn", type: "button", text: `Show all ${made.length}`}) : null;
       if (more) more.addEventListener("click", () => { rest.forEach(lab => { lab.hidden = false; }); more.remove(); rest[0].querySelector("input")?.focus(); });
-      parts.push(node("fieldset", {class: "imp-choose-list"}, node("legend", {text: l.label}), ...made.map(m => m[1]),
-        more, l.more ? node("p", {class: "hint", text: `${l.more.toLocaleString("en-US")} more not listed`}) : null));
+      const set = node("fieldset", {class: "imp-choose-list"}, node("legend", {text: l.label}), ...made.map(m => m[1]),
+        more, l.more ? node("p", {class: "hint", text: `${l.more.toLocaleString("en-US")} more not listed`}) : null);
+      sets.push(set);
+      parts.push(set);
     }
     for (const fl of c.flags || []) {
       const m = box(fl.label, fl.key, applied?.[fl.key] ?? fl.on);
       flags.push({key: fl.key, input: m[0]});
-      parts.push(m[1]);
+      if (fl.key === "all") { all = {input: m[0]}; parts.splice(1, 0, m[1]); } else parts.push(m[1]);
     }
     let words = null;
     if (c.words) {
@@ -634,8 +638,15 @@
       plus.addEventListener("click", add);
       input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); add(); } });
       render();
-      parts.push(node("fieldset", {class: "imp-choose-words"}, node("legend", {text: c.words.label}), list,
-        node("div", {class: "imp-choose-add"}, input, plus), pick));
+      const set = node("fieldset", {class: "imp-choose-words"}, node("legend", {text: c.words.label}), list,
+        node("div", {class: "imp-choose-add"}, input, plus), pick);
+      sets.push(set);
+      parts.push(set);
+    }
+    if (all) {   // (finance 7) every row kept: what else is offered waits, disabled, until it's unticked
+      const sync = () => sets.forEach(f => { f.disabled = all.input.checked; });
+      all.input.addEventListener("change", sync);
+      sync();
     }
     parts.push(node("p", {class: "hint", text: "The file is kept, encrypted, only until you save or discard this, then deleted."}));
     return {part: node("div", {class: "imp-choose"}, ...parts), sent: () => ({
@@ -654,7 +665,8 @@
     const out = (j.choice.left_out || []).map(x => `${x.n} ${x.what}`).join(" and ");
     const ch = node("button", {class: "btn", type: "button", text: "Change"});
     ch.addEventListener("click", change);
-    return [node("p", {class: "imp-chosen"}, `Read with your choice for ${j.label} files: ${said.join("; ") || "nothing chosen"}. `, ch),
+    return [node("p", {class: "imp-chosen"}, a.all ? "Every row in this file is kept as a payment for care. "   // (finance 7)
+      : `Read with your choice for ${j.label} files: ${said.join("; ") || "nothing chosen"}. `, ch),
       node("p", {class: "imp-chosen-counts", text: `${j.choice.read.toLocaleString("en-US")} transactions read, ${j.choice.kept.toLocaleString("en-US")} kept.${out ? ` ${out} left out.` : ""}`}),
       node("p", {class: "hint", text: "The file is kept, encrypted, only until you save or discard this, then deleted."})];
   }
@@ -790,7 +802,7 @@
             done(poll(card, pid, j.id, STAGES.parsing));
           });
           fill(card,
-            node("p", {class: "imp-state", text: stateWords(j)}),
+            node("p", {class: "imp-state", text: ASKED}),   // (finance 7) under Change too
             node("h3", {class: "imp-title", text: j.label || j.importer}),
             node("p", {class: "imp-from"}, keepDates([j.label || j.importer, range].filter(Boolean).join(" · "))),
             form.part,
@@ -802,7 +814,7 @@
           f.step("review");
           f.text("");
           f.progress(false);
-          if (!f.focus() && !f.card.hidden) announce(`${stateWords(j)}: ${f.title}.`);
+          if (!f.focus() && !f.card.hidden) announce(`${ASKED}: ${f.title}.`);
           return;
         }
         fill(card,
@@ -852,7 +864,8 @@
   }
   // what a review says it is: one with nothing in it (#534: its cycle records left out once tracking was turned off)
   // isn't all duplicates
-  const stateWords = j => j.choices && !j.choice ? "Choose what counts as care" : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
+  const ASKED = "Choose what counts as care";   // (#1164) a payments file's choice asked, first or under Change
+  const stateWords = j => j.choices && !j.choice ? ASKED : j.new ? "Ready to import" : sgNothing(j) ? "Nothing left to import"
     : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.left(j) ? "Waiting for your check"
     : typeof SgScanCheck !== "undefined" && j.scan && SgScanCheck.out(j) ? "Every value left out" : "All duplicates";
   // a review drawn again (f.fresh, above): one opened again (Sources' Waiting for you), or each other one of the
