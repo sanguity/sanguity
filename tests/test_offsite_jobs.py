@@ -143,6 +143,14 @@ class Base(unittest.TestCase):
         key_file = read(KEY_FILE)
 
         def keys_back():
+            """The key file as it was; what the test sealed under a key it added, sealed again under the key file's
+            own first (with the added keys below it meanwhile), so the next test reads the database as this one found it."""
+            lines = lambda data: [l for l in data.decode().splitlines() if l.strip() and not l.startswith("#")]   # noqa: E731
+            added = [l for l in lines(read(KEY_FILE)) if l not in lines(key_file)]
+            if added:
+                write(KEY_FILE, key_file + "".join(l + "\n" for l in added).encode())
+                crypto.keyring.reset()
+                atrest.seal_everything(self.db)
             write(KEY_FILE, key_file)
             os.chmod(KEY_FILE, 0o600)
             crypto.keyring.reset()
@@ -943,7 +951,7 @@ class Pruning(Base):
         self.assertEqual(noted(self.db, "offsite.prune"), [("scheduled backup", {"deleted": len(gone)})])
         self.assertEqual([r["kind"] for r in runs(self.db)], ["upload", "prune", "list", "check"],
                          "the module's order; a check too, as the first copies there were sent over a month ago")
-        self.assertEqual((self.last("check")["file"], self.last("check")["ok"]), (names[-1], 1))
+        self.assertEqual((self.last("check")["file"], self.last("check")["ok"]), (names[-1], 1), self.last("check")["message"])
         dels = [r[1] for r in self.fake.seen("DELETE", "object")]
         self.assertEqual(dels, sorted(dels), "oldest first")
 
