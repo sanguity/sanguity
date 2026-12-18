@@ -2583,6 +2583,8 @@ svg.ck-span,svg.ck-span svg{display:block;width:100%;height:28px;overflow:visibl
 .med-scheds{list-style:none;margin:var(--sp-2) 0 0;padding:0}
 .med-scheds>li:last-child{border-bottom:0}
 .med-scheds .cell-btn{text-align:left}
+/* ---- refill running low (#1667, refill 5, supply.js): the Overview's line in Today's doses */
+#ovDoses>.ov-supply{margin:0 0 var(--sp-2);font-weight:var(--fw-medium)}
 /* (#1743) a name of 200 letters with no space wraps in the rows, Today and the schedules, and in the drawer's heading, not widening the page;
    break-word with max-width keeps an ordinary word whole (#1365): only a word wider than its row is broken */
 #view-medications :is(.cell-btn,.n,.name,.s,b),#dtitle{overflow-wrap:break-word;max-width:100%}

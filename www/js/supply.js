@@ -181,3 +181,30 @@ function supplyShown(inDrawer = true) {
   if (sect.dataset.state !== "ready") sect.replaceWith(...supplyPart(m));
   else medAgain(m);
 }
+
+/* ---- the Overview's line in Today's doses (#ovDoses), under its heading, only when one is running low: a link to the
+   Supply card while the Medications tab is shown, the same words alone when it's hidden */
+const supplyLows = () => { const have = supplyHave();
+  return !have ? [] : MEDS.filter(mrCurrent).map(m => [m, have.est[m.key]]).filter(([, e]) => e && e.low && !e.off && e.end)
+    .sort(([, a], [, b]) => a.end < b.end ? -1 : a.end > b.end ? 1 : 0); };
+function supplyLine() {
+  const lows = supplyLows();
+  if (!lows.length) return null;
+  const text = supplyLineSays(lows);
+  return el("p", {class: "ov-supply", id: "ovSupply"}, ...(shownTabs().includes("medications") ? [el("a", {href: "#medications", onclick: ev => {
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button) return;   // (a new tab or window: the browser's, as ovGo's)
+    ev.preventDefault(); pickTab("medications"); if (state.tab === "medications") supplyHead(); }}, ...keepDates(text))] : keepDates(text)));
+}
+/* the line put in, or taken out, where Today's doses is drawn (supplyShown: as the count comes) */
+function supplyMark() {
+  const card = document.getElementById("ovDoses");
+  if (!card) return;
+  card.querySelector(":scope > .ov-supply")?.remove();
+  const line = supplyLine();
+  if (line) card.querySelector(":scope > h2")?.after(line);
+}
+/* the card's heading focused (the Overview's link): it says how each is counted */
+function supplyHead() {
+  const h = document.querySelector("#medSupply h2");
+  if (h) { h.tabIndex = -1; h.focus(); }
+}
