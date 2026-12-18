@@ -309,6 +309,31 @@ def remove(db, pid, aid):
     return was
 
 
+def move_keys(db, pid, moves, left=None):
+    """The profile's appeals whose claim is a key of moves ({old key: new key}, as edits.follow_rebuild and
+    records.rekey_stamped move corrections) kept under the new key, so each finds its claim again. Who changed it and
+    when stay as they were. With `left` (a list), a row that can't be read or moved is named there and the rest go on;
+    else the error is raised. Call inside the transaction that moves the corrections. -> how many moved"""
+    from . import records
+    moves = {k: v for k, v in (moves or {}).items() if isinstance(k, str) and isinstance(v, str) and v.strip() and k != v}
+    if not moves:
+        return 0
+    n = 0
+    for r in db.execute("SELECT id, body FROM claim_appeals WHERE profile_id=?", (pid,)).fetchall():
+        try:
+            b = json.loads(crypto.dec(r["body"]))
+            if isinstance(b, dict) and isinstance(b.get("claim"), str) and b["claim"] in moves:
+                db.execute("UPDATE claim_appeals SET body=? WHERE id=?", (_enc({**b, "claim": moves[b["claim"]]}), r["id"]))
+                n += 1
+        except Exception:   # weakened: re-raised unless a re-key collects it in `left`, as corrections are
+            if left is None:
+                raise
+            left.append(f"appeal {r['id']}")
+    if n:
+        records._bump(db, pid)
+    return n
+
+
 def check_prev(db, pid, b, aid=None):
     """b's prev (the appeal of the level before): this profile's, of the same claim, not itself (aid: the appeal b is
     of, for a change)."""

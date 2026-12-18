@@ -380,9 +380,9 @@ def stored(pid, data):
         return records.store(DB, pid, data, "dataset")
 
 
-def stored_with_files(pid, data):
+def stored_with_files(pid, data, origin="dataset"):
     """data loaded as an import folder of its own (prof.import_dataset), each file its details name written beside it:
-    documents the profile keeps, as an import's are"""
+    documents the profile keeps, as an import's are; origin "build": as the setup build loads it"""
     folder = tempfile.mkdtemp(dir=TMP)
     for d in data["details"].values():
         if d.get("type") == "file":
@@ -390,7 +390,7 @@ def stored_with_files(pid, data):
                 f.write(b"%PDF-1.4 a fictional letter " + d["url"].encode())
     with open(os.path.join(folder, "data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f)
-    prof.import_dataset(DB, pid, folder)
+    prof.import_dataset(DB, pid, folder, origin=origin)
 
 
 def by_claim(pid):
@@ -477,6 +477,35 @@ class Kept(KeptCase):
         new = by_claim(pid)["CL-9"]
         self.assertNotEqual(new, old)
         self.assertEqual(listed(pid)[0]["claim"], new, "found again by its key")
+
+    def test_a_rebuild_that_renames_its_claim_moves_it(self):
+        """The setup build redone with the claim's title changed at the same minute: its corrections follow it to its
+        new content key (edits.follow_rebuild), and so does its appeal."""
+        pid = new_profile("Hal Example (fictional)")
+        stored_with_files(pid, dataset(claim(1, "2026-02-01T12:00:00", "CL-8", "PROVIDER_DENIED", 0.0)), "build")
+        was = by_claim(pid)["CL-8"]
+        added(pid, was, denied="2026-02-05")
+        self.assertEqual(listed(pid)[0]["claim"], was)
+        stored_with_files(pid, dataset(claim(1, "2026-02-01T12:00:00", "CL-8", "PROVIDER_DENIED", 0.0, title="Office visit, renamed (fictional)")),
+                          "build")
+        now = by_claim(pid)["CL-8"]
+        self.assertNotEqual(now, was)
+        self.assertEqual(listed(pid)[0]["claim"], now, "found again by its new key")
+        (body,) = [b for _, b in appeals._rows(DB, pid)]
+        self.assertEqual(body["claim"], edits.content_key("claim", "2026-02-01T12:00:00", "Office visit, renamed (fictional)"))
+
+    def test_a_rekey_of_its_claim_moves_it(self):
+        """A record saved before #1022 keyed again at start-up (records.rekey_stamped): its appeal follows it."""
+        pid = new_profile("Ida Example (fictional)")
+        old, new = "fhir:http://a.example/fhir#req-9|Claim/c-9", "fhir:Claim/c-9"
+        c = claim(1, "2026-02-01T12:00:00", "CL-7", "PROVIDER_DENIED", 0.0)
+        c[0]["key"] = old
+        stored_with_files(pid, dataset(c))
+        added(pid, by_claim(pid)["CL-7"], denied="2026-02-05")
+        dbm.meta_set(DB, records.STAMPED_KEYS, "1")
+        self.assertGreater(records.rekey_stamped(DB), 0)
+        self.assertEqual([b["claim"] for _, b in appeals._rows(DB, pid)], [new])
+        self.assertEqual(listed(pid)[0]["claim"], by_claim(pid)["CL-7"])
 
     def test_a_replaced_claim_is_followed_or_said(self):
         added(self.pid, self.ev["CL-3"])

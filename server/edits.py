@@ -520,6 +520,8 @@ def follow_rebuild(db, pid, before, after):
     doccat.move_keys(db, pid, moves)   # (#1879) the documents' catalogue rows, found by the same keys, move with them
     from . import lookmarks
     lookmarks.move_keys(db, pid, moves)   # (#1671) and Waiting for you's answers about the records
+    from . import appeals
+    appeals.move_keys(db, pid, moves)   # (#1673) and the appeals of claims, each found by its claim's key
     return moved
 
 
