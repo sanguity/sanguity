@@ -47,7 +47,8 @@
 
   <!-- Waiting for you (sources-waiting.js, needs-a-look 1), for owners and editors: what Sanguity can't settle on its
        own (GET .../look), a card per section, each hidden while it has nothing: imports left at their preview (Review
-       opens one under them), portals that need you, possibly the same result or payment, dates that can't be right -->
+       opens one under them), portals that need you, possibly the same result or payment, dates that can't be right;
+       then Your answers, closed, while there's one (needs-a-look 2, #1671: what was answered here, each with Ask again) -->
   <div id="waiting" hidden>
     <p class="hint">Imports and records Sanguity can't settle on its own. Nothing here changes until you choose.</p>
     <p class="msg" id="lookMsg"></p>
@@ -68,6 +69,11 @@
       <h2>Dates that can't be right</h2>
       <ul class="src-wait"></ul>
     </section>
+    <details class="card" id="lookSaid" hidden>
+      <summary>Your answers</summary>
+      <p class="hint">What was answered here. Ask again lists it again while it still needs a look.</p>
+      <ul class="src-wait"></ul>
+    </details>
   </div>
 
   <!-- All sources, its id overview (sources-overview.js, #283, #1273): its state in a sentence under the title (#1306),

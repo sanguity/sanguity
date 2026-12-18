@@ -35159,11 +35159,11 @@ def main():
                 document.querySelector('#srcNav [aria-current=page]')?.dataset.group, document.getElementById('groupTitle').textContent,
                 [...document.querySelectorAll('#waiting > section:not([hidden]) h2')].map(h => h.textContent), {ROWS_LOOK}('#lookDates')]""")
             check("Waiting for you is a group of its own, second in Sources' sidebar after All sources, shown by its address, with "
-                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today” (needs-a-look 1)",
+                  "“Possibly the same” (the result and two payments) and “Dates that can't be right”, the day two years ahead saying “1 result” and “after today”, with Open and The date is right (needs-a-look 1)",
                   typed_look == 200 and first_look[:3] == [["overview", "waiting"], "waiting", "Waiting for you"]
                   and first_look[3] == ["Possibly the same (3)", "Dates that can't be right (1)"]
                   and len(first_look[4]) == 1 and "1 result" in first_look[4][0][1] and "after today" in first_look[4][0][1]
-                  and first_look[4][0][2] == ["Open"], [typed_look, first_look])
+                  and first_look[4][0][2] == ["Open", "The date is right"], [typed_look, first_look])   # (needs-a-look 2, #1671: The date is right; owner OK 2026-12-18)
             # Same result, by keyboard: the row goes, the toast says it's linked, focus on the next item's first button
             # (a payment's), then the toast's Undo brings the row back
             result_li = "[...document.querySelectorAll('#lookSame li[data-ref]')].find(li => li.querySelector('button')?.textContent === 'Same result')"
