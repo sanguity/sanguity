@@ -114,6 +114,7 @@ check changes without updating the list, and it exercises this table against a l
 | Reading a document's lab results (#1672, `POST …/documents/{doc}/read-results`): a copy of the document made an upload and read in the background as any import, to its review; the open logged as any | No | Start | Start | No (404) | No | No |
 | Adding and deleting documents (#1400, `POST …/documents/add`, `DELETE …/documents/{doc}`): the files of an upload of the profile added as documents, each an import of its own; a document added on its own deleted with every copy of it | No (403) | Add and delete | Add and delete | No (404) | No | No |
 | The documents' catalogue (#1401: `PUT …/documents/{doc}/details`, `POST …/documents/bulk`, `…/doc-tags`, `GET …/doc-zip`; #1766: `…/documents/{doc}/links`) | Read, download | Read, change | Read, change | No (404) | No | No |
+| Document rules (#1402: `…/doc-rules`, `…/doc-rules/{rid}`, `…/apply`, `…/undo`) | Read | Read, change, apply, undo | Read, change, apply, undo | No (404) | No | No |
 | Deciding a scanned read's values (#1672, `POST …/jobs/{jid}/scan`): confirm, change, leave, add or undo, at most 10,000 refs a request (64 KB a request at nginx; each ref at most 40 characters), applied to the review while it waits and nothing saved; the profile's own job only, else 404 | No | Yes | Yes | No (404) | No | No |
 | A scanned read's page pictures (#1672, `GET …/jobs/{jid}/scan/page/{n}`): the sealed picture of a page of the document, shown beside its review while it waits; never kept by a browser (`no-store`), nothing logged | No | Yes | Yes | No (404) | No | No |
 | Text recognition (#1129): its languages, import or download one (`/api/settings/install/ocr`) | No | No | No | Yes (with their own second factor and a fresh check; a language file's name, size and shape are checked, then Tesseract tries it with a time limit) | No | No |
@@ -1308,6 +1309,86 @@ plain on purpose (`AtRest`).
   `Routes` (`test_roles`, `test_foreign_ids_are_404`, `test_bad_references_in_words`, `test_undo_both_ways`,
   `test_made_is_the_servers`, `test_already_linked_is_409`, `test_viewer_sees_links`); the class `Rows`;
   `tests/test_security_refresh.py` `Reach.test_linking_a_document_is_an_editors`.
+
+### Document rules and suggestions (#1402)
+- **Who:** everyone the profile is shared with reads its rules (`GET /api/profiles/{pid}/doc-rules`, `need(...,
+  "viewer")`); editors and owners make, change, move and delete them, apply one and undo an Apply (`POST`, `PUT`,
+  `DELETE …/doc-rules/{rid}`, `POST …/{rid}/apply`, `POST …/{rid}/undo`, `need(..., "editor")` in each route before a
+  rule is looked up): a viewer is refused (403), an account the profile isn't shared with, an admin's included, finds
+  no profile (404), no session 401. The writes are hidden in the demo (`route_policy.HIDDEN`), the list allowed; none
+  is on the sharing port; CSRF by `main.guard` as every write. A rule id that isn't one of this profile's, another
+  profile's or one SQLite can't hold, is "That rule isn't one of this profile's." (404), the same for each, so nothing
+  says whether it exists. Reading the rules reads only `doc_rules` and `doc_tags`, never the records.
+- **What is checked** (`docrules.check`, `server/routes_docrules.py`): what it looks for is any of its words, all of
+  them or a phrase; where, the text, the file name (the document's listed title) or either; its words folded as From
+  is (control, format, private-use and unassigned characters taken out), at least one and at most 200 characters and 20
+  words (a phrase may be longer within 200); its tags ids of this profile's tags (`StrictInt`, so `true` or `"3"` is a
+  422), at most 20; its Kind one of the list but never "Key document" (a key document needs its legal kind and is set
+  one document at a time); From at most 200 characters, folded; On a yes or no (`StrictBool`); and something to do
+  (a tag, a Kind or a From). At most 100 rules a profile. The request's own limits are twice these, so a person reads
+  the cap in words. Each write is one transaction: a refusal writes nothing, never a 500. What a rule may set is only
+  filing: tags, Kind and From. It never changes Filed, a key document's Kind or legal kind, or a field a person set
+  (`docrules.run`): a value a person set, or changed since a rule set it, and a tag a person took off stay theirs;
+  the first rule in order holds a field.
+- **Matching:** no rule's words are ever a pattern. A document's name and text are made into words once (one fixed
+  character class, `[^\W_]+`, casefolded), and each rule is set lookups of its words, or its phrase, its words joined, as
+  a substring of the document's words joined: linear in the text, whatever a rule says. The text is at most
+  `ocr.MAX_CHARS` (200,000 characters) a document; `Matching.test_ten_megabytes_against_a_hundred_rules` runs 100
+  rules on 10 MB within 2 seconds.
+- **The background run** (`docrules.step`, on the OCR thread after `doc_sha.step`): each document as it's added, and
+  again once its text is read (`documents.rules_run`: 0, 1, 2), at most 20 a turn; the documents of a profile without
+  rules are marked done in one statement, without decrypting anything (but those added on Documents, for their
+  suggestions). A failing batch is marked done, so a broken document never runs again.
+- **At rest:** a rule's body (`doc_rules.body`) sealed (`atrest.FIELDS`); what a rule set on a document (`ruled`) and
+  a document's suggestions (`suggest`) inside its catalogue row's sealed body; `position` and `rules_run` plain
+  integers.
+- **Logged:** counts only (`documents` {"change": "rule", "count": 1}, and an Apply's or an Undo's {"change": "rule",
+  "count": n, "apply" | "undo": true} when it changed something), never a rule's words, a tag, a Kind, From or a
+  title; a dry Apply and the background run aren't logged as activity. The thread's errors are logged as
+  `log.exception("document rules")`, where it happened and never the message (`main.QuietTracebacks`), so no
+  document's words reach the log.
+- **Apply and Undo:** Apply runs the one rule (on or off) on every document the records list, keeping what a person
+  set and what an earlier rule holds as the background run does; `{dry: true}` says what it would change and writes nothing. It reads one document's text at a
+  time (`docrules._text`), never a profile's every one. Its reply's Undo is three small fields, `{rule, apply, sig}`:
+  `apply` a random stamp each row it changed records with the value before; `sig` a pepper MAC under its own label
+  (`docrules.UNDO_LABEL`) over the profile, the rule and the stamp, checked with `hmac.compare_digest`. Any other undo,
+  another profile's or rule's, a changed stamp or a made-up one, is refused (400, "That Undo isn't the one this rule's
+  Apply gave, so nothing was changed."), writing nothing. What's put back comes from the rows, never the request (the
+  request is at most ten short fields): only a row still as the rule left it is put back (a row the Apply made
+  deleted when nothing else is in it); one a person changed since is left whole and counted kept. A used Undo sent
+  again finds nothing to put back.
+- **Suggestions** (`docsuggest`): a date in the text (a real day from 1900 to today, never one right after "birth",
+  "dob" or "born"), a name the records already hold, and the text's first line that reads as a title (at most 80
+  characters, folded); nothing else of a document is read. Only for a document added on Documents, still in the Inbox,
+  whose text was found; kept in its row and served only for an Inbox row. They never act alone: Use these is a
+  person's Details save (it files the document and is logged as any), Not these (`{"suggest": false}`, editors only)
+  only stops the offer, neither filing nor logged.
+- **Export and restore** (`docrules.for_export`, `from_export`, `restore`; `doccat.for_export`, `from_export`): Export
+  everything carries the rules (`docRules`: what each looks for and does, its tags by name), and in each catalogue row
+  what rules set (`ruled`, a rule by its place in `docRules`, tags by name) and its suggestions (`suggest`). Loading one
+  is untrusted input: each rule is checked as a person's (`docrules.check`), each row's `ruled` and `suggest` as their
+  own shapes (a Kind of the list but "key", From at most 200, a place 0 to 100, a date an ISO day, a title at most 80);
+  more than 100 rules, an export's or with the profile's own, or a damaged one, is refused whole in words before
+  anything is kept. A place names only a rule the same load wrote or found here (else none), so an export can never
+  name another profile's rule or plant an Apply's stamp; a rule like one here is left as it is.
+- **Share links** carry none of it: a link's view names its fields, never "doc", "docRules", a rule's words or a
+  suggestion.
+- **Review:** met (4.1.3, 4.2.1, 5.1.3, 7.1.2, 8.3.4). No finding.
+- **Tests:** `tests/test_doc_rules.py` the class `Routes` (`test_make_list_change_move_delete`, `test_roles`,
+  `test_the_caps`, `test_logged_as_counts`, `test_reading_the_rules_never_puts_the_records_together`,
+  `test_a_rule_write_moves_the_records_revision`, `test_sealed_at_rest`); `Checking` (`test_refusals_in_words`,
+  `test_a_phrase_may_be_long_but_not_any_or_all`); `Matching` (`test_ten_megabytes_against_a_hundred_rules`);
+  `Running` (`test_a_persons_change_survives_the_rule_running_again`, `test_a_filed_documents_own_fields_are_its_persons`,
+  `test_rules_never_file_and_never_touch_a_key_document`, `test_the_first_rule_wins`); `Runs`
+  (`test_a_failing_batch_is_marked_done`, `test_a_profile_without_rules_is_marked_at_once`); `Suggestions`
+  (`test_no_suggestion_is_used_without_use_these`, `test_not_these_neither_files_nor_logs`,
+  `test_a_portals_document_gets_none`, `test_a_filed_one_gets_none`, `test_viewer_cannot_use_them`); `Suggesting`
+  (`test_only_filing_never_what_it_says`); `Logs` (`test_no_document_text_in_the_log`); `Applying`
+  (`test_dry_counts_and_writes_nothing`, `test_a_forged_undo`, `test_undo_keeps_what_changed_since`,
+  `test_roles_and_an_off_rule`, `test_the_undo_is_small`, `test_each_documents_text_is_read_alone`); `Exported`
+  (`test_the_round_trip`, `test_a_rule_gone_is_place_0`, `test_damaged_or_too_many_refused_whole`);
+  `tests/test_doc_catalog.py` `ExportRestore.test_share_links_carry_none`; `tests/test_security_refresh.py`
+  `Reach.test_document_rules_an_editors_and_read_by_a_viewer`; `tests/test_demo_mode.py` (the routes' demo policy).
 
 ### Saves from an older page (#1563)
 - A follow-up, a records request, a family history entry of one's own, a medication's schedule line, a medication of
