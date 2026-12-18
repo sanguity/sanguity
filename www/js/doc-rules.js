@@ -5,12 +5,20 @@
    and again once its text is read; what a person set by hand is never changed by one. The card lists them in that
    order, each headed by what it looks for and saying in a sentence what it does, from the profile's tags and Kinds as
    the server lists them (GET …/doc-rules reads only the rules and tags, never the records). Viewers see the list,
-   without controls. What the server refuses is said in its own words, under the card.
+   without controls.
+
+   Owners and editors make one (New rule), change one (Edit: the form in its place), move it up or down the order, and
+   delete one, asked first ("What it set on documents stays as it is.": there's no Undo). While the form is open the
+   other rules' buttons are put away, so nothing drawn again takes its words; words typed in it mark the card
+   (data-dirty), so the group's bar offers Save and Discard for them, the sidebar marks the group, and leaving the page
+   or picking another profile asks first (sidebar.js). Save rule sends only what's set (a change: only what changed);
+   what the server refuses is said in its own words, under the card, the form kept as typed.
 
    drawDocRules(p): the card, drawn for the profile shown (settings.js setShow, and sharing.js each time its group is
-   opened). Plain script; all files share one scope. */
+   opened), never over words typed for the same profile. drSave() and drDiscard(): the form's Save rule and Cancel, the
+   group bar's Save and Discard (sharing.js). Plain script; all files share one scope. */
 "use strict";
-let DR_P = null;   // the profile drawn
+let DR_P = null, DR_OPEN = null, DR_AT = 0;   // the profile drawn; the form open ("new", or the id of the rule it changes); where the row acted on was
 
 async function drCall(path, method = "GET", body) {
   const r = await api(path, {method, body: body === undefined ? undefined : JSON.stringify(body)});
@@ -36,7 +44,16 @@ function drDoes(r, tagOf, kindOf) {
   return s[0].toUpperCase() + s.slice(1) + ".";
 }
 
-async function drawDocRules(p) {
+/* the card for profile p, from outside (settings.js, sharing.js): its form put away, unless it holds words typed for p */
+function drawDocRules(p) {
+  if (DR_P && DR_P.id === p.id && $("#docrules")?.hasAttribute("data-dirty")) return Promise.resolve();
+  DR_OPEN = null;
+  return drDraw(p);
+}
+/* the card drawn as the server has it now; focus, what takes focus then: "new" New rule, "form" the form's first field,
+   a rule's id and a control's letter ("12e" Edit, "12u" Move up, "12d" Move down, "12x" Delete), "gone" near where a
+   deleted rule was. The form open (DR_OPEN) is drawn again as it is, its words kept */
+async function drDraw(p, focus) {
   DR_P = p;
   const card = $("#docrules"), body = $("#docrulesBody"), msg = $("#docrulesMsg");
   if (!card) return;
@@ -45,14 +62,138 @@ async function drawDocRules(p) {
   try { d = await drCall(`profiles/${p.id}/doc-rules`); }
   catch (e) { body.replaceChildren(); sayIn(msg, e.message, true); return; }
   if (DR_P !== p) return;
-  const rules = Array.isArray(d.rules) ? d.rules : [];
-  const tagOf = new Map((Array.isArray(d.tags) ? d.tags : []).map(t => [t.id, t]));
-  const kindOf = new Map((Array.isArray(d.kinds) ? d.kinds : []).map(k => [k.id, k.name]));
-  const row = r => {
-    const hd = "dr" + r.id;
-    const words = [el("h3", {class: "sub", id: hd, text: drHead(r)}), el("p", {class: "dr-does", text: drDoes(r, tagOf, kindOf)}),
-      r.on === false ? el("p", {class: "dr-off", text: "Off: it doesn't run on documents added."}) : null];
-    return setRow(present(...words), null, {tag: "section", "aria-labelledby": hd, "data-docrule": r.id});
+  const rules = Array.isArray(d.rules) ? d.rules : [], tags = Array.isArray(d.tags) ? d.tags : [], kinds = Array.isArray(d.kinds) ? d.kinds : [];
+  const tagOf = new Map(tags.map(t => [t.id, t])), kindOf = new Map(kinds.map(k => [k.id, k.name]));
+  const edit = p.role === "owner" || p.role === "editor";
+  if (DR_OPEN != null && DR_OPEN !== "new" && !rules.some(r => r.id === DR_OPEN)) DR_OPEN = null;   // (deleted elsewhere since)
+  if (!edit) DR_OPEN = null;
+  const open = DR_OPEN;
+  const was = $("#drForm"), keep = was && was.sgFor === `${p.id}:${open}` && card.hasAttribute("data-dirty") ? was : null;
+  if (open == null || !keep) card.removeAttribute("data-dirty");
+  const form = open == null ? null : keep || drForm(p, open === "new" ? null : rules.find(r => r.id === open), tags, kinds);
+  // (another profile shown since, settings.js's PID: not drawn again, which would show this one in its place; what's
+  // answered said in a toast with this one's name, #367)
+  const here = () => PID === p.id, theirs = () => here() ? "" : `${p.name}: `;
+  const say = (text, bad) => { if (here()) sayIn(msg, text, bad); else toast(theirs() + text); };
+  // a change: made, the card drawn again as it is now, and only then said (what's said is what's shown)
+  const act = async (f, run) => {
+    let err = null;
+    try { await run(); } catch (e) { err = e.message; }
+    if (here()) await drDraw(p, f);
+    if (err) say(err, true);
+    return !err;
   };
-  body.replaceChildren(rules.length ? el("div", {id: "docRuleList"}, ...rules.map(row)) : el("p", {class: "hint", text: "No rules yet."}));
+
+  const row = (r, i) => {
+    if (r.id === open) return form;
+    const hd = "dr" + r.id;
+    const words = present(el("h3", {class: "sub", id: hd, text: drHead(r)}), el("p", {class: "dr-does", text: drDoes(r, tagOf, kindOf)}),
+      r.on === false ? el("p", {class: "dr-off", text: "Off: it doesn't run on documents added."}) : null);
+    if (!edit || open != null) return setRow(words, null, {tag: "section", "aria-labelledby": hd, "data-docrule": r.id});
+    const btn = (text, label, key, run) => el("button", {class: "btn", type: "button", text, "aria-label": label, "data-act": key, onclick: run});
+    const move = (to, said) => act(`${r.id}${to === "up" ? "u" : "d"}`, async () => {
+      await drCall(`profiles/${p.id}/doc-rules/${r.id}`, "PUT", {move: to});
+      say(said);
+    });
+    return setRow(words, el("div", {class: "acts", onclick: () => { DR_AT = i; }},
+      btn("Edit", `Edit ${r.label}`, "e", () => { DR_OPEN = r.id; drDraw(p, "form"); }),
+      i > 0 ? btn("Move up", `Move ${r.label} up`, "u", () => move("up", "Moved up.")) : null,
+      i < rules.length - 1 ? btn("Move down", `Move ${r.label} down`, "d", () => move("down", "Moved down.")) : null,
+      btn("Delete", `Delete ${r.label}`, "x", async () => {
+        if (!await ask({title: "Delete this rule?", message: "What it set on documents stays as it is.", action: "Delete rule", danger: true})) return;
+        await act("gone", async () => {
+          await drCall(`profiles/${p.id}/doc-rules/${r.id}`, "DELETE");
+          say("Deleted.");
+        });
+      })), {tag: "section", "aria-labelledby": hd, "data-docrule": r.id});
+  };
+  const list = rules.length ? el("div", {id: "docRuleList"}, ...rules.map(row))
+    : el("p", {class: "hint", text: edit ? "No rules yet. Make one with New rule." : "No rules yet."});
+  const tail = !edit ? null : open === "new" ? form : open == null
+    ? el("button", {class: "btn", type: "button", id: "drNew", text: "New rule", onclick: () => { DR_OPEN = "new"; drDraw(p, "form"); }}) : null;
+  body.replaceChildren(...present(list, tail));
+
+  if (focus === "new") $("#drNew")?.focus();
+  else if (focus === "form") $("#drLook")?.focus();
+  else if (focus != null) {
+    const rows = [...body.querySelectorAll("[data-docrule]")];
+    const m = /^(\d+)([eudx])$/.exec(String(focus));
+    const at = m ? rows.find(x => x.dataset.docrule === m[1]) : null;
+    // a move's own button, else its other one (first or last now), else its Edit
+    const to = at && (at.querySelector(`[data-act="${m[2]}"]`) || (m[2] === "u" || m[2] === "d" ? at.querySelector(`[data-act="${m[2] === "u" ? "d" : "u"}"]`) : null)
+      || at.querySelector('[data-act="e"]'));
+    if (to) to.focus({preventScroll: true});
+    else focusNear(rows, Math.min(DR_AT, rows.length), '[data-act="e"]', $("#drNew") || $("#docrulesHd"));
+  }
+}
+
+/* the form, New rule's (rule null) or Edit's (filled as the rule is kept): Look in, Has, Words, Add tags (the profile's,
+   a checkbox each), Set Kind, Set From, On; Save rule and Cancel. Words typed mark the card changed */
+function drForm(p, rule, tags, kinds) {
+  const field = (label, ctl, ...more) => el("div", {class: "dr-f"}, el("label", {for: ctl.id, text: label}), ctl, ...more);
+  const select = (id, opts, value) => { const s = el("select", {id}, ...opts.map(([v, t]) => el("option", {value: v, text: t}))); s.value = value; return s; };
+  const look = select("drLook", [["either", "The text or file name"], ["text", "The text"], ["name", "The file name"]], rule?.field || "either");
+  const match = select("drMatch", [["any", "Any of these words"], ["all", "All of these words"], ["phrase", "This phrase"]], rule?.match || "any");
+  const words = el("input", {type: "text", id: "drWords", maxlength: "200", autocomplete: "off", spellcheck: "false", "aria-describedby": "drWordsHint"});
+  words.value = rule?.words || "";
+  const had = new Set(rule?.tags || []);
+  const picks = tags.length ? el("div", {class: "tag-picks"}, ...tags.map(t => el("label", {class: "check"},
+    el("input", {type: "checkbox", class: "dr-tag", id: "drTag" + t.id, value: String(t.id), checked: had.has(t.id) || null}), docTagChip(t))))
+    : el("p", {class: "hint", text: "No tags yet: make them under Document tags."});
+  const kind = select("drKind", [["", "Leave as it is"], ...kinds.map(k => [k.id, k.name])], rule?.kind || "");
+  const from = el("input", {type: "text", id: "drFrom", maxlength: "200", autocomplete: "off"});
+  from.value = rule?.from || "";
+  const on = el("input", {type: "checkbox", id: "drOn", checked: !rule || rule.on !== false || null});
+  const form = el("form", {id: "drForm", class: "dr-form", "aria-labelledby": "drFormHd", onsubmit: ev => { ev.preventDefault(); drSave(); }},
+    el("h3", {class: "sub", id: "drFormHd", text: rule ? "Edit rule" : "New rule"}),
+    el("div", {class: "dr-fields"}, field("Look in", look), field("Has", match),
+      field("Words", words, el("p", {class: "hint", id: "drWordsHint", text: "Whole words, capitals ignored: “shield” doesn't find “shields”."}))),
+    el("fieldset", {class: "dr-tags"}, el("legend", {text: "Add tags"}), picks),
+    el("div", {class: "dr-fields"}, field("Set Kind", kind), field("Set From", from)),
+    el("label", {class: "check dr-on"}, on, "On: runs on each document added"),
+    el("div", {class: "row"}, el("button", {class: "btn primary", type: "submit", text: "Save rule"}),
+      el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => drDiscard()})));
+  const changed = () => $("#docrules").setAttribute("data-dirty", 1);
+  form.addEventListener("input", changed);
+  form.addEventListener("change", changed);
+  form.sgRule = rule || null;
+  form.sgFor = `${p.id}:${rule ? rule.id : "new"}`;
+  return form;
+}
+
+/* the form saved (Save rule, the group bar's Save): a new rule with what's set, a change with what changed. Saved: the
+   card drawn again, "Saved.", focus on the rule's Edit; refused: said under the card, the form kept as typed. -> whether
+   it was saved */
+async function drSave() {
+  const f = $("#drForm"), p = DR_P, msg = $("#docrulesMsg");
+  if (!f || !p || f.getAttribute("aria-busy") === "true") return false;
+  const was = f.sgRule;
+  const v = {match: $("#drMatch").value, field: $("#drLook").value, words: $("#drWords").value, kind: $("#drKind").value, from: $("#drFrom").value,
+    on: $("#drOn").checked, tags: [...f.querySelectorAll(".dr-tag:checked")].map(x => +x.value)};
+  const same = (a, b) => [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
+  const send = !was ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k === "on" || (Array.isArray(x) ? x.length : x !== "")))
+    : Object.fromEntries(Object.entries(v).filter(([k, x]) => k === "tags" ? !same(x, was.tags || []) : x !== (k === "on" ? was.on !== false : was[k] ?? "")));
+  f.setAttribute("aria-busy", "true");
+  let got;
+  try { got = await drCall(was ? `profiles/${p.id}/doc-rules/${was.id}` : `profiles/${p.id}/doc-rules`, was ? "PUT" : "POST", send); }
+  catch (e) {
+    f.removeAttribute("aria-busy");
+    if (PID === p.id) sayIn(msg, e.message, true); else toast(`${p.name}: ${e.message}`);
+    return false;
+  }
+  f.removeAttribute("aria-busy");
+  const id = was ? was.id : (Array.isArray(got.rules) ? got.rules.at(-1)?.id : null);
+  DR_OPEN = null;
+  $("#docrules").removeAttribute("data-dirty");
+  if (PID !== p.id) { toast(`${p.name}: Saved.`); return true; }
+  await drDraw(p, id != null ? id + "e" : "new");
+  sayIn(msg, "Saved.");
+  return true;
+}
+/* the form put away, its words let go (Cancel, the group bar's Discard): the card drawn again, focus on what opened it */
+function drDiscard() {
+  const open = DR_OPEN;
+  DR_OPEN = null;
+  $("#docrules")?.removeAttribute("data-dirty");
+  if (DR_P) return drDraw(DR_P, open === "new" || open == null ? "new" : open + "e");
 }

@@ -4042,6 +4042,26 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 #docrules h3.sub{overflow-wrap:anywhere}
 #docrules .dr-does{margin:0;overflow-wrap:anywhere}
 #docrules .dr-off{margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-3)}
+/* its form (New rule, Edit in the rule's place): its fields two or three a row where there's room, one a row on a phone,
+   each named above it; the tags a checkbox each by its chip; On a checkbox; a phone's checkboxes 44 px tall with their
+   label, as a finger needs */
+#docrules .dr-form{display:grid;gap:var(--sp-3);padding:var(--sp-3) 0;border-top:1px solid var(--grid)}
+#docrules .dr-form>h3{margin:0}
+#docrules .dr-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--sp-3)}
+#docrules .dr-f{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
+#docrules .dr-f>label,#docrules .dr-tags>legend{font-size:var(--fs-3);font-weight:var(--fw-semibold);color:var(--ink2)}
+#docrules .dr-f>:is(input,select){width:100%;min-width:0}
+#docrules .dr-f>.hint{margin:0}
+#docrules .dr-tags{margin:0;padding:0;border:0;min-width:0}
+#docrules .dr-tags>legend{padding:0;margin-bottom:var(--sp-1)}
+#docrules .dr-tags>.hint{margin:0}
+#docrules .tag-picks{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3)}
+#docrules label.check{display:flex;align-items:center;gap:var(--sp-2);min-height:24px;color:var(--ink);overflow-wrap:anywhere}
+#docrules label.check>input{flex:none;margin:0}
+#docrules .dr-form>.row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:0}
+#docrules .dr-form>.row>.btn{margin:0}
+#docrules .dr-form[aria-busy=true]{cursor:progress}
+@media (max-width:640px),(pointer:coarse){ #docrules label.check{min-height:44px} }
 .doc-add-dlg.sg-dlg-center{width:min(36rem,calc(100vw - 32px))}
 .doc-add-body{display:grid;gap:var(--sp-3);padding-top:var(--sp-2)}
 .doc-add-drop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);padding:var(--sp-4);border:2px dashed var(--axis);border-radius:var(--r-md)}

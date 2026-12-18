@@ -127,9 +127,12 @@
   <!-- the profile's document rules (#1402, documents 4): doc-rules.js, server/routes_docrules.py -->
   <section class="card" id="docrules" hidden>
     <h2 id="docrulesHd" tabindex="-1">Document rules</h2>
-    <p class="hint">When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From. Rules run
-      on each document as it's added and again once its text is read, in this order: the first rule that sets a Kind or From wins. What
-      someone set by hand is never changed by a rule.</p>
+    <p class="hint">When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From.</p>
+    <div class="about-words" hidden>
+      <p>Rules run on each document as it's added and again once its text is read, in this order: the first rule that sets a
+        Kind or From wins.</p>
+      <p>What someone set by hand is never changed by a rule.</p>
+    </div>
     <div id="docrulesBody"></div>
     <span class="msg" id="docrulesMsg" role="status"></span>
   </section>

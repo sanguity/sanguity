@@ -14295,15 +14295,39 @@ def doc_tags_1401_check(check, browser, base, cookies):
     return errs
 
 
-DR1402_HINT = ("When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From. Rules run on "
-               "each document as it's added and again once its text is read, in this order: the first rule that sets a Kind or From wins. "
-               "What someone set by hand is never changed by a rule.")
+# the card's hint: its line, then the rest behind its ⓘ (one line of hint before a card's content, #280)
+DR1402_HINT = ["When a document's text or file name has the words you choose, a rule adds tags and sets its Kind or From.",
+               "Rules run on each document as it's added and again once its text is read, in this order: the first rule that sets a Kind or "
+               "From wins. What someone set by hand is never changed by a rule."]
 # the card's rules as drawn: [its heading, what it does, its "Off: …" line or None, its buttons' words]
 DR1402_ROWS = """[...document.querySelectorAll('#docrulesBody [data-docrule]')].map(r => [r.querySelector('h3').textContent,
     r.querySelector('.dr-does').textContent, r.querySelector('.dr-off')?.textContent ?? null, [...r.querySelectorAll('button')].map(b => b.textContent)])"""
 # what a 320 px page has under 44 px among the card's controls (a field's, a button's, a checkbox's label)
 DR1402_SMALL = """() => [...document.querySelectorAll('#docrules :is(button, select, input:not([type=checkbox]), label.check)')].filter(x => x.checkVisibility())
     .map(x => [x.id || x.textContent.trim().slice(0, 30), Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44)"""
+
+
+def dr1402_console(page, errs, refusals):
+    """docs1401_console's, but for the refusals the check asks for (refusals["n"] of them: a 400 to a rule's POST or PUT,
+    said under the card), and Chromium's console line for each, which doesn't say which request it was."""
+    page.on("pageerror", lambda e: errs.append(str(e)))
+
+    def expected(r):
+        if r.status == 400 and refusals["n"] > 0 and "/doc-rules" in r.url and r.request.method in ("POST", "PUT"):
+            refusals["n"] -= 1
+            refusals["lines"] += 1
+            return True
+        return False
+
+    def console(m):
+        if m.type != "error":
+            return
+        if refusals["lines"] > 0 and "status of 400" in m.text:
+            refusals["lines"] -= 1
+            return
+        errs.append(f"console error: {m.text}")
+    page.on("console", console)
+    docs_refused(page, errs, expected)
 
 
 def doc_rules_1402_check(check, browser, base, cookies):
@@ -14318,7 +14342,8 @@ def doc_rules_1402_check(check, browser, base, cookies):
     ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
     ctx.add_cookies([c for c in cookies if c["name"] == "sg_session"])
     page = ctx.new_page()
-    docs1401_console(page, errs)
+    refusals = {"n": 0, "lines": 0}   # (the refusal asked for below)
+    dr1402_console(page, errs, refusals)
     js = page.evaluate
     phrase, tag = "Example Health Plan (fictional)", "Insurance (fictional)"
     titles = ["plan letter 1402", "dentist note 1402", "crown note 1402"]
@@ -14353,14 +14378,16 @@ def doc_rules_1402_check(check, browser, base, cookies):
         p2.wait_for_function("typeof booted !== 'undefined' && booted", timeout=20000)
         open_card(p2, has_rule=False)
         none = p2.evaluate("""[document.getElementById('groupTitle').textContent, document.getElementById('docrulesHd').textContent,
-            document.querySelector('#docrules > .hint').textContent.replace(/\\s+/g, ' ').trim(), document.getElementById('docrulesBody').textContent]""")
+            [document.querySelector('#docrules > .hint'), document.querySelector('.about-words[aria-label="About Document rules"]')].map(x => x?.textContent.replace(/\\s+/g, ' ').trim()),
+            document.getElementById('docrulesBody').textContent]""")
         made = js(f"""api('profiles/{pid}/doc-rules', {{method: 'POST', body: JSON.stringify({{match: 'phrase', field: 'either', words: {json.dumps(phrase)},
             tags: [{tid}], kind: 'insurance'}})}}).then(async r => [r.status, (await r.json()).rules.map(x => x.id)])""")
         rid = made[1][0]
         open_card(p2)
         ro = p2.evaluate(f"""[{DR1402_ROWS}, document.querySelectorAll('#docrulesBody :is(button, input, select, textarea, form)').length,
             document.getElementById('dr{rid}')?.textContent]""")
-        check("Documents 4 (#1402), Document rules on the Profile page, for a viewer: the group titled “Document rules” with its hint; “No rules yet.” "
+        check("Documents 4 (#1402), Document rules on the Profile page, for a viewer: the group titled “Document rules” with its hint, the rest behind "
+              "its ⓘ, “About Document rules”; “No rules yet.” "
               "at first; the rule made through the API then listed, “When the text or file name has “Example Health Plan (fictional)””, “Adds the tag "
               "Insurance (fictional) and sets Kind to Insurance.”, with no button, field or form",
               none == ["Document rules", "Document rules", DR1402_HINT, "No rules yet."] and made[0] == 201
@@ -14381,6 +14408,146 @@ def doc_rules_1402_check(check, browser, base, cookies):
         p2.set_viewport_size({"width": 1400, "height": 900})
         check("…axe finds nothing serious in a viewer's Document rules, light and dark, at 1400 and 412 px; it fits 320 and 412 px (documents 4, #1402)",
               not found, found)
+
+        # ---- the owner: New rule's form; words typed kept until saved or discarded; a refusal; Save rule
+        open_card(page)
+        lone = js(DR1402_ROWS)
+        page.click("#drNew")
+        page.wait_for_function("document.activeElement?.id === 'drLook'", timeout=5000)
+        kinds = js(f"api('profiles/{pid}/doc-rules').then(r => r.json()).then(j => j.kinds.map(k => k.name))")
+        form = js("""(f => [f.querySelector('h3').textContent, [...f.querySelectorAll('label:not(.check), legend')].map(l => l.textContent),
+            [...document.getElementById('drLook').options].map(o => o.textContent), [...document.getElementById('drMatch').options].map(o => o.textContent),
+            document.getElementById(document.getElementById('drWords').getAttribute('aria-describedby')).textContent, document.getElementById('drWords').maxLength,
+            document.getElementById('drFrom').maxLength, [...document.getElementById('drKind').options].map(o => o.textContent),
+            [...f.querySelectorAll('.dr-tag')].map(b => [b.type, b.closest('label').textContent, b.checked]),
+            document.querySelector('label:has(#drOn)').textContent, document.getElementById('drOn').checked, [...f.querySelectorAll('button')].map(b => b.textContent),
+            document.getElementById('docrules').hasAttribute('data-dirty'), !document.getElementById('drNew')])(document.getElementById('drForm'))""")
+        check("…an owner's card: the rule with Edit and Delete (no Move up or down, alone); New rule opens “New rule”, "
+              "focus on Look in: Look in (The text or file name, The text, The file name), Has (Any of these words, All of these words, This "
+              "phrase), Words (at most 200, “Whole words, capitals ignored…”), Add tags (a checkbox a tag), Set Kind (Leave as it is, then the "
+              "server's Kinds), Set From (at most 200), On (ticked), Save rule and Cancel; nothing marked changed yet (documents 4, #1402)",
+              lone == [[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, ["Edit", "Delete"]]]
+              and form == ["New rule", ["Look in", "Has", "Words", "Add tags", "Set Kind", "Set From"], ["The text or file name", "The text", "The file name"],
+                           ["Any of these words", "All of these words", "This phrase"], "Whole words, capitals ignored: “shield” doesn't find “shields”.", 200, 200,
+                           ["Leave as it is"] + kinds, [["checkbox", tag, False]], "On: runs on each document added", True, ["Save rule", "Cancel"], False, True]
+              and "Insurance" in kinds and "Key document" not in kinds, [lone, form, kinds])
+        page.fill("#drWords", "--")
+        dirty = js("""[document.getElementById('docrules').getAttribute('data-dirty'), !document.getElementById('setBar').hidden,
+            [...document.querySelectorAll('#setBar button')].map(b => b.textContent), !!document.querySelector('.set-nav-list a[data-group=docrules] .set-nav-dirty'),
+            (() => { const e = new Event('beforeunload', {cancelable: true}); dispatchEvent(e); return e.defaultPrevented; })()]""")
+        page.click(".set-nav-list a[data-group=doctags]")
+        page.wait_for_selector(".set-nav-list a[data-group=doctags][aria-current=page]", timeout=10000)
+        page.click(".set-nav-list a[data-group=docrules]")
+        page.wait_for_selector(".set-nav-list a[data-group=docrules][aria-current=page]", timeout=10000)
+        page.wait_for_timeout(500)   # (what opening the group draws, if it did)
+        kept = js("[document.getElementById('drWords')?.value, document.getElementById('docrules').hasAttribute('data-dirty')]")
+        pick_profile(page, value="1")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        asked = js("(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent, [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent)])"
+                   "(document.querySelector('dialog.sg-ask[open]'))")
+        page.click("dialog.sg-ask[open] button:text-is('Stay here')")
+        page.wait_for_function("!document.querySelector('dialog.sg-ask[open]')", timeout=5000)
+        stayed = js("[document.getElementById('profile').value, document.getElementById('drWords')?.value]")
+        check("…Words typed mark the card changed: the group bar offers Discard and Save, the sidebar marks Document rules and leaving the page asks "
+              "first; another group and back, the words are kept; another profile asks “Switch profile and lose your changes?”, naming Document "
+              "rules, and Stay here keeps them (documents 4, #1402)",
+              dirty == ["1", True, ["Discard", "Save"], True, True] and kept == ["--", True]
+              and asked == ["Switch profile and lose your changes?", "Your changes in “Document rules” aren't saved.", ["Stay here", "Switch and lose changes"]]
+              and stayed == [str(pid), "--"], [dirty, kept, asked, stayed])
+        refusals["n"] = 1
+        page.click("#drForm button:text-is('Save rule')")
+        page.wait_for_function("document.getElementById('docrulesMsg').textContent !== ''", timeout=10000)
+        refused = js("""[document.getElementById('docrulesMsg').textContent, document.getElementById('docrulesMsg').classList.contains('bad'),
+            document.getElementById('drWords')?.value, document.getElementById('docrules').hasAttribute('data-dirty')]""")
+        page.fill("#drWords", "zebra crossing (fictional)")
+        page.fill("#drFrom", "Dr. Lin (fictional)")
+        page.click("#drForm button:text-is('Save rule')")
+        page.wait_for_function("document.querySelectorAll('#docrulesBody [data-docrule]').length === 2 && !document.getElementById('drForm')", timeout=10000)
+        page.wait_for_function("document.activeElement?.dataset.act === 'e'", timeout=5000)
+        rid2 = int(js("document.querySelectorAll('#docrulesBody [data-docrule]')[1].dataset.docrule"))
+        zebra = "zebra crossing (fictional)"
+        saved = js(f"""[{DR1402_ROWS}, document.getElementById('docrulesMsg').textContent, document.activeElement.getAttribute('aria-label'),
+            document.getElementById('docrules').hasAttribute('data-dirty'), document.getElementById('setBar').hidden]""")
+        check("…Save rule with Words “--”: the server's “Type at least one word for the rule to look for.” under the card, the form kept as typed; "
+              "then words and a From: the list has two rules, the new one last, “Saved.”, focus on its Edit, nothing left marked (documents 4, #1402)",
+              refused == ["Type at least one word for the rule to look for.", True, "--", True]
+              and saved == [[[f"When the text or file name has “{phrase}”", f"Adds the tag {tag} and sets Kind to Insurance.", None, ["Edit", "Move down", "Delete"]],
+                             [f"When the text or file name has any of: {zebra}", "Sets From to Dr. Lin (fictional).", None, ["Edit", "Move up", "Delete"]]],
+                            "Saved.", f"Edit {zebra}", False, True], [refused, saved])
+
+        # ---- Edit: the form filled; On turned off and saved by the group bar's Save
+        page.click(f"#docrulesBody button[aria-label='Edit {zebra}']")
+        page.wait_for_function("document.activeElement?.id === 'drLook'", timeout=5000)
+        filled = js("""[document.querySelector('#drForm h3').textContent, drLook.value, drMatch.value, drWords.value, drKind.value, drFrom.value, drOn.checked,
+            [...document.querySelectorAll('.dr-tag')].map(b => b.checked), document.querySelectorAll('#docrulesBody [data-docrule] button').length, !document.getElementById('drNew')]""")
+        page.uncheck("#drOn")
+        page.click("#setBar button:text-is('Save')")
+        page.wait_for_function(f"!document.getElementById('drForm') && !!document.querySelector('#docrulesBody [data-docrule=\"{rid2}\"] .dr-off')", timeout=10000)
+        page.wait_for_timeout(300)
+        off = js(f"""[{DR1402_ROWS}[1], document.getElementById('docrulesMsg').textContent, document.activeElement.getAttribute('aria-label'),
+            document.getElementById('setBar').hidden, document.getElementById('docrules').hasAttribute('data-dirty')]""")
+        check("…Edit opens “Edit rule” in the rule's place, filled as it's kept (focus on Look in; the other rules' buttons and New rule put away "
+              "while it's open); On turned off and saved with the group bar's Save: the rule says “Off: it doesn't run on documents added.”, "
+              "“Saved.”, focus on its Edit (documents 4, #1402)",
+              filled == ["Edit rule", "either", "any", zebra, "", "Dr. Lin (fictional)", True, [False], 0, True]
+              and off == [[f"When the text or file name has any of: {zebra}", "Sets From to Dr. Lin (fictional).", "Off: it doesn't run on documents added.",
+                           ["Edit", "Move up", "Delete"]], "Saved.", f"Edit {zebra}", True, False], [filled, off])
+
+        # ---- Move up: first now, focus on its Move down; Delete: asked, then focus on the next rule's Edit
+        page.click(f"#docrulesBody button[aria-label='Move {zebra} up']")
+        page.wait_for_function(f"document.querySelector('#docrulesBody [data-docrule]').dataset.docrule === '{rid2}'", timeout=10000)
+        page.wait_for_timeout(300)
+        moved = js("""[[...document.querySelectorAll('#docrulesBody [data-docrule] h3')].map(h => h.textContent), document.getElementById('docrulesMsg').textContent,
+            document.activeElement.getAttribute('aria-label')]""")
+        order = js(f"api('profiles/{pid}/doc-rules').then(r => r.json()).then(j => j.rules.map(r => r.id))")
+        page.click(f"#docrulesBody button[aria-label='Delete {zebra}']")
+        page.wait_for_selector("dialog.sg-ask[open]", timeout=5000)
+        ask_del = js("(d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent, [...d.querySelectorAll('.sg-ask-acts button')].map(b => b.textContent)])"
+                     "(document.querySelector('dialog.sg-ask[open]'))")
+        page.click("dialog.sg-ask[open] button:text-is('Delete rule')")
+        page.wait_for_function("document.querySelectorAll('#docrulesBody [data-docrule]').length === 1", timeout=10000)
+        page.wait_for_timeout(300)
+        gone = js("""[document.getElementById('docrulesMsg').textContent, document.activeElement.getAttribute('aria-label')]""")
+        left = js(f"api('profiles/{pid}/doc-rules').then(r => r.json()).then(j => j.rules.map(r => r.id))")
+        check("…Move up on the second rule: it's first (as the server keeps them), “Moved up.”, focus on its Move down; Delete asks “Delete this "
+              "rule?”, “What it set on documents stays as it is.” (Cancel, Delete rule); then “Deleted.”, focus on the next rule's Edit (documents 4, #1402)",
+              moved == [[f"When the text or file name has any of: {zebra}", f"When the text or file name has “{phrase}”"], "Moved up.", f"Move {zebra} down"]
+              and order == [rid2, rid] and ask_del == ["Delete this rule?", "What it set on documents stays as it is.", ["Cancel", "Delete rule"]]
+              and gone == ["Deleted.", f"Edit {phrase}"] and left == [rid], [moved, order, ask_del, gone, left])
+
+        # ---- the group bar's Discard: the form emptied, the card drawn again; the form at 320 px and in axe
+        page.click("#drNew")
+        page.wait_for_function("document.activeElement?.id === 'drLook'", timeout=5000)
+        page.fill("#drWords", "kappa (fictional)")
+        page.click("#setBar button:text-is('Discard')")
+        page.wait_for_function("!document.getElementById('drForm') && !!document.getElementById('drNew')", timeout=10000)
+        page.wait_for_timeout(300)
+        dropped = js("""[document.getElementById('docrules').hasAttribute('data-dirty'), document.getElementById('setBar').hidden, document.activeElement.id,
+            document.querySelectorAll('#docrulesBody [data-docrule]').length]""")
+        page.click("#drNew")
+        page.wait_for_function("document.activeElement?.id === 'drLook'", timeout=5000)
+        found = []
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Document rules' form, 1400 px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        for w in (320, 412):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            found += phone_fits(page, f"Document rules' form, {w} px")
+            found += [f"Document rules at {w} px, under 44 px: {x}" for x in js(DR1402_SMALL)]
+        for theme in ("light", "dark"):
+            js("t => { document.documentElement.dataset.theme = t; }", theme)
+            page.wait_for_timeout(250)
+            found += axe_check(page, f"Document rules' form, 412 px, {theme}")[0]
+        js("delete document.documentElement.dataset.theme")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        page.click("#drForm button:text-is('Cancel')")
+        page.wait_for_function("!document.getElementById('drForm') && document.activeElement?.id === 'drNew'", timeout=5000)
+        check("…the group bar's Discard empties the form and draws the card again, nothing marked, focus on New rule; axe finds nothing serious in "
+              "the form, light and dark, at 1400 and 412 px; it fits 320 and 412 px, each control 44 px tall there; Cancel puts it away, focus on New "
+              "rule (documents 4, #1402)", dropped == [False, True, "drNew", 1] and not found, [dropped, found])
     except Exception as e:
         check("Document rules, Set by a rule and the Inbox's suggestions (documents 4, #1402) ran", False, stopped(e))
     finally:
@@ -14398,6 +14565,8 @@ def doc_rules_1402_check(check, browser, base, cookies):
             sdb.close()
         if held1402.get("pid"):   # (made as soon as the profile is: a step after its POST failing still deletes it)
             try:
+                # (a step that failed may have left words typed in the form: let go, so leaving asks nothing)
+                page.evaluate("document.querySelectorAll('[data-dirty]').forEach(x => x.removeAttribute('data-dirty'))")
                 docs1401_gone(page, base, held1402["pid"], name)
             except Exception as e:
                 check("…(documents 4, #1402) its profile deleted", False, stopped(e))
