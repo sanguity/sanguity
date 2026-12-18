@@ -1603,6 +1603,25 @@ SCHEMA = [
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL, created_name TEXT NOT NULL,
         created INTEGER NOT NULL, started INTEGER, finished INTEGER);
     """,
+    # version 69 (SUP, refill running low 3, #1667): each medication's supply settings (med_supply.py; supply.py counts
+    # with them). One row per profile and medication, found by the medication's grouping key inside body, as
+    # med_reminders' lines are. body, encrypted: {med: the key, name: what it was called when set, usual_days: int |
+    # null, usual_qty: {amount, unit} | null, counts: [{day, amount, unit}] (the latest 20), lead: int | null (days
+    # before the end to say it's running low; null: the profile's setting), remind: bool (Remind me), off: bool (not
+    # counted)}. Who set it and when are plain. AUTOINCREMENT alone, as followups (version 56).
+    """
+    CREATE TABLE med_supply(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_name TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        changed_name TEXT,
+        changed INTEGER);
+    CREATE INDEX med_supply_profile ON med_supply(profile_id);
+    """,
 ]
 
 
