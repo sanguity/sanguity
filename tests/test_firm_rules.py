@@ -201,6 +201,9 @@ XML_READERS = {
         "C-CDA's reader, after _refuse (size, tags, _prolog's declarations), its tree held to MAX_TREE (_Budget)",
     ("server/importers/ccda.py", "header_org", "xml.etree.ElementTree.XMLParser"):
         "a C-CDA's header alone, after _refuse, held to HEADER_ELEMENTS and HEADER_TREE (_Header)",
+    ("server/importers/_ofx.py", "read_xml", "xml.etree.ElementTree.XMLParser"):
+        "OFX 2's reader, after statements()' refusals (size, common.refuse_xml_decls, tags), into _Target: no tree, the "
+        "statement fields only, depth and leaf held",
     ("server/importers/apple_health.py", "stripped", "xml.parsers.expat.ParserCreate"):
         "Apple Health's export.xml rewritten as it streams: parameter entities never parsed, an entity declaration "
         "refused, what waits unwritten held to UNWRITTEN",

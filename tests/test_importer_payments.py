@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Payments files that are chosen from (#1164, finance 1): server/importers/_payments.py, what the finance formats share:
 the choice and its check, the filter's helpers, keys, text cleaning, the care words and codes. Fictional data only.
+Finance 4: server/importers/_ofx.py, OFX and QFX read safely (SGML by its own tokenizer, XML through a target that
+builds no tree), and payments_ofx.py, the accounts, words and merchant codes chosen from.
 
   python3 tests/test_importer_payments.py
 """
-import atexit, collections, os, re, shutil, sys, tempfile, types, unittest
+import atexit, collections, json, os, re, shutil, sys, tempfile, types, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +18,8 @@ if "SANGUITY_DATA" not in os.environ:   # job_fakes' gate file lives in it; remo
     atexit.register(shutil.rmtree, os.environ["SANGUITY_DATA"], True)
 
 from server import importers as reg, sandbox   # noqa: E402
-from server.importers import _payments as pay   # noqa: E402
+from server.importers import _ofx, _payments as pay   # noqa: E402
+from server.importers._claims import hkey   # noqa: E402
 import job_fakes   # noqa: E402
 
 OFFERED = pay.choices(9, ["2026-03-01", "2026-03-22", "not a day"],
@@ -381,6 +384,154 @@ class Firefly(unittest.TestCase):
         self.assertEqual(str(e.exception), "b.csv has more than 5 transactions. Export a shorter span of dates from Firefly III and upload that.")
         with mock.patch.object(pay, "MAX_ROWS", 6):   # weakened: cap shrunk to test it
             self.assertEqual(self.ff.parse({"a.csv": a, "b.csv": b})["choices"]["total"], 6)
+
+
+SGML_HEAD = "OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nSECURITY:NONE\nENCODING:USASCII\nCHARSET:1252\nCOMPRESSION:NONE\nOLDFILEUID:NONE\nNEWFILEUID:NONE\n\n"
+XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="211" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>\n'
+STMT = ("<STMTTRNRS><STMTRS><CURDEF>{cur}<BANKACCTFROM><BANKID>{bank}<ACCTID>{acct}<ACCTTYPE>CHECKING</BANKACCTFROM>"
+        "<BANKTRANLIST>{rows}</BANKTRANLIST><LEDGERBAL><BALAMT>2450.17<DTASOF>20261130</LEDGERBAL></STMTRS></STMTTRNRS>")
+ONE = "<OFX><BANKMSGSRSV1>" + STMT.replace("{cur}", "USD").replace("{bank}", "999999999").replace("{acct}", "000123454471") + "</BANKMSGSRSV1></OFX>"
+ROW = "<STMTTRN><TRNTYPE>POS<DTPOSTED>{d}<TRNAMT>{a}<FITID>{f}<NAME>{n}<MEMO>{m}</STMTTRN>"
+# ONE as OFX 2 writes it, every leaf closed
+XML_ONE = ("<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD</CURDEF><BANKACCTFROM><BANKID>999999999</BANKID>"
+           "<ACCTID>000123454471</ACCTID><ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM><BANKTRANLIST>{rows}</BANKTRANLIST>"
+           "</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>")
+OFXF = os.path.join(ROOT, "tests", "fixtures", "importers", "payments-ofx")
+SGML102, XML211 = os.path.join(OFXF, "sgml-102", "statement.ofx"), os.path.join(OFXF, "xml-211", "statement.ofx")
+QFX, NOFITID = os.path.join(OFXF, "qfx", "statement.qfx"), os.path.join(OFXF, "no-fitid", "statement.ofx")
+
+
+def ofx_rows(raw, how="sgml", room=10):
+    return [r for s in _ofx.statements("s.ofx", raw, how, room) for r in s["rows"]]
+
+
+class OfxReading(unittest.TestCase):
+    """(finance 4) _ofx: OFX 1 (SGML) and 2 (XML) read into the statement fields alone, every limit held first."""
+
+    def test_kind(self):
+        k = _ofx.kind
+        self.assertEqual([k("a.ofx", (SGML_HEAD + "<OFX>").encode()), k("a.ofx", (XML_HEAD + "<OFX/>").encode()),
+                          k("a.qfx", b"\n\n<OFX><SIGNONMSGSRSV1>"), k("a.txt", b"<OFX>"), k("a.xml", b'<?OFX OFXHEADER="200"?><OFX/>'),
+                          k("a.OFX", b" " * 5000 + b"<OFX>"), k("a.txt", b" " * 5000 + b"<OFX>"), k("a.csv", b"Date,Payee,Amount\n"),
+                          k("a.ofx", (XML_HEAD + "<OFX/>").encode("utf-16")), k("a.ofx", b"\xef\xbb\xbf" + SGML_HEAD.encode() + b"<OFX>")],
+                         ["sgml", "xml", "sgml", "sgml", "xml", "sgml", None, None, "xml", "sgml"])
+
+    def test_sgml_reads_a_statements_fields(self):
+        rows = (ROW.format(d="20261002120000[-5:EST]", a="-40.00", f="A1", n="LAKESIDE CLINIC (FICTIONAL)", m="Copay")
+                + "<STMTTRN><TRNTYPE>CHECK<DTPOSTED>20261005<TRNAMT>-95.00<FITID>A2<CHECKNUM>1042<PAYEE><NAME>NORTHFIELD DENTAL (FICTIONAL)"
+                  "<ADDR1>1 Main St (fictional)</PAYEE><SIC>8021<CURRENCY><CURRATE>1.0<CURSYM>CAD</CURRENCY></STMTTRN>")
+        raw = (SGML_HEAD + ONE.format(rows=rows)).encode("cp1252")
+        self.assertEqual(_ofx.statements("s.ofx", raw, "sgml", 10), [
+            {"bank": "999999999", "acct": "000123454471", "type": "CHECKING", "cur": "USD", "rows": [
+                {"TRNTYPE": "POS", "DTPOSTED": "20261002120000[-5:EST]", "TRNAMT": "-40.00", "FITID": "A1", "NAME": "LAKESIDE CLINIC (FICTIONAL)", "MEMO": "Copay"},
+                {"TRNTYPE": "CHECK", "DTPOSTED": "20261005", "TRNAMT": "-95.00", "FITID": "A2", "CHECKNUM": "1042", "PAYEE": "NORTHFIELD DENTAL (FICTIONAL)",
+                 "SIC": "8021", "CURSYM": "CAD"}]}], "no balance and no address")
+
+    @unittest.skipUnless(os.path.exists(XML211), "the OFX fixtures come with payments_ofx (finance 4, task 3)")
+    def test_the_same_rows_in_sgml_and_xml(self):
+        with open(SGML102, "rb") as f:
+            sgml = _ofx.statements("statement.ofx", f.read(), "sgml", 100)
+        with open(XML211, "rb") as f:
+            xml = _ofx.statements("statement.ofx", f.read(), "xml", 100)
+        rows = lambda found: {r["FITID"]: (r.get("TRNTYPE"), r.get("TRNAMT"), r.get("NAME"), r.get("MEMO")) for s in found for r in s["rows"]}  # noqa: E731
+        a, b = rows(sgml), rows(xml)
+        for fitid in ("202610020001", "202610250001"):
+            self.assertEqual(a[fitid], b[fitid], fitid)
+        account = lambda s: (s["bank"], s["acct"], s["type"], s["cur"])  # noqa: E731
+        self.assertEqual(account(sgml[0]), account(xml[0]))
+
+    def test_sgml_tolerates_what_sgml_allows(self):
+        rows = ("<STMTTRN><TRNTYPE>POS<DTPOSTED>20261002<TRNAMT>-1.00<FITID>B1<NAME>ONE"
+                "<stmttrn><TRNTYPE>POS<DTPOSTED>20261003<TRNAMT>-2.00<FITID>B2<NAME>TWO</FOO></stmttrn>"
+                "</STMTRS><!-- a note > here --><!ENTITY e \"boom\">")
+        self.assertEqual([(r["FITID"], r["NAME"]) for r in ofx_rows((SGML_HEAD + ONE.format(rows=rows)).encode())],
+                         [("B1", "ONE"), ("B2", "TWO")])
+
+    def test_depth(self):
+        self.assertEqual(_ofx.read_sgml("s.ofx", SGML_HEAD + "<OFX>" + "<BANKMSGSRSV1><STMTTRNRS>" * 40, 10).deepest, 3,
+                         "an aggregate opened again closes the open one: 81 opens stay 3 deep")
+        self.assertEqual(_ofx.statements("s.ofx", (XML_HEAD + "<OFX>" + "<A>" * 63 + "</A>" * 63 + "</OFX>").encode(), "xml", 10), [])
+        with self.assertRaises(ValueError) as e:
+            _ofx.statements("s.ofx", (XML_HEAD + "<OFX>" + "<A>" * 64 + "</A>" * 64 + "</OFX>").encode(), "xml", 10)
+        self.assertEqual(str(e.exception), "s.ofx nests its parts more than 64 deep, far more than a bank or card statement does, so it was not read.")
+
+    def test_a_leaf_is_capped(self):
+        big = "X" * 4 * 1024 ** 2
+        sgml = (SGML_HEAD + ONE.format(rows=ROW.format(d="20261002", a="-1.00", f="L1", n=big, m="m"))).encode()
+        xml = (XML_HEAD + XML_ONE.format(rows=f"<STMTTRN><FITID>L1</FITID><NAME>{big}</NAME></STMTTRN>")).encode()
+        self.assertEqual([ofx_rows(sgml)[0]["NAME"], ofx_rows(xml, "xml")[0]["NAME"]], ["X" * 4096] * 2)
+
+    def test_entities(self):
+        self.assertEqual([_ofx.unescape(s) for s in ("A &amp; B", "&lt;&gt;&quot;&apos;", "&#233;&#xE9;", "&nbsp;&e;&amp", "x&#0;&#xD800;&#1114112;y", "&amp;lt;")],
+                         ["A & B", "<>\"'", "éé", "&nbsp;&e;&amp", "xy", "&lt;"])
+        raw = (SGML_HEAD + '<!ENTITY e "boom">' + ONE.format(rows=ROW.format(d="20261002", a="-1.00", f="E1", n="&e;", m=""))).encode()
+        self.assertEqual(ofx_rows(raw)[0]["NAME"], "&e;", "no entity but OFX's five and numeric references")
+
+    def test_xml_declarations_and_entities_refused(self):
+        decl = XML_HEAD.split("\n", 1)[0] + "\n"
+        with open(os.path.join(ROOT, "tests", "fixtures", "ccda", "billion-laughs.xml"), encoding="utf-8") as f:
+            laughs = f.read()
+        doctype = laughs[laughs.index("<!DOCTYPE"):laughs.index("]>") + 2]
+        utf16 = decl.replace("UTF-8", "UTF-16") + '<!DOCTYPE OFX [<!ENTITY a "b">]><OFX>&a;</OFX>'
+        for raw in ((decl + '<!DOCTYPE OFX [<!ENTITY a "b">]><OFX>&a;</OFX>').encode(),
+                    (decl + '<!DOCTYPE OFX SYSTEM "file:///etc/passwd"><OFX/>').encode(),
+                    utf16.encode("utf-16"),
+                    (decl + doctype.replace("ClinicalDocument", "OFX") + "<OFX><NAME>&lol9;</NAME></OFX>").encode()):
+            with self.subTest(raw=raw[:60]), self.assertRaises(ValueError) as e:
+                _ofx.statements("s.ofx", raw, "xml", 10)
+            self.assertEqual(str(e.exception), _ofx.DECLARED.format(rel="s.ofx"))
+            self.assertEqual(str(e.exception), "s.ofx contains a DOCTYPE or ENTITY declaration. Bank and card statements never need one, "
+                                               "and it can be used to attack the server, so the file was not read.")
+        for body, said in (("<OFX><NAME>&e;</NAME></OFX>", "s.ofx isn't well-formed XML (undefined entity"),
+                           ("<OFX><STMTRS>", "s.ofx isn't well-formed XML (")):
+            with self.assertRaises(ValueError) as e:
+                _ofx.statements("s.ofx", (XML_HEAD + body).encode(), "xml", 10)
+            self.assertTrue(str(e.exception).startswith(said), e.exception)
+            self.assertTrue(str(e.exception).endswith(". It may be cut short or damaged; try downloading it again."), e.exception)
+
+    def test_caps(self):
+        many = "s.ofx holds more than 3,000,000 tags, far more than a bank or card statement does, so it was not read."
+        for raw, how in (((SGML_HEAD + "<A>" * 3_000_001).encode(), "sgml"), ((XML_HEAD + "<A>" * 3_000_001).encode(), "xml")):
+            with self.assertRaises(ValueError) as e:
+                _ofx.statements("s.ofx", raw, how, 10)
+            self.assertEqual(str(e.exception), many)
+        with self.assertRaises(ValueError) as e:
+            _ofx.statements("s.ofx", b"<OFX>" + b" " * _ofx.MAX_BYTES, "sgml", 10)
+        self.assertEqual(str(e.exception), "s.ofx is larger than 25 MB, too large for a bank or card statement, so it was not read.")
+        two = (SGML_HEAD + ONE.format(rows=ROW.format(d="20261002", a="-1.00", f="T1", n="A", m="") + ROW.format(d="20261002", a="-2.00", f="T2", n="B", m=""))).encode()
+        with self.assertRaises(_ofx.TooMany):
+            _ofx.statements("s.ofx", two, "sgml", 1)
+        self.assertEqual(len(ofx_rows(two, room=2)), 2)
+
+    def test_rows_only_in_a_statements_list(self):
+        row = ROW.format(d="20261002", a="-1.00", f="R1", n="LAKESIDE CLINIC", m="")
+        for raw in ((SGML_HEAD + "<OFX><INVSTMTMSGSRSV1><INVSTMTTRNRS><INVSTMTRS><INVTRANLIST><INVBANKTRAN>" + row
+                     + "</INVBANKTRAN></INVTRANLIST></INVSTMTRS></INVSTMTTRNRS></INVSTMTMSGSRSV1></OFX>"),
+                    SGML_HEAD + "<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>USD" + row + "</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>",
+                    SGML_HEAD + ONE.format(rows="")):
+            with self.subTest(raw=raw[len(SGML_HEAD):][:60]):
+                self.assertEqual(_ofx.statements("s.ofx", raw.encode(), "sgml", 10), [])
+
+    def test_encodings(self):
+        body = ONE.format(rows=ROW.format(d="20261002", a="-1.00", f="C1", n="CAFÉ", m="Lunch"))
+        utf8 = SGML_HEAD.replace("ENCODING:USASCII", "ENCODING:UTF-8").replace("CHARSET:1252", "CHARSET:NONE")
+        for raw in ((SGML_HEAD + body).encode("cp1252"), (utf8 + body).encode("utf-8"), body.encode("latin-1"),
+                    b"\xef\xbb\xbf" + (SGML_HEAD + body).encode("utf-8"), (SGML_HEAD + body).encode("utf-16")):
+            with self.subTest(raw=raw[:40]):
+                self.assertEqual(ofx_rows(raw)[0]["NAME"], "CAFÉ")
+        lf = (SGML_HEAD + body.replace("<", "\n<")).encode("cp1252")
+        self.assertEqual(ofx_rows(lf.replace(b"\n", b"\r\n")), ofx_rows(lf), "CRLF reads as LF")
+        self.assertEqual(ofx_rows(lf)[0]["NAME"], "CAFÉ")
+
+    def test_large_files_in_bounded_time_and_memory(self):
+        import bounded
+        for how, raw in (("xml", (XML_HEAD + "<OFX>" + '<A B=""/>' * 2_700_000 + "</OFX>").encode()),
+                         ("sgml", (SGML_HEAD + "<OFX>" + "<NAME>x" * 2_900_000).encode()),
+                         ("sgml", (SGML_HEAD + "<OFX><NAME>" + "x" * 20 * 1024 ** 2).encode())):
+            with self.subTest(how=how, size=len(raw)):
+                r = bounded.run(_ofx.statements, "big.ofx", raw, how, 50_000, cpu_seconds=60, seconds=180, memory_mb=300)
+                self.assertTrue(r.ok, r.why)
+                self.assertEqual(r.value, [])
 
 
 class NonAsciiDigits(unittest.TestCase):
