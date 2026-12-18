@@ -661,6 +661,8 @@ class Anonymiser:
         self.fakes = {}            # normalised word -> made-up word
         self.fakes_used = set()
         self.ids, self.used_ids = {}, set()
+        self.known_ids = frozenset()   # the identifiers pass 1 found (finish_collecting)
+        self.payee_numbers = {}    # a statement payee's number -> made-up one, kept out of ids (ofx_payee)
         self.phones, self.emails, self.ips = {}, {}, {}
         self.phrases = {}          # casefolded address line or city -> made-up one
         self.births = set()        # (y, m, d) of birth dates
@@ -686,6 +688,7 @@ class Anonymiser:
         self.collecting = False
         self.dayfirst = self.dayfirst_votes[0] > self.dayfirst_votes[1]
         self.births.update((y, b, a) if self.dayfirst else (y, a, b) for y, a, b in self.births_open)
+        self.known_ids = frozenset(self.ids)
         self.originals = set(self.person_tokens) | self.org_tokens | self.place_tokens
         self.text_rx = self._compile(known=True)
         self.cache = {}
@@ -2587,6 +2590,25 @@ def _ofx_words(an, s):
     return head + an.org(own, every=True) + _ofx_person(an, s[cut:])
 
 
+def _ofx_number(an, d):
+    """A payee's number made up: as the identifier it is, if pass 1 found it as one (a check's CHECKNUM), or else in the
+    payee only, kept out of the identifiers so that the same number elsewhere (an amount, a year) is kept, in a file
+    read before the statement or after it (review round 4)."""
+    if d in an.known_ids:
+        return an.ident(d, kind="account")
+    fake = an.payee_numbers.get(d)
+    if fake is None:
+        r = an.rng("payee number", d)
+        for attempt in range(100):
+            fake = an._shape(d, r, attempt, account=True)
+            if fake != d and fake not in an.used_ids and fake not in an.ids:
+                break
+        an.payee_numbers[d] = fake
+        an.used_ids.add(fake)
+    an.count("identifiers")
+    return fake
+
+
 def ofx_payee(an, s):
     """A payee (NAME, PAYEE, EXTDNAME), its name cleaned as a person's (every word, however short, in any script, with
     --keep-organisations too), unless it has a care or business word (OFX_BUSINESS) after its leading run, when it is
@@ -2596,7 +2618,7 @@ def ofx_payee(an, s):
     run of four digits or more in it is replaced as an identifier, there and only there (a store number, a ZIP code;
     the importer reads none of them), but one that is an identifier elsewhere too as that is: a check number as its
     CHECKNUM. A shorter one is kept ("#42"). Its numbers stand masked while its words are cleaned, so that no rule for
-    free text reads them, and pass 1 keeps them out of the identifiers sought in every file (review round 3)."""
+    free text reads them, and are kept out of the identifiers sought in every file (_ofx_number; review rounds 3, 4)."""
     numbers = OFX_DIGITS.findall(s)
     if not numbers:
         return _ofx_words(an, s)
@@ -2610,9 +2632,9 @@ def ofx_payee(an, s):
             return s
         parts = out.split(mask)
         if len(parts) == len(numbers) + 1:
-            return parts[0] + "".join(an.ident(d, kind="account") + part for d, part in zip(numbers, parts[1:]))
+            return parts[0] + "".join(_ofx_number(an, d) + part for d, part in zip(numbers, parts[1:]))
     # a payee with every private-use character in it, or one whose mask a rule took: its numbers made up first
-    return _ofx_words(an, s if an.collecting else OFX_DIGITS.sub(lambda d: an.ident(d.group(), kind="account"), s))
+    return _ofx_words(an, s if an.collecting else OFX_DIGITS.sub(lambda d: _ofx_number(an, d.group()), s))
 
 
 def ofx_leaf(an, tag, s, where=None):
