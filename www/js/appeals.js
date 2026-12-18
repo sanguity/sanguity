@@ -276,3 +276,45 @@ async function aplRemove(a, msg = null) {
   }} : undefined);
   requestAnimationFrame(() => { if (t.node?.isConnected) t.node.querySelector(".sg-toast-acts button")?.focus(); });
 }
+
+/* ---------------------------------------------------------------- Link to an appeal… (doc-links.js docLinksPart)
+   A document of Kind Appeal not linked to one: "Link to an appeal", either an appeal already here (those not linked to
+   doc yet) or a new appeal for a claim (every claim the records have: an event with a Costs row), a search over the one
+   chosen (titles, what they say and their dates' words). Resolves {type: "appeal", id}, {claim: its event id}, or null */
+function aplPicker({doc}) {
+  const linked = docList?.docs?.find(d => d.doc === doc)?.links || [], words = (...xs) => xs.filter(Boolean).join(" ").toLowerCase();
+  const appeals = (DATA?.appeals || []).filter(a => !linked.some(l => l.type === "appeal" && l.id === a.id)).map(a => {
+    const c = a.claim != null ? byId.get(a.claim) : null, title = aplTitle(a), meta = aplStatusLine(a);
+    return {v: {type: "appeal", id: a.id}, k: "claim", title, meta, _w: words(title, meta, c ? linkDateWords(c.ts) : "")};
+  });
+  const seen = new Set(), claims = [];
+  for (const c of DATA?.costs || []) {
+    const e = c.id > 0 && !seen.has(c.id) ? byId.get(c.id) : null;
+    if (!e) continue;
+    seen.add(e.id);
+    claims.push({v: {claim: e.id}, k: e.k, ts: e.ts, title: e.title, meta: [fmtD(e.ts), e.sub].filter(Boolean).join(" · "), _w: words(e.title, e.sub, linkDateWords(e.ts))});
+  }
+  claims.sort((x, y) => y.ts - x.ts);
+  const here = el("input", {type: "radio", name: "aplPickHow", id: "aplPickHere", value: "here", checked: appeals.length ? "" : null});
+  const fresh = el("input", {type: "radio", name: "aplPickHow", id: "aplPickNew", value: "new", checked: appeals.length ? null : ""});
+  const node = el("fieldset", {class: "rec-pick-how"}, el("legend", {class: "vh", text: "Which appeal"}),
+    el("label", {class: "check"}, here, "An appeal already here"), el("label", {class: "check"}, fresh, "New appeal for a claim"));
+  const more = {shown: LINK_PAGE};
+  // the other way chosen: its search's name, and what's chosen and shown so far dropped (the search's own input, linkDialog)
+  here.onchange = fresh.onchange = () => {
+    const q = document.getElementById("aplPickQ"), l = document.querySelector("label[for=aplPickQ]");
+    if (l) l.textContent = fresh.checked ? "Search claims" : "Search appeals";
+    more.shown = LINK_PAGE;
+    q?.dispatchEvent(new Event("input"));
+  };
+  const got = linkDialog({id: "aplPick", title: "Link to an appeal", label: appeals.length ? "Search appeals" : "Search claims", action: "Choose",
+    extra: {node, focus: () => appeals.length ? here : fresh},
+    draw(qv, name, picked) {
+      more.again = () => document.querySelector("dialog.rec-pick-dlg")?.sgRedraw?.();
+      const ws = linkWords(qv), now = picked(), list = fresh.checked ? claims : appeals;
+      const same = x => !!now && (x.v.claim != null ? now.claim === x.v.claim : linkSame(now, x.v));
+      return linkGroups([[fresh.checked ? "New appeal for a claim" : "An appeal already here", list.filter(x => ws.every(w => x._w.includes(w)))]],
+        x => linkChoice(name, x.v, same(x), x.k, x.title, x.meta), fresh.checked ? "No claims match." : "No appeals match.", more);
+    }});
+  return got;
+}
