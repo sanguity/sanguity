@@ -158,12 +158,14 @@
     <h2>Calendar feed</h2>
     <p class="hint">This profile's appointments, reminders and dates to come, in your own calendar app.</p>
     <div class="about-words" hidden>
-      <p>Its upcoming appointments, its expected lab draws, its medication reminders, its follow-ups, the response
+      <p>Its upcoming appointments, its expected lab draws, its medication reminders and supplies running low, its follow-ups, the response
         dates of its records requests and the next dates of its appeals of claims.</p>
       <p>Nothing is sent unless you set up notifications to your own server: your calendar app fetches a private address every few hours. The feed is yours alone and
         shows only what you can already see here. An expected lab draw is a guess from the steady rhythm of a panel's past
         draws, never an order or a booking. Medication reminders are the ones set on a medication's details (the
-        Medications tab); each repeats at its times in the time zone it was set in. A follow-up with a date says only
+        Medications tab); each repeats at its times in the time zone it was set in. A supply running low is an all-day
+        event some days before a medication's count ends, for each one with Remind me on under its Supply: “Sanguity
+        refill”, or its name in a Full feed. A follow-up with a date says only
         “Sanguity follow-up” unless you set it to show its own words, and a records request's response date “Sanguity
         records request” unless you set it to show who it went to, and an appeal of a claim's next date “Sanguity appeal”
         unless you set it to show its words, and your feed is set to Full: someone else's choice shows only in their own feed. The address stops working for good when
@@ -177,15 +179,15 @@
           <p class="hint">Calendars often sync to your phone maker's or email provider's cloud. Minimal keeps health details out of it.
             Neither ever includes results or diagnoses.</p></div>
         <div class="set-row-ctl"><fieldset class="cal-opts" aria-labelledby="calDetailsLbl">
-          <label class="check"><input type="radio" name="calDetails" value="minimal" checked> Minimal: “Appointment”, “Labs expected” or “Medication”, the time and a link back here</label>
-          <label class="check"><input type="radio" name="calDetails" value="full"> Full: the visit's title, where and with whom, which lab panels, the source it came from, and a medication's name and instructions</label>
+          <label class="check"><input type="radio" name="calDetails" value="minimal" checked> Minimal: “Appointment”, “Labs expected”, “Medication” or “Sanguity refill”, the time and a link back here</label>
+          <label class="check"><input type="radio" name="calDetails" value="full"> Full: the visit's title, where and with whom, which lab panels, the source it came from, and a medication's name, its instructions and the day its supply count ends</label>
         </fieldset></div>
       </div>
       <div class="set-row">
         <div class="set-row-lbl"><p class="set-row-name">Lab draws and reminders</p></div>
         <div class="set-row-ctl"><div class="cal-opts">
           <label class="check switch"><input type="checkbox" role="switch" id="calLabs" checked> Also show expected lab draws (tentative, all-day, “expected, not scheduled”)</label>
-          <label class="check switch"><input type="checkbox" role="switch" id="calMeds" checked> Also show medication reminders (repeating, at the times set on each medication)</label>
+          <label class="check switch"><input type="checkbox" role="switch" id="calMeds" checked> Also show medication reminders (repeating, at the times set on each medication) and supply running low, for medications with Remind me on under Supply</label>
         </div></div>
       </div>
       <div class="row"><button class="btn primary" id="calCreate" type="button">Create my calendar feed</button></div>
@@ -200,7 +202,7 @@
         <div class="set-row-lbl"><p class="set-row-name">Lab draws and reminders</p></div>
         <div class="set-row-ctl"><div class="cal-opts">
           <label class="check switch"><input type="checkbox" role="switch" id="calLabsNow"> Expected lab draws</label>
-          <label class="check switch"><input type="checkbox" role="switch" id="calMedsNow"> Medication reminders</label>
+          <label class="check switch"><input type="checkbox" role="switch" id="calMedsNow"> Medication reminders and supply running low</label>
         </div></div>
       </div>
       <div class="set-row">

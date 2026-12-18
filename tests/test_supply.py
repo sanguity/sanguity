@@ -1148,6 +1148,18 @@ class Pages(unittest.TestCase):
         self.assertIn('["supply", ["medication\'s supply settings", "medications\' supply settings"]]', self.read("www", "js", "import-jobs.js"))
         self.assertIn("supply", export.PARTS)
 
+    def test_the_calendar_feeds_words_name_supply_running_low(self):   # refill 6, design §5.5
+        card = re.search(r'<section class="card cal" id="calendar".*?</section>', self.read("www", "sharing.html"), re.S).group(0)
+        text = " ".join(re.sub(r"<[^>]+>", " ", card).split())
+        ours = ("its medication reminders and supplies running low,", "A supply running low is an all-day event some days before a "
+                "medication's count ends, for each one with Remind me on under its Supply: “Sanguity refill”, or its name in a Full feed.",
+                "“Medication” or “Sanguity refill”", "and supply running low, for medications with Remind me on under Supply",
+                "Medication reminders and supply running low", "the day its supply count ends")
+        for words in ours:
+            self.assertIn(words, text)
+        # (the words this adds: the card's setup steps already say a server "must be reachable from the internet")
+        self.assertEqual(PageWords.BAD.findall(" ".join(ours)), [])
+
 
 if __name__ == "__main__":
     try:
