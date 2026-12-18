@@ -19056,7 +19056,20 @@ def lab_sheet_refusal_1383_check(check, browser, base, cookies):
         up("photo 1383.jpg", "image/jpeg", fixture1400("scan.jpg"), "")
         pic = js(f"[{last_card}.textContent.includes(\"didn't recognise these files\"), !!{last_card}.querySelector('.imp-sheet'), !!{last_card}.querySelector('.imp-stuck')]")
         check("…a picture alone keeps today's words, with no template, Type records in or Still stuck? (#1383)", pic == [True, False, False], pic)
-    except Exception as e:
+
+        def turned(route):   # a failed job's words with a right-to-left override and an isolate in them
+            r = route.fetch()
+            j = r.json()
+            if j.get("state") == "failed":
+                j["message"] = "Fictional \u202ewords\u2066 1383. " + (j.get("message") or "")
+            route.fulfill(response=r, json=j)
+        page.route("**/api/profiles/*/jobs/*", turned)   # weakened: the server leaves these out of its own words; a message with them is made here to show the page leaves them out too (#1818)
+        up("photo turned 1383.jpg", "image/jpeg", fixture1400("scan.jpg"), "")
+        page.unroute("**/api/profiles/*/jobs/*")
+        shown = js(f"{last_card}.querySelector('p').textContent")
+        check("…a failure's words are shown without direction controls (#1383, #1818)",
+              shown.startswith("Not imported. Fictional words 1383. ") and not re.search("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", shown), shown)
+    except Exception as e:   # weakened: reported as a failed check
         check("a lab spreadsheet's refusal (#1383) ran", False, stopped(e))
     finally:
         if pid:
@@ -19064,7 +19077,7 @@ def lab_sheet_refusal_1383_check(check, browser, base, cookies):
                 page.goto(base + "/sources.html?profile=1")   # not on the profile being deleted: its own requests would 404 as it goes
                 page.wait_for_function("typeof api === 'function'", timeout=20000)
                 js(f"api('profiles/{pid}', {{method: 'DELETE', body: JSON.stringify({{confirm_name: {json.dumps(name)}}})}}).then(r => r.status)")
-            except Exception as e:
+            except Exception as e:   # weakened: reported as a failed check
                 check("…(#1383) its profile deleted", False, stopped(e))
         ctx.close()
     return errs

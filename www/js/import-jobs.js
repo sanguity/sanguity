@@ -1140,7 +1140,7 @@
     // the message is plain text; any address in it (the issues page) becomes a link, nothing else is markup. (#1383) A
     // lab spreadsheet's refusal quotes the file's own column names, so none of it is a link: its issue form is below
     const sheet = j?.importer === "csv";
-    const plain = String(text || "The import failed; nothing was saved.");
+    const plain = plainText(String(text || "The import failed; nothing was saved."));   // (#1818) as util.js's el(): no direction controls
     const parts = sheet ? [plain] : plain.split(/(https:\/\/[^\s)]+[^\s).,])/);
     const said = node("p", {}, node("b", {text: "Not imported. "}),
       parts.map((p, i) => i % 2 ? node("a", {href: p, target: "_blank", rel: "noopener noreferrer", text: p}) : p));
