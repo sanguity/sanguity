@@ -18,6 +18,10 @@
   the share page's files and robots.txt answer, everything else the bare 404; no cookie in or out; only its trusted
   proxies name a visitor's address; 120 requests a minute an address; its address stands in for the public ones in
   the host and cross-site checks (Address, Listener, PeerAddress, PerAddress).
+- (sharing-port 4) Only a share link or calendar feed marked for the internet answers there; any other is a wrong
+  token, byte for byte, counted and logged as one. One is marked only while the port is in force and opens, and given at
+  its address; a view there says "via": "internet"; a feed there links back only to the public address (Internet,
+  LinkBack, Making).
 
 Fictional data only.
 
@@ -930,6 +934,31 @@ class Making(unittest.TestCase):
             self.assertIsNone(self.owner.get(self.p + path).json()["sharing"], path)
         r = self.owner.post(self.p + "/links", json={"sections": ["visits"], "internet": False}, headers=H)
         self.assertEqual((r.status_code, r.json()["link"]["internet"]), (200, False))
+
+    def test_whoever_may_not_make_one_learns_nothing_of_the_port(self):
+        """need() first: a viewer asking for a link, and someone the profile isn't shared with asking for a link or a
+        feed, get the answer they get without "internet", with a sharing port on or not."""
+        db = dbm.connect()
+        for name in ("rae", "sol"):
+            accounts.create(db, name, password=PW)
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) SELECT id, ?, 'viewer' FROM users WHERE username='rae'",
+                   (self.pid,))
+        db.close()
+        viewer, stranger = (TestClient(main.app) for _ in range(2))
+        for c, name in ((viewer, "rae"), (stranger, "sol")):
+            self.assertEqual(c.post("/api/login", json={"username": name, "password": PW}, headers=H).status_code, 200)
+        asks = [(viewer, "POST", "/links", {"sections": ["visits"]}, 403), (stranger, "POST", "/links", {"sections": ["visits"]}, 404),
+                (stranger, "POST", "/calendar", {}, 404), (stranger, "POST", "/calendar/rotate", {}, 404),
+                (stranger, "PATCH", "/calendar", {}, 404)]
+        for on in (False, True):
+            if on:
+                in_force(SETTINGS)
+            for c, m, path, body, status in asks:
+                with self.subTest(on=on, m=m, path=path, status=status):
+                    plain_r = c.request(m, self.p + path, json=body, headers=H)
+                    marked_r = c.request(m, self.p + path, json={**body, "internet": True}, headers=H)
+                    self.assertEqual((marked_r.status_code, marked_r.json()), (status, plain_r.json()))
+        self.assertIn("sharing", viewer.get(self.p + "/calendar").json(), "a viewer's own feed: the address, as the page needs")
 
     def test_a_link_for_the_internet(self):
         in_force(SETTINGS)
