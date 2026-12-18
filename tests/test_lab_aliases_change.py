@@ -184,6 +184,26 @@ class AliasChange(unittest.TestCase):
         self.assertEqual(self.points(pid, "Iron"), [("2026-01-05", 90), ("2026-02-05", 85), ("2026-03-05", 88)])
         self.assertEqual(self.points(pid, "Zorblatt Index 1337"), [])
 
+    def test_a_coded_name_matched_then_made_a_spelling_of_a_test_of_another_code(self):
+        """(#1954) A match remembered for "Zorblatt Iron 1954" with a code the list doesn't list (2498-4, to Iron), the
+        list then making that name a spelling of Ferritin (2276-4): its next import still goes to Iron, as chosen. A
+        name the list gives a lab of another code is told apart by its code ("Zorblatt Iron 1954 (LOINC 2498-4)"), so
+        it's read as reported, as #1337 reads a name the list has made a spelling since, or the choice wouldn't be
+        found."""
+        pid = self.profile("Coded, matched, then listed")
+        self.save(pid, self.previewed(pid, csv(["2026-01-05", "Iron", "90", "ug/dL", "60-170", "", "", ""],
+                                              ["2026-01-05", "Ferritin", "80", "ug/dL", "30-400", "", "", ""])))
+        j = self.previewed(pid, csv(["2026-02-05", "Zorblatt Iron 1954", "85", "ug/dL", "60-170", "", "", "2498-4"]))
+        e = next(e for e in j["labs"] if e["name"] == "Zorblatt Iron 1954")
+        self.save(pid, j, {e["ref"]: "Iron"})
+
+        use_list(lambda labs: labs["Ferritin"]["aliases"].append("Zorblatt Iron 1954"))
+        j = self.previewed(pid, csv(["2026-03-05", "Zorblatt Iron 1954", "88", "ug/dL", "60-170", "", "", "2498-4"]))
+        self.assertEqual(next(e for e in j["labs"] if e["name"] == "Zorblatt Iron 1954")["before"], {"target": "Iron"})
+        self.save(pid, j)
+        self.assertEqual(self.points(pid, "Iron"), [("2026-01-05", 90), ("2026-02-05", 85), ("2026-03-05", 88)])
+        self.assertEqual(self.points(pid, "Ferritin"), [("2026-01-05", 80)])
+
     # ---------------------------------------------------------------- a re-upload
 
     def again_nothing_new(self, name, files, change):

@@ -1,9 +1,10 @@
 """Lab names lab-aliases.json doesn't know, matched to a series during import (#23), so the same test from another
 lab lands in the same series on Trends.
 
-Importers name a lab series with common.canonical_lab: lab-aliases.json's name for its LOINC code or spelling, else
-the name as reported. For each series of an import whose name is neither canonical nor already one of the profile's
-series, the preview suggests a series to put it in:
+Importers name a lab series with common.series_name: lab-aliases.json's name for its LOINC code or spelling, else
+the name as reported (with its code after it where the list gives a lab of that name another code, #1954). For each
+series of an import whose name is neither canonical nor already one of the profile's series, the preview suggests a
+series to put it in:
 
   1. the profile's own series, then lab-aliases.json's names, with the same LOINC code      "same LOINC code"
   2. then the same name once case, punctuation and common abbreviations are evened out      "same name written another way, same unit"
@@ -151,9 +152,10 @@ def _known(name):
 
 def as_reported(db, pid):
     """(#1337) {importer: [name]}: the names profile pid remembered a choice for (its own, and those for every profile)
-    that lab-aliases.json now gives another name or a LOINC code, by a spelling or a code it has gained since. An
-    import reads them as reported (common.as_reported), so the choice is found and applied as before, and the series
-    keeps its source key: never filed in the listed lab unasked."""
+    that lab-aliases.json now gives another name or a LOINC code, by a spelling or a code it has gained since, or
+    (#1954) that an import would tell apart by their code (common.series_name: a spelling of a lab the list gives
+    another code). An import reads them as reported (common.as_reported), so the choice is found and applied as
+    before, and the series keeps its source key: never filed in the listed lab unasked."""
     out = collections.defaultdict(set)
     for r in db.execute("SELECT importer, source FROM labmaps WHERE profile_id=? OR profile_id IS NULL", (pid,)):
         try:
@@ -163,7 +165,7 @@ def as_reported(db, pid):
         if not isinstance(src, dict) or not str(src.get("name") or "").strip():
             continue
         name, code = str(src["name"]), str(src.get("loinc") or "").strip()
-        canon = common.canonical_lab(name, code)
+        canon = common.series_name(name, code)
         # another name, or the list's code where none or another was reported (the key a remembered identity has)
         if canon and (norm(canon) != norm(name) or (common.loinc_of(canon) or code) != code):
             out[str(r["importer"])].add(name)
