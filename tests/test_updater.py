@@ -1657,6 +1657,28 @@ class Pauses(unittest.TestCase):
         self.assertEqual([t.name for t in threading.enumerate() if t.ident not in before], [], "no update check while frozen")
         self.assertEqual(updates._running, [])
 
+    def test_an_update_check_under_way_is_waited_for(self):   # (review M9) its write of what it found, counted
+        from server import updater, updates
+        install(self.db, "updates.check", True)
+        dbm.meta_set(self.db, "updates.latest", json.dumps({"checked": 0}))   # a check due
+        started, go = threading.Event(), threading.Event()
+        self.addCleanup(go.set)
+
+        def held(db, *a, **kw):
+            started.set()
+            go.wait(10)
+        before = {t.ident for t in threading.enumerate()}
+        # weakened: the check's request to GitHub, held open (no network here)
+        with mock.patch.object(updates, "check", side_effect=held):
+            updates.maybe_check(self.db)
+            self.assertTrue(started.wait(10))
+            self.assertEqual(updater.busy(), ["the update check"], "the freeze's backup waits for it")
+            go.set()
+            for t in threading.enumerate():
+                if t.ident not in before and t.name == "sanguity-update-check":
+                    t.join(10)
+        self.assertEqual(updater.busy(), [])
+
     def test_the_jobs_worker_waits(self):
         from server import jobs
         self.assertIn('updater.hold("an import")', inspect.getsource(jobs._work))
