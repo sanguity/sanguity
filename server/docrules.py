@@ -548,3 +548,94 @@ def undo(db, pid, rid, u):
     if restored:
         records._bump(db, pid)
     return {"restored": restored, "kept": kept}
+
+
+# ---------------------------------------------------------------- Export everything and loading it (Task 8)
+
+def for_export(db, pid):
+    """(docRules of data.json, {rule id: its place in it, from 1}): the profile's rules in order, each {"match", "field",
+    "words", "tags" (by name: those the profile still has), "kind"?, "from"?, "on"}. A rule left with nothing to do (its
+    tags deleted, Ruling 3) is left out: an export couldn't load it. A catalogue row's ruled names a rule by its place
+    (doccat.for_export)."""
+    names = {t["id"]: t["name"] for t in doccat.tags(db, pid)}
+    out, places = [], {}
+    for i, _, b in _rows(db, pid):
+        tags = [names[t] for t in b.get("tags") or [] if t in names]
+        if not (tags or b.get("kind") or b.get("from")):
+            continue
+        x = {"match": b.get("match", "any"), "field": b.get("field", "either"), "words": b.get("words") or "", "tags": tags}
+        x.update({k: b[k] for k in ("kind", "from") if b.get(k)})
+        x["on"] = _on(b)
+        out.append(x)
+        places[i] = len(out)
+    return out, places
+
+
+def from_export(x):
+    """One entry of an export's docRules, checked: {"body" (check's, without tags), "tags" (names, folded, no repeats
+    ignoring case, at most TAGS_MOST)}. ValueError (RuleError, CatalogError in the catalogue's words) saying why it
+    can't be loaded."""
+    if not isinstance(x, dict):
+        raise ValueError("it isn't an object")
+    names = x.get("tags") if x.get("tags") is not None else []
+    if not isinstance(names, list):
+        raise RuleError(f"A tag's name is 1 to {doccat.NAME_MOST} characters.")
+    held = {}
+    for n in names:
+        n = doccat._tag_name(n)
+        held.setdefault(n.casefold(), n)
+    if len(held) > TAGS_MOST:
+        raise RuleError(f"A rule adds at most {TAGS_MOST} tags.")
+    body = check({k: x[k] for k in ("match", "field", "words", "kind", "from", "on") if k in x}, set(), named=len(held))
+    return {"body": body, "tags": list(held.values())}
+
+
+def _same(body):
+    """What tells two rules apart when an export is loaded: what they look for and what they do (not whether on)."""
+    return (body.get("match"), body.get("field"), (body.get("words") or "").casefold(), frozenset(body.get("tags") or ()),
+            body.get("kind"), body.get("from"))
+
+
+def restore(db, pid, rules, tag_list):
+    """An export's rules put back into profile pid (export.restore, inside its transaction, before the catalogue):
+    rules from_export's, tag_list doccat.tag_from_export's. The tags first: each matched to one of the profile's by name
+    ignoring case, else made (docTags' with their colours, then a name only a rule holds with colour 0). Then each rule,
+    after the profile's own: one like it here already (_same) is left as it is and counted "here", else added, past MOST
+    with the profile's own refused (RuleError; the caller's transaction undoes what was written). Returns ({its place
+    in rules, from 1: the id of the rule written or found}, added, here)."""
+    have = {t["name"].casefold(): t["id"] for t in doccat.tags(db, pid)}
+
+    def tag_id(name, colour=0):
+        if name.casefold() not in have:
+            have[name.casefold()] = doccat.make_tag(db, pid, name, colour)["id"]
+        return have[name.casefold()]
+
+    for t in tag_list:
+        tag_id(t["name"], t["colour"])
+    for x in rules:
+        for n in x["tags"]:
+            tag_id(n)
+    mine = {}
+    rows = _rows(db, pid)
+    for i, _, b in rows:
+        mine.setdefault(_same(b), i)
+    count, places, added, here = len(rows), {}, 0, 0
+    pos = max((p for _, p, _ in rows), default=0)
+    for n, x in enumerate(rules, 1):
+        ids = list(dict.fromkeys(have[t.casefold()] for t in x["tags"]))
+        body = {**x["body"], **({"tags": ids} if ids else {})}
+        if _same(body) in mine:
+            places[n] = mine[_same(body)]
+            here += 1
+            continue
+        if count >= MOST:
+            raise RuleError(f"A profile has at most {MOST} document rules.")
+        pos += 1
+        rid_ = db.execute("INSERT INTO doc_rules(profile_id, position, body, created_by, created) VALUES(?, ?, ?, NULL, ?)",
+                          (pid, pos, records._enc(body), dbm.now())).lastrowid
+        mine[_same(body)] = places[n] = rid_
+        count += 1
+        added += 1
+    if added:
+        records._bump(db, pid)
+    return places, added, here

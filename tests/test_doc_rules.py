@@ -5,7 +5,7 @@ document's text, Apply and its Undo, export and restore. Fictional data only.
 
   python3 tests/test_doc_rules.py
 """
-import contextlib, datetime, io, json, logging, os, sys, tempfile, timeit, unittest
+import contextlib, datetime, io, json, logging, os, sys, tempfile, timeit, unittest, zipfile
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, clock, config, crypto, db as dbm, doc_add, doccat, docrules, docsuggest, main, ocr, pdfdoc  # noqa: E402
+from server import accounts, clock, config, crypto, db as dbm, diagnostic, doc_add, doccat, docrules, docsuggest, export, main, ocr, pdfdoc  # noqa: E402
 from server import profiles as prof, records, uploads  # noqa: E402
 
 db = None
@@ -1087,6 +1087,161 @@ class Applying(RouteCase):
         self.call("eddie", "POST", f"{self.base}/{first}/apply", {"dry": False})
         r = self.apply(True)
         self.assertEqual(r.json(), {"would": {"docs": 12, "tags": 12, "kind": 0, "from": 12}}, "the Kind is the first rule's")
+
+
+
+def export_zip(data):
+    """An export's zip made by hand (a damaged one): data.json, settings.json, a README."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("data.json", json.dumps(data))
+        z.writestr("settings.json", "{}")
+        z.writestr("README.txt", "Sanguity export: fictional")
+    buf.seek(0)
+    return buf
+
+
+class Exported(RouteCase):
+    """Export everything carries the rules ("docRules", each tag by name) and what they set (each catalogue row's
+    "ruled", each rule by its place in docRules, each tag by name) and the Inbox's suggestions ("suggest"); loading it
+    puts them back, a rule here already "here"; a damaged or too large part refused whole, in words."""
+    name = "Robin, exported (fictional)"
+    KEYS = ("fhir:DocumentReference/ex-plan", "fhir:DocumentReference/ex-scan")
+    SUGGEST = {"date": "2026-10-26", "title": "Crown appointment", "from": "Dr. Avery Lin"}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        prof.import_dataset(db, cls.pid, dataset(os.path.join(TMP, "exported-set"),
+                            [{"id": 1, "t": DAY + "T09:00:00", "k": "document", "title": "Plan letter", "key": cls.KEYS[0]},
+                             {"id": 2, "t": DAY + "T10:00:00", "k": "document", "title": "Scan", "key": cls.KEYS[1]}],
+                            {"plan.pdf": b"%PDF-1.4 a fictional plan letter", "scan.pdf": b"%PDF-1.4 a fictional scan"}))
+        with dbm.transaction(db):
+            cls.a = docrules.make(db, cls.pid, {**RULE, "tags": [cls.ins]}, UID["robin"])
+            doccat.put(db, cls.pid, cls.KEYS[0], {"kind": "insurance", "from": INSURER, "tags": [cls.ins], "filed": True,
+                                                  "ruled": {"kind": [cls.a, "insurance", "0123456789abcdef", "other", None],
+                                                            "from": [cls.a, INSURER], "tags": {str(cls.ins): [cls.a, "0123456789abcdef"]},
+                                                            "made": "0123456789abcdef"}}, None)
+            doccat.put(db, cls.pid, cls.KEYS[1], {"kind": "other", "filed": False, "suggest": cls.SUGGEST}, None)
+
+    def exported(self):
+        r = self.call("robin", "GET", f"/api/profiles/{self.pid}/export")
+        self.assertEqual(r.status_code, 200, r.text[:300])
+        return r.content
+
+    def data(self):
+        with zipfile.ZipFile(io.BytesIO(self.exported())) as z:
+            return json.loads(z.read("data.json")), z.read("README.txt").decode()
+
+    def served(self, pid):
+        data = json.loads(records.served(db, pid))
+        return data, {e["title"]: e["doc"] for e in data["events"]}
+
+    def test_the_round_trip(self):
+        data, _ = self.data()
+        self.assertEqual(data["docRules"], [{"match": "phrase", "field": "either", "words": INSURER, "tags": ["Insurance (fictional)"],
+                                             "kind": "insurance", "from": INSURER, "on": True}])
+        rows = {x["key"]: x for x in data["docCatalog"]}
+        self.assertEqual(rows[self.KEYS[0]]["ruled"], {"kind": [1, "insurance"], "from": [1, INSURER], "tags": [["Insurance (fictional)", 1]]})
+        self.assertEqual(rows[self.KEYS[1]]["suggest"], self.SUGGEST)
+        new = prof.create_profile(db, "Robin again (fictional)", owner_id=UID["robin"])
+        export.import_archive(db, new, io.BytesIO(self.exported()))
+        rules = docrules.listing(db, new)
+        self.assertEqual(len(rules), 1)
+        got, docs = self.served(new)
+        rid, tid = rules[0]["id"], next(t["id"] for t in got["docTags"] if t["name"] == "Insurance (fictional)")
+        self.assertNotEqual(rid, self.a)
+        self.assertEqual(rules[0]["tags"], [tid])
+        self.assertEqual(docs["Plan letter"]["ruled"], {"kind": rid, "from": rid, "tags": {str(tid): rid}})
+        self.assertEqual(docs["Scan"]["suggest"], self.SUGGEST)
+        self.assertEqual(got["docRules"], [{"id": rid, "label": INSURER, "on": True}])
+        self.assertEqual(doccat.row(db, new, self.KEYS[0])["body"]["ruled"],
+                         {"kind": [rid, "insurance"], "from": [rid, INSURER], "tags": {str(tid): rid}}, "no stamp, before or made")
+        with dbm.transaction(db):   # loaded again over itself: the rule and the rows here already
+            n = export.restore(db, new, data, lambda f: None, [])
+        self.assertEqual((n["docRules"], n["docCatalog"]), (0, 0))
+        self.assertGreaterEqual(n["here"], 3)
+        self.assertEqual(len(docrules.listing(db, new)), 1)
+
+    def test_a_rule_gone_is_place_0(self):
+        other = prof.create_profile(db, "Robin, gone (fictional)", owner_id=UID["robin"])
+        with dbm.transaction(db):
+            ins = doccat.make_tag(db, other, "Insurance (fictional)", 2)["id"]
+            gone = docrules.make(db, other, {**RULE, "tags": [ins]}, None)
+            dental = doccat.make_tag(db, other, "Dental (fictional)", 0)["id"]
+            only_tag = docrules.make(db, other, {"words": "dental", "tags": [dental]}, None)
+            doccat.put(db, other, "k-gone", {"kind": "insurance", "tags": [ins], "ruled": {"kind": [gone, "insurance"], "tags": {str(ins): gone}}}, None)
+            docrules.delete(db, other, gone)
+            doccat.delete_tag(db, other, dental)   # (its rule left with nothing to do: not exported)
+        rules, places = docrules.for_export(db, other)
+        self.assertEqual((rules, places), ([], {}))
+        cat, _ = doccat.for_export(db, other)
+        self.assertEqual(cat[0]["ruled"], {"kind": [0, "insurance"], "tags": [["Insurance (fictional)", 0]]})
+        self.assertEqual(docrules.listing(db, other)[0]["id"], only_tag)
+
+    def test_damaged_or_too_many_refused_whole(self):
+        many = {"docRules": [{"match": "any", "words": f"fictional{i}", "kind": "letter"} for i in range(docrules.MOST + 1)]}
+        with self.assertRaises(ValueError) as got:
+            export.check_parts(many)
+        self.assertEqual(str(got.exception), "The export has 101 document rules, and a profile keeps at most 100 document rules. "
+                                             "Remove some in the profile it came from, then export it again.")
+        for part, why in (
+                ({"docRules": [{"match": "regex", "words": "x", "kind": "letter"}]},
+                 "The export's document rule 1 can't be loaded: A rule looks for any of its words, all of them, or a phrase."),
+                ({"docRules": ["x"]}, "The export's document rule 1 can't be loaded: it isn't an object."),
+                ({"docRules": [{"words": "x"}]}, "The export's document rule 1 can't be loaded: A rule adds a tag, or sets a Kind or From."),
+                ({"docRules": [{"words": "x", "tags": ["y" * 61]}]}, "The export's document rule 1 can't be loaded: A tag's name is 1 to 60 characters."),
+                ({"docRules": [{"words": "x", "tags": [f"t{i}" for i in range(21)]}]}, "The export's document rule 1 can't be loaded: A rule adds at most 20 tags."),
+                ({"docRules": [{"words": "x", "kind": "key"}]},
+                 "The export's document rule 1 can't be loaded: A rule can't make a document a key document: that's set one document at a time, with its legal kind."),
+                ({"docRules": "x"}, "The export's docRules isn't a list, so it can't be loaded."),
+                ({"docCatalog": [{"key": "k", "ruled": {"kind": [1, "bogus"]}}]},
+                 "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes."),
+                ({"docCatalog": [{"key": "k", "ruled": {"kind": [1, "key"]}}]},
+                 "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes."),
+                ({"docCatalog": [{"key": "k", "ruled": {"tags": [["x", 101]]}}]},
+                 "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes."),
+                ({"docCatalog": [{"key": "k", "ruled": "x"}]},
+                 "The export's document catalogue entry 1 can't be loaded: its rules' record isn't one Sanguity makes."),
+                ({"docCatalog": [{"key": "k", "suggest": {"note": "x"}}]},
+                 "The export's document catalogue entry 1 can't be loaded: its suggestion isn't one Sanguity makes.")):
+            with self.assertRaises(ValueError, msg=part) as got:
+                export.check_parts(part)
+            self.assertEqual(str(got.exception), why, part)
+        tags = {"docRules": [{"words": "x", "tags": [f"Tag {j}" for j in range(i * 20, i * 20 + 20)]} for i in range(10)],
+                "docTags": [{"name": "One more", "colour": 3}]}   # 200 named by rules alone, and one in the list
+        with self.assertRaises(ValueError) as got:
+            export.check_parts(tags)
+        self.assertEqual(str(got.exception), "The export has 201 document tags, and a profile keeps at most 200 document tags. "
+                                             "Remove some in the profile it came from, then export it again.")
+        new = prof.create_profile(db, "Robin, damaged (fictional)", owner_id=UID["robin"])
+        data = {"events": [{"id": 1, "t": DAY + "T09:00:00", "k": "document", "title": "Scan", "key": "k"}], "details": {},
+                "labs": [], "costs": [], "docRules": [{"match": "regex", "words": "x", "kind": "letter"}]}
+        with self.assertRaises(ValueError):
+            export.import_archive(db, new, export_zip(data))
+        self.assertIsNone(records.served(db, new))
+        self.assertEqual(docrules.listing(db, new), [])
+        # past the cap with the profile's own: refused, nothing kept
+        with dbm.transaction(db):
+            for i in range(docrules.MOST):
+                docrules.make(db, new, {"words": f"mine{i}", "kind": "letter"}, None)
+        with self.assertRaises(ValueError) as got:
+            with dbm.transaction(db):
+                export.restore(db, new, {"docRules": [{"words": "theirs", "kind": "bill"}]}, lambda f: None, [])
+        self.assertEqual(str(got.exception), "A profile has at most 100 document rules.")
+        with dbm.transaction(db):   # one here already isn't counted again
+            n = export.restore(db, new, {"docRules": [{"words": "MINE0", "kind": "letter"}]}, lambda f: None, [])
+        self.assertEqual((n["docRules"], n["here"]), (0, 1))
+
+    def test_counted(self):
+        data, readme = self.data()
+        self.assertEqual(export.brings(data)["docRules"], 1)
+        self.assertIn('"docRules": 1', readme)
+        self.assertIn('catalogue, tags and rules ("docCatalog": 2, "docTags": 2, "docRules": 1)', " ".join(readme.split()))
+
+    def test_the_diagnostic_counts_rules(self):
+        self.assertEqual(diagnostic._profile(db, self.pid, "owner", UID["robin"])["document_rules"], 1)
+        self.assertIn("document_rules", diagnostic.FIELDS["profile"])
 
 
 if __name__ == "__main__":

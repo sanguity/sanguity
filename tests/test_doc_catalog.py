@@ -1940,14 +1940,24 @@ class ExportRestore(unittest.TestCase):
         self.assertEqual((n["docCatalog"], n["here"]), (1, 1))
 
     def test_share_links_carry_none(self):
-        from server import share_links
-        with dbm.transaction(db):
+        from server import docrules, share_links
+        with dbm.transaction(db):   # (documents 4, #1402) a rule, what it set and a suggestion: none of them either
+            rule = docrules.make(db, self.pid, {"match": "phrase", "words": "Example Health Plan", "tags": [self.dental]}, ROBIN["id"])
+            ref = doccat.row(db, self.pid, "fhir:DocumentReference/ex-ref")["body"]
+            doccat.put(db, self.pid, "fhir:DocumentReference/ex-ref",
+                       {**ref, "suggest": {"title": "Example Health Plan letter"}, "ruled": {"tags": {str(self.dental): rule}}}, None)
             token, _ = share_links.create(db, self.pid, {"id": ROBIN["id"], "username": "robin"}, "",
                                           {"sections": list(share_links.SECTION_IDS), "labs": [], "from": None, "to": None}, 24)
-        link = share_links.find(db, token)
-        view = json.dumps(share_links.build(db, link, today=EX_DAY))
-        for word in ('"doc"', "docTags", "keyDoc", "/documents/", "Blue folder", "Dr. Lin", "Line one", "Dental", "Legal"):
-            self.assertNotIn(word, view)
+        try:
+            link = share_links.find(db, token)
+            view = json.dumps(share_links.build(db, link, today=EX_DAY))
+            for word in ('"doc"', "docTags", "keyDoc", "/documents/", "Blue folder", "Dr. Lin", "Line one", "Dental", "Legal",
+                         "Example Health Plan", "ruled", "suggest", "docRules"):
+                self.assertNotIn(word, view)
+        finally:
+            with dbm.transaction(db):
+                docrules.delete(db, self.pid, rule)
+                doccat.put(db, self.pid, "fhir:DocumentReference/ex-ref", ref, None)
 
 
 if __name__ == "__main__":
