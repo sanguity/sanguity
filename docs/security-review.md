@@ -2105,6 +2105,11 @@ plain on purpose (`AtRest`).
   failed read shows no card and logs its status only. The demo's visitor has no marker, so the demo shows no card.
   Flags come only through ranges.js (`FLAG_OF`, `flaggedWords`), with the range note beside them; no word of the
   app's says what a result means (`tests/test_whats_new.py` `PageWords`, `news_card_check`).
+- **Where an import is brought in** (whats-new 3): an import's card, a typed-in save's line and Import history's What it
+  brought read `GET …/news/import/{iid}` (a viewer's read of one import of the profile; 404 for another profile's or one
+  undone) and draw its words as text. The card and the save line ask only for an import that brought lab results;
+  a failed read shows nothing and logs its status only. On Sources the rows are the server's words; share links load
+  none of it (`tests/test_whats_new.py` `Pages`, `news_imports_check`).
 
 ### Public demo mode (#1176)
 - **Input:** any request from the internet; no cookie is read (`main._session` calls `demo.visitor_session`).
