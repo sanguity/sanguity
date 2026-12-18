@@ -1713,7 +1713,16 @@ plain on purpose (`AtRest`).
   (`server/offsite_jobs.py:711`).
 - **Keys.** Older keys a copy needs are kept sealed (`offsite.keys`, `server/offsite.py:606-627`) and in the
   envelope; a key list that can't be read stops envelope writes and deletes, not sending
-  (`server/offsite_jobs.py:594-600`, `:632-633`, `:717-720`). Tests: `tests/test_offsite_s3.py`,
+  (`server/offsite_jobs.py:594-600`, `:632-633`, `:717-720`).
+- **Hosts.** With virtual-host addressing the host is the bucket's name before the endpoint's
+  (`server/offsite_jobs.py:167-168`, `server/offsite_s3.py:387`), so each place a host is named (the outside contacts,
+  `server/outside.py:67-78`, and the gateway's refusal, `server/outside.py:472`) includes the bucket's name, as DNS and
+  TLS SNI already do. It holds no secret, and the bucket is named nowhere else (`tests/test_offsite_jobs.py`
+  `test_with_virtual_host_addressing_the_bucket_is_named_only_in_the_host`).
+- **Accepted.** An off-site run has no overall deadline: each socket wait is at most 60 s (`server/offsite_s3.py:115`,
+  `:453`), so a storage that answers slowly but steadily can hold one off-site run. It holds up only other off-site
+  runs; the thread's stop gives up after 5 s (`server/offsite_jobs.py:109-117`), and `recover` marks the run
+  interrupted at the next start (`server/offsite_jobs.py:1035-1039`). Tests: `tests/test_offsite_s3.py`,
   `tests/test_offsite_jobs.py`.
 
 ### Sign in with OIDC (#1109)

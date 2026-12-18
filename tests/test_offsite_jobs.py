@@ -21,7 +21,7 @@ for d in ("records", "keys", "watch/public", "watch/keys", "backups"):
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 
-from server import activity, atrest, backup, config, crypto, db as dbm, manage, offsite, offsite_jobs, offsite_s3, settings   # noqa: E402
+from server import activity, atrest, backup, config, crypto, db as dbm, manage, net, offsite, offsite_jobs, offsite_s3, settings   # noqa: E402
 from tests import fakes3, netguard   # noqa: E402
 
 KEY_FILE = config.KEY_FILE
@@ -1587,8 +1587,8 @@ class NoLeaks(Base):
     row or the outside contacts: not the sign-in, the phrase (its words, its bytes), a data key or an outer key; not
     the storage's words, a path at it, or the bucket (but where status names the target)."""
 
-    def test_no_secret_phrase_key_or_storage_words_anywhere(self):
-        self.fake.message = "zq7-provider-text"
+    def captured(self):
+        """Every log line from here on, Trace's too, as text: the list they go in."""
         records = []
 
         class Keep(logging.Handler):
@@ -1603,6 +1603,38 @@ class NoLeaks(Base):
         for name in ("", "sanguity.security"):   # (the security log doesn't reach the root's)
             logging.getLogger(name).addHandler(keep)
             self.addCleanup(logging.getLogger(name).removeHandler, keep)
+        return records
+
+    def gathered(self, records, said, target_line):
+        """{where: text} of the log, the command's output (status's own target line taken out), the activity log, the
+        runs' rows and the outside contacts."""
+        self.assertIn(target_line, said)
+        texts = {"log": "\n".join(records), "output": said.replace(target_line, "")}
+        texts["activity"] = "\n".join(f"{r['action']} {r['actor']} {crypto.dec(r['detail']) if r['detail'] else ''}"
+                                      for r in self.db.execute("SELECT * FROM activity"))
+        texts["runs"] = "\n".join(f"{r['message']} {r['result']} {r['stage']} {r['file']}" for r in runs(self.db))
+        texts["contacts"] = "\n".join(f"{crypto.dec(r['host'])} {r['purpose']}" for r in self.db.execute("SELECT * FROM outside_contacts"))
+        return texts
+
+    def none_found(self, texts):
+        """No sign-in, phrase, key, storage words, path at the storage or bucket in any of texts."""
+        key = crypto.keyring.load()[0]
+        needles = {"the secret key": fakes3.SECRET, "the access key id": fakes3.ACCESS_KEY_ID,
+                   "the phrase": " ".join(offsite.words_of(P1)), "the phrase's bytes (hex)": P1.hex(),
+                   "the phrase's bytes (base64)": base64.b64encode(P1).decode(), "the data key (hex)": key.hex(),
+                   "the data key (base64)": base64.b64encode(key).decode(), "the outer key": offsite.outer_key(key).hex(),
+                   "the storage's words": "zq7-provider-text", "a path at the storage": "sanguity/",
+                   "the bucket": "my-sanguity", "its error code": "ZqUnknownCode"}
+        for where, text in texts.items():
+            for what, needle in needles.items():
+                with self.subTest(where=where, what=what):
+                    self.assertNotIn(needle, text)
+            for word in offsite.words_of(P1):
+                self.assertNotRegex(text, rf"\b{word}\b", where)
+
+    def test_no_secret_phrase_key_or_storage_words_anywhere(self):
+        self.fake.message = "zq7-provider-text"
+        records = self.captured()
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), \
                 mock.patch.object(offsite_s3, "WAITS", (0, 0)):   # weakened: the 2 and 8 seconds between tries aren't waited here
@@ -1639,33 +1671,48 @@ class NoLeaks(Base):
         self.assertEqual(set(kinds), {"upload", "prune", "list", "check", "fetch", "rekey"})
         self.assertEqual(noted(self.db, "offsite.prune"), [("scheduled backup", {"deleted": 1})])
         self.assertEqual(len(noted(self.db, "offsite.fail")), 1)
-        said = out.getvalue()
-        target_line = f"Off-site copies: S3-compatible storage at {self.fake.host}, bucket my-sanguity, folder sanguity."
-        self.assertIn(target_line, said)
-        texts = {"log": "\n".join(records), "output": said.replace(target_line, "")}
+        texts = self.gathered(records, out.getvalue(),
+                              f"Off-site copies: S3-compatible storage at {self.fake.host}, bucket my-sanguity, folder sanguity.")
         self.assertIn(f"outside contact {self.fake.host} for Off-site backups", texts["log"], "the log is captured")
-        texts["activity"] = "\n".join(f"{r['action']} {r['actor']} {crypto.dec(r['detail']) if r['detail'] else ''}"
-                                      for r in self.db.execute("SELECT * FROM activity"))
-        texts["runs"] = "\n".join(f"{r['message']} {r['result']} {r['stage']} {r['file']}" for r in runs(self.db))
-        texts["contacts"] = "\n".join(f"{crypto.dec(r['host'])} {r['purpose']}" for r in self.db.execute("SELECT * FROM outside_contacts"))
         self.assertIn("offsite.upload", texts["activity"])
         self.assertIn(offsite_s3.S3Error.ACCESS_DENIED, texts["runs"])
         self.assertIn(offsite_s3.S3Error.OTHER.format(status=400), texts["runs"])
         self.assertIn(offsite_s3.S3Error.UNAVAILABLE.format(status=500), texts["runs"])
         self.assertIn(offsite_s3.S3Error.NOT_S3, texts["runs"])
-        key = crypto.keyring.load()[0]
-        needles = {"the secret key": fakes3.SECRET, "the access key id": fakes3.ACCESS_KEY_ID,
-                   "the phrase": " ".join(offsite.words_of(P1)), "the phrase's bytes (hex)": P1.hex(),
-                   "the phrase's bytes (base64)": base64.b64encode(P1).decode(), "the data key (hex)": key.hex(),
-                   "the data key (base64)": base64.b64encode(key).decode(), "the outer key": offsite.outer_key(key).hex(),
-                   "the storage's words": "zq7-provider-text", "a path at the storage": "sanguity/",
-                   "the bucket": "my-sanguity", "its error code": "ZqUnknownCode"}
-        for where, text in texts.items():
-            for what, needle in needles.items():
-                with self.subTest(where=where, what=what):
-                    self.assertNotIn(needle, text)
-            for word in offsite.words_of(P1):
-                self.assertNotRegex(text, rf"\b{word}\b", where)
+        self.none_found(texts)
+
+    def test_with_virtual_host_addressing_the_bucket_is_named_only_in_the_host(self):
+        """With virtual-host addressing the host is the bucket's name and the endpoint's (as DNS and TLS name it), so
+        wherever the host is named the bucket's name is part of it; nowhere else."""
+        self.fake.message = "zq7-provider-text"
+        endpoint, host = f"http://nas.lan:{self.fake.port}", f"{fakes3.BUCKET}.nas.lan:{self.fake.port}"
+        self.addCleanup(settings.forget_saved)
+        self.addCleanup(settings.clear, self.db, ["outside.offsite"], "install")
+        records = self.captured()
+        out = io.StringIO()
+        with (contextlib.redirect_stdout(out), contextlib.redirect_stderr(out),
+              mock.patch.object(net, "resolve", return_value=["127.0.0.1"]),   # weakened: no DNS in tests; the name's address is the fake's
+              mock.patch.object(offsite_s3, "WAITS", (0, 0))):   # weakened: the 2 and 8 seconds between tries aren't waited here
+            configure(self.db, self.fake, endpoint=endpoint, addressing="virtual")
+            a, = self.backups(D1)
+            offsite_jobs.run_due()                               # sent, listed
+            self.ask("check", name=a)
+            self.fake.fail("PUT", "object", 403, "AccessDenied")   # a failure, with the storage's words
+            self.backups(D2)
+            offsite_jobs.run_due()
+            settings.put(self.db, "outside.offsite", False)
+            settings.forget_saved()
+            self.ask("list")                                     # refused in the gateway, which names the host
+            manage.run(["offsite", "status"])
+        self.assertEqual(self.fake.host_headers[0], host)
+        texts = self.gathered(records, out.getvalue(),
+                              f"Off-site copies: S3-compatible storage at nas.lan:{self.fake.port}, bucket my-sanguity, folder sanguity.")
+        self.assertIn(f"outside contact {host} for Off-site backups", texts["log"], "the log is captured")
+        self.assertIn(host, texts["contacts"])
+        self.assertIn(f"Sanguity won't contact {host}", texts["runs"])
+        self.assertIn(offsite_s3.S3Error.ACCESS_DENIED, texts["runs"])
+        self.assertEqual(self.last("check")["ok"], 1)
+        self.none_found({where: text.replace(host, "") for where, text in texts.items()})
 
     def test_the_modules_have_no_way_out(self):
         for mod in ("offsite_s3.py", "offsite_jobs.py"):
