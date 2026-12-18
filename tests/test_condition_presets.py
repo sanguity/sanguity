@@ -274,8 +274,14 @@ class ProblemList(unittest.TestCase):
 
     def test_a_family_history_is_never_offered(self):
         for n in ("Family history of type 2 diabetes", "Family history of prostate cancer", "FHx: type 2 diabetes",
-                  {"name": "Type 2 diabetes (mother)", "code": "Z83.3", "system": "ICD-10-CM"}):
+                  {"name": "Type 2 diabetes (mother)", "code": "Z83.3", "system": "ICD-10-CM"},
+                  "Family hx of colon cancer", "FAMILY HX: colon cancer", "FHx colon cancer", "fhx of colon cancer", "Fam hx colon cancer",
+                  "Fam. hx of colon cancer", "Family h/o colon cancer", "Fam history of colon cancer", "Family  hx of colon cancer", "Family-history of colon cancer",
+                  {"name": "Family hx of colon cancer", "code": "312824007", "system": "SNOMED CT"}):
             self.assertEqual(self.ids(n), [], n)
+        for n in ("hx of colon cancer", "Hx colon cancer", "h/o colon cancer", "History of colon cancer"):
+            self.assertEqual(self.ids(n), ["colorectal-cancer"], f"{n}: the person's own, past: its after")
+        self.assertEqual(self.ids("Familial hypercholesterolemia"), ["familial-hypercholesterolemia"], "familial isn't family")
 
     def test_codes_first(self):
         I = lambda n, c, s="ICD-10-CM": {"name": n, "type": "Diagnosis", "code": c, "system": s}   # noqa: E731, E741
