@@ -3946,8 +3946,12 @@ svg.ck-cal text{font-size:var(--fs-1);fill:var(--muted)}
 .dv-tools .btn,.dv-form .btn{margin:0}
 .dv-form>label{flex:1 0 100%;color:var(--ink2);font-size:var(--fs-3)}
 .dv-form>input{flex:1 1 10em;min-width:0}
-.dv>.hint{margin:0;overflow-wrap:anywhere}   /* (a long name in what's said, broken rather than past the column) */
+.dv>.hint{margin:0}
 .dv-msg:empty{display:none}
+/* (documents 5, #1402) a pinned view's card on the Overview (doc-views.js docViewCards): its rows the record rows the
+   Key documents card has, or a line saying why there are none, and its link to the tab */
+.dv-card-body{display:grid}
+.dv-card-body>.hint{margin:0}
 .doc-list>li{display:flex;align-items:flex-start;gap:var(--sp-1)}
 .doc-list>li>.doc-row{flex:1 1 auto;min-width:0}
 .doc-pick{flex:none;width:24px;height:24px;margin:var(--sp-2) 0 0 var(--sp-1)}   /* (24 px on every pointer: WCAG 2.5.8's target size) */

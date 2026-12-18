@@ -137,3 +137,41 @@ function docViewGroup() {
   out.append(msg);
   return out;
 }
+/* (overview.js renderOverview, the record column after Follow-ups) a card for each view pinned, in the views' order: its
+   five newest documents, newest first whatever its sort, found as the tab finds them (docMatch: its search's words, and
+   from 3 letters its documents' text, util-app.js docsFound); drawn at once and filled in when the list comes (docLoad,
+   the tab's own GET …/documents, asked only when a view is pinned) */
+function docViewCards() {
+  const pinned = (CFG.documents?.views || []).filter(v => v.pin).slice(0, DOC_VIEW_PINS);
+  if (!pinned.length || !PROFILE) return [];
+  const off = typeof OFFLINE !== "undefined" && OFFLINE.on, pid = PROFILE.id;
+  if (!off) docLoad();
+  return pinned.map((v, i) => {
+    const body = el("div", {class: "dv-card-body"},
+      el("p", {class: "hint", text: off ? "The list of documents needs the server: you're offline." : "Loading documents…"}));
+    const card = el("div", {class: "card ov-card dv-card", id: `ovDocView${i}`}, ovHead(v.name),
+      el("p", {class: "hint", text: "Your saved view on Documents: only you see it."}), body);
+    if (!off) docViewFill(card, body, v, pid);
+    return card;
+  });
+}
+async function docViewFill(card, body, v, pid) {
+  for (let n = 0; n < 3; n++) {   // (the records changed while the list came: asked again with them, a few times at most)
+    await docList?.drawn?.catch(() => {});
+    if (!card.isConnected || PROFILE?.id !== pid) return;   // (the Overview drawn again, or another profile, since)
+    if (!docList || docList.pid !== pid) docLoad();
+    else if (!docList.loading) break;
+  }
+  if (!docList?.docs || docList.pid !== pid) {
+    body.replaceChildren(el("p", {class: "hint", text: "The list of documents couldn't be loaded. Try again in a moment."}));
+    return;
+  }
+  const st = docViewState(v), q = st.q.trim(), found = q.length >= 3 ? await docsFound(pid, q) : new Set();
+  if (!card.isConnected || PROFILE?.id !== pid) return;
+  const rows = docMatch(docRows(), {...st, sort: "new"}, r => r.ids.some(id => found.has(id)) ? "" : undefined);
+  // (the view applied and the tab shown only once words typed in the drawer are kept or let go: drawer.js drawerGuard)
+  const go = shownTabs().includes("documents") ? ovGo("documents", rows.length > DOC_VIEW_ROWS ? `All ${rows.length} on Documents` : "Open on Documents",
+    () => drawerGuard(() => { docViewApply(v, {quiet: true}); pickTab("documents"); })) : null;
+  body.replaceChildren(...(rows.length ? rows.slice(0, DOC_VIEW_ROWS).map(r => eventRow(r.e, [DOC_KINDS[r.kind], r.from].filter(Boolean).join(" · ")))
+    : [el("p", {class: "hint", text: "Nothing matches this view now."})]), ...(go ? [el("div", {class: "ov-feat-foot"}, el("span"), go)] : []));
+}

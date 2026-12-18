@@ -15923,7 +15923,10 @@ def doc_views_1402_check(check, browser, base, cookies):
     view shown again by its button, Pin to Overview, a save made from views changed since in another tab refused (409)
     and drawn as they are, Delete and its Undo; a viewer of the profile (val1402) sees none of the owner's and saves
     their own; none in the demo; axe light and dark at 1400 px (the form open) and 412 px (the Filters sheet), 320 and
-    412 px fit, 44 px targets at 412. Returns script errors."""
+    412 px fit, 44 px targets at 412. The Overview: a card of the pinned view, its five newest documents (the tab's first
+    five, newest first: Done when), "All 6 on Documents" opening the tab on the view; a view nothing matches says so; the
+    viewer's Overview has none of the owner's cards and asks for no list of documents until a view of their own is
+    pinned; axe light and dark at 1400 and 412 px, 320 and 412 px fit. Returns script errors."""
     errs, name, held = [], "Dot 1402 (fictional)", {}
     viewer, sdb, c2 = None, None, None
     vname, vpw = "val1402", "viewer of the saved views check 1402"
@@ -16135,6 +16138,113 @@ def doc_views_1402_check(check, browser, base, cookies):
         check("…axe finds nothing serious in Saved views, light and dark, at 1400 px with the form open and at 412 px in the Filters sheet; they "
               "fit 320 and 412 px, every control 44 px at 412; Escape in the name's field puts the form away and keeps the sheet (documents 5, #1402)",
               not found and small == [] and sheet == [True, "dvSaveOpen"], [found, small, sheet])
+
+        # ---- the Overview: the pinned view's card, its five newest documents, the tab's first five newest first (Done when)
+        first5 = js("docViewApply(CFG.documents.views[0], {quiet: true}); docState.sort = 'new'; docMatch(docRows(), docState, () => undefined).slice(0, 5).map(r => r.e.title)")
+        page.select_option("#docSort", "new")
+        page.wait_for_function("document.getElementById('docSort').value === 'new'", timeout=5000)
+        tab5 = js("[...document.querySelectorAll('#docList .doc-t')].slice(0, 5).map(t => t.textContent)")
+        page.goto("about:blank")
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && document.querySelectorAll('#ovDocView0 .ov-row').length > 0", timeout=20000)
+        CARD = """(c => c ? [c.querySelector('h2').textContent, c.querySelector('.ov-h + .hint')?.textContent, [...c.querySelectorAll('.ov-row')].map(r => [r.querySelector('.n').textContent.trim(),
+            r.querySelector('.s')?.textContent]), [...c.querySelectorAll('.ov-feat-foot a')].map(a => a.textContent.trim())] : null)(document.getElementById('%s'))"""
+        card = js(CARD % "ovDocView0")
+        kinds = js("Object.values(DOC_KINDS)")
+        order = js("[...document.querySelectorAll('#ovGrid .ov-side-rec > *')].map(c => c.id)")
+        # (its place: in the record column, after Follow-ups, before the record's own cards)
+        in_place = lambda o: "ovDocView0" in o and all(o.index(x) < o.index("ovDocView0") for x in o if x == "ovFollowups")             and all(o.index(x) > o.index("ovDocView0") for x in o if x in ("ovProblems", "ovAllergies", "ovKeyDocs", "ovImmunizations"))
+        check("…the Overview: the pinned view a card, “Dental letters (fictional)”, “Your saved view on Documents: only you see it.”, its five "
+              "newest documents (each its title and its Kind), the Documents tab's first five under Newest first, and “All 6 on Documents” "
+              "(documents 5, #1402, Done when)",
+              card is not None and card[:2] == ["Dental letters (fictional)", "Your saved view on Documents: only you see it."]
+              and [r[0] for r in card[2]] == first5 == tab5 and len(first5) == 5 and all(r[1] in kinds for r in card[2])
+              and card[3] == ["All 6 on Documents"] and in_place(order), [card, first5, tab5, order])
+        # (words typed in the drawer first: the link asks before anything, and Keep editing leaves the tab and its filters as they were)
+        page.click("#ovDocView0 .ov-row")
+        page.wait_for_selector("#drawer.open #docEdit", timeout=10000)
+        page.click("#docEdit")
+        page.wait_for_selector("#docNote", timeout=10000)
+        page.fill("#docNote", "Typed, not saved (fictional)")
+        link = "document.querySelector('#ovDocView0 .ov-feat-foot a').click()"   # (as a keyboard's Enter: the drawer is over the column)
+        js(link)
+        asked = answer_ask(page, yes=False)
+        page.wait_for_timeout(200)
+        kept = js("[state.tab, docState.facets.tag.size, docState.sort, document.getElementById('docNote')?.value]")
+        js(link)
+        asked2 = answer_ask(page, yes=True)
+        page.wait_for_function("state.tab === 'documents' && !!document.getElementById('dvView0')", timeout=10000)
+        check("…with words typed in the drawer, the card's link asks “Discard your changes?” first: Keep editing keeps the words, the Overview and "
+              "the Documents tab's filters as they were; Discard opens the tab on the view (documents 5, #1402)",
+              asked[0] == asked2[0] == "Discard your changes?" and kept == ["overview", 0, "new", "Typed, not saved (fictional)"], [asked, kept, asked2])
+        opened = js(f"[{DV1402_VIEWS}, {DV1402_TAGS}, document.getElementById('docSort').value, document.getElementById('docCount').textContent]")
+        check("…its link opens the Documents tab on the view: pressed, the tag ticked, Title A–Z, “6 of 7 documents” (documents 5, #1402)",
+              opened == [[["Dental letters (fictional)", "true"], ["Other tab (fictional)", "false"]], [["Dental (fictional) (6)", True]], "title", "6 of 7 documents"], opened)
+
+        # ---- a view nothing matches: its card says so, its text search asked once, in a request's body
+        added = js(f"""api('profiles/{pid}/doc-views', {{method: 'PUT', body: JSON.stringify({{value: [...CFG.documents.views,
+            {{name: 'Nothing yet (fictional)', filters: {{tag: [{tid}]}}, q: 'zzqx', pin: true}}], was: CFG.documents.views}})}}).then(r => r.status)""")
+        searched = []
+        page.on("request", lambda r: searched.append([urllib.parse.urlsplit(r.url).path, r.url, r.post_data or ""]) if r.url.endswith("/documents/search") or "zzqx" in r.url else None)
+        page.goto("about:blank")
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function("document.getElementById('ovDocView1')?.querySelector('.dv-card-body .hint, .dv-card-body .ov-row')", timeout=20000)
+        page.wait_for_function("!/Loading/.test(document.getElementById('ovDocView1').textContent)", timeout=10000)
+        page.wait_for_timeout(500)
+        none = js(CARD % "ovDocView1")
+        nothing = js("document.querySelector('#ovDocView1 .dv-card-body > .hint')?.textContent")
+        check("…a pinned view nothing matches (its search “zzqx”): its card says “Nothing matches this view now.” with “Open on Documents”; its "
+              "text search asked once, the words in the request's body, none in an address (documents 5, #1402)",
+              added == 200 and none[0] == "Nothing yet (fictional)" and none[2] == [] and nothing == "Nothing matches this view now."
+              and none[3] == ["Open on Documents"] and len(searched) == 1 and "zzqx" in searched[0][2] and "zzqx" not in searched[0][1],
+              [added, none, nothing, searched])
+
+        # ---- the viewer's Overview: none of the owner's cards, no list of documents asked; their own pinned, its card
+        asked = []
+        p2.on("request", lambda r: asked.append(r.url) if urllib.parse.urlsplit(r.url).path.endswith(f"/api/profiles/{pid}/documents") else None)
+        p2.goto("about:blank")
+        p2.goto(base + f"/?profile={pid}#overview")
+        p2.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE.id === {pid} && state.tab === 'overview'", timeout=20000)
+        p2.wait_for_timeout(1000)
+        bare = p2.evaluate("document.querySelectorAll('[id^=ovDocView]').length")
+        asked_before = list(asked)
+        mine_pinned = p2.evaluate(f"""api('profiles/{pid}/doc-views', {{method: 'PUT', body: JSON.stringify({{value: CFG.documents.views.map(v => ({{...v, pin: true}})),
+            was: CFG.documents.views}})}}).then(r => r.status)""")
+        p2.goto("about:blank")
+        p2.goto(base + f"/?profile={pid}#overview")
+        p2.wait_for_function("!!document.getElementById('ovDocView0') && !/Loading/.test(document.getElementById('ovDocView0').textContent)", timeout=20000)
+        theirs_card = p2.evaluate("[[...document.querySelectorAll('[id^=ovDocView]')].map(c => c.querySelector('h2').textContent), document.body.textContent.includes('Dental letters')]")
+        check("…a viewer's Overview: no card of the owner's views, and no list of documents asked for (none pinned); with their own pinned, "
+              "its card alone, “Mine (fictional)” (documents 5, #1402)",
+              bare == 0 and asked_before == [] and mine_pinned == 200 and theirs_card == [["Mine (fictional)"], False],
+              [bare, asked_before, mine_pinned, theirs_card])
+
+        # ---- AA: the cards (a third pinned, its name one long word), axe light and dark at 1400 and 412 px; 320 and 412 px fit
+        long = "Averyveryverylongnamewithoutanyspaceatall" + "x" * 15 + "1402"   # (60 characters, one word)
+        third = js(f"""api('profiles/{pid}/doc-views', {{method: 'PUT', body: JSON.stringify({{value: CFG.documents.views.map(v => v.name === 'Other tab (fictional)'
+            ? {{...v, name: {json.dumps(long)}, pin: true}} : v), was: CFG.documents.views}})}}).then(r => r.status)""")
+        page.goto("about:blank")
+        page.goto(base + f"/?profile={pid}#overview")
+        page.wait_for_function("document.querySelectorAll('[id^=ovDocView]').length === 3 && ![...document.querySelectorAll('[id^=ovDocView]')].some(c => /Loading/.test(c.textContent))", timeout=20000)
+        three = js("[...document.querySelectorAll('[id^=ovDocView]')].map(c => c.querySelector('h2').textContent)")
+        found = []
+        for w in (1400, 412):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                found += axe_check(page, f"The Overview's saved view cards, {w} px, {scheme}")[0]
+        page.emulate_media(color_scheme="light")
+        for w in (320, 412):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(300)
+            found += phone_fits(page, f"The Overview's saved view cards, {w} px")
+            found += [f"{w} px: a card's name past its heading's box: {t}" for t in   # (a name of one long word broken, never past the card)
+                      js("[...document.querySelectorAll('[id^=ovDocView] h2')].filter(h => h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().right > h.closest('.card').getBoundingClientRect().right + 1).map(h => h.textContent)")]
+        page.set_viewport_size({"width": 1400, "height": 900})
+        check("…three pinned, three cards in the views' order (one named by a 60-letter word); axe finds nothing serious in them, light and dark, "
+              "at 1400 and 412 px; they fit 320 and 412 px (documents 5, #1402)",
+              third == 200 and three == ["Dental letters (fictional)", long, "Nothing yet (fictional)"] and not found, [third, three, found])
     except Exception as e:
         check("Saved views of Documents and their Overview cards (documents 5, #1402) ran", False, stopped(e))
     finally:

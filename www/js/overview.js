@@ -594,14 +594,14 @@ function renderOverview() {
   // (which would otherwise say nothing is outside its range)
   const noLabs = !SERIES.some(s => !s.watch && s.pts.length);
   // two columns where there's room (#ovGrid): the labs and readings on the left; on the right Up next, today's doses,
-  // then the follow-ups and the record. On a phone (one column, its tab bar) today's doses come first (#440); wider, the
+  // then the follow-ups, one's own pinned views of Documents (doc-views.js), then the record. On a phone (one column, its tab bar) today's doses come first (#440); wider, the
   // page's order is the screen's: the labs, Up next, the doses, the record (ovOrder)
   const doses = ovToday(), up = ovUpcoming(), fu = fuCard();
   const today = doses ? el("div", {class: "ov-side ov-side-top"}, doses) : null;
   const next = el("div", {class: "ov-side ov-side-next"}, up || ovEmpty("Up next", "Upcoming appointments appear here, from the records or typed in.", "ovUpEmpty"));
   const main = el("div", {class: "ov-main"}, ...(noLabs ? [el("div", {class: "card ov-card"}, ovHead("Key labs"), emptyState("Key lab results appear here, each with its latest value and whether it's outside its reference range.",
     canEdit() ? {href: `sources.html?profile=${PROFILE.id}#manual`, text: "Add lab results"} : null, {cls: ""}))] : [...ovFeatured(), ...ovKeyLabs(lastDraw)]), ...present(...ovReadings()));
-  const record = el("div", {class: "ov-side ov-side-rec"}, ...present(fu), ...ovRecord());
+  const record = el("div", {class: "ov-side ov-side-rec"}, ...present(fu), ...(typeof docViewCards === "function" ? docViewCards() : []), ...ovRecord());
   if (!noLabs) ovHeadline(lastDraw);
   $("#pageTools").replaceChildren(...(noLabs ? [] : [ovPeriodSeg(lastDraw)]));   // the page's period, in its top bar
   // (#1670, whats-new 2) What's new, the page's width, after the headline and before the columns (news.js)
