@@ -7,7 +7,7 @@ data in backups (#227): taken as it is, counted by a check, and put back by a re
 
   python3 tests/test_backups.py
 """
-import asyncio, base64, contextlib, hashlib, importlib.util, io, json, os, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
+import asyncio, base64, contextlib, hashlib, importlib.util, io, json, os, re, shutil, sqlite3, stat, sys, tarfile, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1734,6 +1734,8 @@ class Backups(unittest.TestCase):
             con.execute("INSERT INTO summary_drafts(profile_id, user_id, sealed, changed) VALUES(?, ?, ?, 7)",
                         (pid, uid[n], crypto.enc(json.dumps(text))))
         con.execute("DELETE FROM visit_prep_items WHERE profile_id=? AND private_to IN (?, ?)", (pid, uid["val"], uid["lee"]))
+        for t in re.findall(r"CREATE TABLE (\w+)", "".join(dbm.SCHEMA[68:])):   # nor the tables later steps make (step OFF's, #156)
+            con.execute(f'DROP TABLE "{t}"')
         con.execute("PRAGMA user_version=67")
         con.close()
         old = read(dbp)
