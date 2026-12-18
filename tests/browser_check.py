@@ -5638,7 +5638,44 @@ def news_imports_check(browser, base, cookies, check):
                            f"index.html?profile={pid}#labs-latest", "UL"], [line, s_up["flagged"]])
         serious, _ = axe_check(pg, "An import card's flagged line (#1670)")
         check("…no word of meaning in it, and axe finds nothing serious", not [w for w in DENY if w in line[0].lower()] and not serious, serious)
-        # (Task 4: typed in) (Task 5: Import history)
+        # ---- typed in: the save line says the one result outside its range, before its links; focus kept on the line
+        js("SgSources.show('manual')")
+        pg.wait_for_selector("#typeIn", state="visible", timeout=10000)
+        for i, row in enumerate(((d2, "Potassium", "5.9", "mmol/L", "3.5-5.1"), (d2, "Sodium", "140", "mmol/L", "135-145")), 1):
+            if i > 1:
+                pg.click("#manAdd")
+            for f, v in zip(("date", "test", "value", "unit", "range"), row):
+                pg.fill(f".man-row:nth-child({i}) [data-f={f}]", v)
+        pg.wait_for_function("!document.getElementById('manSave').disabled", timeout=10000)
+        pg.focus("#manSave")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("document.getElementById('manMsg').textContent.includes('reference range')", timeout=15000)
+        man = newest()
+        s_man = summary(man["id"])
+        said = js("[document.getElementById('manMsg').textContent, document.activeElement.id]")
+        check("…typed in: the save line says how many of what was typed are flagged, as its summary lists them, before its links, "
+              "focus staying on the line",
+              [e["flag"] for e in s_man["flagged"]] == ["H"]
+              and said == ["Saved 2 results. 1 result is outside its reference range. See them on Labs", "manMsg"], [said, s_man["flagged"]])
+        # ---- the read failing: the line as it was, nothing more; a warning in the console with the status only
+        news_url = re.compile(rf"/api/profiles/{pid}/news/import/\d+$")
+        pg.route(news_url, lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))
+        warns.clear()
+        pg.fill(".man-row:nth-child(1) [data-f=date]", d2)
+        for f, v in (("test", "Potassium"), ("value", "6.1"), ("unit", "mmol/L"), ("range", "3.5-5.1")):
+            pg.fill(f".man-row:nth-child(1) [data-f={f}]", v)
+        pg.wait_for_function("!document.getElementById('manSave').disabled", timeout=10000)
+        pg.click("#manSave")
+        pg.wait_for_function("document.getElementById('manMsg').textContent.startsWith('Saved 1 result')", timeout=10000)   # (the line before said 2)
+        for _ in range(50):   # (the read answered 500: nothing on the page to wait for; the console's warning)
+            if any(w.startswith("Flagged results not shown") for w in warns):
+                break
+            pg.wait_for_timeout(100)
+        failed = [js("document.getElementById('manMsg').textContent"), [w for w in warns if w.startswith("Flagged results not shown")]]
+        pg.unroute(news_url)
+        check("…the read failing: the save line as it was, and a warning in the console with the status only",
+              failed == ["Saved 1 result. See them on Labs", ["Flagged results not shown: 500"]], failed)
+        # (Task 5: Import history)
         # ---- A brought it: no What's new card on the Overview (design §7)
         pg.goto(base + f"/?profile={pid}#overview")
         pg.wait_for_function(f"typeof booted !== 'undefined' && booted && PROFILE?.id === {pid}", timeout=20000)
