@@ -1804,11 +1804,11 @@ class Pauses(unittest.TestCase):
         install(self.db, "updates.check", True)
         dbm.meta_set(self.db, "updates.latest", json.dumps({"checked": 0}))   # a check due
         # weakened: each turn's first read of the database, made to fail, and OCR's two steps spied on: none may run
-        with mock.patch.object(dbm, "connect", side_effect=AssertionError("ran while frozen")), \
-                mock.patch.object(ocr.doc_sha, "step", return_value=False) as hashing, \
-                mock.patch.object(ocr, "available", return_value=True), \
-                mock.patch.object(ocr, "step", return_value=False) as reading, \
-                mock.patch.object(settings, "connected_sources", return_value=True):   # weakened: sources on, so only the freeze stops it
+        with (mock.patch.object(dbm, "connect", side_effect=AssertionError("ran while frozen")),
+              mock.patch.object(ocr.doc_sha, "step", return_value=False) as hashing,   # weakened: spied on, never to run
+              mock.patch.object(ocr, "available", return_value=True),   # weakened: OCR as if installed: only the freeze stops it
+              mock.patch.object(ocr, "step", return_value=False) as reading,   # weakened: spied on, never to run
+              mock.patch.object(settings, "connected_sources", return_value=True)):   # weakened: sources on, so only the freeze stops it
             for name, (fn, args, skipped) in turns.items():
                 self.assertEqual(fn(*args), skipped, name)
                 self.assertEqual(updater.busy(), [], name)

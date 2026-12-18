@@ -1018,7 +1018,7 @@ def at_start(db, now=None):
         thaw(db)
     try:
         step(db, now, starting=True)
-    except Exception:   # (start-up goes on: the thread tries again)
+    except Exception:   # weakened: start-up goes on; the thread tries again, and the freeze, kept in meta, stays on
         log.exception("one-click update at start-up")
 
 
@@ -1189,7 +1189,7 @@ def _loop():
                 wait = POLL if step(db) else TICK
             finally:
                 db.close()
-        except Exception:
+        except Exception:   # weakened: logged; the thread tries again at its next look, the freeze left as it was
             log.exception("one-click update")
         _wake.wait(wait)
         _wake.clear()
