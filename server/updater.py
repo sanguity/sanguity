@@ -662,6 +662,9 @@ def step(db, now=None, starting=False):
         r = _row(db, r)
         if r["state"] == "backing_up":
             _backup_step(db, r, now)
+        r = _row(db, r)
+        if r["state"] in OPEN and _silent(r, st, now):
+            _fail(db, r, SILENT_SAID, now)
         return _row(db, r)["state"] in OPEN
 
 
@@ -717,3 +720,67 @@ def _backup_step(db, r, now):
         return _fail(db, r, BACKUP_NOT_HANDED, now)
     _stage(db, r, HANDED.format(name=b["file"]))
     w["handed"] = now
+
+
+# ---------------------------------------------------------------- Cancel, and a silent updater
+
+SILENT = 900   # seconds without a sign from the updater before applying: the run fails, the freeze lifts
+SILENT_SAID = "The updater stopped answering. Nothing was changed."   # (design)
+NOTHING_UNDER_WAY = "There's no update under way."
+TOO_LATE = "Sanguity has started restarting on the new version, so the update can't be cancelled now."
+CANCELLED_BY = "Cancelled by {username}."
+
+
+def _silent(r, st, now):
+    """(R10) Whether the updater has gone silent on the open run r: only while the app waits on it (requested,
+    preparing, or backing up once backup.json is handed over), never during the app's own backup and check, never once
+    the runner applies. Its last sign is the latest of the run's start, its status's time and backup.json's; and a
+    heartbeat older than SILENT is silence too (none: counted from the run's start)."""
+    if r["state"] not in CANCELLABLE:
+        return False
+    handed = _read(BACKUP)
+    handed = handed if handed is not None and handed["id"] == r["run"] else None
+    if r["state"] == "backing_up" and handed is None:
+        return False
+    progress = max(r["created"], st["at"] if st else 0, handed["at"] if handed else 0)
+    hb = _read(HEARTBEAT)
+    beat = hb["at"] if hb is not None else r["created"]
+    return now - progress > SILENT or now - beat > SILENT
+
+
+def cancel(db, who, ip, confirm, now=None):
+    """Cancel (POST .../updates/cancel): only before the runner applies. Its checks, then confirm() (the fresh check),
+    then backup.json withdrawn (the commit point: when the runner's rename won, it's too late), cancel.json for the
+    updater, the run ended, update.cancel logged, the freeze lifted. Raises Refused; returns run_state."""
+    with _steps:
+        now = now or dbm.now()
+        if config.DEMO:
+            raise Refused(403, DEMO_SAID)
+        r = _open(db)
+        if r is None:
+            raise Refused(409, NOTHING_UNDER_WAY)
+        st = _status_of(r)
+        if st and st["state"] in ("applying", "rolling_back"):
+            _forward(db, r, st["state"], clean(st.get("stage"), 200))
+            raise Refused(409, TOO_LATE)
+        if r["state"] not in CANCELLABLE:
+            raise Refused(409, TOO_LATE)
+        confirm()
+        if _withdraw(r["run"]) == "taken":   # the runner took the backup first: it applies
+            _forward(db, r, "applying", None)
+            raise Refused(409, TOO_LATE)
+        try:
+            _write(CANCEL, {"protocol": PROTOCOL, "id": r["run"], "at": now})
+        except OSError:
+            log.warning("update %s: %s couldn't be written", r["run"], CANCEL)
+        with dbm.transaction(db):
+            changed = db.execute(f"UPDATE update_runs SET state='cancelled', message=?, finished=? WHERE id=? AND state IN "
+                                 f"({', '.join('?' * len(OPEN))})",
+                                 (CANCELLED_BY.format(username=who["username"]), now, r["id"], *OPEN)).rowcount
+            if changed:
+                activity.log(db, "update.cancel", who, None, {"from": r["from_version"], "to": r["to_version"]}, ip)
+        if changed:
+            log.info("update %s: %s", r["run"], "cancelled")
+        _lift(db, r["run"])
+        _work.pop(r["run"], None)
+    return run_state(db)
