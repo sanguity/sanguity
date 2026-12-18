@@ -205,8 +205,8 @@ class Settings(unittest.TestCase):
             d = settings.SETTINGS[k].default if k in settings.SETTINGS else server_settings.DEFS[k].default
             diagnostic.check({"settings": {k: d}, "settings_default": {k: True}})
 
-    def test_today_s_classification(self):   # (2026-12-18: 36 + 22 in, 13 + 9 out, 80 in all)
-        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (58, 22))
+    def test_today_s_classification(self):   # (2026-12-18: 36 + 23 in, 13 + 12 out, 84 in all; #1339 sharing-port 2)
+        self.assertEqual((len(diagnostic.SETTINGS_IN), len(diagnostic.SETTINGS_OUT)), (59, 25))
         self.assertIn("security.cookieSecure", diagnostic.SETTINGS_IN)
         for k in ("instance.name", "TZ", "OUTBOUND_PROXY_USER", "ocr.languages", "sync.attachTypes"):
             self.assertIn(k, diagnostic.SETTINGS_OUT)
@@ -269,6 +269,20 @@ class Build(People):
                                                                       "OUTBOUND_PROXY": "socks5://10.0.0.2:1080"}):
             s = diagnostic.build(self.db, self.session("ada"))["server"]
         self.assertEqual((s["trusted_proxies"], s["url_base_set"], s["proxy_set"], s["proxy_scheme"]), ("all", True, True, "socks5"))
+
+    def test_the_sharing_port_named_never_its_address(self):   # sharing-port 2, #1339
+        real = server_settings.in_force
+        on = {"SHARING_PORT": 8444, "SHARING_ADDRESS": "https://zq7share.example.org", "SHARING_TLS": "builtin",
+              "SHARING_TRUSTED_PROXIES": "203.0.113.79"}
+        with mock.patch.object(server_settings, "in_force", lambda: {**real(), **on}):
+            r = diagnostic.build(self.db, self.session("ada"))
+        diagnostic.check(r)
+        self.assertEqual((r["server"]["sharing_port"], r["server"]["sharing_proxies"]), (True, True))
+        self.assertEqual((r["settings"]["SHARING_TLS"], r["settings_default"]["SHARING_TLS"]), ("builtin", False))
+        self.assertNotIn("zq7share", json.dumps(r))
+        self.assertNotIn("203.0.113.79", json.dumps(r))
+        r = diagnostic.build(self.db, self.session("ada"))
+        self.assertEqual((r["server"]["sharing_port"], r["server"]["sharing_proxies"], r["settings"]["SHARING_TLS"]), (False, False, "off"))
 
     def test_a_number_is_its_check_s_whole_number(self):   # a value read back as a float, or one a check now refuses
         real = settings.install_values
@@ -833,7 +847,8 @@ CANARY_DATA = {
                                   "memo": "canary@example.org"}]}}
 CANARY_RESTART = {"URL_BASE": "/zq7canary", "FORWARDED_ALLOW_IPS": "203.0.113.77", "RECEIVER_TRUSTED_PROXIES": "203.0.113.78",
                   "TZ": "America/Chicago", "OUTBOUND_PROXY": "http://zq7canary-proxy.example.org:3128",
-                  "OUTBOUND_PROXY_USER": "zq7canary-user", "OUTBOUND_PROXY_BYPASS": "zq7canary-bypass.example.org"}
+                  "OUTBOUND_PROXY_USER": "zq7canary-user", "OUTBOUND_PROXY_BYPASS": "zq7canary-bypass.example.org",
+                  "SHARING_ADDRESS": "https://zq7canary-share.example.org", "SHARING_TRUSTED_PROXIES": "203.0.113.79", "SHARING_PORT": 8444}
 CANARY_INSTALL = {"instance.name": "Zq7Canary", "host.publicOrigins": ["https://zq7canary.example.org"],
                   "phone.uploadUrl": "https://zq7canary-phone.example.org", "notify.url": "https://zq7canary-notify.example.org",
                   "outside.blocked": ["zq7canary-blocked.example.org"], "ocr.languages": ["deu", "zqcanary"]}
