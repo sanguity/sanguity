@@ -945,6 +945,11 @@ plain on purpose (`AtRest`).
   (`visitprep._may_carry_from`). Answers to shared questions are seen by every member, as the after view says. Up next's
   and a visit drawer's first read is light (`GET …/prep?results=0`: a result's reference unread, the records never read).
   Logged kinds only, never words or the visit.
+- **A missing prep (visit-prep 7b):** a prep whose appointment is no longer in the records and whose day hasn't passed is
+  listed in Up next for anyone who sees an item in it (so its listing reveals nothing beyond the prep row every member
+  reads), and opens a view of those items, read only. Moving it (`PUT …/prep/{id} {appt_ident}`, one of the upcoming
+  appointments with no prep) and removing it (`DELETE …/prep/{id}`, asked first) are the existing routes and roles; Keep
+  as it is sends nothing. No records are put together.
 - **Review:** the follow-ups' ASVS items (4.1.3, 4.2.1, 5.1.3, 7.1.2). No finding.
 - **Tests:** `tests/test_visitprep.py` `test_who_changes_which_item`, `test_anothers_private_item_is_in_no_reply_and_no_log`,
   `test_a_prep_or_item_not_of_this_path`, `test_references_are_checked_against_the_profile`,
@@ -958,8 +963,9 @@ plain on purpose (`AtRest`).
   `tests/test_visitprep.py` `Candidates` (`test_only_what_the_reader_sees_is_marked_in`, `test_reading_them_writes_nothing`);
   `tests/test_visitprep.py` `AfterTheVisit` (`test_anothers_private_item_is_in_no_after_reply_nor_log`,
   `test_reading_the_offers_never_puts_the_records_together`); `tests/test_security_refresh.py`
-  `test_visit_prep_after_the_visit_reads_and_writes`;
-  `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`, `prep_pull_check`, `prep_after_check`.
+  `test_visit_prep_after_the_visit_reads_and_writes`; `tests/test_visitprep.py` `MissingPreps`
+  (`test_a_missing_prep_moves_with_what_it_holds`, `test_moving_or_removing_a_missing_prep_never_puts_the_records_together`);
+  `tests/browser_check.py` `prep_drawer_check`, `prep_summary_check`, `prep_pull_check`, `prep_after_check`, `prep_missing_check`.
 
 ### Records requests (#1133)
 - **Input:** who it went to (at most 200 characters), how and when it was sent, the rule (US HIPAA, UK/EU GDPR, or
