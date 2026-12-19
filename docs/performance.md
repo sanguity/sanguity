@@ -81,14 +81,14 @@ every machine, the issue's where this slice reaches them and the median measured
 | `share_page_px` | A share link's page with every section, of any date, at 1400 px (#491, below) | 11,347 px | 20,000 px |
 | `static_bytes` | The app's stylesheets, fonts and SVG icons in `www/`, as nginx sends them (#253, below) | 250.2 KB | 320 KB |
 | `cold_signin_paint_ms` | Sign-in's and setup's first contentful paint, loaded cold at 1.6 Mbps (#1321, `ColdLoad`, below) | 448 ms (both) | 600 ms |
-| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 1,248 ms (the Overview, Household) | 1,400 ms; slice 2's goal 1,200 ms |
-| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 6,019 ms (the tabs' own scripts later, #1321 slice 2a) | 7,500 ms; slice 2's goal 4,000 ms |
+| `cold_paint_ms` | Every other page's the same way: the Overview, Settings, Sources, Sharing, the guide, Household and Help | 1,120 ms (the Overview; each page's own stylesheet, #1321 slice 2b) | 1,200 ms (the issue's) |
+| `cold_ready_ms` | The Overview's `sanguity:ready` the same way | 6,055 ms (the tabs' own scripts later, #1321 slice 2a) | 6,700 ms; the issue's goal 4,000 ms |
 | `signin_sent_bytes` | The stylesheets and scripts sign-in's or setup's markup links, as nginx sends them, the larger (#1321) | 63.8 KB (sign-in) | 71 KB |
-| `records_sent_bytes` | The same for the records page | 716.7 KB (Labs', Body and activity's and Costs' own scripts fetched later) | 953 KB |
+| `records_sent_bytes` | The same for the records page | 708.3 KB (Labs', Body and activity's and Costs' own scripts fetched later; `app.css` and `records.css` in place of the whole `app.css`) | 780 KB |
 
 Measured on 2026-12-04, with Redesign 8's shell, Overview and chart kit, on a 20-thread desktop (Intel Core Ultra 7
 265K), Chromium headless, one run; the five #1321 rows on 2026-12-18, on the same processor with other work running
-beside (load 2 to 5). The page's times are about twice the last measurement's (the records page ready on Body and
+beside (load 2 to 5), and the three lowered in slice 2b on 2026-12-19, the higher median of two runs (load 1.5 to 3.6). The page's times are about twice the last measurement's (the records page ready on Body and
 activity in 132 ms then, 285 ms now), all well within their budgets; the run wasn't repeated to tell how much of that
 is the redesign and how much the machine. Each tab's own numbers, and the size of each part of the records data, are
 printed at the end of the test's output; `PERF_REPORT=file.json` also writes
@@ -110,7 +110,7 @@ Measured on 2026-12-04 (`static_parts_bytes` and `static_css_raw_bytes` in the t
 
 | | As sent | On disk | What a page fetches |
 |---|---:|---:|---|
-| Stylesheets (tokens, base, app, auth, summary) | 111.8 KB | 326.8 KB | sign-in and setup: tokens, base and auth; every other page: tokens, base and app, or its own `<style>` |
+| Stylesheets (tokens, base, app, auth, summary, records, sources, settings, sharing, share) | 111.8 KB | 326.8 KB | sign-in and setup: tokens, base and auth; every other page: tokens, base and app, and its own sheet where it has one, or its own `<style>` |
 | …of them app.css | 100.5 KB | 301.3 KB | |
 | Inter, Latin | 48.3 KB | 48.3 KB | every page |
 | Inter, Latin Extended | 85.1 KB | 85.1 KB | only a page with a character in its range (a name with ő or ł, say) |
@@ -119,6 +119,11 @@ Measured on 2026-12-04 (`static_parts_bytes` and `static_css_raw_bytes` in the t
 
 On 2026-12-18 (#1321) the stylesheets were 138.9 KB as sent and 406.6 KB on disk, and `static_bytes` 277.8 KB: the
 features since, and `auth.css` (3.6 KB as sent, 9.1 KB on disk; `app.css` 0.6 KB less without the sign-in rules).
+On 2026-12-19 (#1321 slice 2b) they are 148.3 KB as sent and 424.6 KB on disk, and `static_bytes` 287.2 KB: `app.css`'s
+rules that only one page uses are in that page's own sheet, `records.css` 30.8 KB as sent, `sources.css` 6.6,
+`share.css` 4.2, `sharing.css` 2.9 and `settings.css` 2.8, and `app.css` is 82.5 KB (121.7 before). The six files
+compress apart, and each sheet has its own header and `@layer` statement, so together they are 8.0 KB more than one
+`app.css` was; a page is sent less of them (below).
 
 The stylesheets are twice what they were before Redesigns 4 to 8 (51.7 KB as sent, 159 KB on disk): the shell's
 sidebar, rail and phone bars, every tab's and page's rework, and the chart kit's marks. Source Serif's 93 KB going
@@ -167,23 +172,25 @@ on #1319's (1,252, 2,216, 5,676 and 2,412 ms), so the columns can be compared. B
 as sent and its scripts from 221 to 578 KB (at 1.6 Mbps each 100 KB is half a second), and sign-in fetched `app.css`
 (its buttons are the app's, #258) and a `util.js` grown from 17 to 107 KB on disk.
 
-| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | Budget |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 600 ms |
-| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 600 ms |
-| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,400 ms |
-| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 7,500 ms |
-| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 1,400 ms |
-| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,400 ms |
-| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 1,400 ms |
-| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 1,400 ms |
-| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 1,400 ms |
-| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 1,400 ms |
+| | #328 | Now (#1319) | Before (dev, 2026-12-18) | auth.css | util.js split | defer | tab scripts | page sheets | Budget |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sign-in, first paint | 424 ms | 1,260 ms | 1,436 ms | 516 ms | 524 ms | 448 ms | 448 ms | 444 ms | 600 ms |
+| Setup, first paint | | | 1,400 ms | 524 ms | 524 ms | 448 ms | 452 ms | 460 ms | 600 ms |
+| Records (Overview), first paint | 832 ms | 2,188 ms | 2,756 ms | 2,740 ms | 2,752 ms | 1,248 ms | 1,256 ms | 1,124 ms | 1,200 ms |
+| …ready (`sanguity:ready`) | 3,257 ms | 5,666 ms | 6,705 ms | 6,711 ms | 6,728 ms | 6,805 ms | 6,019 ms | 6,060 ms | 6,700 ms |
+| Settings, first paint | 764 ms | 2,336 ms | 2,792 ms | 2,784 ms | 2,788 ms | 1,188 ms | 1,200 ms | 940 ms | 1,200 ms |
+| Sources | | | 2,888 ms | 2,868 ms | 2,876 ms | 1,236 ms | 1,252 ms | 1,016 ms | 1,200 ms |
+| Sharing | | | 2,732 ms | 2,688 ms | 2,640 ms | 1,208 ms | 1,224 ms | 960 ms | 1,200 ms |
+| The guide | | | 2,316 ms | 2,316 ms | 2,324 ms | 1,244 ms | 1,252 ms | 976 ms | 1,200 ms |
+| Household | | | 2,128 ms | 2,112 ms | 2,128 ms | 1,248 ms | 1,260 ms | 992 ms | 1,200 ms |
+| Help | | | 1,760 ms | 1,752 ms | 1,776 ms | 1,244 ms | 1,252 ms | 992 ms | 1,200 ms |
 
 **Before** and **defer** (the slice's end) were measured one after the other; each step's column was measured right
 after the commit before it, so its own gain is the difference from its left neighbour. **tab scripts** (slice 2a, below)
 was measured right after dev without it, on 2026-12-18 with other work running beside (load 1 to 2.5): dev's paints
-within 8 ms of **defer**'s, its ready 6,926 ms.
+within 8 ms of **defer**'s, its ready 6,926 ms. **page sheets** (slice 2b, below) was measured right after slice 2a's
+head, on 2026-12-19 (load 1.8 to 3.6): its paints within 12 ms of **tab scripts**' (the Overview 1,252 ms, Settings
+1,196 ms), its ready 6,014 ms.
 
 - **auth.css.** Sign-in and setup loaded `app.css` (120.9 KB as sent) to draw one form. They load `tokens.css`,
   `base.css` and `auth.css` (3.6 KB as sent) now: the sign-in rules and word-for-word copies of the `app.css` rules
@@ -204,17 +211,30 @@ within 8 ms of **defer**'s, its ready 6,926 ms.
   before or sooner (`cold_deep_ready_ms`: 6,914 → 6,870 ms and 6,928 → 6,368 ms). Unthrottled, every tab's ready and
   draw stay within 10% of dev's (`page_ready_ms`, `tab_draw_ms`, and the phone's; the Timeline's Show more, 11 ms, was
   past it in two runs of the two, within 2% in a third).
+- **page sheets** (slice 2b). `app.css`'s pages-layer rules that only one page's files name are in that page's own
+  stylesheet, linked right after `app.css` by that page alone: `records.css` (the records page), `sources.css`,
+  `settings.css`, `sharing.css` and `share.css` (a share link's page). The rules moved word for word, in their order;
+  a rule whose result could depend on its order against `app.css` stays there (`tests/test_css_tokens.py` checks
+  both, and `page_sheets_check` in the browser check compares every element's computed style with `app.css` whole and
+  with the sheets, on each page's states). Every other app page is sent 32.6 to 39.2 KB less stylesheet before its
+  paint (the guide, Household and Help 133.7 → 94.5 KB as sent; Settings 97.3, Sources 101.1 and Sharing 100.4 KB with
+  their own sheets) and paints 228 to 272 ms sooner; the records page 8.4 KB less (133.7 → 125.2 KB) and 128 ms
+  sooner. The Overview's ready is within 1% (6,014 → 6,060 ms), its scripts and records unchanged; unthrottled,
+  every tab's ready and draw within 10% of slice 2a's in at least one of two pairs of runs (`page_ready_ms`,
+  `tab_draw_ms`, and the phone's; past it in one pair: Labs' heatmap ready 295 → 325 ms, then 320 → 325; the
+  phone's Latest 631 → 699 ms, then 692 → 650; the phone's Documents 603 → 616 ms, then 566 → 647; Costs' draw
+  27 → 30 ms, then 28 → 28).
 
 What a page is sent before its first paint (`cold_before_paint_by_page` in the test's output), as sent:
 
-| | Before | After | Tab scripts |
-|---|---:|---:|---:|
-| Sign-in | 1.8 KB page, 132.9 KB CSS, 75.1 KB JS | 1.8 KB page, 15.6 KB CSS, 0.6 KB JS (`theme.js`) | the same |
-| Records (Overview) | 6.7 KB page, 132.9 KB CSS, 246.5 KB JS | 6.7 KB page, 132.3 KB CSS, 40.7 KB JS | 6.7 KB page, 133.7 KB CSS, 40.7 KB JS |
-| Settings | 10.0 KB page, 132.9 KB CSS, 313.2 KB JS | 10.0 KB page, 132.3 KB CSS, 28.9 KB JS | the same |
+| | Before | After | Tab scripts | Page sheets |
+|---|---:|---:|---:|---:|
+| Sign-in | 1.8 KB page, 132.9 KB CSS, 75.1 KB JS | 1.8 KB page, 15.6 KB CSS, 0.6 KB JS (`theme.js`) | the same | the same |
+| Records (Overview) | 6.7 KB page, 132.9 KB CSS, 246.5 KB JS | 6.7 KB page, 132.3 KB CSS, 40.7 KB JS | 6.7 KB page, 133.7 KB CSS, 40.7 KB JS | 6.7 KB page, 125.2 KB CSS, 26.5 KB JS |
+| Settings | 10.0 KB page, 132.9 KB CSS, 313.2 KB JS | 10.0 KB page, 132.3 KB CSS, 28.9 KB JS | the same | 10.0 KB page, 97.3 KB CSS, 3.0 KB JS |
 
 The scripts that arrive before an app page's paint now are the first ones its markup lists, fetched beside the
-stylesheets; nothing waits for them. Before the tab scripts the Overview was sent 748.9 KB of scripts before its
+stylesheets; nothing waits for them, so with less stylesheet fewer of them are in by the paint. Before the tab scripts the Overview was sent 748.9 KB of scripts before its
 ready and its records (85.8 KB), which is what its ready waits for; now 583.1 KB of scripts
 (`cold_before_ready_by_page`), the tabs' own coming after it.
 
@@ -228,12 +248,17 @@ coverage of the rules matched and the code run, on disk):
 | Records (Overview) | `app.css` 35.1 of 361.6 KB | 714.4 of 1,781.9 KB, in 60 scripts |
 | Records (Overview), tab scripts | `app.css` 35.1 of 366.1 KB | 729.5 of 1,826.0 KB, in 62 scripts (the tabs' own among them, run as they load after the ready) |
 | Settings | `app.css` 14.5 of 361.6 KB | 376.4 of 837.2 KB |
+| Records (Overview), page sheets | `app.css` 27.3 of 245.2 KB, `records.css` 7.6 of 89.2 KB | 728.8 of 1,826.3 KB, in 62 scripts |
+| Settings, page sheets | `app.css` 14.5 of 245.2 KB, `settings.css` under 0.1 of 6.9 KB | 343.3 of 842.7 KB |
 
 (`tokens.css` counts 13.6 of its 18.2 KB used on every page: each custom property a rule reads counts.) Slice 2a
-loaded each records tab's scripts when the tab is first opened (above: the Overview ready in 6,019 ms). What's left
-for the issue's 1,200 and 4,000 ms is slice 2b's: `app.css`'s pages layer split by page (the Overview matches under a
-tenth of `app.css`), and the budgets lowered to what the two measure. The service worker's install, which fetches every
-file as the page loads, is measured in an issue of its own.
+loaded each records tab's scripts when the tab is first opened (above: the Overview ready in 6,019 ms), and slice 2b
+split `app.css`'s pages layer by page, so every app page paints within the issue's 1,200 ms; the budgets are lowered to
+what the two measure. What's left for the issue's 4,000 ms ready is a later slice's: comments are 37% of the records
+page's scripts as sent (733.6 KB, 459.6 without them) and 47% of the whole `app.css` (120.5 KB, 64.0), so comment-free
+copies built with the image would cut about 1.3 s; and the boot's requests to the server (about 2 s of round trips)
+could start before every script has arrived. Together, an estimate of 4,000 to 4,600 ms. The service worker's
+install, which fetches every file as the page loads, is measured in an issue of its own.
 
 nginx listens without HTTP/2 (`nginx.conf`), so a browser fetches over six HTTP/1.1 connections at most; a proxy in
 front that speaks HTTP/2 to the browser shares one connection between the files differently, and its numbers can
