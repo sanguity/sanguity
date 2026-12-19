@@ -199,7 +199,7 @@ const SG_PAGES = {
      finds: [["Off-site copies", "offsite", "off-site offsite copies copy s3 s3-compatible storage backblaze b2 cloudflare r2 amazon wasabi minio " +   // (#156) each label's words
        "not set up set up off-site copies send the newest now change where how often and how long new recovery phrase turn off check bring back " +
        "delete show all fewer size sent checked good not good next attention paused address region bucket folder within it addressing path " +
-       "virtual host access key id secret key test connection permissions make the recovery phrase print recovery sheet download as text word " +
+       "virtual host access key id secret key permissions make the recovery phrase print recovery sheet download as text word " +   // (not “test connection”: a source's and the sign-in provider's, #506; the dialog's is never on the page)
        "confirm key file keep every backup once a day once a week daily weekly monthly who deletes old copies my storage does sanguity lock " +
        "each copy for days object lock check a copy by downloading and test-restoring it never upload speed limit kb/s start sending save"],
      ["Folder and key", "bk-files", "backups and logging folder encryption key file keys where kept mounted"]]},
