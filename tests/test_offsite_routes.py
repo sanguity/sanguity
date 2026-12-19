@@ -729,6 +729,43 @@ class PageJs(unittest.TestCase):
         self.assertNotIn("ZQ7FICTIONALKEYID000", got)
         self.assertNotIn("zq7-fictional-secret", got)
 
+    def test_what_s_not_saved(self):
+        """ofsDirty: values typed, or a phrase shown and not confirmed, are asked about before the dialog closes."""
+        got = ofs_js("[{}, {typed: true}, {phrase: ['a']}, {phrase: ['a'], confirmed: true}, {phrase: null, confirmed: true}].map(ofsDirty)")
+        self.assertEqual(got, [False, True, True, False, False])
+
+    def test_the_body_sent(self):
+        """ofsBody: the fields by the server's names; the sign-in only when either is typed; a count left empty is 0."""
+        place = {"endpoint": " https://s3.zq7.example ", "region": "", "bucket": "zq7-bucket", "prefix": "sanguity", "addressing": "path"}
+        got = ofs_js(f"ofsBody({json.dumps({**place, 'access_key_id': '', 'secret': ''})})")
+        self.assertEqual(got, {"kind": "s3", **place, "endpoint": "https://s3.zq7.example"})
+        got = ofs_js(f"ofsBody({json.dumps({**place, 'access_key_id': ' ZQ7FICTIONALKEYID000 ', 'secret': 'zq7-secret'})})")
+        self.assertEqual((got["access_key_id"], got["secret"]), ("ZQ7FICTIONALKEYID000", "zq7-secret"))
+        got = ofs_js("ofsBody({escrow: false, key_file_kept: true, send: 'daily', keep_daily: '7', keep_weekly: '', keep_monthly: '12', "
+                     "deletes: 'storage', lock_days: '30', check: 'off', limit_kbps: ''})")
+        self.assertEqual(got, {"kind": "s3", "escrow": False, "key_file_kept": True, "send": "daily", "keep_daily": 7, "keep_weekly": 0,
+                               "keep_monthly": 12, "deletes": "storage", "lock_days": 30, "check": "off", "limit_kbps": 0})
+        self.assertEqual(ofs_js("ofsBody({secret: 'zq7-secret'})"), {"kind": "s3", "access_key_id": "", "secret": "zq7-secret"})
+
+    def test_a_refusal_s_field(self):
+        """ofsFieldOf: the field a server's sentence is about, so its message is tied to it (aria-describedby)."""
+        from server import settings
+        S = offsite_s3.S3Error
+        said = {settings.OFFSITE_ADDRESS: "endpoint", settings.OFFSITE_HTTP: "endpoint", S.ADDRESS_FOLDER: "endpoint",
+                S.UNREACHABLE.format(why="zq7"): "endpoint", S.NOT_LOCAL.format(host="zq7.example"): "endpoint",
+                settings.OFFSITE_REGION: "region", S.WRONG_REGION: "region",
+                settings.OFFSITE_BUCKET: "bucket", S.BUCKET_NAME: "bucket", S.VIRTUAL_DOTS: "bucket", S.NO_BUCKET: "bucket",
+                settings.OFFSITE_PREFIX: "prefix", S.UNKNOWN_KEY: "access_key_id", offsite.BAD_SIGN_IN: "access_key_id",
+                S.NO_SIGN_IN: "access_key_id", S.WRONG_SECRET: "secret", offsite_jobs.Refused.NEW_SECRET: "secret",
+                "Off-site daily copies kept must be a whole number from 0 to 90.": "keep_daily",
+                "Off-site weekly copies kept must be a whole number from 0 to 104.": "keep_weekly",
+                "Off-site monthly copies kept must be a whole number from 0 to 120.": "keep_monthly",
+                "Days each off-site copy is locked must be a whole number from 0 to 365.": "lock_days",
+                "Off-site upload speed limit (KB/s) must be a whole number from 0 to 1000000.": "limit_kbps",
+                S.SLOW_DOWN: None, "": None}
+        got = ofs_js(f"{json.dumps(list(said))}.map(ofsFieldOf)")
+        self.assertEqual(dict(zip(said, got)), said)
+
     def test_nothing_at_load(self):
         """Its names alone, each ofs/OFS (test_pwa's rule): nothing drawn, asked or listened for as it loads."""
         self.assertEqual(ofs_js("[typeof OFS, typeof loadOffsite, typeof drawOffsite, OFS]"), ["object", "function", "function", None])

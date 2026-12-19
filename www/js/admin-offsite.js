@@ -204,3 +204,398 @@ async function ofsDelete(c) {
   await ofsRun(() => fresh(() => call("offsite/copies/" + encodeURIComponent(c.name), "DELETE"), $("#ofsReauth"), "delete an off-site copy"),
     {kind: "prune", file: c.name});
 }
+
+/* ---------------------------------------------------------------- setting up: the dialog */
+/* Set up (where, the recovery phrase, how often and how long), Change where (where and the phrase's step), Change how
+   often and how long (that step alone) and a new recovery phrase (the phrase's step alone): a side panel (a sheet on a
+   phone), each step a fieldset. Nothing typed, nor a phrase shown and not confirmed, is lost without asking first
+   (Cancel, the close button, Escape, a sheet swiped down). The phrase's words live in this dialog alone: never in a
+   URL or the browser's storage, and dropped once it's confirmed or the dialog closes. */
+const ofsDirty = st => !!st.typed || !!(st.phrase && !st.confirmed);
+const OFS_PLACE = ["endpoint", "region", "bucket", "prefix"], OFS_COUNTS = ["keep_daily", "keep_weekly", "keep_monthly", "lock_days", "limit_kbps"];
+/* the fields as the server names them (routes_offsite.py): the sign-in only when either part is typed (else the kept
+   one is used, where it was kept for); a count left empty is 0 */
+function ofsBody(f) {
+  const b = {kind: "s3"};
+  for (const k of OFS_PLACE) if (f[k] != null) b[k] = String(f[k]).trim();
+  if (f.addressing != null) b.addressing = f.addressing;
+  const id = String(f.access_key_id ?? "").trim(), secret = String(f.secret ?? "").trim();
+  if (id || secret) Object.assign(b, {access_key_id: id, secret});
+  for (const k of ["escrow", "key_file_kept"]) if (f[k] != null) b[k] = !!f[k];
+  for (const k of ["send", "deletes", "check"]) if (f[k] != null) b[k] = f[k];
+  for (const k of OFS_COUNTS) if (f[k] != null) b[k] = String(f[k]).trim() === "" ? 0 : Number(f[k]);
+  return b;
+}
+/* the field a refusal is about (the server's sentences: settings.py's, offsite_s3.py's, offsite.py's), or null */
+const OFS_FIELD = [[/^The off-site address|^An S3 address|isn't on the local network|couldn't be reached/, "endpoint"],
+  [/^The off-site region|in another region/, "region"],
+  [/^The off-site bucket|^An S3 bucket|bucket with a dot|no bucket of that name/, "bucket"],
+  [/^The off-site folder within it/, "prefix"],
+  [/doesn't know that access key|^An access key id and a secret key|access key and secret key aren't set/, "access_key_id"],
+  [/refused the secret key|^Type the secret key again/, "secret"],
+  [/^Off-site daily copies/, "keep_daily"], [/^Off-site weekly copies/, "keep_weekly"], [/^Off-site monthly copies/, "keep_monthly"],
+  [/^Days each off-site copy is locked/, "lock_days"], [/^Off-site upload speed limit/, "limit_kbps"]];
+const ofsFieldOf = said => (OFS_FIELD.find(([re]) => re.test(said || "")) || [])[1] || null;
+
+const OFS_STEPS = {setup: ["where", "phrase", "how"], "change-where": ["where", "phrase"], "change-how": ["how"], phrase: ["phrase"]};
+const OFS_LEGEND = {where: "Where", phrase: "Getting your records back if this server is lost", how: "How often and how long"};
+let OFS_DLG = null;   // the dialog's state while it's open
+
+/* a field: its label, hint and the line its error goes in, both named by aria-describedby */
+function ofsField(st, name, label, input, hint) {
+  const hid = hint ? "ofsH-" + name : null;
+  Object.assign(input, {id: "ofsF-" + name, name});
+  if (hid) input.setAttribute("aria-describedby", hid);
+  st.inputs[name] = input;
+  return el("div", {class: "ofs-field"}, el("label", {for: input.id, text: label}), hint ? el("p", {class: "hint", id: hid}, hint) : null,
+    input, el("p", {class: "ofs-err", id: "ofsE-" + name, hidden: true}));
+}
+const ofsText = (value, more = {}) => el("input", {type: "text", value: value ?? "", autocomplete: "off", autocapitalize: "none", spellcheck: "false", ...more});
+const ofsNum = (value, min, max) => el("input", {type: "number", value: value ?? 0, min, max, step: 1, inputmode: "numeric", class: "set-num"});
+/* radios in a fieldset of their own, named by its legend */
+function ofsRadios(st, name, legend, choices, value, hint) {
+  const hid = hint ? "ofsH-" + name : null;
+  return el("fieldset", {class: "ofs-radios", "aria-describedby": hid},
+    el("legend", {text: legend}), hint ? el("p", {class: "hint", id: hid}, hint) : null,
+    ...choices.map(([v, l, h]) => [el("label", {class: "ofs-radio"}, el("input", {type: "radio", name, value: v, id: `ofsF-${name}-${v}`, checked: v === value,
+      "aria-describedby": h ? `ofsH-${name}-${v}` : null}), " ", l), h ? el("p", {class: "hint ofs-choice-hint", id: `ofsH-${name}-${v}`, text: h}) : null]));   // (h: one choice's own hint)
+}
+/* an error tied to its field (aria-invalid, aria-describedby), focus on it; cleared as it's changed */
+function ofsErr(st, name, said) {
+  const input = st.inputs[name], line = st.d.querySelector("#ofsE-" + name);
+  if (!input || !line) { ofsSay(st, said, true); return; }
+  line.textContent = said; line.hidden = false;
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"), line.id].filter(Boolean).join(" ").split(" ")
+    .filter((x, i, a) => a.indexOf(x) === i).join(" "));
+  ofsShow(st, st.steps.indexOf(st.d.querySelector(`fieldset[data-step]:has(#${CSS.escape(input.id)})`)?.dataset.step), false);
+  input.focus();
+  announce(said, {error: true});
+}
+function ofsErrClear(st, name) {
+  const input = st.inputs[name], line = st.d.querySelector("#ofsE-" + name);
+  if (!input || !line || line.hidden) return;
+  line.hidden = true; line.textContent = "";
+  input.removeAttribute("aria-invalid");
+  const left = (input.getAttribute("aria-describedby") || "").split(" ").filter(x => x && x !== line.id).join(" ");
+  if (left) input.setAttribute("aria-describedby", left); else input.removeAttribute("aria-describedby");
+}
+const ofsSay = (st, said, bad = false) => sayIn(st.d.querySelector("#ofsDlgMsg"), said, bad);
+/* what's in the fields now, by the server's names */
+function ofsValues(st) {
+  const f = st.form.elements, out = {};
+  for (const [k, input] of Object.entries(st.inputs)) if (input.type !== "radio" && !/^w[12]$|^saved$/.test(k)) out[k] = input.type === "checkbox" ? input.checked : input.value;
+  for (const k of ["addressing", "send", "deletes", "check"]) if (f[k]) out[k] = f[k].value;
+  return out;
+}
+/* the place and sign-in as tested: Next counts a test of these values alone */
+const ofsTestedKey = v => JSON.stringify([...OFS_PLACE, "addressing", "access_key_id", "secret"].map(k => String(v[k] ?? "").trim()));
+/* whether the place, or the sign-in, differs from what's saved (only then is a test needed, as the server asks) */
+function ofsMoved(st) {
+  const v = ofsValues(st), s = OFS.settings;
+  return OFS.settings.kind === "off" || [...OFS_PLACE, "addressing"].some(k => String(v[k] ?? "").trim() !== String(s[k] ?? "")) ||
+    !!String(v.access_key_id || "").trim() || !!String(v.secret || "").trim();
+}
+
+function ofsSetup(mode) {
+  if (OFS_DLG || !OFS) return;
+  const v = OFS, s = v.settings, steps = OFS_STEPS[mode];
+  const st = OFS_DLG = {mode, steps, at: 0, typed: false, passed: null, lockOn: null, phrase: null, positions: null, confirmed: false, inputs: {}};
+  const legend = name => (steps.length > 1 ? `${steps.indexOf(name) + 1} of ${steps.length} · ` : "") + OFS_LEGEND[name];
+  const parts = {where: () => ofsWhere(st, s, v), phrase: () => ofsPhraseStep(st, v), how: () => ofsHow(st, s, v)};
+  st.form = el("form", {id: "ofsDlgForm", novalidate: ""}, ...steps.map(name => el("fieldset", {class: "ofs-step", "data-step": name, hidden: true},
+    el("legend", {text: legend(name)}), ...parts[name]())));
+  st.form.addEventListener("input", ev => { if (!/^ofsF-w[12]$/.test(ev.target.id)) st.typed = true; ofsErrClear(st, ev.target.name); });
+  st.form.addEventListener("change", ev => { st.typed = true; ofsErrClear(st, ev.target.name); });
+  st.form.onsubmit = ev => { ev.preventDefault(); if (st.phrase && st.phraseOut?.contains(document.activeElement)) ofsConfirm(st); else ofsNext(st); };
+  st.back = el("button", {class: "btn", type: "button", text: "Back", onclick: () => ofsShow(st, st.at - 1)});
+  st.next = el("button", {class: "btn primary", type: "button", onclick: () => ofsNext(st)});
+  const d = st.d = el("dialog", {class: "ofs-dlg", "aria-labelledby": "ofsDlgT"},
+    el("div", {class: "sheet-hd", "data-grab": ""}, el("h2", {id: "ofsDlgT", text: mode === "setup" ? "Set up off-site copies"
+      : mode === "phrase" ? "New recovery phrase" : "Change off-site copies"}),
+      el("button", {class: "btn quiet sheet-x", type: "button", "aria-label": "Close", text: "Close", onclick: () => ofsCloseAsk(st)})),
+    el("div", {class: "ofs-dlg-body"}, st.form, el("div", {id: "ofsDlgReauth", class: "reauth", hidden: true}),
+      el("p", {class: "msg", id: "ofsDlgMsg", role: "status"})),
+    el("div", {class: "ofs-dlg-foot"}, st.back, el("button", {class: "btn", type: "button", text: "Cancel", onclick: () => ofsCloseAsk(st)}), st.next));
+  d.addEventListener("cancel", ev => { ev.preventDefault(); ofsCloseAsk(st); });   // Escape: asked first
+  d.sgDismiss = () => { ofsCloseAsk(st); return false; };   // a sheet swiped down: the same
+  d.addEventListener("close", () => { ofsForget(st); d.remove(); });
+  document.body.append(d);
+  openDialog(d, {as: matchMedia("(max-width:700px)").matches ? "sheet" : "side"});
+  ofsShow(st, 0);
+}
+/* step i shown, its first field focused (focus: true) */
+function ofsShow(st, i, focus = true) {
+  if (i == null || i < 0 || i >= st.steps.length) return;
+  st.at = i;
+  for (const f of st.form.querySelectorAll("fieldset[data-step]")) f.hidden = f.dataset.step !== st.steps[i];
+  const last = i === st.steps.length - 1, name = st.steps[i];
+  st.back.hidden = i === 0;
+  st.next.hidden = last && st.mode === "phrase";   // (its Confirm is the step's own)
+  st.next.textContent = !last ? "Next" : st.mode === "setup" ? "Start sending" : "Save";
+  if (name === "how") ofsLockOffered(st);
+  if (focus) st.form.querySelector(`fieldset[data-step="${name}"]`).querySelector("input:not([type=hidden]):not([aria-disabled=true]),button,summary")?.focus();
+}
+/* nothing of the phrase, nor the sign-in typed, kept once it's closed */
+function ofsForget(st) {
+  st.phrase = st.positions = null;
+  for (const k of ["secret", "access_key_id", "w1", "w2"]) if (st.inputs[k]) st.inputs[k].value = "";
+  st.inputs = {};
+  document.querySelector(".ofs-sheet")?.remove();
+  document.documentElement.classList.remove("ofs-printing");
+  if (OFS_DLG === st) OFS_DLG = null;
+}
+async function ofsCloseAsk(st) {
+  if (st.asking || !st.d.open) return;
+  if (ofsDirty(st)) {
+    st.asking = true;
+    const yes = await ask({title: "Discard your changes?", action: "Discard", cancel: "Keep editing", danger: true,
+      message: st.phrase && !st.confirmed ? "What you typed or changed here isn't saved, and the phrase shown isn't kept: you'd make a new one."
+        : "What you typed or changed here isn't saved."});
+    st.asking = false;
+    if (!yes) return;
+  }
+  st.d.close();
+}
+
+/* step 1, where: the storage's address, region, bucket, folder, addressing and sign-in; Test connection */
+function ofsWhere(st, s, v) {
+  const kept = v.has_secret && !!s.endpoint;
+  st.testOut = el("div", {class: "ofs-test", id: "ofsTestOut"});
+  st.testBtn = el("button", {class: "btn", type: "button", id: "ofsTest", text: "Test connection", onclick: () => ofsTest(st)});
+  return [
+    ofsField(st, "endpoint", "Address", ofsText(s.endpoint, {inputmode: "url", placeholder: null}),
+      "Like https://s3.us-west-004.backblazeb2.com: the storage's address alone, without the bucket."),
+    ofsField(st, "region", "Region", ofsText(s.region), "Like us-west-004, or auto for Cloudflare R2. Empty: us-east-1."),
+    ofsField(st, "bucket", "Bucket", ofsText(s.bucket)),
+    ofsField(st, "prefix", "Folder within it", ofsText(s.prefix || "sanguity")),
+    ofsRadios(st, "addressing", "Addressing", [["path", "Path (address/bucket)"], ["virtual", "Virtual host (bucket.address)"]], s.addressing || "path"),
+    ofsField(st, "access_key_id", "Access key ID", ofsText("")),
+    ofsField(st, "secret", "Secret key", el("input", {type: "password", autocomplete: "new-password", spellcheck: "false"}),
+      kept ? "A secret key is kept for this address. Leave both empty to keep it; a new address needs it typed again." : null),
+    el("details", {class: "ofs-more"}, el("summary", {text: "What permissions the key needs"}),
+      el("p", {text: "Sanguity writes, lists, reads and deletes objects in this folder. With “My storage does” (step 3) it needs no permission " +
+        "to delete, which is safer: this server then can't delete copies. README → Off-site copies names each provider's settings."})),
+    el("div", {class: "row"}, st.testBtn), st.testOut];
+}
+/* the step that deletes or locks copies: what step 3 says now (Set up), else what's saved */
+const ofsPolicy = (st, k) => st.form?.elements[k] && st.inputs.lock_days ? (k === "lock_days" ? st.inputs.lock_days.value : st.form.elements[k].value) : OFS.settings[k];
+async function ofsTest(st) {
+  if (st.testing) return;
+  const v = ofsValues(st), key = ofsTestedKey(v);
+  const body = {...ofsBody({...Object.fromEntries([...OFS_PLACE, "addressing", "access_key_id", "secret"].map(k => [k, v[k]]))}),
+    deletes: ofsPolicy(st, "deletes") || "sanguity", lock_days: Number(ofsPolicy(st, "lock_days")) || 0};
+  st.testing = true;
+  st.testBtn.textContent = "Testing…"; hold(st.testBtn, true);
+  st.testOut.replaceChildren();
+  ofsSay(st, "");
+  let r;
+  try { r = await call("offsite/test", "POST", body); }
+  catch (e) { const f = ofsFieldOf(e.message); f ? ofsErr(st, f, e.message) : ofsSay(st, e.message, true); return; }
+  finally { st.testing = false; st.testBtn.textContent = "Test connection"; hold(st.testBtn, false); }
+  st.passed = r.ok ? key : null;
+  st.lockOn = r.lock_on;
+  const failed = r.steps.find(x => !x.ok);
+  st.testOut.replaceChildren(
+    el("ul", {class: "ofs-steps", id: "ofsSteps"}, ...r.steps.map(x => el("li", {class: x.ok ? "good" : "bad"},
+      icon(x.ok ? "check" : "x"), " ", el("b", {text: x.ok ? "Passed:" : "Failed:"}), " ", x.said))),
+    el("p", {id: "ofsTestSaid", class: r.ok ? "good" : "bad", text: r.ok ? "Passed. Nothing is saved until you start sending." : "The test stopped at this step. Nothing was saved."}),
+    failed && failed.step === "delete" && st.mode === "setup" && st.form.elements.deletes?.value !== "storage"
+      ? el("p", {class: "hint"}, "A key without permission to delete works with “My storage does”. ",
+        el("button", {class: "btn small", type: "button", text: "Test with “My storage does”", onclick: () => {
+          st.form.querySelector("#ofsF-deletes-storage").checked = true; st.typed = true; ofsTest(st); }})) : null);
+  if (failed && ofsFieldOf(failed.said)) ofsErr(st, ofsFieldOf(failed.said), failed.said);
+  else announce(st.testOut.querySelector("#ofsTestSaid").textContent, {error: !r.ok});
+}
+
+/* step 2, the recovery phrase: made, written down, two of its words typed back; or the key file kept instead */
+function ofsPhraseStep(st, v) {
+  st.phraseOut = el("div", {class: "ofs-phrase", id: "ofsPhraseOut"});
+  const kept = v.has_phrase && st.mode !== "phrase";
+  if (!kept) ofsPhraseStart(st);
+  st.keyTick = el("input", {type: "checkbox", id: "ofsF-key_file_kept", name: "key_file_kept", checked: v.settings.escrow === false && v.settings.kind !== "off"});
+  st.inputs.key_file_kept = st.keyTick;
+  return [
+    el("p", {text: "Your backups can only be opened with this install's encryption key. If this server is lost, you need either the key file " +
+      "or this recovery phrase. Write it down and keep it somewhere other than this server."}),
+    kept ? el("p", {id: "ofsPhraseKept", text: "This server keeps the recovery phrase you confirmed before. It opens copies at the new place too."}) : null,
+    st.phraseOut,
+    st.mode === "phrase" ? null : el("details", {class: "ofs-more", open: v.settings.escrow === false && v.settings.kind !== "off" ? "" : null},
+      el("summary", {text: "I'd rather keep the key file myself (no phrase)"}),
+      el("p", {text: "Then nothing at the storage holds the key, and the key file is the only way to open the copies."}),
+      el("p", {}, "The key file on this server: ", el("code", {text: v.key.file}), "." + (v.key.where ? ` It's mounted from ${v.key.where}.` : "")),
+      el("label", {class: "check ofs-check"}, st.keyTick, " I have a copy of the key file somewhere other than this server."),
+      el("p", {class: "ofs-err", id: "ofsE-key_file_kept", hidden: true}))];
+}
+function ofsPhraseStart(st) {
+  st.phraseOut.replaceChildren(el("div", {class: "row"}, el("button", {class: "btn primary", type: "button", id: "ofsMake",
+    text: "Make the recovery phrase", onclick: () => ofsMake(st)})));
+}
+async function ofsMake(st) {
+  ofsSay(st, "");
+  let r;
+  try { r = await fresh(() => call("offsite/phrase", "POST"), $("#ofsDlgReauth"), "make a recovery phrase"); }
+  catch (e) { if (!e.superseded) ofsSay(st, e.why || e.message, true); return; }
+  if (!st.d.open) return;
+  st.phrase = r.words; st.positions = r.positions; st.confirmed = false;
+  const word = (n, k) => ofsField(st, k, `Word ${n}`, ofsText("", {maxlength: 32}));
+  st.inputs.saved = el("input", {type: "checkbox", id: "ofsF-saved", name: "saved"});
+  const words = el("ol", {class: "ofs-words", id: "ofsWords", tabindex: "-1", "aria-label": "Recovery phrase"}, ...r.words.map(w => el("li", {text: w})));
+  st.phraseOut.replaceChildren(words,
+    el("div", {class: "row"}, el("button", {class: "btn", type: "button", text: "Print recovery sheet", onclick: () => ofsPrint(st)}),
+      el("button", {class: "btn", type: "button", text: "Download as text", onclick: () => ofsDownload(st)})),
+    el("p", {text: "To check you have it:"}),
+    el("div", {class: "ofs-pair"}, word(r.positions[0], "w1"), word(r.positions[1], "w2")),
+    el("label", {class: "check ofs-check"}, st.inputs.saved, " I've written it down or saved it somewhere other than this server."),
+    el("p", {class: "ofs-err", id: "ofsE-saved", hidden: true}),
+    el("div", {class: "row"}, el("button", {class: "btn primary", type: "button", id: "ofsConfirm", text: "Confirm", onclick: () => ofsConfirm(st)})));
+  words.focus();
+}
+async function ofsConfirm(st) {
+  const w1 = st.inputs.w1.value, w2 = st.inputs.w2.value, saved = st.inputs.saved.checked;
+  ofsSay(st, "");
+  let r;
+  try { r = await fresh(() => call("offsite/phrase/confirm", "POST", {w1, w2, saved}), $("#ofsDlgReauth"), "confirm the recovery phrase"); }
+  catch (e) {
+    if (e.superseded) return;
+    const m = /^Word (\d+) /.exec(e.message);
+    if (e.status === 409) { st.phrase = st.positions = null; ofsPhraseStart(st); ofsSay(st, e.message, true); $("#ofsMake")?.focus(); return; }
+    if (m) ofsErr(st, +m[1] === st.positions[0] ? "w1" : "w2", e.message);
+    else if (/^Tick/.test(e.message)) ofsErr(st, "saved", e.message);
+    else ofsSay(st, e.message, true);
+    return;
+  }
+  st.phrase = st.positions = null; st.confirmed = true;
+  if (!r.settings) {   // (202: a new phrase over a kept one, written at the storage first, then kept: the card follows the run)
+    ofsOwn[r.id] = "phrase";
+    st.d.close();
+    ofsStarted(r.id, {kind: "rekey"});
+    return;
+  }
+  OFS = r;
+  if (st.mode === "phrase") { st.d.close(); drawOffsite(r); say("#ofsMsg", "The new phrase is kept: the old one no longer opens anything here."); $("#ofsMsg").focus(); return; }
+  st.phraseOut.replaceChildren(el("p", {class: "good", id: "ofsConfirmed", tabindex: "-1", text: "Confirmed. The phrase isn't shown again."}));
+  st.phraseOut.querySelector("#ofsConfirmed").focus();
+  announce("Confirmed. The phrase isn't shown again.");
+}
+/* where the sheet says the copies are: the dialog's values, else what's saved */
+function ofsPlaceOf(st) {
+  const v = st.inputs.endpoint ? ofsValues(st) : OFS.settings;
+  return {server: (typeof ME !== "undefined" && ME?.instance_name) || location.host, endpoint: v.endpoint, bucket: v.bucket, prefix: v.prefix};
+}
+/* printed: the sheet alone (app.css: html.ofs-printing), gone once printing's done or the dialog closes */
+function ofsPrint(st) {
+  if (!st.phrase) return;
+  document.querySelector(".ofs-sheet")?.remove();
+  document.body.append(el("pre", {class: "ofs-sheet", text: ofsSheetText(ofsPlaceOf(st), st.phrase, Date.now())}));
+  document.documentElement.classList.add("ofs-printing");
+  addEventListener("afterprint", () => { document.querySelector(".ofs-sheet")?.remove(); document.documentElement.classList.remove("ofs-printing"); }, {once: true});
+  print();
+}
+function ofsDownload(st) {
+  if (!st.phrase) return;
+  const url = URL.createObjectURL(new Blob([ofsSheetText(ofsPlaceOf(st), st.phrase, Date.now())], {type: "text/plain"}));
+  const a = el("a", {href: url, download: "sanguity-recovery.txt", hidden: true});
+  st.d.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* step 3, how often and how long */
+function ofsHow(st, s, v) {
+  const est = el("p", {class: "hint", id: "ofsEstimate"});
+  const said = () => { est.textContent = ofsEstimateSaid({daily: st.inputs.keep_daily.value, weekly: st.inputs.keep_weekly.value, monthly: st.inputs.keep_monthly.value}, v.backup_size); };
+  const counts = [["keep_daily", "Daily", 90], ["keep_weekly", "Weekly", 104], ["keep_monthly", "Monthly", 120]].map(([k, l, max]) => {
+    const f = ofsField(st, k, l, ofsNum(s[k], 0, max));
+    st.inputs[k].addEventListener("input", said);
+    return f;
+  });
+  st.lockNote = el("p", {class: "hint", id: "ofsLockNote", hidden: true, text: "This bucket has no object lock, so copies can't be locked."});
+  const out = [
+    ofsRadios(st, "send", "Send", [["every", "Every backup"], ["daily", "The newest, once a day"], ["weekly", "The newest, once a week"]], s.send),
+    el("fieldset", {class: "ofs-radios ofs-keep"}, el("legend", {text: "Keep"}), el("div", {class: "ofs-counts"}, ...counts), est),
+    ofsRadios(st, "deletes", "Who deletes old copies", [["sanguity", "Sanguity"], ["storage", "My storage does",
+      "Sanguity then never deletes anything there: set a lifecycle rule at the storage, and give Sanguity a key without permission to " +
+      "delete. That keeps copies safe even from someone who takes over this server."]], s.deletes),
+    ofsField(st, "lock_days", "Lock each copy for (days)", ofsNum(s.lock_days, 0, 365), "Object lock: S3 only, on a bucket made with it on. 0: no lock."),
+    st.lockNote,
+    ofsRadios(st, "check", "Check a copy by downloading and test-restoring it", [["monthly", "Monthly"], ["weekly", "Weekly"], ["off", "Never"]], s.check,
+      "Each check downloads one copy."),
+    ofsField(st, "limit_kbps", "Upload speed limit (KB/s)", ofsNum(s.limit_kbps || "", 0, 1000000), "Empty or 0: no limit."),
+    st.mode === "setup" ? el("p", {class: "hint", text: "Confirm it's you, then the newest backup is sent at once."}) : null];
+  said();
+  return out;
+}
+/* the lock offered only where the test found object lock on (it stays 0, held, where it found it off) */
+function ofsLockOffered(st) {
+  const lock = st.inputs.lock_days;
+  if (!lock) return;
+  const off = st.lockOn === false;
+  st.lockNote.hidden = !off;
+  if (off) { lock.value = 0; lock.readOnly = true; lock.setAttribute("aria-disabled", "true");
+    lock.setAttribute("aria-describedby", "ofsH-lock_days ofsLockNote"); }
+  else { lock.readOnly = false; lock.removeAttribute("aria-disabled"); lock.setAttribute("aria-describedby", "ofsH-lock_days"); }
+}
+/* each count a whole number in its range; the first that isn't said at its field */
+function ofsCounts(st) {
+  for (const k of OFS_COUNTS) {
+    const input = st.inputs[k];
+    if (!input) continue;
+    const t = input.value.trim();
+    if (input.validity.badInput || (t !== "" && (!/^\d+$/.test(t) || +t < +input.min || +t > +input.max))) {
+      ofsErr(st, k, `Enter a whole number from ${input.min} to ${input.max}.`);
+      return false;
+    }
+  }
+  return true;
+}
+async function ofsNext(st) {
+  const name = st.steps[st.at], last = st.at === st.steps.length - 1;
+  ofsSay(st, "");
+  if (name === "where" && ofsMoved(st)) {
+    const key = ofsTestedKey(ofsValues(st));
+    if (st.passed !== key) {
+      ofsSay(st, st.passed ? "The values changed since the test: test again." : "Test the connection with these values first.", true);
+      st.testBtn.focus();
+      return;
+    }
+  }
+  if (name === "phrase" && !st.confirmed && !(OFS.has_phrase && st.mode !== "phrase") && !st.keyTick.checked) {
+    ofsSay(st, "Make the recovery phrase and confirm it first, or choose to keep the key file yourself.", true);
+    ($("#ofsConfirm") || $("#ofsMake"))?.focus();
+    return;
+  }
+  if (name === "how" && !ofsCounts(st)) return;
+  if (!last) { ofsShow(st, st.at + 1); return; }
+  await ofsSave(st);
+}
+/* Start sending, or Save: PUT where (and from Set up how often and how long), or how often and how long alone */
+async function ofsSave(st) {
+  if (st.saving) return;
+  const v = ofsValues(st), how = st.mode === "change-how";
+  const pick = ks => Object.fromEntries(ks.filter(k => k in v).map(k => [k, v[k]]));
+  const body = how ? ofsBody(pick(["send", "deletes", "check", ...OFS_COUNTS])) : ofsBody({...pick([...OFS_PLACE, "addressing", "access_key_id", "secret",
+    ...(st.mode === "setup" ? ["send", "deletes", "check", ...OFS_COUNTS] : [])]), escrow: !st.keyTick.checked, key_file_kept: st.keyTick.checked});
+  if (how) delete body.kind;
+  st.saving = true; hold(st.next, true);
+  let r;
+  try {
+    r = await fresh(() => call(how ? "offsite/policy" : "offsite", "PUT", body), $("#ofsDlgReauth"),
+      st.mode === "setup" ? "set up off-site copies" : "change off-site copies");
+  } catch (e) {
+    if (e.superseded) return;
+    const f = ofsFieldOf(e.message);
+    if (f && st.inputs[f]) ofsErr(st, f, e.message);
+    else if (/^Tick that you have a copy of the key file/.test(e.message)) ofsErr(st, "key_file_kept", e.message);
+    else {
+      const back = /^Test the connection/.test(e.message) ? "where" : /^Make the recovery phrase/.test(e.message) ? "phrase" : null;
+      if (back && st.steps.includes(back)) ofsShow(st, st.steps.indexOf(back));
+      ofsSay(st, e.message, true);
+    }
+    return;
+  } finally { st.saving = false; hold(st.next, false); }
+  const first = st.mode === "setup";
+  st.d.close();
+  drawOffsite(r);
+  say("#ofsMsg", first ? "Off-site copies are on." + (r.id != null ? " The newest backup is on its way." : "") : "Saved.");
+  if (!$("#ofsBody").contains(document.activeElement)) $("#ofsMsg").focus();
+}
