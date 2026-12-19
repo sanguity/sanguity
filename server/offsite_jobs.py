@@ -208,7 +208,7 @@ def target(db, cfg, p, stop=None):
 # ---------------------------------------------------------------- Test connection of values not yet saved (slice 4)
 
 TESTED_FOR = 600   # seconds a passing test of a new place counts for saving it (routes_offsite's PUT)
-_TESTED = {}       # the tested key (_tested_key) -> when its test passed; in memory: a restart only means testing again
+_TESTED = {}       # the tested key (_tested_key) -> (when its test passed, its deletes); in memory: a restart only means testing again
 _PLACE = ("kind", "endpoint", "region", "bucket", "prefix", "addressing")   # what a test is of, and the tested key's
 _SHORT = {"lock_days": "lockDays", "keep_daily": "keepDaily", "keep_weekly": "keepWeekly", "keep_monthly": "keepMonthly",
           "limit_kbps": "limitKbps"}   # the page's names -> the settings' (slice 2 Q6)
@@ -292,19 +292,20 @@ def test_values(db, values, secret, who=None, ip=None, now=None):
     lock_on = any(s.get("lock") for s in steps)
     activity.log(db, "offsite.test", who, detail={"host": host[:255], "ok": ok}, ip=ip)
     t0 = now if now is not None else time.time()
-    for k in [k for k, at in _TESTED.items() if t0 - at > TESTED_FOR]:
+    for k in [k for k, (at, _) in _TESTED.items() if t0 - at > TESTED_FOR]:
         _TESTED.pop(k, None)
     if ok:
-        _TESTED[_tested_key(v, sign_in)] = t0
+        _TESTED[_tested_key(v, sign_in)] = (t0, v["deletes"])
     return {"steps": steps, "ok": ok, "lock_on": lock_on}
 
 
-def tested(values, secret, now=None):
+def tested(values, secret, now=None, deletes="sanguity"):
     """Whether values (the place's, as test_values takes them) with the sign-in secret passed a test within
-    TESTED_FOR."""
+    TESTED_FOR; a pass with “My storage does” (no delete tried) counts only for saving that."""
     v = _target_values(values)
-    at = _TESTED.get(_tested_key(v, secret))
-    return at is not None and (now if now is not None else time.time()) - at <= TESTED_FOR
+    got = _TESTED.get(_tested_key(v, secret))
+    return (got is not None and (now if now is not None else time.time()) - got[0] <= TESTED_FOR
+            and (got[1] == "sanguity" or deletes == "storage"))
 
 
 def needed(db):

@@ -211,7 +211,7 @@ def configure(body: ConfigureIn, request: Request, s=Depends(admin), db=Depends(
     saved = _saved(db)
     sign_in = _resolved(db, values, typed)
     moved = any(values[n] != saved[n] for n in _PLACE)
-    if (moved or typed is not None) and not jobs.tested(values, sign_in):
+    if (moved or typed is not None) and not jobs.tested(values, sign_in, deletes=policy.get("deletes", saved["deletes"])):
         _no(409, NOT_TESTED)
     if body.escrow and dbm.meta_get(db, offsite.RECOVERY_META) is None:
         _no(409, NEED_PHRASE)

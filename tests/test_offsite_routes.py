@@ -257,6 +257,20 @@ class Configure(Base):
         self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.NOT_TESTED), "another secret")
         self.assertEqual(settings.stored(self.db, "install").keys() & set(OFFSITE_KEYS), set())
 
+    def test_a_pass_with_my_storage_does_saves_only_that(self):
+        """(I4) a test with “My storage does” tries no delete: it counts for saving that, never for Sanguity deleting."""
+        self.try_place(deletes="storage")
+        self.phrase()
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": True, "deletes": "sanguity"}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.NOT_TESTED))
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": True}, headers=H)
+        self.assertEqual((r.status_code, r.json()["detail"]), (409, routes_offsite.NOT_TESTED), "deletes left as saved: Sanguity")
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": True, "deletes": "storage"}, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.try_place()
+        r = self.ada.put("/api/offsite", json={**self.place(), "escrow": True, "deletes": "sanguity"}, headers=H)
+        self.assertEqual(r.status_code, 200, "a pass that deleted counts for either")
+
     def test_escrow_needs_a_phrase_or_the_tick(self):
         self.try_place()
         r = self.ada.put("/api/offsite", json=self.place(), headers=H)
