@@ -230,7 +230,7 @@ const SgOutside = (() => {
         el("p", {class: "muted"}, "GitHub's releases, asked once a day for Sanguity's latest, in ", el("a", {href: "#gen-instance", text: "General, This server"}), "."),
         contacts(v.updates.contacts, "Not asked yet.")] : []),
       ...(v.offsite ? [sub("Off-site backups"),   // (#156) an admin's alone, while off-site copies are on
-        el("p", {class: "muted"}, v.offsite.hosts.length ? `${v.offsite.hosts.join(", ")}: sent each backup, encrypted again, in ` : "Sent each backup, encrypted again, while set up in ",
+        el("p", {class: "muted"}, v.offsite.hosts.length ? `${v.offsite.hosts.join(", ")}: where backups are sent, encrypted again, as set in ` : "Where backups are sent, encrypted again, while set up in ",
           el("a", {href: "#offsite", text: "Backups, Off-site copies"}), "."),
         contacts(v.offsite.contacts, "Not contacted yet.")] : []),
       ...(v.languages ? [sub("Text recognition languages"),   // (#1129) an admin's alone, while downloading them is on

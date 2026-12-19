@@ -1242,9 +1242,10 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 
 - **Setting up** takes three steps. *Where:* the storage's address alone (like `https://s3.us-west-004.backblazeb2.com`;
   `auto` as the region for Cloudflare R2), the bucket, a folder within it, and an access key. **Test connection**
-  writes, lists, reads and deletes a small test file, and says whether the bucket has object lock; nothing is saved
-  until a test of those values has passed. The key needs permission to write, list, read and delete in that folder,
-  or no permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
+  writes, lists and reads a small test file, deletes it too (unless “My storage does” is chosen), and says whether
+  the bucket has object lock; nothing is saved until a test of those values has passed (a test with "My storage
+  does" counts only for saving that). The key needs permission to write, list, read and delete in that folder, or no
+  permission to delete with "My storage does" (below). *The recovery phrase:* ten words that get the key back
   if this server is lost (or keep the key file yourself instead, below). *How often and how long:* below. **Start
   sending** asks you to confirm it's you, then sends the newest backup at once.
 - **The recovery phrase or the key file.** Your backups open only with this install's key. With the phrase (the

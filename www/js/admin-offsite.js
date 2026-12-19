@@ -466,7 +466,8 @@ async function ofsConfirm(st) {
   catch (e) {
     if (e.superseded) return;
     const m = /^Word (\d+) /.exec(e.message);
-    if (e.status === 409) { st.phrase = st.positions = null; ofsPhraseStart(st); ofsSay(st, e.message, true); $("#ofsMake")?.focus(); return; }
+    if (e.status === 409 && e.message !== "Something off-site is running already. Wait for it to finish, then try again.") {   // (no phrase waiting, or expired: made again; busy: kept, to confirm after)
+      st.phrase = st.positions = null; ofsPhraseStart(st); ofsSay(st, e.message, true); $("#ofsMake")?.focus(); return; }
     if (m) ofsErr(st, +m[1] === st.positions[0] ? "w1" : "w2", e.message);
     else if (/^Tick/.test(e.message)) ofsErr(st, "saved", e.message);
     else ofsSay(st, e.message, true);
@@ -622,8 +623,8 @@ async function ofsNewPhrase() {
    both: a run, followed on the card. Deleting isn't offered while the storage's own rule deletes */
 async function ofsTurnOff() {
   const mine = (OFS.status.deletes || OFS.settings.deletes) === "sanguity";
-  const keep = "Keep the copies at the target. You can still recover from them with the key file or the recovery phrase; the storage's " +
-    "sign-in and the phrase stay kept here, so turning it on again carries on.";
+  const keep = `Keep the copies at the target. You can still recover from them with ${OFS.settings.escrow ? "the key file or the recovery phrase" : "the key file"}; ` +
+    `${OFS.settings.escrow ? "the storage's sign-in and the phrase stay" : "the storage's sign-in stays"} kept here, so turning it on again carries on.`;   // (M4: no phrase while the key file is kept instead)
   const radio = (v, text, on) => el("label", {class: "ofs-radio"}, el("input", {type: "radio", name: "ofsOff", value: v, id: "ofsOff-" + v, checked: on}), " ", text);
   const first = mine ? radio("keep", keep, true) : null;
   const pick = mine ? el("fieldset", {class: "ofs-radios ofs-off", "aria-label": "The copies at the target"}, first,
