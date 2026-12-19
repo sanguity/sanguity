@@ -881,8 +881,9 @@ class Watcher:
     def recover(self, run, st, rec):
         """(R10) A run found applying or rolling_back (st) with no runner alive: a runner in recovery mode started for
         it, and relayed (None); or the words it ends stuck with: STUCK_LOOP after RECOVERIES_MOST (counted in its
-        record, rec, and by this process), else STUCK_INTERRUPTED when there's no usable record (missing, another run's,
-        ended), the install's labels can't be read, or the runner can't be started."""
+        record, rec, before each runner starts, and by this process), else STUCK_INTERRUPTED when there's no usable
+        record (missing, another run's, ended), the install's labels can't be read, the count can't be written or the
+        runner can't be started."""
         if rec is None or rec["id"] != run or rec["ended"]:
             return interrupted_words(run)
         n = max(rec["recoveries"], self.recovered.get(run, 0))
@@ -897,9 +898,16 @@ class Watcher:
                 to=rec["to"], n=n, env=os.path.basename(inst.env) if inst else ".env",
                 compose=os.path.basename(inst.files[0]) if inst else "the compose file",
                 restore=RESTORE_STEP.format(backup=rec["backup"]) if rec["up_started"] else "", **{"from": rec["from"]})
-        if inst is None or start_runner(run, inst, recover=n + 1) != 0:
+        if inst is None:
+            return interrupted_words(run)
+        try:   # (counted before the runner starts, so one that never gets far counts too: none it can't count)
+            write(RECORD, {**rec, "recoveries": n + 1, "at": int(time.time())})
+        except OSError:
+            once(("record",), L_RECORD)
             return interrupted_words(run)
         self.recovered[run] = n + 1
+        if start_runner(run, inst, recover=n + 1) != 0:
+            return interrupted_words(run)
         say(L_RECOVER.format(run=run, state=st["state"]))
         ok, cid = runner_of(run)
         if ok and cid is not None:
@@ -1622,8 +1630,7 @@ class Runner:
         self.old_app, self.new_app, self.services = rec["old_app"], rec["new_app"], rec["services"]
         self.decision = "replace" if rec["replaced"] else "leave"
         self.stopped = self.status.after_stop = True
-        self.stage(st["state"], S_RECOVER)
-        self.noted(recoveries=rec["recoveries"] + 1)
+        self.stage(st["state"], S_RECOVER)   # (the updater counted this recovery in the record before starting it)
         if st["state"] == "rolling_back" or self.flag("rolling_back"):
             return self.go_back(R_INTERRUPTED)
         if self.flag("up_started"):

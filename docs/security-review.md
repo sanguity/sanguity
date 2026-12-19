@@ -1959,9 +1959,10 @@ plain on purpose (`AtRest`).
   `start_runner`, its name of its own and `--recover`). It finishes the run (`done`) only when the new version may have
   started and app, web and receiver are healthy and the checks pass (`:1602-1640`, `recover`; `:1656-1672`,
   `healthy`); before `up`, `rolled_back` alone only when the version before is healthy, checks out and the files are
-  as before; else it goes back. At most 3 recovery runners for a run (`:75`, `RECOVERIES_MOST`, counted in the record
-  and by the updater itself), then `stuck`; without a usable record, the install's labels or a runner that starts,
-  `stuck` at once with the interrupted words (`Recovery.*`, `Watch.*`).
+  as before; else it goes back. At most 3 recovery runners for a run (`:75`, `RECOVERIES_MOST`): the updater, as root,
+  counts each in the record before it starts it (none it can't count), and keeps its own count too; then `stuck`;
+  without a usable record, the install's labels, a count written or a runner that starts, `stuck` at once with the
+  interrupted words (`Recovery.*`, `Watch.*`).
 - `stuck` only when going back fails too (R7; `docker/updater.py:1792-1815`, `stuck`): Sanguity stopped first (not
   again when that stop was what failed), never retried; the way back by hand is the same in the message, in
   `DATA_DIR/updater/WHAT-HAPPENED.txt` (handed to PUID, 0600; fixed words, versions, file names, the run id, a time

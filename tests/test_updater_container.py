@@ -2145,7 +2145,7 @@ class Recovery(Applies):
         self.assertIs(self.record()["ended"], True, "a record naming the run: never recovered from after")
 
     def test_new_version_healthy_is_done(self):
-        self.interrupted(up_started=True)
+        self.interrupted(up_started=True, recoveries=1)   # (counted by the updater before it started this runner)
         self.new_running()
         got, out = self.go()
         self.assertEqual(got, "done")
@@ -2154,7 +2154,7 @@ class Recovery(Applies):
         self.assertEqual(self.stages()[0], ("applying", "Finding out how far the interrupted update got"))
         self.assertEqual(self.site.fake.calls()[-1][-7:], ["up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"])
         rec = self.record()
-        self.assertEqual((rec["recoveries"], rec["ended"]), (1, True))
+        self.assertEqual((rec["recoveries"], rec["ended"]), (1, True), "the runner never counts itself (the updater did)")
         self.assertEqual(self.ran("stop", "restore"), [])
         self.assertIn("updater: done\n", out)
 
@@ -2238,17 +2238,6 @@ class Recovery(Applies):
                 self.assertEqual(len(self.ran("restore")), restores)
                 self.assertEqual([a for a in self.site.fake.calls() if "health=healthy" in a], [], "not asked")
                 self.assertEqual(self.site.files(), self.before_files)
-
-    def test_each_recovery_is_counted(self):
-        self.interrupted(up_started=True, recoveries=2)
-        self.new_running()
-        seen = []
-        real = self.u.docker
-        # weakened: a spy, calling the real one: the record as it is at each docker call
-        with mock.patch.object(self.u, "docker", side_effect=lambda a, t, e=None, **k: seen.append(self.record()["recoveries"]) or real(a, t, e, **k)):
-            self.assertEqual(self.go()[0], "done")
-        self.assertEqual(seen[1:], [3] * (len(seen) - 1), "counted before anything but reading the labels")
-        self.assertEqual(self.record()["recoveries"], 3)
 
 
 class SelfUpdate(Runs):
@@ -2698,7 +2687,7 @@ class Watch(unittest.TestCase):
         self.assertIs(self.read_record()["ended"], True, "never recovered from after")
 
     def test_the_updater_counts_too(self):
-        """A recovery runner gone before it counted itself in the record: this process's own count still bounds it."""
+        """Each recovery counted in the record before its runner starts (and by this process): at most three."""
         u, site = self.u, self.site
         self.record()
         site.status("applying", stage="Starting Sanguity 9.0.1")
@@ -2711,6 +2700,44 @@ class Watch(unittest.TestCase):
         self.assertEqual(site.read("status.json")["message"], u.STUCK_LOOP.format(
             to="9.0.1", n=3, env=".env", compose="compose.yaml", restore=u.RESTORE_STEP.format(backup=BACKUP_FILE),
             **{"from": "9.0.0"}))
+
+    def test_each_recovery_is_counted_before_its_runner(self):
+        """(R10) The updater (root) writes the count in the record before it starts the runner, so a runner that never
+        gets as far as anything still counts; nothing counts twice."""
+        u, site = self.u, self.site
+        self.record(recoveries=2)
+        site.status("applying", stage="Starting Sanguity 9.0.1")
+        seen = []
+        real = u.docker
+        # weakened: a spy, calling the real one: the record's count as it is when the runner is started
+        with mock.patch.object(u, "docker", side_effect=lambda a, t, e=None, **k: (
+                seen.append(self.read_record()["recoveries"]) if a[:2] == ["run", "-d"] else None, real(a, t, e, **k))[1]):
+            said(u.Watcher)
+        self.assertEqual(seen, [3])
+        self.assertEqual(site.runner_started(), [self.recovery_argv(3)])
+        self.assertEqual(self.read_record()["recoveries"], 3)
+
+    def test_a_count_that_cant_be_written_starts_no_runner(self):
+        u, site = self.u, self.site
+        self.record()
+        site.request()
+        put(os.path.join(site.mbox, "taken.json"), json.dumps(handed()))
+        site.status("applying", stage="Starting Sanguity 9.0.1")
+        real = u.write
+
+        def write(name, doc):
+            if name == u.RECORD:
+                raise OSError(28, "No space left on device")
+            return real(name, doc)
+
+        # weakened: the record's writes refused (a full disk)
+        with mock.patch.object(u, "write", side_effect=write):
+            w, out = said(u.Watcher)
+        st = site.read("status.json")
+        self.assertEqual((st["state"], st["message"]), ("stuck", u.STUCK_INTERRUPTED.format(to="9.0.1", backup=BACKUP_FILE)))
+        self.assertEqual(site.runner_started(), [], "no runner it couldn't count")
+        self.assertEqual(self.read_record()["recoveries"], 0)
+        self.assertEqual(w.ran[0], "stuck")
 
     def test_a_recovery_runner_that_cant_start_is_stuck(self):
         u, site = self.u, self.site
