@@ -669,6 +669,23 @@ class Me(Base):
         for who in ("robin", "eddie", "vera"):
             self.assertIs(self.me(who)["backups_late"], False, who)
 
+    def test_offsite_kept_is_the_longest(self):
+        """(I2) the longest any copy stays: the days, weeks or months kept, or a lock longer than those."""
+        settings.put(self.db, "offsite.kind", "s3")
+        settings.put(self.db, "offsite.endpoint", self.fake.url)
+        settings.put(self.db, "offsite.bucket", fakes3.BUCKET)
+        settings.put(self.db, "offsite.keepDaily", 30)
+        settings.put(self.db, "offsite.keepWeekly", 1)
+        settings.put(self.db, "offsite.keepMonthly", 0)
+        settings.forget_saved()
+        self.assertEqual(self.me("robin")["offsite_kept"], {"days": 30})
+        settings.put(self.db, "offsite.keepMonthly", 3)
+        settings.put(self.db, "offsite.lockDays", 365)
+        self.assertEqual(self.me("robin")["offsite_kept"], {"days": 365})
+        settings.put(self.db, "offsite.lockDays", 0)
+        dbm.meta_set(self.db, offsite.LOCK_META, json.dumps({"days": 200, "until": dbm.now() + 86400}))
+        self.assertEqual(self.me("robin")["offsite_kept"], {"days": 200}, "a lock still holding counts though lowered")
+
     def test_offsite_kept(self):
         self.assertIsNone(self.me()["offsite_kept"])
         self.assertIsNone(self.me("robin")["offsite_kept"])

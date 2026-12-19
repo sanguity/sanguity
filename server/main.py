@@ -1341,17 +1341,20 @@ def me(s=Depends(any_user), db=Depends(get_db)):
 
 def _offsite_kept(db, s):
     """(#156, off-site 4, Q8 a) For anyone deleting a profile: how long off-site copies keep its records, the longest
-    kept ({"months"}, else {"weeks"}, else {"days"}), or {"storage": True} when the storage's own rule deletes them;
-    None while off-site copies are off. Never where the storage is."""
+    of the months, weeks and days kept and the lock (today's, or a longer one still holding: offsite.lock_most), as
+    {"months"}, {"weeks"} or {"days"}; {"storage": True} when the storage's own rule deletes them; None while off-site
+    copies are off. Never where the storage is."""
     have = settings.install_values(db, "offsite.")
     if have["offsite.kind"] == "off":
         return None
     if have["offsite.deletes"] == "storage":
         return {"storage": True}
-    for unit, key in (("months", "offsite.keepMonthly"), ("weeks", "offsite.keepWeekly"), ("days", "offsite.keepDaily")):
-        if have[key]:
-            return {unit: have[key]}
-    return {"days": 1}   # (none kept by day, week or month: the newest copy alone)
+    from . import offsite
+    lock = max(have["offsite.lockDays"], offsite.lock_days_at(offsite.lock_most(db), dbm.now()))
+    spans = [(have["offsite.keepMonthly"], "months", 31), (have["offsite.keepWeekly"], "weeks", 7),
+             (have["offsite.keepDaily"], "days", 1), (lock, "days", 1)]
+    n, unit, _ = max(spans, key=lambda x: x[0] * x[2])
+    return {unit: n} if n else {"days": 1}   # (none kept by day, week or month: the newest copy alone)
 
 
 def _update_for(db, s):
