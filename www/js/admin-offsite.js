@@ -187,9 +187,11 @@ function ofsFinished(run, was) {
 }
 /* turned off with the copies deleted: how many, and what's locked there still */
 function ofsOffSaid(res) {
-  const n = res.deleted || 0, m = res.locked || 0;
-  return (n ? `Off-site copies are off. Deleted ${ofsCopies(n)} and the key envelope.` : "Off-site copies are off.") +
-    (m ? ` ${ofsCopies(m)} ${m === 1 ? "is" : "are"} locked at the storage and stay there until their lock ends.` : "");
+  const n = res.deleted || 0, m = res.locked || 0, e = res.envelopes || 0, k = res.envelopes_left || 0;
+  const gone = [n ? ofsCopies(n) : null, e ? (e === 1 ? "the key envelope" : `${e} key envelopes`) : null].filter(Boolean).join(" and ");
+  return "Off-site copies are off." + (gone ? ` Deleted ${gone}.` : "") +
+    (m ? ` ${ofsCopies(m)} ${m === 1 ? "is locked at the storage and stays there until its lock ends." : "are locked at the storage and stay there until their lock ends."}` : "") +
+    (k ? ` ${k === 1 ? "A key envelope is locked there too, and still opens" : `${k} key envelopes are locked there too, and still open`} with the recovery phrase until then.` : "");
 }
 
 /* ---------------------------------------------------------------- the card's buttons */
@@ -625,7 +627,7 @@ async function ofsTurnOff() {
   const radio = (v, text, on) => el("label", {class: "ofs-radio"}, el("input", {type: "radio", name: "ofsOff", value: v, id: "ofsOff-" + v, checked: on}), " ", text);
   const first = mine ? radio("keep", keep, true) : null;
   const pick = mine ? el("fieldset", {class: "ofs-radios ofs-off", "aria-label": "The copies at the target"}, first,
-    radio("delete", "Delete every copy and the key envelope there now, and forget the storage's sign-in and the phrase.", false)) : el("p", {text: keep});
+    radio("delete", "Delete every copy and this server's key envelope there now, except what's still locked, and forget the storage's sign-in and the phrase.", false)) : el("p", {text: keep});
   if (!await ask({title: "Stop sending copies?", message: [pick], action: "Turn off", danger: true, field: mine ? first.querySelector("input") : null,
       cls: "ofs-off-ask"})) return;
   const del = mine && pick.querySelector("input[value=delete]").checked;

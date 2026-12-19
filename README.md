@@ -1266,8 +1266,8 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
   The card says when a send failed, a check found a copy not good, or a copy has gone from the storage, and
   "late" shows beside Backups in the sidebar.
 - **Turning off** keeps the copies, the storage's sign-in and the phrase, so turning on again carries on; or deletes
-  every copy and the key envelope there and forgets both (not offered with "My storage does"). Locked copies stay
-  until their lock ends.
+  every copy and this server's key envelope there, except what's still locked, and forgets both (not offered with "My
+  storage does"). Locked copies and envelopes stay until their lock ends.
 
 #### Recovering on a new machine
 

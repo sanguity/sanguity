@@ -982,6 +982,18 @@ class PageJs(unittest.TestCase):
             "Its records stay in off-site copies too, until the storage's own rule deletes them.",
             None, None])
 
+    def test_turned_off_says_what_was_deleted(self):
+        """(I3) turning off with the copies deleted says the copies and key envelopes deleted, and what's locked there."""
+        got = ofs_js("[{deleted: 1, locked: 0, envelopes: 1, envelopes_left: 0}, {deleted: 3, locked: 2, envelopes: 0, envelopes_left: 1},"
+                     " {deleted: 0, locked: 0, envelopes: 0, envelopes_left: 0}, {deleted: 0, locked: 1, envelopes: 2, envelopes_left: 2}].map(ofsOffSaid)")
+        self.assertEqual(got, [
+            "Off-site copies are off. Deleted 1 copy and the key envelope.",
+            "Off-site copies are off. Deleted 3 copies. 2 copies are locked at the storage and stay there until their lock ends. "
+            "A key envelope is locked there too, and still opens with the recovery phrase until then.",
+            "Off-site copies are off.",
+            "Off-site copies are off. Deleted 2 key envelopes. 1 copy is locked at the storage and stays there until its lock ends. "
+            "2 key envelopes are locked there too, and still open with the recovery phrase until then."])
+
     def test_nothing_at_load(self):
         """Its names alone, each ofs/OFS (test_pwa's rule): nothing drawn, asked or listened for as it loads."""
         self.assertEqual(ofs_js("[typeof OFS, typeof loadOffsite, typeof drawOffsite, OFS]"), ["object", "function", "function", None])
