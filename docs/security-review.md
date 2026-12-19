@@ -131,7 +131,7 @@ check changes without updating the list, and it exercises this table against a l
 Through the sharing port (#1339, off by default) only the last two columns' routes answer, for links and feeds
 marked for the internet alone (`share_links.internet`, `calendar_feeds.internet`; any other is a wrong token there),
 and the share page's own files (`route_policy.SHARING`, `route_policy.pages("sharing")`:
-`server/route_policy.py:334`, `:342`, matched by `server/sharing.py:150` `Only.kind`): every other cell is the bare
+`server/route_policy.py:335`, `:343`, matched by `server/sharing.py:150` `Only.kind`): every other cell is the bare
 404 there (`server/sharing.py:117` `refusal`), a session's cookie is neither read nor set (`server/sharing.py:134`,
 `:138`; `server/main.py:576` `_session`), and an admin is no one (row 10 below).
 
@@ -193,7 +193,7 @@ In public demo mode (#1176) the visitor needs no account: every request is the b
 | 7 | Share links, `POST /api/share/view` | A JSON body: the token (20 to 100 URL-safe characters), and a photo's, a card's or a section's id (`routes_share_links._ask`, `share_links.find`) | The link's view count and last view, and one activity entry for each view and Show all, never for its photos (`share_links.viewed`) | 1 KB at nginx and as the app reads it; any refusal the same bare 404; 10 wrong tokens an address, 60 views and 60 photos a link in 15 minutes, then waits doubling; a working token is never held up by others' wrong ones (#203); on the sharing port (row 10) a link not marked for the internet is a wrong token, answered, counted and logged as one, its view neither counted nor logged (`routes_share_links.view`), and a view there is logged with "via": "internet" | `tests/test_share_links.py` `test_wrong_malformed_and_missing_tokens`, `test_throttled`, `test_no_cookie_is_set_and_none_is_read`, `test_checks_what_it_is_asked_for`, `test_revoked_expired_and_maker_no_longer_owner`; `tests/test_security_refresh.py` `Reach.test_a_share_link_or_feed_opens_only_itself`; `tests/test_sharing_port.py` `test_a_link_not_marked_is_a_wrong_token_there`, `test_counted_as_a_wrong_token`, `test_nothing_counted_or_logged_for_it`, `test_a_view_through_the_sharing_port_says_so` |
 | 8 | Calendar feeds, `GET` or `HEAD /api/profiles/{pid}/calendar.ics?token=` | The profile's id and the token (20 to 100 characters) (`calendar.find`) | The feed's last fetch; a feed whose person can't view the profile any more is deleted | 1 KB at nginx; GET and HEAD only; 10 wrong tokens an address and 30 fetches a feed in 15 minutes, then waits doubling; on the sharing port a feed not marked for the internet is a wrong token, its fetch not kept (`routes_calendar.feed`), and its events link back only to the public address, else not at all | `tests/test_calendar.py` `test_wrong_token_tells_nothing`, `test_wrong_tokens_are_throttled`, `test_feed_stops_when_access_ends`; `tests/test_sharing_port.py` `test_a_feed_not_marked_is_a_wrong_token_there`, `test_without_a_public_address_none`, `test_at_the_public_address_where_one_is_set` |
 | 9 | Static files and healthz: the pages, `css/`, `js/`, `fonts/`, `icons/`, the manifest, the service worker and `/connect/return`; `GET /api/healthz`; the receiver's `GET /healthz` | The path and the method only | Nothing | GET and HEAD with no body (nginx's allow-list; `https_guard.RULES` where the app serves them, `main.Headed`); any other path 404, any other method refused | `tests/test_pwa.py` `test_nginx_serves_them_with_the_same_types_and_headers`, `test_dev_server_sends_the_types_and_page_headers`; `tests/test_server_settings.py` `test_b3b_the_https_listener_serves_every_page_nginx_names`; `tests/test_outside.py` `test_static_files_have_the_pages_headers` |
-| 10 | The sharing port (#1339), `SHARING_PORT`, off by default: reached from the internet, through a tunnel or reverse proxy or directly (`server/sharing.py:180` `sharing_app`, `server/__main__.py:212` `sharing_server`) | The method, the path and the Host; `X-Forwarded-For` only from a proxy named in `SHARING_TRUSTED_PROXIES`, read from the right (`server/sharing.py:51` `client_of`); past those, only rows 7 and 8 (`route_policy.SHARING`, `server/route_policy.py:334`), for links and feeds marked for the internet, the share page and the files it loads (`route_policy.pages("sharing")`, `:342`) and `robots.txt` (`server/sharing.py:150` `Only.kind`) | Nothing of its own; rows 7 and 8's | 120 requests a minute an address, every path counted, in memory (`sharing.Window`, `server/sharing.py:83`, counted at `:141`), then 429; nginx's caps on what it serves (`https_guard.Limits`, `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); a request head within 60 seconds, each part of a body within 60 seconds of the one before, and 1,024 connections (`HeadInTime`, `server/__main__.py:38`, `:24-25`, `:35`, given at `:219-220`); no WebSocket (`ws="none"`, `server/__main__.py:219`; a WebSocket scope closed at `server/sharing.py:131`); any other path or method the bare 404, logged nowhere but its method at Debug (`server/sharing.py:145-147`); a name that isn't the sharing address's 400, unlogged (`server/sharing.py:143`); a cross-site refusal 403, unlogged too (`server/main.py:448`) | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_each_address_gets_120_requests_a_minute`, `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_a_websocket_is_closed_unanswered`, `test_a_cross_site_refusal_is_logged_nowhere`, `test_nginxs_caps_on_what_it_serves`, `test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere`, `test_a_link_not_marked_is_a_wrong_token_there`; `tests/test_server_settings.py` `test_g_python_m_server_opens_it_once_start_up_is_done` |
+| 10 | The sharing port (#1339), `SHARING_PORT`, off by default: reached from the internet, through a tunnel or reverse proxy or directly (`server/sharing.py:180` `sharing_app`, `server/__main__.py:212` `sharing_server`) | The method, the path and the Host; `X-Forwarded-For` only from a proxy named in `SHARING_TRUSTED_PROXIES`, read from the right (`server/sharing.py:51` `client_of`); past those, only rows 7 and 8 (`route_policy.SHARING`, `server/route_policy.py:335`), for links and feeds marked for the internet, the share page and the files it loads (`route_policy.pages("sharing")`, `:342`) and `robots.txt` (`server/sharing.py:150` `Only.kind`) | Nothing of its own; rows 7 and 8's | 120 requests a minute an address, every path counted, in memory (`sharing.Window`, `server/sharing.py:83`, counted at `:141`), then 429; nginx's caps on what it serves (`https_guard.Limits`, `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); a request head within 60 seconds, each part of a body within 60 seconds of the one before, and 1,024 connections (`HeadInTime`, `server/__main__.py:38`, `:24-25`, `:35`, given at `:219-220`); no WebSocket (`ws="none"`, `server/__main__.py:219`; a WebSocket scope closed at `server/sharing.py:131`); any other path or method the bare 404, logged nowhere but its method at Debug (`server/sharing.py:145-147`); a name that isn't the sharing address's 400, unlogged (`server/sharing.py:143`); a cross-site refusal 403, unlogged too (`server/main.py:448`) | `tests/test_sharing_port.py` `test_only_the_listed_routes_and_files`, `test_each_address_gets_120_requests_a_minute`, `test_wrong_tokens_count_by_the_address_its_trusted_proxies_name`, `test_a_websocket_is_closed_unanswered`, `test_a_cross_site_refusal_is_logged_nowhere`, `test_nginxs_caps_on_what_it_serves`, `test_a_body_cut_short_reaches_nothing_and_is_logged_nowhere`, `test_a_link_not_marked_is_a_wrong_token_there`; `tests/test_server_settings.py` `test_g_python_m_server_opens_it_once_start_up_is_done` |
 
 Other servers' answers are parsed too, but only once an admin has set them up or turned them on: the update check's
 release notes (shown as text, `updates.py`), the notification server's answers, Epic's and Oracle Health's directory
@@ -1085,7 +1085,7 @@ plain on purpose (`AtRest`).
   `main.user`); every change needs the page's header (`main.guard`, `server/main.py:396`, refused at `:420`).
 - **Stored:** `med_supply.body`, encrypted on every write (`med_supply._enc`, `server/med_supply.py:43-44`): the routes
   write it only through `med_supply.put` (`server/med_supply.py:155-167`); a rename's move (`medications._move` and
-  `back`, `server/medications.py:343`, `:429`) and an export's restore (`server/export.py:945-947`) use `_enc` too; and
+  `back`, `server/medications.py:343`, `:429`) and an export's restore (`server/export.py:950-952`) use `_enc` too; and
   it is sealed again on a key change as one of `atrest.FIELDS` (`server/atrest.py:70`). Who set it and when are plain.
   In no share link: a link shows records, and this is the person's own count (`share_links._build`,
   `server/share_links.py:387-518`, reads no "supply").
@@ -1093,7 +1093,7 @@ plain on purpose (`AtRest`).
   `supply.remind.on` or `.off`, `supply.uncounted` or `supply.counted`, `supply.count.add` or `.delete`), never the
   medication, an amount or a day (`routes_meds._supply_log`, `server/routes_meds.py:432-433`, from
   `med_supply.changes`, `server/med_supply.py:199-213`); nothing when nothing changed (`routes_meds.set_supply`,
-  `server/routes_meds.py:469-473`), and nothing in the demo (`activity.log`, `server/activity.py:203-204`).
+  `server/routes_meds.py:469-473`), and nothing in the demo (`activity.log`, `server/activity.py:205-206`).
 - **Older pages:** a change of the numbers and a count's removal carry the row's version (`was`, #1563, `stale.held`
   in their transaction: `server/routes_meds.py:468`, `:505`; `server/stale.py:32-35`); a save by someone else since
   is refused (409). A count added carries none: it adds, and changes nothing anyone saved.
@@ -1107,13 +1107,13 @@ plain on purpose (`AtRest`).
   `server/records.py:1124-1137`). One profile's arithmetic runs over at most 400 days (`supply.WINDOW`,
   `supply.CAP_DAYS`, `server/supply.py:24`, `:27`).
 - **Demo:** the read is allowed; the three writes are hidden (404), as every editor's write is (`route_policy.DEMO`,
-  `server/route_policy.py:144`, `:242-244`).
+  `server/route_policy.py:144`, `:243-245`).
 - **Calendar feed (refill 6):** each current medication with Remind me on (`med_supply`'s flag, set by owners and
   editors) is an all-day event in every feed of the profile that lists medication reminders (`calendar.build`,
-  `server/calendar.py:568`; `supply.feed_events`, `server/supply.py:455`): "Sanguity refill", and only in a feed whose
+  `server/calendar.py:579`; `supply.feed_events`, `server/supply.py:455`): "Sanguity refill", and only in a feed whose
   own person chose Full its name and end day (`supply.feed_said`, `server/supply.py:446`, control characters left
   out); never a dose, amount, unit or instruction. Its UID is the keyed hash of `supply|` and the medication's key
-  (`calendar._uid`, `server/calendar.py:462`). A profile with no row with Remind me on is never counted for a feed.
+  (`calendar._uid`, `server/calendar.py:470`). A profile with no row with Remind me on is never counted for a feed.
 - Tests: `tests/test_supply.py` `Routes` (`test_a_viewer_reads_each_current_medications_count`,
   `test_reading_it_never_puts_the_records_together`, `test_an_editor_or_owner_sets_its_numbers`,
   `test_numbers_refused_in_words`, `test_a_change_from_an_older_page_is_refused`,
@@ -2167,8 +2167,8 @@ plain on purpose (`AtRest`).
   (`sharing.Only`, `server/sharing.py:134`, `:138`), and `main._session` returns None in sharing mode
   (`server/main.py:576`): a token is the only credential, as on the app's port.
 - **Routes:** deny by default. `route_policy.SHARING` holds three keys: `POST /api/share/view`, and `GET` and `HEAD
-  /api/profiles/{pid}/calendar.ics` (`server/route_policy.py:334`). Pages: `share.html` and exactly the files it loads
-  (`route_policy.pages("sharing")`, `server/route_policy.py:342`, kept equal to the page by a test), and `robots.txt`
+  /api/profiles/{pid}/calendar.ics` (`server/route_policy.py:335`). Pages: `share.html` and exactly the files it loads
+  (`route_policy.pages("sharing")`, `server/route_policy.py:343`, kept equal to the page by a test), and `robots.txt`
   (`Disallow: /`, `server/sharing.py:27`). Everything else, sign-in, setup and `/api/healthz` included, is the share
   route's bare 404 (`server/sharing.py:145-147`): on an `/api/` path byte for byte a wrong token's, elsewhere the page
   refusal (`server/sharing.py:117-121`); a WebSocket is closed (`server/sharing.py:129-132`; uvicorn runs the port with
@@ -2186,7 +2186,7 @@ plain on purpose (`AtRest`).
 - **Limits:** 120 requests a minute an address, every path counted (`sharing.Window`, `server/sharing.py:83`: fixed
   windows in memory, a salted hash per address, an IPv6 one by its /64, at most 10,000 addresses; counted at `:141`),
   then the share route's 429; the routes' own throttles (10 wrong tokens an address, 60 views a link, 30 fetches a
-  feed: `server/share_links.py:120`, `server/calendar.py:75`); nginx's body caps (`https_guard.Limits`,
+  feed: `server/share_links.py:120`, `server/calendar.py:76`); nginx's body caps (`https_guard.Limits`,
   `server/sharing.py:148`), and a body read whole before the route runs, as nginx reads one
   (`https_guard.whole_body`, `server/https_guard.py:66`, read in `Limits` at `:117-122`); `HeadInTime` and 1,024
   connections, as built-in HTTPS (`server/__main__.py:219-220`).
