@@ -1363,7 +1363,8 @@ _VIEW = ("kind", "endpoint", "region", "bucket", "prefix", "addressing", "send",
 def view(db, now=None):
     """GET /api/offsite (slice 4's page): the settings by the page's names (never a sign-in: none is a setting),
     whether a sign-in and a recovery phrase are kept (never either), status(), the copies at the target with when each
-    was sent and checked, the newest local backup's size (the estimate), whether an update's freeze holds runs
+    was sent and checked, the newest local backup's size (the estimate), the latest runs (status()'s, and while off
+    too: the run that turned it off says how it went), whether an update's freeze holds runs
     (paused), late(), and where the key file is and what mounts it (keeping the key file instead of a phrase)."""
     saved = settings.install_values(db, "offsite.")
     st = status(db, now)
@@ -1383,6 +1384,7 @@ def view(db, now=None):
             "has_secret": dbm.meta_get(db, offsite.SECRET_META) is not None,
             "has_phrase": dbm.meta_get(db, offsite.RECOVERY_META) is not None,
             "status": st, "copies": rows, "backup_size": size,
+            "runs": st.get("runs") or [_run_row(r) for r in db.execute("SELECT * FROM offsite_runs ORDER BY id DESC LIMIT 10")],
             "paused": updater.frozen() is not None, "paused_said": PAUSED,
             "late": st["state"] in LATE_STATES,
             "key": {"file": appconfig.KEY_FILE, "where": general.KINDS[general.deployment()]["mounts"].get("key")}}

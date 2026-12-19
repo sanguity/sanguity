@@ -76,7 +76,7 @@ function drawOffsite(v) {
   ofsProgress(st.running);
   if (had) body.querySelector(`[data-ofs="${CSS.escape(had)}"]`)?.focus({preventScroll: true});
   if (st.running) ofsPoll();
-  else if (was) ofsFinished(st.runs.find(r => r.id === was.id), was);
+  else if (was) ofsFinished((v.runs || []).find(r => r.id === was.id), was);
 }
 function ofsNotSetUp(v) {
   return [

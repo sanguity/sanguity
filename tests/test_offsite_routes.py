@@ -179,6 +179,12 @@ class Reading(Base):
         self.assertEqual(v["key"]["file"], config.KEY_FILE)
         self.assertIn("where", v["key"])
 
+    def test_the_newest_backup_s_size(self):
+        """backup_size: the newest backup's, for the dialog's estimate; None with none yet."""
+        self.assertIsNone(self.ada.get("/api/offsite").json()["backup_size"])
+        self.backups(STAMP)
+        self.assertEqual(self.ada.get("/api/offsite").json()["backup_size"], os.path.getsize(os.path.join(FOLDER, f"sanguity-backup-{STAMP}.tar.gz")))
+
     def test_set_up_says_nothing_secret(self):
         self.backups(STAMP)
         words, _ = self.set_up()
@@ -544,6 +550,8 @@ class Runs(Base):
         self.assertEqual([k for k in self.fake.keys() if k.startswith("sanguity/sanguity-")], [])
         v = self.ada.get("/api/offsite").json()
         self.assertEqual((v["settings"]["kind"], v["has_secret"], v["has_phrase"]), ("off", False, False))
+        self.assertEqual((v["runs"][0]["id"], v["runs"][0]["result"]["deleted"]), (r.json()["id"], 1),
+                         "the run that turned it off, for the page to say how it went, while status() says only off")
         self.assertEqual(noted(self.db, "offsite.off"), [("ada", {"deleted": 1, "locked": 0})])
 
 

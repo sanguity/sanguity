@@ -1869,6 +1869,274 @@ def general_backups_check(browser, base, cookies, check, db_path, pw=None):
     return errs
 
 
+def offsite_check(browser, base, cookies, check, db_path):
+    """(#156, off-site 4) Settings → Install → Backups → Off-site copies, against a fake S3 (tests/fakes3.py, object
+    lock on), as the admin whose sign-in cookies are given: the card not set up; the set-up dialog (a failing test, its
+    sentence tied to the field; a passing one; the recovery phrase made, a wrong word refused, the printed sheet alone
+    in print, the right words confirmed; the estimate and the lock offered; Start sending through "Confirm it's you"),
+    the copy at the storage; Check, Bring back and Delete from the copies table; a failing send's warning, beside
+    Backups in the sidebar and in /api/me; a new recovery phrase; turning off with the copies deleted, nothing of ours
+    left at the storage; the dialog's guard. axe and the page's fit at 320, 412 and 1400 px, 200% text, dark and
+    forced colours in each state; none of the phrase's words in the page's storage or address. Everything put back.
+    Returns the page's script errors."""
+    import shutil as shutil156, sqlite3
+    from fakes3 import FakeS3, ACCESS_KEY_ID as KEY156, SECRET as SECRET156, BUCKET as BUCKET156, REGION as REGION156
+    fake = FakeS3(lock=True)
+    url = fake.start()
+    bk_dir = os.path.join(TMP, "backups")
+    had = set(os.listdir(bk_dir)) if os.path.isdir(bk_dir) else set()
+    ctx = browser.new_context(viewport={"width": 1400, "height": 900}, bypass_csp=True)
+    ctx.add_cookies(cookies)
+    page, errs, serious, words_seen = ctx.new_page(), [], [], []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    js = page.evaluate
+    con = sqlite3.connect(db_path)
+    sid = next(c["value"] for c in cookies if c["name"] == "sg_session")
+
+    def looks(where, sel):   # 320 px, 200% text, dark and forced colours: fits, no serious axe finding
+        out = []
+        for w in (320, 412, 1400):
+            page.set_viewport_size({"width": w, "height": 900})
+            page.wait_for_timeout(150)
+            out += phone_fits(page, f"{where} at {w} px")
+        js("document.documentElement.style.fontSize = '200%'")
+        page.set_viewport_size({"width": 412, "height": 900})
+        page.wait_for_timeout(150)
+        out += phone_fits(page, f"{where} at 200% text")
+        js("document.documentElement.style.fontSize = ''")
+        page.set_viewport_size({"width": 1400, "height": 900})
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            serious.extend(axe_check(page, f"{where}, {scheme}")[0])
+        page.emulate_media(color_scheme="light", forced_colors="active")
+        out += [f"{where}: {t} not drawn in forced colours" for t in js(f"""[...document.querySelectorAll('{sel} :is(button, input)')]
+          .filter(e => e.checkVisibility() && (e.getBoundingClientRect().width < 8 || getComputedStyle(e).visibility === 'hidden'))
+          .map(e => e.id || e.textContent.trim())""")]
+        page.emulate_media(forced_colors="none")
+        return out
+
+    def stale():   # this sign-in not fresh: the next change asks "Confirm it's you"
+        from server import security as sec156
+        con.execute("UPDATE sessions SET verified_at = 0 WHERE token_hash = ?", (sec156.token_hash(sid),))
+        con.commit()
+
+    def msg(text, timeout=60000):
+        page.wait_for_function("t => document.getElementById('ofsMsg').textContent.includes(t)", arg=text, timeout=timeout)
+        return js("document.getElementById('ofsMsg').textContent")
+
+    def ours():   # what of this install's is at the storage: copies and key envelopes
+        return sorted(k for k in fake.objects[BUCKET156] if not k.split("/")[-1].startswith("sanguity-test-"))
+
+    def phrase_typed():   # the words in the dialog's list, in order; the two asked for typed back
+        page.wait_for_selector("#ofsWords li", timeout=15000)
+        words = js("[...document.querySelectorAll('#ofsWords li')].map(li => li.textContent)")
+        words_seen.extend(words)
+        at = js("[...document.querySelectorAll('label[for=ofsF-w1], label[for=ofsF-w2]')].map(l => +l.textContent.split(' ')[1])")
+        return words, at
+
+    shapes = []
+    try:
+        # a backup to send
+        page.goto(base + "/settings.html?profile=1#backups")
+        page.wait_for_selector("#ofsSetUp", timeout=20000)
+        fresh_check(page)
+        js("fetch('api/backups', {method: 'POST', headers: {'X-Sanguity': '1'}})")
+        for _ in range(120):   # (done: none running, one listed)
+            if js("fetch('api/backups').then(r => r.json()).then(j => !j.running && j.backups.length > 0)"):
+                break
+            page.wait_for_timeout(500)
+        page.reload()
+        page.wait_for_selector("#ofsSetUp", timeout=20000)
+        card = js("document.getElementById('offsite').innerText")
+        order = js("[...document.querySelectorAll('main > .card')].filter(c => c.checkVisibility()).map(c => c.id)")
+        check("Off-site copies (#156): under Backups, between the backups and Folder and key, not set up: what it does, what the storage sees, "
+              "who it works with, that it holds every profile, and Set up",
+              order == ["backups", "offsite", "bk-files"] and "Not set up." in card and "Backblaze B2, Cloudflare R2" in card
+              and "every profile on this server" in card and "Set up off-site copies" in card, [order, card])
+        shapes += looks("Off-site copies, not set up", "#offsite")
+
+        # ---- the dialog: where. A wrong secret fails the test, its sentence tied to the field
+        page.click("#ofsSetUp")
+        page.wait_for_selector("dialog.ofs-dlg[open] #ofsF-endpoint", timeout=10000)
+        first = js("document.activeElement.id")
+        page.fill("#ofsF-endpoint", url)
+        page.fill("#ofsF-region", REGION156)
+        page.fill("#ofsF-bucket", BUCKET156)
+        page.fill("#ofsF-prefix", "sanguity-bc")
+        page.fill("#ofsF-access_key_id", KEY156)
+        page.fill("#ofsF-secret", "zq7-not-the-secret")
+        page.click("#ofsTest")
+        page.wait_for_selector("#ofsTestSaid", timeout=30000)
+        failed = js("""[document.getElementById('ofsTestSaid').textContent, document.getElementById('ofsF-secret').getAttribute('aria-describedby'),
+          document.getElementById('ofsF-secret').getAttribute('aria-invalid'), document.getElementById('ofsE-secret').textContent, document.activeElement.id]""")
+        check("…the dialog opens on its first field; a test with a wrong secret key fails, the storage's sentence tied to the Secret key field "
+              "(aria-describedby, aria-invalid) and focus on it; nothing saved",
+              first == "ofsF-endpoint" and failed[0].startswith("The test stopped") and "ofsE-secret" in (failed[1] or "") and failed[2] == "true"
+              and "secret key" in failed[3] and failed[4] == "ofsF-secret", failed)
+        page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")   # Next, without a pass
+        nopass = js("document.getElementById('ofsDlgMsg').textContent")
+        page.fill("#ofsF-secret", SECRET156)
+        page.click("#ofsTest")
+        page.wait_for_function("document.getElementById('ofsTestSaid')?.textContent.startsWith('Passed')", timeout=30000)
+        steps = js("[...document.querySelectorAll('#ofsSteps li')].map(li => li.textContent.trim())")
+        check("…Next without a passing test says to test first; with the right one every step passes, the lock's among them, "
+              "each said as Passed:",
+              nopass == "Test the connection with these values first." and len(steps) == 5 and all(s.startswith("Passed:") for s in steps)
+              and "Object lock is on" in steps[-1], [nopass, steps])
+        shapes += looks("Off-site copies, the dialog's first step", "dialog.ofs-dlg")
+
+        # ---- the recovery phrase
+        page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+        page.wait_for_selector("#ofsMake", state="visible", timeout=10000)
+        focus2 = js("document.activeElement.id")
+        page.click("#ofsMake")
+        words, at = phrase_typed()
+        read = js("[document.activeElement.id, document.getElementById('ofsWords').tagName]")
+        page.fill("#ofsF-w1", "zq7wrong")
+        page.fill("#ofsF-w2", words[at[1] - 1])
+        page.check("#ofsF-saved")
+        page.click("#ofsConfirm")
+        page.wait_for_selector("#ofsE-w1:not([hidden])", timeout=10000)
+        wrong = js("[document.getElementById('ofsE-w1').textContent, document.activeElement.id]")
+        check("…the phrase step: Make the recovery phrase gives ten words in an ordered list, focus on it; a wrong word refused at its field",
+              focus2 == "ofsMake" and len(words) == 10 and read == ["ofsWords", "OL"] and wrong[0] == f"Word {at[0]} isn't the word shown. Check what you wrote down."
+              and wrong[1] == "ofsF-w1", [focus2, read, wrong])
+        # printed: the sheet alone (print() itself held: headless)
+        js("window.print = () => {}")
+        page.get_by_role("button", name="Print recovery sheet").click()
+        page.emulate_media(media="print")
+        page.wait_for_timeout(400)   # (a dialog's display eases out: app.css)
+        printed = js("""[...document.querySelectorAll('body *')].filter(e => e.checkVisibility()).map(e => e.className || e.tagName)
+          .filter((x, i, a) => a.indexOf(x) === i)""")
+        sheet = js("document.querySelector('.ofs-sheet')?.textContent || ''")
+        page.emulate_media(media="screen")
+        js("dispatchEvent(new Event('afterprint'))")
+        check("…Print recovery sheet: in print only the sheet shows, with the words and where the copies are, never the sign-in; gone after",
+              printed == ["ofs-sheet"] and all(w in sheet for w in words) and BUCKET156 in sheet and KEY156 not in sheet and SECRET156 not in sheet
+              and js("!document.querySelector('.ofs-sheet') && !document.documentElement.classList.contains('ofs-printing')"), [printed, sheet[:200]])
+        page.fill("#ofsF-w1", words[at[0] - 1].upper() + " ")
+        page.click("#ofsConfirm")
+        page.wait_for_selector("#ofsConfirmed", timeout=10000)
+        stored = js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), location.href])")
+        check("…the right words (any case) confirm it: said, the words gone from the dialog, and none in the page's storage or address",
+              js("!document.getElementById('ofsWords')") and not any(w in stored for w in words), stored[:300])
+
+        # ---- how often and how long; Start sending through "Confirm it's you"
+        page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+        page.wait_for_selector("#ofsEstimate", state="visible", timeout=10000)
+        how = js("[document.getElementById('ofsEstimate').textContent, document.getElementById('ofsF-lock_days').getAttribute('aria-disabled'), "
+                 "document.getElementById('ofsLockNote').hidden, document.activeElement.name, document.querySelector('dialog.ofs-dlg .ofs-dlg-foot .btn.primary').textContent]")
+        check("…step 3: at most 23 copies and about how much, the lock offered (the bucket has it), focus on its first field, Start sending",
+              how[0].startswith("At most 23 copies; about ") and how[1] is None and how[2] is True and how[3] == "send" and how[4] == "Start sending", how)
+        shapes += looks("Off-site copies, the dialog's last step", "dialog.ofs-dlg")
+        stale()
+        page.click("dialog.ofs-dlg .ofs-dlg-foot .btn.primary")
+        page.wait_for_selector("#ofsDlgReauth input", timeout=10000)
+        page.fill("#ofsDlgReauth input", PW)
+        page.locator("#ofsDlgReauth").get_by_role("button", name="Confirm").click()
+        said = msg("Off-site copies are on.")
+        page.wait_for_selector("#ofsList tr[data-copy]", timeout=120000)
+        check("…Start sending asks Confirm it's you, then the dialog closes, it's on, and the newest backup arrives at the storage with the key envelope",
+              said == "Off-site copies are on. The newest backup is on its way." and not js("!!document.querySelector('dialog.ofs-dlg')")
+              and any(k.endswith(".sealed") or "sanguity-backup-" in k for k in ours()) and any("envelope" in k or "keys" in k for k in ours()), [said, ours()])
+        running = js("document.getElementById('offsite').innerText")
+        check("…the card running: where (the host, bucket and folder, never the sign-in), the newest copy, what's next, the copies",
+              f"S3-compatible storage at 127.0.0.1" in running and f"{BUCKET156}/sanguity-bc/" in running and "The newest copy was sent" in running
+              and "Next:" in running and KEY156 not in running, running)
+        shapes += looks("Off-site copies, running", "#offsite")
+
+        # ---- Check, Bring back, Delete
+        name = js("document.querySelector('#ofsList tr[data-copy]').dataset.copy")
+        page.locator("#ofsList").get_by_role("button", name="Check the copy from").first.click()
+        said = msg(": good.", timeout=120000)
+        os.remove(os.path.join(bk_dir, name))   # (not here any more: Bring back puts it back)
+        page.locator("#ofsList").get_by_role("button", name="Bring back the copy from").first.click()
+        said2 = msg("Brought it back.", timeout=120000)
+        page.locator("#ofsList").get_by_role("button", name="Delete the copy from").first.click()
+        asked = answer_ask(page)
+        said3 = msg("Deleted the copy from", timeout=60000)
+        page.wait_for_selector("#ofsNone", timeout=10000)
+        check("…Check says good, Bring back puts the backup back here, Delete asks first then deletes it at the storage",
+              said.startswith("Checked the copy from") and os.path.exists(os.path.join(bk_dir, name)) and said2.startswith("Brought it back. Now a backup")
+              and asked[0] == "Delete this off-site copy?" and "can't be undone" in asked[1] and not any("sanguity-backup-" in k for k in ours()),
+              [said, said2, asked, said3, ours()])
+
+        # ---- a failing send: the warning, "late" beside Backups, /api/me
+        fake.fail("PUT", "object", 403, "AccessDenied", times=20)
+        page.get_by_role("button", name="Send the newest now").click()
+        page.wait_for_selector("#ofsWarn", timeout=120000)
+        warn = js("[document.getElementById('ofsWarn').innerText, !!document.querySelector('#setNav a[data-group=backups] .bk-late')]")
+        late = js("fetch('api/me').then(r => r.json()).then(j => j.backups_late)")
+        check("…a send the storage refuses: the card says so under Off-site copies need attention, \"late\" beside Backups, and /api/me's mark",
+              "Off-site copies need attention" in warn[0] and warn[1] is True and late is True, [warn, late])
+        shapes += looks("Off-site copies, a warning", "#offsite")
+        fake.faults.clear()
+        page.get_by_role("button", name="Send the newest now").click()
+        msg("Sent ", timeout=120000)
+        page.wait_for_function("!document.getElementById('ofsWarn')", timeout=10000)
+
+        # ---- a new recovery phrase
+        page.get_by_role("button", name="New recovery phrase").click()
+        asked = answer_ask(page)
+        words2, at = phrase_typed()
+        page.fill("#ofsF-w1", words2[at[0] - 1])
+        page.fill("#ofsF-w2", words2[at[1] - 1])
+        page.check("#ofsF-saved")
+        page.click("#ofsConfirm")
+        said = msg("The new phrase is kept", timeout=120000)
+        check("…New recovery phrase: asked first, then the new words, confirmed, written at the storage and kept",
+              asked[0] == "Make a new recovery phrase?" and words2 != words and not js("!!document.querySelector('dialog.ofs-dlg')"), [asked, said])
+
+        # ---- the guard: typed, then Escape asks; Keep editing keeps it
+        page.get_by_role("button", name="Change where").click()
+        page.wait_for_selector("dialog.ofs-dlg[open] #ofsF-bucket", timeout=10000)
+        page.fill("#ofsF-bucket", "zq7-typed")
+        page.keyboard.press("Escape")
+        box = page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        guard = box.evaluate("d => [d.querySelector('h2').textContent, d.querySelector('.sg-ask-msg').textContent, [...d.querySelectorAll('button')].map(b => b.textContent)]")
+        box.query_selector(".sg-ask-acts button:first-child").click()
+        page.wait_for_function("!document.querySelector('dialog.sg-ask')", timeout=10000)
+        kept = js("[document.getElementById('ofsF-bucket')?.value, !!document.querySelector('dialog.ofs-dlg[open]')]")
+        page.get_by_role("button", name="Cancel").click()
+        answer_ask(page)
+        page.wait_for_function("!document.querySelector('dialog.ofs-dlg')", timeout=10000)   # (its close event comes after)
+        check("…the dialog's guard: typed, then Escape asks Discard your changes?; Keep editing keeps what was typed, Discard closes it",
+              guard == ["Discard your changes?", "What you typed or changed here isn't saved.", ["Keep editing", "Discard"]] and kept == ["zq7-typed", True]
+              and not js("!!document.querySelector('dialog.ofs-dlg')"), [guard, kept])
+
+        # ---- turning off, the copies deleted
+        page.get_by_role("button", name="Turn off").click()
+        box = page.wait_for_selector("dialog.sg-ask[open]", timeout=10000)
+        box.query_selector("input[value=delete]").check()
+        box.query_selector(".sg-ask-acts button:last-child").click()
+        said = msg("Off-site copies are off.", timeout=120000)
+        page.wait_for_selector("#ofsSetUp", timeout=10000)
+        check("…Turn off, deleting the copies: nothing of this install's left at the storage, the card not set up again",
+              said.startswith("Off-site copies are off. Deleted") and ours() == [], [said, ours()])
+        stored = js("JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), location.href])")
+        check("…and none of either phrase's words in the page's storage or address",
+              not any(w in stored for w in words + words2), stored[:300])
+        check("…fitting at 320, 412 and 1400 px and 200% text, drawn in forced colours", not shapes, shapes)
+        check("…with no serious axe finding in any state, light or dark", not serious, serious)
+    except Exception as e:
+        check("Off-site copies (#156) ran", False, stopped(e))
+    finally:
+        try:
+            for f in (set(os.listdir(bk_dir)) if os.path.isdir(bk_dir) else set()) - had:
+                p156 = os.path.join(bk_dir, f)
+                shutil156.rmtree(p156, ignore_errors=True) if os.path.isdir(p156) else os.remove(p156)
+            for t in ("offsite_runs", "offsite_copies"):
+                con.execute(f"DELETE FROM {t}")
+            con.execute("DELETE FROM outside_contacts WHERE purpose = 'offsite'")
+            con.commit()
+        except Exception as e:   # weakened: putting back is best effort; what's left is said, not raised over the check's own finding
+            print(f"offsite_check: not all put back: {e}", flush=True)
+        con.close()
+        ctx.close()
+        fake.stop()
+    return errs
+
+
 def guide_ways_back_check(browser, base, cookies, check):
     """(#1762) Every step of the getting-started guide that leaves it has a way back, as the admin whose cookies are
     given (a second factor of theirs for the while, as Install asks once there's another account): the first records' and the phone's ways open Sources, sign-in's and the backups' open Settings, each address
@@ -21599,6 +21867,8 @@ def main():
             errs1002 = general_backups_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check,
                                              os.path.join(TMP, "sanguity.db"))
             check("…and no script fails there", not errs1002, errs1002)
+            errs156 = offsite_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check, os.path.join(TMP, "sanguity.db"))   # (#156, off-site 4)
+            check("…nor in Off-site copies (#156)", not errs156, errs156)
             errs1004 = general_about_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)
             check("…nor on About (#1004)", not errs1004, errs1004)
             errs1196 = stage_tag_check(browser, base, [c for c in strict.context.cookies() if c["name"] == "sg_session"], check)

@@ -3202,7 +3202,7 @@ dialog.ofs-dlg[open]{display:flex;flex-direction:column;padding:var(--sp-3) 0 0}
 /* the recovery sheet, printed (admin-offsite.js ofsPrint): only it, while it's printed */
 .ofs-sheet{display:none}
 @media print{
-  html.ofs-printing body>:not(.ofs-sheet){display:none!important}
+  html.ofs-printing body>:not(.ofs-sheet){display:none!important;transition:none!important}   /* (a dialog's display eases out otherwise) */
   html.ofs-printing .ofs-sheet{display:block;margin:0;font-family:var(--font-mono);font-size:var(--fs-3);white-space:pre-wrap;color:var(--ink)}
 }
 @media (max-width:640px){   /* the counts stay a table with its headings on a phone */
