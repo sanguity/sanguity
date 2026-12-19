@@ -231,6 +231,6 @@ const flaggedWords = (flags, form = "count") => FLAGGED_FORMS[form][0] + ([...fl
    said with a ◆'s words too (true whichever they are) */
 function flaggedCount(flags, more = 0, verb = false) {
   const n = flags.length + more, one = n === 1;
-  return `${n} ${one ? "result" : "results"}${verb ? (one ? " is" : " are") : ""} ${flaggedWords(more ? [...flags, "Flagged"] : flags, one ? "its" : "their")}`;
+  return `${n.toLocaleString("en-US")} ${one ? "result" : "results"}${verb ? (one ? " is" : " are") : ""} ${flaggedWords(more ? [...flags, "Flagged"] : flags, one ? "its" : "their")}`;
 }
 const capFirst = t => t.charAt(0).toUpperCase() + t.slice(1);

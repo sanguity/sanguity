@@ -5657,6 +5657,8 @@ def news_imports_check(browser, base, cookies, check):
               "focus staying on the line",
               [e["flag"] for e in s_man["flagged"]] == ["H"]
               and said == ["Saved 2 results. 1 result is outside its reference range. See them on Labs", "manMsg"], [said, s_man["flagged"]])
+        serious, _ = axe_check(pg, "A typed-in save's flagged line (#1670)")
+        check("…axe finds nothing serious with the save line's sentence", not serious, serious)
         # ---- the read failing: the line as it was, nothing more; a warning in the console with the status only
         news_url = re.compile(rf"/api/profiles/{pid}/news/import/\d+$")
         pg.route(news_url, lambda r: r.fulfill(status=500, content_type="application/json", body="{}"))

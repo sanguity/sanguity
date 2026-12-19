@@ -54,7 +54,7 @@ function newsCountsLine(reply, dayOf) {
 /* the flagged list's heading, as every heading of flagged results says them (ranges.js flaggedCount, #819): flags, the
    listed results' (the server's H, L, A); more, those past the list */
 const newsFlagHead = (flags, more = 0) => flaggedCount(flags, more);
-const newsMoreLine = n => `${n} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
+const newsMoreLine = n => `${n.toLocaleString("en-US")} more ${n === 1 ? "isn't" : "aren't"} listed here.`;
 const newsAllWords = (n, all) => all ? `Show the first ${NEWS_PHONE}` : `Show all ${n}`;
 
 let NEWS = null;   // {pid, reply (GET …/news's), done (Done said: no card till the page loads again), all (Show all, on a phone)}

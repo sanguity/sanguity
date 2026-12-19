@@ -818,6 +818,11 @@ class PageWords(unittest.TestCase):
                                "61 results are outside their reference range or flagged on their report",   # (past the list: said as a ◆ too, #819)
                                "2 results outside their reference range", "2 results outside their reference range"])
 
+    def test_a_count_of_a_thousand_or_more_is_grouped(self):   # (whats-new 3 review M1) as the card's other counts say them ("12,345")
+        got = page_js('[flaggedCount(["H"], 1499, true), newsFlagHead(["L"], 1499), newsMoreLine(1500)]', NEWS_FILES)
+        self.assertEqual(got, ["1,500 results are outside their reference range or flagged on their report",
+                               "1,500 results outside their reference range or flagged on their report", "1,500 more aren't listed here."])
+
     def test_no_word_of_meaning_in_the_card(self):   # (design §6) every string news.js has, its About words among them
         with open(os.path.join(ROOT, "www", "js", "news.js"), encoding="utf-8") as f:
             said = " ".join(a or b for a, b in re.findall(r'"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`', f.read())).lower()
