@@ -80,13 +80,13 @@ BUDGETS = {
     "static_bytes": 320_000,           # www/'s stylesheets, fonts and SVG icons as nginx sends them, whatever the records
                                         # (#253; compressed as sent since Redesign 4; 320 KB for 0.2.0's features: the owner's choices)
     # a cold load at 1.6 Mbps (#1321, ColdLoad: first contentful paint and the ready mark): an absolute target, not ten
-    # times the dev machine. Where slice 1 doesn't reach the issue's, the median measured here +10%, to the next 100 ms
+    # times the dev machine. Where slice 2 doesn't reach the issue's, the median measured here +10%, to the next 100 ms
     "cold_signin_paint_ms": 600,        # sign-in's and setup's first paint, each (the issue's)
-    "cold_paint_ms": 1400,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
-                                        # Household and Help (slice 2's goal: 1,200)
-    "cold_ready_ms": 7500,              # the Overview's sanguity:ready (slice 2's goal: 4,000)
+    "cold_paint_ms": 1200,              # every other page's: the Overview, Settings, Sources, Sharing, the guide,
+                                        # Household and Help (the issue's, since each page's own stylesheet, slice 2b)
+    "cold_ready_ms": 6700,              # the Overview's sanguity:ready (the issue's goal: 4,000)
     "signin_sent_bytes": 71_000,        # the stylesheets and scripts a page links, as nginx sends them (#1321,
-    "records_sent_bytes": 953_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
+    "records_sent_bytes": 780_000,      # StaticBudgets): the larger of sign-in's and setup's, and the records
                                         # page's; the measured +10%, to the next 1,000
 }
 RUNS = 3
