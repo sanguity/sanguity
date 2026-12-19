@@ -175,7 +175,12 @@ function ofsFinished(run, was) {
   else if (ok && run.kind === "fetch") said = "Brought it back. " + run.message;
   else if (ok && run.kind === "prune" && ofsOwn[run.id] === "off") said = ofsOffSaid(res);
   else if (ok && run.kind === "prune" && run.file) said = `Deleted the copy from ${at}.`;
-  else if (ok && run.kind === "rekey" && ofsOwn[run.id] === "phrase") said = "The new phrase is kept: the old one no longer opens anything here.";
+  else if (ok && run.kind === "rekey" && ofsOwn[run.id] === "phrase") {
+    const left = (res.retired || []).length;
+    said = (res.envelope ? "The new phrase is kept, and the key envelope at the storage is written under it." : "The new phrase is kept.") +
+      (left ? ` ${left === 1 ? "A key envelope" : left + " key envelopes"} under the old phrase stay${left === 1 ? "s" : ""} at the storage until deleted, and the old phrase still opens ${left === 1 ? "it" : "them"}.` : "");
+  }
+  else if (!ok && run.kind === "rekey" && ofsOwn[run.id] === "phrase") said = "The new phrase wasn't kept: this server still keeps the one before. " + said;
   delete ofsOwn[run.id];
   say("#ofsMsg", said, bad);
   if ([null, document.body].includes(document.activeElement) || !document.activeElement?.isConnected) $("#ofsMsg").focus({preventScroll: true});
@@ -473,7 +478,7 @@ async function ofsConfirm(st) {
     return;
   }
   OFS = r;
-  if (st.mode === "phrase") { st.d.close(); drawOffsite(r); say("#ofsMsg", "The new phrase is kept: the old one no longer opens anything here."); $("#ofsMsg").focus(); return; }
+  if (st.mode === "phrase") { st.d.close(); drawOffsite(r); say("#ofsMsg", "The new phrase is kept."); $("#ofsMsg").focus(); return; }
   st.phraseOut.replaceChildren(el("p", {class: "good", id: "ofsConfirmed", tabindex: "-1", text: "Confirmed. The phrase isn't shown again."}));
   st.phraseOut.querySelector("#ofsConfirmed").focus();
   announce("Confirmed. The phrase isn't shown again.");
@@ -605,7 +610,9 @@ async function ofsSave(st) {
    under it at the storage, reads it back and opens it, and only then keeps it (offsite_jobs: the card follows it) */
 async function ofsNewPhrase() {
   if (!await ask({title: "Make a new recovery phrase?", action: "Make a new phrase",
-      message: "The old phrase stops opening anything as soon as the new one is confirmed. Write the new one down before you confirm."})) return;
+      message: "Once the new one is confirmed, the key envelope at the storage is written under it and this server keeps only the new phrase. " +
+        "An envelope the storage still holds under the old phrase (one still locked, an older version the storage keeps, or any while “My storage does” is chosen) " +
+        "opens with the old phrase until it's gone. Write the new one down before you confirm."})) return;
   ofsSetup("phrase");
   if (OFS_DLG) ofsMake(OFS_DLG);
 }

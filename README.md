@@ -1250,8 +1250,10 @@ listed under Outside connections, Off-site backups, whose switch turns it off.
 - **The recovery phrase or the key file.** Your backups open only with this install's key. With the phrase (the
   default), the key is kept at the storage in a key envelope that only the phrase opens; write the words down, or
   print or download the recovery sheet, and keep them somewhere other than this server. The page asks for two of
-  them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; the old one
-  stops opening anything once the new one is confirmed. Choosing to keep the key file yourself leaves nothing at the
+  them back before it keeps the phrase, and never shows it again. **New recovery phrase** makes another; once it's
+  confirmed, the key envelope is written under it and this server keeps only the new one. Envelopes the storage still
+  holds under the old phrase (still locked, older versions the storage keeps, or any with “My storage does”) open with
+  the old phrase until they're deleted. Choosing to keep the key file yourself leaves nothing at the
   storage that holds the key: the key file is then the only way to open the copies.
 - **How often and how long.** Every backup, or the newest once a day or once a week; the newest of each of the last
   7 days, 4 weeks and 12 months are kept (each count can be changed). **Who deletes old copies:** Sanguity, or "My
