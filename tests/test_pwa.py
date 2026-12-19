@@ -61,6 +61,7 @@ RECORDS_SCRIPTS = [
     "doserow",
     "meds",
     "medlog",
+    "supply",
     "medmine",
     "family",
     "medications",
@@ -69,6 +70,7 @@ RECORDS_SCRIPTS = [
     "requests",
     "appeals",
     "prep",
+    "news",
     "heatmap",
     "compare",
     "latest",
@@ -78,6 +80,7 @@ RECORDS_SCRIPTS = [
     "doc-details",
     "doc-bulk",
     "doc-links",
+    "doc-views",
     "health-data",
     "health",
     "ins-desk",
@@ -96,6 +99,7 @@ TAB_CROSSINGS = {
     ("drawer.js", "openEvent"): {"openHealth"},   # through tabThen
     ("health-data.js", "hAgain"): {"renderHealth"},   # only with Body's scripts in
     ("overview.js", "homeTiles"): {"openVital"},   # through tabThen
+    ("appeals.js", "aplCostsCard"): {"costHead"},   # Costs' Appeals card, called only from costs.js (claim appeals 2, #1673), so Costs' scripts are in
     # the whole palette (SgPalette, one IIFE) counts as one place: a new call in it to a tab script's function passes
     # unseen if the name's listed here, so gate it as openLab's and costJump's are (tabIn/tabThen) and list it
     ("palette.js", "SgPalette"): {"costJump", "openLab"},   # costJump through tabThen; openLab is the palette's own, which waits for Labs'
