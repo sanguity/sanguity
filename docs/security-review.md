@@ -1961,7 +1961,8 @@ plain on purpose (`AtRest`).
   `healthy`); before `up`, `rolled_back` alone only when the version before is healthy, checks out and the files are
   as before; else it goes back. At most 3 recovery runners for a run (`:75`, `RECOVERIES_MOST`): the updater, as root,
   counts each in the record before it starts it (none it can't count), and keeps its own count too; then `stuck`;
-  without a usable record, the install's labels, a count written or a runner that starts, `stuck` at once with the
+  without a usable record, the install's labels, a count written or a runner that starts, or with an app running an
+  image that is neither the record's old nor its new one (Sanguity changed by hand since), `stuck` at once with the
   interrupted words (`Recovery.*`, `Watch.*`).
 - `stuck` only when going back fails too (R7; `docker/updater.py:1792-1815`, `stuck`): Sanguity stopped first (not
   again when that stop was what failed), never retried; the way back by hand, as the run went (`way_back`: it starts

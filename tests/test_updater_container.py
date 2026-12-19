@@ -534,7 +534,8 @@ class Commands(unittest.TestCase):
         recover = ("run", RUN, "--updater", CID, "--recover")
         site, calls, out, code = self.whole_run(lambda site: interrupted(site, True), recover)
         base, app, _ = self.argvs(site)
-        self.assertEqual(calls, [me, *health, [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
+        # (the app's image asked first: neither the record's old nor its new one, no recovery; review M4)
+        self.assertEqual(calls, [me, *app, *health, [*base, "exec", "-T", "app", "printenv", "SANGUITY_IMAGE_VERSION"], *app,
                                  [*base, "up", "-d", "--no-deps", "--pull", "never", "--no-build", "updater"]])
         self.assertEqual((code, site.read("status.json")["state"]), (0, "done"))
 
@@ -547,9 +548,9 @@ class Commands(unittest.TestCase):
         with mock.patch.object(u, "HEALTH_WAIT", 1), mock.patch.object(u, "HEALTH_EVERY", 0.05):
             site, calls, out, code = self.whole_run(unhealthy, recover)
         base, app, _ = self.argvs(site)
-        asked = [a for a in calls[1:] if a == health[0]]
+        asked = [a for a in calls[1 + len(app):] if a == health[0]]
         self.assertGreaterEqual(len(asked), 3, "asked again until HEALTH_WAIT")
-        self.assertEqual(calls, [me, *asked, *self.back_argvs(base, app)])
+        self.assertEqual(calls, [me, *app, *asked, *self.back_argvs(base, app)])
         self.assertEqual((code, site.read("status.json")["state"]), (1, "rolled_back"))
 
     def test_every_command_is_on_the_list(self):
@@ -2153,6 +2154,26 @@ class Recovery(Applies):
         self.assertEqual((got, self.site.read("status.json")["state"]), ("stuck", "stuck"))
         self.assertEqual([a for a in self.site.fake.calls() if a[0] == "compose"], [], "nothing to stop it with")
         self.assertIs(self.record()["ended"], True, "a record naming the run: never recovered from after")
+
+    def test_an_app_on_another_image_is_never_recovered(self):
+        """The app running an image that is neither the version before's nor the new one's (Sanguity changed by hand
+        since): recovery can't tell how far the run got from the record, so stuck with the interrupted words."""
+        u = self.u
+        for flags in ({"up_started": True}, {}):
+            with self.subTest(**flags):
+                self.setUp()
+                u = self.u
+                self.interrupted(**flags)
+                self.new_running()
+                self.site.fake.on(f"inspect --type container --format {u.APP_FORMAT} {APP_CID}",
+                                  out=json.dumps({"image": "sha256:" + "7" * 64, "name": IMAGE + ":9.0.3"}))
+                got, out = self.go()
+                st = self.site.read("status.json")
+                self.assertEqual((got, st["state"], st["message"]),
+                                 ("stuck", "stuck", u.STUCK_INTERRUPTED.format(to="9.0.1", backup=BACKUP_FILE)))
+                self.assertEqual([a for a in self.site.fake.calls() if "health=healthy" in a or "restore" in a or "--wait" in a], [])
+                self.assertIs(self.record()["ended"], True)
+                self.assertEqual(self.site.files()[".env"], self.before_files[".env"].replace(b"=9.0.0", b"=9.0.1"), "left as found")
 
     def test_new_version_healthy_is_done(self):
         self.interrupted(up_started=True, recoveries=1)   # (counted by the updater before it started this runner)

@@ -1628,8 +1628,9 @@ class Runner:
 
     def recover(self):
         """(R9) Recovery mode: a run found applying or rolling_back with no runner alive (a restart of the machine or
-        of Docker). Without a record of it (runner.json: root's, naming the run, not ended) or the install's labels,
-        Sanguity stopped and stuck with the interrupted words. Else, from the record: going back again when it was
+        of Docker). Without a record of it (runner.json: root's, naming the run, not ended) or the install's labels, or
+        with an app running an image neither the record's old_app nor its new_app, Sanguity stopped and stuck with the
+        interrupted words. Else, from the record: going back again when it was
         going back; done when the new version may have started and is healthy and checks out (R5), else going back
         (with the restore); before up, rolled_back alone when the version before is healthy and checks out and the
         files are as before, else going back. Stop(None): the status doesn't name the run applying or rolling_back."""
@@ -1643,6 +1644,9 @@ class Runner:
         except NotReady:
             inst = None
         if rec is None or rec["id"] != self.run or rec["ended"] or inst is None:
+            return self.interrupted(st, inst, rec)
+        app = app_container(inst)   # (an app on neither image: Sanguity changed by hand since, the record no guide)
+        if app is not None and app[1] not in (rec["old_app"], rec["new_app"]):
             return self.interrupted(st, inst, rec)
         self.inst, self.rec = inst, {k: v for k, v in rec.items() if k != "at"}
         self.old, self.to, self.backup, self.schema = rec["from"], rec["to"], rec["backup"], rec["schema"]
