@@ -1728,7 +1728,9 @@ class Runner:
         self.first = why
         restored = False
         try:
-            if self.flag("up_started"):   # (R3) before the stop: the rollback's up removes its container, and its log
+            # (R3) before the stop: the rollback's up removes its container, and its log; not when going back again
+            # (the first time read it, and the app container may be the old one's by now)
+            if self.flag("up_started") and not self.flag("rolling_back"):
                 self.app_tail()
             base, old = compose_args(self.inst), {"from": self.old}
             self.stage("rolling_back", S_RB_STOP.format(**old))

@@ -2155,6 +2155,25 @@ class Recovery(Applies):
         self.assertEqual([a for a in self.site.fake.calls() if a[0] == "compose"], [], "nothing to stop it with")
         self.assertIs(self.record()["ended"], True, "a record naming the run: never recovered from after")
 
+    def test_going_back_again_reads_no_tail(self):
+        """A run already going back (the record says so) is gone back from again without reading the app's log:
+        that rollback's own start already read the new app's tail, and the app container now may be the old one's."""
+        self.interrupted(up_started=True, rolling_back=True)
+        self.new_running()
+        self.site.back(recovery=True)
+        self.site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
+        got, out = self.go()
+        self.assertEqual(got, "rolled_back")
+        self.assertEqual([a for a in self.site.fake.calls() if a[:2] == ["ps", "-a"] or a[0] == "logs"], [])
+        self.setUp()
+        self.interrupted(up_started=True)
+        self.new_running()
+        self.healthy("app", out="")
+        self.site.back(recovery=True)
+        self.site.fake.on("ps -a -q *", out=NEW_APP_CID + "\n")
+        self.assertEqual(self.go()[0], "rolled_back")
+        self.assertEqual(len([a for a in self.site.fake.calls() if a[0] == "logs"]), 1, "going back the first time: read")
+
     def test_an_app_on_another_image_is_never_recovered(self):
         """The app running an image that is neither the version before's nor the new one's (Sanguity changed by hand
         since): recovery can't tell how far the run got from the record, so stuck with the interrupted words."""

@@ -1972,7 +1972,8 @@ plain on purpose (`AtRest`).
   and the backup's name, no path and nothing of `.env`; removed when the next run is claimed) and in the log
   (`:199-227`, the words; `Stuck.*`). An error of its own is said by its kind only, never a traceback (`:1565-1577`,
   in `go`; `:1740-1750`, in `go_back`; `:919-926`, `_relay`; `:1880-1881`, in `watch`).
-- The new app's last 20 log lines (owner question 4), read before the rollback's stop removes its container: printed
+- The new app's last 20 log lines (owner question 4), read before the rollback's stop removes its container (once: not
+  when a recovery runner goes back again): printed
   only to the runner's log (relayed by the updater), each line only when it's printable, at most 500 characters, with
   no `=` and no `@` and not like a setting; never put in a status, the database, the page or `WHAT-HAPPENED.txt`
   (`docker/updater.py:1752-1767`, `app_tail`; `:66`, `APP_LINE`; `Logs.test_the_app_tail_filter`). Those lines were in
